@@ -1321,6 +1321,33 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio, step 12a, 20 December** (D918): ragged galaxies and starbursts. The Kind dial runs on past Sd
+  to Sm (9) and Im (10) (`KIND_MAX` 10, `RAGGED_FROM` 7): `space/galaxy-ragged.ts` `raggedFades` fades the arms but the
+  first by Sm and that one by Im (L9: one main arm), thickens the disc (to 4 × at Im, L13) and thins the dust (to half);
+  the kind's links (`KIND_LINKS`) now set Lopsided (`lop`, 0 up to Sd, Im 0.35) and Where stars are born (`where`, 0.5
+  up to Sd, Im 0.9), and past Sd the middle (`RAGGED_SHARE`) and star birth (L4) too. Both new dials are kept in the
+  design's `dials` only where set (`lop` 0–0.9, `where` 0 the middle, 0.5 the arms, 1 everywhere) and shown in Shape's
+  More settings; a spiral as before keeps neither (`followKind` skips them at their defaults). `studioShape` adds
+  `ragged` (`raggedOf`: the kind past Sd, or Lopsided above 0, or where not 0.5; its ways and clumps from the disc's
+  random details; `armsLeft`, how much of the arms the kind leaves) only then; `galaxyLookOf` draws it by look 5 with or
+  without arms. `raggedShares` splits the young light between the middle, the arms (their own light times their share)
+  and the disc scattered (the arms' share where the kind faded them); `raggedNumbers`, `raggedLight` give the maps'
+  numbers (the old disc's centre off the middle by 0.4 × Lopsided × the model's radius, drawn out past Sd; the young
+  light's centre off it to another side; the burst's radius `burstRadius`; the young light a spiral's arms hold,
+  `YOUNG_PER_MID` measured once). `MAP5G_FS` (`MAP5GR_FS` with rings), used only for a ragged galaxy: the arms' young
+  light and glowing gas times their share, the scattered light in clumps of light-years, the burst at the middle, the
+  dust that comes with them (L20), the old disc's light moved off the middle by Lopsided (`oldMod` times exp((r − r′)/h),
+  the bar and the middle where they were), past Sd lumpy and its grain no longer along spiral lines. `starClouds` adds
+  complexes scattered by the young light's fall, or crowded in the burst, each with groups, clusters and glowing regions;
+  every other cloud times the arms' share (1 without a ragged part: as before). `volumeParams`: past Sd the dust thinner,
+  with a burst more dust lifted out of the plane (L23). The painter draws the ragged light without its clumps. The
+  Lively starts (`LIVELY_STARTS`: Ragged dwarf, Starburst from the side, Blue compact dwarf) and their twins NGC 4449,
+  M82, I Zwicky 18 (`GALAXY_TWINS`, `data/galaxies/`, `data/datasets.json`); What it is says IBm, "a ragged galaxy",
+  "with a starburst", "a blue compact dwarf"; variations move Where stars are born and Lopsided in a ragged galaxy.
+  *D917's fault mended*: `designExposure` meters a galaxy with rings or with its new stars crowded in the middle from
+  `meterBase` (without rings, its new stars on the arms), its brightest pixels' limit (`METER.white`) from the galaxy as
+  it is (`caps`); every other galaxy metered as before (`meterOne`). `test/galaxy-ragged.test.ts`; the browser check's
+  `lively` step; `kit/step12a.py` the sheet.
 - **The Galaxy Studio, step 11a, 20 December** (D917): rings. `space/galaxy-rings.ts`: a ring is a part of the design
   (`type: 'ring'`, its own number; values only where set: `where` 0 nuclear, 1 inner, 2 outer, `light`, `size`,
   `birth`, `width`, `clumps`, `oval`, `dust`; at most four; shape 1 alone), its settings `RING_OPTIONS` (the Ring
@@ -2464,6 +2491,7 @@ worked out afresh, and any difference stops the test.
 | `test/galaxy-render.test.ts` | 8 | The galaxy in three dimensions and its render (D434): its look within bounds; a render as kept, checked, shown only while the galaxy keeps its shape; kept with the map, undone, kept for other star systems, dropped for another galaxy; the render seen flat (contained, zoomed about the pointer, dragged, turned, the galaxy where the render saw it); the exposure from the light; the atlas look's choices, the arms' lines, its marks fading edge on; close maps (D435): wanted close in round the part in view, finer than the whole map, not for the whole galaxy, edge on or looking away; each pixel's ray as the view projects it; the side view (D487): the discs' thicknesses in order and as the Milky Way's, room above for the disc and bulge, the halo's share, single stars as high as the layers |
 | `test/galaxy-design.test.ts` | 6 | A studio galaxy's own record (D901): the settings list (every setting on its track, a band or a reason past nature, tiers; today's clamping, shape key, picture key and the commands' words from it); each setting changes exactly its tiers' keys; the record kept by every command that rewrites a galaxy, undone, the face kept while it shows the shape, the six worked out from the design; a design checked and filled, a newer version's kept and drawn from its six; arm names from the names seed and the pattern's number, unchanged by anything else, renames kept, none without arms; an older galaxy brought in the same as today's |
 | `test/galaxy-ride.test.ts` | 6 | The studio's shape and riding star systems (D902): arms from the bar's ends at one radius, reaching as far whatever the winding, within the 3D's turns; a galaxy without arms drawn; each system its own number (a new count moves none), named by number, drawn on the 3D's arms, 80 % of neighbours kept for 1° of winding; realms whole through twelve changes in a project, never on an added arm, kept past the count, Apply's line as Apply does; New random details for one part alone, Other star systems, home put anywhere; step 3a's galaxies as made; a legacy map never left with fewer systems than its held ones |
+| `test/galaxy-ragged.test.ts` | 6 | Ragged galaxies and starbursts (D918): every kind up to Sd as before (no ragged part, keys and model unchanged, the kind moved past Sd and back); past Sd the arms fade but one, then all, the disc thicker, the kind's links; Lopsided and where stars are born kept and checked, the old light apart from the young, the shares; the clouds scattered or crowded in the middle, a spiral's as before; the lively starts and their twins; the exposure metered without rings or a burst |
 | `test/galaxy-rings.test.ts` | 5 | Rings (D917): parts of the design, added, set, taken away, checked when read (at most four, none on today's shape); a galaxy without rings drawn and keyed as before, its clouds as before with the rings' after; placed by the bar (nuclear within a quarter, inner at its ends along it, outer about 2.2 times across it); a closed field, clouds, glowing regions and a dust lane; adding one moves no star system; the studio's words |
 | `test/galaxy-older.test.ts` | 5 | Older galaxies' new look (D916): every galaxy with arms drawn as look 5, smooth and lens-shaped ones look 4, the look made with still keyed; an older galaxy's drawn model (its painted arms among its arms, the 3D's push seed) with its model, star systems and names untouched; look 5's clouds and dust along its own arms (the Milky Way's far side too); the painter's strands for fleecy and angular arms, tidy ones as before; start-92: an arm's name sliding clear of the places or left out |
 | `test/galaxy-arms.test.ts` | 7 | The new way of drawing arms (D915): a tidy, curved pattern's strands are its arms and their pieces give look 4's arms (within 0.12 of the formula); angular arms straight between corners, star systems riding them and back; fleecy arms many pieces with about the same light, branches leaving their arm; clouds about round, fewer and fainter where few stars are born; a look 4 spiral drawn as look 5 with its key and systems as before, smooth ones as look 4; the four dials and two starts kept and read back; look 5's programs by exact edits |

@@ -170,6 +170,15 @@ page of `../step-11a/` from renders of `step11a.json` (560 px, 10 samples) besid
 galaxies (downloaded for the sheet only, credited on it: `heic1712a` NGC 1512, `potw1427a` NGC 1433, `potw2433a`
 MCG+07-07-072; `fetch11a.sh <folder>` gets them again).
 
+## Step 12a's sheet (D918)
+
+`render.ts`'s `start:` and `set:` take the lively starts (`start:ragged`, `start:starburst`, `start:bcd`) and the new
+dials (`set:default;where=0.05`, `lop=0.45`, `kind=9`). `step12a.py <renders> <before render> <out> <photographs folder>`
+makes the page of `../step-12a/` from renders of `step12a.json` (560 px, 10 samples) beside three ESA/Hubble photographs
+(`heic0711a` NGC 4449, `heic0604a` M82, `heic0716a` I Zwicky 18; `fetch12a.sh <folder>` gets them again; their small
+copies are the app's twins in `data/galaxies/`), and the default spiral with an outer ring rendered by the code before
+step 12a (`h-default-outer-ring` in a snapshot of D917's commit) for the exposure before and after.
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`

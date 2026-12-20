@@ -1,0 +1,9 @@
+[{"name":"a-ragged-face","galaxy":"start:ragged","size":560,"samples":10,"smallSamples":12},
+ {"name":"b-ragged-tilted","galaxy":"start:ragged","size":560,"height":420,"camera":{"lon":-60,"lat":40,"zoom":0.4,"rotation":0},"samples":10,"smallSamples":12},
+ {"name":"c-starburst-side","galaxy":"start:starburst","size":560,"height":340,"camera":{"lon":-60,"lat":12,"zoom":0.7,"rotation":0},"samples":10,"smallSamples":12},
+ {"name":"d-bcd-face","galaxy":"start:bcd","size":560,"samples":10,"smallSamples":12},
+ {"name":"e-starburst-face","galaxy":"start:starburst","size":560,"samples":10,"smallSamples":12},
+ {"name":"f-spiral-where0","galaxy":"set:default;where=0.05;birth=2","size":560,"samples":10,"smallSamples":12},
+ {"name":"g-spiral-lop","galaxy":"set:default;lop=0.45","size":560,"samples":10,"smallSamples":12},
+ {"name":"h-default-outer-ring","galaxy":"set:default;ring=2","size":560,"samples":10,"smallSamples":12},
+ {"name":"i-sm","galaxy":"set:default;kind=9","size":560,"samples":10,"smallSamples":12}]

@@ -11,6 +11,7 @@ import { samplePointOf, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
 import { cornerFactor, strandsOf, type ArmPattern, type Strand } from './galaxy-arms.ts';
 import type { StudioModel } from './galaxy-shape.ts';
 import { ringLightAt } from './galaxy-ring-light.ts';
+import { raggedLight, raggedNumbers, RAG_SMOOTH, scatteredAt } from './galaxy-ragged.ts';
 
 const RAD = Math.PI / 180;
 
@@ -229,6 +230,8 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
     const lum = new Float32Array(n * 3), tauOf = new Float32Array(n);
     // (Step 11a, D917: the rings, as the maps read their field; none without rings.)
     const rings = (m as Partial<StudioModel>).rings?.length ? (m as StudioModel).rings! : null;
+    // (Step 12a, D918: a ragged galaxy or a starburst, as its maps draw it, without their clumps; none: as before.)
+    const rg = (m as Partial<StudioModel>).ragged ?? null, rn = rg ? raggedNumbers(rg, R, m.disc) : null, rl2 = rg ? raggedLight(rg, R, m.disc) : null;
     for (let j = y0; j < y1; j++) {
       const y = E - (j + 0.5) * px;
       for (let i = 0; i < size; i++) {
@@ -323,8 +326,16 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
         const tau = dustK * dustEnv * (lane * (0.5 + 1.1 * Math.max(0, dA) + 0.5 * Math.max(0, dR) + 0.5 * Math.max(0, blot)) * (1.5 + 1.3 * (1 - smooth(0.25, 0.6, rho))) + threads * (0.3 + 0.8 * Math.min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff) + Math.pow(Math.max(0, wisps + 0.05), 2) * 1.6 * (0.12 + Math.min(1, lane) + 0.25 * Math.min(1, armBroad))) + swirl;
 
         // Light, before the dust: red, green, blue. Old stars warm (bluer far out), young ones blue-white.
-        const young = ((armLight * (0.42 + 0.8 * clump) + armBroad * 0.1 * flock) * mid * 2.3 + mid * flock * flock * 0.1) * discK;
-        const old = (disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35 + (rl ? rl.old * disc : 0)) * discK;
+        let young = ((armLight * (0.42 + 0.8 * clump) + armBroad * 0.1 * flock) * mid * 2.3 + mid * flock * flock * 0.1) * discK;
+        let old = (disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35 + (rl ? rl.old * disc : 0)) * discK;
+        if (rn && rl2) {
+          // (D918: the arms' share; the scattered and the burst's young light, all of it (the painter has no clouds), as
+          // bright for the maps' as the painter's arms are; the old disc moved off the middle.)
+          const rb = r0 / rn.share[3];
+          young = young * rn.share[2] + ((rl2.scattered * scatteredAt(rn, wx, wy) * edge * (0.6 + 0.8 * puff) + rl2.burst * Math.exp(-rb * rb)) / RAG_SMOOTH) * 2.3 * discK;
+          const ox = x - rn.old[0], oy = y - rn.old[1], c = rn.young[3], sn = rn.young[4];
+          old *= Math.exp((r0 - Math.hypot(ox * c + oy * sn, (-ox * sn + oy * c) / rn.old[3])) * rn.old[2]);
+        }
         const haze = Math.exp(-r / (m.disc * 6)) * (1 - smooth(0.9, 1.17, rho)) * 0.08 * (0.6 + 0.6 * flock) * discK;
         // Glowing gas along the arms' inner edges, in ragged patches.
         const pinkN = cloudy(fine, wx - 9100 * S, wy + 4700 * S, 1700, 4, false);

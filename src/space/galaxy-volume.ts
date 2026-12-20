@@ -13,13 +13,14 @@ import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
 import { cloudsAndDustOf, cloudsAndDust5Of } from './galaxy-dust.ts';
 import { armPieces, patternOf, ARM_PIECE_FLOATS } from './galaxy-arms.ts';
 import { ringPieces } from './galaxy-ring-light.ts';
+import { raggedLight, raggedNumbers } from './galaxy-ragged.ts';
 import { cloudShare } from './galaxy-clouds.ts';
 import { CAMERA4, DUST4, FRONT_FLOATS, FRONT_STARS, frontCellCones, frontCellStarts, frontReach, frontStars, grainSeedOf } from './galaxy-camera.ts';
 import { newDesign } from './galaxy-design.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { pictureExtent } from './galaxy-picture.ts';
-import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
+import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
@@ -237,6 +238,17 @@ export const volumeKey = (g: GalaxySettings): string => galaxyShapeKey(g);
 const exposureKey = (g: GalaxySettings, look: GalaxyAppearance): string => `${volumeKey(g)}|${look.dust}|${look.young}|${look.gas}|${look.core}`;
 /** The seed of a galaxy's clouds and stars (as its flat picture's). */
 const seedOf = (g: GalaxySettings): number => noiseSeedOf(g);
+/**
+ * (Step 12a, D918) The galaxy a design's one exposure is metered from: without its rings, and with its new stars on the
+ * arms (or scattered, past Sd) rather than crowded in the middle; null where it has neither (metered as it is, as before).
+ */
+export function meterBase(g: GalaxySettings): GalaxySettings | null {
+  const d = g.kind === 'invented' && g.v === 2 ? g.design : undefined;
+  if (!d || d.gen.shape < 1) return null;
+  const rings = d.parts.some((p) => p.type === 'ring'), burst = (d.dials.where ?? 0.5) < 0.5;
+  if (!rings && !burst) return null;
+  return { ...g, design: { ...d, parts: d.parts.filter((p) => p.type !== 'ring'), dials: burst ? { ...d.dials, where: 0.5 } : d.dials } };
+}
 
 interface Prog { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
@@ -988,7 +1000,8 @@ export class GalaxyVolume {
 
   /** Paints rows y0..y1 of a galaxy's face-on maps (the whole galaxy's or a close one's). */
   private paintStrip(p: Prepared, into: Painted, y0: number, y1: number): void {
-    const gl = this.gl, P = p.rings ? this.fiveRings() : p.look >= 5 ? this.five().map : p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
+    const rag = p.look >= 5 ? (p.model as StudioModel).ragged : undefined;
+    const gl = this.gl, P = rag ? this.fiveRagged(!!p.rings) : p.rings ? this.fiveRings() : p.look >= 5 ? this.five().map : p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.SCISSOR_TEST);
@@ -1028,6 +1041,16 @@ export class GalaxyVolume {
       gl.uniform1i(P.u('u_nRings'), rs.length);
       gl.uniform4fv(P.u('u_ringA[0]'), A);
       gl.uniform1fv(P.u('u_ringGap[0]'), gap);
+    }
+    if (rag) {
+      // (D918: the ragged part's numbers, galaxy-ragged.ts: the same for the whole maps and the close ones.)
+      const n = raggedNumbers(rag, m.radiusLy, m.disc), lit = raggedLight(rag, m.radiusLy, m.disc);
+      gl.uniform4f(P.u('u_ragOld'), n.old[0], n.old[1], n.old[2], n.old[3]);
+      gl.uniform1f(P.u('u_ragRag'), n.rag);
+      gl.uniform4f(P.u('u_ragYoung'), n.young[0], n.young[1], n.young[2], n.young[5]);
+      gl.uniform2f(P.u('u_ragAxis'), n.young[3], n.young[4]);
+      gl.uniform4f(P.u('u_ragShare'), n.share[2], n.share[3], lit.scattered, lit.burst);
+      gl.uniform2f(P.u('u_ragDust'), GLSL.RAGGED.dust * n.share[1], GLSL.RAGGED.burstDust * n.share[0]);
     }
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1194,6 +1217,13 @@ export class GalaxyVolume {
   private fiveRings(): Prog {
     this.five();
     return this.look5r ??= this.program(GLSL.FULLSCREEN_VS, GLSL.MAP5R_FS, 'map (look 5, rings)');
+  }
+  /** (Step 12a, D918) Look 5's maps for a ragged galaxy or a starburst (MAP5G_FS; with rings MAP5GR_FS), made when one is first drawn. */
+  private look5g: Prog | null = null;
+  private look5gr: Prog | null = null;
+  private fiveRagged(rings: boolean): Prog {
+    this.five();
+    return rings ? (this.look5gr ??= this.program(GLSL.FULLSCREEN_VS, GLSL.MAP5GR_FS, 'map (look 5, ragged, rings)')) : (this.look5g ??= this.program(GLSL.FULLSCREEN_VS, GLSL.MAP5G_FS, 'map (look 5, ragged)'));
   }
 
   /**
@@ -1599,9 +1629,10 @@ export class GalaxyVolume {
   }
   /** (Look 4) The galaxy (its seed) the last exposure found was for: another galaxy's is no stand-in (D906). */
   private lastExposureSeed = NaN;
-  private keepExposure(key: string, e: number, seed: number): number {
-    if (this.exposures.size > 64) this.exposures.clear();
+  private keepExposure(key: string, e: number, seed: number, metered = false): number {
+    if (this.exposures.size > 64) { this.exposures.clear(); this.caps.clear(); }
     this.exposures.set(key, e);
+    if (metered) this.caps.set(key, METER.white / Math.max(lastMeter.top, 1e-6));
     this.lastExposureSeed = seed;
     return (this.lastExposure = e);
   }
@@ -1618,7 +1649,25 @@ export class GalaxyVolume {
    * for another galaxy, `slice` and `last` meter at once (its first picture, after its maps are painted).
    */
   designExposure(g: GalaxySettings, look: GalaxyAppearance, when: 'now' | 'slice' | 'last' | 'ahead' = 'now'): number {
-    const shape = volumeKey(g), key = exposureKey(g, look), seed = seedOf(g);
+    const key = exposureKey(g, look), base = meterBase(g);
+    if (!base) return this.meterOne(g, look, when, key);
+    // (Step 12a, D918: a galaxy with rings or a starburst's crowded middle metered as it would be without them, so that a
+    // small bright part does not darken the rest (D917: the default spiral 7.7 → 5.0 with an outer ring); its brightest
+    // pixels kept from burning out by the galaxy as it is (METER.white). First the one, then the other, a slice at a time.)
+    const had = this.exposures.get(key);
+    if (had !== undefined) { this.lastExposureSeed = seedOf(g); return (this.lastExposure = had); }
+    const kb = `base|${key}`, kf = `full|${key}`;
+    const eb = this.meterOne(base, look, when, kb);
+    if (!this.exposures.has(kb)) return eb;
+    const ef = this.meterOne(g, look, when, kf);
+    if (!this.exposures.has(kf)) return ef;
+    return this.keepExposure(key, Math.max(METER.least, Math.min(eb, this.caps.get(kf) ?? eb)), seedOf(g));
+  }
+  /** (D918) The brightest pixels' limit on a design's exposure, by its key (METER.white over its brightest share). */
+  private caps = new Map<string, number>();
+  /** Look 4's one exposure for a galaxy as it is, kept under `key` (designExposure's before step 12a). */
+  private meterOne(g: GalaxySettings, look: GalaxyAppearance, when: 'now' | 'slice' | 'last' | 'ahead', key: string): number {
+    const shape = volumeKey(g), seed = seedOf(g);
     const had = this.exposures.get(key);
     if (had !== undefined) { this.lastExposureSeed = seed; return (this.lastExposure = had); }
     if ((when === 'slice' || when === 'last') && this.lastExposureSeed !== seed) when = 'now';
@@ -1640,14 +1689,14 @@ export class GalaxyVolume {
         gl.bindFramebuffer(gl.FRAMEBUFFER, light.fb);
         gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, px);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        return this.keepExposure(key, meterLight(px), seed);
+        return this.keepExposure(key, meterLight(px), seed, true);
       } finally {
         this.free(light);
       }
     }
     // A slice at a time (D900), the last one found meanwhile: its maps, then its picture's rows, then its light read back
     // once the card has it, each in the time this frame gives it.
-    this.pump('meter', () => { if (this.meterMaps === p) this.designExposure(g, look, 'ahead'); });
+    this.pump('meter', () => { if (this.meterMaps === p) this.meterOne(g, look, 'ahead', key); });
     if (!p.done && !this.paintSlice(p, p, 'meter')) return this.lastExposure;
     const m = (this.meterRead ??= { key, light: this.target(size, size, gl.RGBA16F, gl.NEAREST), row: 0, pbo: null, fence: null });
     if (m.row < size) {
@@ -1680,7 +1729,7 @@ export class GalaxyVolume {
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, m.pbo);
       gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      e = this.keepExposure(key, meterLight(px), seed);
+      e = this.keepExposure(key, meterLight(px), seed, true);
     }
     this.dropMeterRead();
     return e;

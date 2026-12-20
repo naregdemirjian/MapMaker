@@ -1161,10 +1161,11 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The First Wheel');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    // A new galaxy opens on its starting points: six spirals, Fleecy (D915) and the Sombrero, then three smooth ones (D914)
-    // and the Square spiral beyond real galaxies (D915), each a small picture; nothing to vary or compare yet.
+    // A new galaxy opens on its starting points: six spirals, Fleecy (D915) and the Sombrero, then three smooth ones (D914),
+    // three lively ones (D918) and the Square spiral beyond real galaxies (D915), each a small picture; nothing to vary or
+    // compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
-    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 12);
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 15);
     await thumbsReady('[data-testid=gs-starts]', 8);
     assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
@@ -1488,6 +1489,74 @@ async function main(): Promise<void> {
     assert.ok(rings[2].light > 2.5 && rings[2].birth === 0.1, `the nuclear ring's light and star birth: ${JSON.stringify(rings[2])}`);
     const noRings = { ...g, design: { ...g.design, parts: g.design.parts.filter((p: { type: string }) => p.type !== 'ring') } };
     assert.deepEqual(galaxyCatalogue(g).stars.map((x) => [x.id, x.x, x.y]), galaxyCatalogue(noRings).stars.map((x) => [x.id, x.x, x.y]), 'the rings move no star system');
+  });
+  if (only('lively')) await h.step('ragged galaxies and starbursts (D918): the lively starts beside their twins; the kind past Sd; Where stars are born and Lopsided; kept with the map', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Lively');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Ragged One');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    // The lively group's three pictures.
+    await thumbsReady('[data-testid=gs-starts-lively]', 3);
+    await page.getByTestId('gs-starts-lively').scrollIntoViewIfNeeded();
+    await sharp();
+    await h.screenshot('lively-1-start-step-lively-group');
+    // The ragged dwarf: like NGC 4449, a barred ragged galaxy (IBm), its new stars scattered, lopsided.
+    await page.getByTestId('gs-start-ragged').click();
+    await away();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Ragged dwarf/);
+    assert.match(await text('gs-what'), /a barred ragged galaxy \(IBm\)/);
+    assert.match(await text('gs-common'), /common: most ragged galaxies look like this/);
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4449/);
+    assert.match(await text('gs-about-birth'), /scattered everywhere; lopsided, its bar off centre/);
+    await page.getByTestId('gs-step-shape').click();
+    assert.match(await text('gs-value-kind'), /^Im · ragged, no arms/);
+    if (!(await page.getByTestId('gs-dial-where').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.match(await text('gs-value-where'), /scattered everywhere/);
+    assert.match(await text('gs-line-where'), /worked out from the kind/);
+    assert.match(await text('gs-value-lop'), /lopsided, its bar off centre/);
+    await sharp();
+    await h.screenshot('lively-2-ragged-dwarf-shape-step');
+    // Where stars are born moved by hand to the middle: a starburst; undo names it.
+    await page.getByTestId('gs-control-where').fill('40');
+    assert.match(await text('gs-value-where'), /crowded in the middle/);
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Where stars are born/);
+    assert.match(await text('gs-what'), /with a starburst/);
+    await page.getByTestId('gs-undo').click();
+    assert.match(await text('gs-value-where'), /scattered everywhere/);
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-armless').waitFor();
+    // The starburst, from the side, like M82; the blue compact dwarf, like I Zwicky 18.
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-start-starburst').click();
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /M82/);
+    assert.match(await text('gs-what'), /with a starburst/);
+    assert.equal(await page.locator('.gs-viewbar button.on').textContent(), 'From the side');
+    await away();
+    await sharp();
+    await h.screenshot('lively-3-starburst-from-the-side');
+    await page.getByTestId('gs-start-bcd').click();
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /I Zwicky 18/);
+    assert.match(await text('gs-what'), /a blue compact dwarf/);
+    await page.getByTestId('gs-view-tilted').click();
+    await away();
+    await sharp();
+    await h.screenshot('lively-4-blue-compact-dwarf');
+    // Used for a map: kept with its kind, where its new stars are born and how lopsided.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
+    assert.ok(d && d.kind === 10 && d.where === 0.06 && d.lop === 0.2, `kept: ${JSON.stringify(d)}`);
   });
 }
 /** A picture's red, green and blue. */

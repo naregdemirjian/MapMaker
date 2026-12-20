@@ -9,7 +9,7 @@ import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, type Galaxy
 import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } from './galaxy-links.ts';
 
 /** The dials a start, Surprise me and a variation may change (the plan: Shape, Arms, Stars and dust). */
-export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners'] as const;
+export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners', 'lop', 'where'] as const;
 /** (D915) The arm pattern's shape among them: kept by a design only where set, so a spiral as before keeps none. */
 const PATTERN: readonly string[] = PATTERN_KEYS;
 export type StartKey = typeof START_KEYS[number];
@@ -19,7 +19,7 @@ export interface GalaxyStart {
   id: string; name: string;
   /** The real galaxy it is like (the plan's table), and its kind in words. */
   like: string; about: string;
-  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number };
+  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number };
   /** Its picture is seen from the side (a start like NGC 5907); else tilted, as the studio opens. */
   side?: boolean;
 }
@@ -56,13 +56,25 @@ export const FLEECY_START: GalaxyStart = { id: 'fleecy', name: 'Fleecy', like: '
 export const BEYOND_STARTS: readonly GalaxyStart[] = [
   { id: 'square', name: 'Square spiral', like: 'no real galaxy', about: 'two arms straight between the corners of a square, turning in to the middle: not seen in nature', values: { kind: 4, bar: 0, arms: 2, size: 40000, seed: 5, angular: 1, corners: 4 } },
 ];
-/** Every start, in the studio's groups: the spirals (the Sombrero last), the smooth ones, then those beyond real galaxies. */
+/**
+ * (Step 12a, D918) The lively starts (the plan's group Lively): a ragged dwarf with its bar off centre and new stars
+ * scattered in clumps; a starburst seen nearly edge on, its new stars and dust crowded in the middle; a blue compact
+ * dwarf, a small galaxy lit by a burst in its middle. Sizes half the width (*estimates* from the real galaxies'
+ * distances); star birth, Lopsided and the pattern numbers by eye.
+ */
+export const LIVELY_STARTS: readonly GalaxyStart[] = [
+  { id: 'ragged', name: 'Ragged dwarf', like: 'NGC 4449', about: 'a small ragged galaxy, its bar off centre, new stars and pink glowing gas scattered in clumps, about 20,000 light-years across (IBm)', values: { kind: 10, bar: 1, arms: 2, size: 10000, seed: 31 } },
+  { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with dust, seen nearly edge on, about 37,000 light-years across (I0)', values: { kind: 9.5, bar: 1, arms: 2, size: 18500, seed: 37, where: 0.08, birth: 3.2, lop: 0.1 }, side: true },
+  { id: 'bcd', name: 'Blue compact dwarf', like: 'I Zwicky 18', about: 'a tiny galaxy lit by a blaze of new stars in its middle, in a faint glow of older ones, about 5,000 light-years across', values: { kind: 10, bar: 0, arms: 2, size: 2500, seed: 43, where: 0.06, birth: 3.6, lop: 0.2 } },
+];
+/** Every start, in the studio's groups: the spirals (the Sombrero last), the smooth ones, the lively ones, then those beyond real galaxies. */
 export const START_GROUPS: ReadonlyArray<{ name: string; starts: readonly GalaxyStart[] }> = [
   { name: 'Spirals', starts: [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START] },
   { name: 'Smooth and lens-shaped', starts: SMOOTH_STARTS },
+  { name: 'Lively', starts: LIVELY_STARTS },
   { name: 'Beyond real galaxies', starts: BEYOND_STARTS },
 ];
-export const startById = (id: string): GalaxyStart | undefined => [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START, ...SMOOTH_STARTS, ...BEYOND_STARTS].find((s) => s.id === id);
+export const startById = (id: string): GalaxyStart | undefined => [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START, ...SMOOTH_STARTS, ...LIVELY_STARTS, ...BEYOND_STARTS].find((s) => s.id === id);
 
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 const worked = (d: GalaxyDesign, k: string, v: number) => designSet(d, k, v, false);
@@ -211,10 +223,13 @@ const MOVES: ReadonlyArray<{ key: StartKey; up: string; down: string }> = [
   { key: 'sersic', up: 'a more peaked middle', down: 'a softer middle' },
   // (D915: the arm pattern's shape, last.)
   { key: 'fleece', up: 'fleecier arms', down: 'tidier arms' },
+  // (D918: a ragged galaxy's own, last of all.)
+  { key: 'where', up: 'new stars more scattered', down: 'new stars more in the middle' },
+  { key: 'lop', up: 'more lopsided', down: 'more even' },
 ];
 
 /** How finely a variation's values are kept (as the dials step). */
-const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01, size: 500, reach: 0.01, start: 0.005, round: 0.1, sersic: 0.05, fleece: 0.01 };
+const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01, size: 500, reach: 0.01, start: 0.005, round: 0.1, sersic: 0.05, fleece: 0.01, where: 0.01, lop: 0.01 };
 /**
  * A value moved by a share of its range in nature (in log where the setting grows by factors), held within nature's
  * band (a value already past it is not pulled back): variations stay real unless you went beyond.
@@ -249,6 +264,8 @@ export function variations(d: GalaxyDesign, round: number, how: HowDifferent = '
     const t = kindOf(n);
     if (t < -0.5 && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start' || m.key === 'seed' || m.key === 'fleece')) return null;
     if ((m.key === 'round' || m.key === 'sersic') && t >= 1 && n.dials[m.key] === undefined) return null;
+    // (D918: where stars are born and how lopsided vary a ragged galaxy, or one where they were set.)
+    if ((m.key === 'where' || m.key === 'lop') && t <= 7.5 && n.dials[m.key] === undefined) return null;
     let x: number;
     if (m.key === 'bar') { if ((v > 0) === up) return null; x = up ? 1 : 0; }
     else if (m.key === 'seed') x = 1 + Math.floor(r() * 999_999);

@@ -105,7 +105,8 @@ test('the kinds before the spirals: E and S0 on the Kind dial; the arms, the dis
 
 test('the four new starts: smooth and round, lens-shaped, giant and the Sombrero, beside their twins (D914)', () => {
   // (D915: Fleecy among the spirals, and a group beyond real galaxies.)
-  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 1]);
+  // (D918: the lively starts between the smooth ones and those beyond real galaxies.)
+  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 3, 1]);
   assert.equal(startById('sombrero'), SOMBRERO_START);
   const twins: Record<string, string> = { smooth: 'ic2006', lens: 'ngc5866', giant: 'ngc1132', sombrero: 'm104' };
   for (const s of [...SMOOTH_STARTS, SOMBRERO_START]) {

@@ -9,6 +9,7 @@ import { MAX_ARMS } from './galaxy-glsl.ts';
 import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
 import { CAMERA, mixColour, PART_POPULATIONS } from './galaxy-ages.ts';
 import { smoothParams, smoothPoint, type SmoothParams, type SmoothPart } from './galaxy-smooth.ts';
+import { raggedFades, raggedShares, type RaggedPart } from './galaxy-ragged.ts';
 
 const RAD = Math.PI / 180;
 
@@ -107,6 +108,8 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   // than half as thick, so that seen edge on a dark lane runs along the middle of the light. Each a sech² layer of
   // twice that, D487: half as thick before, a razor-thin line edge on.)
   const th = m.thickness;
+  const rp = (m as { ragged?: RaggedPart }).ragged, ragDust = rp && version >= 5 ? raggedFades(rp.t).dust : 1;
+  const ragLift = rp && version >= 5 ? 0.25 * raggedShares(rp).middle * Math.min(1, Math.max(0, ((m as { birth?: number }).birth ?? 1) - 1) / 2) : 0;
   const h: [number, number, number, number] = [th * 1.8, th * 0.48, th * 0.4, th * 0.76];
   const bulge = m.bulge, q = 0.58;
   // (Brightnesses per light-year chosen so that, seen face on, each part is as bright as the painted picture's.)
@@ -141,7 +144,10 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     bulge: smooth ? [bulge, smooth.az, smooth.intensity, coreR] : [bulge, q, bulgeI * look.core, coreR],
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
     barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, 0],
-    dust: [look.dust, 0.85, 4200 * S, 0.12],
+    // (D918: past Sd the dust thins, a ragged dwarf's to half at Im; as before up to Sd.)
+    // (And with new stars crowded in the middle, more dust lifted out of the plane, L23: a starburst's threads; as before
+    // without.)
+    dust: [ragDust !== 1 ? look.dust * ragDust : look.dust, 0.85, 4200 * S, ragLift > 0 ? 0.12 + ragLift : 0.12],
     kappa: version >= 3 ? [...CAMERA.kappa] : [0.75, 1, 1.3],
     colours,
     inner: innerOf(m), bulgeSize: bulge, discSize: m.disc,

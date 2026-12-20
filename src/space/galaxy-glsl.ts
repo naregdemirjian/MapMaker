@@ -1447,6 +1447,49 @@ export const MAP5R_FS = lookTwo(MAP5_FS, [
   ['float pink = min(1.3, glowBand) * insideBar * mid', 'float pink = (min(1.3, glowBand) * insideBar + rf.b) * mid'],
   ['+ armBroad * u_oldArms;', '+ armBroad * u_oldArms;\n  oldMod = oldMod * ringGap + rf.g;'],
 ]);
+/**
+ * (Step 12a, D918) Look 5's maps for a ragged galaxy or a starburst (galaxy-ragged.ts): the arms' young light and glowing
+ * gas times their share; the young light scattered in clumps about its own centre (off the middle by Lopsided, drawn out
+ * along its axis) and crowded in the middle (a starburst), with the dust and glowing gas that come with it (L20); the old
+ * disc's light moved off the middle by Lopsided (its fall the 3D's, so that the bar and the middle lie off its centre: L9).
+ * Used only for a galaxy with a ragged part (with or without rings): every other is drawn by MAP5_FS or MAP5R_FS, unchanged.
+ */
+const raggedMap = (src: string): string => lookTwo(src, [
+  ['uniform float u_smooth, u_oldArms;\n', `uniform float u_smooth, u_oldArms;
+uniform vec4 u_ragOld;      // (D918) the old disc's centre (ly), 1 over its scale length (ly), how wide for its length (along the young light's axis)
+uniform float u_ragRag;     // how ragged the kind makes it (0 up to Sd, 1 at Im)
+uniform vec4 u_ragYoung;    // the scattered young light's centre (ly), its scale length (ly), how wide for its length
+uniform vec2 u_ragAxis;     // its long axis' cos and sin
+uniform vec4 u_ragShare;    // the arms' share; the burst's radius (ly); how bright the scattered light is at its centre, and the burst's at the middle
+uniform vec2 u_ragDust;     // the dust that comes with the scattered light, and with the burst
+`],
+  [' * mid * 1.6 * u_smooth + mid * flock * flock * 0.03;', ` * mid * 1.6 * u_smooth * u_ragShare.x + mid * flock * flock * 0.03;
+  // (D918) Ragged: the young light scattered in clumps about its own centre, drawn out along its axis; crowded in the
+  // middle, a starburst. Clumps in light-years (not in the galaxy's size): a dwarf's are as large as a spiral's.
+  vec2 yq = vec2(wx, wy) - u_ragYoung.xy;
+  float spread = exp(-length(vec2(dot(yq, u_ragAxis), (-yq.x * u_ragAxis.y + yq.y * u_ragAxis.x) / u_ragYoung.w)) / u_ragYoung.z) * edge;
+  float patchN = cloudy(sFine + 41u, vec2(wx + 2711.0 * S, wy - 1913.0 * S), min(2400.0, 0.25 * R) / S, 4, false);
+  float pat = 0.2 + pow(max(0.0, 0.3 + 1.4 * patchN), 2.0);
+  float rb = r0 / u_ragShare.y, burst = exp(-rb * rb);
+  float burstN = cloudy(sFine + 43u, vec2(wx, wy), u_ragShare.y * 0.45 / S, 3, false);
+  young += u_ragShare.z * spread * pat + u_ragShare.w * burst * max(0.0, 0.6 + 0.9 * burstN);`],
+  [' * max(0.0, 0.7 + 0.6 * pinkN);\n', ` * max(0.0, 0.7 + 0.6 * pinkN);
+  pink = pink * u_ragShare.x + 0.05 * (u_ragShare.z * spread * pow(max(0.0, 0.2 + 1.6 * patchN), 3.0) + u_ragShare.w * burst * max(0.0, 0.4 + burstN));
+`],
+  ['(0.62 + 0.3 * puff + 0.2 * sA)', '(0.62 + 0.3 * puff + 0.2 * mix(sA, 1.6 * mottle, u_ragRag))'],
+  ['  o = vec4(young, pink, tau, max(0.0, oldMod));', `  // (D918) Lopsided: the old disc's light moved off the middle (its fall the 3D's: the bar and the middle stay put).
+  // Past Sd drawn out along the young light's axis and lumpy, its grain no longer laid along spiral lines.
+  vec2 oq = vec2(x, y) - u_ragOld.xy;
+  oldMod *= exp((r0 - length(vec2(dot(oq, u_ragAxis), (-oq.x * u_ragAxis.y + oq.y * u_ragAxis.x) / u_ragOld.w))) * u_ragOld.z);
+  oldMod *= max(0.0, 1.0 + 0.7 * u_ragRag * cloudy(sFine + 47u, vec2(wx - 4321.0 * S, wy + 1234.0 * S), 0.35 * R / S, 3, false));
+  // The dust that comes with the new stars (L20): in clumps among the scattered light; across the burst, in threads.
+  tau += u_ragDust.x * spread * pow(max(0.0, blot + 0.2 + 0.5 * patchN), 2.0) + u_ragDust.y * exp(-rb * rb * 0.3) * (0.4 + 2.2 * pow(max(0.0, wisps + 0.15), 2.0));
+  o = vec4(young, pink, tau, max(0.0, oldMod));`],
+]);
+/** (D918) The dust that comes with the scattered new stars and with a starburst (the maps' units), chosen by eye. */
+export const RAGGED = { dust: 0.35, burstDust: 1.2 } as const;
+export const MAP5G_FS = raggedMap(MAP5_FS);
+export const MAP5GR_FS = raggedMap(MAP5R_FS);
 /** Look 5's smooth share of the arms' young light at the default (look 4's), and the arms' old light (look 4's 0.35). */
 export const LOOK5 = { smooth: LOOK2.smooth * 0.68, oldArms: 0.35 } as const;
 

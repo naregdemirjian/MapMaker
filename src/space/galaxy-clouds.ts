@@ -19,6 +19,7 @@ import type { GalaxyArm } from './legacy/galaxy-v1.ts';
 import { hash4, type StudioModel } from './galaxy-shape.ts';
 import { pushAt } from './galaxy-ride.ts';
 import { LOOK2 } from './galaxy-glsl.ts';
+import { raggedLight, raggedNumbers, raggedShares, burstRadius, scatteredAt } from './galaxy-ragged.ts';
 
 const RAD = Math.PI / 180;
 
@@ -200,6 +201,8 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
     return { x, y, way: Math.atan2(y2 - y, x2 - x) };
   };
   const knots = v5 ? v5.share / (1 - SMOOTH_SHARE) : 1;
+  // (D918: the share of the new stars left on the arms where they are born elsewhere too; 1, as before, without a ragged part.)
+  const onArms = m.ragged ? raggedShares(m.ragged).arms : 1;
   const R = m.radiusLy, inner = m.bar ? m.bar.half * 0.8 : m.bulge * 2.2;
   // (Look 5: a fleecy pattern's complexes smaller, its young light finer-grained, as NGC 4414's: `fine` 0 to 1.)
   const hi = Math.min(C.complex.hi, C.complex.ofRadius * R) * (1 - 0.6 * (v5?.fine ?? 0)), lo = Math.min(C.complex.lo, hi / 3);
@@ -311,7 +314,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const gap = (v5 ? (D * (0.25 + 1.05 * Math.min(4, -Math.log(1 - u() * 0.999))) + C.gap.add) * v5.sparse : D * (C.gap.least + C.gap.more * u()) + C.gap.add) / Math.sqrt(Math.max(C.gap.sparse, fade));
       const rc = r + 0.5 * gap * f.sp, here = armLight(m, f, rc, inner);
       // (Look 5: each complex's light by its size, as look 4's on average, not by the gap it happens to have.)
-      const L = (v5 ? v5.share * here.lam * ((D * 1.3 + C.gap.add) * v5.sparse) / Math.sqrt(Math.max(C.gap.sparse, fade)) : (1 - SMOOTH_SHARE) * here.lam * gap);
+      const L = (v5 ? v5.share * here.lam * ((D * 1.3 + C.gap.add) * v5.sparse) / Math.sqrt(Math.max(C.gap.sparse, fade)) : (1 - SMOOTH_SHARE) * here.lam * gap) * onArms;
       if (L > 0 && rc < R * 1.1) complex(f, rc, D, L, here.w, (f.k + 1) * 65536 + c, u);
       r += gap * f.sp;
     }
@@ -327,7 +330,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
         const q = on(f, rc, 0, here.w * C.glow.across), [x0, y0] = drawnAt(m, q.x, q.y);
         for (let i = 0; i < n; i++) {
           const d = sizeOf(u(), C.glow.lo, glowTop, C.glow.slope);
-          glowOn(f, rc, spread * clamp(gauss(u), -2, 2), here.w, (C.glow.armLight * here.lam * gap * d * d) / (n * glowSq), u, d, [x0 - q.x, y0 - q.y]);
+          glowOn(f, rc, spread * clamp(gauss(u), -2, 2), here.w, (C.glow.armLight * here.lam * gap * d * d * onArms) / (n * glowSq), u, d, [x0 - q.x, y0 - q.y]);
         }
       }
       r += gap * f.sp;
@@ -341,7 +344,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const u = stream(seed, 99, i, 0xc2);
       const th = Math.PI - m.bar!.angle * RAD + e, rb = m.bar!.half * (0.95 + 0.1 * u());
       const D = sizeOf(u(), lo, hi, C.complex.slope), w = f.a.width;
-      const L = (1 - SMOOTH_SHARE) * 1.6 * Math.exp(-rb / (m.disc * 3.5)) * 1.66 * w * 3000;
+      const L = (1 - SMOOTH_SHARE) * 1.6 * Math.exp(-rb / (m.disc * 3.5)) * 1.66 * w * 3000 * onArms;
       const [x, y] = drawnAt(m, rb * Math.cos(th), rb * Math.sin(th));
       out.stars(x, y, D * 0.6, D * 0.4, L * C.groups.keep, th + Math.PI / 2, u() * 100);
       const ng = Math.max(2, Math.round(C.groups.per * Math.pow(D / 1500, C.groups.power)));
@@ -379,7 +382,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
         const x = rr * Math.cos(th) + along * Math.cos(way) - off * Math.sin(way), y = rr * Math.sin(th) + along * Math.sin(way) + off * Math.cos(way);
         const at = Math.hypot(x, y), d = fieldSize(u());
         const sb = 1.6 * 0.63 * Math.exp(-at / h) * (1 - sm(0.84, 1.07, at / R)) * sm(inner * 0.55, inner * 1.7, at);
-        const light = (C.field.light * sb * Math.PI * d * d * knots) / 8;
+        const light = (C.field.light * sb * Math.PI * d * d * knots * onArms) / 8;
         if (!(light > 0)) continue;
         const s2 = 1 + 0.6 * u(), angle = way + (u() - 0.5) * 0.8;
         out.stars(x, y, (d / 2) * Math.sqrt(s2), d / 2 / Math.sqrt(s2), light * C.field.keep, angle, u() * 100);
@@ -403,10 +406,72 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
     const d = sizeOf(u(), C.lone.lo, C.lone.hi, C.lone.slope);
     // (As bright as an arm's group of its size there would be, a share of it.)
     const f = arms[0], here = armLight(m, f, Math.min(rr, R * 0.8), inner);
-    const light = C.lone.light * (1 - SMOOTH_SHARE) * here.lam * 600 * Math.pow(d / 400, 2) * Math.exp(-(rr - Math.min(rr, R * 0.8)) / (m.disc * 3.5)) * knots;
+    const light = C.lone.light * (1 - SMOOTH_SHARE) * here.lam * 600 * Math.pow(d / 400, 2) * Math.exp(-(rr - Math.min(rr, R * 0.8)) / (m.disc * 3.5)) * knots * onArms;
     const [x, y] = drawnAt(m, rr * Math.cos(th), rr * Math.sin(th));
     groups.push({ x, y, a: d / 2, b: d / 2, angle: u() * Math.PI, light, key: [98, i, 2] });
     if (u() < 0.3) region(x + d * 0.2 * gauss(u), y + d * 0.2 * gauss(u), sizeOf(u(), C.glow.lo, d * 0.8, C.glow.slope), light * C.glow.complexLight * 2, u);
+  }
+
+  // (D918) Ragged galaxies and starbursts: complexes scattered about the disc in clumps, round the young light's own centre,
+  // and crowded in the middle; each a glow of its own, its groups (with their clusters, below) and glowing regions.
+  if (m.ragged) {
+    const rg = m.ragged, rn = raggedNumbers(rg, R, m.disc), lit = raggedLight(rg, R, m.disc);
+    /** A complex D across at (x, y) of young light L: its own glow, groups about one or two centres, glowing regions. */
+    const patch = (x: number, y: number, D: number, L: number, glowShare: number, key: number, u: () => number): void => {
+      const s2 = 1 + 0.5 * u(), ha = (D / 2) * Math.sqrt(s2), hb = D / 2 / Math.sqrt(s2), angle = u() * Math.PI;
+      out.stars(x, y, ha, hb, L * C.groups.keep, angle, u() * 100);
+      const ng = Math.max(1, Math.round(C.groups.per * Math.pow(D / 1500, C.groups.power) * (0.6 + 0.8 * u())));
+      const c2 = [[ha * 0.5 * gauss(u), hb * 0.5 * gauss(u)], [ha * 0.5 * gauss(u), hb * 0.5 * gauss(u)]];
+      const made: Array<{ x: number; y: number; d: number; wt: number }> = [];
+      let total = 0;
+      for (let i = 0; i < ng; i++) {
+        const c = c2[i % 2], d = sizeOf(u(), C.groups.lo, Math.max(C.groups.lo * 1.2, Math.min(C.groups.hi, D * C.groups.ofComplex)), C.groups.slope);
+        const wt = Math.pow(d, C.groups.bright) * Math.exp(C.groups.spread * clamp(gauss(u), -2.5, 2.5));
+        const da = c[0] + ha * C.groups.scatter * clamp(gauss(u), -2.5, 2.5), db = c[1] + hb * C.groups.scatter * clamp(gauss(u), -2.5, 2.5);
+        made.push({ x: x + da * Math.cos(angle) - db * Math.sin(angle), y: y + da * Math.sin(angle) + db * Math.cos(angle), d, wt });
+        total += wt;
+      }
+      made.forEach((g, i) => groups.push({ x: g.x, y: g.y, a: g.d / 2, b: g.d / 2, angle: u() * Math.PI, light: (L * (1 - C.groups.keep) * g.wt) / total, key: [key, i, 5] }));
+      const nh = Math.max(1, Math.round(C.glow.inComplex * Math.pow(D / 1500, 0.8) * (0.4 + 1.2 * u())));
+      const sizes: number[] = [];
+      let sq = 0;
+      for (let i = 0; i < nh; i++) { const d = sizeOf(u(), C.glow.lo, Math.min(C.glow.hi, D * 0.7), C.glow.slope); sizes.push(d); sq += d * d; }
+      sizes.forEach((d) => region(x + ha * 0.6 * clamp(gauss(u), -2, 2), y + hb * 0.6 * clamp(gauss(u), -2, 2), d, (L * glowShare * d * d) / sq, u));
+    };
+    // (Scattered: about one complex for every few of its own sizes across, where the young light lies, by rejection; the
+    // light of each as its size squared and the light where it lies, the whole as the share scattered.)
+    if (lit.cloudsScattered > 0) {
+      const top = Math.min(1500, Math.max(300, 0.12 * R)), low = Math.min(150, top / 4), law1 = law(low, top, 1.6);
+      const spacing = 1.6 * (low + top) / 2, nS = Math.max(6, Math.min(1500, Math.round((Math.PI * Math.pow(rn.young[2] * 2.2, 2) * rn.young[5]) / (spacing * spacing))));
+      const placed: Array<{ x: number; y: number; D: number; w: number }> = [];
+      let sum = 0;
+      for (let i = 0; i < nS; i++) {
+        const u = stream(rg.seed, 61, i, 0xd1);
+        let x = 0, y = 0, w = 0;
+        for (let t = 0; t < 40; t++) {
+          x = (2 * u() - 1) * R; y = (2 * u() - 1) * R;
+          const r = Math.hypot(x, y);
+          w = scatteredAt(rn, x, y) * (1 - sm(0.84, 1.05, r / R));
+          if (u() < w) break;
+        }
+        if (!(w > 0)) continue;
+        const D = law1(u());
+        placed.push({ x, y, D, w: D * D }); sum += D * D;
+      }
+      placed.forEach((p, i) => patch(p.x, p.y, p.D, (lit.cloudsScattered * p.w) / sum, 0.3, 61 * 65536 + i, stream(rg.seed, 62, i, 0xd2)));
+    }
+    // (Crowded in the middle: a dozen or two complexes and super star clusters within the burst, bright glowing regions.)
+    if (lit.cloudsBurst > 0) {
+      const rb = burstRadius(R), u0 = stream(rg.seed, 63, 0, 0xd3), nB = 8 + Math.round(14 * u0());
+      const top = Math.min(1500, Math.max(250, rb * 0.9)), low = Math.min(150, top / 3), law2 = law(low, top, 1.4);
+      const placed: Array<{ x: number; y: number; D: number }> = [];
+      let sum = 0;
+      for (let i = 0; i < nB; i++) {
+        const u = stream(rg.seed, 64, i, 0xd4), D = law2(u()), rr = rb * 0.55 * Math.abs(clamp(gauss(u), -2.5, 2.5)), a = u() * 2 * Math.PI;
+        placed.push({ x: rr * Math.cos(a), y: rr * Math.sin(a), D }); sum += D * D;
+      }
+      placed.forEach((p, i) => patch(p.x, p.y, p.D, (lit.cloudsBurst * p.D * p.D) / sum, 0.35, 64 * 65536 + i, stream(rg.seed, 65, i, 0xd5)));
+    }
   }
 
   // The groups, and their clusters: in a galaxy too large for all of them, in as many groups as there is room for.

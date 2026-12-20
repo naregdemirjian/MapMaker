@@ -70,9 +70,9 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 }
 
 /** The step each setting is set at (undo shows the step of what it took back). */
-const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
+const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', lop: 'shape', where: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'where', 'lop', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -243,18 +243,23 @@ export function GalaxyStudio() {
   const older = !d1 ? 'This map\'s galaxy was made before the studio\'s own shape: its kind, its middle and where its arms begin stay as made.' : undefined;
   // (Where the arms begin counts only without a bar: with one they begin at its ends.)
   // (D915: angular arms count too: past a little, not seen in nature.)
-  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular')] : [])]) : null;
+  // (D918: Lopsided and where stars are born count too.)
+  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular'), opt('lop'), opt('where')] : [])]) : null;
   // (D916, D915's fault: a galaxy past nature has no real twin: the Square spiral was shown beside M51.)
   const twin = d && what?.word !== 'not seen in nature' ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
   // (D917: with rings, de Vaucouleurs' letters: (R) for an outer ring, (r) for an inner one, (nr) for a nuclear one alone.)
   const rl = ringLetters(d && d.gen.shape >= 1 ? d : null);
-  const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${rl.before}${g.bar ? 'SB' : 'S'}${rl.inner}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code) : '';
-  /** (D914) The kind has faded the arms away (S0 and smooth galaxies): the Arms step says so. */
-  const armless = !!d1 && kindOf(d1) < -0.5;
+  // (D918: a ragged one IBm with a bar, as NGC 4449.)
+  const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${rl.before}${g.bar ? 'SB' : 'S'}${rl.inner}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code === 'Im' ? (g.bar ? 'IBm' : 'Im') : kindStop(kindOf(d)).code) : '';
+  /** (D914) The kind has faded the arms away (S0 and smooth galaxies; D918: Im): the Arms step says so. */
+  const ragged = !!d1 && kindOf(d1) > 7.5;
+  const armless = !!d1 && (kindOf(d1) < -0.5 || kindOf(d1) > 9.5);
+  /** (D918) New stars crowded in the middle: a starburst (a blue compact dwarf if small and ragged). */
+  const burst = !!d1 && (d1.dials.where ?? 0.5) < 0.3, compact = burst && ragged && d1!.dials.size < 8000;
   /** (D914) What kind of galaxy it is, in words. */
-  const kindWords = d1 && kindOf(d1) < -3.5 ? 'a smooth galaxy' : armless ? (g.bar ? 'a barred lens-shaped galaxy' : 'a lens-shaped galaxy') : g.bar ? 'a barred spiral' : 'a spiral';
-  const kindPlural = d1 && kindOf(d1) < -3.5 ? 'smooth galaxies' : armless ? 'lens-shaped galaxies' : 'spirals';
+  const kindWords = compact ? 'a blue compact dwarf' : `${d1 && kindOf(d1) < -3.5 ? 'a smooth galaxy' : ragged ? (g.bar ? 'a barred ragged galaxy' : 'a ragged galaxy') : armless ? (g.bar ? 'a barred lens-shaped galaxy' : 'a lens-shaped galaxy') : g.bar ? 'a barred spiral' : 'a spiral'}${burst ? ' with a starburst' : ''}`;
+  const kindPlural = compact ? 'blue compact dwarfs' : d1 && kindOf(d1) < -3.5 ? 'smooth galaxies' : ragged ? 'ragged galaxies' : armless ? 'lens-shaped galaxies' : 'spirals';
   const sb = d ? starsAndBirth(d) : null;
   const armNameList = d1 && armsPart(d1) ? armNames(d1, g.arms) : [];
 
@@ -379,7 +384,7 @@ export function GalaxyStudio() {
             {!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : <>
               {START_GROUPS.map((grp) => <div key={grp.name} className="gs-start-group">
               <div className="gs-more-title">{grp.name}</div>
-              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : 'gs-starts-smooth'}>
+              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : grp.name === 'Lively' ? 'gs-starts-lively' : 'gs-starts-smooth'}>
                 {grp.starts.map((st) => {
                   const sg = gOf(applyStart(d1, st));
                   return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
@@ -418,7 +423,7 @@ export function GalaxyStudio() {
           </>}
           {step === 'shape' && <>
             <h4>What shape is it?</h4>
-            {d && dial('kind', `${kindStop(kindOf(d)).code} · ${kindStop(kindOf(d)).name}`, { fixed: older, step: 0.25, line: older ? undefined : kindOf(d) < 1 ? 'smooth and lens-shaped kinds: the arms fade out by S0, the disc and its dust by E; the kind sets the middle, unless you set it by hand' : 'the kind sets the middle, the winding and where the arms begin, unless you set them by hand' })}
+            {d && dial('kind', `${kindStop(kindOf(d)).code} · ${kindStop(kindOf(d)).name}`, { fixed: older, step: 0.25, line: older ? undefined : kindOf(d) < 1 ? 'smooth and lens-shaped kinds: the arms fade out by S0, the disc and its dust by E; the kind sets the middle, unless you set it by hand' : kindOf(d) > 7 ? 'ragged kinds: the arms fade but one by Sm, that one by Im; the kind sets star birth, where it is and how lopsided, unless you set them by hand' : 'the kind sets the middle, the winding and where the arms begin, unless you set them by hand' })}
             {d && dial('middle', `${dialWord('middle', dialState(d, opt('middle')).value)}`, { fixed: older, step: 0.01 })}
             <div className="gs-dial" data-testid="gs-dial-bar">
               <div className="gs-dial-name"><b>Bar</b> · <span data-testid="gs-value-bar">{g.bar ? 'a bar across the middle' : 'none'}</span><Help text="Old stars in a bar across the middle: two galaxies in three have one, the Milky Way among them." className="gs-q" /></div>
@@ -430,8 +435,11 @@ export function GalaxyStudio() {
             {d ? dial('size', `${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`, { step: 500, tip: 'Its width: the Milky Way is about 100,000 light-years across; the pale band is where spirals lie' })
               : <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
                 from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />}
-            {d1 && <MoreSettings open={more} onOpen={setMore} count={4}>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={6}>
               {dial('birth', dialWord('birth', dialState(d1, opt('birth')).value), { step: 0.01 })}
+              {/* (Step 12a, D918) Where stars are born, and how lopsided: ragged galaxies and starbursts. */}
+              {dial('where', dialWord('where', dialState(d1, opt('where')).value), { step: 0.01 })}
+              {dial('lop', dialWord('lop', dialState(d1, opt('lop')).value), { step: 0.01 })}
               {dial('round', dialWord('round', dialState(d1, opt('round')).value), { step: 0.1 })}
               {dial('sersic', dialWord('sersic', dialState(d1, opt('sersic')).value), { step: 0.05 })}
               <div className="gs-more-row"><span>The disc's clouds, dust and single stars</span><button className="small" onClick={() => { const disc = d1.parts.find((p) => p.type === 'disc'); if (disc) putDesign('details-disc', newRandomDetails(d1, disc.id)); }} data-testid="gs-details-disc" title="New random details for the disc alone: the arms, the middle and the star systems stay">New random details</button></div>
@@ -586,8 +594,9 @@ export function GalaxyStudio() {
           <span className="muted" data-testid="gs-what-line">About {num(g.radiusLy * 2)} light-years across · {armless ? 'no arms' : `${g.arms} ${g.arms === 1 ? 'arm' : 'arms'}`}{sb && ` · ${aboutWords(sb.stars)} stars · ${aboutWords(sb.suns)} Suns' worth of new stars a year`} · {systemsLine(g.systems, kept?.systems)}</span></p>
         <h4>About this</h4>
         <ol className="gs-about" data-testid="gs-about">
-          <li>{armless ? `${kindWords[0].toUpperCase()}${kindWords.slice(1)}${kindCode ? ` (${kindCode})` : ''}, its old stars in a smooth ${kindOf(d1!) < -3.5 ? 'body without a disc' : 'disc round its middle'}, ${g.bar ? 'with a bar across the middle' : 'without a bar'}.` : <>A spiral{kindCode && ` (${kindCode})`} with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</>}</li>
+          <li>{ragged ? `${kindWords[0].toUpperCase()}${kindWords.slice(1)}${kindCode ? ` (${kindCode})` : ''}, its old stars in a thick, uneven body${g.bar ? ', with a bar of old stars' : ''}${armless ? ', without arms' : ', one main arm'}.` : armless ? `${kindWords[0].toUpperCase()}${kindWords.slice(1)}${kindCode ? ` (${kindCode})` : ''}, its old stars in a smooth ${kindOf(d1!) < -3.5 ? 'body without a disc' : 'disc round its middle'}, ${g.bar ? 'with a bar across the middle' : 'without a bar'}.` : <>A spiral{kindCode && ` (${kindCode})`} with {g.arms} {g.arms === 1 ? 'arm' : 'arms'}, wound {windingWord(g.pitch)} ({Math.round(g.pitch)}°), {g.bar ? 'with a bar of old stars across the middle' : 'without a bar'}.</>}</li>
           <li>Its size: {sizeWord(g.radiusLy)}.</li>
+          {d1 && (ragged || burst || (d1.dials.lop ?? 0) >= 0.04 || (d1.dials.where ?? 0.5) !== 0.5) && <li data-testid="gs-about-birth">Its new stars {dialWord('where', d1.dials.where ?? 0.5)}; {dialWord('lop', d1.dials.lop ?? 0)}.</li>}
           {rings.length > 0 && <li data-testid="gs-about-rings">{rings.length === 1 ? 'A ring' : `${rings.length} rings`}: {rings.map((p) => `${ringName(ringWhere(p)).toLowerCase()} ${ringPlace(ringWhere(p))}`).join('; ')}.</li>}
           <li>{num(g.systems)} star systems {armless ? 'through the galaxy' : 'along the arms and in the disc'}, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}

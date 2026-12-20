@@ -17,6 +17,7 @@ import { MAX_ARMS } from './galaxy-glsl.ts';
 import { kindFades, OLD_ROUND, OLD_SERSIC, type SmoothPart } from './galaxy-smooth.ts';
 import type { ArmPattern } from './galaxy-arms.ts';
 import { ringsOfDesign, type RingModel } from './galaxy-rings.ts';
+import { raggedFades, type RaggedPart } from './galaxy-ragged.ts';
 
 const RAD = Math.PI / 180;
 
@@ -44,6 +45,8 @@ export interface StudioModel extends GalaxyModel {
   pattern?: ArmPattern;
   /** The rings (step 11a, D917; galaxy-rings.ts): none kept, none drawn (as before). */
   rings?: RingModel[];
+  /** Ragged and starbursts (step 12a, D918; galaxy-ragged.ts): none kept, drawn as before. */
+  ragged?: RaggedPart;
 }
 
 /** The arm pattern's shape a design keeps (step 9a, D915): only where it is not tidy and curved, so a spiral as before keeps none. */
@@ -104,6 +107,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   // (D914: below the spirals the kind fades the arms (gone by S0), the disc and the dust; the star systems keep riding
   // the arms' carriers, which are kept whole.)
   const t = d.dials.kind ?? 3.25, fades = kindFades(t), pattern = patternOfDesign(d);
+  // (D918: past Sd the arms fade but one, then that one too; the disc grows thicker. As before up to Sd.)
+  const rag = raggedFades(t);
   let barAngle = base;
   for (let k = 0; k < n; k++) {
     const u = (j: number) => partRandom(look, part!, 100 + k * 8 + j);
@@ -123,9 +128,12 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     if (to - from > MOST_TURN) from = to - MOST_TURN;
     // (Turned by whole circles so that it starts within the first: the same arm, as the 3D reads it.)
     const shift = 360 * Math.floor(to / 360);
-    if (fades.arms > 0.02) arms.push({ name: '', rRef, betaRef: betaRef - shift, pitch, from: from - shift, to: to - shift, width: R * (strong ? 0.042 : 0.036), weight: fades.arms < 1 ? weight * fades.arms : weight });
+    const fade = fades.arms * (k === 0 ? rag.main : rag.arms);
+    if (fade > 0.02) arms.push({ name: '', rRef, betaRef: betaRef - shift, pitch, from: from - shift, to: to - shift, width: R * (strong ? 0.042 : 0.036), weight: fade < 1 ? weight * fade : weight });
     ride.push({ key: `a${part!.id}.${k}`, r0, r1: Math.min(r1, rRef * Math.exp((betaRef - shift - (from - shift + 10)) * RAD * tan)) });
   }
+  // (D918: the ragged part, with how much of the arms the kind leaves: each drawn arm's fade, on average.)
+  const ragged = raggedOf(d, t, disc, n ? (fades.arms * (rag.main + (n - 1) * rag.arms)) / n : 0);
   // (Without arms, a bar lies at the pattern's own angle.)
   const bar = hasBar ? { half, width: R * 0.05, angle: barAngle - 360 * Math.floor(barAngle / 360) } : null;
   // (D917: the rings, placed and turned by the bar (or the one it would have), only where the design keeps any.)
@@ -133,7 +141,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   return {
     name: 'A galaxy of your own', radiusLy: R * 1.2, arms, bar,
     // (D912: the middle's light as its dial says, its size growing as the square root, so its light grows as the dial.)
-    bulge: R * 0.045 * Math.sqrt(d.dials.middle ?? 1), disc: R * 0.17, thickness: R * 0.02, home: [0, 0, 0],
+    bulge: R * 0.045 * Math.sqrt(d.dials.middle ?? 1), disc: R * 0.17, thickness: rag.thick !== 1 ? R * 0.02 * rag.thick : R * 0.02, home: [0, 0, 0],
     // (D913: star birth as its dial says, the kind's worked-out value unless set by hand; none kept: as before.)
     ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}),
     // (D914: the smooth middle and the kind's fades, only where the design keeps them: a spiral as before has none.)
@@ -142,10 +150,31 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     // (D915: the arm pattern's shape, only where the design keeps one.)
     ...(pattern ? { pattern } : {}),
     ...(rings.length ? { rings } : {}),
+    // (D918: ragged, lopsided or with its new stars born elsewhere than on the arms, only where the design keeps it.)
+    ...(ragged ? { ragged } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,
       noise: disc ? (disc.values?.roll ? hash4(look, disc.id, disc.values.roll, 7) % 999_999_937 : look) : look,
     },
+  };
+}
+
+/**
+ * (Step 12a, D918) A design's ragged part: past Sd, or lopsided, or with its new stars born elsewhere than on the arms;
+ * none otherwise (drawn as before). Its ways and its clumps from the look seed and the disc's number and New random
+ * details (the disc's), so that new random details for the disc move them.
+ */
+export function raggedOf(d: GalaxyDesign, t: number, disc: GalaxyPart | undefined, armsLeft: number): RaggedPart | undefined {
+  const lop = d.dials.lop ?? 0, where = d.dials.where ?? 0.5;
+  if (!(t > 7) && !(lop > 0) && where === 0.5) return undefined;
+  const look = d.seeds.look, p: GalaxyPart = disc ?? { id: 2, type: 'disc' }, u = (k: number) => partRandom(look, p, 300 + k);
+  const oldAngle = u(0) * 2 * Math.PI;
+  return {
+    t, lop, where, oldAngle,
+    // (The young light to another side: between a third and two thirds of the way round.)
+    youngAngle: oldAngle + (2 / 3 + (2 / 3) * u(1)) * Math.PI,
+    axisAngle: u(2) * Math.PI, axis: 0.5 + 0.35 * u(3),
+    seed: hash4(look, p.id, p.values?.roll ?? 0, 12), armsLeft,
   };
 }

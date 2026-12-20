@@ -85,7 +85,7 @@ export interface GalaxyDesign {
    * winding (degrees); from step 7a (D912, shape 1 alone) the kind (stage 1 Sa to 7 Sd: it only sets worked-out values of
    * others, galaxy-links.ts; none: the kind its winding gives) and the middle (a factor on its light, 1 as before).
    */
-  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number };
+  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number; lop?: number; where?: number };
   parts: GalaxyPart[];
   seeds: { look: number; systems: number; names: number };
   /**
@@ -104,8 +104,8 @@ export interface GalaxyDesign {
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const opt = (key: string) => galaxyOption(key)!;
 /** The dials kept in the design's own `dials` beside the six (steps 7a, 7b and 8a). */
-type DesignDial = 'kind' | 'middle' | 'birth' | 'round' | 'sersic';
-const DESIGN_DIALS: readonly string[] = ['dials.kind', 'dials.middle', 'dials.birth', 'dials.round', 'dials.sersic'];
+type DesignDial = 'kind' | 'middle' | 'birth' | 'round' | 'sersic' | 'lop' | 'where';
+const DESIGN_DIALS: readonly string[] = ['dials.kind', 'dials.middle', 'dials.birth', 'dials.round', 'dials.sersic', 'dials.lop', 'dials.where'];
 /** The arm pattern's values a design keeps (its course, step 3b; its shape, step 9a: D915). */
 const ARM_VALUES: readonly string[] = ['arms.start', 'arms.reach', 'arms.fleece', 'arms.branch', 'arms.angular', 'arms.corners'];
 /** The arm pattern's shape (step 9a, D915), kept only where set. */
@@ -187,7 +187,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   const dials: GalaxyDesign['dials'] = { bar: clampOption(opt('bar'), dials0.bar, g.bar ? 1 : 0), size: clampOption(opt('size'), dials0.size, clampOption(opt('size'), g.radiusLy)), winding: clampOption(opt('winding'), dials0.winding, clampOption(opt('winding'), g.pitch)) };
   // (Step 7a, D912: the kind and the middle, kept only where set, and drawn by the studio's shape alone.)
   // (Step 8a, D914: the middle's Roundness and light, likewise.)
-  if (gen.shape >= 1) for (const k of ['kind', 'middle', 'birth', 'round', 'sersic'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
+  // (Step 12a, D918: Lopsided and where stars are born, likewise.)
+  if (gen.shape >= 1) for (const k of ['kind', 'middle', 'birth', 'round', 'sersic', 'lop', 'where'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
   const seeds = { look, systems: gen.systems === 0 ? look : clampOption(opt('seed'), seeds0.systems, look), names: fin(seeds0.names) && seeds0.names >= 1 ? Math.floor(seeds0.names) >>> 0 || 1 : 1 };
   const map: GalaxyDesign['map'] = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
@@ -417,8 +418,12 @@ const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size,
  * (Step 8a, D914) What draws a round or lens-shaped galaxy: the kind where it is below the spirals (it fades the arms,
  * the disc and the dust there), the middle's Roundness and light where not as before. None in a spiral: its key as before.
  */
-export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; sersic?: number } => ({
-  ...(d.dials.kind !== undefined && d.dials.kind < 1 ? { kind: d.dials.kind } : {}),
+export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; sersic?: number; lop?: number; where?: number } => ({
+  // (Step 12a, D918: past the spirals too, Sd to Im, where it fades the arms but one and thickens the disc; and Lopsided
+  // and where stars are born where not as before.)
+  ...(d.dials.kind !== undefined && (d.dials.kind < 1 || d.dials.kind > 7) ? { kind: d.dials.kind } : {}),
+  ...(d.dials.lop !== undefined && d.dials.lop !== galaxyOption('lop')!.default ? { lop: d.dials.lop } : {}),
+  ...(d.dials.where !== undefined && d.dials.where !== galaxyOption('where')!.default ? { where: d.dials.where } : {}),
   ...(d.dials.round !== undefined && d.dials.round !== galaxyOption('round')!.default ? { round: d.dials.round } : {}),
   ...(d.dials.sersic !== undefined && d.dials.sersic !== galaxyOption('sersic')!.default ? { sersic: d.dials.sersic } : {}),
 });
