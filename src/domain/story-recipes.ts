@@ -2,7 +2,11 @@
 // as with any story line (nothing is drawn that was not entered). A chart waits when it needs what a later step builds.
 import { DEFAULT_STORY, sectionsFromEras, type StorySettings } from './story.ts';
 
-export interface RecipeContext { eras: Array<{ name: string; startDay: number }> }
+export interface RecipeContext {
+  eras: Array<{ name: string; startDay: number }>;
+  /** (D649) Whether characters are placed on the project's maps (their journeys can be drawn). Missing: none. */
+  travellers?: boolean;
+}
 export interface Recipe {
   id: string; name: string; like: string;
   /** The four answers, as the picture of the seven charts says them. */
@@ -35,10 +39,12 @@ export const RECIPES: Recipe[] = [
     after: () => 'Right-click an event, "Make it a section", for a heading across all the columns.',
     make: () => base({ theme: 'paper', lines: 'groups', meet: false, ruler: 'time', direction: 'down', style: { layout: { form: 'columns' }, cards: { show: 'all', width: 200, lines: 3 }, names: { stem: 12 } } }) },
   { id: 'journeys', name: 'Journeys', like: 'like the storyline chart',
-    answers: { lines: 'Who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' },
-    // (D636) Time down the page now; who takes part is ticked by the user, the sections chosen by the user.
-    after: () => 'Tick who takes part in each event (its Properties) for their lines; "Make it a section" on an event for a book.',
-    make: () => base({ theme: 'paper', lines: 'takesPart', meet: true, direction: 'down' }) },
+    answers: { lines: 'Each character (from the map), or who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' },
+    // (D636) Time down the page now; the sections chosen by the user. (D649) Where characters are placed on the maps,
+    // their real journeys: a line for each, meeting where they are at one place; else who takes part, as ticked.
+    after: (c) => (c.travellers ? 'Each character placed on the map has a line; their lines meet where they are at one place at one time. "Make it a section" on an event for a book.'
+      : 'Tick who takes part in each event (its Properties) for their lines; "Make it a section" on an event for a book.'),
+    make: (c) => base({ theme: 'paper', lines: c.travellers ? 'characters' : 'takesPart', meet: true, direction: 'down' }) },
   // (D642) Lasting events (a life, a reign) as bars with their names inside, on the lines of who takes part (D648: and
   // for countries' own lines, the chart after it); a line per group or one story works as well.
   { id: 'lifespans', name: 'Lifespans', like: 'like the dwarves chart',

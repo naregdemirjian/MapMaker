@@ -27,6 +27,11 @@ export interface SLEvent {
    * with (or on any, where either has none).
    */
   who?: string[];
+  /**
+   * (D649) Holds nothing and takes no lane of its own: characters at one place for a while (their lines run together
+   * under it), so what happens meanwhile stays on the line itself. Never gathered, never a bar.
+   */
+  hollow?: boolean;
 }
 
 /** The sizes the look gives (D379): every distance the layout keeps. */
@@ -101,6 +106,8 @@ export interface SLOptions {
    * they have no events (within the story's length), each perhaps starting from another line and ending in one.
    */
   spans?: ReadonlyMap<string, SLSpan>;
+  /** (D649) Lines with dates of their own put in the order where those meeting lie close all the same (characters'). */
+  reorder?: boolean;
 }
 
 /**
@@ -184,7 +191,7 @@ export function nestEvents(events: SLEvent[], flat = false): Node[] {
   const top: Node[] = [];
   for (const n of nodes) {
     const len = n.end - n.e.t0;
-    const holder = n.e.apart || flat ? undefined : byLength.find((c) => c !== n && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
+    const holder = n.e.apart || flat ? undefined : byLength.find((c) => c !== n && !c.e.hollow && c.end - c.e.t0 > len && c.e.t0 <= n.e.t0 && n.end <= c.end && together(c.e, n.e));
     if (holder) holder.kids.push(n); else top.push(n);
   }
   const order = (l: Node[]) => { l.sort((a, b) => a.e.t0 - b.e.t0 || (b.end - b.e.t0) - (a.end - a.e.t0) || (a.e.id < b.e.id ? -1 : 1)); l.forEach((n) => order(n.kids)); };
@@ -326,7 +333,7 @@ function gather(nodes: Node[], c: Ctx): Node[] {
   for (const n of nodes) {
     const open = n.kids.length && !c.folded.has(n.e.id) && !c.auto.has(n.e.id);
     // (Those folded by hand have room of their own on the even ruler.)
-    if (open || (c.even && n.kids.length && c.folded.has(n.e.id)) || xOf(n.end) - xOf(n.e.t0) >= m.gather) { out.push(n); continue; }
+    if (open || n.e.hollow || (c.even && n.kids.length && c.folded.has(n.e.id)) || xOf(n.end) - xOf(n.e.t0) >= m.gather) { out.push(n); continue; }
     const k = cellOf(n.e.t0), l = cells.get(k) ?? [];
     l.push(n); cells.set(k, l);
   }
@@ -371,7 +378,7 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     // (Folded by itself, zoomed out: a lasting stop with its name, that may be gathered with others.)
     const lasting = n.end > n.e.t0, x1 = lasting ? Math.max(xOf(n.end), x0 + 16) : x0;
     // (D642) Bars: a lasting event (holding nothing) a bar, its name inside where it fits, else after its end.
-    if (m.form === 'bars' && lasting && !n.kids.length) {
+    if (m.form === 'bars' && lasting && !n.kids.length && !n.e.hollow) {
       const inside = x1 - x0 >= Math.min(n.e.barW ?? Infinity, n.e.pillW ?? n.e.box.w) + 16;
       return { n, kind: 'stop', x0, x1, bx0: x0, bx1: x1, point: false, inner: null, lane: 0, up: 0, down: 0, stop: null, bar: inside ? 'in' : 'out' };
     }
@@ -407,6 +414,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
     // (D642) Bars: a moment while a bar runs sits on the bar (the first lane whose bar covers it, one a moment).
     const laneBar: Array<Item | undefined> = [], onBar = new Map<number, Set<number>>();
     for (const it of cluster) {
+      // (D649) A meeting of characters on the line itself, taking no lane: what happens meanwhile is on the line too.
+      if (it.n.e.hollow) { it.lane = 0; continue; }
       if (it.point && laneBar.length) {
         // (D648) Only on a bar of its own people (one they share), not on another's that happens to run then.
         const k = laneBar.findIndex((b, i) => !!b && b.x0 + 4 < it.x0 && b.x1 - 4 > it.x0 && !onBar.get(i)?.has(it.n.e.t0) && sameWho(b.n.e, it.n.e));
@@ -425,7 +434,8 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
       if (on.some((x) => x <= textEnd)) it.bar = 'out';
       else if (on.length) it.room = Math.min(...on) - it.x0 - 8;
     }
-    const lanes = laneEnd.length;
+    // (D649) The line itself, even where it holds only meetings of characters (which take no lane).
+    const lanes = Math.max(1, laneEnd.length);
     // Beside each lane, by distance from it: this cluster's grounds and folded stops, then its names as placed.
     const sky = new Map<string, Placed[]>(), skyNames = new Map<string, Placed[]>();
     const put = (key: string, p: Placed) => { const l = sky.get(key) ?? []; l.push(p); sky.set(key, l); };
@@ -606,7 +616,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   // (D629) Lines that meet: in the order where those meeting often lie close; an event shared named on the highest of
   // its lines only (above it: the others come in under it), so the others keep no room for its name.
   // (D648) Lines with dates of their own (countries) keep the order given: each beside the one it came from or joined.
-  const order = o.meet && !o.spans ? orderLines(events, o.lines) : o.lines;
+  const order = o.meet && (!o.spans || o.reorder) ? orderLines(events, o.lines, o.reorder ? new Set(o.spans?.keys()) : undefined) : o.lines;
   const rank = new Map(order.map((l, i) => [l, i]));
   const onLine = (e: SLEvent, line: string): SLEvent => {
     if (!o.meet || e.lines.length < 2) return e;
@@ -757,7 +767,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   }
   // (D629) Lines meeting at the stops they share.
   if (o.meet) {
-    meetAt(laid, m);
+    meetAt(laid, m, new Set(events.filter((e) => e.hollow).map((e) => e.id)), o.spans);
     // (Where the highest line has no stop of its own for an event, gathered or folded away there, it is named on a
     // lower line after all: laid again once, with room for its name there.)
     if (!namedBelow.size) {
@@ -829,7 +839,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
  * moving a line only for a real gain, so equal choices keep it and an event added moves little. Lines sharing nothing
  * keep their places (Other events stays last).
  */
-export function orderLines(events: readonly SLEvent[], lines: readonly string[]): string[] {
+export function orderLines(events: readonly SLEvent[], lines: readonly string[], free?: ReadonlySet<string>): string[] {
   const n = lines.length, idx = new Map(lines.map((l, i) => [l, i]));
   const W = Array.from({ length: n }, () => new Float64Array(n));
   for (const e of events) {
@@ -838,7 +848,8 @@ export function orderLines(events: readonly SLEvent[], lines: readonly string[])
     const w = 1 / (ls.length - 1);
     for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) { W[ls[i]][ls[j]] += w; W[ls[j]][ls[i]] += w; }
   }
-  const moving = lines.map((_, i) => i).filter((i) => W[i].some((v) => v > 0));
+  // (D649) `free`: these move too though they share nothing (characters' lines: one met by nobody makes way).
+  const moving = lines.map((_, i) => i).filter((i) => W[i].some((v) => v > 0) || !!free?.has(lines[i]));
   if (moving.length < 3) return lines.slice();
   // The places the lines that move may take (theirs to begin with), and the lines in them.
   const slots = moving.slice(), at = moving.slice();
@@ -881,13 +892,13 @@ export function orderLines(events: readonly SLEvent[], lines: readonly string[])
  * either's between are run together (the line stays with the other, however far). A stop on a strand or in a box
  * (not on its line itself) stays bridged.
  */
-function meetAt(laid: SLLaid, m: SLMetrics): void {
+function meetAt(laid: SLLaid, m: SLMetrics, hollow: ReadonlySet<string> = new Set(), spans?: ReadonlyMap<string, SLSpan>): void {
   const axis = new Map(laid.lines.map((l) => [l.id, l]));
   const by = new Map<string, SLStop[]>();
   for (const s of laid.stops) if (s.kind !== 'gathered') { const l = by.get(s.id) ?? []; l.push(s); by.set(s.id, l); }
   const gap = Math.max(m.line + 4, 8), lead = m.stop / 2 + 3;
   interface Visit { x0: number; x1: number; y: number; host: string }
-  const visits = new Map<string, Visit[]>(), gone = new Set<SLStop>();
+  const visits = new Map<string, Visit[]>(), gone = new Set<SLStop>(), long: Array<{ line: string; v: Visit }> = [];
   for (const [id, l] of by) {
     if (l.length < 2) continue;
     const sorted = [...l].sort((a, b) => a.y - b.y), host = sorted[0];
@@ -896,8 +907,10 @@ function meetAt(laid: SLLaid, m: SLMetrics): void {
     come.forEach((s, i) => {
       gone.add(s);
       const v = visits.get(s.line) ?? [];
-      v.push({ x0: Math.min(host.x0, s.x0) - lead, x1: Math.max(host.x1, s.x1) + lead, y: host.y + (i + 1) * gap, host: host.line });
+      const visit = { x0: Math.min(host.x0, s.x0) - lead, x1: Math.max(host.x1, s.x1) + lead, y: host.y + (i + 1) * gap, host: host.line };
+      v.push(visit);
       visits.set(s.line, v);
+      if (hollow.has(id)) long.push({ line: s.line, v: visit });
     });
     laid.meets.push({ id, host: host.line, lines: [host.line, ...come.map((s) => s.line)], x0: host.x0, x1: host.x1, y0: host.y, y1: host.y + come.length * gap });
   }
@@ -910,7 +923,19 @@ function meetAt(laid: SLLaid, m: SLMetrics): void {
   for (const g of laid.grounds) add(g.line, g.x0, g.x1);
   for (const p of laid.paths) if (p.strand) add(p.line, Math.min(...p.pts.map((q) => q[0])), Math.max(...p.pts.map((q) => q[0])));
   const between = (line: string, a: number, b: number) => (own.get(line) ?? []).some(([x0, x1]) => x1 > a && x0 < b);
+  // (D649) A character's line with the others at one place for a while goes back to its own level for each thing of its
+  // own meanwhile (its own event's stop, box or side line), and comes back after: the long visit cut around them.
+  for (const { line, v } of long) {
+    const inside = (own.get(line) ?? []).filter(([a, b]) => b > v.x0 && a < v.x1).sort((p, q) => p[0] - q[0]);
+    if (!inside.length) continue;
+    const vs = visits.get(line)!, pieces: Visit[] = [];
+    let from = v.x0;
+    for (const [a, b] of inside) { if (a - 8 - from >= 12) pieces.push({ ...v, x0: from, x1: a - 8 }); from = Math.max(from, b + 8); }
+    if (v.x1 - from >= 12) pieces.push({ ...v, x0: from });
+    vs.splice(vs.indexOf(v), 1, ...pieces);
+  }
   for (const [line, vs] of visits) {
+    if (!vs.length) continue;
     const ln = axis.get(line)!, y = ln.y;
     vs.sort((a, b) => a.x0 - b.x0);
     // Visits run together where they are to the same line, near, with nothing of either line's between.
@@ -930,8 +955,10 @@ function meetAt(laid: SLLaid, m: SLMetrics): void {
       const xs = Math.min(a, Math.max(prev, Math.min(a - 8, Math.max(a - m.bend, before + 2)))), xe = Math.max(b + 8, Math.min(b + m.bend, after - 2));
       // (A line starts on its own level, where its name is, even when its first stop is a meeting; one with nothing of
       // its own after its last meeting ends in it.)
-      const endsIn = ri === runs.length - 1 && after === Infinity;
-      if (ri === 0) pts.push([Math.min(ln.x0, xs), y]);
+      // (D649) A line with dates of its own that go on after its last meeting goes back to its level, on to its end; one
+      // whose first stop is a meeting starts a little before its bend, clear of its name.
+      const endsIn = ri === runs.length - 1 && after === Infinity && !(spans?.has(line) && ln.x1 > b + m.bend);
+      if (ri === 0) pts.push([Math.min(ln.x0, spans?.has(line) ? xs - 16 : xs), y]);
       pts.push([xs, y]);
       for (const v of run) pts.push([v.x0, v.y], [v.x1, v.y]);
       if (!endsIn) pts.push([xe, y]);
