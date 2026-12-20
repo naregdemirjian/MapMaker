@@ -839,7 +839,7 @@ async function main(): Promise<void> {
     assert.ok(dragged.changed >= 3, `the quick picture follows the dial while the render is made (new ${dragged.changed} times)`);
     // (The plan's rule: the flat picture follows only if it costs under 10 % of the big picture's time: its own time,
     // its draft maps included. The dial's own work on the page, its words and settings, comes on top: reported.)
-    assert.ok(dragged.spent <= dragged.seconds * 0.11, `the quick picture takes at most a tenth of the render's time (${(100 * dragged.spent / dragged.seconds).toFixed(1)} %)`);
+    assert.ok(dragged.spent <= dragged.seconds * 0.1, `the quick picture takes at most a tenth of the render's time (${(100 * dragged.spent / dragged.seconds).toFixed(1)} %)`);
     await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-held') === '0', undefined, { polling: 200 });
     await page.waitForFunction(() => /Sharpening|Sharp/.test(document.querySelector('[data-testid=gs-status]')?.textContent ?? '') && document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '0', undefined, { polling: 200 });
     await h.screenshot('final-sharing-studio-after');

@@ -1561,7 +1561,7 @@ export class GalaxyVolume {
   view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
     if (!this.ok) return null;
     // (D909) While a final picture is made, the working view waits: the latest picture it made of this galaxy stays.
-    if (this.finals.size) return this.heldView(g, look, alpha);
+    if (this.finals.size) return this.heldView(g, look, shotOf(view, k), alpha);
     this.heldDrawn = '';
     this.frame(now);
     const wk = this.work;
@@ -1601,13 +1601,15 @@ export class GalaxyVolume {
   private heldDrawn = '';
   /**
    * (D909) The working view while a final picture is made: no samples taken and no maps painted (the card is the final
-   * picture's), the latest picture it made of this galaxy shown as it was; null when it has none.
+   * picture's), the latest picture it made of this very view (this galaxy, camera and size) shown as it was; null when
+   * it has none (never another view's picture).
    */
-  private heldView(g: GalaxySettings, look: GalaxyAppearance, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held: boolean } | null {
+  private heldView(g: GalaxySettings, look: GalaxyAppearance, full: GalaxyShot, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held: boolean } | null {
     const p = this.prepared, shape = volumeKey(g);
     if (!p || p.key !== shape) return null;
+    const mine = `${p.key}|${p.size}|${shotKey(full)}|${lightKey(look)}|${alpha ? 1 : 0}|`;
     let best: Accumulator | null = null;
-    for (const a of this.work.accs) if (a.n > 0 && a.shot && a.key.startsWith(`${shape}|`) && (!best || a.at > best.at)) best = a;
+    for (const a of this.work.accs) if (a.n > 0 && a.shot && a.key.startsWith(mine) && (!best || a.at > best.at)) best = a;
     if (!best) return null;
     const sm = this.work.small, exposure = p.look >= 4 ? this.designExposure(g, look, 'last') : sm?.exposure ?? 1;
     const key = `${best.key}|${best.n}|${exposure}|${look.exposure}|${look.glow}|${alpha ? 1 : 0}`;
@@ -1757,7 +1759,7 @@ export class GalaxyVolume {
         // (Its time per million pixels, the small copy's included: the read-back waits for both, the maps being painted
         // before, and at most one batch of slices: D900.)
         st.quickMs = st.quickMs * 0.6 + ((performance.now() - t0) / ((dShot.width * dShot.height * 1.1) / 1e6)) * 0.4;
-        if (held) { const spent = performance.now() - tHeld; st.heldNext = performance.now() + spent * 9; this.heldSpent += spent; }
+        if (held) { const spent = performance.now() - tHeld; st.heldNext = performance.now() + spent * 10; this.heldSpent += spent; }
         q.for = dKey; q.shot = dShot; q.whole = !moving; q.drawn = ++st.quickDrawn;
         st.quickJob = null;
       } else {
