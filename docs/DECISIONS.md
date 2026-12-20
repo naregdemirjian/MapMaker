@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D651. The four browser suites after the story line and flat maps steps (D623–D650); meeting names kept apart (20 December 2026)
+
+**Plan.** Run the four browser suites on one snapshot of the commit after the story line steps (D623–D650) and flat maps
+steps (D631–D647); mend what fails. With them the two story line faults D649 and D650 left open.
+
+**The suites.** Workflows 134 of 134, vertical slice 25 of 25, city maps 11 of 11, star map 20 of 20, on the first
+run: nothing failed, so nothing in the tests or the app was changed for them. No test browser or service of an earlier
+run was on the suites' ports (4395, 4396, 4399): three services of earlier helpers' scratch tours were still running
+on 4810–4812, apart from them.
+
+**Meeting names piled up (D649 left; mended).** On the Journeys view ("A line for: Each character", the Mongols
+example), meetings close together stacked their place names one over another on the side above the bundle (the only
+side they were allowed: the lines that come in run under it), each stem running through the names nearer the line
+(Kiev, Mongol Empire and Sarai 1242; Almaliq and Samarkand; Sarai twice). Now a meeting's name may also go on the other
+side, past the lines that come in under the band (`SLEvent.under`: their number × their spacing, half a stop and a
+stem), and goes there where it would stack or its stem cross a name; above stays first where it is free. A name below
+starts its stem at the band's edge. Where a name below lies where the lines come in or leave, they run on under the
+band past it and then bend (`meetAt`), not through it; never past the host line's end, nor so far that the bend back
+runs through a name of the line's own (it is steeper there). Names above only, or Columns: as before (all above).
+Measured on the Mongols example (D649's steps, 1,916 × 1,118): stems through place names across 4 → 0, two steps
+closer 3 → 0, wrapped 4 → 1, true to time 8 → 2; place names overlapping 0; down the page 0 as before.
+
+**Dropping an event onto a character's line (D650 left; checked, no fault).** In the test browser, "Karakorum walled"
+dragged from Other events onto Subutai's line: the tip "1 January 1235 · onto "Subutai"", Subutai ticked as taking
+part, the stop on his line; one Ctrl+Z takes it back (no one ticked).
+
+**Checked.** `test/story-journey-lines.test.ts` (+1: four meetings close together, names on both sides, no stem
+through a name, none overlapping, the names below past the band and clear of the next line, no bend through a name,
+names above only kept above; it fails without the change); type check; `npm test`; build. Pictures: before, D649's
+`story/9-journeys/after-3-characters-closer.png`; after, `e651/story/` (journeys chart, across, closer, wrapped, true
+to time, the drop).
+
+**Left.** Wrapped and true to time still have one and two stems through a place name where three meetings fall within
+a name's width; the example's Dadu still reads "Zhongdu" (D625).
+
 ### D650. Story line step 10: what-ifs as forks, "A line for: Each branch"; the Branches chart is ready (20 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 10, the last ready-made chart. The user puts little weight on alternative timelines (9 December), so small.

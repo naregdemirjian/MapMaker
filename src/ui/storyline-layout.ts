@@ -32,6 +32,11 @@ export interface SLEvent {
    * under it), so what happens meanwhile stays on the line itself. Never gathered, never a bar.
    */
   hollow?: boolean;
+  /**
+   * (D651) A meeting of characters named on the highest of its lines: its name may also go on the other side, this far
+   * out at least (past the lines that come in under it), where meetings close together would stack their names.
+   */
+  under?: number;
 }
 
 /** The sizes the look gives (D379): every distance the layout keeps. */
@@ -497,19 +502,20 @@ function sequence(given: Node[], c: Ctx, turn: { n: number }): Block {
       const strand = lanes > 1 && it.lane > 0;
       // (D642) Columns: a side line's names on its far side (not between it and the line, where other bends pass).
       const wanted: -1 | 1 = n.e.side ?? (m.form === 'columns' && strand ? (it.lane % 2 ? -1 : 1) : m.place === 'above' ? -1 : m.place === 'below' ? 1 : strand ? (it.lane % 2 ? -1 : 1) : (turn.n++ % 2 ? 1 : -1));
-      const sides: Array<-1 | 1> = !n.e.side && m.place === 'alternate' && !strand ? [wanted, -wanted as -1 | 1] : [wanted];
+      const sides: Array<-1 | 1> = n.e.under !== undefined && !strand ? [-1, 1] : !n.e.side && m.place === 'alternate' && !strand ? [wanted, -wanted as -1 | 1] : [wanted];
+      const leastOn = (sd: -1 | 1) => (sd > 0 && n.e.under !== undefined ? Math.max(least, n.e.under) : least);
       // (storyline-39) A place where the stem runs through no name comes first; then one whose name lies over fewer
       // stems of what follows in the cluster (they would run through it); then the nearest.
       const after = cluster.slice(cluster.indexOf(it) + 1).filter((o) => o.kind !== 'ground' && o.lane === it.lane).map((o) => (o.point ? o.x0 : (o.x0 + Math.min(o.x1, o.x0 + 120)) / 2));
       const over = (dx: number) => after.filter((x) => x > lx0 + dx + 8 && x < lx1 + dx - 8).length;
       type Spot = { d: number; clear: boolean; over: number };
       const better = (a: Spot, b: Spot) => (a.clear !== b.clear ? a.clear : a.over !== b.over ? a.over < b.over : a.d < b.d - 0.5);
-      const at = (sd: -1 | 1, dx: number): Spot => ({ ...fitClear(it.lane, sd, lx0 + dx, lx1 + dx, box.h, least, cx), over: over(dx) });
+      const at = (sd: -1 | 1, dx: number): Spot => ({ ...fitClear(it.lane, sd, lx0 + dx, lx1 + dx, box.h, leastOn(sd), cx), over: over(dx) });
       let best = at(wanted, 0), side = wanted, shift = 0;
       for (const sd of sides.slice(1)) { const o = at(sd, 0); if (better(o, best)) { side = sd; best = o; } }
       // (Where both sides are crowded, or its name would lie over the stems of what follows, the name may slide along,
       // its stem still under it, rather than stand far off.)
-      if ((best.d > least || !best.clear || best.over > 0) && !gathered) {
+      if ((best.d > leastOn(side) || !best.clear || best.over > 0) && !gathered) {
         const most = Math.max(0, box.w / 2 - 14);
         for (const sd of sides) for (const dx of [-most / 2, most / 2, -most, most]) {
           const o = at(sd, dx);
@@ -621,6 +627,9 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   const onLine = (e: SLEvent, line: string): SLEvent => {
     if (!o.meet || e.lines.length < 2) return e;
     const host = e.lines.reduce((a, b) => ((rank.get(b) ?? Infinity) < (rank.get(a) ?? Infinity) ? b : a));
+    // (D651) A meeting of characters: named above, or below past the lines that come in under it, where meetings close
+    // together would stack their names (and run stems through each other).
+    if (host === line && e.hollow && !e.side && m.place === 'alternate' && m.form !== 'columns') return { ...e, side: -1, under: (e.lines.length - 1) * Math.max(m.line + 4, 8) + m.stop / 2 + 3 + m.stem };
     return host === line ? (e.side ? e : { ...e, side: -1 }) : namedBelow.has(e.id) ? e : { ...e, box: { w: m.stop, h: 1 }, side: undefined };
   };
   for (const line of order) trees.set(line, nestEvents(events.filter((e) => e.lines.includes(line)).map((e) => onLine(e, line)), m.form === 'bars'));
@@ -916,6 +925,15 @@ function meetAt(laid: SLLaid, m: SLMetrics, hollow: ReadonlySet<string> = new Se
   }
   if (!gone.size) return;
   laid.stops = laid.stops.filter((s) => !gone.has(s));
+  // (D651) The names of meetings of characters put below their band, by the line they are on.
+  const below = new Map<string, Array<{ x0: number; x1: number }>>();
+  const named = new Map<string, Array<{ x0: number; x1: number }>>();
+  for (const s of laid.stops) {
+    if (s.h <= 2 || s.kind === 'folded') continue;
+    const r = labelRect(s), l = named.get(s.line) ?? [];
+    l.push({ x0: r.x0, x1: r.x1 }); named.set(s.line, l);
+    if (hollow.has(s.id) && s.side > 0) { const bl = below.get(s.line) ?? []; bl.push({ x0: r.x0, x1: r.x1 }); below.set(s.line, bl); }
+  }
   // What each line has of its own along it (stops, boxes, strands): a bend keeps off them.
   const own = new Map<string, Array<[number, number]>>();
   const add = (line: string, a: number, b: number) => { const l = own.get(line) ?? []; l.push([a, b]); own.set(line, l); };
@@ -949,10 +967,23 @@ function meetAt(laid: SLLaid, m: SLMetrics, hollow: ReadonlySet<string> = new Se
     const pts: Array<[number, number]> = [];
     let prev = -Infinity;
     runs.forEach((run, ri) => {
-      const a = run[0].x0, b = run[run.length - 1].x1;
+      let a = run[0].x0, b = run[run.length - 1].x1;
       const before = Math.max(-Infinity, ...mine.filter(([, x1]) => x1 <= a).map(([, x1]) => x1));
       const after = Math.min(Infinity, ...mine.filter(([x0]) => x0 >= b).map(([x0]) => x0));
-      const xs = Math.min(a, Math.max(prev, Math.min(a - 8, Math.max(a - m.bend, before + 2)))), xe = Math.max(b + 8, Math.min(b + m.bend, after - 2));
+      // (D651) A meeting's name below the band where its lines come in or leave: they run on under the band past it,
+      // then bend (not through the name).
+      // (Not so far that the bend would run through a name of the line's own, on its way back to its level.)
+      const names = (named.get(line) ?? []);
+      const nameAfter = Math.min(Infinity, ...names.filter((r) => r.x1 > b).map((r) => r.x0)), nameBefore = Math.max(-Infinity, ...names.filter((r) => r.x0 < a).map((r) => r.x1));
+      for (const r of below.get(run[0].host) ?? []) {
+        if (r.x0 < b + m.bend && r.x1 > b - 4) b = Math.max(b, Math.min(r.x1 + 6, after - 12, nameAfter - 20, b + 200, (axis.get(run[0].host)?.x1 ?? Infinity) - 2));
+        if (r.x1 > a - m.bend && r.x0 < a + 4) a = Math.min(a, Math.max(r.x0 - 6, before + 12, nameBefore + 20, a - 200, (axis.get(run[0].host)?.x0 ?? -Infinity) + 2));
+      }
+      // (Where a name of its own is near, the bend is steeper, back on its level before it.)
+      const land0 = a < run[0].x0 ? nameBefore + 2 : -Infinity, land1 = b > run[run.length - 1].x1 ? nameAfter - 2 : Infinity;
+      if (a < run[0].x0) run[0] = { ...run[0], x0: a };
+      if (b > run[run.length - 1].x1) run[run.length - 1] = { ...run[run.length - 1], x1: b };
+      const xs = Math.min(a, Math.max(prev, Math.min(a - 8, Math.max(a - m.bend, before + 2, land0)))), xe = Math.max(b + 8, Math.min(b + m.bend, after - 2, land1));
       // (A line starts on its own level, where its name is, even when its first stop is a meeting; one with nothing of
       // its own after its last meeting ends in it.)
       // (D649) A line with dates of its own that go on after its last meeting goes back to its level, on to its end; one
