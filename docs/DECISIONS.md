@@ -97,7 +97,7 @@ band (1.2 levels on average: no change). Cause: Sa's four arms wound at 5° over
 
 **Checked.** Type check; `npm test` (1,580 pass); the build; the studio's browser check on a snapshot, 9 of 9: `stills` (the
 18 renewed, then made again identical), `studio`, `keys`, `agree`, `face`, `starts`, `arms`, `smooth`; the workflow check
-once: WORKFLOW_PLACEHOLDER. Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-9c/`.
+once: 134 of 134 pass (the Milky Way's step renders it as look 5). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-9c/`.
 
 **Left**: 11a, 12a, 13a, 14a, 16a, 17b; Sa's haze; older galaxies' star systems off the drawn arms' push (as before).
 
