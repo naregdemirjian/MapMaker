@@ -69,7 +69,7 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 /** The step each setting is set at (undo shows the step of what it took back). */
 const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { start: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'round', 'sersic'], arms: ['arms', 'winding', 'seed', 'start', 'reach'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -239,7 +239,8 @@ export function GalaxyStudio() {
   // (Where the studio's shape does not draw the galaxy, a kept map's older one: the kind, the middle and the arms' course stay as made.)
   const older = !d1 ? 'This map\'s galaxy was made before the studio\'s own shape: its kind, its middle and where its arms begin stay as made.' : undefined;
   // (Where the arms begin counts only without a bar: with one they begin at its ends.)
-  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')])]) : null;
+  // (D915: angular arms count too: past a little, not seen in nature.)
+  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular')] : [])]) : null;
   const twin = d ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
   const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${g.bar ? 'SB' : 'S'}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code) : '';
@@ -352,7 +353,7 @@ export function GalaxyStudio() {
             {!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : <>
               {START_GROUPS.map((grp) => <div key={grp.name} className="gs-start-group">
               <div className="gs-more-title">{grp.name}</div>
-              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : 'gs-starts-smooth'}>
+              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : 'gs-starts-smooth'}>
                 {grp.starts.map((st) => {
                   const sg = gOf(applyStart(d1, st));
                   return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
@@ -364,7 +365,7 @@ export function GalaxyStudio() {
                 })}
               </div>
               </div>)}
-              <p className="gs-note">Each is like a real galaxy: point at one to see it big. It replaces the Shape and Arms settings{lockedKept ? `, keeping ${lockedKept} locked` : ' (a locked dial stays)'}; the Map step, the name and the view stay.</p>
+              <p className="gs-note">Each but the last group is like a real galaxy: point at one to see it big. It replaces the Shape and Arms settings{lockedKept ? `, keeping ${lockedKept} locked` : ' (a locked dial stays)'}; the Map step, the name and the view stay.</p>
               <h4>My galaxies <Help text="Galaxies you keep here are offered in every project, on this computer. Only their shape is kept: no star systems held, no names of a project's own." className="gs-q" /></h4>
               {mine.length > 0 && <div className="gs-starts" role="list" aria-label="My galaxies" data-testid="gs-mine">
                 {mine.map((m) => <span key={m.id} className="gs-start-wrap" role="listitem">
@@ -418,6 +419,8 @@ export function GalaxyStudio() {
               : <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set('arms')({ arms: v })} />}
             {d ? dial('winding', `${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`, { fixed, step: 0.25, tip: 'How far the arms open out as they go round (degrees): tight in big-middled spirals, open in loose ones; the pale band is where spirals of this kind lie' })
               : <Dial id="winding" name="Winding" value={`${Math.round(g.pitch)}° · ${windingWord(g.pitch)}`} min={4} max={40} at={g.pitch} left="tight" right="open" locked={fixed} line="How far the arms open out as they go round." onChange={(v) => set('winding')({ pitch: v })} />}
+            {/* (Step 9a, D915) Tidy or fleecy: the galaxy's own arms, or many short pieces of arm about where they ran. */}
+            {d1 && dial('fleece', dialWord('fleece', dialState(d1, opt('fleece')).value), { step: 0.01 })}
             <div className={`gs-dial ${fixed ? 'locked' : ''}`} data-testid="gs-dial-seed" title={fixed}>
               <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
               <div className="gs-seed">
@@ -426,9 +429,14 @@ export function GalaxyStudio() {
               </div>
               <div className="gs-dial-line">Where each arm starts and how it wanders: the same number, the same galaxy.</div>
             </div>
-            {d1 && <MoreSettings open={more} onOpen={setMore} count={4}>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={7}>
               {dial('start', dialWord('start', dialState(d1, opt('start')).value), { step: 0.005, tip: g.bar ? 'How far out the arms begin, as a share of the size: with a bar they begin at its ends, so this shows once the bar is gone' : undefined })}
               {dial('reach', dialWord('reach', dialState(d1, opt('reach')).value), { step: 0.01 })}
+              {dial('branch', dialWord('branch', dialState(d1, opt('branch')).value), { step: 0.01 })}
+              {/* (Step 9a, D915) The odd shapes: angular arms, past nature but a little. */}
+              <div className="gs-more-title">Odd shapes</div>
+              {dial('angular', dialWord('angular', dialState(d1, opt('angular')).value), { step: 0.01 })}
+              {dial('corners', dialWord('corners', dialState(d1, opt('corners')).value), { step: 1, tip: 'How many corners angular arms turn round in one turn: 4 a square spiral, 6 a six-sided one (shows once Arm shape is angular)' })}
               <div className="gs-more-row"><span>The arms' wander</span><button className="small" onClick={() => { const a = armsPart(d1); if (a) putDesign('details-arms', newRandomDetails(d1, a.id)); }} disabled={!armsPart(d1)} data-testid="gs-details-arms" title="New random details for the arms alone: how each wanders; the rest stays">New random details</button></div>
               {armNameList.length > 0 && <div className="gs-arm-names" data-testid="gs-arm-names">
                 <div className="gs-more-title">Names of the arms</div>

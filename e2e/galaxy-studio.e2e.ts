@@ -67,8 +67,12 @@ const NEW = newDesign(SIX, 1);
 const LOOK2: [string, Record<string, unknown>] = ['studio-new', { ...SIX, v: 2, design: { ...NEW, gen: { ...NEW.gen, look: 2 } } }];
 /** One made at step 5a (D905): look 3, the dust its clouds place, colours from star ages. */
 const LOOK3: [string, Record<string, unknown>] = ['studio-5a', { ...SIX, v: 2, design: { ...NEW, gen: { ...NEW.gen, look: 3 } } }];
-/** One made now (D906): look 4, look 3 through a Hubble-like camera, one exposure for every view. */
-const LOOK4: [string, Record<string, unknown>] = ['studio-5b', { ...SIX, v: 2, design: NEW }];
+/**
+ * One made at step 5b (D906): look 4, look 3 through a Hubble-like camera, one exposure for every view. From step 9a
+ * (D915) drawn as look 5, with the new way of drawing arms (decision 1, D908: looks follow the app): its stills renewed
+ * with that decision entry.
+ */
+const LOOK4: [string, Record<string, unknown>] = ['studio-5b', { ...SIX, v: 2, design: { ...NEW, gen: { ...NEW.gen, look: 4 } } }];
 const VIEWS: Array<[string, Record<string, unknown>]> = [
   ['above', { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' }],
   ['tilted', { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' }],
@@ -1276,6 +1280,61 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const second = await keyOf();
     for (const k of ['kind', 'bar', 'size', 'winding', 'middle']) assert.equal(second[k], firstDials[k], `${k} as the first galaxy's`);
+  });
+
+  if (only('arms')) await h.step('the new way of drawing arms (D915): the Fleecy and Square spiral starts; Tidy or fleecy, Branching, Arm shape and Corners per turn; kept with the map', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Arms');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Square One');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    // Fleecy among the spirals, like NGC 4414; the Square spiral beyond real galaxies.
+    await page.getByTestId('gs-start-pic-fleecy').waitFor();
+    await page.getByTestId('gs-starts-beyond').getByTestId('gs-start-pic-square').waitFor();
+    await page.getByTestId('gs-start-fleecy').click();
+    await away();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Fleecy/);
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4414/);
+    await page.getByTestId('gs-step-arms').click();
+    assert.match(await text('gs-value-fleece'), /very fleecy, many pieces/);
+    await sharp();
+    await h.screenshot('arms-1-fleecy-like-ngc4414');
+    // The Square spiral: angular arms, four corners a turn, not seen in nature.
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-start-square').click();
+    await away();
+    assert.match(await text('gs-common'), /not seen in nature/);
+    await page.getByTestId('gs-step-arms').click();
+    assert.match(await text('gs-value-fleece'), /tidy, long arms/);
+    if (!(await page.getByTestId('gs-dial-angular').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.match(await text('gs-value-angular'), /straight between corners/);
+    assert.match(await text('gs-value-corners'), /^4 · square/);
+    await sharp();
+    await h.screenshot('arms-2-square-spiral-odd-shapes');
+    // Six corners, branching arms: each a step of the studio's undo.
+    await page.getByTestId('gs-control-corners').fill('6');
+    assert.match(await text('gs-value-corners'), /^6 · six-sided/);
+    await page.getByTestId('gs-control-branch').fill('1');
+    assert.match(await text('gs-value-branch'), /much branching/);
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Branching/);
+    await sharp();
+    await h.screenshot('arms-3-six-sided-branching');
+    // Used for a map: the arm pattern's shape kept with it; its star systems ride the angular arms.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const g = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
+    const arms = g.design.parts.find((p: { type: string }) => p.type === 'arms').values;
+    assert.ok(arms.angular === 1 && arms.corners === 6 && arms.branch === 1 && arms.fleece === 0, `kept: ${JSON.stringify(arms)}`);
+    assert.equal(g.design.gen.look, 5, 'made with look 5');
   });
 
   if (only('smooth')) await h.step('round and lens-shaped galaxies (D914): the smooth starts and the Sombrero; the kind before the spirals; Roundness and the middle\'s light', async () => {

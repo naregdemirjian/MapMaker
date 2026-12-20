@@ -34,6 +34,11 @@ export function dialWord(key: string, v: number): string {
   if (key === 'reach') return `${Math.round(v * 100)} % of the size`;
   if (key === 'lie') return v < 0.15 ? 'on the arms' : v > 0.85 ? 'everywhere' : `${Math.round((1 - v) * 100)} % on the arms`;
   if (key === 'clear') return v > 0.85 ? 'clear of the middle' : v < 0.15 ? 'into the middle' : `${Math.round(v * 100)} % clear of the middle`;
+  // (D915) The arm pattern's shape in words.
+  if (key === 'fleece') return v < 0.15 ? 'tidy, long arms' : v < 0.45 ? 'a little fleecy' : v < 0.75 ? 'fleecy' : 'very fleecy, many pieces';
+  if (key === 'branch') return v < 0.05 ? 'none' : v < 0.4 ? 'a few branches' : v < 0.75 ? 'branching' : 'much branching';
+  if (key === 'angular') return v < 0.05 ? 'curved' : v <= 0.3 ? 'a little angular' : v < 0.75 ? 'angular' : 'straight between corners';
+  if (key === 'corners') { const n = Math.round(v); return `${n} · ${n === 3 ? 'three-sided' : n === 4 ? 'square' : n === 5 ? 'five-sided' : n === 6 ? 'six-sided' : n === 8 ? 'eight-sided' : `${n}-sided`}`; }
   return String(Math.round(v * 100) / 100);
 }
 /** The settings kept in the design alone, which the studio's controls set (D912). */

@@ -193,6 +193,8 @@ export function twinOf(d: GalaxyDesign): GalaxyTwin {
   if (t < -3.5) return (d.dials.sersic ?? 4) >= 5 || d.dials.size >= 90000 ? by('ngc1132') : by('ic2006');
   if (t < 0.5) return by('ngc5866');
   if ((d.dials.sersic ?? 0) >= 2.5 && (d.dials.middle ?? 1) >= 3) return by('m104');
+  // (D915: a fleecy pattern, NGC 4414's many short pieces of arm.)
+  if ((armsPart(d)?.values?.fleece ?? 0) >= 0.5) return by('ngc4414');
   if (d.dials.bar > 0) return by('ngc1300');
   const arms = armsPart(d)?.values?.count ?? 2;
   if (t < 2.5) return by('m81');

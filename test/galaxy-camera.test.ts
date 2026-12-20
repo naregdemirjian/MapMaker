@@ -21,12 +21,14 @@ const SIX = { kind: 'invented' as const, seed: 1, systems: 600, arms: 4, pitch: 
 const studio = (g: Omit<GalaxySettings, 'v' | 'design'> = SIX, names = 1): GalaxySettings => ({ ...g, v: 2, design: newDesign(g, names) });
 /** The same, as made at step 5a (look 3). */
 const made5a = (g: GalaxySettings): GalaxySettings => ({ ...g, design: { ...g.design!, gen: { ...g.design!.gen, look: 3 } } });
+/** (D915) A galaxy as made from step 5b to 8a: look 4. */
+const made5b = (g: GalaxySettings): GalaxySettings => ({ ...g, design: { ...g.design!, gen: { ...g.design!.gen, look: 4 } } });
 const sha = (x: string | ArrayBufferView): string => createHash('sha256').update(typeof x === 'string' ? x : new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest('hex');
 
-test('look 4 for studio galaxies made from step 5b on; look 3 and older keep theirs, their maps kept apart (D906)', () => {
-  assert.equal(DESIGN_GEN.look, 4);
-  const g = studio();
-  assert.equal(galaxyLookOf(g), 4);
+test('look 4 for studio galaxies made from step 5b on; look 3 and older keep theirs, their maps kept apart (D906; D915: drawn as look 5 where they have arms)', () => {
+  assert.equal(DESIGN_GEN.look, 5);
+  const g = made5b(studio());
+  assert.equal(galaxyLookOf(g), 5, 'a look 4 spiral drawn with the new way of drawing arms (decision 1: looks follow the app)');
   assert.equal(galaxyLookOf(made5a(g)), 3, 'one made at step 5a stays look 3');
   assert.equal(galaxyLookOf(SIX), 1, 'today\'s');
   assert.notEqual(shapeKeyOf(g), shapeKeyOf(made5a(g)), 'look 4\'s pictures and renders kept apart from look 3\'s');

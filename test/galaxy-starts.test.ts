@@ -125,7 +125,8 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
     else { const v = variations(x, i, HOW_DIFFERENT[Math.floor(r() * 3)].id); if (v.length) x = v[Math.floor(r() * v.length)].design; }
     const v = variations(x, i, 'some');
     // (D914: Roundness and the middle's light vary a spiral only once reshaped by hand; a galaxy without arms has none to vary.)
-    const free = START_KEYS.filter((k) => !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !(kindOf(x) < -0.5 && ['arms', 'reach', 'winding', 'start', 'seed'].includes(k))).length;
+    // (D915: Branching, Arm shape and Corners per turn are not varied; Tidy or fleecy is, as the arms are.)
+    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !(kindOf(x) < -0.5 && ['arms', 'reach', 'winding', 'start', 'seed', 'fleece'].includes(k))).length;
     if (free >= 6) assert.ok(v.length >= 5, `${v.length} variations with ${free} dials free`);
     for (const y of v) { onTracks(y.design); for (const k of x.locked) assert.equal(k === 'kind' ? kindOf(y.design) : designValue(y.design, opt(k)), k === 'kind' ? kindOf(x) : designValue(x, opt(k)), `${k} locked`); }
     // The keys of a design held as kept are well formed.

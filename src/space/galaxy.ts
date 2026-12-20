@@ -94,12 +94,17 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 }
 
 /**
- * The look that draws a galaxy (D904 to D906): look 4 (look 3's, through a Hubble-like camera, one exposure for every
- * view, the dust in flat clouds) for studio galaxies of shape 1 made from step 5b on; look 3 (look 2's
+ * The look that draws a galaxy (D904 to D906, D915): look 5 (look 4's with the new way of drawing arms: strands laid as
+ * pieces, galaxy-arms.ts) for studio galaxies of shape 1 made from step 5b on that have arms (decision 1, D908: looks
+ * follow the app, so look 4's spirals take it), look 4 (look 3's, through a Hubble-like camera, one exposure for every
+ * view, the dust in flat clouds) for those without arms (smooth and lens-shaped, D914, as before); look 3 (look 2's
  * clouds, the dust they place, colours from star ages) for those made at step 5a; look 2 (star clouds of every size in
  * light-years, glowing regions in chains) for those made at step 4b; look 1 for today's and every other.
  */
-export const galaxyLookOf = (g: GalaxySettings): GalaxyLook => lookOf(studioDesign(g));
+export function galaxyLookOf(g: GalaxySettings): GalaxyLook {
+  const look = lookOf(studioDesign(g));
+  return look >= 4 ? (galaxyModel(g).arms.length > 0 ? 5 : 4) : look;
+}
 
 /** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */
 export function noiseSeedOf(g: GalaxySettings): number {

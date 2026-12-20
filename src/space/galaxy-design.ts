@@ -33,13 +33,16 @@ import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS
 import { keyOf } from '../planet/state/hash.ts';
 
 /** The generators a new design is made with now. */
-export const DESIGN_GEN = { look: 4, shape: 1, systems: 1, names: 2 } as const;
+export const DESIGN_GEN = { look: 5, shape: 1, systems: 1, names: 2 } as const;
 /** The generators of each version a design can be made with (`newDesign`): 0 an older galaxy brought in, 1 step 3a's, 2 now. */
 const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, systems: 0, names: 1 }, DESIGN_GEN] as const;
 /** The generators known to this version of the app (a design made by a newer one is drawn from its six fields). */
-const KNOWN = { look: [1, 2, 3, 4], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
-/** The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an older one is made again at Apply). */
-export const FACE_LOOK = 1;
+const KNOWN = { look: [1, 2, 3, 4, 5], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
+/**
+ * The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an
+ * older one is made again at Apply). 2 from step 9a (D915): spirals drawn with the new way of drawing arms.
+ */
+export const FACE_LOOK = 2;
 
 export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms';
 const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms'];
@@ -100,6 +103,10 @@ const opt = (key: string) => galaxyOption(key)!;
 /** The dials kept in the design's own `dials` beside the six (steps 7a, 7b and 8a). */
 type DesignDial = 'kind' | 'middle' | 'birth' | 'round' | 'sersic';
 const DESIGN_DIALS: readonly string[] = ['dials.kind', 'dials.middle', 'dials.birth', 'dials.round', 'dials.sersic'];
+/** The arm pattern's values a design keeps (its course, step 3b; its shape, step 9a: D915). */
+const ARM_VALUES: readonly string[] = ['arms.start', 'arms.reach', 'arms.fleece', 'arms.branch', 'arms.angular', 'arms.corners'];
+/** The arm pattern's shape (step 9a, D915), kept only where set. */
+export const PATTERN_KEYS = ['fleece', 'branch', 'angular', 'corners'] as const;
 
 /** A design's six fields (for older readers, and today's generators). */
 export function summaryOf(d: GalaxyDesign): GalaxySummary {
@@ -212,6 +219,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
     const vals = obj(p.values);
     if (type === 'arms') part.values = { count: clampOption(opt('arms'), vals.count, clampOption(opt('arms'), g.arms)) };
     if (type === 'arms' && gen.shape >= 1) Object.assign(part.values!, { start: clampOption(opt('start'), vals.start), reach: clampOption(opt('reach'), vals.reach) });
+    // (Step 9a, D915: the pattern's shape, only where one is kept: a spiral as before keeps none.)
+    if (type === 'arms' && gen.shape >= 1) for (const k of PATTERN_KEYS) if (fin(vals[k])) part.values![k] = clampOption(opt(k), vals[k]);
     // (New random details asked of it: shape 1's arm patterns and discs.)
     if (gen.shape >= 1 && (type === 'arms' || type === 'disc') && fin(vals.roll) && vals.roll >= 1) part.values = { ...part.values, roll: Math.min(1e9, Math.floor(vals.roll)) };
     const names = obj(p.names), kept: Record<string, string> = {};
@@ -287,7 +296,7 @@ export function designSet(d: GalaxyDesign, key: string, v: number, byHand = true
     if (next.gen.shape < 1) return d;
     next.dials[o.key as DesignDial] = x;
     if (o.at === 'dials.kind') return next;
-  } else if (o.at === 'arms.start' || o.at === 'arms.reach') {
+  } else if (ARM_VALUES.includes(o.at)) {
     const arms = armsPart(next);
     if (!arms || next.gen.shape < 1) return d;
     arms.values = { ...arms.values, [o.at.slice(5)]: x };
@@ -306,7 +315,7 @@ export const designLock = (d: GalaxyDesign, key: string, on: boolean): GalaxyDes
 export function designValue(d: GalaxyDesign, o: GalaxyOption): number {
   if (o.summary) { const v = summaryOf(d)[o.summary]; return typeof v === 'boolean' ? (v ? 1 : 0) : v; }
   if (DESIGN_DIALS.includes(o.at)) return d.dials[o.key as DesignDial] ?? o.default;
-  if (o.at === 'arms.start' || o.at === 'arms.reach') return armsPart(d)?.values?.[o.at.slice(5)] ?? o.default;
+  if (ARM_VALUES.includes(o.at)) return armsPart(d)?.values?.[o.at.slice(5)] ?? o.default;
   if (o.at === 'map.lie' || o.at === 'map.clear') return d.map[o.at.slice(4) as 'lie' | 'clear'] ?? o.default;
   return o.default;
 }
@@ -407,10 +416,15 @@ export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; s
   ...(d.dials.round !== undefined && d.dials.round !== galaxyOption('round')!.default ? { round: d.dials.round } : {}),
   ...(d.dials.sersic !== undefined && d.dials.sersic !== galaxyOption('sersic')!.default ? { sersic: d.dials.sersic } : {}),
 });
-/** The look that draws a design (D904 to D906): look 4 for shape 1's made from step 5b on, look 3 for those made at step 5a, look 2 at step 4b; else look 1. */
-export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 4 ? 4 : d.gen.look >= 3 ? 3 : 2) : 1);
-/** The looks a galaxy can be drawn with (D904 to D906). */
-export type GalaxyLook = 1 | 2 | 3 | 4;
+/**
+ * The look a design was made with (D904 to D906, D915): look 5 for shape 1's made from step 9a on, look 4 from step 5b,
+ * look 3 at step 5a, look 2 at step 4b; else look 1. Its shape's key holds it (so a kept render of a look 4 galaxy stays
+ * its own); the look that draws it is `galaxyLookOf`'s (decision 1, D908: looks follow the app, so look 4's spirals are
+ * drawn as look 5, with the new way of drawing arms).
+ */
+export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && d.gen.look >= 2 && d.gen.shape >= 1 ? (d.gen.look >= 5 ? 5 : d.gen.look >= 4 ? 4 : d.gen.look >= 3 ? 3 : 2) : 1);
+/** The looks a galaxy can be drawn with (D904 to D906; look 5, D915). */
+export type GalaxyLook = 1 | 2 | 3 | 4 | 5;
 
 /** The key of a galaxy's shape alone (its maps on the graphics card, its pictures, its render are kept under it). */
 export function shapeKeyOf(g: Omit<KeyedGalaxy, 'systems'>): string {

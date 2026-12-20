@@ -15,6 +15,7 @@ import { armsPart, type GalaxyDesign, type GalaxyPart } from './galaxy-design.ts
 import { galaxyOption } from './galaxy-options.ts';
 import { MAX_ARMS } from './galaxy-glsl.ts';
 import { kindFades, OLD_ROUND, OLD_SERSIC, type SmoothPart } from './galaxy-smooth.ts';
+import type { ArmPattern } from './galaxy-arms.ts';
 
 const RAD = Math.PI / 180;
 
@@ -38,6 +39,16 @@ export interface StudioModel extends GalaxyModel {
   birth?: number;
   /** The smooth middle and a kind below the spirals (step 8a, D914; galaxy-smooth.ts): none, drawn as before. */
   smooth?: SmoothPart;
+  /** The arm pattern's shape (step 9a, D915; galaxy-arms.ts): fleecy, branching, angular; none kept: tidy and curved. */
+  pattern?: ArmPattern;
+}
+
+/** The arm pattern's shape a design keeps (step 9a, D915): only where it is not tidy and curved, so a spiral as before keeps none. */
+export function patternOfDesign(d: GalaxyDesign): ArmPattern | undefined {
+  const part = armsPart(d), v = part?.values ?? {};
+  const fleece = v.fleece ?? 0, branch = v.branch ?? 0, angular = v.angular ?? 0;
+  if (!part || !(fleece > 0 || branch > 0 || angular > 0)) return undefined;
+  return { fleece, branch, angular, corners: v.corners ?? galaxyOption('corners')!.default, seed: hash4(d.seeds.look, part.id, v.roll ?? 0, 9) };
 }
 
 /** A whole number from up to four (frozen with shape 1: do not change). */
@@ -89,7 +100,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
   const arms: GalaxyArm[] = [], ride: RideArm[] = [];
   // (D914: below the spirals the kind fades the arms (gone by S0), the disc and the dust; the star systems keep riding
   // the arms' carriers, which are kept whole.)
-  const t = d.dials.kind ?? 3.25, fades = kindFades(t);
+  const t = d.dials.kind ?? 3.25, fades = kindFades(t), pattern = patternOfDesign(d);
   let barAngle = base;
   for (let k = 0; k < n; k++) {
     const u = (j: number) => partRandom(look, part!, 100 + k * 8 + j);
@@ -123,6 +134,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     // (D914: the smooth middle and the kind's fades, only where the design keeps them: a spiral as before has none.)
     ...(t < 1 || (d.dials.round !== undefined && d.dials.round !== OLD_ROUND) || (d.dials.sersic !== undefined && d.dials.sersic !== OLD_SERSIC)
       ? { smooth: { sersic: d.dials.sersic ?? OLD_SERSIC, round: d.dials.round ?? OLD_ROUND, t, disc: fades.disc, dust: fades.dust } } : {}),
+    // (D915: the arm pattern's shape, only where the design keeps one.)
+    ...(pattern ? { pattern } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

@@ -1404,3 +1404,108 @@ export const QUICK4S_FS = lookTwo(QUICK4_FS, [
   ['dt = min(dt, max(0.3 * length(p0), 40.0));', 'dt = min(dt, max(0.3 * length(p0), u_mid2.w));'],
   ['if (pr < u_bulge.x * 9.0 || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) e += middleAt(p);', 'if (pr < u_mid2.z || (u_bar.x > 0.0 && r < u_bar.x * 1.6)) e += middleAt(p);'],
 ]);
+
+// ---------- Look 5 (D915; the Galaxy Studio's step 9a): the new way of drawing arms ----------
+
+/** Look 4's arms, worked out per texel from each arm's spiral (MAP_HEAD): look 5 reads its arms' field instead. */
+const ARM_LOOP = MAP_HEAD.slice(MAP_HEAD.indexOf('  float armLight = 0.0, armBroad = 0.0, lane = 0.0, glowBand = 0.0;\n'), MAP_HEAD.indexOf('  float inner = u_inner;\n'));
+/**
+ * Look 5's maps (D915): look 4's (look 3's maps), but the arms come from their field (`ARMS5_*`: each strand laid as
+ * pieces, galaxy-arms.ts), read where the push takes the texel as the formula was; the arms' smooth share of young light
+ * and their old light given (the kind's star birth and the pattern set them: galaxy-clouds.ts `cloudShare`).
+ */
+export const MAP5_FS = lookTwo(MAP3_FS, [
+  ['uniform uint u_seed;\nout vec4 o;\n', 'uniform uint u_seed;\nuniform sampler2D u_arms;\nuniform vec4 u_armsRect;   // the arms\' field\'s square: its corner (x, y) and side (ly)\nuniform float u_smooth, u_oldArms;\nout vec4 o;\n'],
+  [ARM_LOOP, `  // The arms (look 5, D915): from their field, laid as pieces along each strand (galaxy-arms.ts).
+  vec4 af = texture(u_arms, (vec2(wx, wy) - u_armsRect.xy) / u_armsRect.z);
+  float armLight = af.r, armBroad = af.g, lane = af.a, glowBand = af.b;
+`],
+  [` * mid * 1.6 * ${(LOOK2.smooth * 0.68).toFixed(4)} + mid * flock * flock * 0.03;`, ' * mid * 1.6 * u_smooth + mid * flock * flock * 0.03;'],
+  ['+ armBroad * 0.35;', '+ armBroad * u_oldArms;'],
+]);
+/** Look 5's smooth share of the arms' young light at the default (look 4's), and the arms' old light (look 4's 0.35). */
+export const LOOK5 = { smooth: LOOK2.smooth * 0.68, oldArms: 0.35 } as const;
+
+/**
+ * The arms' field (look 5, D915): each piece of a strand (galaxy-arms.ts `armPieces`, ARM_PIECE_FLOATS each) added in,
+ * as look 4's formula has an arm across it (its young light's ridge, sharper on the inner side; its broad band; the
+ * glowing band just inside the ridge; the old lane's place), along it a tent from the piece before to the one after (so
+ * that the pieces of a straight stretch add up to one), its strength the strand's there.
+ */
+export const ARMS5_VS = /* glsl */ `#version 300 es
+in vec2 a_corner;
+in vec4 a_p;   // where (x, y, ly), its way (radians), its reach back along it (ly)
+in vec4 a_q;   // its reach on along it (ly), its width (ly; its sign the side its outer edge is on), its strength, how it bends (1/ly, round the middle positive)
+uniform vec4 u_rect;        // the field's square: its corner (x, y) and side (ly)
+out vec2 v_l;               // along it (ly) and across it (widths, outward)
+flat out float v_back, v_fwd, v_s, v_k;
+void main() {
+  float wide = abs(a_q.y), bend = abs(a_q.w) * wide * 5.0;
+  // (Its quad wider along on its outer side, where its tent reaches further.)
+  float along = (a_corner.x < 0.0 ? -a_p.w : a_q.x) * (1.0 + bend), across = a_corner.y * 5.0 * wide;
+  float c = cos(a_p.z), s = sin(a_p.z);
+  vec2 p = a_p.xy + vec2(c, s) * along + vec2(-s, c) * across;
+  v_l = vec2(along, a_corner.y * 5.0 * sign(a_q.y));
+  v_back = a_p.w; v_fwd = a_q.x; v_s = a_q.z; v_k = a_q.w * wide;
+  gl_Position = vec4((p - u_rect.xy) / u_rect.z * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const ARMS5_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 v_l;
+flat in float v_back, v_fwd, v_s, v_k;
+out vec4 o;
+void main() {
+  float qq = v_l.y, at = v_l.x / max(0.2, 1.0 + qq * v_k);
+  float tent = at < 0.0 ? 1.0 + at / max(v_back, 1.0e-3) : 1.0 - at / max(v_fwd, 1.0e-3);
+  if (tent <= 0.0) discard;
+  float ridge = qq < 0.0 ? exp(-qq * qq / 0.85) : exp(-qq * qq / 3.4);
+  float ql = (qq + 0.8) / 0.32, qp = (qq + 0.45) / 0.5;
+  o = v_s * tent * vec4(ridge, exp(-qq * qq / 7.0), exp(-qp * qp), exp(-ql * ql));
+}`;
+
+/**
+ * Look 5's clouds and dust (D915): look 3's, but each filament of dust (a lane's, a feather's, the web's pieces: kinds 3
+ * and 5) drawn where a gentle noise of the whole galaxy moves its place (the same for every piece, so a filament's
+ * pieces bend together; from about 450 light-years down as far as the map holds, the larger meander in the courses), its
+ * depth lumpier at a few times its width (so that close in it breaks into patches); its quad wide enough for the bending.
+ */
+export const CLOUD5_VS = lookTwo(CLOUD3_VS, [
+  ['uniform float u_px;\n', 'uniform float u_px;\nuniform vec4 u_warp;        // (D915) the dust\'s bending: its reach in all, its longest wave, its reach at that wave (ly)\n'],
+  ['flat out float v_lum, v_heart, v_kind, v_turn, v_big, v_b;', 'flat out float v_lum, v_heart, v_kind, v_turn, v_big, v_b, v_ang;\nflat out vec2 v_ab;'],
+  ['  vec2 local = a_corner * max(ab * 2.2, vec2(u_px * 1.5));', '  float bend = (a_more.y > 2.5 && a_more.y < 3.5) || a_more.y > 4.5 ? u_warp.x : 0.0;\n  vec2 local = a_corner * max(ab * 2.2 + bend, vec2(u_px * 1.5));'],
+  ['v_w = p; v_b = ab.y;', 'v_w = p; v_b = ab.y; v_ang = a_more.z; v_ab = ab;'],
+]);
+export const CLOUD5_FS = lookTwo(CLOUD3_FS, [
+  ['flat in float v_lum, v_heart, v_kind, v_turn, v_big, v_b;', 'flat in float v_lum, v_heart, v_kind, v_turn, v_big, v_b, v_ang;\nflat in vec2 v_ab;\nuniform vec4 u_warp;'],
+  ['void main() {\n', `void main() {
+  if (v_kind > 2.5) {
+    // (D915) Dust: a filament's place moved by the galaxy's own gentle noise (a dark cloud, kind 4, as it lies).
+    vec2 wv = vec2(0.0);
+    if (v_kind < 3.5 || v_kind > 4.5) {
+      float wl = u_warp.y, wa = u_warp.z;
+      for (int i = 0; i < 4; i++) {
+        if (wl < u_px * 3.0) break;
+        wv += wa * vec2(noise2(v_w / wl + vec2(3.7 + float(i) * 11.1, -8.3), u_seed * 7u + 12u), noise2(v_w / wl + vec2(-5.9, 2.3 + float(i) * 7.7), u_seed * 7u + 13u));
+        wl *= 0.33; wa *= 0.4;
+      }
+    }
+    float c = cos(v_ang), s = sin(v_ang);
+    vec2 q = v_q + vec2(c * wv.x + s * wv.y, -s * wv.x + c * wv.y) / v_ab;
+    float d2 = dot(q, q);
+    if (d2 > 8.0) discard;
+    float lumps = 0.0, amp = 1.0, l = 2.0 * v_b, edgeN = 0.0;
+    for (int i = 0; i < 5; i++) {
+      if (l < u_px * 2.2) break;
+      float n = noise2(v_w / l + vec2(float(i) * 7.7, float(i) * 3.1), u_seed * 7u + 9u);
+      lumps += amp * n;
+      if (i < 3) edgeN += amp * noise2(v_w / l + vec2(41.3 - float(i) * 5.1, 17.9), u_seed * 7u + 10u);
+      amp *= 0.6; l *= 0.5;
+    }
+    // (Lumpier at a few times its width, where the map holds it: close in a filament breaks into patches.)
+    float coarse = 6.0 * v_b > u_px * 2.2 ? noise2(v_w / (6.0 * v_b) + vec2(19.1, -4.7), u_seed * 7u + 14u) : 0.0;
+    float across = q.y / (1.0 + 0.45 * edgeN), shape = v_kind < 3.5 ? exp(-q.x * q.x) * exp(-across * across * across * across) : v_kind < 4.5 ? exp(-2.0 * d2) : exp(-q.x * q.x) * exp(-2.0 * across * across);
+    o = vec4(0.0, 0.0, v_lum * shape * max(0.0, 1.0 + 1.1 * lumps + 1.0 * coarse), 0.0);
+    return;
+  }
+`],
+]);

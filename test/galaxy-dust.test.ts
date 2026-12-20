@@ -36,7 +36,7 @@ const median = (l: number[]): number => { const s = [...l].sort((a, b) => a - b)
 test('look 3 for studio galaxies made at step 5a (look 4 from step 5b on); look 2 and today\'s keep theirs; its maps and clouds made from look 2\'s, each change found once (D905, D906)', () => {
   const g = studio();
   assert.equal(galaxyLookOf(g), 3);
-  assert.equal(galaxyLookOf({ ...g, design: newDesign(SIX, 1) }), 4, 'one made now: look 4');
+  assert.equal(galaxyLookOf({ ...g, design: newDesign(SIX, 1) }), 5, 'one made now: look 5 (D915)');
   const d2 = { ...g.design!, gen: { ...g.design!.gen, look: 2 } };
   assert.equal(galaxyLookOf({ ...g, design: d2 }), 2, 'one made at step 4b stays look 2');
   assert.equal(galaxyLookOf(SIX), 1, 'today\'s');

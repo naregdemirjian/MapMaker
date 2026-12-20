@@ -175,14 +175,34 @@ export interface Complex { k: number; rc: number; D: number; v: number; ha: numb
 interface Group { x: number; y: number; a: number; b: number; angle: number; light: number; key: [number, number, number] }
 
 /**
+ * Look 5's star clouds (D915; the new way of drawing arms, galaxy-arms.ts): laid along the strands (the model's arms are
+ * its strands; `bend` moves a place laid by strand k onto an angular course); `share` the arms' young light they carry
+ * (look 4's 0.7 at the default kind, less where few stars are born: the rest stays smooth in the maps, so a big-middled
+ * spiral's arms are smooth and faint, with few knots); `sparse` how much further apart the complexes are. And drawn so
+ * that they read as clouds, not dashes: complexes and groups about round and turned any way, strung along the arm at
+ * uneven gaps (some touching, some far apart); spurs bending; the knots between the arms in loose clumps, not straight
+ * strings.
+ */
+export interface CloudsV5 { bend?: (k: number, x: number, y: number) => [number, number]; share: number; sparse: number; fine?: number }
+/** The share of the arms' young light the clouds carry (look 5, D915): look 4's at star birth 1 and above, less below it. */
+export const cloudShare = (birth: number): number => (1 - SMOOTH_SHARE) * Math.max(0.15, Math.min(1, Math.pow(Math.max(birth, 1e-3), 0.7)));
+
+/**
  * A galaxy's star clouds (look 2): `seed` is its clouds' seed (the 3D's, `noiseSeedOf`), the model its studio shape. The
  * numbers each is drawn with (CLOUD_FLOATS each), as many as there are. `clusters` false: none of the smallest, their
- * light left in their groups (for maps too coarse to hold them: the studio's draft maps).
+ * light left in their groups (for maps too coarse to hold them: the studio's draft maps). `v5`: look 5's (D915).
  */
-export function starClouds(m: StudioModel, seed: number, clusters = true, seen?: Complex[]): Float32Array {
+export function starClouds(m: StudioModel, seed: number, clusters = true, seen?: Complex[], v5?: CloudsV5): Float32Array {
   const out = new Clouds(), groups: Group[] = [];
+  // (Look 5: a place on a strand, bent onto its course; its way there from a place a little further along.)
+  const on = !v5?.bend ? onArm : (f: Arm, r: number, u: number, v: number) => {
+    const q = onArm(f, r, u, v), q2 = onArm(f, r, u + 60, v), [x, y] = v5.bend!(f.k, q.x, q.y), [x2, y2] = v5.bend!(f.k, q2.x, q2.y);
+    return { x, y, way: Math.atan2(y2 - y, x2 - x) };
+  };
+  const knots = v5 ? v5.share / (1 - SMOOTH_SHARE) : 1;
   const R = m.radiusLy, inner = m.bar ? m.bar.half * 0.8 : m.bulge * 2.2;
-  const hi = Math.min(C.complex.hi, C.complex.ofRadius * R), lo = Math.min(C.complex.lo, hi / 3);
+  // (Look 5: a fleecy pattern's complexes smaller, its young light finer-grained, as NGC 4414's: `fine` 0 to 1.)
+  const hi = Math.min(C.complex.hi, C.complex.ofRadius * R) * (1 - 0.6 * (v5?.fine ?? 0)), lo = Math.min(C.complex.lo, hi / 3);
   const arms = m.arms.map(armOf);
   const glowTop = Math.min(C.glow.hi, hi / 2), glowSq = meanSquare(C.glow.lo, glowTop, C.glow.slope);
 
@@ -204,19 +224,20 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
   };
   /** A glowing region of the arm `f`, D across, just outside its dust lane; drawn from a first guess of the push there (`shift`). */
   const glowOn = (f: Arm, r: number, along: number, w: number, light: number, u: () => number, D: number, shift: [number, number]): void => {
-    const q = onArm(f, r, along, w * (C.glow.across + C.glow.spread * clamp(gauss(u), -2, 2)));
+    const q = on(f, r, along, w * (C.glow.across + C.glow.spread * clamp(gauss(u), -2, 2)));
     const [x, y] = drawnAt(m, q.x, q.y, q.x + shift[0], q.y + shift[1]);
-    region(x, y, D, light, u);
+    region(x, y, D, light * knots, u);
   };
 
   /** A complex on arm f at radius rc, D across, of young light L (and its glowing regions, spur and groups). */
   const complex = (f: Arm, rc: number, D: number, L: number, w: number, key: number, u: () => number): void => {
     const v = w * clamp(C.across.from - C.across.tail * Math.log(1 - u()), C.across.lo, C.across.hi);
-    const stretch = C.stretch.least + C.stretch.more * u();
+    // (Look 5: about round, turned any way, so that a chain of them is not a row of dashes.)
+    const stretch = v5 ? 1 + 0.45 * u() : C.stretch.least + C.stretch.more * u();
     const ha = (D / 2) * Math.sqrt(stretch), hb = D / 2 / Math.sqrt(stretch);
-    const q = onArm(f, rc, 0, v), [cx, cy] = drawnAt(m, q.x, q.y);
+    const q = on(f, rc, 0, v), [cx, cy] = drawnAt(m, q.x, q.y);
     const shift: [number, number] = [cx - q.x, cy - q.y];
-    const angle = q.way + (u() - 0.5) * 0.35;
+    const angle = q.way + (u() - 0.5) * (v5 ? 2.4 : 0.35);
     // Its spur: small groups trailing from its outer side, more open than the arm (a share of its light).
     let own = L;
     const was: Complex = { k: f.k, rc, D, v, ha, hb, w, L, x: cx, y: cy, way: q.way, spur: null };
@@ -225,14 +246,23 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const n = C.spur.least + Math.floor(u() * (C.spur.more + 1)), turn = (C.spur.turn[0] + C.spur.turn[1] * u()) * RAD;
       const sl = L * C.spur.light;
       own -= sl;
-      const way = q.way + turn, start = onArm(f, rc, 0, v + hb + 200);
+      const way = q.way + turn, start = on(f, rc, 0, v + hb + 200);
       if (seen) { const [sx, sy] = drawnAt(m, start.x, start.y, start.x + shift[0], start.y + shift[1]); was.spur = { way, x: sx, y: sy, n }; }
       let at = 0, sum = 0;
       for (let i = 0; i < n; i++) sum += Math.pow(0.75, i);
+      // (Look 5: the spur bends back toward the arm's way as it goes, its groups a little off its line.)
+      let sx0 = start.x, sy0 = start.y, w5 = way;
       for (let i = 0; i < n; i++) {
-        at += C.spur.step[0] + C.spur.step[1] * u();
+        const step = C.spur.step[0] + C.spur.step[1] * u();
+        at += step;
         const d = sizeOf(u(), C.spur.lo, C.spur.hi, C.groups.slope) * (1 - 0.08 * i);
-        const sx = start.x + Math.cos(way) * at, sy = start.y + Math.sin(way) * at;
+        let sx = start.x + Math.cos(way) * at, sy = start.y + Math.sin(way) * at;
+        if (v5) {
+          w5 -= turn * (0.18 + 0.2 * u());
+          sx0 += Math.cos(w5) * step; sy0 += Math.sin(w5) * step;
+          const off = 140 * clamp(gauss(u), -2, 2);
+          sx = sx0 - Math.sin(w5) * off; sy = sy0 + Math.cos(w5) * off;
+        }
         const [x, y] = drawnAt(m, sx, sy, sx + shift[0], sy + shift[1]);
         const s2 = 1 + 0.5 * u();
         groups.push({ x, y, a: (d / 2) * Math.sqrt(s2), b: d / 2 / Math.sqrt(s2), angle: way + (u() - 0.5) * 0.5, light: (sl * Math.pow(0.75, i)) / sum, key: [key, 1000 + i, 1] });
@@ -240,6 +270,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
     }
     // Its own glow, the light its groups leave.
     out.stars(cx, cy, ha, hb, own * C.groups.keep, angle, u() * 100);
+    // (Look 5's knots fewer and fainter where few stars are born: what they leave stays smooth in the maps.)
     // Its groups: about sub-centres of their own (clumps within clumps), in its frame (along the arm, across it).
     const ng = Math.max(1, Math.round(C.groups.per * Math.pow(D / 1500, C.groups.power) * (0.6 + 0.8 * u())));
     const subs: Array<[number, number]> = [];
@@ -251,13 +282,13 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const s = subs[Math.floor(u() * subs.length)];
       const d = sizeOf(u(), C.groups.lo, Math.max(C.groups.lo * 1.2, Math.min(C.groups.hi, D * C.groups.ofComplex)), C.groups.slope);
       const wt = Math.pow(d, C.groups.bright) * Math.exp(C.groups.spread * clamp(gauss(u), -2.5, 2.5));
-      made.push({ along: s[0] + ha * C.groups.scatter * clamp(gauss(u), -2.5, 2.5), across: s[1] + hb * C.groups.scatter * clamp(gauss(u), -2.5, 2.5), d, s2: 1 + 0.6 * u(), wt });
+      made.push({ along: s[0] + ha * C.groups.scatter * clamp(gauss(u), -2.5, 2.5), across: s[1] + hb * C.groups.scatter * clamp(gauss(u), -2.5, 2.5), d, s2: 1 + (v5 ? 0.35 : 0.6) * u(), wt });
       total += wt;
     }
     made.forEach((g, i) => {
-      const p = onArm(f, rc, g.along, v + g.across);
+      const p = on(f, rc, g.along, v + g.across);
       const [x, y] = drawnAt(m, p.x, p.y, p.x + shift[0], p.y + shift[1]);
-      groups.push({ x, y, a: (g.d / 2) * Math.sqrt(g.s2), b: g.d / 2 / Math.sqrt(g.s2), angle: p.way + (u() - 0.5) * 0.6, light: (own * (1 - C.groups.keep) * g.wt) / total, key: [key, i, 0] });
+      groups.push({ x, y, a: (g.d / 2) * Math.sqrt(g.s2), b: g.d / 2 / Math.sqrt(g.s2), angle: p.way + (u() - 0.5) * (v5 ? Math.PI : 0.6), light: (own * (1 - C.groups.keep) * g.wt) / total, key: [key, i, 0] });
     });
     // Its glowing regions: a chain along its inner side, just outside the dust lane.
     const nh = Math.max(1, Math.round(C.glow.inComplex * Math.pow(D / 1500, 0.8) * (0.4 + 1.2 * u())));
@@ -275,9 +306,11 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const u = stream(seed, 1 + f.k, c, 0xc0);
       const D = sizeOf(u(), lo, hi, C.complex.slope);
       const fade = armLight(m, f, r, inner).fade;
-      const gap = (D * (C.gap.least + C.gap.more * u()) + C.gap.add) / Math.sqrt(Math.max(C.gap.sparse, fade));
+      // (Look 5: uneven gaps, as many short as long on average about as before, some complexes touching, some far apart;
+      // further apart where few stars are born.)
+      const gap = (v5 ? (D * (0.25 + 1.05 * Math.min(4, -Math.log(1 - u() * 0.999))) + C.gap.add) * v5.sparse : D * (C.gap.least + C.gap.more * u()) + C.gap.add) / Math.sqrt(Math.max(C.gap.sparse, fade));
       const rc = r + 0.5 * gap * f.sp, here = armLight(m, f, rc, inner);
-      const L = (1 - SMOOTH_SHARE) * here.lam * gap;
+      const L = (v5 ? v5.share : 1 - SMOOTH_SHARE) * here.lam * gap;
       if (L > 0 && rc < R * 1.1) complex(f, rc, D, L, here.w, (f.k + 1) * 65536 + c, u);
       r += gap * f.sp;
     }
@@ -290,7 +323,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const rc = r + 0.5 * gap * f.sp, here = armLight(m, f, rc, inner);
       const n = 1 + Math.floor(u() * C.glow.clump), spread = C.glow.clumpAlong[0] + C.glow.clumpAlong[1] * u();
       if (rc < R * 1.1 && here.lam > 0) {
-        const q = onArm(f, rc, 0, here.w * C.glow.across), [x0, y0] = drawnAt(m, q.x, q.y);
+        const q = on(f, rc, 0, here.w * C.glow.across), [x0, y0] = drawnAt(m, q.x, q.y);
         for (let i = 0; i < n; i++) {
           const d = sizeOf(u(), C.glow.lo, glowTop, C.glow.slope);
           glowOn(f, rc, spread * clamp(gauss(u), -2, 2), here.w, (C.glow.armLight * here.lam * gap * d * d) / (n * glowSq), u, d, [x0 - q.x, y0 - q.y]);
@@ -328,7 +361,8 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
     const ring = (a: number, b: number) => 2 * Math.PI * h * ((a + h) * Math.exp(-a / h) - (b + h) * Math.exp(-b / h));
     const n = Math.min(C.field.most, Math.round((C.field.per * ring(r0, r1) * Math.exp(R * 0.25 / h)) / 1e6));
     const pitch = (m.arms.length ? m.arms.reduce((t, a) => t + a.pitch, 0) / m.arms.length : 14) * RAD, fieldSize = law(C.field.lo, C.field.hi, C.field.slope);
-    const strings = Math.round(n / (C.field.string[0] + C.field.string[1] / 2));
+    // (Look 5: fewer, each a tight patch, so that the disc between the arms is not strewn with confetti.)
+    const strings = Math.round((n / (C.field.string[0] + C.field.string[1] / 2)) * (v5 ? 0.6 : 1));
     for (let i = 0; i < strings; i++) {
       const u = stream(seed, 97, i, 0xc5);
       // (A radius from the young light's fall, r e^(-r/h), between r0 and r1, by rejection.)
@@ -339,11 +373,12 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       const k = C.field.string[0] + Math.floor(u() * (C.field.string[1] + 1)), step = C.field.step[0] + C.field.step[1] * u();
       for (let j = 0; j < k; j++) {
         // (Anywhere round: where it is drawn is as good as where the arms' frame would have it.)
-        const along = (j - (k - 1) / 2) * step * (0.8 + 0.4 * u()), off = 150 * clamp(gauss(u), -2, 2);
+        // (Look 5: a loose clump, a little drawn out along the way, not a straight string.)
+        const along = v5 ? step * 0.4 * clamp(gauss(u), -2.2, 2.2) : (j - (k - 1) / 2) * step * (0.8 + 0.4 * u()), off = (v5 ? step * 0.3 : 150) * clamp(gauss(u), -2, 2);
         const x = rr * Math.cos(th) + along * Math.cos(way) - off * Math.sin(way), y = rr * Math.sin(th) + along * Math.sin(way) + off * Math.cos(way);
         const at = Math.hypot(x, y), d = fieldSize(u());
         const sb = 1.6 * 0.63 * Math.exp(-at / h) * (1 - sm(0.84, 1.07, at / R)) * sm(inner * 0.55, inner * 1.7, at);
-        const light = (C.field.light * sb * Math.PI * d * d) / 8;
+        const light = (C.field.light * sb * Math.PI * d * d * knots) / 8;
         if (!(light > 0)) continue;
         const s2 = 1 + 0.6 * u(), angle = way + (u() - 0.5) * 0.8;
         out.stars(x, y, (d / 2) * Math.sqrt(s2), d / 2 / Math.sqrt(s2), light * C.field.keep, angle, u() * 100);
@@ -367,7 +402,7 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
     const d = sizeOf(u(), C.lone.lo, C.lone.hi, C.lone.slope);
     // (As bright as an arm's group of its size there would be, a share of it.)
     const f = arms[0], here = armLight(m, f, Math.min(rr, R * 0.8), inner);
-    const light = C.lone.light * (1 - SMOOTH_SHARE) * here.lam * 600 * Math.pow(d / 400, 2) * Math.exp(-(rr - Math.min(rr, R * 0.8)) / (m.disc * 3.5));
+    const light = C.lone.light * (1 - SMOOTH_SHARE) * here.lam * 600 * Math.pow(d / 400, 2) * Math.exp(-(rr - Math.min(rr, R * 0.8)) / (m.disc * 3.5)) * knots;
     const [x, y] = drawnAt(m, rr * Math.cos(th), rr * Math.sin(th));
     groups.push({ x, y, a: d / 2, b: d / 2, angle: u() * Math.PI, light, key: [98, i, 2] });
     if (u() < 0.3) region(x + d * 0.2 * gauss(u), y + d * 0.2 * gauss(u), sizeOf(u(), C.glow.lo, d * 0.8, C.glow.slope), light * C.glow.complexLight * 2, u);

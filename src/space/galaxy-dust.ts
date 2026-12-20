@@ -19,7 +19,9 @@
 // Frozen with look 3 once released: a change is look 4.
 import type { StudioModel } from './galaxy-shape.ts';
 import { hash4 } from './galaxy-shape.ts';
-import { armOf, armLight, clamp, drawnAt, gauss, onArm, radiusAt, sm, starClouds, stream, CLOUD_FLOATS, type Complex } from './galaxy-clouds.ts';
+import { armOf, armLight, clamp, drawnAt, gauss, onArm as onArm0, radiusAt, sm, starClouds, stream, cloudShare, CLOUD_FLOATS, type Complex } from './galaxy-clouds.ts';
+import { bendOf, strandsOf } from './galaxy-arms.ts';
+import { noise2 } from './galaxy-ride.ts';
 
 const RAD = Math.PI / 180;
 
@@ -55,6 +57,30 @@ const D = {
   /** The middle's spiral: its arms' winding, width, depth; from where to where (the middle's sizes). */
   nucleus: { pitch: 17, width: [70, 60], depth: 0.7, from: 1.6, to: 0.12 },
 } as const;
+
+/**
+ * Look 5's dust (D915): laid along the strands (`bend` moves a place laid by strand k onto an angular course); its
+ * feathers fewer, fainter and bending more, so that they no longer cut the arms' young light into dashes (the
+ * filaments themselves are bent as they are drawn: CLOUD5_FS).
+ */
+export interface DustV5 { bend?: (k: number, x: number, y: number) => [number, number] }
+const FEATHER5 = { ...D.feather, share: 0.6, depth: 0.6, bend: 32 } as const;
+/** Look 5's web (D915): shorter filaments, more of them, wandering more (look 3's long ones read as straight strokes close in). */
+const WEB5 = { ...D.web, per: D.web.per * 1.5, length: [900, 1500], wobble: 26 } as const;
+/**
+ * Look 5's meander (D915): a thin filament's course (a feather's, the web's, a wisp's, a spur's) moved by a gentle noise
+ * of the whole galaxy's, over about 2,400 and 800 light-years (less in a small galaxy), so that close in it wanders
+ * instead of running straight; the finer bending is drawn (CLOUD5_FS). The lanes keep their places by the clouds.
+ */
+function meander<T extends { x: number; y: number }>(pts: T[], seed: number, R: number): T[] {
+  const k = Math.sqrt(Math.min(1, R / 60000)), s1 = (hash4(seed, 0x3d, 1, 0) % 65521) + 1, s2 = (hash4(seed, 0x3d, 2, 0) % 65521) + 1;
+  const l1 = 2400 * k, a1 = 330 * k, l2 = 800 * k, a2 = 120 * k;
+  return pts.map((p) => ({
+    ...p,
+    x: p.x + a1 * noise2(p.x / l1, p.y / l1, s1) + a2 * noise2(p.x / l2 + 17.3, p.y / l2 - 5.1, s1),
+    y: p.y + a1 * noise2(p.x / l1 - 31.7, p.y / l1 + 8.9, s2) + a2 * noise2(p.x / l2 - 2.9, p.y / l2 + 41.3, s2),
+  }));
+}
 
 /** The pieces, written as the graphics card takes the clouds (CLOUD_FLOATS each). */
 class Pieces {
@@ -94,9 +120,17 @@ function wander(a: number, b: number, c: number, s: number, wave: number): numbe
  * A galaxy's dust (look 3): `seed` its clouds' seed (the 3D's, `noiseSeedOf`), the model its studio shape, `complexes`
  * its star complexes as look 2's clouds lay them (`starClouds`' `seen`). The numbers each piece is drawn with.
  */
-export function dustPieces(m: StudioModel, seed: number, complexes: readonly Complex[]): Float32Array {
+export function dustPieces(m: StudioModel, seed: number, complexes: readonly Complex[], v5?: DustV5): Float32Array {
   const R = m.radiusLy, inner = m.bar ? m.bar.half * 0.8 : m.bulge * 2.2;
   const out = new Pieces(R), arms = m.arms.map(armOf);
+  // (Look 5: a place on a strand, bent onto its course; its way there from a place a little further along.)
+  const onArm = !v5?.bend ? onArm0 : (f: ReturnType<typeof armOf>, r: number, u: number, v: number) => {
+    const q = onArm0(f, r, u, v), q2 = onArm0(f, r, u + 60, v), [x, y] = v5.bend!(f.k, q.x, q.y), [x2, y2] = v5.bend!(f.k, q2.x, q2.y);
+    return { x, y, way: Math.atan2(y2 - y, x2 - x) };
+  };
+  const feather = v5 ? FEATHER5 : D.feather, web = v5 ? WEB5 : D.web;
+  /** (Look 5: a thin filament's course wanders, D915.) */
+  const thin = <T extends { x: number; y: number }>(pts: T[]): T[] => (v5 ? meander(pts, seed, R) : pts);
   const strength = (r: number) => 0.55 + 0.9 * (1 - sm(0.2, 0.7, r / R));
 
   // Along each arm: its lane on the inner edge, its feathers, its dark clouds.
@@ -166,22 +200,22 @@ export function dustPieces(m: StudioModel, seed: number, complexes: readonly Com
       const p = pts[i];
       if (p.s < next) continue;
       const u = stream(seed, 0xf0 + f.k, Math.round(p.s), 1);
-      next = p.s + D.feather.every[0] + D.feather.every[1] * u();
-      if (u() > D.feather.share || p.depth < 0.05) continue;
-      const len = Math.min(D.feather.length[0] + D.feather.length[1] * u(), R * 0.1), angle0 = (D.feather.angle[0] + D.feather.angle[1] * gauss(u) - a.pitch) * RAD;
-      const width = D.feather.width[0] + D.feather.width[1] * u(), depth = p.depth * D.feather.depth * (0.6 + 0.8 * u());
+      next = p.s + feather.every[0] + feather.every[1] * u();
+      if (u() > feather.share || p.depth < 0.05) continue;
+      const len = Math.min(feather.length[0] + feather.length[1] * u(), R * 0.1), angle0 = (feather.angle[0] + feather.angle[1] * gauss(u) - a.pitch) * RAD;
+      const width = feather.width[0] + feather.width[1] * u(), depth = p.depth * feather.depth * (0.6 + 0.8 * u());
       const line: Array<{ x: number; y: number; width: number; depth: number }> = [];
       let fs: [number, number] = [p.x - onArm(f, p.r, 0, p.v).x, p.y - onArm(f, p.r, 0, p.v).y];
       let uu = 0, vv = p.v;
       const dl = width * D.lane.piece;
       for (let t = 0; t <= len; t += dl) {
-        const k = t / len, ang = angle0 - D.feather.bend * RAD * k;
+        const k = t / len, ang = angle0 - feather.bend * RAD * k;
         const q = onArm(f, p.r, uu, vv), [x, y] = drawnAt(m, q.x, q.y, q.x + fs[0], q.y + fs[1]);
         fs = [x - q.x, y - q.y];
         line.push({ x, y, width: width * (1 - 0.55 * k), depth: depth * (1 - 0.6 * k) });
         uu += dl * Math.cos(ang); vv += dl * Math.sin(ang);
       }
-      out.line(line, 50 + f.k * 3.3 + i);
+      out.line(thin(line), 50 + f.k * 3.3 + i);
     }
 
     // Dark clouds strung along the lane.
@@ -228,7 +262,7 @@ export function dustPieces(m: StudioModel, seed: number, complexes: readonly Com
         const k = Math.abs(t) / (len / 2);
         line.push({ x: x + Math.cos(ang) * t, y: y + Math.sin(ang) * t, width: width * (1 - 0.4 * k), depth: depth * (1 - 0.5 * k) });
       }
-      out.line(line, 1100 + f.k * 9.7 + p.s / 997);
+      out.line(thin(line), 1100 + f.k * 9.7 + p.s / 997);
     }
   });
 
@@ -247,13 +281,13 @@ export function dustPieces(m: StudioModel, seed: number, complexes: readonly Com
       const k = Math.max(0, t) / len;
       line.push({ x: c.spur.x + Math.cos(c.spur.way) * t + side * nx * off, y: c.spur.y + Math.sin(c.spur.way) * t + side * ny * off, width: width * (1 - 0.5 * k), depth: depth * (1 - 0.6 * k) });
     }
-    out.line(line, 300 + c.k * 1.7 + c.rc / 1000);
+    out.line(thin(line), 300 + c.k * 1.7 + c.rc / 1000);
   }
 
   // The web: thin filaments over the inner disc and into the middle, wound about as the arms are (outward going round as
   // they do), a share of them as open as feathers.
   {
-    const w = D.web, r0 = Math.max(m.bulge * w.from, 50), r1 = Math.max(r0 * 1.5, inner * 1.4, R * w.to), h = m.disc * w.fall;
+    const w = web, r0 = Math.max(m.bulge * w.from, 50), r1 = Math.max(r0 * 1.5, inner * 1.4, R * w.to), h = m.disc * w.fall;
     const pitch0 = m.arms.length ? m.arms.reduce((t, a) => t + a.pitch, 0) / m.arms.length : 14;
     // (As many as their density says, from the middle's edge out: per area falling as e^(-(r - r0)/h).)
     const ring = (a: number, b: number) => 2 * Math.PI * h * ((a - r0 + h) * Math.exp(-(a - r0) / h) - (b - r0 + h) * Math.exp(-(b - r0) / h)) + 2 * Math.PI * r0 * h * (Math.exp(-(a - r0) / h) - Math.exp(-(b - r0) / h));
@@ -277,10 +311,10 @@ export function dustPieces(m: StudioModel, seed: number, complexes: readonly Com
       for (let s = 0; s <= len; s += dl) {
         const k = s / len, [x, y] = drawnAt(m, r * Math.cos(t), r * Math.sin(t));
         line.push({ x, y, width: width * (1 - 0.3 * Math.abs(2 * k - 1)) * (0.8 + 0.4 * (0.5 + 0.5 * wander(seed, 0xa1, i, s, 400))), depth: depth * Math.min(1, 4 * k, 4 * (1 - k) + 0.25) * Math.exp(0.4 * wander(seed, 0xa3, i, s, 700)) });
-        const p = pitch + D.web.wobble * RAD * wander(seed, 0xa2, i, s, 600);
+        const p = pitch + w.wobble * RAD * wander(seed, 0xa2, i, s, 600);
         r += dl * Math.sin(p); t += (dl * Math.cos(p)) / Math.max(r, 1);
       }
-      out.line(line, 500 + i * 1.3, kind);
+      out.line(thin(line), 500 + i * 1.3, kind);
     }
   }
 
@@ -348,6 +382,32 @@ export function cloudsAndDustOf(key: string, m: StudioModel, seed: number, clust
     d = cloudsAndDust(m, seed, clusters);
     made.set(k, d);
     if (made.size > 3) made.delete(made.keys().next().value!);
+  }
+  return d;
+}
+
+/**
+ * A galaxy's clouds and dust as look 5 draws them (D915): laid along its strands (galaxy-arms.ts), the clouds carrying
+ * the share of the arms' young light the kind's star birth leaves them (`cloudShare`), further apart where it is less.
+ */
+export function cloudsAndDust5(m: StudioModel, seed: number, clusters = true): Float32Array {
+  const strands = strandsOf(m), m5: StudioModel = { ...m, arms: strands }, bend = bendOf(m);
+  const share = cloudShare(m.birth ?? 1), sparse = 1 / Math.sqrt(share / cloudShare(1));
+  const seen: Complex[] = [];
+  const clouds = starClouds(m5, seed, clusters, seen, { bend, share, sparse, fine: m.pattern?.fleece ?? 0 }), dust = dustPieces(m5, seed, seen, { bend });
+  const out = new Float32Array(clouds.length + dust.length);
+  out.set(clouds);
+  out.set(dust, clouds.length);
+  return out;
+}
+const made5 = new Map<string, Float32Array>();
+export function cloudsAndDust5Of(key: string, m: StudioModel, seed: number, clusters = true): Float32Array {
+  const k = `${key}|${seed}|${clusters}`;
+  let d = made5.get(k);
+  if (!d) {
+    d = cloudsAndDust5(m, seed, clusters);
+    made5.set(k, d);
+    if (made5.size > 3) made5.delete(made5.keys().next().value!);
   }
   return d;
 }

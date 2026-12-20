@@ -22,6 +22,7 @@ import type { Star, StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
 import { copyDesign, type GalaxyDesign, type PinEntry, type RealmAnchor } from './galaxy-design.ts';
 import { hash4, type RideArm, type StudioModel } from './galaxy-shape.ts';
+import { betaOfPlace, cornerFactor } from './galaxy-arms.ts';
 
 const RAD = Math.PI / 180;
 type Kind = 'arm' | 'disc' | 'bar' | 'middle';
@@ -176,13 +177,24 @@ const acrossTurn = (m: StudioModel, a: GalaxyArm, r: number) => armWidth(m, a, r
 const middleSpan = (m: StudioModel): [number, number] => [m.bulge * 1.1, m.bulge * 3.5];
 const barAxis = (m: StudioModel) => Math.PI - (m.bar?.angle ?? m.ride.base) * RAD;
 
+/**
+ * (Step 9a, D915) How far an angular arm's course lies from the middle at a place's angle, as a share of its spiral's
+ * radius (galaxy-arms.ts `cornerFactor`): its star systems are moved in or out with it, so they ride the straight sides.
+ * 1 on curved arms, so every galaxy made before rides as it did.
+ */
+function armBend(m: StudioModel, a: GalaxyArm, x: number, y: number): number {
+  const p = m.pattern;
+  return p && p.angular > 0 ? cornerFactor({ corners: Math.round(p.corners), angular: p.angular, pitch: a.pitch, phase: m.ride.base }, betaOfPlace(x, y)) : 1;
+}
+
 /** Where a place on a carrier is, in the galaxy (before the push). */
 export function onCarrier(m: StudioModel, d: GalaxyDesign, c: Carrier, at: Local): Vec3 {
   if (c.kind === 'arm') {
     // (Its own radius along the arm; off it round the middle by so many of its widths: so it turns as the arm does there.)
     const a = c.arm!, ra = c.ride!, r = Math.max(1, ra.r0 + (ra.r1 - ra.r0) * at[0]);
     const th = Math.PI - armBeta(a, r) * RAD + at[1] * acrossTurn(m, a, r);
-    return [r * Math.cos(th), r * Math.sin(th), at[2] * m.thickness];
+    const x = r * Math.cos(th), y = r * Math.sin(th), f = armBend(m, a, x, y);
+    return [x * f, y * f, at[2] * m.thickness];
   }
   if (c.kind === 'bar') {
     const th = barAxis(m), half = m.bar?.half ?? m.bulge * 3, w = m.bar?.width ?? m.bulge;
@@ -202,10 +214,11 @@ export function onCarrier(m: StudioModel, d: GalaxyDesign, c: Carrier, at: Local
 export function toCarrier(m: StudioModel, d: GalaxyDesign, c: Carrier, p: Vec3): Local {
   const r = Math.max(1, Math.hypot(p[0], p[1])), th = Math.atan2(p[1], p[0]);
   if (c.kind === 'arm') {
-    const a = c.arm!, ra = c.ride!;
-    let off = th - (Math.PI - armBeta(a, r) * RAD);
+    // (An angular arm's place moved back onto its spiral first: D915.)
+    const a = c.arm!, ra = c.ride!, rs = Math.max(1, r / armBend(m, a, p[0], p[1]));
+    let off = th - (Math.PI - armBeta(a, rs) * RAD);
     off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
-    return [(r - ra.r0) / Math.max(1, ra.r1 - ra.r0), off / acrossTurn(m, a, r), p[2] / m.thickness];
+    return [(rs - ra.r0) / Math.max(1, ra.r1 - ra.r0), off / acrossTurn(m, a, rs), p[2] / m.thickness];
   }
   if (c.kind === 'bar') {
     const ax = barAxis(m), half = m.bar?.half ?? m.bulge * 3, w = m.bar?.width ?? m.bulge;

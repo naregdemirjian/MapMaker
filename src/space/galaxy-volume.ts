@@ -10,7 +10,9 @@ import type { SpaceView, Vec3 } from './space-view.ts';
 import { galaxyModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
 import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
-import { cloudsAndDustOf } from './galaxy-dust.ts';
+import { cloudsAndDustOf, cloudsAndDust5Of } from './galaxy-dust.ts';
+import { armPieces, patternOf, ARM_PIECE_FLOATS } from './galaxy-arms.ts';
+import { cloudShare } from './galaxy-clouds.ts';
 import { CAMERA4, DUST4, FRONT_FLOATS, FRONT_STARS, frontCellCones, frontCellStarts, frontReach, frontStars, grainSeedOf } from './galaxy-camera.ts';
 import { newDesign } from './galaxy-design.ts';
 import * as GLSL from './galaxy-glsl.ts';
@@ -34,6 +36,8 @@ const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
  * before it takes over from the draft, and how long that cross-fade takes (ms).
  */
 const DRAFT_MAP = 512, THUMB_MAP = 256, LOW_PIXELS = 0.6e6, QUICK_PIXELS = 4.2e6, FADE_AT = 5, FADE_MS = 320;
+/** (Look 5, D915) The arms' field's side at most (texels; its arms are smooth at that, read between texels). */
+const ARM_FIELD = 1024;
 /** The quick picture's sizes while moving (shares of the whole picture's each way), and its time for each picture (ms). */
 const QUICK_SCALES = [1, 0.75, 0.6, 0.5, 0.4, 0.3], QUICK_BUDGET = 40;
 /** The face-on picture's size (px across, D901), and its rows drawn at a time (each waited for: D900). */
@@ -290,7 +294,16 @@ interface Prepared {
   stars: WebGLVertexArrayObject; starBuf: WebGLBuffer; starCount: number;
   /** The look that draws it (D904 to D906); look 2's clouds (look 3's with its dust) on the card (galaxy-clouds.ts: CLOUD_FLOATS each), how many, and their numbers. */
   look: GalaxyLook; cloud2: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
+  /** (Look 5, D915) The arms' field: each strand laid as pieces (galaxy-arms.ts), read by the maps in place of the arms' formula. */
+  field: ArmField | null;
 }
+/**
+ * (Look 5, D915) The arms' share of the old disc's light (look 4's 0.35): more where few stars are born (tidy arms are in
+ * old stars, L28), less as the pattern grows fleecy (fleecy arms are young light, L28).
+ */
+export const armsOldLight = (m: StudioModel): number => GLSL.LOOK5.oldArms * (1 - 0.7 * patternOf(m).fleece) * (1 + 0.8 * (1 - cloudShare(m.birth ?? 1) / cloudShare(1)));
+/** (Look 5, D915) The arms' field on the card: its texture, its side (texels) and its square (corner x, y and side, ly). */
+interface ArmField { tex: WebGLTexture; size: number; rect: [number, number, number] }
 
 /** What the computer test measured on the card (D900; ms, each slice waited for). */
 export interface GalaxyCardTimes {
@@ -770,21 +783,65 @@ export class GalaxyVolume {
     if (look >= 2) {
       // (Look 4 draws with its own 3D and quick picture: look 2's are not needed, D906.)
       if (look <= 3) this.two();
-      if (look >= 3) this.three();
-      // (Maps too coarse for the smallest clusters, the studio's draft ones, without them: their light in their groups.)
-      const data = look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
+      if (look >= 3 && look <= 4) this.three();
+      if (look >= 5) this.five();
+      // (Maps too coarse for the smallest clusters, the studio's draft ones, without them: their light in their groups.
+      // Look 5's laid along its strands, D915.)
+      const data = look >= 5 ? cloudsAndDust5Of(key, model as StudioModel, seed, size >= 1024) : look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       cloud2 = { buf, n: data.length / CLOUD_FLOATS, data };
     }
-    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); return null; }
-    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars, look, cloud2 };
+    // (Look 5, D915: the arms' field, painted at once: a few thousand pieces at most.)
+    const field = look >= 5 ? this.paintArmField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
+    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); return null; }
+    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars, look, cloud2, field };
   }
   private freePrepared(p: Prepared | null): void {
     if (!p) return;
     const gl = this.gl;
     gl.deleteTexture(p.tex); gl.deleteFramebuffer(p.fb); gl.deleteBuffer(p.starBuf); gl.deleteVertexArray(p.stars);
     if (p.cloud2) gl.deleteBuffer(p.cloud2.buf);
+    if (p.field) gl.deleteTexture(p.field.tex);
+  }
+
+  /**
+   * (Look 5, D915) A galaxy's arms' field: each strand's pieces (galaxy-arms.ts `armPieces`) added into a map of its own,
+   * `size` texels across the square `rect`, read by the face-on maps (whole and close) where the push takes each texel.
+   */
+  private paintArmField(m: StudioModel, size: number, rect: [number, number, number]): ArmField | null {
+    const gl = this.gl, f = this.five(), data = armPieces(m);
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, size, size);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const n = data.length / ARM_PIECE_FLOATS;
+    if (n > 0) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.useProgram(f.field.p);
+      gl.uniform4f(f.field.u('u_rect'), rect[0], rect[1], rect[2], 0);
+      gl.bindVertexArray(f.fieldVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, f.fieldBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    return { tex, size, rect };
   }
 
   /**
@@ -910,7 +967,7 @@ export class GalaxyVolume {
 
   /** Paints rows y0..y1 of a galaxy's face-on maps (the whole galaxy's or a close one's). */
   private paintStrip(p: Prepared, into: Painted, y0: number, y1: number): void {
-    const gl = this.gl, P = p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
+    const gl = this.gl, P = p.look >= 5 ? this.five().map : p.look >= 3 ? this.three().map : p.look >= 2 ? this.two().map : this.prog.map, m = p.model, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.SCISSOR_TEST);
@@ -927,6 +984,18 @@ export class GalaxyVolume {
     gl.uniform4f(P.u('u_bar'), q.bar[0], q.bar[1], q.bar[2], q.bar[3]);
     gl.uniform2f(P.u('u_cot'), cot[0], cot[1]);
     gl.uniform1ui(P.u('u_seed'), p.seed);
+    if (p.field) {
+      // (Look 5, D915: the arms from their field; their smooth young light as look 4's; their old light stronger where few
+      // stars are born (tidy arms are in old stars, L28: a big-middled spiral's arms smooth and faint), fading as the
+      // pattern grows fleecy (fleecy arms are young light, L28).)
+      const f = p.field, sm = m as StudioModel;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, f.tex);
+      gl.uniform1i(P.u('u_arms'), 0);
+      gl.uniform4f(P.u('u_armsRect'), f.rect[0], f.rect[1], f.rect[2], 0);
+      gl.uniform1f(P.u('u_smooth'), GLSL.LOOK5.smooth);
+      gl.uniform1f(P.u('u_oldArms'), armsOldLight(sm));
+    }
     gl.bindVertexArray(this.empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
@@ -957,7 +1026,7 @@ export class GalaxyVolume {
 
   /** Lays `n` of look 2's clouds (look 3's and its dust: D905) from `first` onto a galaxy's maps (the whole galaxy's or a close one's: D904). */
   private layClouds2(p: Prepared, into: Painted, first: number, n: number): void {
-    const gl = this.gl, two = p.look >= 3 ? this.three() : this.two(), P = two.cloud, c = p.cloud2!;
+    const gl = this.gl, two = p.look >= 5 ? this.five() : p.look >= 3 ? this.three() : this.two(), P = two.cloud, c = p.cloud2!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.size, into.size);
     gl.enable(gl.BLEND);
@@ -967,6 +1036,9 @@ export class GalaxyVolume {
     gl.uniform1f(P.u('u_px'), into.texel);
     gl.uniform4f(P.u('u_rect'), into.rect[0], into.rect[1], into.rect[2], 0);
     gl.uniform1ui(P.u('u_seed'), p.seed);
+    // (Look 5, D915: the dust's finer bending, from about 450 light-years down (the larger meander is in its courses:
+    // galaxy-dust.ts), less in a small galaxy.)
+    if (p.look >= 5) { const k = Math.sqrt(Math.min(1, p.model.radiusLy / 60000)); gl.uniform4f(P.u('u_warp'), 110 * k, 450 * k, 60 * k, 0); }
     gl.bindVertexArray(two.vao);
     // (From the first of them: the clouds' numbers read from there.)
     gl.bindBuffer(gl.ARRAY_BUFFER, c.buf);
@@ -1037,6 +1109,51 @@ export class GalaxyVolume {
     const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true }, d = newDesign(small, 1);
     this.warmWith({ ...small, v: 2, design: { ...d, gen: { ...d.gen, look: 3 } } });
     return this.look3;
+  }
+
+  /**
+   * Look 5's programs (D915: its maps reading the arms' field, its clouds with the dust bent, the field's pieces; its 3D
+   * and quick picture are look 4's), made when a galaxy of look 5 is first made ready and used once at once on a tiny one.
+   */
+  private look5: { map: Prog; cloud: Prog; field: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number; fieldVao: WebGLVertexArrayObject; fieldBuf: WebGLBuffer } | null = null;
+  private five(): { map: Prog; cloud: Prog; field: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number; fieldVao: WebGLVertexArrayObject; fieldBuf: WebGLBuffer } {
+    if (this.look5) return this.look5;
+    const gl = this.gl;
+    const map = this.program(GLSL.FULLSCREEN_VS, GLSL.MAP5_FS, 'map (look 5)'), cloud = this.program(GLSL.CLOUD5_VS, GLSL.CLOUD5_FS, 'cloud (look 5)');
+    const field = this.program(GLSL.ARMS5_VS, GLSL.ARMS5_FS, 'arms (look 5)');
+    const corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const aCorner = gl.getAttribLocation(cloud.p, 'a_corner'), aCloud = gl.getAttribLocation(cloud.p, 'a_cloud'), aMore = gl.getAttribLocation(cloud.p, 'a_more');
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.enableVertexAttribArray(aCorner);
+    gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 8, 0);
+    gl.enableVertexAttribArray(aCloud);
+    gl.vertexAttribDivisor(aCloud, 1);
+    gl.enableVertexAttribArray(aMore);
+    gl.vertexAttribDivisor(aMore, 1);
+    // (The field's pieces: their corners, then each piece's numbers from a buffer of their own.)
+    const fieldVao = gl.createVertexArray()!, fieldBuf = gl.createBuffer()!;
+    gl.bindVertexArray(fieldVao);
+    const fCorner = gl.getAttribLocation(field.p, 'a_corner'), aP = gl.getAttribLocation(field.p, 'a_p'), aQ = gl.getAttribLocation(field.p, 'a_q');
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.enableVertexAttribArray(fCorner);
+    gl.vertexAttribPointer(fCorner, 2, gl.FLOAT, false, 8, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, fieldBuf);
+    gl.enableVertexAttribArray(aP);
+    gl.vertexAttribPointer(aP, 4, gl.FLOAT, false, ARM_PIECE_FLOATS * 4, 0);
+    gl.vertexAttribDivisor(aP, 1);
+    gl.enableVertexAttribArray(aQ);
+    gl.vertexAttribPointer(aQ, 4, gl.FLOAT, false, ARM_PIECE_FLOATS * 4, 16);
+    gl.vertexAttribDivisor(aQ, 1);
+    gl.bindVertexArray(null);
+    this.look5 = { map, cloud, field, vao, aCloud, aMore, fieldVao, fieldBuf };
+    // (On a galaxy of look 5: new designs are look 5's since D915.)
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: true };
+    this.warmWith({ ...small, v: 2, design: newDesign(small, 1) });
+    return this.look5;
   }
 
   /**
