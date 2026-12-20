@@ -487,7 +487,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
     // Data export (GeoJSON, CSV; a flat map as glTF and as an OpenStreetMap file, D425, and as a GeoPackage, D427): files written into a new folder of the project's exports.
     if (action === 'data-export' && method === 'POST') {
-      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[] } }>(req);
+      const body = await json<{ name?: string; files?: Array<{ name: string; text: string }>; gpkg?: { name: string; layers: GpkgLayerIn[]; srs?: number } }>(req);
       const files = Array.isArray(body.files) ? body.files : [];
       // (D427) A flat map's layers, written beside the text files as a GeoPackage (a database: made here, not sent as text).
       const gpkg = body.gpkg && typeof body.gpkg.name === 'string' && Array.isArray(body.gpkg.layers) ? body.gpkg : null;
@@ -502,7 +502,7 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       mkdirSync(dir, { recursive: true });
       for (const f of files) writeFileSync(join(dir, f.name), f.text, 'utf8');
       let wrote: GpkgWritten | null = null;
-      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
+      if (gpkg) { try { wrote = writeGeoPackage(join(dir, gpkg.name), gpkg.layers, gpkg.srs === 4326 ? 4326 : undefined); } catch (e) { throw new HttpError(400, `The GeoPackage could not be written: ${(e as Error).message}`); } }
       return send(res, 201, { dir, files: [...files.map((f) => f.name), ...(gpkg ? [gpkg.name] : [])], ...(wrote ? { gpkg: wrote } : {}) });
     }
     // (D384) Send to…: a folder of the project's exports, then its files one by one (a layered picture or drawing,

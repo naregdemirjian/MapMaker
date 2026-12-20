@@ -111,7 +111,7 @@ export function facesPolygons(arr: Arrangement, faces: number[]): Position[][][]
 }
 
 /** The map of one world at instant t as a GeoJSON FeatureCollection. */
-export function mapGeoJSON(world: World, engine: Engine, spaceId: string, t: Instant): { type: 'FeatureCollection'; features: GeoFeature[]; properties: Record<string, unknown> } {
+export function mapGeoJSON(world: World, engine: Engine, spaceId: string, t: Instant, real: RealCoords | null = null): { type: 'FeatureCollection'; features: GeoFeature[]; properties: Record<string, unknown> } {
   const features: GeoFeature[] = [];
   const space = world.get('map_space', spaceId);
   const name = (id: string) => engine.nameAt(id, t) ?? world.get('entity', id)?.name ?? id;
@@ -166,11 +166,21 @@ export function mapGeoJSON(world: World, engine: Engine, spaceId: string, t: Ins
       const { sym, ...rest } = th.props as Record<string, unknown>;
       features.push({ type: 'Feature', geometry, properties: { layer: layerName.get(th.layer) ?? '', group: KIND_GROUP[th.kind], kind: th.kind, id: th.id, name: th.name, ...(sym ? { symbol: sym } : {}), ...rest } });
     });
+    // (D643) Placed on a planet map: longitudes and latitudes there, as GeoJSON should have them (the size is then
+    // `size_m`, so the file is not read back as plan metres).
+    if (real) {
+      const toLL = (c: unknown): unknown => (Array.isArray(c) && typeof c[0] === 'number' ? real.toLonLat(c[0] as number, c[1] as number).map(deg7) : Array.isArray(c) ? c.map(toLL) : c);
+      for (const f of features) if (f.geometry) f.geometry = { type: f.geometry.type, coordinates: toLL(f.geometry.coordinates) };
+      return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: `degrees (longitude, latitude) on ${real.planet}`, placed_on: real.planet, middle: real.centre.map(deg7), turn_degrees: real.turn, size_m: [flat.width, flat.height], unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
+    }
     return { type: 'FeatureCollection', features, properties: { map: space.name, date: isoDate(t), units: 'metres (x east, y north of the map\'s middle)', width_m: flat.width, height_m: flat.height, unit: flat.unit.name, unit_metres: flat.unit.metres, made_by: 'Map Maker' } };
   }
   return { type: 'FeatureCollection', features, properties: { map: space?.name ?? '', date: isoDate(t), radius_km: space?.radius_m ? space.radius_m / 1000 : null, made_by: 'Map Maker' } };
 }
 const cm = (v: number) => Math.round(v * 100) / 100;
+const deg7 = (v: number) => Math.round(v * 1e7) / 1e7;
+/** (D643) A flat map's plan metres as degrees on the planet it is placed on (`realPlace`), for the exports. */
+export interface RealCoords { planet: string; toLonLat: (x: number, y: number) => [number, number]; centre: [number, number]; turn: number }
 
 /** A CSV cell: quoted when it holds a comma, a quote or a line break; a formula-like start is defused. */
 function cell(v: unknown): string {

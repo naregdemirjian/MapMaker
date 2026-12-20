@@ -87,6 +87,11 @@ export interface MapLink {
   body?: number;
   /** Its name when linked (a space map's bodies and stars are not rows of the project: the name is kept to be read). */
   name?: string;
+  /**
+   * (D643) A flat map's place and turn on a planet map (`lon`, `lat`, degrees) or a wider flat map (`x`, `y`, its plan
+   * metres); `turn`: degrees clockwise. Missing: at its city or area, unturned (see domain/map-place.ts).
+   */
+  at?: { lon?: number; lat?: number; x?: number; y?: number; turn?: number };
 }
 
 /** A map's statistics (D171), cleaned. */
