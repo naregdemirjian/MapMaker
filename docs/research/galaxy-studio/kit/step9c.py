@@ -51,7 +51,17 @@ def head(d, title, line):
 
 
 def credits(d):
-    d.text((16, PAGE[1] - 22), CREDITS, font=font(10), fill=INK2)
+    # (Two lines: cut where the first would run past the page.)
+    f, words, line, lines = font(10), CREDITS.split(' '), '', []
+    for w in words:
+        if d.textlength(line + ' ' + w, font=f) > PAGE[0] - 32 and line:
+            lines.append(line)
+            line = w
+        else:
+            line = (line + ' ' + w).strip()
+    lines.append(line)
+    for i, t in enumerate(lines):
+        d.text((16, PAGE[1] - 14 * (len(lines) - i) - 6), t, font=f, fill=INK2)
 
 
 def photo(key):
@@ -62,7 +72,7 @@ def photo(key):
 def page1(B, A, out):
     sheet = Image.new('RGB', PAGE, BG)
     d = ImageDraw.Draw(sheet)
-    head(d, 'Step 9c: the Milky Way before and after its new look, beside a real barred spiral',
+    head(d, 'Step 9c: the Milky Way before and after its new look, beside real spirals',
          "Its own arms (Reid's), bar, middle, places and star systems kept; only the drawing changes: the new way of drawing arms (look 5): star clouds along its arms, the dust they place, colours from star ages, the Hubble-like camera.")
     w, h, pw, y = 720, 390, 420, 64
     for view, said, key in (('above', 'From above', 'ngc1300'), ('tilted', 'Tilted, as the map first shows it', 'm101')):
@@ -88,17 +98,17 @@ def page2(B, A, out):
     d = ImageDraw.Draw(sheet)
     head(d, "Step 9c: galaxies of one's own made before the studio, tilted: before and after their new look, beside photographs",
          'Each keeps its arms, bar, middle, star systems and names; drawn as look 5 on its own shape. Kept photograph-like renders are not redrawn.')
-    w, h, gap, cg = 384, 224, 6, 24
+    w, h, gap, cg = 343, 200, 6, 30
     for i, (name, said) in enumerate(CUSTOM):
         col, row = i % 2, i // 2
-        x, y = 16 + col * (2 * w + gap + cg), 62 + row * (h + 34 + 26)
+        x, y = 16 + col * (2 * w + gap + cg), 62 + row * (h + 46)
         d.text((x, y), said, font=font(13, True), fill=INK)
         tile(sheet, d, B(f'older-{name}-tilted'), x, y + 20, w, h, 'Before (look 1)')
         tile(sheet, d, A(f'older-{name}-tilted'), x + w + gap, y + 20, w, h, 'After (look 5)', mark=OK)
     x0 = 16 + 2 * (2 * w + gap + cg)
     for i, key in enumerate(('m51', 'm101', 'ngc1300', 'ngc4414')):
         im, name, small = photo(key)
-        tile(sheet, d, im, x0, 82 + i * (h + 34 + 26), PAGE[0] - x0 - 16, h, name, small)
+        tile(sheet, d, im, x0, 82 + i * (h + 46), PAGE[0] - x0 - 16, h, name)
     credits(d)
     sheet.save(os.path.join(out, '2-older-custom.jpg'), quality=92, subsampling=0)
 
@@ -108,7 +118,7 @@ def page3(B, A, out):
     d = ImageDraw.Draw(sheet)
     head(d, "Step 9c: the studio's galaxies made at steps 4b and 5a; two of 9a's faults; smooth and lens-shaped galaxies",
          'Galaxies made in the studio on 18 and 19 December (looks 2 and 3) take the new look too; Fleecy mended beside NGC 4414; Sa looked at again beside M81.')
-    W, H, y = 368, 300, 64
+    W, H, y = 368, 270, 64
     d.text((16, y), "1. The studio's galaxies made at steps 4b and 5a, tilted", font=font(15, True), fill=INK)
     y += 22
     row = [(B('older-studio-default-look2-tilted'), 'Made at 4b: before (look 2)', 'star clouds, no dust lanes'),
@@ -128,6 +138,15 @@ def page3(B, A, out):
            (*photo('m81'),)]
     for i, t in enumerate(row):
         tile(sheet, d, t[0], 16 + i * (W + 10), y, W, H, t[1], t[2], t[3] if len(t) > 3 else None)
+    y += H + 52
+    d.text((16, y), '3. Smooth and lens-shaped galaxies (step 8a): drawn as before', font=font(15, True), fill=INK)
+    y += 22
+    same = lambda n: 'the same, pixel for pixel' if B(n).convert('RGB').tobytes() == A(n).convert('RGB').tobytes() else 'changed'
+    row = [(B('smooth-smooth'), 'Smooth and round, before', ''), (A('smooth-smooth'), 'After', same('smooth-smooth'), OK),
+           (B('smooth-lens'), 'Lens-shaped, before', ''), (A('smooth-lens'), 'After', same('smooth-lens'), OK)]
+    h3 = PAGE[1] - y - 80
+    for i, t in enumerate(row):
+        tile(sheet, d, t[0], 16 + i * (W + 10), y, W, h3, t[1], t[2], t[3] if len(t) > 3 else None)
     credits(d)
     sheet.save(os.path.join(out, '3-older-studio-and-9a-faults.jpg'), quality=92, subsampling=0)
 
@@ -144,11 +163,14 @@ def page4(before, after, out):
     tile(sheet, d, b.crop(box).resize((cw, ch), Image.LANCZOS), 16, 64, cw, ch, 'Before: near the Sun, twice the size', '')
     tile(sheet, d, a.crop(box).resize((cw, ch), Image.LANCZOS), 16 + cw + 4, 64, cw, ch, 'After', '', OK)
     y = 64 + ch + 30
-    ww = (PAGE[0] - 36) // 2
-    hh = int(ww * b.height / b.width)
-    hh = min(hh, PAGE[1] - y - 50)
-    tile(sheet, d, b, 16, y, ww, hh, 'Before: the first view, whole')
-    tile(sheet, d, a, 20 + ww, y, ww, hh, 'After', mark=OK)
+    # (The map's area of the screen, whole, made smaller to fit.)
+    area = (234, 58, 1562, 898)
+    hh = PAGE[1] - y - 40
+    ww = int(hh * (area[2] - area[0]) / (area[3] - area[1]))
+    for k, (im, said, mark) in enumerate(((b, 'Before: the map\'s first view, whole', None), (a, 'After', OK))):
+        x = 16 + k * (PAGE[0] - 32) // 2
+        sheet.paste(im.crop(area).resize((ww, hh), Image.LANCZOS), (x, y))
+        d.text((x, y + hh + 4), said, font=font(13, True), fill=mark or INK)
     sheet.save(os.path.join(out, '4-milky-way-names-near-the-sun.jpg'), quality=92, subsampling=0)
 
 

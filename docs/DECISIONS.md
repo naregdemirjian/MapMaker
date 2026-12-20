@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D916. The Galaxy Studio, step 9c: older galaxies' new look (look 5 on their own shapes); 9a's small faults; start-92, names near the Sun (20 December 2026)
+
+**Why.** The plan (D488), step 9 as trimmed on 20 December: older galaxies' new look (decision 1 (b), D908: looks
+follow the app, shown first); with it 9a's small faults (D915) and the interface review's last point, start-92. Lean:
+one sheet beside photographs, judged by eye, and the look kit. No question asked (PLAN §12).
+
+**What.** Every galaxy with arms is drawn as look 5, those without (smooth, lens-shaped) as look 4 (`galaxyLookOf`):
+today's galaxies (the Milky Way, those of one's own made before the studio, look 1) and the studio's made at steps 4b
+and 5a (looks 2, 3) take the new arms, clouds, dust, colours and camera on their own shapes. The 3D reads `drawnModel`:
+an older galaxy's model with its painted arms (the Milky Way's far side) among its arms and the 3D's push seed (step
+5c's `kit/older/` preview, brought in); shapes, star systems, names and kept renders untouched (`lookOf` keys the look
+made with). `FACE_LOOK` 3. Looks 1 to 3 stay frozen in the code, drawing no galaxy. *9a's faults*: What it is shows no
+twin past nature ("No real galaxy is like yours: arm shape goes past nature"; before, M51 beside the Square spiral);
+the painter (no 3D, no face-on picture) draws fleecy, branching and angular strands (tidy pictures identical, byte for
+byte); Fleecy: a fleecy pattern's dust deeper (1 + 1.6 × fleece), the start's star birth 0.5 (was 0.8). *start-92*: an
+arm's name slides along its arm clear of the places' symbols and the home's name, or is left out; names keep clear of
+its letters as written (before, of a box at its middle); the home's name goes first even where places crowd on it.
+
+**Decided without asking.** "You confirm … your older galaxies' new look": taken (b), shown in `step-9c/`. Fleecy by eye.
+
+**Measured.** The look kit (face on, 1,280 px, 4 samples; `kit/results/starts-9c.md`), gates of 5 (informing of 19),
+look 1 → 5: today's default 1 → 3 (8 → 15), its 2 arms 1 → 2 (9 → 13), the Milky Way 1 → 3 (8 → 16) (5c's look 4
+preview gave 5: look 5's knots are less big, D915); the default spiral 5 (16) as at 9a; Fleecy 2 → 2, its dust −0.017 →
+−0.032. Quick picture against the 3D for the older galaxies within 1.1 levels in 255 (the mark 3). Stills: today's 9 and
+looks 2 and 3's 6 renewed (7.8–11.9 levels from the kept); look 4's 3 renewed too, 9a having kept them from its code
+before trial 1 (1.49, 0.84, 0.00; the code before 9c fails alike). Smooth and lens-shaped: the same, pixel for pixel.
+
+**Seen** (by eye, beside the photographs). The older galaxies read as the approved look on their own arms; the Milky Way
+busy with blue knots on its seven strands; Fleecy closer to NGC 4414, its dust still less brown and bold.
+
+**Tried, not kept.** Sa (D915: "a little foggy beside M81"): the extra old light on the arms' ridges, not their broad
+band (1.2 levels on average: no change). Cause: Sa's four arms wound at 5° overlap into one haze (M81: two at about
+12°); a mend changes the shape or the kind's links: not small, left.
+
+**Checked.** Type check; `npm test` (1,580 pass); the build; the studio's browser check on a snapshot, 9 of 9: `stills` (the
+18 renewed, then made again identical), `studio`, `keys`, `agree`, `face`, `starts`, `arms`, `smooth`; the workflow check
+once: WORKFLOW_PLACEHOLDER. Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-9c/`.
+
+**Left**: 11a, 12a, 13a, 14a, 16a, 17b; Sa's haze; older galaxies' star systems off the drawn arms' push (as before).
+
 ### D915. The Galaxy Studio, step 9a: the new way of drawing arms (look 5); clouds, not dashes; smooth faint arms at Sa; bent dust close in; fleecy, branching and angular arms; the Fleecy and Square spiral starts (20 December 2026)
 
 **Why.** The plan (D488), step 9 as trimmed on 20 December: the new way of drawing arms, mending the dashed blue clouds
