@@ -61,39 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D636. Story line step 6: time running down the page, and a long line wrapped onto rows (20 December 2026)
+### D639. Flat maps, later step 1b: hachures for the Old map look (20 December 2026)
 
-**Why.** The plan's step 6 (`docs/STORYLINE_PLAN.md`): an upright page, a book or a phone shows a story line better
-with time going down, and a long story line printed on one page reads better continued on the next row, like text.
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` 1b: old engraved maps show hills as short strokes down the slope, heavier where
+steeper. Old map had shading and contours only.
 
-**What.** Two settings of each story line (`direction: 'down'`, `wrap: true`; missing = across, one long line, so kept
-story lines are unchanged), in the bar's ☰ menu ("Time runs": Across, Downwards, Wrapped onto rows / columns) and in
-the design panel ("Time runs", "A long line"). The layout stays the one across; only the drawing turns:
-- **Downwards**: label boxes are laid out with width and height swapped, then the whole scene is drawn transposed;
-  every text is turned back upright (names left and right of the lines, aligned toward them), and text that runs
-  along a line (section headings, group titles, folded groups' names) reads top to bottom. Clicks, dragging stops,
-  resizing, guides, selection boxes, the scroll bars, the wheel and keys follow the turn (`story-turn.ts` maps scene,
-  rows and screen).
-- **Wrapped**: rows are cut where least is cut through (`rowBreaks`: stops, meetings and bridges count 4, group
-  boxes 2, lines 1, within the last three fifths of a row's length); lines and boxes are clipped at a row's ends,
-  stops and their names drawn whole in the row they start in; line names and section headings repeat on each row.
-  Down and wrapped together gives columns.
-- **Pages** (D627): a wrapped story line picks its row length so the rows fill the chosen page's shape
-  (`pageRowWidth`); a downward one is zoomed for the export so its length matches an upright page.
-- Sections (D623), drags (D626), designs, title, key (D627), lines per who takes part (D628) and meetings (D629)
-  work in each direction. The "Metro" chart now wraps; "Journeys" is ready (down, lines per who takes part, meeting).
+**What.** A sixth tick under the look's "Drawn parts", **Hachures** (`FlatSettings.marks.hachures`; missing: off, so
+every kept map is as before). A map newly set to Old map gets it with the shore lines and the rose (D631's rule).
+- `domain/flat-hachures.ts`: rows of strokes hang from contours every `1.2 · s · steep` metres of height (`s`: the
+  spacing; `steep`: the slope only a twentieth of the land exceeds, never under 1 in 12, so gentle ground stays light).
+  Along a row a stroke each time enough "ink" gathers (steep ground faster: spacing s to about 3s); each runs down the
+  fall line to just short of the next row (at most 2.6 s) and is a wedge, wider at the top, its width rising with the
+  slope. None where the slope is under a tenth of steep, none under the sea. The ground is smoothed to the strokes' size
+  first (forms smaller than the strokes are not drawn). A stroke whose foot or middle comes within 0.45 s of another's
+  is left out (no stars in hollows). Rows found by our own one-pass contours (`rowLines`, over ten times faster than
+  `contourLines`, same lines: tested).
+- Painter (`drawHachures`): the spacing is a cell times a power of two near 4.5 px; strokes made by tiles of 128
+  spacings, as they come into view, a Path2D of wedges each, kept while the heights stay (300 tiles at most). On the
+  screen some 10 ms of making a frame, the rest between frames (then drawn again); meanwhile the tile of the heights
+  before or of the next spacing stands in (sculpting does not blink). For exports all at once. Under the contours.
 
-**Checked.** Type check, `npm test`, build; 6 new unit tests (`test/story-turn.test.ts`: settings kept and missing,
-row cuts, the turn's round trip, row length for a page, swapped boxes never meet). In the test browser at
-1,916 × 1,118 on the Mongols example: down and wrapped, groups, sections, a click chooses an event, a stop dragged down
-changes its date and Ctrl+Z restores it, A4 upright pages fill for down and wrapped, columns. No page errors.
+**Checked.** `test/flat-hachures.test.ts` (7: a cone, strokes outwards and none on the plain round it; steeper heavier
+and closer; a ridge, strokes across it; flat and sea none, the same strokes twice; gentle ground, spacing; rows equal
+to the contours; kept maps off) and `flat-marks.test.ts` changed for the new tick. Type check, `npm test` (1,439 pass),
+build. Test browser at 1,916 × 1,118 (scale 2), Landscape, Valley, Island and Coast starts in Old map: with the tick off
+the screen is identical pixel for pixel to a build before this change (same ground by a fixed random seed). Dragging
+(middle button, 2.5 s, three runs each): frames median 16.7 ms and 95th 50 ms with and without hachures (the test
+browser draws in software); zooming out over nine steps the same 20 slow frames with and without. Pictures:
+`flat/1b-hachures/`.
 
-**Tried and not kept.** Cutting rows only at free gaps: dense stories have none, so names were cut at row ends;
-clipping names at the row's edge: replaced by drawing each stop whole in its row.
-
-**Left.** In very dense stories a row's end can still split a line's side names; a wrapped row is as tall as the
-whole story (gaps possible); pictures and notes placed on a wrapped story are not clipped to their row; meetings
-with wrap were not seen in a story that has meetings.
+**Tried and not kept.** First try: strokes on the raw ground, rows every 1.8 s · steep, up to 3.6 s long: stars of
+strokes round every bump and hollow and long thin hairs (the ground of a Landscape start is bumpy at 5 m). Second try
+(kept): the ground smoothed to the strokes' size, shorter strokes, crowded ones left out. Not done: strokes thicker
+on the side away from the light (as some old maps), and hachures in Send to… layers (the drawn parts of D631 are not
+sent either).
 
 ### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
 
@@ -158,6 +159,40 @@ clear of the bar for a road low and high on the map.
 Not kept / left: names truncated at one narrow column (widened the column from 30 % to 42 % instead). Left: the
 subtitle and the grid's letters overlap on the sheet when both are on (older, noticed); the index is not in Send to… files;
 marks are black, not a registration colour; no CMYK.
+
+### D636. Story line step 6: time running down the page, and a long line wrapped onto rows (20 December 2026)
+
+**Why.** The plan's step 6 (`docs/STORYLINE_PLAN.md`): an upright page, a book or a phone shows a story line better
+with time going down, and a long story line printed on one page reads better continued on the next row, like text.
+
+**What.** Two settings of each story line (`direction: 'down'`, `wrap: true`; missing = across, one long line, so kept
+story lines are unchanged), in the bar's ☰ menu ("Time runs": Across, Downwards, Wrapped onto rows / columns) and in
+the design panel ("Time runs", "A long line"). The layout stays the one across; only the drawing turns:
+- **Downwards**: label boxes are laid out with width and height swapped, then the whole scene is drawn transposed;
+  every text is turned back upright (names left and right of the lines, aligned toward them), and text that runs
+  along a line (section headings, group titles, folded groups' names) reads top to bottom. Clicks, dragging stops,
+  resizing, guides, selection boxes, the scroll bars, the wheel and keys follow the turn (`story-turn.ts` maps scene,
+  rows and screen).
+- **Wrapped**: rows are cut where least is cut through (`rowBreaks`: stops, meetings and bridges count 4, group
+  boxes 2, lines 1, within the last three fifths of a row's length); lines and boxes are clipped at a row's ends,
+  stops and their names drawn whole in the row they start in; line names and section headings repeat on each row.
+  Down and wrapped together gives columns.
+- **Pages** (D627): a wrapped story line picks its row length so the rows fill the chosen page's shape
+  (`pageRowWidth`); a downward one is zoomed for the export so its length matches an upright page.
+- Sections (D623), drags (D626), designs, title, key (D627), lines per who takes part (D628) and meetings (D629)
+  work in each direction. The "Metro" chart now wraps; "Journeys" is ready (down, lines per who takes part, meeting).
+
+**Checked.** Type check, `npm test`, build; 6 new unit tests (`test/story-turn.test.ts`: settings kept and missing,
+row cuts, the turn's round trip, row length for a page, swapped boxes never meet). In the test browser at
+1,916 × 1,118 on the Mongols example: down and wrapped, groups, sections, a click chooses an event, a stop dragged down
+changes its date and Ctrl+Z restores it, A4 upright pages fill for down and wrapped, columns. No page errors.
+
+**Tried and not kept.** Cutting rows only at free gaps: dense stories have none, so names were cut at row ends;
+clipping names at the row's edge: replaced by drawing each stop whole in its row.
+
+**Left.** In very dense stories a row's end can still split a line's side names; a wrapped row is as tall as the
+whole story (gaps possible); pictures and notes placed on a wrapped story are not clipped to their row; meetings
+with wrap were not seen in a story that has meetings.
 
 ### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
 

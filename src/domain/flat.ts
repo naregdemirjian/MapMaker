@@ -211,7 +211,7 @@ export interface FlatSettings {
   heights: boolean; hour: number;
   /** The map tilted (D421): buildings of a known height stand up from the plan (the plan itself stays true). */
   tilt: boolean;
-  /** The drawn parts of the look (D631): water lining, compass rose, grid, measured lines, a glow on bright roads. Missing: all off (maps made before). */
+  /** The drawn parts of the look (D631): water lining, compass rose, grid, measured lines, a glow on bright roads; hachures (D639). Missing: all off (maps made before). */
   marks: FlatMarks;
   /** The step of the build bar last worked on. */
   step: BuildStep;
@@ -230,10 +230,11 @@ export interface FlatSettings {
 export interface FlatLevel { id: string; name: string; z: number }
 export const GROUND_LEVEL = 'ground';
 /** The drawn parts a look can carry (D631): ticks in the look's window; each look turns on its own for a map newly set to it. */
-export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean }
-export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false };
+export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean; hachures: boolean }
+export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false, hachures: false };
 export const MARK_NAMES: Array<{ id: keyof FlatMarks; name: string; hint: string }> = [
   { id: 'lining', name: 'Lines along the shore', hint: 'Fine lines in the sea, following the coast, as on old charts' },
+  { id: 'hachures', name: 'Hachures', hint: 'Hills drawn as short strokes down the slope, heavier where steeper, as on old engraved maps' },
   { id: 'rose', name: 'Compass rose', hint: 'A compass rose in the corner of the map' },
   { id: 'grid', name: 'Drawing grid', hint: 'A grid in round lengths over the map' },
   { id: 'measures', name: 'Measured lines', hint: 'The map\'s width and height as measuring lines with ticks' },
@@ -244,6 +245,10 @@ export const LOOK_MARKS: Partial<Record<FlatLookId, Partial<FlatMarks>>> = { old
 export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true }; };
 export interface FlatSheet { on: boolean; title: string; subtitle: string; frame: boolean; legend: boolean; scale: boolean; north: boolean; grid: boolean; /** (D637) A street and place index in a column at the right of the sheet (the grid is drawn with it). */ index: boolean }
 export const DEFAULT_SHEET: FlatSheet = { on: false, title: '', subtitle: '', frame: true, legend: true, scale: true, north: true, grid: false, index: false };
+export const LOOK_MARKS: Partial<Record<FlatLookId, Partial<FlatMarks>>> = { old: { lining: true, rose: true, hachures: true }, blueprint: { grid: true, measures: true }, film: { glow: true } };
+export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true, hachures: m.hachures === true }; };
+export interface FlatSheet { on: boolean; title: string; subtitle: string; frame: boolean; legend: boolean; scale: boolean; north: boolean; grid: boolean }
+export const DEFAULT_SHEET: FlatSheet = { on: false, title: '', subtitle: '', frame: true, legend: true, scale: true, north: true, grid: false };
 
 const isGroup = (g: unknown): g is FlatGroup => GROUPS.some((x) => x.id === g);
 const isStep = (g: unknown): g is BuildStep => BUILD_STEPS.some((x) => x.id === g);
