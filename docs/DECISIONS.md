@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D646. Packs, more: the user's maps as starts, pictures and picture patterns in packs, a shared library (flat maps step 9; 20 December 2026)
+
+**Why.** The plan's step 9, and the answer to town starts (D387: no whole town from one button): towns become starts
+only when the user saves their own.
+
+**What.**
+- **Save this map as a start…** (Library window): the flat map whole (settings, look, ground and the ground of years,
+  every thing, those kept by the square kilometre too) kept in the library under a name. The gallery's Start with row
+  shows them after the plain-land starts (D635) under "Yours", with those of the shared library ("· shared"). A new map
+  from one is a copy at the start's size (the size boxes give way to "Its own size"), under new numbers, one undo.
+  Kinds of the user's own it uses go with it: added where the project lacks them, and an app's kind as the start had
+  it where the project never changed it; what the project made or changed stays. Its own look likewise.
+- **Pictures in the library**: "Keep in the library…" in a picture's settings; a click in the library puts it in the
+  Pictures tool.
+- **Picture patterns**: a land kind's Pattern can be "A picture of my own", repeated every "One picture across" metres,
+  fixed to the ground; under 2 px a repeat the colour alone. Shown in the legend; loaded before posters, sendings, shots.
+- **Packs of version 2** carry the files their kinds, stamps, starts and pictures name (base 64, found by the files'
+  hash names); brought in, each file is put in the project first under the same name. Version 1 packs read as before;
+  an older app reads a version 2 pack's kinds and stamps and leaves the rest.
+- **The shared library**: a folder `Library` beside the projects. "Save to the shared library…", a list in the Library
+  window with Bring in, Show the folder; packs dropped there by hand show too.
+- **Fault mended on the way**: copying a map left behind its things kept by the square kilometre (a city's houses,
+  streets, land) and its ground of years; deleting one left them in the file. Both now go with the map.
+- Fonts are not carried (licences). Districts drawn with the border pen and shots are not part of a start.
+
+**Checked.** Type check; `npm test` 1,467: 1,466 pass, the one failure the planet history's speed limit under load
+(21 s; passes alone); 7 new tests (start made, used, undone, through a pack into two other projects; version 1 and 2
+packs; pictures; copy and delete with packed things; the shared folder); build. Test browser, 1,916 x 1,118: a town
+with a brick-pattern square and a crest, saved as a start and to the shared library, a second project's gallery
+showing it, the new map with all 157 things, the crest and the bricks served there, the pack brought in. Pictures:
+flat/9-packs/.
+
+**Not done.** Deleting a pack from the shared library (in its folder, by hand); a start's size cannot be changed as it
+is made; picture patterns not checked in the SVG and GeoPackage sendings.
+
 ### D645. Premiere and Resolve the quick way: picture sequences with a plain note; Send to… fits (flat maps step 10a; 20 December 2026)
 
 **Why.** A film editor wants a layer as a row of numbered pictures with see-through. The shot export already writes exactly that (a folder for each pass, PNG with straight alpha, `Shot_pass_000000.png`...), but its only note (COMPOSITING_GUIDE) spoke of Premiere alone. Also the Send to… window (D638, D640) had grown to 916 px of 1,118 and its buttons scrolled away with the middle.

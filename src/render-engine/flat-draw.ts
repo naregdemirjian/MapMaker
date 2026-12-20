@@ -848,7 +848,15 @@ export class FlatPainter {
       c.clip(p);
       const spacing = Number(t.props.spacing ?? cov.spacing);
       // Patterns and scattered symbols, where they would show (a tree of 1.2 px or more).
-      if (cov.pattern === 'rows') {
+      if (cov.pattern === 'picture') {
+        // (D646) A picture of the user's own, repeated every `spacing` metres, fixed to the ground (it does not swim as
+        // the map moves); too small to see (under 2 px a repeat): the colour alone.
+        const img = cov.tile ? imageNow(cov.tile) : null, wide = (img as HTMLImageElement | null)?.naturalWidth || 0, tall = (img as HTMLImageElement | null)?.naturalHeight || 0;
+        if (img && wide > 0 && tall > 0 && spacing * x.a >= 2) {
+          const pat = c.createPattern(img as CanvasImageSource, 'repeat');
+          if (pat) { const k = (spacing * x.a) / wide; pat.setTransform(new DOMMatrix([k, 0, 0, k, x.e, x.f])); c.fillStyle = pat; c.fill(p); }
+        }
+      } else if (cov.pattern === 'rows') {
         const rows = fieldRows(t, spacing);
         if (spacing * x.a >= 2.5) {
           c.strokeStyle = ink; c.lineWidth = 0.7;
@@ -1827,7 +1835,7 @@ function legendItems(things: readonly Thing[], f: FlatSettings): Array<{ name: s
   for (const k of [...lines.filter((e) => e.starter).reverse(), ...lines.filter((e) => !e.starter)].map((e) => e.kind)) if (roads.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h, pal) => { c.save(); c.lineCap = 'butt'; c.strokeStyle = k.casing ?? pal.roadCasing; c.lineWidth = h * 0.8; c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); if (k.style === 'road') { c.strokeStyle = k.fill; c.lineWidth = h * 0.5; c.stroke(); } if (k.style === 'dash') { c.strokeStyle = pal.paper; c.lineWidth = h * 0.85; c.setLineDash([2, 3]); c.stroke(); } c.restore(); } });
   if (buildings) out.push({ name: 'Buildings', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.building; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
   if (landmarks) out.push({ name: 'Landmarks', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.landmark; c.fillRect(x + w * 0.2, y, w * 0.6, h); } });
-  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } } });
+  for (const k of kindsInUse().all('area')) if (covers.has(k.id)) out.push({ name: k.name, draw: (c, x, y, w, h) => { c.fillStyle = k.fill; c.fillRect(x, y, w, h); c.strokeStyle = k.mark; c.lineWidth = 0.6; c.strokeRect(x, y, w, h); if (k.pattern === 'trees') { c.fillStyle = k.tree ?? '#a6c98c'; for (const dx of [0.25, 0.6]) { c.beginPath(); c.arc(x + w * dx, y + h / 2, h * 0.28, 0, Math.PI * 2); c.fill(); } } const img = k.pattern === 'picture' && k.tile ? imageNow(k.tile) : null; if (img) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const s = Math.max(w, h); c.drawImage(img, x, y, s, s * (img.naturalHeight / Math.max(1, img.naturalWidth))); c.restore(); c.strokeRect(x, y, w, h); } } });
   if (rivers) out.push({ name: 'River', draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.bank; c.lineWidth = h * 0.35; c.beginPath(); c.moveTo(x, y + h * 0.7); c.quadraticCurveTo(x + w / 2, y, x + w, y + h * 0.5); c.stroke(); } });
   if (lakes) out.push({ name: 'Lake', draw: (c, x, y, w, h, pal) => { c.fillStyle = pal.water; c.strokeStyle = pal.bank; c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); c.stroke(); } });
   if (f.ground?.contours) out.push({ name: `Contours${f.ground.interval ? ` every ${Math.round(f.ground.interval / fieldUnit(f.unit).metres * 100) / 100} ${fieldUnit(f.unit).short}` : ''}`, draw: (c, x, y, w, h, pal) => { c.strokeStyle = pal.contour; c.lineWidth = 0.8; for (const k of [0.25, 0.6, 0.95]) { c.beginPath(); c.moveTo(x, y + h * k); c.quadraticCurveTo(x + w / 2, y + h * (k - 0.3), x + w, y + h * k); c.stroke(); } } });

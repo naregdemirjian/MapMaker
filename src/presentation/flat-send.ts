@@ -4,6 +4,7 @@
 // pictures; and a small script that makes Illustrator's layers of its groups. After Effects: a see-through picture for
 // each layer and a script that builds the composition. A where-file beside each says which metres each pixel shows,
 // so that what comes back lands in place. Every layer is drawn by the map's own painter, one at a time.
+import { mapFiles } from '../domain/flat-pack.ts';
 import { writePsd, type Psd, type Layer as PsdLayer } from 'ag-psd';
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
@@ -306,7 +307,7 @@ export async function sendFiles(job: SendJob, target: SendTarget, progress: (don
   const files: SendFile[] = [];
   const tell = (i: number) => { progress(i, layers.length); return new Promise((r) => setTimeout(r, 0)); };
   // (Every picture loaded first, so none goes out as an empty frame; D386.)
-  const media = thingsOf(job.world, job.spaceId).filter((t) => (t.kind === 'picture' || t.kind === 'symbol') && t.props.file).map((t) => String(t.props.file));
+  const media = mapFiles(job.world, job.spaceId);
   await preloadImages(media.filter((f) => !/\.(mp4|webm|mov)$/i.test(f)));
   await prepareVideos(media.filter((f) => /\.(mp4|webm|mov)$/i.test(f)).map((file) => ({ file, play: { play: 'loop' as const } })), 0);
   if (target === 'photoshop') {
