@@ -33,6 +33,7 @@ import { NamesSection, renameFromAsked } from '../components/Names.tsx';
 import { FeaturePanel } from '../components/Features.tsx';
 import { RelationsSection } from '../components/Relations.tsx';
 import { PicturesSection } from '../components/Pictures.tsx';
+import { TakesPartGroup } from '../components/TakesPart.tsx';
 import { TypeDot, TypeSelect } from '../components/EventTypes.tsx';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { StarPanel } from '../components/Stars.tsx';
@@ -298,8 +299,8 @@ function StoryItemPanel() {
   const s = useStore();
   const it = storyNow(s.world!).items.find((i) => i.id === s.storyItem);
   if (!it) return null;
-  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : 'Line';
-  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' ? it.text : it.kind === 'link' ? it.label : it.caption;
+  const kind = it.kind === 'picture' ? (it.reference ? 'Reference picture' : 'Picture') : it.kind === 'note' ? 'Note' : it.kind === 'text' ? 'Words' : it.kind === 'title' ? 'Title' : it.kind === 'key' ? 'Key' : 'Line';
+  const words = it.kind === 'note' ? it.title || it.text : it.kind === 'text' || it.kind === 'title' ? it.text : it.kind === 'link' ? it.label : it.kind === 'key' ? it.heading : it.caption;
   return (
     <div className="panel" data-testid="story-item-panel">
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
@@ -995,6 +996,8 @@ function EventPanel({ id }: { id: string }) {
           <label title="When two events change the same place at the same moment, the higher number wins">Wins over other events at the same moment<NumberField value={e.precedence} def={0} step={1} onCommit={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { precedence: Math.round(n) }))} /></label>
         </details>
         </PropGroup>
+        {/* (D624, story line step 2) Who takes part: chosen by the user; its changes only suggest. */}
+        <TakesPartGroup key={id} eventId={id} />
         <PropGroup id="event:description" title="Notes and pictures">
         {/* (D547, properties-32, properties-97) As tall as its text; the same name as a country's notes. */}
         <GrowText value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />

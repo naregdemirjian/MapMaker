@@ -4,7 +4,7 @@ import { LenInput, useFieldUnit } from './LenInput.tsx';
 import { useStore } from '../store.ts';
 import { formatLength, type FlatSettings } from '../../domain/flat.ts';
 import { roadClass, overWater, meetsOf } from '../../domain/flat-kinds.ts';
-import { connectPlace, connectTried, keepConnect } from '../flat-tool.ts';
+import { connectPlace, connectTried, keepConnect, giveUpConnect } from '../flat-tool.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help } from './Help.tsx';
 import { KindChooser } from './FlatKinds.tsx';
@@ -30,7 +30,7 @@ export function ConnectOptions({ f }: { f: FlatSettings }) {
         <span className="muted" data-testid="connect-hint">{n ? `${n} place${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
           : <>{'Click two places or more on the map; double-click the last. The line finds its way between them.'}{meetsOf(k) === 'join' && <> <Help text="Clicks near a line land on it; hold Alt to place freely." /></>}</>}</span>
       ) : <>
-        <MakerFoot id="connect" onKeep={keepConnect} keepTitle="Lay this line on the map (Enter). One Undo takes it back." onAnother={() => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: (t.alt + 1) % 5 } } })} anotherTitle="A different route between the same places." anotherLabel="Try another" onBack={t.alt > 0 ? () => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: t.alt - 1 } } }) : null} onCancel={() => s.set({ flatConnect: null })} cancelTitle="Give these places up (Esc); nothing is laid" />
+        <MakerFoot id="connect" onKeep={keepConnect} keepTitle="Lay this line on the map (Enter). One Undo takes it back." onAnother={() => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: (t.alt + 1) % 5 } } })} anotherTitle="A different route between the same places." anotherLabel="Try another" onBack={t.alt > 0 ? () => s.set({ flatTool: { ...s.flatTool, connect: { ...t, alt: t.alt - 1 } } }) : null} onCancel={() => giveUpConnect()} cancelTitle="Give these places up (Esc); nothing is laid" />
       </>}
     </div>
   );

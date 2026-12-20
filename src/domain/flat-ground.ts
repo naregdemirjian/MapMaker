@@ -400,6 +400,34 @@ export function heightsFromPicture(world: World, spaceId: string, grey: Float32A
 // ------------------------------------------------------------------------------------------------ contours
 
 /**
+ * How far each cell of sea lies from the nearest land, metres (D631; chamfer 3-4 over the grid): land cells -1, so
+ * that a contour of the result at a distance runs in the sea only. With no land at all: no contour is found.
+ */
+export function seaDistance(hs: Pick<Heights, 'cols' | 'rows' | 'cell' | 'h'>, sea: number): { h: Float32Array; max: number } {
+  const { cols, rows, h } = hs, INF = 1e9, d = new Float32Array(cols * rows);
+  for (let i = 0; i < d.length; i++) d[i] = h[i] >= sea ? 0 : INF;
+  const at = (c: number, r: number, v: number, w: number) => { const n = d[r * cols + c] + w; return n < v ? n : v; };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let v = d[r * cols + c];
+    if (v === 0) continue;
+    if (c > 0) v = at(c - 1, r, v, 3);
+    if (r > 0) { v = at(c, r - 1, v, 3); if (c > 0) v = at(c - 1, r - 1, v, 4); if (c < cols - 1) v = at(c + 1, r - 1, v, 4); }
+    d[r * cols + c] = v;
+  }
+  for (let r = rows - 1; r >= 0; r--) for (let c = cols - 1; c >= 0; c--) {
+    let v = d[r * cols + c];
+    if (v === 0) continue;
+    if (c < cols - 1) v = at(c + 1, r, v, 3);
+    if (r < rows - 1) { v = at(c, r + 1, v, 3); if (c < cols - 1) v = at(c + 1, r + 1, v, 4); if (c > 0) v = at(c - 1, r + 1, v, 4); }
+    d[r * cols + c] = v;
+  }
+  let max = 0;
+  for (let i = 0; i < d.length; i++) { if (h[i] >= sea) d[i] = -1; else { d[i] = d[i] >= INF ? 1e7 : (d[i] / 3) * hs.cell; if (d[i] < 1e7 && d[i] > max) max = d[i]; } }
+  return { h: d, max };
+}
+
+
+/**
  * Contour lines at every `interval` metres between the lowest and highest ground, by marching squares, joined
  * into polylines (plan metres, [x0, y0, x1, y1, …]). `stride`: cells taken together (coarser lines zoomed out).
  */

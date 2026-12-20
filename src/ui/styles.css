@@ -1501,6 +1501,9 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .sl-tools .sl-switch { border-style: dashed; opacity: 0.65; }
 .sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
 .sl-tip { position: absolute; left: 50px; top: 10px; padding: 4px 8px; border-radius: 6px; background: rgba(16,22,29,0.9); color: #cfd8e3; font-size: 12px; pointer-events: none; z-index: 2; }
+/* (D626) Beside a stop being dragged: the date it would go to, and where; why not, where it cannot. */
+.sl-drop-tip { position: absolute; max-width: 240px; padding: 4px 8px; border-radius: 6px; background: rgba(16,22,29,0.92); color: #f2e8c9; font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-drop-tip.refused { color: #f4b6a6; white-space: normal; }
 .story-design { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .story-design .sd-top { display: flex; gap: 4px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line, #2a3440); }
 .story-design .sd-top select { flex: 1; min-width: 0; }
@@ -1531,6 +1534,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 .story-design .sd-colour input[type=range] { flex: 1; }
 .story-design .sd-colour-opacity { flex: 1; display: flex; align-items: center; gap: 4px; }
 .story-design .sd-colour-opacity::before { content: 'Opacity'; font-size: 11px; opacity: 0.7; }
+/* (D628) In a narrow panel the opacity goes under the colour, its slider kept wide enough to use (it was squeezed to a few pixels, under its name). */
+.story-design .sd-colour-pick { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+.story-design .sd-colour-pick .sd-colour-opacity { flex: 1 1 120px; min-width: 120px; }
+.story-design .sd-colour-pick .sd-colour-opacity input[type=range] { flex: 1; min-width: 40px; }
+.story-design .sd-colour-pick .sd-colour-opacity::before { flex: none; }
 .story-design .sd-none { font-size: 11px; opacity: 0.75; }
 .story-design .sd-note { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
 .story-design .sd-list { display: grid; gap: 2px; }
@@ -1667,6 +1675,15 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Send to… (D384) */
 .flat-send { min-width: 0; }
+/* (The flat maps' later step 2) Bring in: the preview beside where it lands; the rows scroll, the buttons stay. */
+.flat-bring-top { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
+.flat-bring-preview { display: block; border: 1px solid var(--line); background: #fff; flex: none; }
+.flat-bring-place { flex: 1; min-width: 0; }
+.flat-bring-place p { margin: 0 0 8px; }
+.flat-bring-sizes { display: inline-flex; gap: 6px; margin-left: 10px; }
+.flat-bring-sizes button.on { outline: 1px solid var(--accent, #4a90e2); }
+.flat-bring-table { max-height: 42vh; overflow: auto; }
+.flat-bring-rows td { vertical-align: top; }
 .send-targets { display: grid; gap: 6px; margin-bottom: 12px; }
 .send-target { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
 .send-target input[type=radio] { grid-row: 1 / 4; width: auto; margin: 3px 0 0; }
@@ -2508,6 +2525,8 @@ button.remove-x:hover:not(:disabled) { color: #ff8a8a; background: var(--danger-
 .sky-seen-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .range-row .range-head { display: flex; justify-content: space-between; gap: 8px; }
 /* (start-72) A new flat map's size: width × height and the unit, in one row. */
+.flat-starts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.flat-starts > .muted { margin-right: 4px; }
 .flat-size-row { display: flex; align-items: flex-end; gap: 8px; }
 .flat-size-row label { flex: 1; min-width: 0; }
 .flat-size-row label:last-child { flex: 0 0 auto; }
@@ -2727,3 +2746,17 @@ input[type=color].unset { opacity: 0.35; }
   .dock-tab.on { padding-right: 2px; }
   .list-tab { padding: 6px 5px; }
 }
+/* (D624) Who takes part in an event, in its Properties. */
+.takes-part .group-tags { margin-bottom: 6px; }
+.takes-part-offered { margin: 4px 0 6px; }
+.takes-part-offered .field-label { display: block; color: var(--muted); margin-bottom: 3px; }
+.takes-part-add input { flex: 1; min-width: 0; }
+/* (D623) The story line's sections: each in a box of its own in the design panel; headings on the line take a click. */
+.story-design .sd-section { display: grid; gap: 6px; padding: 6px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; }
+.story-design .sd-section .date-field { flex: 1; min-width: 0; }
+.story-design .sd-section .date-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.story-design .sd-follows { font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-design .sd-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.story-line .sl-section-head { cursor: default; user-select: none; }
+.story-design .sd-section-head { display: flex; gap: 6px; align-items: center; }
+.story-design .sd-section-head input { flex: 1; min-width: 0; font-weight: 600; }

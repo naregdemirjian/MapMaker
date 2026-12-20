@@ -9,7 +9,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D633** (19 December): flat maps, later step 2, second part: the Bring in window (`ui/components/FlatBringIn.tsx`, `ui/flat-bring-files.ts`): files dropped on a flat map, File › Bring in…, or beside Send to…; a row per layer and type, what it becomes and its layer; in place or fitted, sized, true size; what was sent left out, folded; one undo, what came in chosen.
+- **D632** (19 December): flat maps, later step 2, first part: GeoJSON, DXF (text), SVG and PSD read as layers of shapes by our own readers (`domain/flat-bring.ts`, `bring-svg.ts`, `bring-dxf.ts`; PSD by `ag-psd`); first guesses by kind names, OSM tags and words; the app's own files back in place (GeoJSON by metres, SVG and PSD by the where-file), what came from the map left out at first; one undo step (`bringIn`).
+- **D634** (19 December): flat maps step 7a: Send to… "Web page" (`flat-send.ts` `webPins`/`webTiles`, pins in `export/zoom-viewer.ts`): the map as tiles plus photo pins, one folder, opens offline from disk.
+- **D626** (19 December): story line step 4: stops dragged to another date (their map changes along), onto another group's line or into a longer event's box; "Pull out as a side story"; each one undo step through the existing commands (`ui/story-move.ts`).
+- **D627** (19 December): story line step 5, designs for publishing: ready-made charts (three work now, four wait), icons for types on the stops, a title and a key that follow the story line, a quote on a card, page sizes for the saved picture (`domain/story-recipes.ts`, `ui/story-key.ts`, `ui/story-pages.ts`, `ui/story-icons.ts`).
+- **D629** (19 December): story line step 3: "Where lines share a stop: they meet / stay apart, bridged" (`meet`; missing: bridged); lines ordered so that those meeting lie side by side, one stop across them, bends over and back; lines named as at their first event, renames along them; gathered stops joined; "Kublai" matches Kublai Khan; double-click by one's line ticks them in New event.
+- **D628** (19 December): story line step 2, second half: "A line for: each who takes part" (`lines: 'takesPart'`; a line per one ticked in events' Properties, an event with several bridged across their lines, nobody: Other events); a stop dropped on another one's line changes who takes part; the design panel's colour opacity no longer squeezed.
+- **D625** (19 December): the story line's readings for steps 8 and 9, no interface yet: countries' lines from the map's history (`domain/story-countries.ts`: lifespans, breakaways, unions, splits) and characters' journeys and meetings (`domain/story-journeys.ts`).
 - **The workflows test after stages 4 and 5 (D598)**: the smart brush's pins work beside its question again (`Modal through`); a renaming names the country as it was just before; the test brought up to the new words and flows.
+- **D624** (19 December): who takes part in an event, kept on it and chosen in its Properties (its changes only suggest; `domain/takes-part.ts`); the story line's lines for them come later.
+- **D623** (19 December): story line: sections (ages, books: bands across all lines, from an event, own dates or the calendar's eras; `StorySettings.sections`, `sectionSpans`) and a third spacing, true to time with long gaps squeezed (`ruler: 'squeezed'`).
 - **D609** (19 December): the star map's top bar arranged as the main screen's (menus at the left, the project at the right).
 - **D608** (19 December): actions in Properties, the lists and the star map's inspector are buttons; blue links only for jumps.
 - **D607** (19 December): Timeline, Story line, Table and Outline as one row of tabs; the story line can sit beside the tracks.
@@ -28,6 +38,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 - **A picture before Restore (D615)**: the project's picture kept beside each version and backup (`pictureBeside`), shown in the Restore question.
 - **A new star map's start (D617)**: four small cards in one row, the preview as wide as the form (`PreviewSize`).
 - **Places with maps (D618)**: a sign on each (`OwnMapSigns`, off in What the map shows), a double-click opens the map; a map dropped from the Maps list on a place links it (`ui/own-maps.ts`).
+- **Flat maps' starts of plain land, and Connect on the road pen (D635)**: gallery row "Start with" (Landscape, Island, Coast, Valley, Open ground; `domain/flat-starts.ts`); road pen's tick "Find the way round hills" hands the points to Connect (`roads.findWay`, `flatConnect.from`).
 - **One sea-level table, Copies, the map's unit in every tool, Planet Studio's picture at its size (D619)**: flat maps' sea levels in one table as on the Earth; Stamp and Repeat one tool; boxes in feet, yards or an own unit; the studio picture fills the middle. planets-82 left (reproduced, cause not found).
 - **Suites green after D600–D619 (D620)**: lists keep 64 px for their rows; the view kept half a second after the first change and as the page goes (`saveViewNow`); Alt+letters on the star map's menus; flat maps' contours in the map's unit (`contourIntervalOf`); the chosen star card under the pointer; Planet Studio's picture sized before its first drawing.
 - **Final interface check, six small faults (D622)**: a click on a Beta badge picks the card; no second date on the Looks page; the Timeline's small solar map from above; the Shots | Export switch off the title at a laptop's size; the no-shot words say where the shots are; the star map's speed box and the shot tabs fit at a laptop's size.
@@ -350,6 +361,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   turn from two pairs of points; `store.flatLineup`); the sheet's box (`sheetBox`, `flatFit`, `domain/flat.ts`) used
   by Whole map, the first view, posters of the whole map (`flatWholeCamera`) and Send to… (the where-file's corner is
   the paper's).
+  (D631) **Flat maps, later step 1a: drawn parts of looks** (`FlatSettings.marks`, `flat-marks.ts`, `seaDistance`): shore lines and compass rose (Old map), grid and measuring lines (Blueprint), glow on bright roads (Film); ticks in the look's window, on for a map newly set to the look, off for kept maps (identical pixels). `test/flat-marks.test.ts`.
   (D387) **City maps rethought: the user invents, the app builds** (a design, not built; a standing wish in
   `CLAUDE.md`): no ready-made parts, periods or places of the app's own; four building blocks (lines, areas,
   buildings, marks and names) with kinds made by the user; a library (kinds, stamps, recipes, looks, name lists);

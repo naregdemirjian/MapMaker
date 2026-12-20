@@ -104,6 +104,7 @@ export type DialogName =
   | 'event-types'
   | 'galaxy-studio'
   | 'flat-send'
+  | 'flat-bring'
   | 'flat-library'
   | 'flat-look'
   | 'getting-started'
@@ -510,7 +511,7 @@ export class AppStore {
   storyTab: 'look' | 'chosen' | 'added' = 'look';
   storyRefs = true;
   /** The story line as laid out (for the tests, to fit it in view and to bring an event into view). */
-  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; paths: number; strands: number; gaps: number; bridges: number; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; crossings?: () => { stems: number; bends: number; which: string[] } } | null = null;
+  storyLaid: { stops: Array<{ id: string; line: string; kind: string; x0: number; x1: number; y: number; within: number; gathered?: string[] }>; grounds: Array<{ id: string; x0: number; x1: number; y0: number; y1: number }>; lines: Array<{ id: string; y: number }>; /** (D623) */ sections?: Array<{ id: string; x0: number; x1: number; row: number }>; top?: number; paths: number; strands: number; gaps: number; bridges: number; /** (D629) Where lines meet, the lines' order, how tangled they are. */ meets?: number; order?: string[]; tangles?: () => { crossings: number; bends: number }; ox: number; oy: number; width: number; height: number; moments: number; view: { w: number; h: number }; crossings?: () => { stems: number; bends: number; which: string[] }; xOf?: (t: number) => number; /** (D627) The date at a place along the story line. */ tOf?: (x: number) => number } | null = null;
   /** Move everything after (D245): moving an event, or its end, moves the events after it by as much. */
   timelineRipple = false;
   /**
@@ -958,7 +959,7 @@ export class AppStore {
   /** Many things of a flat map chosen at once (D396): Shift and a box, or Shift and a click, with Select. */
   flatMany: string[] = [];
   /** Connect (D398) on a flat map: the places the line is to pass, while its way is tried. */
-  flatConnect: { space: string; points: number[] } | null = null;
+  flatConnect: { space: string; points: number[]; /** (D635) Handed over from the road pen's tick: back to the road pen when kept or given up. */ from?: 'roads' } | null = null;
   /** Fill (D400) on a flat map: the area being filled while it is tried; `inset`: its outline lies so far inside the middles of the streets round it (a block clicked). */
   flatFill: { space: string; outline: number[]; inset: number; /** The remembered fill being changed (D407): its things count as not there. */ again?: string } | null = null;
   /** Strip (D409): the line the bands are tried along. */
@@ -1076,6 +1077,8 @@ export class AppStore {
   citiesRules: import('../domain/places.ts').CityFilter | null = null;
   /** (D505) The group whose track was double-clicked: ticked in New event, so the event lands in that track. */
   newEventGroup: string | null = null;
+  /** (D629) Who takes part, already ticked in New event (opened beside their line on the story line). */
+  newEventTakesPart: import('../domain/takes-part.ts').TakesPart | null = null;
   /** The Planet Studio (D156): the simulated planet's map it edits (null: a new planet), and a name to start with. */
   studioSpaceId: string | null = null;
   studioName = '';

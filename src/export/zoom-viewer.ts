@@ -16,7 +16,60 @@ export interface ZoomViewerOptions {
   folder: string;
   credits: string[];
   software: string;
+  /** (D634) Photo pins: the picture's pixel each stands on, its note, and its photo (a file beside the page). */
+  pins?: ViewerPin[];
 }
+
+export interface ViewerPin { x: number; y: number; name: string; photo?: string }
+
+const PIN_CSS = `
+#pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.pin { position: absolute; left: 0; top: 0; width: 26px; height: 34px; margin: -34px 0 0 -13px; padding: 0; border: 0; background: none;
+  pointer-events: auto; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5)); }
+.pin:hover, .pin:focus-visible { transform-origin: 50% 100%; outline: none; filter: drop-shadow(0 0 4px #fff); }
+#card { position: fixed; right: 16px; bottom: 16px; max-width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  background: #fff; color: #222; border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,0.5); font: 15px "Segoe UI", system-ui, sans-serif; }
+#card[hidden] { display: none; }
+#card img { display: block; max-width: 100%; max-height: 60vh; margin: 0 auto; }
+#card p { margin: 0; padding: 10px 14px; }
+#card button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 14px; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+`;
+const PIN_JS = (pins: ViewerPin[]) => `
+  // (D634) Photo pins: markers at one size at any zoom; one clicked opens its photo and note.
+  const PINS = ${JSON.stringify(pins).replace(/</g, '\\u003c')};
+  const pinBox = document.getElementById('pins'), card = document.getElementById('card'), cardImg = card.querySelector('img'), cardText = card.querySelector('p');
+  const PIN_SVG = '<svg viewBox="0 0 26 34" width="26" height="34"><path d="M13 33C13 33 2 20 2 12.5C2 6.4 6.9 1.5 13 1.5S24 6.4 24 12.5C24 20 13 33 13 33Z" fill="#d9472b" stroke="#fff" stroke-width="2"/><circle cx="13" cy="12.5" r="4.5" fill="#fff"/></svg>';
+  const pinEls = PINS.map((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'pin'; b.innerHTML = PIN_SVG; b.title = p.name || 'Photo'; b.setAttribute('aria-label', p.name || 'Photo'); b.dataset.pin = String(i);
+    b.addEventListener('click', (e) => { e.stopPropagation(); openPin(i); });
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('dblclick', (e) => e.stopPropagation());
+    b.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0022), e.clientX * dpr, e.clientY * dpr); }, { passive: false });
+    pinBox.appendChild(b);
+    return b;
+  });
+  function openPin(i) {
+    const p = PINS[i];
+    if (p.photo) { cardImg.src = encodeURI(p.photo); cardImg.hidden = false; } else { cardImg.removeAttribute('src'); cardImg.hidden = true; }
+    cardText.textContent = p.name || ''; cardText.hidden = !p.name;
+    card.hidden = false;
+  }
+  function closePin() { card.hidden = true; cardImg.removeAttribute('src'); }
+  card.querySelector('button').addEventListener('click', closePin);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePin(); });
+  function placePins() {
+    for (let i = 0; i < PINS.length; i++) {
+      const px = (PINS[i].x - x) * s / dpr, py = (PINS[i].y - y) * s / dpr;
+      const on = px > -30 && py > -10 && px < W / dpr + 30 && py < H / dpr + 50;
+      pinEls[i].style.display = on ? '' : 'none';
+      if (on) pinEls[i].style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
+    }
+  }
+  const drawBefore = draw;
+  draw = function () { drawBefore(); placePins(); };
+  window.__pins = { PINS, openPin, closePin };
+`;
 
 const html = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -37,12 +90,12 @@ canvas.moving { cursor: grabbing; }
 #note { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
   background: rgba(0, 0, 0, 0.6); color: #eee; font: 14px "Segoe UI", system-ui, sans-serif; pointer-events: none;
   transition: opacity 1s; }
-#note.gone { opacity: 0; }
+#note.gone { opacity: 0; }${o.pins?.length ? PIN_CSS : ''}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="note">Scroll or pinch to zoom · drag to move · 0 to see it whole</div>
+<div id="note">Scroll or pinch to zoom · drag to move · 0 to see it whole</div>${o.pins?.length ? '<div id="pins"></div>\n<div id="card" hidden><img alt=""><p></p><button aria-label="Close" title="Close">×</button></div>' : ''}
 <script>
 (() => {
   const P = ${config};
@@ -87,7 +140,7 @@ canvas.moving { cursor: grabbing; }
   }
   // The scale the window shows: its pixels no smaller than the screen's.
   const shownLevel = () => Math.max(0, Math.min(top, top + Math.ceil(Math.log2(s) - 1e-9)));
-  function draw() {
+  let draw = function () {
     drawn = false;
     ctx.fillStyle = '#15171a';
     ctx.fillRect(0, 0, W, H);
@@ -178,6 +231,7 @@ canvas.moving { cursor: grabbing; }
   for (let r = 0; r * P.tile < bh; r++) for (let c = 0; c * P.tile < bw; c++) load(tileOf(base, c, r));
   resize(true);
   setTimeout(() => document.getElementById('note').classList.add('gone'), 4000);
+${o.pins?.length ? PIN_JS(o.pins) : ''}
   window.__zoom = { get view() { return { x, y, s, level: shownLevel(), W, H }; }, zoom, whole, tiles };
 })();
 </script>

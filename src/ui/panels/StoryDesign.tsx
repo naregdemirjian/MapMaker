@@ -9,14 +9,25 @@ import { useLive, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import * as cmd from '../../domain/commands.ts';
-import { storiesOf, createStory, renameStory, deleteStory, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook } from '../../domain/story.ts';
+import { storiesOf, createStory, createStoryWith, DEFAULT_PAGE, renameStory, deleteStory, sectionsFromEras, type StoryItem, type StoryEnd, type StorySettings, type EventLook, type LineLook, type StorySection } from '../../domain/story.ts';
+import { DateField } from '../inputs.tsx';
+import { instant } from '../../core-time/index.ts';
+import { calendarNow } from '../calendar-now.ts';
+import { calendarDefOf } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { storyNow, storyIdOf, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
 import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
 import { PicturesSection } from '../components/Pictures.tsx';
-import { Icon, STORY_ICONS, storyExport } from '../components/StoryLine.tsx';
+import { Icon, STORY_ICONS, storyExport, addSection } from '../components/StoryLine.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { holderOf } from '../shell/dock.ts';
+import { RECIPES, readyRecipes, waitingRecipes } from '../../domain/story-recipes.ts';
+import { TYPE_ICONS } from '../story-icons.ts';
+import { PAGES, pageOf, pageLabel, pagePixels } from '../story-pages.ts';
+import { eventTypes, eventsByType, typeColor } from '../../domain/event-types.ts';
+import { newItem } from '../../domain/story.ts';
+import { titleBox } from '../components/StoryDesignItems.tsx';
+import { isPartLine, partLineName } from '../../domain/takes-part.ts';
 
 // (D523, timeline-138) Sizes as plain numbers: 'px' is screen talk; other units (°, %) stay.
 const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit && unit !== 'px' ? unit : ''}`;
@@ -49,7 +60,7 @@ function Colour({ value, onPreview, onCommit, testId }: { value: string; onPrevi
     return () => el.removeEventListener('change', change);
   }, []);
   return (
-    <span className="sd-colour">
+    <span className="sd-colour sd-colour-pick">
       <input ref={ref} type="color" value={rgb} onChange={(e) => onPreview(`${e.target.value}${hex(alpha)}`)} data-testid={testId} />
       {/* (D522, storyline-52) The slider named; a colour seen through wholly says so. */}
       <span className="sd-colour-opacity" title="Opacity">
@@ -126,11 +137,11 @@ function ThemeSwatch({ st }: { st: StoryStyle }) {
   );
 }
 
-const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Drawn line' };
+const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Drawn line', title: 'Title', key: 'Key' };
 /** (D522, storyline-59) A picture by its caption or file, a line by its ends. */
 const endName = (w: World, items: StoryItem[], e: StoryEnd): string =>
   'event' in e ? (w.get('event', e.event)?.name ?? 'an event') : 'item' in e ? (() => { const i = items.find((x) => x.id === e.item); return i && i.kind !== 'link' ? itemName(w, items, i) : 'a place'; })() : 'a place';
-const itemName = (w: World, items: StoryItem[], i: StoryItem): string => (i.kind === 'picture' ? (i.caption || i.name || (i.reference ? 'Reference picture' : 'Picture')) : i.kind === 'note' ? (i.title || i.text || 'Note') : i.kind === 'text' ? i.text || 'Words' : i.label || `${endName(w, items, i.from)} → ${endName(w, items, i.to)}`);
+const itemName = (w: World, items: StoryItem[], i: StoryItem): string => (i.kind === 'picture' ? (i.caption || i.name || (i.reference ? 'Reference picture' : 'Picture')) : i.kind === 'note' ? (i.title || i.text || 'Note') : i.kind === 'text' ? i.text || 'Words' : i.kind === 'title' ? i.text || 'Title' : i.kind === 'key' ? i.heading || 'Key' : i.label || `${endName(w, items, i.from)} → ${endName(w, items, i.to)}`);
 
 /** (D522, storyline-50) A button's menu opens under it, not over the buttons beside it. */
 const below = (e: React.MouseEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { clientX: r.left, clientY: r.bottom + 2, preventDefault: () => e.preventDefault() }; };
@@ -146,6 +157,8 @@ export function StoryDesignPanel() {
   // (D524, timeline-120) The sections open folded, but Themes (always shown above them).
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [find, setFind] = useState('');
+  // (D623) "Sections…" from a section's menu on the story line opens their list.
+  useEffect(() => { const show = () => setOpen((o) => ({ ...o, secList: true })); window.addEventListener('mapmaker:story-sections', show); return () => window.removeEventListener('mapmaker:story-sections', show); }, []);
   const tab = s.storyTab;
   const item = chosenItem(world);
   const lineChosen = s.storyItem?.startsWith('line:') ? s.storyItem.slice(5) : null;
@@ -160,6 +173,19 @@ export function StoryDesignPanel() {
         const n = await store.askText('New story line', 'Name, e.g. "For the book"', '', 'Create');
         if (n) { const made = store.execute((w) => createStory(w, n)); if (made) store.set({ storyId: made, storyItem: null }); }
       }} data-testid="sd-new">New</button>
+      {/* (D627) A story line that starts from a ready-made chart: it only sets the settings below. */}
+      <button className="small" title="Start a story line from a ready-made chart" onClick={(e) => openMenu(below(e), [
+        { heading: 'Start from a chart' },
+        ...readyRecipes().map((r) => ({ label: `${r.name}: ${r.like}`, testId: `sd-chart-${r.id}`, run: () => {
+          const cal = calendarNow();
+          const eras = (calendarDefOf(world.get('map_space', store.spaceId))?.eras ?? []).map((x) => ({ name: x.name, startDay: cal.fromCivil({ year: x.start }).day }));
+          const ctx = { eras }, made = store.execute((w) => createStoryWith(w, r.name, r.make!(ctx)));
+          if (made) { store.set({ storyId: made, storyItem: null, storyTab: 'look' }); const note = r.after?.(ctx); store.toast(`${r.name}: made${note ? `. ${note}` : ''}`, 'info'); }
+        } })),
+        'divider',
+        { heading: 'Waiting for a later step' },
+        ...waitingRecipes().map((r) => ({ label: r.name, disabled: true, why: r.waits, run: () => undefined })),
+      ], 'Ready-made charts')} data-testid="sd-chart">From a chart…</button>
       <button className="small" title="Save as a picture (reference pictures left out), into the project's exports" onClick={(e) => {
         // (D577, storyline-47, -48, -51) The size of the picture said and chosen, the part in view or the whole, and
         // a drawing's words as pictures that look the same anywhere.
@@ -172,6 +198,10 @@ export function StoryDesignPanel() {
           { label: 'As a picture 8,000 pixels wide', run: () => storyExport('png', false, { width: 8000 }) },
           { label: 'As a drawing, sharp at any size (SVG)', testId: 'sd-export-svg', run: () => storyExport('svg') },
           { label: 'As a drawing, its words as pictures (the same on any computer)', testId: 'sd-export-svg-shapes', run: () => storyExport('svg', false, { shapes: true }) },
+          // (D627) On a page: the size, turned upright or not and the margin are set under Look, Saving.
+          { heading: `On the page set under Look: ${pageLabel(pageOf(settings.page.size), settings.page.portrait)}, margin ${Math.round(settings.page.margin * 100)} %` },
+          { label: 'As a picture (PNG) on the page', testId: 'sd-export-page-png', run: () => storyExport('png', false, { page: true }) },
+          { label: 'As a drawing (SVG) on the page', testId: 'sd-export-page-svg', run: () => storyExport('svg', false, { page: true }) },
           { heading: `Only the part in view${view ? ` (${view})` : ''}` },
           { label: 'As a picture (PNG)', testId: 'sd-export-view-png', run: () => storyExport('png', false, { part: 'view' }) },
           { label: 'As a picture, twice as large', run: () => storyExport('png', false, { part: 'view', width: (laid?.view.w ?? 1000) * 2 }) },
@@ -193,7 +223,7 @@ export function StoryDesignPanel() {
 
   const tabs = (
     <div className="sd-tabs" role="tablist">
-      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? 'Group line' : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
+      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? (isPartLine(lineChosen) ? 'Line' : 'Group line') : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
         <button key={k} className={`small ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => store.set({ storyTab: k })} data-testid={`sd-tab-${k}`}>{n}</button>
       ))}
     </div>
@@ -228,8 +258,9 @@ export function StoryDesignPanel() {
         <section className="sd-sec">
           <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
           {open.shown && <div className="sd-fields">
-            <Row label="A line for"><select value={settings.lines} onChange={(e) => changeStory((x) => ({ ...x, lines: e.target.value as 'one' | 'groups' }), 'A line per group')} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option></select></Row>
-            <Row label="Spacing"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as 'even' | 'time' }), 'Spacing by time')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option></select></Row>
+            <Row label="A line for" tip="Each who takes part: a line for each country, character or name ticked in an event's Properties (Who takes part); an event with several is on each of their lines, joined"><select value={settings.lines} onChange={(e) => { const v = e.target.value as StorySettings['lines']; changeStory((x) => ({ ...x, lines: v, ...(v === 'takesPart' ? { meet: x.meet ?? true } : {}) }), v === 'takesPart' ? 'A line for each who takes part' : 'A line per group'); }} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option><option value="takesPart">Each who takes part</option></select></Row>
+            {settings.lines !== 'one' && <Row label="Where lines share a stop" tip="They meet: the lines come together into one stop and part after it (lines that meet often are put side by side). They stay apart, bridged: each line has the stop, joined across"><select value={settings.meet ? 'meet' : 'bridge'} onChange={(e) => { const v = e.target.value === 'meet'; changeStory((x) => ({ ...x, meet: v }), v ? 'Story line: lines meet' : 'Story line: lines bridged'); }} data-testid="sd-meet"><option value="meet">They meet</option><option value="bridge">They stay apart, bridged</option></select></Row>}
+            <Row label="Spacing" tip="True to time, long gaps squeezed: true distances, but a long quiet stretch given little room (and marked)"><select value={settings.ruler} onChange={(e) => changeStory((x) => ({ ...x, ruler: e.target.value as StorySettings['ruler'] }), 'Spacing of the story line')} data-testid="sd-ruler"><option value="even">Even, in order</option><option value="time">True to time</option><option value="squeezed">True to time, long gaps squeezed</option></select></Row>
             <Row label="Other versions of events" tip="Events kept as other versions in alternative timelines (not the one in use)"><select value={settings.variants} onChange={(e) => changeStory((x) => ({ ...x, variants: e.target.value as 'hide' | 'faint' }), 'Story line: other versions')} data-testid="sd-variants"><option value="hide">Left out</option><option value="faint">Shown faint</option></select></Row>
             {hidden.length > 0 && <Row label={`${hidden.length} ${hidden.length === 1 ? 'event' : 'events'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: Object.fromEntries(Object.entries(x.looks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden events')} data-testid="sd-unhide">Show them again</button></Row>}
             {/* (D522, storyline-64) Each hidden event by name, to show one again. */}
@@ -237,6 +268,53 @@ export function StoryDesignPanel() {
               <div key={k} className="sd-row"><span>{world.get('event', k)?.name ?? 'An event'}</span><button className="small" onClick={() => changeStory((x) => ({ ...x, looks: { ...x.looks, [k]: { ...x.looks[k], hidden: undefined } } }), 'Show an event on the story line')}>Show</button></div>
             ))}</div>}
             {hiddenLines.length > 0 && <Row label={`${hiddenLines.length} ${hiddenLines.length === 1 ? 'line' : 'lines'} hidden`}><button className="small" onClick={() => changeStory((x) => ({ ...x, lineLooks: Object.fromEntries(Object.entries(x.lineLooks).map(([k, l]) => [k, { ...l, hidden: undefined }])) }), 'Show the hidden lines')}>Show them again</button></Row>}
+          </div>}
+        </section>
+      )}
+      {!q && (
+        <section className="sd-sec" data-testid="sd-sec-list">
+          <header onClick={() => setOpen((o) => ({ ...o, secList: !o.secList }))}><span>{open.secList ? '▾' : '▸'}</span><b>Sections{settings.sections.length ? ` (${settings.sections.length})` : ''} <small>ages, books: bands across all lines</small></b></header>
+          {open.secList && <SectionList world={world} settings={settings} st={st} />}
+        </section>
+      )}
+      {!q && (
+        <section className="sd-sec" data-testid="sd-sec-icons">
+          <header onClick={() => setOpen((o) => ({ ...o, icons: !o.icons }))}><span>{open.icons ? '▾' : '▸'}</span><b>Icons for types <small>a mark on the stops of each type of event</small></b></header>
+          {open.icons && <div className="sd-fields">
+            {(() => {
+              const counts = eventsByType(world), list = eventTypes(world).filter((t) => (counts.get(t.id) ?? 0) > 0);
+              if (!list.length) return <p className="sd-hint">No events yet: the types of the events on the story line are listed here.</p>;
+              return list.map((t) => {
+                const cur = settings.typeLooks[t.id]?.icon ?? '';
+                return (
+                  <Row key={t.id} label={t.name} changed={!!cur} reset={() => changeStory((x) => { const rest = { ...x.typeLooks }; delete rest[t.id]; return { ...x, typeLooks: rest }; }, `Icon of ${t.name}: none`)}>
+                    <select value={cur} onChange={(e) => { const v = e.target.value; changeStory((x) => { const rest = { ...x.typeLooks }; if (v) rest[t.id] = { icon: v }; else delete rest[t.id]; return { ...x, typeLooks: rest }; }, `Icon of ${t.name}`); }} data-testid={`sd-icon-${t.id}`}>
+                      <option value="">None</option>{TYPE_ICONS.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                    </select>
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ marginLeft: 6 }}>{cur && <path d={TYPE_ICONS.find((i) => i.id === cur)?.d} fill="none" stroke={typeColor(world, t.id) ?? '#8aa'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}</svg>
+                  </Row>
+                );
+              });
+            })()}
+            <p className="sd-hint">The icon is drawn on each stop of that type (stops with an icon are a little larger), and in a key.</p>
+          </div>}
+        </section>
+      )}
+      {!q && (
+        <section className="sd-sec" data-testid="sd-sec-page">
+          <header onClick={() => setOpen((o) => ({ ...o, page: !o.page }))}><span>{open.page ? '▾' : '▸'}</span><b>Saving <small>the page for "On the page"</small></b></header>
+          {open.page && <div className="sd-fields">
+            {(() => {
+              const pg = settings.page, set = (patch: Partial<typeof pg>, label: string) => changeStory((x) => ({ ...x, page: { ...x.page, ...patch } }), label);
+              const px = pagePixels(pageOf(pg.size), pg.portrait);
+              return <>
+                <Row label="Page size"><select value={pg.size} onChange={(e) => set({ size: e.target.value }, 'Page size')} data-testid="sd-page-size">{PAGES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Row>
+                <Row label="Turned upright"><input type="checkbox" checked={pg.portrait} disabled={pageOf(pg.size).w === pageOf(pg.size).h} onChange={(e) => set({ portrait: e.target.checked }, 'Page upright')} data-testid="sd-page-portrait" /></Row>
+                <Row label="Margin" tip="A share of the page's shorter side, all round"><Range value={Math.round(pg.margin * 100)} min={0} max={25} step={1} unit="%" onPreview={() => undefined} onCommit={(v) => set({ margin: v / 100 }, 'Page margin')} testId="sd-page-margin" /></Row>
+                <p className="sd-hint">A picture {px.w.toLocaleString('en')} × {px.h.toLocaleString('en')} pixels{pageOf(pg.size).unit === 'mm' ? ' (150 dots to the inch)' : ''}; a drawing opens at the page's size. Save with Save as a picture… , On the page.</p>
+                {pg.size !== DEFAULT_PAGE.size || pg.portrait || pg.margin !== DEFAULT_PAGE.margin ? <div><button className="small" onClick={() => set({ ...DEFAULT_PAGE }, 'Page: back to A4')}>Back to A4</button></div> : null}
+              </>;
+            })()}
           </div>}
         </section>
       )}
@@ -308,6 +386,24 @@ export function StoryDesignPanel() {
         {itemField(it, 'Colour', 'color', C, st.names.color)}{itemField(it, 'Bold', 'bold', T)}{itemField(it, 'Italic', 'italic', T)}
         {itemField(it, 'Lined up', 'align', O([['start', 'From the left'], ['middle', 'Centred'], ['end', 'To the right']]))}
       </>}
+      {it.kind === 'title' && <>
+        {words(it, 'Words', 'text', 2)}
+        <p className="sd-hint">Left empty, it says the story line's name, and follows it.</p>
+        {itemField(it, 'Years and number of events under it', 'sub', T)}
+        {itemField(it, 'Size', 'size', R(10, 120, 1, 'px'))}
+        {itemField(it, 'Font', 'font', O(Object.entries(FONTS).map(([k, v]) => [k, v.name])))}
+        {itemField(it, 'Colour', 'color', C, st.names.color)}{itemField(it, 'Bold', 'bold', T)}{itemField(it, 'Italic', 'italic', T)}
+        {itemField(it, 'Lined up', 'align', O([['start', 'From the left'], ['middle', 'Centred'], ['end', 'To the right']]))}
+      </>}
+      {it.kind === 'key' && <>
+        {words(it, 'Heading', 'heading')}
+        {itemField(it, 'The lines (each group)', 'lines', T)}{itemField(it, 'The types of events (colour, icon)', 'types', T)}
+        {itemField(it, 'Text size', 'size', R(8, 32, 0.5, 'px'))}
+        {itemField(it, 'Most in a column', 'rows', R(2, 30, 1))}
+        <p className="sd-hint">Lines and types are listed by themselves, and follow the story line. More than the column holds start a new column.</p>
+        {itemField(it, 'Text colour', 'color', C, st.names.color)}{itemField(it, 'Background', 'fill', C, st.cards.fill)}{itemField(it, 'Border', 'border', C, st.cards.border)}
+        {itemField(it, 'Corner roundness', 'radius', R(0, 30, 1, 'px'))}
+      </>}
       {it.kind === 'link' && <>
         {words(it, 'Words on it', 'label')}
         {itemField(it, 'Colour', 'color', C)}{itemField(it, 'Thickness', 'width', R(0.5, 16, 0.5, 'px'))}
@@ -328,7 +424,7 @@ export function StoryDesignPanel() {
   const lineEditor = (line: string) => {
     const ll: LineLook = settings.lineLooks[line] ?? {};
     const set = (patch: Partial<LineLook>, label: string, preview = false) => (preview ? previewStory : (c: (x: StorySettings) => StorySettings) => changeStory(c, label))((x) => ({ ...x, lineLooks: { ...x.lineLooks, [line]: { ...(x.lineLooks[line] ?? {}), ...patch } } }));
-    const name = line === '__story' ? 'The story line' : line === cmd.UNGROUPED ? 'Other events' : world.get('event_group', line)?.name ?? 'A line';
+    const name = line === '__story' ? 'The story line' : line === cmd.UNGROUPED ? 'Other events' : isPartLine(line) ? partLineName(world, line) ?? 'A line' : world.get('event_group', line)?.name ?? 'A line';
     return (
       <div className="sd-fields">
         <p className="sd-note"><b>{name}</b>: its own look on this story line (else the look's).</p>
@@ -352,6 +448,7 @@ export function StoryDesignPanel() {
         <Row label="Name colour" changed={!!l.nameColor} reset={() => set({ nameColor: undefined }, 'Name colour: the look\'s')}><Colour value={l.nameColor ?? st.names.color} onPreview={(v) => set({ nameColor: v }, '', true)} onCommit={(v) => set({ nameColor: v }, 'Name colour')} /></Row>
         <Row label="Name goes"><select value={l.side ?? ''} onChange={(e) => set({ side: (e.target.value || undefined) as EventLook['side'] }, 'Where the name goes')} data-testid="sd-ev-side"><option value="">Where it fits</option><option value="above">Above</option><option value="below">Below</option></select></Row>
         <Row label="Card" tip="Its first picture and its description under its name"><select value={l.card ?? ''} onChange={(e) => set({ card: (e.target.value || undefined) as EventLook['card'] }, 'Card')} data-testid="sd-ev-card"><option value="">As the look says</option><option value="on">Shown</option><option value="off">Not shown</option></select></Row>
+        <Row label="Quote" tip="Words said, on its card in italics (a quote makes it a card)" changed={!!l.quote} reset={() => set({ quote: undefined }, 'Quote: none')}><Words value={l.quote ?? ''} rows={3} placeholder="A line to quote" onCommit={(v) => set({ quote: v.trim() || undefined }, 'Quote on the card')} testId="sd-ev-quote" /></Row>
         <Row label="Stop shape" changed={!!l.shape} reset={() => set({ shape: undefined }, 'Stop shape: the look\'s')}><select value={l.shape ?? st.stops.shape} onChange={(e) => set({ shape: e.target.value }, 'Stop shape')}>{(STYLE_SECTIONS.find((x) => x.id === 'stops')!.fields[0] as Extract<Field, { type: 'choice' }>).options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Row>
         <Row label="Stop size" changed={l.size !== undefined} reset={() => set({ size: undefined }, 'Stop size: the look\'s')}><Range value={l.size ?? st.stops.size} min={4} max={40} step={1} unit="px" onPreview={(v) => set({ size: v }, '', true)} onCommit={(v) => set({ size: v }, 'Stop size')} /></Row>
         <Row label="Stop colour" changed={!!l.color} reset={() => set({ color: undefined }, 'Stop colour: the look\'s')}><Colour value={l.color ?? st.stops.color} onPreview={(v) => set({ color: v }, '', true)} onCommit={(v) => set({ color: v }, 'Stop colour')} testId="sd-ev-color" /></Row>
@@ -373,6 +470,18 @@ export function StoryDesignPanel() {
     store.openPanel('story-line');
     setTimeout(then, 120);
   };
+  /** (D627) A title or a key, put in the top left of the story line as seen (the title above, the key under it). */
+  const addDesign = (kind: 'title' | 'key') => onStory(() => {
+    const laid = store.storyLaid;
+    if (!laid?.tOf) return;
+    // (The view's top moves as things are added above: the key goes under the title's own place, not a fixed distance from the top.)
+    const title = storyNow(store.world!).items.find((i) => i.kind === 'title');
+    const x = laid.ox + 110, y = kind === 'key' && title ? titleBox(title as Extract<StoryItem, { kind: 'title' }>, 0).y1 + 16 : laid.oy + 24;
+    const at = { t: laid.tOf(x), y };
+    const it = newItem(kind, at, { z: store.story.step });
+    changeStory((x) => ({ ...x, items: [...x.items, it] }), kind === 'title' ? 'Add a title' : 'Add a key');
+    store.set({ storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });
+  });
   const show = (it: StoryItem) => { store.set({ storyItem: it.id, selection: null, multi: null }); window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })); };
   const added = (
     <>
@@ -381,6 +490,8 @@ export function StoryDesignPanel() {
         <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click())} title="Faint, behind everything, only for working: never exported"><Icon d={STORY_ICONS.reference} /> Reference picture</button>
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'note' }))} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'text' }))} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
+        <button className="small" onClick={() => addDesign('title')} title="A heading that says the story line's name and years, and follows them" data-testid="sd-add-title"><Icon d={STORY_ICONS.title} /> Title</button>
+        <button className="small" onClick={() => addDesign('key')} title="A key of the lines and types of events, which follows them" data-testid="sd-add-key"><Icon d={STORY_ICONS.key} /> Key</button>
         <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'link' }))} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
         <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Show reference pictures</button>
       </div>
@@ -403,6 +514,49 @@ export function StoryDesignPanel() {
       {story}
       {tabs}
       <div className="sd-body">{tab === 'look' ? look : tab === 'chosen' ? chosen : added}</div>
+    </div>
+  );
+}
+
+/**
+ * (D623) The sections of a story line: each named, from an event (its dates followed) or from dates of its own (no
+ * end: until the next begins), with a colour of its own if wanted; new ones from the date viewed, or the calendar's eras.
+ */
+function SectionList({ world, settings, st }: { world: World; settings: StorySettings; st: StoryStyle }) {
+  const cal = calendarNow();
+  const eras = (calendarDefOf(world.get('map_space', store.spaceId))?.eras ?? []).map((e) => ({ name: e.name, startDay: cal.fromCivil({ year: e.start }).day }));
+  const fresh = sectionsFromEras(settings.sections, eras);
+  const set = (id: string, patch: Partial<StorySection>, label: string) => changeStory((x) => ({ ...x, sections: x.sections.map((y) => {
+    if (y.id !== id) return y;
+    const next = { ...y, ...patch } as Record<string, unknown>;
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    return next as unknown as StorySection;
+  }) }), label);
+  const sorted = [...settings.sections].sort((a, b) => (a.event ? world.get('event', a.event)?.start_day ?? 0 : a.start ?? 0) - (b.event ? world.get('event', b.event)?.start_day ?? 0 : b.start ?? 0));
+  return (
+    <div className="sd-fields" data-testid="sd-sections">
+      {!sorted.length && <p className="sd-hint">A named stretch across all the lines: an age, a book. Right-click an event on the story line: <i>Make it a section</i> (it follows the event's dates); or right-click the line: <i>Start a section here</i>.</p>}
+      {sorted.map((sec) => {
+        const ev = sec.event ? world.get('event', sec.event) : null;
+        return (
+          <div key={sec.id} className="sd-section" data-testid="sd-section">
+            <div className="sd-section-head"><Words value={sec.name} placeholder={ev?.name ?? 'A name'} testId="sd-section-name" onCommit={(v) => set(sec.id, { name: v.trim() }, 'Rename a section')} />
+              <button className="small" title={sec.event ? 'Remove the section (its event is shown again)' : 'Remove the section'} aria-label="Remove the section" onClick={() => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Remove a section')} data-testid="sd-section-remove">✕</button></div>
+            {sec.event ? <Row label="Follows" tip="The section has the event's dates, and is drawn instead of it"><span className="sd-follows">{ev ? ev.name : 'An event no longer there'}</span></Row> : <>
+              <Row label="From"><DateField value={sec.start !== undefined ? instant(sec.start) : null} onChange={(t) => t && set(sec.id, { start: t.day }, 'A section\'s start')} testId="sd-section-start" /></Row>
+              <Row label="To" tip="Left empty: until the next section begins (or the story ends)"><DateField value={sec.end !== undefined ? instant(sec.end) : null} allowEmpty placeholder="Until the next" onChange={(t) => set(sec.id, { end: t ? t.day : undefined }, 'A section\'s end')} testId="sd-section-end" /></Row>
+            </>}
+            <Row label="Colour" changed={!!sec.color} reset={() => set(sec.id, { color: undefined }, 'A section\'s colour as the look\'s')}>
+              <Colour value={sec.color ?? st.sections.fill} onPreview={(v) => previewStory((x) => ({ ...x, sections: x.sections.map((y) => (y.id === sec.id ? { ...y, color: v } : y)) }))} onCommit={(v) => set(sec.id, { color: v }, 'A section\'s colour')} />
+            </Row>
+          </div>
+        );
+      })}
+      <div className="sd-row">
+        <button className="small" title="A section from the date viewed on, until the next one begins" onClick={async () => { const n = await store.askText('A new section', 'Its name (an age, a book…)', '', 'Add'); if (n?.trim()) addSection({ name: n.trim(), start: store.time.day }, 'Add a section'); }} data-testid="sd-section-add">+ From the date viewed</button>
+        <button className="small" disabled={!fresh.length} title={!eras.length ? 'The calendar of this map has no eras (a calendar of your own can have them)' : !fresh.length ? 'Its eras are sections already' : `A section for each era of the ${cal.name} calendar, each until the next`}
+          onClick={() => changeStory((x) => ({ ...x, sections: [...x.sections, ...sectionsFromEras(x.sections, eras)] }), 'Sections from the calendar\'s eras')} data-testid="sd-section-eras">From the calendar's eras</button>
+      </div>
     </div>
   );
 }

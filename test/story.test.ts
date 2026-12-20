@@ -53,3 +53,23 @@ test('story lines: new, a copy, renamed, deleted; bad settings read as the first
   const s = storySettings(world, b);
   assert.equal(s.lines, 'one'); assert.deepEqual(s.style, {}); assert.equal(s.items.length, 1);
 });
+
+test('story lines (D623): sections kept; from an event, its dates; with no end, until the next; eras added once', async () => {
+  const { sectionSpans, sectionsFromEras } = await import('../src/domain/story.ts');
+  const world = project();
+  const id = saveStory(world, null, (s) => ({ ...s, ruler: 'squeezed', sections: [{ id: 'a', name: 'First Age', start: 0 }, { id: 'w', name: '', event: 'war' }, { id: 'gone', name: 'X', event: 'nope' }] }), 'x').result;
+  const got = storySettings(world, id);
+  assert.equal(got.ruler, 'squeezed');
+  assert.equal(got.sections.length, 3);
+  const spans = sectionSpans(got.sections, (e) => (e === 'war' ? { t0: 1990, t1: 1995, name: 'The War' } : null), (d) => 1970 + d / 365.25);
+  assert.deepEqual(spans.map((s) => [s.id, s.name, s.t0, s.t1]), [['a', 'First Age', 1970, 1990], ['w', 'The War', 1990, 1995]]);
+  // Kept before: no sections; malformed ones left out.
+  world.applyDiffs([{ table: 'story', before: world.get('story', id)!, after: { ...world.get('story', id)!, settings: '{"sections":[{"id":"x"},{"id":"y","name":3,"start":5,"end":"z"},5],"ruler":"odd"}' } }]);
+  const s = storySettings(world, id);
+  assert.deepEqual(s.sections, [{ id: 'y', name: '', start: 5 }]);
+  assert.equal(s.ruler, 'even');
+  const eras = [{ name: 'Second Age', startDay: 100 }, { name: 'Third Age', startDay: 200 }];
+  const made = sectionsFromEras([], eras);
+  assert.deepEqual(made.map((m) => [m.name, m.start]), [['Second Age', 100], ['Third Age', 200]]);
+  assert.equal(sectionsFromEras(made, eras).length, 0, 'not twice');
+});

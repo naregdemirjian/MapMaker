@@ -363,6 +363,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
             : <span className="muted" data-testid="road-meets">Passes {meetsOf(roadClass(t.roads.cls))} the lines it meets (its kind says so).</span>}
           {overWater(roadClass(t.roads.cls)) !== 'none' && <label className="check inline" title="Added wherever the line crosses water."><input type="checkbox" checked={t.roads.bridges} onChange={(e) => set('roads', { bridges: e.target.checked })} data-testid="road-bridges" /> {overWater(roadClass(t.roads.cls)) === 'tunnel' ? 'Tunnels under water' : 'Bridges over water'}</label>}
           <label className="check inline"><input type="checkbox" checked={t.roads.straight} onChange={(e) => set('roads', { straight: e.target.checked })} /> Straight</label>
+          <label className="check inline" title="Your points are places to join: the road goes round steep ground, water and buildings between them, and you keep it or not (Connect, under More makers)"><input type="checkbox" checked={!!t.roads.findWay} onChange={(e) => set('roads', { findWay: e.target.checked })} data-testid="road-find-way" /> Find the way round hills</label>
           {drafting || <span className="muted">Click its points; double-click to finish. Hold Alt to draw free of all help; press I to pick up the kind under the mouse.</span>}
         </>}
       </>}
@@ -632,6 +633,8 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
     </div>
     {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
     <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>
+    {/* (The flat maps' later step 2) And back: GeoJSON, DXF, SVG and PSD as the map's things. */}
+    <button className="small" onClick={() => s.set({ dialog: 'flat-bring' })} title="GeoJSON, DXF, SVG and Photoshop files as roads, land, buildings, names and pictures; files sent from here come back in place (also File › Bring in…, or drop the files on the map)" data-testid="sheet-bring">Bring in…</button>
   </>;
 }
 

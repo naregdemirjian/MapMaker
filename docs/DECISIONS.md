@@ -472,6 +472,368 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
+
+### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
+
+**Why.** The plan's step 8, and the user's rule (D387): no whole town from one button. So the starts are plain land only.
+
+**What.**
+- The gallery's flat and region cards get a row "Start with": Empty (as before), Landscape, Island, Coast, Valley,
+  Open ground. A start is the Ground tool's own recipe with a seed (`domain/flat-starts.ts`: hills and ridges, island,
+  coast to one edge by the seed, river valley), made in the same step as the map: one Undo takes the whole map back.
+  The Ground tool is set to the recipe and variant, so "Another one" and every setting stay the user's. City maps
+  have no starts. Empty is chosen again after each map.
+- Open ground: gentle hills leaning from one side to the other, one river from the high side to the far edge (its
+  valley cut a little), and four woods clear of the river. Nothing else: no roads, houses or names.
+- Road pen: a tick "Find the way round hills". With it, the points clicked go to Connect (D398) in the road's kind
+  and width; the way found is shown; Keep (Enter) lays it as one ordinary road and the pen returns; Esc gives up and
+  returns. Off (the default, and every kept map): the pen draws as before. Connect stays under "more makers" too.
+
+**Checked.** Type check; `npm test` 1,414 pass (4 new: every start with two seeds, island and coast sea shares,
+open ground's river crossing for 3 seeds and nothing built, one undo); build; test browser at 1,916 x 1,118
+(scale 2): each start twice, no errors; a road over a landscape with the tick: 4.85 km against 4.59 km straight, steepest 6.9 %,
+kept as one road, pen back; without the tick a plain road. Pictures: flat/8-starts/.
+
+**Tried and mended.** The first river of Open ground ran out of the near edge (noise hills larger than the lean):
+the lean is now 2.2 times the relief and the source sits further in.
+
+**Not done.** Region maps get the same starts at their own size (not looked at in pictures); the variant is chosen
+by lot, not typed in the gallery.
+
+### D634. Send to… a web page: the flat map zoomable in any browser, with photo pins (flat maps step 7a; 19 December 2026)
+
+**Why.** The plan's 7a: a map one can hand to anyone, no Map Maker needed. Posters already had a zoomable page (D375).
+
+**What.** A fourth target in Send to…, "Web page". A folder: `<map>.html`, `map_files/<level>/<col>_<row>.webp` (the
+poster's layout and tile size), `photos/`, and the where-file. The map is drawn layer by layer as for Photoshop
+(hidden layers left out), cut into tiles at every scale. Photo pins are left out of the tiles (`FlatPainter.skipPins`)
+and drawn by the page as markers of one size at any zoom; a click shows the photo and the pin's note (its name);
+Escape or the cross closes it. Pins on hidden layers or outside their years are not sent. Photos over 2,000 px or 3 MB
+are shrunk to JPEG; videos are not sent. The page is the poster's page with an optional `pins` list: without pins its
+text is as before (a test). Notes go in as data, never markup. The data service accepts the new file kinds (html,
+webp, jpg, gif; in `map_files/<n>/` and `photos/`).
+
+**Checked.** Unit test (pin pixels, no markup from notes, page script parses, poster page unchanged). Test browser
+(1,916 x 1,118): a map with roads, a house, a lake and two pins sent; the folder (69 files) opened from disk with the
+network off: no request left the disk; the wheel zoomed it, a click on a pin opened its photo and note, Escape closed
+it. Pictures: `flat/7a-web/`.
+
+**Not done.** Pins show no hover text beyond the title; no search or layers on the page; no real coordinates (step 4a).
+
+### D633. Flat maps, later step 2, second part: the Bring in window, dropping files on the map (19 December 2026)
+
+**Why.** D632 read the files; this part lets the user use it: the plan's "drop a file on a flat map; a window shows
+what each layer becomes, changeable; one undo".
+
+**What** (`ui/components/FlatBringIn.tsx`, `ui/flat-bring-files.ts`).
+- **Files dropped on a flat map**, or File › Bring in drawings and data…, or Bring in… beside Send to… in the
+  Sheet step. Several at once: a where-file goes with the SVG or PSD of its name (or the only one dropped); an SVG
+  or PSD of this very map without one is placed by the map's sheet when its shape is the map's. A binary DXF and
+  files of no kind known are refused in plain words.
+- The window: a small picture of the map with what comes in where it lands; "In place" for the app's own files,
+  else the middle of the view, fitted, with its size across in the map's unit, "Its true size" (DXF units, GeoJSON
+  metres) and "Fit to the view". A row for each layer and type: what it becomes (lines, rivers, land, lakes,
+  buildings, outlines as lines, a pin, names by kind, pictures, leave out; "as they were" for our GeoJSON) and its
+  layer (one of the group's, or a new one named after the file's). What was sent from the map is folded away,
+  left out, under one link. A shape drawn twice alike (a drawing's road edge under its fill) comes in once.
+- Pictures (PSD layers, SVG's embedded ones) are added to the project's files first, then everything in one step,
+  in the year worked in and on the level in front, as anything made; what came in is chosen, to move or turn.
+- OpenStreetMap's tags go onto the group's own layer, not a layer each.
+
+**Checked** (test browser at 1,916 × 1,118, pictures in the scratch folder `flat/2-bring-in/`): a DXF site plan
+(lane with a bend, 8 houses, a pond, 6 trees from a block, a name; 17 things at true size, one Undo, chosen); an
+SVG sketch sized to 800 m; an OSM GeoJSON (Main road, Street, House, Wood, Village guessed); **our SVG with its
+where-file: the High Street back within 0.26 m**; **our PSD with a layer added after it was sent (by a script): only
+that layer offered, back as a picture within a pixel (10 m)**; the binary DXF refused; **a DXF written by another program** (ezdxf, R2010: polyline with a bulge, spline, arc,
+hatch, ellipse, circles, blocks, TEXT and MTEXT): 17 things from 5 layers. Mended on the way: a spline given only by
+its fit points came in as straight pieces; now a smooth curve through them. Type check, `npm test`, build.
+**Not checked**: files from Illustrator, Inkscape, AutoCAD or QGIS themselves (none here; samples written by hand).
+**Left**: holes in areas; DXF's 3D and dimension entities; turning a file before it comes in.
+
+### D632. Flat maps, later step 2, first part: GeoJSON, DXF, SVG and PSD read as map things (19 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` step 2: files from other programs, and the app's own sent files, brought
+back as things of a flat map. No new library (the plan): PSD through `ag-psd`, already used for Send to…; DXF and SVG
+by readers of our own, so the same code runs in the page and in Node's tests.
+
+**What** (`domain/flat-bring.ts`, `bring-svg.ts`, `bring-dxf.ts`, no interface yet).
+- A file is read into layers of shapes (lines, areas, points, text, pictures) in its own units, y up.
+  **SVG**: an XML reader; paths with every command (curves cut into 16 pieces, arcs into 10° ones), rect, circle,
+  ellipse, line, polyline, polygon, text, embedded pictures, `use`; transforms, inherited styles and Illustrator's
+  class rules; layers are Inkscape's, else the top groups (Illustrator's ids decoded). Filled: an area; stroked only:
+  a line. **DXF** (text only; binary refused in plain words): lines, polylines with bulges, circles, arcs, ellipses,
+  splines (de Boor), points, TEXT and MTEXT (codes taken out), solids, hatch outlines, blocks placed; the unit from
+  `$INSUNITS`. **GeoJSON**: degrees turned into true metres round the middle; layers by `layer`, else by
+  OpenStreetMap's tags ("highway: residential"). **PSD**: each layer with pixels a picture at its place.
+- Holes in areas are left out (a map's areas have none) and said, as are entities not read.
+- Rows (a layer's shapes of one type) get a first guess: the user's kinds by name, then OSM tags and everyday words
+  ("Roads" → Road on the Roads layer; "highway: primary" → Main road; "natural: water" → Lake), else by type (lines a
+  Road, areas Built land, points a pin, text Labels) on a new layer named after the file's layer.
+- Placed exactly when the file says where: our GeoJSON by its plan metres (kinds and settings kept, onto layers of
+  the same names); our SVG and PSD by the where-file. Other files fitted to four fifths of the view; a size, or the
+  true size when the units are known. **What came from the map is left out at first** (a sent layer; a thing whose
+  id is still on it), so a round trip brings only what was added elsewhere.
+- One undo step: the new layers and the things in one transaction; more than 2,000 buildings, lines and areas kept
+  by the square kilometre (D391). Lines come in as drawn (`straight`), not smoothed again.
+
+**Checked**: 12 tests: every path command, the XML reader, transforms; Inkscape and Illustrator layers; DXF's
+entities, bulges, blocks, units, binary refused; GeoJSON in degrees (0.01° at 51° is 699.8 m) and OSM's tags;
+the guesses; one undo; 2,010 buildings packed; **our GeoJSON back to the centimetre**, **our PSD's painted layer
+within a metre**, **our SVG drawn by the map's own painter, roads and houses back within a metre**.
+
+### D631. Flat maps, later step 1a: the looks' drawn parts (19 December 2026)
+
+**Why.** Old map, Blueprint and Film were colours only (`docs/FLAT_MAPS_LATER_PLAN.md` 1a). A look should also be drawn
+the way its kind of map is.
+
+**What.** Five ticks, in the look's colours window under "Drawn parts" (`FlatSettings.marks`): lines along the shore
+(Old map: three fainter lines in the sea at equal steps from the coast, from a distance field over the ground's grid,
+`seaDistance`); a compass rose (Old map; upper left of the map, kept in view when zoomed in); a drawing grid at round
+lengths of the unit, every fifth stronger, and measuring lines for width and height with ticks (Blueprint); a soft glow
+round main roads and light-coloured roads (Film). Any tick can be set on any look. A map newly set to a look takes the
+ticks that look carries; a map already in it, and every map kept before, has none (missing = all off). Setting the same
+look again changes nothing. The glow is in the look's picture key, so far pictures of roads are drawn again.
+
+**Checked.** `test/flat-marks.test.ts` (5: defaults, newly-set rule, cleaning, key, grid step, distance field); type check,
+`npm test`, build. In the test browser at 1,916 x 1,118 (scale 2), one harbour town in each look, ticks off and on: with
+all ticks off, the map is identical pixel for pixel to a build before this change (all three looks). Pictures: `flat/1a-looks/`.
+
+**Tried and not kept.** Nothing; lining of lakes and rivers is not drawn (coast only). Hachures are step 1b.
+
+### D629. Story line step 3: lines meeting at the stops they share; four small mends of D628 (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 3 (D377's foundation: "where lines share a stop: meet, or stay apart, bridged").
+
+**What.**
+- **Where lines share a stop: They meet / They stay apart, bridged** (`StorySettings.meet`; the bar's ☰ and the design
+  panel, with a line per group or per who takes part). Missing in kept story lines: bridged, as before. Choosing "Each
+  who takes part" anew sets meeting; the Metro chart meets (its note now says only rows wait).
+- **The order of the lines** (`orderLines`): each line slid up or down to where the lines it shares stops with lie
+  closest (the shares of each two lines times the lines between them, least; adjacent swaps, O(n³) a pass). From the
+  given order, moving only for a real gain: ties keep the order, an event added moves little. Lines sharing nothing
+  keep their places (Other events last). Bridged story lines keep the given order (unchanged).
+- **The meeting** (`meetAt`): one stop, on the highest of its lines, named there (above it); each other line that has
+  it on its own line comes over in a bend, runs under it (in their order, so they cross none of each other) through
+  the stop, and goes back. Drawn as one stop across them (a metro interchange) with each line through it. Two meetings
+  of the same lines with nothing of either between: the line stays with the other. A line starts on its own level by
+  its name; one with nothing after its last meeting ends in it. A stop on a strand or in a box stays bridged. Lower
+  lines keep no room for the shared stop's name, unless it is gathered away on the highest (then laid once more with
+  the room). Where lines meet, names get a rim of the background (bends pass behind them).
+- `lineCrossings` counts crossings (a line or a bridge across another line) and bends; `storyLaid.tangles` gives it.
+- **Mends of D628:** (a) a line of a thing of the map is named as at its first event, and where it is renamed along
+  the line the new name stands over it (pinned at the left: the name it has there); (b) zoomed out, gathered stops on
+  two lines holding the same events are bridged (both settings); (c) a typed name matches the one thing whose name
+  begins with it as whole words ("Kublai": Kublai Khan; "Möngke" with two Möngkes stays a name); (d) a double-click
+  beside one who takes part's line opens New event with them ticked (× to take out), kept in the same undo step.
+
+**Checked.** `test/story-meet.test.ts` (8: order, steadiness, one stop and the bends, staying together, a box bridged,
+gathered joined, gathered on the highest named below, speed, setting, mends). Type check; `npm test`; build. Test
+browser 1,916 × 1,118 (`story/3-meeting/`), bridged → meeting, the same story line:
+- Mongols, 22 events ticked (9 lines + Other events): at Fit (much gathered) crossings 1 → 0, bends 0 → 3, bridges
+  5 → 3; three steps closer: crossings 4 → 0, bends 0 → 8, 6 meetings, bridges 7 → 1, height 1,641 → 1,475 px; stems
+  through names 6 → 8 (bends behind names: hence the rim). Great Khanate named so, "Yuan dynasty" and "Northern Yuan"
+  over its line; Kublai bundled with it 1260 to 1294.
+- An invented history of 10 events (Aria, Bren, the Northern League, Cato): crossings 3 → 0, bends 0 → 9, bridges 4 →
+  0, height 683 → 567 px; one event more: no line moved. "Aria returns" by a double-click beside Aria's line: Aria ticked.
+- Time: the setting switched and drawn again in 20 to 56 ms; the layout alone 5 ms (150 events, 9 lines), 28 to 56 ms
+  (1,500 events, 24 or 60 lines, gathering on).
+
+**Not kept / known.** On random histories (no structure) meeting crosses more than bridging (150 events, 9 lines: 105
+→ 212): a line between is crossed going and coming back; no order helps there. The lines keep their rows all along
+(steady, as D377 asked); lines changing rows over time (Tanahashi and Ma) would cut crossings more, at the cost of
+steadiness. Shared events inside longer events' boxes, on strands, or gathered on one line only stay bridged; a bend
+can pass behind a name.
+
+### D628. Story line step 2, second half: a line for each who takes part (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 2: who takes part is kept on events (D624); now the story line draws it.
+
+**What.**
+- **A line for: Each who takes part** (`StorySettings.lines: 'takesPart'`; design panel, the bar's ☰). Each one ticked
+  in an event's Properties has a line (`domain/takes-part.ts`: `partLine`, a thing of the map by its id, a typed name
+  whatever its letters' case); lines in the order they first take part (at one date by name), then Other events
+  (events with nobody ticked). An event with several is on each of their lines, joined by the existing bridge (lines
+  meeting is step 3). Named as the map names the thing now (a typed name as first written), in its map colour where
+  the look colours lines by group; hidden one by one as other lines (their look); the key lists them; the line's own
+  look in the Chosen tab ("Line").
+- **Dropped onto another one's line** (D626's drag): the one of the line it left no longer takes part and the one of
+  the line it lands on does; onto Other events, only the one left goes. Refused, saying so, where that one already
+  takes part. One undo step (`setTakesPart` through `applyDrop`). Others chosen with it follow the same rule.
+- **Pull out as a side story** in this mode turns the story line to a line per group, as from one story, and says so.
+- Old story lines read as before (`lines` missing or unknown: one story); no project format change.
+- **Mended:** in the narrow design panel the colour control's "Opacity" slider was squeezed to 6 px under its name;
+  the opacity now goes under the colour when room is short (slider at least 40 px).
+
+**Checked.** `test/story-parts.test.ts` (4: keys, order and names; setting kept, old read as before; an event on two
+lines bridged, nobody on Other events; drops: to another, refused, onto Other events, a typed name, one undo).
+Type check; `npm test` 1,397 pass; build. Test browser at 1,916 × 1,118: the Mongols with 16 events ticked
+(8 lines and Other events; Battle of the Indus bridged from Genghis Khan to Jalal ad-Din); an invented history of 6
+events (Aria, Bren, the Northern League, Cato; 3 bridges; a comet on Other events): "Cato crowned" dropped on Bren's
+line (Bren then, one undo back), "Aria meets Bren" onto Bren's line refused, "Aria leaves home" onto Other events;
+the key listing the five lines. Pictures: `story/2b-lines/`.
+
+**Not done / noticed.** A line is not named as at each date (Properties does that). Zoomed out, the same events
+gathered on two lines are not bridged (as with groups). A typed "Kublai" is a name, not the map's "Kublai Khan"
+(D624). Double-click by a participant's line does not tick them in New event.
+
+### D627. Story line step 5: designs for publishing (ready-made charts, icons for types, a title and a key, a quote, page sizes)
+
+**Why.** The plan's step 5 (D377's "designs"): start a story line from one of the seven charts, and make it fit to publish.
+
+**What.** All of it sets or adds things the user chooses; nothing is drawn unasked.
+- **Charts** ("From a chart…" beside New): a new story line with the chart's settings (`domain/story-recipes.ts`). Three
+  work now: *One line with cards* (paper, cards on every event), *One line with ages* (parchment, gaps squeezed, a
+  section for each era of the map's calendar; says so if the calendar has none), *Metro map* (a line each group, metro
+  look; says that meeting and rows wait). Four are listed as waiting, each with what it needs: Branches (what-ifs as
+  forks), Columns (down, columns), Journeys (meeting, down), Lifespans (bars, who takes part).
+- **Icons for types** (`typeLooks`, Look › Icons for types): 16 strokes; drawn on each stop of the type (such stops
+  are drawn at least 22 px, the layout told), also saved in pictures and drawings (plain paths).
+- **Title** and **Key** (placed things `title`, `key`; Added › Title / Key): the title says the story line's name (or
+  words given) and, under it, the years and number of events; the key lists the groups' lines and the types that have
+  an icon or a colour in use. Both follow the story line (rename, add a group, a type). The key holds at most `rows`
+  entries a column (8) and grows by columns, so its height stays about the same as lines are added.
+- **Quote** (`looks[event].quote`, in the event's Chosen tab): on its card in italics behind a thin rule; a quote makes
+  the event a card unless the card is off for it.
+- **Page** (`page`: size, upright, margin; Look › Saving; Save as a picture › On the page): A4, A3, Letter, Tabloid,
+  Poster 24 × 36, Slide 16:9, Square; the smallest page of that shape holding the story line with the margin (a share of
+  the shorter side) all round, centred. PNG at 150 dots to the inch (A4: 1,754 × 1,240); an SVG opens at the page's size in mm.
+- Old story lines load unchanged (no icons, A4 as the page, no quote); no project format change.
+
+**Checked.** `test/story-designs.test.ts` (7 tests: old settings, title and key kept, charts' settings accepted by the
+look, one undo step, icons, key columns with 30 lines, page fit for every size both ways); `npm test` 1,387 pass; type
+check; build; test browser at 1,916 × 1,118 on the Mongols: charts, icons, title, key, quote, A3 upright PNG saved
+(1,754 × 2,481). Pictures: `story/5-designs/`.
+
+**Not done / left.** The key's colour for a type with no colour of its own is the line's; no marks for events in the
+key; the SVG page is checked only as saved, not opened in a print program. Charts for what waits come with steps 3, 6, 7, 10.
+
+
+### D626. Changing things on the story line (story line step 4; 19 December 2026)
+
+**Why.** Step 4 of `docs/STORYLINE_PLAN.md`: the story line could only be looked at and decorated; events had to be
+moved on the tracks or in Properties. Now they are changed where the story is seen.
+
+**What.** In the view's interaction code only (`StoryLine.tsx`), the pure part in `ui/story-move.ts`. Nothing new is
+kept: dates and groups go through the existing commands (`retimeEvents`, `moveEventToGroup`, `setEventApart`,
+`createEventGroup`, `setEventGroups`), wrapped in one gesture, so **each change is one undo step**.
+- **A stop dragged** (the chooser, the left button, no Ctrl or Shift; 4 px before it moves, so a click still
+  chooses): its date follows the pointer; the place it would go is drawn (a ring, a dashed line down) with a tip
+  ("2 May 1237 · onto \"Genghis Khan\""). Its map changes recorded at dates of their own go with it, as on the
+  tracks; others chosen with it move by as much. Drawn to dates other events start or end at within 7 px (Alt, or
+  the timeline's snapping off: as it is). Rounded as the event was entered: years for an event dated by its year,
+  months, days, minutes for one with a time. Moved straight up or down, its date stays. Esc lets go, nothing changed.
+- **Onto another group's line** (a line for each group): out of the group of the line it left, into that one
+  (onto Other events: out of it). One story: no group changes.
+- **Into a longer event's box** (open): its dates put inside (moved the least, its length kept); if they share no
+  group, it is given the longer one's first; its own "never inside" settings (Properties, the story line's) cleared.
+  Refused, with the reason in the tip and a message, when it lasts as long or longer, or its group keeps its events
+  apart.
+- **Pull out as a side story…** (the stop's menu, one or several chosen): a group of their own, named then, out of
+  the groups they were in, on a line of their own; a story line showing one story shows a line for each group from
+  then on (said in a message); a group filter in use gets the new group.
+
+**Checked.** Unit tests (`test/story-move.test.ts`, 6: rounding and snapping, where a drop goes, dates with those
+chosen and carried changes, lines, boxes and refusals, the side story, each undone at once); type check;
+`npm test`; build. In the test browser at 1,916 × 1,118 on the Mongols example: a click chooses; a drag moved
+"Jalal ad-Din killed" to 2 May 1237, one undo back; Esc while dragging changed nothing; two events pulled out as
+"The envoys" (7 lines); "Möngke dies" dropped on Genghis Khan's line changed group only, one undo back; "Battle of
+the Indus" dropped in "The invasions of Goryeo" lies in its box after.
+
+**Not done.** Several chosen go to a date and a line, not into a box; a gathered stop or a folded or open longer
+event is not dragged (only single stops); no scrolling at the view's edge while dragging. On the even ruler the
+date between two stops is in proportion between theirs (as the ruler draws it).
+
+### D625. Story line steps 8 and 9, the readings: countries' lines and characters' journeys (19 December 2026)
+
+**Why.** Steps 8 and 9 of `docs/STORYLINE_PLAN.md` draw "a line for each country (from the map)" and "a line for each
+character". Their layout waits for steps 2 and 3; what they read from the project does not (Group A, beside step 1). Two
+new files, read-only, nothing kept, no interface: a user sees nothing yet.
+
+**What.**
+- `domain/story-countries.ts`, `countryLines(world, engine)`: each holder of land on any parcel layer, from its first
+  land to its last (null: from the beginning, to the end), as spans (a country conquered and freed has two). A span's
+  `from` is who held most of the land it began with; its `into` who took most of what it held last; `ends` is
+  `joined` (to a country there before), `split` (to countries beginning at that moment: it broke up into its
+  breakaways) or `gone` (to nobody). The line's `parent` is the user's "successor of" if given (`parentBy`), else the
+  first span's `from`; `joined` only for `ends: joined`; `breakaways`, `merges` and `names` (renames) per line. Land
+  is followed change by change, looking again only at the parcels each touches (`engine.faceState`).
+- `domain/story-journeys.ts`, `characterJourneys` and `journeyMeetings`: a character's stays read from its placements:
+  waiting at a place (until it appears elsewhere, leaves, or for good), or only the moment it arrives where it travels
+  on at once (as the map moves it). One place: the nearest city placed then within `nearKm` (50), named as then; else
+  two places that near each other, named after the country holding the land there, else degrees. A meeting: two or
+  more at one place at overlapping times, gathered.
+- Both read again only when the history or the maps change (kept per engine with its revision).
+
+**Checked.** Unit tests: `test/story-countries.test.ts` (3: a built history with a breakaway, a union by annexation,
+a split, a land conquered and freed, a country on nobody's land, a successor said by the user, a rename, a branch);
+`test/story-journeys.test.ts` (2: waiting, travelling on, leaving, a city's name as at the date, three meeting, two
+places 29 km apart). The Mongols example (`test/example-mongols.test.ts`, assertions added): 41 lines; the Mongol
+Empire split in 1260 into the four khanates; Jalayirids from the Ilkhanate into the Timurids; Ming from the Great
+Khanate; Hungary two spans; Marco Polo meets Kublai at his capital 1275 to 1287 (9 meetings, among them Batu and
+William of Rubruck at Sarai twice). Speed on it: countries 19 ms once the map is drawn (the first reading of a new
+world's parcel outlines costs 0.8 s, which the map pays anyway); journeys 73 ms, again 3 ms.
+
+**Tried and not kept.** The land's main taker as "joined" in every case: the Mongol Empire "joined" the Great Khanate
+and the Ilkhanate the Muzaffarids; hence `split`. **Noticed:** in the example Zhongdu and Dadu stand 6 km apart and
+Zhongdu is never taken away, so Kublai's Dadu reads "Zhongdu" (the example's data, left alone).
+
+### D624. Who takes part in an event, kept on it (story line step 2, first half; 19 December 2026)
+
+**Why.** The story line's step 2 (`docs/STORYLINE_PLAN.md`): "a line for each who takes part" needs who takes part
+to be said first. Its first half: kept on the event, and chosen in its Properties. The lines come later.
+
+**What.** `domain/takes-part.ts`: an event's `takesPart` in its presentation settings (as `apart` is): a list of
+things of the map (`{ entity }`: countries, factions, characters, cities, any kind but planets) or names typed in
+(`{ name }`, for anyone not on the map). Missing in old events: nobody chosen; emptied, the setting goes. One undo
+step each (`setTakesPart`); repeats and bad entries left out; things since deleted left out when read.
+`suggestedTakesPart` reads who its changes name (who gains land, annexes, is annexed, renamed, placed, both sides
+of a relationship, what a drawn shape stands for, who holds stars and lanes), in their order.
+Properties, under Event: **Who takes part** (folded when nobody is chosen and its changes name nobody): small labels
+with their ×, each named as on the event's date where it differs ("X (then Y)"); "In its changes: + name" buttons
+and "Add all"; a box to type a name (the map's names offered as you type; a name or a former name of a thing of the
+map means that thing, anything else is kept as typed). **Nothing is filled in unasked.**
+
+**Checked.** Unit tests (`test/takes-part.test.ts`, 4); type check; `npm test`; build. In the test browser at
+1,916 × 1,118 on the Mongols example: "The Uyghurs submit" offers Mongol Empire and Uyghurs of Qocho; one added,
+"Marco Polo" typed (found as the character), "song" kept as a name; Ctrl+Z took the last away.
+
+**Not done here.** The story line's lines per participant (step 2's second half, after step 1). A typed name is not
+matched to part of a thing's name ("song" is not "Southern Song"): the list offered while typing does that.
+
+### D623. The story line, plan step 1: sections, and true to time with long gaps squeezed (19 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 1 (the foundation's third block, D377): a named stretch across all lines (an
+age, a book), and the "Ages" chart's ruler (true time, long quiet gaps squeezed).
+
+**What.**
+- **Sections** (`StorySettings.sections`, missing in kept story lines = none): from an event (its dates followed, its
+  name unless given; the event is drawn as the band, not as a stop; removing the section shows it again), or from
+  dates of their own (no end: until the next begins). Made by an event's menu (*Make it a section*), the line's menu
+  (*Start a section here…*), or the design panel (*Sections*: name, from, to, colour, ✕; *+ From the date viewed*;
+  *From the calendar's eras*, off with the reason where the calendar has none). Drawn as a band behind all lines (every
+  other one paler), a line at each edge, a heading with its years over the lines (rows only where headings overlap;
+  cut short to a narrow band; kept in view at the top and left). A heading: double-click renames, right-click: rename,
+  all in view, the panel, remove. A look section *Sections* (bands, opacity, edges, heading size, colour, capitals),
+  set in every theme. `sectionSpans` (domain) gives the years; `layoutStoryline` takes `sections`, gives
+  `sections` and `top` (room for headings).
+- **Edges as moments** (the plan's risk): each edge within the story is a moment just before what starts there, so what
+  starts with a section is inside it; on the even ruler half a step from its neighbours (the line grows no longer).
+  Crowded events are never gathered across an edge (nor across a squeezed gap). Sections wholly outside the events
+  are not drawn; those reaching past them are cut at the line's ends.
+- **Spacing *True to time, long gaps squeezed*** (`ruler: 'squeezed'`; in the panel and the bar's ☰): starts and
+  ends at true distances; a quiet stretch over eight times the middle distance (the even ruler's rule) is drawn eight
+  middle distances long and marked "N quiet years"; the years a pixel set so the whole is as long as true time.
+
+**Checked.** Type check; `npm test`; build; four new tests (squeezed ruler; sections' bands, edges, rows, time
+ruler; no gathering across an edge; kept, read, eras once). In the test browser at 1,916 × 1,118: the Mongols (four
+ages by the line's menu, one from an event and Ctrl+Z, a rename by double-click, the panel's list; stems through
+names 48 before, 38 after at Fit), Orrun (its calendar's three ages, squeezed), the Galactic Ages (true time and
+squeezed, 34 gaps marked, Ctrl+Z). Pictures: the session's `story/1-sections/`.
+
+**Tried and not kept.** A squeezed gap one step wide: on the Galactic Ages the far future (sparse, all gaps) crowded
+into a strip while the first millennia spread wide; eight middle distances balances both. Heading rows from the
+heading's full width: four ages side by side took two rows; a heading now reaches no further than its band.
+
 ### D622. Final check of the interface review: six small faults (19 December 2026)
 
 **Plan.** The last look at both sizes (1,916 × 1,118; 1,366 × 768) found small faults. Mend each if cheap; Galaxy Studio and

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 // emptying a box put its smallest value back at once, so 300 typed after it became 2,300.)
 import { NumberField } from '../inputs.tsx';
 import { createFlatPlan, addThings } from '../../domain/flat.ts';
+import { createFlatStart, FLAT_STARTS, startRecipe, startRelief, type StartId } from '../../domain/flat-starts.ts';
 import { Api } from '../api.ts';
 import { NewFlatForm, newFlatSize } from './FlatBuild.tsx';
 import { useStore, store } from '../store.ts';
@@ -173,6 +174,9 @@ export function MapGallery() {
   const [flatForm, setFlatForm] = useState({ width: '6', height: '4', unit: 'm', ownName: '', ownMetres: '', ground: true });
   // (mapstudio-43, D588) Optionally linked as it is made: the map it is on, and what it is there (a city, or a place of its own).
   const [onMap, setOnMap] = useState(''), [onAs, setOnAs] = useState('part');
+  // (D635) Plain land to begin with: the start chosen (Empty: as before), and the variant it was made from.
+  const [start, setStart] = useState<StartId>('blank');
+  const startSeed = useRef(1 + Math.floor(Math.random() * 99999));
   const [planet, setPlanet] = useState<PlanetParams>(() => planetParamsOf({ seed: newSeed(), preset: 'earthlike' })!);
   const empty = !s.world?.all('map_space').length;
   // (start-12, D552) A project made without a name: an optional name here; left empty, the first map's.
@@ -195,7 +199,7 @@ export function MapGallery() {
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
-      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
+      ? (() => { const size = newFlatSize(flatForm); if (!size) { s.toast('Give the map a width and a height (and its unit a name and a length).', 'refusal'); return null; } if (start !== 'blank' && kind !== 'city') { startSeed.current = 1 + Math.floor(Math.random() * 99999); const sd = startSeed.current; return s.execute((w) => createFlatStart(w, { name: nameFor(kind, name), width: size.width, height: size.height, unit: size.unit }, start, sd)); } return s.execute((w) => createFlatPlan(w, { name: nameFor(kind, name), ...size, ground: flatForm.ground })); })()
       : kind === 'paleo'
       ? s.execute((w) => cmd.createPaleoEarth(w, nameFor(kind, name)))
       : kind === 'planet'
@@ -211,9 +215,12 @@ export function MapGallery() {
     made(kind, s.world!.get('map_space', id)?.name ?? nameFor(kind, name));
     const space = isSpaceKind(kind);
     const flat = kind === 'flat' || kind === 'region' || kind === 'city';
+    // (D635) The Ground tool is set to the start's recipe and variant, so "Another one" makes a variant of the same land.
+    const fromStart = flat && kind !== 'city' && start !== 'blank';
+    const startGround = fromStart ? (() => { const sz = newFlatSize(flatForm); return { ...s.flatTool.ground, recipe: startRecipe(start, startSeed.current), seed: startSeed.current, ...(sz ? { relief: startRelief(sz.width, sz.height) } : {}) }; })() : null;
     s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, ...(space ? { tool: 'select' as const } : {}),
       // (D381) A new flat map opens on the build bar's first step; (flatcity-27) a new city on Layout, its streets first.
-      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, step: kind === 'city' ? 'layout' as const : 'ground' as const, ...(kind === 'city' ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
+      ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: kind === 'city' ? 'layout' as const : 'ground' as const, ...(kind === 'city' ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
     if (space) s.setCamera(spaceCamera());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
@@ -229,6 +236,7 @@ export function MapGallery() {
     if (!space && !flat && s.viewsNow().some((v) => v.id === 'terrain' && !v.disabled)) s.chooseView('terrain');
     firstStep(kind, empty);
     setName('');
+    setStart('blank');
     if (s.dialog === 'new-world') s.set({ dialog: null });
     shown();
     // (start-81) A new Earth's ground is ready-made: it opens in History, where its story is drawn (planets and flat
@@ -384,6 +392,10 @@ export function MapGallery() {
         : kind === 'earth' ? <KindNote testId="new-map-earth-note" tip={"Today's land, seas and rivers, with today's borders as a guide to draw over."}>Set up its ground in Map Studio; draw its history in History.</KindNote>
         : kind === 'flat' || kind === 'region' || kind === 'city' ? <>
           <NewFlatForm value={flatForm} onChange={setFlatForm} />
+          {kind !== 'city' && <div className="flat-starts" data-testid="flat-starts" role="group" aria-label="Start with">
+            <span className="muted">Start with</span>
+            {FLAT_STARTS.map((st) => <button key={st.id} type="button" className={`small${start === st.id ? ' on' : ''}`} aria-pressed={start === st.id} title={st.hint} onClick={() => setStart(st.id)} data-testid={`flat-start-${st.id}`}>{st.name}</button>)}
+          </div>}
           {(() => {
             const maps = (s.world?.all('map_space') ?? []).filter((m) => mapSort(m) === 'planet' || mapSort(m) === 'flat');
             if (!maps.length) return null;

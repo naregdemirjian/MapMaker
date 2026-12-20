@@ -91,6 +91,8 @@ export function deleteFlat(ids: readonly string[]): boolean {
   return done;
 }
 function addOnLevel(world: World, things: NewThing[], label?: string) { return addThings(world, store.spaceId, onLevel(world, things), label); }
+/** (Bringing in, the flat maps' later step 2) Things from a file, as anything made here: in the year worked in, on the level in front. */
+export const ontoHere = (world: World, things: NewThing[]): NewThing[] => onLevel(world, things);
 
 export function flatThingAt(view: View, p: Pt): string | null { return flatThingsAt(view, p, true)[0] ?? null; }
 /** (citybuild-37) Every thing under a place of the view, the one a click takes first, then the next (a house, its lot, the land). */
@@ -769,7 +771,7 @@ export function flatTakeBack(doIt = true): boolean {
   }
   const st = store.flatTool.step;
   const drop: (() => void) | null = st === 'layout' && layoutPlace() ? () => store.set({ flatLayout: null })
-    : st === 'connect' && connectPlace() ? () => store.set({ flatConnect: null })
+    : st === 'connect' && connectPlace() ? () => giveUpConnect()
     : st === 'fill' && fillPlace() ? () => cancelFill()
     : st === 'fill' && fillOld() ? () => store.set({ flatFillOld: null })
     : st === 'site' && sitePlace() ? () => store.set({ flatSite: null })
@@ -842,7 +844,7 @@ export function flatKey(e: KeyboardEvent): boolean {
   }
   if (store.tool === 'build' && store.flatTool.step === 'connect' && connectPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepConnect(); return true; }
-    if (e.key === 'Escape') { store.set({ flatConnect: null }); redraw(); return true; }
+    if (e.key === 'Escape') { giveUpConnect(); redraw(); return true; }
   }
   if (store.tool === 'build' && store.flatTool.step === 'fill' && fillPlace() && !store.flatDraft.length) {
     if (e.key === 'Enter') { keepFill(); return true; }
@@ -945,6 +947,12 @@ function finishDraft(): void {
   let label = '';
   switch (tool.step) {
     case 'roads':
+      // (D635) With the tick "Find the way round hills" the road is not laid as clicked: its points go to Connect, which
+      // shows the way found; Keep lays it as the same kind of road, and the road pen is back.
+      if (tool.roads.findWay && n >= 2 && tool.roads.mode === 'road') {
+        store.set({ flatConnect: { space: store.spaceId, points: g, from: 'roads' }, flatTool: { ...tool, step: 'connect', connect: { ...tool.connect, cls: tool.roads.cls, width: tool.roads.width, alt: 0 } } });
+        redraw(); return;
+      }
       // (citybuild-28) One point and Enter: it says why nothing was made.
       if (n < 2) { tell('A road needs two points or more.', 'info'); return; }
       things.push({ kind: 'road', props: { cls: tool.roads.cls, ...(tool.roads.width !== roadClass(tool.roads.cls).width ? { width: tool.roads.width } : {}), straight: tool.roads.straight, bridges: tool.roads.bridges }, geom: g });
@@ -1083,6 +1091,11 @@ export function connectTried(): ConnectWay | null {
   }
   return connected.way;
 }
+/** Give the places up (D635: from the road pen's tick, back to the road pen). */
+export function giveUpConnect(): void {
+  const back = store.flatConnect?.from === 'roads';
+  store.set({ flatConnect: null, ...(back ? { flatTool: { ...store.flatTool, step: 'roads' as const } } : {}) });
+}
 /** Keep the way tried: one line of the kind, in one step. */
 export function keepConnect(): void {
   const here = flatHere(), way = connectPlace() ? connectTried() : null;
@@ -1091,7 +1104,8 @@ export function keepConnect(): void {
   const c = store.flatTool.connect;
   const ids = store.execute((w) => connectOnMap(w, store.spaceId, way, c.cls, { width: c.width, onto: (things) => onLevel(w, things) }));
   if (!ids) return;
-  store.set({ flatConnect: null });
+  const back = store.flatConnect?.from === 'roads';
+  store.set({ flatConnect: null, ...(back ? { flatTool: { ...store.flatTool, step: 'roads' as const } } : {}) });
   chooseMade(ids as readonly string[] | null);
   store.result('Connected.');
   redraw();

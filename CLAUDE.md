@@ -12,9 +12,9 @@ change it when the user changes a wish.
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D623.**
+  trying a thing again. **The next number is D629.**
 - No pull requests unless the user asks.
-- **Checklist (planned)**: `docs/CHECKLIST_PLAN.md`.
+- **Checklist**: not wanted (19 December).
 
 **In the app now**: tectonics stage 15, features 2, relief 10, palette 2, the ground's version 9.
 
@@ -95,7 +95,7 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488, `docs/research/galaxy-studio/`):
   another session's (leave it alone); steps 1–5c done (D489–D491, D900–D908).
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
-  (`src/ui/star/`); beside the 3D star maps (D110). Both kept (the user, 19 December).
+  (`src/ui/star/`); beside the 3D star maps (D110). Both kept (19 December).
 
 ## The user
 
