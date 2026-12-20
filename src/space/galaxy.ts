@@ -14,7 +14,7 @@ import type { GalaxyAppearance, GalaxyRender } from './galaxy-look.ts';
 import type { StarCatalogue } from './catalogue.ts';
 import type { Vec3 } from './space-view.ts';
 import { galaxyModel as todaysModel, galaxyCatalogue as todaysCatalogue, galaxyDust as todaysDust, samplePoint, armLabels, type GalaxyDust, type GalaxyModel } from './legacy/galaxy-v1.ts';
-import { designArmNames, galaxyKeys, liveDesign, lookOf, type GalaxyDesign, type GalaxyLook } from './galaxy-design.ts';
+import { designArmNames, galaxyKeys, liveDesign, type GalaxyDesign, type GalaxyLook } from './galaxy-design.ts';
 import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
 import { seeded } from './legacy/frozen.ts';
@@ -94,16 +94,32 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 }
 
 /**
- * The look that draws a galaxy (D904 to D906, D915): look 5 (look 4's with the new way of drawing arms: strands laid as
- * pieces, galaxy-arms.ts) for studio galaxies of shape 1 made from step 5b on that have arms (decision 1, D908: looks
- * follow the app, so look 4's spirals take it), look 4 (look 3's, through a Hubble-like camera, one exposure for every
- * view, the dust in flat clouds) for those without arms (smooth and lens-shaped, D914, as before); look 3 (look 2's
- * clouds, the dust they place, colours from star ages) for those made at step 5a; look 2 (star clouds of every size in
- * light-years, glowing regions in chains) for those made at step 4b; look 1 for today's and every other.
+ * The look that draws a galaxy (D904 to D906, D915, D916): look 5 (look 4's with the new way of drawing arms: strands
+ * laid as pieces, galaxy-arms.ts) for every galaxy with arms, look 4 (look 3's, through a Hubble-like camera, one
+ * exposure for every view, the dust in flat clouds) for those without (smooth and lens-shaped, D914, as before).
+ * Decision 1 (D908): looks follow the app, so look 4's spirals took look 5 at step 9a (D915), and today's galaxies (the
+ * Milky Way and those of one's own made before the studio, look 1) and the studio's made at steps 4b and 5a (looks 2 and
+ * 3) take it at step 9c (D916), each on its own shape (`drawnModel`). Looks 1 to 3 stay in the code, frozen, but draw no
+ * galaxy of the app now. (`lookOf` still says the look a design was made with: its shape's key keeps it.)
  */
 export function galaxyLookOf(g: GalaxySettings): GalaxyLook {
-  const look = lookOf(studioDesign(g));
-  return look >= 4 ? (galaxyModel(g).arms.length > 0 ? 5 : 4) : look;
+  return galaxyModel(g).arms.length > 0 ? 5 : 4;
+}
+
+/**
+ * The model a galaxy is drawn with (D916): a studio galaxy of shape 1's own; an older one's (today's shape, frozen) with
+ * what look 5's clouds, dust and strands read beside it: its painted arms (the Milky Way's far side, D193) among its
+ * arms, in the order the 3D drew them, so that they carry strands and clouds too; and the seed of the 3D's push
+ * (`ride.noise`, as a studio galaxy's: its clouds' seed less 11), so that each cloud lies where the 3D draws its arm.
+ * Its shape, star systems and names are not touched: only the drawing reads this (the step-5c preview's way, D907).
+ */
+export function drawnModel(g: GalaxySettings): GalaxyModel {
+  const m = galaxyModel(g);
+  if ((m as Partial<StudioModel>).ride) return m;
+  const { paintArms, ...rest } = m;
+  const ride: StudioModel['ride'] = { size: m.radiusLy, winding: g.pitch, base: 0, rA: 0, arms: [], disc: '', middle: '', bar: null, noise: noiseSeedOf(g) - 11 };
+  const drawn: StudioModel = { ...rest, arms: [...m.arms, ...(paintArms ?? [])], ride };
+  return drawn;
 }
 
 /** The seed of a galaxy's clouds, dust, single stars and the arms' push: today's from its pattern number; shape 1's its disc's (D902). */

@@ -7,7 +7,7 @@
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
 import type { SpaceView, Vec3 } from './space-view.ts';
-import { galaxyModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
+import { drawnModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
 import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
 import { cloudsAndDustOf, cloudsAndDust5Of } from './galaxy-dust.ts';
@@ -747,7 +747,7 @@ export class GalaxyVolume {
   /** A galaxy's maps on the card, to paint (`size` texels across), and its single stars (`stars` of them; none: 0). */
   private makePrepared(g: GalaxySettings, size: number, stars: number): Prepared | null {
     const gl = this.gl, key = volumeKey(g);
-    const look = galaxyLookOf(g), model = galaxyModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
+    const look = galaxyLookOf(g), model = drawnModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
     // (Look 4's programs, made and used once before anything of this galaxy's is bound: making them draws a tiny galaxy, D906.)
     if (look >= 4) this.four();
     const levels = Math.floor(Math.log2(size)) + 1;

@@ -152,6 +152,16 @@ and after (the same jobs, 800 px, 8 samples): the faults the new way of drawing 
 M51 one pixel to one (cut from `../step-5c/4-one-to-one-M51.jpg`); fleecy, branching and angular arms beside NGC 4414 and
 M101; smooth and lens-shaped galaxies before and after.
 
+## Step 9c's sheets (D916)
+
+From step 9c the app itself draws today's galaxies and the studio's made at steps 4b and 5a as look 5 on their own shapes
+(`drawnModel` in `src/space/galaxy.ts`, the preview of `older/` brought into the app): a job needs no `older4` mark for
+it, and `older/` is kept only for step 5c's pictures (a job marked `older4` is drawn as look 4). `step9c.py <before
+renders> <after renders> <out> [<first view before.png> <first view after.png>]` makes the pages of `../step-9c/` from
+renders of the code before and after (the same jobs: the Milky Way at 924 × 500 from above and tilted, today's eight
+custom galaxies and the studio's made at steps 4b and 5a tilted at 840 × 490, 12 samples; Fleecy and Sa face on at 640 px,
+8 samples) and two screenshots of the Milky Way's first view (start-92). The table of the look kit: `results/starts-9c.md`.
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`

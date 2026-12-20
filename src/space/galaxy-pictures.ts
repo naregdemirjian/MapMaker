@@ -66,7 +66,8 @@ const tell = (): void => { for (const f of [...listeners]) f(); };
 
 /** What a galaxy's picture depends on: its shape, not its star systems. */
 export function pictureKey(g: GalaxySettings): string {
-  return `v${PAINTER_VERSION}|${galaxyShapeKey(g)}`;
+  // (D916: a fleecy, branching or angular pattern painted as such from step 9c: its pictures kept before, tidy, not used.)
+  return `v${PAINTER_VERSION}|${galaxyShapeKey(g)}${(galaxyModel(g) as { pattern?: unknown }).pattern ? '|strands' : ''}`;
 }
 export function pictureSpec(g: GalaxySettings, size: number): GalaxyPictureSpec {
   return { model: galaxyModel(g), seed: noiseSeedOf(g), size };

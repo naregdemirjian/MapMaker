@@ -197,11 +197,15 @@ export class SpaceRenderer {
       // (space-82) An arm's name not written over another's; the stars' names keep clear of those written.
       this.armBoxes = [];
       if (atlas) {
+        // (start-92, D916) The arms' names keep clear of the places' symbols and the home's name (on the Milky Way's
+        // first view the Orion–Cygnus Arm's ran through the crowd round the Sun, and the Sun's name was left out), and
+        // the stars' names keep clear of their letters as written, not of a box at their middle.
+        const avoid = cat ? this.placeBoxes(ctx, view, cat, look) : [];
         for (const a of o.armNames) {
           const box = this.armBox(ctx, view, a.name.toUpperCase(), a.at, Math.max(9, 13.5 * view.unit), NAME_FONTS[look.nameFont]);
           if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
-          this.armBoxes.push(box);
-          armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont]);
+          const letters = armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont], [...avoid, ...this.armBoxes]);
+          if (letters) this.armBoxes.push(...letters);
         }
       } else this.armNames(ctx, view, o.armNames);
     }
@@ -912,6 +916,29 @@ export class SpaceRenderer {
     ctx.font = was;
     return [p[0] - w / 2, p[1] - size * 0.7, p[0] + w / 2, p[1] + size * 0.7];
   }
+  /**
+   * (start-92, D916) Where a galaxy map's places are drawn (its symbols, not its star systems) and the home's name (to the
+   * right of its symbol, where the names put it first): boxes the arms' names keep clear of.
+   */
+  private placeBoxes(ctx: CanvasRenderingContext2D, view: SpaceView, cat: StarCatalogue, look: SkyLook): Array<[number, number, number, number]> {
+    const u = view.unit, r = 7 * u, out: Array<[number, number, number, number]> = [];
+    const size = Math.max(10.5, 11.5 * u * (1 + 0.08 * Math.max(0, view.camera.zoom)));
+    for (const s of cat.stars) {
+      if (s.minor) continue;
+      const p = view.project([s.x, s.y, s.z]);
+      if (!p || p[0] < -20 || p[1] < -20 || p[0] > view.width + 20 || p[1] > view.height + 20) continue;
+      out.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
+      if (s.id === 0) {
+        const was = ctx.font;
+        ctx.font = `500 ${size.toFixed(1)}px ${NAME_FONTS[look.nameFont]}`;
+        const w = ctx.measureText(s.name).width;
+        ctx.font = was;
+        // (With the room the names keep round them, D180.)
+        out.push([p[0] + 9.5 * u - size * 0.9, p[1] - size * 0.9, p[0] + 9.5 * u + w + size * 0.9, p[1] + size * 0.9]);
+      }
+    }
+    return out;
+  }
   /** The arms' names written in the last frame (the stars' names keep clear of them). */
   private armBoxes: Array<[number, number, number, number]> = [];
 
@@ -1226,7 +1253,10 @@ export class SpaceRenderer {
       // (words-62: with every name shown, still a little room, so two names do not read as one.)
       const px = o.names === 'all' ? size * 0.3 : size * 0.9, py = o.names === 'all' ? size * 0.1 : size * 0.4;
       const free = places.map(([bx, by]) => [bx, by - size / 2, bx + w, by + size / 2] as [number, number, number, number])
-        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && !discs.some((d) => d.id !== s.id && overlaps(box, d.box)));
+        // (start-92, D916: on a galaxy map the home's name is written first even where places crowd on it, as the
+        // Milky Way's first view has them round the Sun; their symbols are seen through its halo, the other names keep
+        // clear of it. Before, every place beside the Sun shut its name out.)
+        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && (atlas && s.id === 0 || !discs.some((d) => d.id !== s.id && overlaps(box, d.box))));
       if (!free) continue;
       if (o.names !== 'all' && ++written > most) break;
       boxes.push(free);

@@ -52,7 +52,7 @@ export const SMOOTH_STARTS: readonly GalaxyStart[] = [
  * galaxies, a square spiral (the plan's group "Beyond nature"). Sizes half the width (*estimate* for NGC 4414 from its
  * distance); the pattern numbers chosen by eye.
  */
-export const FLEECY_START: GalaxyStart = { id: 'fleecy', name: 'Fleecy', like: 'NGC 4414', about: 'many short, patchy pieces of arm instead of two long ones, about 56,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 3, size: 28000, seed: 9, fleece: 0.95, birth: 0.8 } };
+export const FLEECY_START: GalaxyStart = { id: 'fleecy', name: 'Fleecy', like: 'NGC 4414', about: 'many short, patchy pieces of arm instead of two long ones, about 56,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 3, size: 28000, seed: 9, fleece: 0.95, birth: 0.5 } };
 export const BEYOND_STARTS: readonly GalaxyStart[] = [
   { id: 'square', name: 'Square spiral', like: 'no real galaxy', about: 'two arms straight between the corners of a square, turning in to the middle: not seen in nature', values: { kind: 4, bar: 0, arms: 2, size: 40000, seed: 5, angular: 1, corners: 4 } },
 ];

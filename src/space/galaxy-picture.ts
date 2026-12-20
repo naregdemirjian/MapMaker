@@ -8,6 +8,8 @@
 import { gammaMedian, lnGamma, smoothParams, type SmoothPart } from './galaxy-smooth.ts';
 import { seeded } from '../presentation/looks.ts';
 import { samplePointOf, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
+import { cornerFactor, strandsOf, type ArmPattern, type Strand } from './galaxy-arms.ts';
+import type { StudioModel } from './galaxy-shape.ts';
 
 const RAD = Math.PI / 180;
 
@@ -81,7 +83,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
 export interface Cloud { x: number; y: number; r: number; lum: number; kind: 0 | 1; turn: number }
 
 /** An arm as the painter uses it. */
-interface PaintArm { a: GalaxyArm; tan: number; cos: number; lnRef: number }
+interface PaintArm { a: GalaxyArm & Partial<Strand>; tan: number; cos: number; lnRef: number }
 
 /** What is worked out once for a galaxy's picture (the same for every band of it). */
 export interface GalaxyPainter {
@@ -89,6 +91,17 @@ export interface GalaxyPainter {
   /** Paints rows y0 (inclusive) to y1 (exclusive): RGBA, opaque, the light of the galaxy on black. */
   rows(y0: number, y1: number): Uint8ClampedArray;
 }
+
+/**
+ * The arms a picture paints: the galaxy's arms and those only painted; (D916, D915's fault) a studio galaxy's strands
+ * where its arm pattern is fleecy, branching or angular (look 5's, galaxy-arms.ts), so that a computer without 3D and
+ * without a face-on picture draws them so (before, tidy and curved). A tidy, curved pattern keeps none: as before.
+ */
+export function paintedArms(m: GalaxyModel): Array<GalaxyArm & Partial<Strand>> {
+  return (m as { pattern?: ArmPattern }).pattern ? strandsOf(m as StudioModel) : [...m.arms, ...(m.paintArms ?? [])];
+}
+/** How far an arm lies at an angle as a share of its spiral's radius: 1 but on an angular strand (galaxy-arms.ts). */
+const cornerOf = (a: GalaxyArm & Partial<Strand>, beta: number): number => (a.angular ? cornerFactor(a as Strand, beta) : 1);
 
 /**
  * The clouds of a galaxy: star-forming regions and young clusters along its arms (most just outside the
@@ -99,7 +112,7 @@ export function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
   const gauss = (): number => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const S = m.radiusLy / 60000;
   const out: Cloud[] = [];
-  const all = [...m.arms, ...(m.paintArms ?? [])];
+  const all = paintedArms(m);
   let total = 0;
   for (const a of all) total += a.weight * (a.to - a.from);
   const inner = m.bar ? m.bar.half * 0.85 : m.bulge * 2.5;
@@ -110,7 +123,7 @@ export function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
     for (const a of all) { pick -= a.weight * (a.to - a.from); if (pick <= 0) { arm = a; break; } }
     // (In clumps along the arm: several clouds near one another.)
     const beta = arm.from + rnd() * (arm.to - arm.from);
-    const R = arm.rRef * Math.exp(-(beta - arm.betaRef) * RAD * Math.tan(arm.pitch * RAD));
+    const R = arm.rRef * Math.exp(-(beta - arm.betaRef) * RAD * Math.tan(arm.pitch * RAD)) * cornerOf(arm, beta);
     if (R < inner || R > m.radiusLy * 0.97) continue;
     const w = arm.width * (0.6 + 0.5 * Math.min(1, R / (m.radiusLy * 0.5)));
     const members = 1 + Math.floor(rnd() * rnd() * 4);
@@ -165,7 +178,7 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
   const E = pictureExtent(m), px = (2 * E) / size;
   const S = m.radiusLy / 60000;
   const warp = new Noise(spec.seed + 1), streak = new Noise(spec.seed + 2), dustN = new Noise(spec.seed + 3), fine = new Noise(spec.seed + 4);
-  const arms: PaintArm[] = [...m.arms, ...(m.paintArms ?? [])].map((a) => ({ a, tan: Math.tan(a.pitch * RAD), cos: Math.cos(a.pitch * RAD), lnRef: Math.log(a.rRef) }));
+  const arms: PaintArm[] = paintedArms(m).map((a) => ({ a, tan: Math.tan(a.pitch * RAD), cos: Math.cos(a.pitch * RAD), lnRef: Math.log(a.rRef) }));
   const meanPitch = m.arms.length ? m.arms.reduce((s, a) => s + a.pitch * a.weight, 0) / m.arms.reduce((s, a) => s + a.weight, 0) : 14;
   // Streaks follow spirals: one set wound as the arms are (the arms' own clouds), one more open (feathers and dust).
   const cotA = 1 / Math.tan(Math.max(6, meanPitch) * RAD), cotF = 1 / Math.tan(Math.min(40, meanPitch * 2 + 4) * RAD);
@@ -245,7 +258,7 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
           for (let turn = -4; turn <= 1; turn++) {
             const b = beta + 360 * turn;
             if (b < a.from - 25 || b > a.to + 25) continue;
-            const lnRa = pa.lnRef - (b - a.betaRef) * RAD * pa.tan;
+            const lnRa = pa.lnRef - (b - a.betaRef) * RAD * pa.tan + (a.angular ? Math.log(cornerOf(a, b)) : 0);
             const d = r * (lnr - lnRa) * pa.cos;
             const w = a.width * (0.6 + 0.5 * Math.min(1, r / (R * 0.5))) * (0.8 + 0.55 * a.weight);
             const strong = Math.pow(a.weight, 1.6);

@@ -40,9 +40,10 @@ const GENS = [{ look: 1, shape: 0, systems: 0, names: 0 }, { look: 1, shape: 0, 
 const KNOWN = { look: [1, 2, 3, 4, 5], shape: [0, 1], systems: [0, 1], names: [0, 1, 2] } as const;
 /**
  * The look the face-on pictures are drawn with now (the plan's decision 1: looks follow the app; a face drawn with an
- * older one is made again at Apply). 2 from step 9a (D915): spirals drawn with the new way of drawing arms.
+ * older one is made again at Apply). 2 from step 9a (D915): spirals drawn with the new way of drawing arms; 3 from
+ * step 9c (D916): the studio's galaxies made at steps 4b and 5a drawn so too.
  */
-export const FACE_LOOK = 2;
+export const FACE_LOOK = 3;
 
 export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms';
 const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms'];

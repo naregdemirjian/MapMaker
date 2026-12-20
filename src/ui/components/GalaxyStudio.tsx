@@ -241,7 +241,8 @@ export function GalaxyStudio() {
   // (Where the arms begin counts only without a bar: with one they begin at its ends.)
   // (D915: angular arms count too: past a little, not seen in nature.)
   const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular')] : [])]) : null;
-  const twin = d ? twinOf(d) : null;
+  // (D916, D915's fault: a galaxy past nature has no real twin: the Square spiral was shown beside M51.)
+  const twin = d && what?.word !== 'not seen in nature' ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
   const kindCode = d ? (kindStop(kindOf(d)).code.startsWith('S') ? `${g.bar ? 'SB' : 'S'}${kindStop(kindOf(d)).code.slice(1)}` : kindStop(kindOf(d)).code) : '';
   /** (D914) The kind has faded the arms away (S0 and smooth galaxies): the Arms step says so. */
@@ -522,6 +523,7 @@ export function GalaxyStudio() {
           <img src={twin.file} alt={`${twin.name}, a real galaxy like yours`} />
           <figcaption><b>A real galaxy like yours: {twin.name}</b> ({twin.kind}; Hubble photograph)<br /><span className="gs-credit" data-testid="gs-credit">Credit: {twin.credit} · {twin.licence}</span></figcaption>
         </figure>}
+        {d && !twin && what && <p className="muted gs-twin-none" data-testid="gs-twin-none">No real galaxy is like yours: {what.past.join(', ').toLowerCase()} {what.past.length === 1 ? 'goes' : 'go'} past nature.</p>}
         <p data-testid="gs-what"><b>Yours: {kindWords}{kindCode && ` (${kindCode})`}</b> · <span data-testid="gs-common" title={what ? (what.past.length ? `Past nature: ${what.past.join(', ')}` : what.odd.length ? `Outside the pale band of its kind: ${what.odd.join(', ')}` : 'Every dial within the pale band of its kind') : undefined}>{!what || what.word === 'common' ? `common: most ${kindPlural} look like this` : what.word === 'uncommon' ? 'uncommon: about 1 in 20' : what.word === 'rare' ? 'rare: about 1 in 1,000' : 'not seen in nature'}</span><br />
           <span className="muted" data-testid="gs-what-line">About {num(g.radiusLy * 2)} light-years across · {armless ? 'no arms' : `${g.arms} ${g.arms === 1 ? 'arm' : 'arms'}`}{sb && ` · ${aboutWords(sb.stars)} stars · ${aboutWords(sb.suns)} Suns' worth of new stars a year`} · {systemsLine(g.systems, kept?.systems)}</span></p>
         <h4>About this</h4>

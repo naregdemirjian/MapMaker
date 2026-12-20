@@ -1,6 +1,7 @@
 // The Galaxy Studio (D489 on; plan D488, docs/research/galaxy-studio/PLAN.md). Run after building:
 //   node --disable-warning=ExperimentalWarning e2e/galaxy-studio.e2e.ts
-// First, today's galaxies drawn by the graphics card at three views, against the pictures kept when the studio began
+// First, today's galaxies drawn by the graphics card at three views, against the pictures kept when the studio began (renewed
+// at step 9c, D916: older galaxies drawn as look 5)
 // (D489: the same within half a level in 255 on average; their numbers are checked in Node, test/galaxy-legacy.test.ts).
 // GALAXY_FINGERPRINTS=write keeps new pictures (only with a decision entry saying why). Then the studio, clicked through
 // at the user's window size (1,916 × 1,118) with small pictures of each screen in e2e/output/galaxy-studio; then (D490,
@@ -84,7 +85,9 @@ async function main(): Promise<void> {
   await h.open();
   const { page } = h;
 
-  if (only('stills')) await h.step('today\'s galaxies drawn by the graphics card as when the studio began: three galaxies, three views (D489)', async () => {
+  // (D916, step 9c: today's galaxies and the studio's made at steps 4b and 5a drawn as look 5 on their own shapes, decision 1:
+  // their 15 pictures renewed with that decision entry; look 4's 3 as at step 9a.)
+  if (only('stills')) await h.step('today\'s galaxies drawn by the graphics card as kept: three galaxies, three views (D489; renewed D915, D916)', async () => {
     mkdirSync(REF, { recursive: true });
     const report: string[] = [];
     for (const [gname, g] of [...GALAXIES, LOOK2, LOOK3, LOOK4]) for (const [vname, cam] of VIEWS) {
@@ -1313,6 +1316,9 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-start-square').click();
     await away();
     assert.match(await text('gs-common'), /not seen in nature/);
+    // (D916: no real twin beside a galaxy past nature; before, M51.)
+    assert.equal(await page.getByTestId('gs-twin').count(), 0);
+    assert.match(await text('gs-twin-none'), /No real galaxy is like yours: arm shape goes past nature/);
     await page.getByTestId('gs-step-arms').click();
     assert.match(await text('gs-value-fleece'), /tidy, long arms/);
     if (!(await page.getByTestId('gs-dial-angular').isVisible())) await page.getByTestId('gs-more-button').click();

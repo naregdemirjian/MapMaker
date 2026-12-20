@@ -29,8 +29,8 @@ test('look 4 for studio galaxies made from step 5b on; look 3 and older keep the
   assert.equal(DESIGN_GEN.look, 5);
   const g = made5b(studio());
   assert.equal(galaxyLookOf(g), 5, 'a look 4 spiral drawn with the new way of drawing arms (decision 1: looks follow the app)');
-  assert.equal(galaxyLookOf(made5a(g)), 3, 'one made at step 5a stays look 3');
-  assert.equal(galaxyLookOf(SIX), 1, 'today\'s');
+  assert.equal(galaxyLookOf(made5a(g)), 5, 'one made at step 5a drawn as look 5 too (D916)');
+  assert.equal(galaxyLookOf(SIX), 5, 'today\'s too (D916)');
   assert.notEqual(shapeKeyOf(g), shapeKeyOf(made5a(g)), 'look 4\'s pictures and renders kept apart from look 3\'s');
   // Look 4's numbers of the parts are look 3's (its colours from star ages, the dust's law seen straight down).
   const m = galaxyModel(g);

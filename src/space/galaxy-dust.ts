@@ -65,6 +65,8 @@ const D = {
  */
 export interface DustV5 { bend?: (k: number, x: number, y: number) => [number, number] }
 const FEATHER5 = { ...D.feather, share: 0.6, depth: 0.6, bend: 32 } as const;
+/** (D916) How much deeper a fleecy pattern's dust is, at Tidy or fleecy 1. */
+const DUST5 = { fleecy: 1.6 } as const;
 /** Look 5's web (D915): shorter filaments, more of them, wandering more (look 3's long ones read as straight strokes close in). */
 const WEB5 = { ...D.web, per: D.web.per * 1.5, length: [900, 1500], wobble: 26 } as const;
 /**
@@ -395,6 +397,10 @@ export function cloudsAndDust5(m: StudioModel, seed: number, clusters = true): F
   const share = cloudShare(m.birth ?? 1), sparse = 1 / Math.sqrt(share / cloudShare(1));
   const seen: Complex[] = [];
   const clouds = starClouds(m5, seed, clusters, seen, { bend, share, sparse, fine: m.pattern?.fleece ?? 0 }), dust = dustPieces(m5, seed, seen, { bend });
+  // (D916, D915's fault "Fleecy less dusty than NGC 4414": a fleecy pattern's dust deeper, its short lanes dark patches
+  // as flocculent spirals' are; a tidy pattern's as before.)
+  const fleece = Math.max(0, Math.min(1, m.pattern?.fleece ?? 0));
+  if (fleece > 0) for (let o = 4; o < dust.length; o += CLOUD_FLOATS) dust[o] *= 1 + DUST5.fleecy * fleece;
   const out = new Float32Array(clouds.length + dust.length);
   out.set(clouds);
   out.set(dust, clouds.length);

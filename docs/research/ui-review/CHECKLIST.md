@@ -2,7 +2,7 @@
 
 Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of the review, by stage and step: to do, done, or not kept (and why).
 
-**2000 done, 15 not kept, 2 to do** of 2017.
+**2002 done, 15 not kept, 0 to do** of 2017.
 
 | Step | What | Points | Done |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3e.2 | Shots and Export | 36 | 36 |
 | 3e.3 | Shots and Export | 36 | 36 |
 | 3f.1 | Space maps, planets and the Galaxy Studio | 31 | 31 |
-| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 30 |
+| 3f.2 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.3 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.4 | Space maps, planets and the Galaxy Studio | 31 | 31 |
 | 3f.5 | Space maps, planets and the Galaxy Studio | 31 | 31 |
@@ -68,7 +68,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 | 3j.5 | Menus and bars, the start and projects, windows | 33 | 33 |
 | 3j.6 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 3j.7 | Menus and bars, the start and projects, windows | 33 | 33 |
-| 3j.8 | Menus and bars, the start and projects, windows | 32 | 31 |
+| 3j.8 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 3j.9 | Menus and bars, the start and projects, windows | 32 | 32 |
 | 4 | Big additions | 10 | 10 |
 | 5 | One name for each thing; the checklist closed | 93 | 93 |
@@ -1185,7 +1185,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture. — D583-D588
 - [x] `planets-42` P2 words: Give the re-run one name everywhere (today 'Simulate again', 're-run the history (step 8)', shown even in step… — Done in step 3f.2
 - [x] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim… — already done by earlier steps
-- [x] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a…
+- [x] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a… — D913 (with the Galaxy Studio's step 7b): one "Start from ▾" menu, each kind with a small picture and its note
 - [x] `planets-45` P2 hide: Put the long help paragraphs of steps 7 and 8 (the climate rules, what is worked out at every point, the check… — Done in step 3f.2
 - [x] `planets-46` P2 words: Show step 4's values in plain units with few digits: carbon dioxide as '420 parts in a million' everywhere, ai… — Done in step 3f.2
 - [x] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa… — D583-D588
@@ -2141,7 +2141,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `start-71` P3 words: Say what each size is good for, not only its size and 'blank': e.g. Region 'A land or a province, 500 × 350 km… — Done in step 3j.8
 - [x] `start-74` P3 add: After a map is made, show a short message with an Undo button, in case the wrong kind was chosen. — Done in step 3j.8
 - [x] `start-75` P3 add: Let a picture (an old map, a sketch) be dropped on the gallery to start a flat map with it laid underneath. — Done in step 3j.8
-- [ ] `start-92` P3 fault: Names near the Sun overlap each other at the first view.
+- [x] `start-92` P3 fault: Names near the Sun overlap each other at the first view. — D916 (with the Galaxy Studio's step 9c): the arms' names slide along their arms clear of the places and the home's name, or are left out; the home's name is written first even where places crowd on it; names keep clear of the arms' letters as written
 - [x] `start-97` P3 fault: The left panel's tab names are cut at its edges even on a wide window ('‹ untries', 'Are ›'). — already done by earlier steps
 
 ## 3j.9. Menus and bars, the start and projects, windows
