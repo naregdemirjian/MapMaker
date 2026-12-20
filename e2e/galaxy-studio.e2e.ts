@@ -1156,11 +1156,11 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-name').fill('The First Wheel');
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
-    // A new galaxy opens on its starting points: six spirals and the Sombrero, then three smooth ones (D914), each a small
-    // picture; nothing to vary or compare yet.
+    // A new galaxy opens on its starting points: six spirals, Fleecy (D915) and the Sombrero, then three smooth ones (D914)
+    // and the Square spiral beyond real galaxies (D915), each a small picture; nothing to vary or compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
-    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 10);
-    await thumbsReady('[data-testid=gs-starts]', 7);
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 12);
+    await thumbsReady('[data-testid=gs-starts]', 8);
     assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
     assert.ok((await box('gs-picture')).height > 900, 'the picture keeps its height above the strip');
