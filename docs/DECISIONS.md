@@ -61,57 +61,50 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
-### D909. The Galaxy Studio, step 6a: one final path for renders, posters and zoomable pictures; pieces that match the whole; the studio and a big picture sharing the card (19 December 2026)
+### D909. The Galaxy Studio, step 6a: one final path for renders, posters and zoomable pictures; pieces that match the whole; the studio and a big picture sharing the card (20 December 2026)
 
-**Why.** The plan (D488), step 6's first part, the first of the parts run with no question to the user (PLAN §12). A
-render's tiles each took a close map of their own (D435), faded in from its edges and of its own texel: close in, a
-picture in tiles was not the same picture drawn whole (measured below: up to 19 levels in 255). The card held one
-galaxy's maps at a time, so a view of another galaxy, the studio or a still could take them from a render (D900 found it
-never ending). Galaxy maps had no posters or zoomable pictures.
+**Why.** The plan (D488), step 6's first part; the first part run with no question to the user (PLAN §12). Close in, a
+render in tiles was not the picture drawn whole: each tile took its own close map (D435), faded in from its edges and of
+its own texel. The card held one galaxy's maps, so a view of another galaxy, the studio or a still could take them from
+a render (D900: it never ended). Galaxy maps had no posters or zoomable pictures.
 
-**What.** *One final path* (`galaxy-volume.ts`: `finalBegin`, `finalTile`, `finalEnd`), which Render… now takes and
-posters and zoomable pictures take: the galaxy's maps at full detail, its own (no view takes them); one small copy of
-the whole picture for its glow and its one exposure (look 4: the design's); tiles drawn in the whole picture's
-coordinates with 8 pixels round each, only the middle kept (single stars are points, which a card drops once their middle
-leaves what it draws); close maps on one grid for the whole picture (`finalCloseTexel`: one texel, a halving of the whole
-map's; `closeNeed`: the part of the disc a tile's rays cross while a pixel spans under 1.45 texels; `latticeRect`:
-corners and sides on 128 texels, the part needed inside the 6 % fade), so two tiles read the same light where they meet;
-a tile no close map holds is drawn in quarters. *The files*: `writePicture` (`poster.ts`), the one way pieces reach the
-data service's writers (the map's posters go through it unchanged); `galaxy-poster.ts`: File › Export a poster… on
-galaxy maps drawn in 3D (the view as seen all on the sheet; paper or pixels; PNG, PDF or zoomable picture; Quality Quick,
-Good, Best as Render…'s; the sheet's small picture the studio's quick picture; "A pixel spans about N light-years at the
-middle"; the galaxy alone, without the map's marks), the whole picture's tiles inside the file's pieces, a card's reset
-survived (the piece under way drawn again). *Sharing the card* (the plan's rule): while a final picture is made the 3D
-waits; the studio shows its quick picture, which follows the dials ("Quick picture (the sharp one waits)"); a galaxy
-map keeps the last picture it made and says "A poster is being drawn · the 3D view waits"; its Photo-like picture…
-waits. Older renders and pictures kept are untouched; only new ones are made this way.
+**What.** *One final path* (`galaxy-volume.ts` `finalBegin`, `finalTile`, `finalEnd`; Render… goes through it): its own
+maps at full detail; one small copy of the whole picture for its glow and its one exposure; tiles in the whole picture's
+coordinates with 8 pixels round each, the middle kept (single stars are points, dropped by a card once their middle is
+out); close maps on one grid of texels for the whole picture (`finalCloseTexel` one texel, a halving of the whole map's;
+`closeNeed` where a pixel spans under 1.45 texels; `latticeRect` corners and sides on 128 texels, the part needed inside
+the 6 % fade); a tile no close map holds drawn in quarters. *Files*: `writePicture` (`poster.ts`), the one way pieces
+reach the data service's writers, the map's posters unchanged; `galaxy-poster.ts`: File › Export a poster… on galaxy
+maps drawn in 3D (the view all on the sheet; paper or pixels; PNG, PDF or zoomable; Quality Quick, Good, Best as
+Render…'s; the small picture the studio's quick picture; light-years a pixel; the galaxy alone, without the map's marks);
+a card's reset survived. *Sharing*: while a final picture is made the 3D waits; the studio's quick picture follows the
+dials at most a tenth of the time, its draft maps counted ("Quick picture (the sharp one waits)"); a galaxy map keeps its
+picture and says so. Older renders and pictures are untouched; only new ones take the path.
 
-**Measured** (test browser, no graphics card). *Pieces against the whole*, the Milky Way close in (640 × 384, tiles of
-128, close maps of 8.8 and 17.6 ly against the whole map's 35): from above, before 0.151 levels on average, at most 19,
-29 % of pixels apart; now 0.000, at most 1; tilted 0.295 and 16 before, now 0.000 and 1; no difference at the joins.
-*Files read back*: a PNG of 1,000 × 583 in 4 pieces against a render of the same: 8 values in 1.75 million one level
-apart (a tile may read a close map of another extent: rounding); a zoomable picture's tiles (WebP) 1.0 level apart, as
-compressed, all 11 levels there. *Sharing* (a render of 384 × 256 beside the open studio): 31.3 s beside it at rest,
-32.2 s with a dial dragged throughout (3 % longer; the quick picture's own time 8.7 % of the render's, new every 2 s or
-so); the two renders identical. *Pictures* (`step-6a/`): a zoomable picture of the Milky Way, 2,400 × 1,400 at 24
-samples, 0.4 MB, 81 minutes here with three runs at once; the A2 poster's piece one pixel to one: see below. First, without the limit, the quick picture drawn for every step starved it (not done
-in 40 minutes); limited to its drawing alone, 657 % longer (its draft maps for each new shape were the rest).
+**Measured** (test browser). *Pieces against the whole*, the Milky Way close in (640 × 384, tiles of 128, close maps of
+8.8 and 17.6 ly, the whole map's 35): before 0.151 and 0.295 levels in 255 on average, at most 19 and 16, 29 % of pixels
+apart; now 0.000, at most 1, nothing at the joins. *Files read back*: a PNG in 4 pieces against a render, 8 values in
+1.75 million one level apart; a zoomable picture's tiles 1.0 level apart, as compressed (WebP), all levels there.
+*Sharing* (a render of 384 × 256 beside the open studio, a dial dragged throughout against the studio at rest): the
+quick picture's own share 9.1–9.4 % (new about every 2 s), the render 3–31 % longer in five runs (the rest the dial's
+own work on the page), the same pixels. Not kept: the quick picture for every step (the render not done in 40 minutes);
+limited by its drawing alone (657 % longer: each new shape's draft maps were the rest); a tenth by nine times its cost
+(10.1 % once). Found: until a view has its own first sample it shows the latest picture drawn anywhere (D900); a waiting
+map shows only its own view's picture.
+*Pictures* (`step-6a/`): the Milky Way's A2 poster (7,016 × 4,961), a piece of 1,916 × 1,118 one pixel to one at Quick
+(48 samples, 26.8 ly a pixel), 2 h 12 min here in four quarters kept as each was done, their joins as any other column
+(steps across them 2.0–3.6 levels, 3.1 typical); a zoomable picture, 2,400 × 1,400 at 24 samples, 81 min.
 
-**Not measured.** Windows and a real graphics card (no Windows builds now): the slices are the 3D's (D900), the memory
-the plan's table (a job beside the studio about 600–700 MB). The whole A2 poster at 300 dots an inch (35 million pixels): days here at
-Good (one processor, about 45 s a million pixels and a sample); a piece of it is drawn one pixel to one instead.
+**Not measured.** Windows and a graphics card (no Windows builds now). The whole A2 poster (35 million pixels): days
+here at Good, one processor at about 45 s a million pixels and sample.
 
-**Checked.** Type check; `npm test` (1,412 pass, `galaxy-final.test.ts` new); the build; the studio's browser check:
-the new step (`GALAXY_STUDIO_ONLY=final`) in its three parts, each passing; the 18 kept stills identical; the map's
-poster step of the workflow check (unchanged by `writePicture`). Looked at the window, the studio and the map beside a
-render, the pictures.
+**Checked.** Type check; `npm test` (1,412 pass; `galaxy-final.test.ts` new); the build; the studio's browser check
+whole on the committed code, 10 of 10 steps (the 18 kept stills identical; a render gone on with after a card's reset
+identical to one made whole), then its sharing part again after the last two mends; the workflow check's map poster step. Looked at every picture and screen.
 
-**Left** (for their parts). Shots, the export passes and vector frames through the path (6b); 16-bit and the raw light
-(6c); Stop and Resume, estimates, the progress label, the Save sheet with the map's marks (6d); Until clean, the map's
-photograph, the 1:1 check (6e). A final picture still needs the page between its slices: a busy page slows it (the test's
-own looking did, until made light). Without a graphics card it is drawn on one processor here (about 45 s a million
-pixels and a sample at render detail): an A2 poster at Good would take days here; a card is far faster (not measured).
-The review's last two points go with steps 7b and 9c (PLAN §12).
+**Left.** Shots, export passes, vector frames (6b); 16-bit, raw light (6c); Stop and Resume, estimates, the Save sheet
+with the map's marks (6d); Until clean, the map's photograph, the 1:1 check (6e). A final picture needs the page between
+its slices: a busy page slows it. The review's last two points go with steps 7b and 9c (PLAN §12).
 
 ### D908. The Galaxy Studio: the look confirmed; decision 1, looks follow the app (the user, 19 December 2026)
 
