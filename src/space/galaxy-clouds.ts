@@ -310,7 +310,8 @@ export function starClouds(m: StudioModel, seed: number, clusters = true, seen?:
       // further apart where few stars are born.)
       const gap = (v5 ? (D * (0.25 + 1.05 * Math.min(4, -Math.log(1 - u() * 0.999))) + C.gap.add) * v5.sparse : D * (C.gap.least + C.gap.more * u()) + C.gap.add) / Math.sqrt(Math.max(C.gap.sparse, fade));
       const rc = r + 0.5 * gap * f.sp, here = armLight(m, f, rc, inner);
-      const L = (v5 ? v5.share : 1 - SMOOTH_SHARE) * here.lam * gap;
+      // (Look 5: each complex's light by its size, as look 4's on average, not by the gap it happens to have.)
+      const L = (v5 ? v5.share * here.lam * ((D * 1.3 + C.gap.add) * v5.sparse) / Math.sqrt(Math.max(C.gap.sparse, fade)) : (1 - SMOOTH_SHARE) * here.lam * gap);
       if (L > 0 && rc < R * 1.1) complex(f, rc, D, L, here.w, (f.k + 1) * 65536 + c, u);
       r += gap * f.sp;
     }

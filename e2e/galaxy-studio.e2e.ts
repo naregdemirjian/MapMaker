@@ -622,7 +622,7 @@ async function main(): Promise<void> {
     const rec = (await h.hook<Rec | null>('galaxyRecord'))!;
     assert.equal(rec.kept.v, 2, 'its own record');
     const d = rec.kept.design!;
-    assert.deepEqual(d.gen, { look: 4, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902; look 4, D906)');
+    assert.deepEqual(d.gen, { look: 5, shape: 1, systems: 1, names: 2 }, 'today\'s generators (D902; look 4, D906; look 5, D915)');
     assert.equal(d.seeds.look, 5);
     assert.deepEqual(rec.arms, armNames(d, rec.kept.arms), 'the arms named from the names seed');
     assert.ok(d.face && d.face.size === 2048 && d.face.shape === galaxyShapeKey(rec.kept as never), 'its face-on picture kept, of its shape');

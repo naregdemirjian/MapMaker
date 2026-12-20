@@ -144,6 +144,14 @@ node docs/research/galaxy-studio/kit/sheet.mjs <scratch>/out
 One picture's measures alone: `python3 -I docs/research/galaxy-studio/kit/measure.py name=<picture>[@x0,y0,x1,y1]`.
 The photographs are kept in `refs/` (1,280 px, as published); `fetch.sh <folder>` downloads them again and checks them.
 
+## Step 9a's sheets (D915)
+
+`render.ts` draws a design with dials set, `set:<start id or default>;<key>=<value>;…` (the kind as the studio moves it).
+`step9a.py <before renders> <after renders> <out>` makes the two sheets of `../step-9a/` from renders of the code before
+and after (the same jobs, 800 px, 8 samples): the faults the new way of drawing arms mends beside M51, M81 and Hubble's
+M51 one pixel to one (cut from `../step-5c/4-one-to-one-M51.jpg`); fleecy, branching and angular arms beside NGC 4414 and
+M101; smooth and lens-shaped galaxies before and after.
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`
