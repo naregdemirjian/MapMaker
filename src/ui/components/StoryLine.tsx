@@ -3,6 +3,8 @@ import { useLive, store } from '../store.ts';
 import { toApproxYear, fromApproxYear, fromStore, instant, compare, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
+import { branchTree, branchStart } from '../../temporal-engine/branches.ts';
+import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutStoryline, labelRect, storyCrossings, lineCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
@@ -27,6 +29,7 @@ import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from
 import { snapNear, dateAt, dropAt, planStopDrop, applyDrop, pullOut, type Snap, type DropPlan } from '../story-move.ts';
 import { takesPartOf, partLine, partLines, suggestedTakesPartAll, type TakesPart } from '../../domain/takes-part.ts';
 import { countryLines, countryOrder, type CountryLine } from '../../domain/story-countries.ts';
+import { characterJourneys, journeyMeetings, type Journey } from '../../domain/story-journeys.ts';
 import type { SLSpan } from '../storyline-layout.ts';
 import { rowBreaks, makeTurn, pageRowWidth, turnBox, rowBands, type Span, type Drawn } from '../story-turn.ts';
 
@@ -61,19 +64,33 @@ function cardLabel(name: string, date: string, pic: string | null, text: string,
   return { card: true, lines, date, w: st.cards.width, h, pic, picH, desc, quote: q, pill: fitText(name, f.name, st.names.maxWidth) };
 }
 
-/** The room between two moments made larger or smaller (the story line's zoom). Crowded events gather when far out. */
+/**
+ * The room between two moments made larger or smaller (the story line's zoom). Crowded events gather when far out.
+ * (D649) Seen smaller to have it all in view: zooming in makes it larger again first, up to as drawn.
+ */
 export function storyZoom(f: number): void {
+  const z = store.story.scale ?? 1;
+  if (z < 1 && f > 1) { const nz = Math.min(1, z * f); store.set({ story: { step: store.story.step, ...(nz < 0.999 ? { scale: nz } : {}) } }); return; }
+  setStoryStep(store.story.step * f, z);
+}
+function setStoryStep(step: number, scale: number): void {
   const st = store.world ? styleOf(storyNow(store.world)) : null;
   const least = st?.collapse.on ? 0.5 : 30;
-  store.set({ story: { step: Math.max(least, Math.min(420, store.story.step * f)) } });
+  store.set({ story: { step: Math.max(least, Math.min(420, step)), ...(scale < 0.999 ? { scale } : {}) } });
 }
-/** All of the story line in view (in a few passes: zoomed out, events gather and the line grows shorter still). */
-let fitting = 0;
-export function storyFit(): void {
+/**
+ * All of the story line in view (in a few passes: zoomed out, events gather and the line grows shorter still). (D649)
+ * Its lines too, seen smaller, where they need no more than a little smaller to fit and names stay readable (`all`:
+ * however small: every line in view).
+ */
+let fitting = 0, fitAll = false;
+/** (D649) The least a story line is seen at by Fit: names still readable (about 9 px). */
+const READABLE = 0.7;
+export function storyFit(all = false): void {
   const l = store.storyLaid;
-  fitting = 4;
+  fitting = 6; fitAll = all;
   // (D636) Down the page, the view's height; wrapped, as many rows as the view holds.
-  if (l && l.width > 0) storyZoom(Math.max(0.02, Math.min(4, (l.fit ?? l.view.w - 40) / l.width)));
+  if (l && l.width > 0) setStoryStep(store.story.step * Math.max(0.02, Math.min(4, (l.fit ?? l.view.w - 40) / l.width)), store.story.scale ?? 1);
   window.dispatchEvent(new Event('mapmaker:story-home'));
 }
 /** Every longer event with events in it folded, or all opened. */
@@ -126,8 +143,15 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
-  /** (D648) What each event's map changes name (with a line for each country). */ named: Map<string, string[]> }
+interface Built { /** (D650) Lines drawn dashed (branches). */ dashed: Set<string>; laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
+  /** (D648) What each event's map changes name (with a line for each country); (D649) whom its placements move (each character). */ named: Map<string, string[]>;
+  /** (D649) Where characters are at one place at once: who, the place, the dates (with a line for each character). */ places: Map<string, PlaceMeet> }
+/** (D649) Characters at one place at one time, as drawn: the place's name, their names, the dates written. */
+interface PlaceMeet { place: string; who: string[]; date: string; t0: number }
+/** (D649) The stops of characters meeting at a place (not events). */
+const PLACE = 'place:';
+export const isPlaceStop = (id: string) => id.startsWith(PLACE);
+const PLACE_FIXED = 'Where characters meet follows where they are on the map: move them there (Characters & cities) to change it.';
 
 /** A line's name and colour; (D629) for one who takes part, its name at its first event and its later names along it. */
 interface LineInfo { name: string; color: string; renames?: Array<{ t: number; name: string }> }
@@ -227,7 +251,9 @@ export function StoryLine() {
     | { kind: 'end'; id: string; which: 'from' | 'to' }
     | { kind: 'bend'; id: string }
     /** (D626) An event's stop held: moved once dragged a few pixels (`sx`, `sy`: where its stop was; `others`: the events chosen with it). */
-    | { kind: 'stop'; id: string; line: string; x: number; y: number; sx: number; sy: number; moved: boolean; others: string[]; snaps: Snap[] };
+    | { kind: 'stop'; id: string; line: string; x: number; y: number; sx: number; sy: number; moved: boolean; others: string[]; snaps: Snap[] }
+    /** (D649) Where characters meet, held: it cannot be dragged (it follows where they are on the map); said so. */
+    | { kind: 'place'; x: number; y: number; sx: number; sy: number; moved: boolean };
   const drag = useRef<Drag | null>(null);
   /** The layout drawn last (for the keys, D519). */
   const laidNow = useRef<SLLaid | null>(null);
@@ -258,8 +284,9 @@ export function StoryLine() {
     fillStep.current = l && l.width > 0 ? Math.max(s.story.step * 0.25, Math.min(s.story.step * 8, (s.story.step * (l.height * sh.h / sh.w)) / l.width)) : s.story.step;
   }
   const step = pageFill && fillStep.current !== null ? fillStep.current : s.story.step;
-  /** The view's length along time, and across the lines. */
-  const vw = down ? size.h : size.w, vh = down ? size.w : size.h;
+  /** The view's length along time, and across the lines; (D649) seen smaller (`z` below 1), the view holds more of it. */
+  const z = s.story.scale && s.story.scale < 1 ? s.story.scale : 1;
+  const vw = (down ? size.h : size.w) / z, vh = (down ? size.w : size.h) / z;
   // (D519, storyline-19) Each story line keeps its own zoom, with the project's view: what was arranged at a zoom
   // looks the same after reopening, and in the pictures saved.
   const storyKey = storyIdOf(world) ?? '';
@@ -361,8 +388,21 @@ export function StoryLine() {
     const cLines: CountryLine[] = byCountries && engine ? countryLines(world, engine) : [];
     const cOf = new Map(cLines.map((x) => [x.entity, x])), named = byCountries ? suggestedTakesPartAll(world) : new Map<string, string[]>();
     const withEvents = new Set<string>();
+    // (D649) A line for each character: each one's journey through places (where it is placed on the maps), an event
+    // on the lines of the characters ticked as taking part and of those its placements move.
+    const byChars = settings.lines === 'characters';
+    const journeys: Journey[] = byChars && engine ? characterJourneys(world, engine) : [];
+    // (D650) A branch's line starts at the moment it splits, off its parent's line, and does not rejoin; dashed.
+    const moves = new Map<string, string[]>();
+    for (const j of journeys) for (const sy of j.stays) for (const id of sy.events) { const l = moves.get(id) ?? []; if (!l.includes(j.entity)) l.push(j.entity); moves.set(id, l); }
+    const charFirst = new Map<string, number>();
+    // (D650) A line for each branch: the main timeline and each branch, every event on the line of its own timeline.
+    const byBranches = settings.lines === 'branches', brLine = (b: string) => `branch:${b}`;
+    const brTree = byBranches ? branchTree(world) : [], brKnown = new Set(brTree.map((b) => b.id));
+    const brSpans = new Map<string, SLSpan>(), dashed = new Set<string>();
+    for (const b of brTree) if (b.row) { const l = brLine(b.id); brSpans.set(l, { t0: toApproxYear(branchStart(b.row)), t1: null, from: brKnown.has(b.row.parent_id) ? brLine(b.row.parent_id) : brLine(MAIN_BRANCH) }); dashed.add(l); }
     for (const e of world.all('event')) {
-      if (!listedHere(e) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
+      if (!(byBranches ? !isBaseEvent(e.id) : listedHere(e)) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
       const look = settings.looks[e.id] ?? {};
       if (look.hidden) continue;
       if (e.variant_group && !e.variant_active) { if (settings.variants === 'hide') continue; inactive.add(e.id); }
@@ -383,16 +423,20 @@ export function StoryLine() {
       const ticked = takesPartOf(e.presentation, world), parts = byParts ? ticked : [];
       const countries = byCountries ? [...new Set([...ticked.flatMap((x) => ('entity' in x ? [x.entity] : [])), ...(named.get(e.id) ?? [])])].filter((id) => cOf.has(id)) : [];
       for (const c of countries) withEvents.add(c);
+      const chars = byChars ? [...new Set([...ticked.flatMap((x) => ('entity' in x && world.get('entity', x.entity)?.type_id === 'character' ? [x.entity] : [])), ...(moves.get(e.id) ?? [])])] : [];
+      for (const c of chars) if (!(charFirst.get(c)! <= t0)) charFirst.set(c, t0);
       if (parts.length) {
         partsOf.push({ t0, parts });
         const last = end ?? start;
         for (const one of parts) { const k = partLine(one), had = partSpan.get(k); partSpan.set(k, had ? { a: compare(start, had.a) < 0 ? start : had.a, b: compare(last, had.b) > 0 ? last : had.b } : { a: start, b: last }); }
       }
       const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED])
-        : byCountries ? (countries.length ? countries.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED]) : [ONE];
+        : byCountries ? (countries.length ? countries.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED])
+        : byChars ? (chars.length ? chars.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED])
+        : byBranches ? [brLine(brKnown.has(e.branch_id || MAIN_BRANCH) ? e.branch_id || MAIN_BRANCH : MAIN_BRANCH)] : [ONE];
       evs.push({
         // (D648) Whose it is: in the Bars look a moment sits only on a bar of someone it shares.
-        who: [...new Set([...gs, ...ticked.map(partLine), ...countries.map((c) => partLine({ entity: c }))])],
+        who: [...new Set([...gs, ...ticked.map(partLine), ...countries.map((c) => partLine({ entity: c })), ...chars.map((c) => partLine({ entity: c }))])],
         // (D636) Down the page a name's box lies across the line as it is wide, and along it as it is high.
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: down ? { w: label.h, h: label.w } : { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
@@ -416,8 +460,40 @@ export function StoryLine() {
         cSpans.set(partLine({ entity: x.entity }), { t0: yr(x.start), t1: yr(x.end), from: x.parent && shown.has(x.parent) ? partLine({ entity: x.parent }) : null, into: x.joined && shown.has(x.joined) ? partLine({ entity: x.joined }) : null, ...(gaps.length ? { gaps } : {}) });
       }
     }
+    // (D649) The characters: each placed on a map (from its first place to its last, dashed where it is off the map), and
+    // each ticked in an event though never placed; in the order they first appear. Where two or more are at one place at
+    // one time, a stop of its own on each of their lines (named after the place; it holds nothing): their lines meet there.
+    const yr = (t: Instant | null) => (t ? toApproxYear(t) : null);
+    const jOf = new Map(journeys.map((j) => [j.entity, j]));
+    const firstOf = (id: string) => Math.min(charFirst.get(id) ?? Infinity, jOf.get(id)?.stays[0] ? yr(jOf.get(id)!.stays[0].from) ?? -Infinity : Infinity);
+    const seqOf = (id: string) => world.get('entity', id)?.created_seq ?? 0;
+    const chShown = byChars ? [...new Set([...journeys.map((j) => j.entity), ...charFirst.keys()])].sort((a, b) => firstOf(a) - firstOf(b) || seqOf(a) - seqOf(b)) : [];
+    const chSpans = new Map<string, SLSpan>(), placeEvs: SLEvent[] = [], places = new Map<string, PlaceMeet>();
+    if (byChars) {
+      for (const j of journeys) {
+        const a = j.stays[0], b = j.stays[j.stays.length - 1];
+        chSpans.set(partLine({ entity: j.entity }), { t0: a.from === null ? null : yr(a.from), t1: b.to === null ? null : yr(b.to), ...(j.away.length ? { gaps: j.away.map((g): [number, number] => [toApproxYear(g.from), toApproxYear(g.to)]) } : {}) });
+      }
+      const shown = new Set(chShown.filter((c) => !settings.lineLooks[partLine({ entity: c })]?.hidden));
+      const meets = journeyMeetings(world, journeys).map((mt) => ({ mt, who: mt.who.filter((c) => shown.has(c)) })).filter((x) => x.who.length > 1);
+      // (A meeting from the beginning or to the end: from the first date of the story, to its last.)
+      const known = [...evs.flatMap((e) => [e.t0, e.t1 ?? e.t0]), ...meets.flatMap(({ mt }) => [yr(mt.from), yr(mt.to)]).filter((t): t is number => t !== null)];
+      const lo = known.length ? Math.min(...known) : 0, hi = known.length ? Math.max(...known) : 0;
+      meets.forEach(({ mt, who }, i) => {
+        const t0 = yr(mt.from) ?? lo, t1 = Math.max(t0, yr(mt.to) ?? hi), id = `${PLACE}${i}:${mt.place.id ?? mt.place.name}`;
+        const date = mt.from && mt.to && compare(mt.from, mt.to) < 0 ? `${dateText(mt.from)} – ${dateText(mt.to)}` : mt.from ? dateText(mt.from) : mt.to ? `until ${dateText(mt.to)}` : '';
+        const name = st.names.upper ? mt.place.name.toUpperCase() : mt.place.name, label = plainLabel(name, date, st, f);
+        labels.set(id, label); names.set(id, name);
+        places.set(id, { place: mt.place.name, who: who.map((c) => world.get('entity', c)?.name ?? 'Someone'), date, t0 });
+        placeEvs.push({ id, t0, t1: t1 > t0 ? t1 : null, lines: who.map((c) => partLine({ entity: c })), box: down ? { w: label.h, h: label.w } : { w: label.w, h: label.h },
+          titleW: textWidth(name, f.title) + 30, pillW: textWidth(label.pill, f.name), barW: Math.min(textWidth(name, f.name), st.names.maxWidth), apart: true, hollow: true, who: who.map((c) => partLine({ entity: c })) });
+        first = Math.min(first, t0); last = Math.max(last, t1);
+      });
+    }
     const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : byParts ? [...partList.map((p) => p.line), cmd.UNGROUPED]
-      : byCountries ? [...cShown.map((x) => partLine({ entity: x.entity })), cmd.UNGROUPED] : [ONE];
+      : byCountries ? [...cShown.map((x) => partLine({ entity: x.entity })), cmd.UNGROUPED]
+      : byChars ? [...chShown.map((c) => partLine({ entity: c })), cmd.UNGROUPED]
+      : byBranches ? brTree.map((b) => brLine(b.id)) : [ONE];
     const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: Math.max(st.stops.size, Object.values(settings.typeLooks).some((t) => iconPath(t.icon)) ? ICON_STOP : 0), line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
@@ -431,7 +507,9 @@ export function StoryLine() {
     if (down) m.gatherBox = { w: m.gatherBox!.h, h: m.gatherBox!.w };
     // (D569, storyline-35) Zoomed out, names stacked in the room the view has above and below each line before
     // crowded events are gathered: the view's height shared among the lines that have events.
-    const used = new Set(evs.flatMap((e) => e.lines.filter((l) => !settings.lineLooks[l]?.hidden)));
+    const used = new Set([...evs, ...placeEvs].flatMap((e) => e.lines.filter((l) => !settings.lineLooks[l]?.hidden)));
+    for (const l of chSpans.keys()) if (!settings.lineLooks[l]?.hidden) used.add(l);
+    for (const l of brSpans.keys()) if (!settings.lineLooks[l]?.hidden) used.add(l);
     // (D623) The sections: where each lies, its heading and dates, the room the heading takes.
     const secFont = `700 ${st.sections.titleSize}px ${f.stack}`;
     const spans = new Map<string, SectionSpan & { head: string; date: string }>();
@@ -449,8 +527,8 @@ export function StoryLine() {
     m.sectionHead = Math.round(st.sections.titleSize * 1.3 + 10);
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
     m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
-    const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
-      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : {}) });
+    const laid = layoutStoryline([...evs, ...placeEvs].filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
+      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : byBranches ? { spans: brSpans } : byChars ? { spans: chSpans, reorder: true } : {}) });
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
     // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
@@ -469,6 +547,12 @@ export function StoryLine() {
       const renames = all.filter((r) => !x.start || compare(r.t, x.start) > 0).map((r) => ({ t: toApproxYear(r.t), name: r.name }));
       info.set(partLine({ entity: x.entity }), { name: at ?? (x.start ? null : all[0]?.name) ?? ent?.name ?? 'A country', color: ent?.color || st.lines.color, ...(renames.length ? { renames } : {}) });
     }
+    // (D649) Each character's line in its colour, named as at its first place (or its first event).
+    for (const c of chShown) {
+      const ent = world.get('entity', c), j = jOf.get(c), t = j?.stays[0]?.from ?? j?.stays[0]?.to ?? null;
+      info.set(partLine({ entity: c }), { name: (t && engine ? engine.nameAt(c, t) : null) ?? ent?.name ?? 'Someone', color: ent?.color || st.lines.color });
+    }
+    for (const b of brTree) info.set(brLine(b.id), { name: b.row?.name || 'Main timeline', color: b.row?.color || st.lines.color });
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
@@ -478,7 +562,7 @@ export function StoryLine() {
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }])]), named };
+    return { dashed, laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const { laid, labels, info, inactive, names, f, spans, secFont } = built;
@@ -560,8 +644,15 @@ export function StoryLine() {
   useLayoutEffect(() => {
     if (fitting > 0) {
       fitting--;
-      const want = fitLen;
-      if (laid.width > 0 && Math.abs(laid.width - want) / want > 0.05 && (laid.width > want || step < 420)) storyZoom(Math.max(0.25, Math.min(4, want / laid.width)));
+      // (D649) Across too: seen smaller where the lines are taller than the view (Fit: only as far as names stay
+      // readable; Fit all: as far as it takes). Not wrapped (the rows do that).
+      const across = (down ? size.w : size.h) - 24;
+      let nz = breaks || laid.height <= across ? 1 : across / laid.height;
+      if (!fitAll && nz < READABLE) nz = 1;
+      nz = Math.max(0.05, Math.min(1, nz));
+      const want = breaks ? fitLen : (down ? size.h : size.w) / nz - 40 - lead;
+      const k = laid.width > 0 && Math.abs(laid.width - want) / want > 0.05 && (laid.width > want || step < 420) ? Math.max(0.25, Math.min(4, want / laid.width)) : 1;
+      if (k !== 1 || Math.abs(nz - z) > 0.01) setStoryStep(step * k, nz);
       else fitting = 0;
       setPan({ x: 0, y: 0 });
       return;
@@ -576,20 +667,21 @@ export function StoryLine() {
     if (a) { const [u, v] = turn.toFlat((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2); setPan({ x: u - vw / 2 + lead, y: v - vh / 2 + PY }); }
   };
   /** (D636) A place of the layout where it is on the screen (turned, wrapped), and a point of the screen on the layout. */
-  const screenOf = (x: number, y: number) => { const [u, v] = turn.toFlat(x, y); return down ? { x: v - oy, y: u - ox } : { x: u - ox, y: v - oy }; };
+  // (D649) Seen smaller: where it is on the screen as drawn smaller.
+  const screenOf = (x: number, y: number) => { const [u, v] = turn.toFlat(x, y); return down ? { x: (v - oy) * z, y: (u - ox) * z } : { x: (u - ox) * z, y: (v - oy) * z }; };
   const sceneAt = (sx: number, sy: number) => { const [x, y] = turn.toScene((down ? sy : sx) + ox, (down ? sx : sy) + oy); return { x, y }; };
   /** The drawing's size as saved (whole). */
   const drawnW = breaks ? leadF + rowsLong + 24 : laid.width, drawnH = breaks ? turn.end : laid.height;
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, sections: laid.sections, top: laid.top, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
-    bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size,
+    bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size, scale: z,
     // (storyline-39, for the tests) Stems and bends running through names.
     crossings: () => storyCrossings(laid, st.stops.size),
     // (D623, for the tests) Where a date lies along the story line.
     xOf: laid.xOf, tOf: laid.tOf,
     // (D636) Fitted, the length shown; the drawing's size (turned); the rows; a point of the view on the story line.
     fit: fitLen, drawn: down ? { w: drawnH, h: drawnW } : { w: drawnW, h: drawnH }, rows: turn.rows, rowTops: turn.top, rowEnd: turn.end, down,
-    place: (sx: number, sy: number) => { const p = sceneAt(sx, sy); return { t: laid.tOf(p.x), y: p.y }; },
+    place: (sx: number, sy: number) => { const p = sceneAt(sx / z, sy / z); return { t: laid.tOf(p.x), y: p.y }; },
     screenOf,
   };
 
@@ -600,7 +692,7 @@ export function StoryLine() {
     const name = (world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Story line';
     // (D577, storyline-48) Only the part in view: the visible rectangle of the scene.
     // (D636) Down the page the view's rectangle turned; wrapped, the whole measured row by row (what is cut off a row not counted).
-    const ask = exportAsk.current, area = ask?.part === 'view' ? (down ? { x: oy, y: ox, w: size.w, h: size.h } : { x: ox, y: oy, w: size.w, h: size.h }) : null;
+    const ask = exportAsk.current, area = ask?.part === 'view' ? (down ? { x: oy, y: ox, w: size.w / z, h: size.h / z } : { x: ox, y: oy, w: size.w / z, h: size.h / z }) : null;
     const bbox = !area && breaks ? rowsBox(svg, down) : null;
     void saveStoryPicture(svg, kind, area ? `${name} (part)` : name, colour(st.canvas.background, '#10161d'), st.canvas, { area, bbox, width: ask?.width ?? null, shapes: !!ask?.shapes, page: ask?.page && !area ? settings.page : null }).catch((e) => store.toast((e as Error).message, 'error')).finally(() => { setExporting(null); setNamesAll(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -610,8 +702,8 @@ export function StoryLine() {
     const el = wrap.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      const [dx, dy] = wheelPixels(e), way = wheelOf(e);
-      const r = el.getBoundingClientRect(), qx = e.clientX - r.left, qy = e.clientY - r.top;
+      const [dx0, dy0] = wheelPixels(e), way = wheelOf(e), dx = dx0 / z, dy = dy0 / z;
+      const r = el.getBoundingClientRect(), qx = (e.clientX - r.left) / z, qy = (e.clientY - r.top) / z;
       // (D636) The date under the pointer, and where it is along the view and across (down the page: turned; wrapped: in its row).
       const at = sceneAt(qx, qy), sx = down ? qy : qx, sy = down ? qx : qy;
       const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)] });
@@ -637,7 +729,8 @@ export function StoryLine() {
   const find = exp ? '' : s.timelineFind.trim();
   const tool = s.storyTool;
   /** The pointer on the screen. */
-  const screenPt = (e: { clientX: number; clientY: number }) => { const r = wrap.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  // (D649) On the view as drawn (seen smaller: divided by how much smaller).
+  const screenPt = (e: { clientX: number; clientY: number }) => { const r = wrap.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z }; };
   /** (D636) The pointer on the layout, less the view's place (so that adding `ox`, `oy` gives the place on the layout): turned and unwrapped. */
   const local = (e: { clientX: number; clientY: number }) => { const q = screenPt(e), p = sceneAt(q.x, q.y); return { x: p.x - ox, y: p.y - oy }; };
   /** (D636) The pointer as the view moves: along and across the view (turned, not unwrapped). */
@@ -718,7 +811,7 @@ export function StoryLine() {
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : ''} (Design: "A line for")`, 'info');
+    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -730,7 +823,8 @@ export function StoryLine() {
     changeStory(setItem(id, { pin: pinAt(event, a, laid.xOf(it.t), it.y, itemScale(it, step)), t: it.t, y: it.y } as Partial<StoryItem>), `Pin to "${names.get(event) ?? 'an event'}"`);
   }
   /** The event nearest a thing placed (its stop nearest the thing's middle). */
-  const nearestTo = (it: StoryItem) => { const b = it.kind === 'link' ? null : boxOf(it); return b ? nearestEvent(laid.stops, b) : null; };
+  // (D649) Not to where characters meet (no event).
+  const nearestTo = (it: StoryItem) => { const b = it.kind === 'link' ? null : boxOf(it); return b ? nearestEvent(laid.stops.filter((x) => !isPlaceStop(x.id)), b) : null; };
   unpinNow.current = (id) => pinItem(id, null);
   pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the story line to pin it to', 'info'); };
   /** (D623) A section's menu: renamed, seen whole, its settings, removed (an event's shown again). */
@@ -918,7 +1012,7 @@ export function StoryLine() {
     // (Into a box only one at a time, and not into its own; several chosen go to the date and line.)
     const box = target.box && !d.others.length ? target.box.id : null;
     try {
-      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups', byParts: settings.lines === 'takesPart' || settings.lines === 'countries', partOf: (line) => built.parts.get(line) ?? null, ...(settings.lines === 'countries' ? { named: (id: string) => built.named.get(id) ?? [] } : {}) }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
+      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups', byParts: settings.lines === 'takesPart' || settings.lines === 'countries' || settings.lines === 'characters', partOf: (line) => built.parts.get(line) ?? null, ...(settings.lines === 'countries' || settings.lines === 'characters' ? { named: (id: string) => built.named.get(id) ?? [] } : {}) }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
       return { plan, refused: null, at: plan.retime[0]?.start ?? fromStore(ev.start_day, ev.start_ms), box, line: target.line };
     } catch (err) {
       return { plan: null, refused: (err as Error).message, at: start, box, line: target.line };
@@ -956,11 +1050,17 @@ export function StoryLine() {
       const g = r.box ? laid.grounds.find((x) => x.id === r.box) : null, ln = laid.lines.find((l) => l.id === r.line);
       const across = !r.box && settings.lines !== 'one' && r.line !== null && r.line !== d.line;
       // (D628) Onto Other events from one's line, with a line for each who takes part: that one no longer takes part.
-      const leaves = across && (settings.lines === 'takesPart' || settings.lines === 'countries') && r.line === cmd.UNGROUPED;
+      const leaves = across && (settings.lines === 'takesPart' || settings.lines === 'countries' || settings.lines === 'characters') && r.line === cmd.UNGROUPED;
       const where = r.box ? ` · inside "${names.get(r.box) ?? 'it'}"` : leaves ? ` · ${info.get(d.line)?.name ?? 'it'} no longer takes part` : across ? ` · onto ${r.line === cmd.UNGROUPED ? 'Other events' : `"${info.get(r.line!)?.name ?? 'the line'}"`}` : '';
       const gy = g ? Math.max(g.y0 + 10, Math.min(g.y1 - 10, p.y + oy)) : across && ln ? ln.y : d.sy;
       const q = screenPt(e);
       setMoving({ ids: [d.id, ...d.others], x: laid.xOf(toApproxYear(r.at)), y: gy, px: q.x, py: q.y, box: r.box, line: across ? r.line : null, tip: r.refused ?? `${d.others.length ? `${d.others.length + 1} events: ` : ''}${when}${where}`, refused: !!r.refused });
+    }
+    else if (d.kind === 'place') {
+      if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 4) return;
+      if (!d.moved) { d.moved = true; wrap.current!.setPointerCapture(e.pointerId); }
+      const q = screenPt(e);
+      setMoving({ ids: [], x: d.sx + p.x - d.x, y: d.sy + p.y - d.y, px: q.x, py: q.y, box: null, line: null, tip: PLACE_FIXED, refused: true });
     }
     else if (d.kind === 'box') setBox({ x0: d.x0, y0: d.y0, x1: p.x, y1: p.y });
     else if (d.kind === 'move') {
@@ -1013,6 +1113,7 @@ export function StoryLine() {
     drag.current = null;
     const p = local(e);
     if (guides.xs.length || guides.ys.length) setGuides({ xs: [], ys: [] });
+    if (d?.kind === 'place') { setMoving(null); if (d.moved) { dropped.current = performance.now(); store.toast(PLACE_FIXED, 'refusal'); } return; }
     if (d?.kind === 'stop') {
       setMoving(null);
       if (!d.moved) return;
@@ -1056,7 +1157,7 @@ export function StoryLine() {
       return;
     }
     const ids = new Set(d.base);
-    for (const x of laid.stops) if (x.x1 + 8 >= xa && x.x0 - 8 <= xb && x.y + 10 >= ya && x.y - 10 <= yb) for (const id of x.gathered ?? [x.id]) ids.add(id);
+    for (const x of laid.stops) if (x.x1 + 8 >= xa && x.x0 - 8 <= xb && x.y + 10 >= ya && x.y - 10 <= yb) for (const id of x.gathered ?? [x.id]) if (!isPlaceStop(id)) ids.add(id);
     const list = [...ids];
     if (list.length) store.set({ multi: { kind: 'event', ids: list }, selection: { kind: 'event', id: list[list.length - 1] } });
   }
@@ -1240,6 +1341,26 @@ export function StoryLine() {
       })}
     </>;
   };
+  /**
+   * (D649) Characters at one place at one time: a faint band around their lines where they run together, the place
+   * named over it. Not an event: a click goes to its date; it cannot be dragged (it follows where they are on the map).
+   */
+  const placeEl = (x: SLStop, l: Label, key: string) => {
+    const p = built.places.get(x.id), mt = meetOf.get(`${x.id}|${x.line}`), r = st.stops.size / 2 + 3, ink = colour(st.names.color);
+    const y0 = mt ? mt.y0 : x.y, y1 = mt ? mt.y1 : x.y, first = named.get(x.id) === x.y, rr = labelRect(x);
+    const tip = p ? `${p.who.join(', ')} at ${p.place}${p.date ? `, ${p.date}` : ''}\nWhere they are on the map: move them there to change it` : '';
+    return (
+      <g key={key} className="sl-stop sl-place" data-testid="sl-place" data-sl-place={x.id}
+        onPointerDown={(e) => { e.stopPropagation(); if (tool === 'select' && e.button === 0 && !exp) { const q = local(e); drag.current = { kind: 'place', x: q.x, y: q.y, sx: x.x0, sy: x.y, moved: false }; } }}
+        onClick={(e) => { e.stopPropagation(); if (performance.now() - dropped.current < 400) return; if (p) store.setTime(dayOf(p.t0)); }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (p) openMenu(e, [{ label: `Go to ${p.date || 'its date'}`, run: () => store.setTime(dayOf(p.t0)) }, { label: 'Show them on the map there', run: () => { store.setTime(dayOf(p.t0)); store.setPage('map'); } }], `${p.who.join(', ')} at ${p.place}`); }}>
+        <title>{tip}</title>
+        <rect x={x.x0 - r} y={y0 - r} width={x.x1 - x.x0 + 2 * r} height={y1 - y0 + 2 * r} rx={r} fill={ink} fillOpacity={0.08} stroke={ink} strokeOpacity={0.45} strokeWidth={1.2} />
+        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * r} x2={Math.max(rr.x0 + 4, Math.min(rr.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? rr.y1 : rr.y0} stroke={colour(st.names.stemColor)} />}
+        {first && label(x, l, false)}
+      </g>
+    );
+  };
   const stopElsFor = () => laid.stops.filter((x) => own(x.x0) && visible(Math.min(x.x0, x.labelX - x.w / 2), Math.max(x.x1, x.labelX + x.w / 2))).map((x) => {
     const own = settings.looks[x.id] ?? {};
     const c = x.kind === 'gathered' ? lineColour(x.line) : stopColour(x.id, x.line);
@@ -1270,6 +1391,7 @@ export function StoryLine() {
       );
     }
     const l = labels.get(x.id)!;
+    if (isPlaceStop(x.id)) return placeEl(x, l, key);
     const common = {
       'data-sl-event': x.id, onPointerDown: (e: React.PointerEvent) => { if (tool === 'link') downOn(e, { event: x.id }); else { e.stopPropagation(); stopDown(e, x); } },
       onClick: (e: React.MouseEvent) => { if (performance.now() - dropped.current < 400) { e.stopPropagation(); return; } if (x.kind === 'folded' && x.auto && !(e.ctrlKey || e.metaKey) && chosen.has(x.id)) { e.stopPropagation(); zoomInto(x.t0, x.t1); return; } pick(e, x.id); },
@@ -1385,7 +1507,7 @@ export function StoryLine() {
       })}
       {cut && laid.paths.map((p, i) => {
         const ll = settings.lineLooks[p.line] ?? {}, c = lineColour(p.line), w = p.strand ? (ll.width ?? st.lines.strandWidth) : (ll.width ?? st.lines.width);
-        const dash = dashOf(ll.dash ?? st.lines.dash, w), d = linePath(p.pts, st.lines);
+        const dash = dashOf(ll.dash ?? (built.dashed.has(p.line) ? 'dashed' : st.lines.dash), w), d = linePath(p.pts, st.lines);
         return (
           <g key={i} onPointerDown={(e) => { if (tool === 'select' && e.button === 0) { e.stopPropagation(); chooseItem(`line:${p.line}`); } }}>
             <path d={d} fill="none" stroke="transparent" strokeWidth={Math.max(12, w + 6)} className="sl-hit" />
@@ -1458,7 +1580,9 @@ export function StoryLine() {
         });
         if (breaks) return <g key={`n${l.id}`}>{marks}</g>;
         // (D648) A line that bends off another is named before the bend, on its own level.
-        const lx0 = l.from ? Math.min(l.x0, l.from.x) : l.x0;
+        // (D649) Or where its path starts, before a bend into a meeting.
+        const p0 = laid.paths.find((q) => !q.strand && q.line === l.id)?.pts[0]?.[0] ?? l.x0;
+        const lx0 = Math.min(l.from ? Math.min(l.x0, l.from.x) : l.x0, p0);
         const sx = down ? lx0 - 10 : lx0 - 8, sy = down ? l.y : l.y + 4;
         if (!win.stick || sx - nameW >= left) return <g key={`n${l.id}`}><text transform={up(sx, l.y)} x={sx} y={sy} textAnchor={down ? 'middle' : 'end'} style={{ font, fill: lineColour(l.id), ...(down ? halo : {}) }}>{name}</text>{marks}</g>;
         if (l.x1 < left + 40 || l.x0 > win.x1) return null;
@@ -1541,10 +1665,11 @@ export function StoryLine() {
    * time or across the lines; (D636) down the page, each at the other edge.
    */
   const scrollBar = (alongTime: boolean, total: number, at0: number, set: (p: { x: number; y: number }, d: number) => { x: number; y: number }) => {
-    const vert = alongTime === down, view = alongTime ? vw : vh, k = view / total, len = Math.max(24, view * k), at = at0 * k;
+    // (D649) Seen smaller: placed on the screen as drawn smaller.
+    const vert = alongTime === down, view = alongTime ? vw : vh, k = view / total, len = Math.max(24, view * k * z), at = at0 * k * z;
     const tip = alongTime ? 'The story line goes on along its time: drag (or Shift and the wheel) to see the rest' : 'The story line goes on beside: drag (or the wheel with Ctrl) to see the rest';
     return <div className={`sl-scroll ${vert ? 'v' : 'h'}`} style={vert ? { top: at, height: len } : { left: at, width: len }} title={tip} data-testid={`sl-scroll-${vert ? 'v' : 'h'}`}
-      onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const c0 = vert ? e.clientY : e.clientX; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => set(p, ((vert ? ev.clientY : ev.clientX) - c0) / k)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
+      onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const c0 = vert ? e.clientY : e.clientX; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => set(p, ((vert ? ev.clientY : ev.clientX) - c0) / k / z)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
   };
   const tools: Array<[typeof tool, string, string]> = [['select', ICONS.select, 'Choose and move (V, or Esc)'], ['note', ICONS.note, 'A note (N): click where it goes'], ['text', ICONS.text, 'Words (T): click where they go'], ['link', ICONS.link, 'A line (L): drag from an event, a picture or a note to another (or anywhere)']];
   const hasRefs = items.some((i) => i.kind === 'picture' && i.reference);
@@ -1576,7 +1701,7 @@ export function StoryLine() {
         const near = settings.lines !== 'one' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
         if (near && near.id !== cmd.UNGROUPED && settings.lines === 'groups' && world.get('event_group', near.id)) store.newEventGroup = near.id;
         // (D629) Beside one who takes part's line: they are already ticked in New event.
-        if (near && (settings.lines === 'takesPart' || settings.lines === 'countries')) store.newEventTakesPart = built.parts.get(near.id) ?? null;
+        if (near && (settings.lines === 'takesPart' || settings.lines === 'countries' || settings.lines === 'characters')) store.newEventTakesPart = built.parts.get(near.id) ?? null;
         store.set({ dialog: 'new-event' });
       }}
       onContextMenu={(e) => {
@@ -1605,7 +1730,7 @@ export function StoryLine() {
             : <image href={assetUrl(st.canvas.picture)} width={size.w} height={size.h} preserveAspectRatio={st.canvas.pictureFit === 'stretch' ? 'none' : 'xMidYMid slice'} opacity={st.canvas.pictureOpacity} />}
         </>}
         {/* (D636) Down the page: the layout turned (along time downwards, across to the right). */}
-        <g transform={`${down ? 'matrix(0 1 1 0 0 0) ' : ''}translate(${-ox},${-oy})`}>{main}</g>
+        <g transform={`${z < 1 ? `scale(${z}) ` : ''}${down ? 'matrix(0 1 1 0 0 0) ' : ''}translate(${-ox},${-oy})`}>{main}</g>
       </svg>
       {/* (D577, storyline-67) Thin bars at the right and bottom edges where the story line goes on out of view
           (dragged, they move it). */}
@@ -1621,7 +1746,7 @@ export function StoryLine() {
         {/* (D523, storyline-61) An on/off switch apart from the tools; (timeline-117) the Design button above opens the design. */}
         {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><Icon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
       </div>
-      {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.min(size.w - 240, moving.px + 16), top: Math.max(4, moving.py - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
+      {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.min(size.w - 240, moving.px * z + 16), top: Math.max(4, moving.py * z - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{down ? <g transform="matrix(0 1 1 0 0 0)">{breaks ? drawing('slre-') : main}</g> : breaks ? drawing('slre-') : main}</g></svg>}

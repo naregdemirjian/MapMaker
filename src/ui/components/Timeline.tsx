@@ -1184,6 +1184,10 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         { label: 'Each who takes part', checked: st.lines === 'takesPart', testId: 'story-lines-parts', note: 'as ticked in each event\'s Properties', run: () => changeStory((x) => ({ ...x, lines: 'takesPart', meet: x.meet ?? true }), 'A line for each who takes part') },
         // (D648) A line for each country from the map's history: from its first land to its last, off the one it broke away from.
         { label: 'Each country', checked: st.lines === 'countries', testId: 'story-lines-countries', note: 'from the map: its first land to its last', run: () => changeStory((x) => ({ ...x, lines: 'countries', meet: false }), 'A line for each country') },
+        // (D649) A line for each character, from where it is placed on the maps: lines meet where they are at one place.
+        { label: 'Each character', checked: st.lines === 'characters', testId: 'story-lines-characters', note: 'from the map: meeting where they are at one place', run: () => changeStory((x) => ({ ...x, lines: 'characters', meet: x.meet ?? true }), 'A line for each character') },
+        // (D650) The main timeline and each branch (what-if), a branch forking off dashed at its date.
+        { label: 'Each branch (what-ifs)', checked: st.lines === 'branches', testId: 'story-lines-branches', note: 'forks off dashed at its date', run: () => changeStory((x) => ({ ...x, lines: 'branches', meet: false }), 'A line for each branch') },
         ...(st.lines === 'countries' ? [{ label: 'Also countries without events', checked: st.allCountries === true, testId: 'story-countries-all', note: 'every country of the time shown', run: () => changeStory((x) => { const { allCountries: _a, ...rest } = x; return x.allCountries ? rest : { ...rest, allCountries: true }; }, st.allCountries ? 'Only countries with events' : 'Every country on the story line') }] : []),
         // (D629) Where lines share a stop: they meet in one stop, or stay apart, bridged.
         { heading: 'Where lines share a stop' },
@@ -1204,6 +1208,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         ...([['lines', 'Lines', 'names above and below'], ['columns', 'Columns', 'text beside each line'], ['bars', 'Bars', 'lasting events as bars, names inside']] as const).map(([form, label, note]) => (
           { label, note, checked: styleOf(st).layout.form === form, testId: `story-form-${form}`, run: () => changeStory((x) => withForm(x, form), `Story line shape: ${label.toLowerCase()}`) })),
         'divider',
+        // (D649) Fit fits the lines too only while names stay readable; this, however small: every line in view.
+        { label: 'Fit all, smaller', testId: 'story-fit-all', note: 'every line in view; zoom in to read', run: () => storyFit(true) },
         { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
         { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
       ];

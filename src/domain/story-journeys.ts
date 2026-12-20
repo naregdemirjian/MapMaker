@@ -37,6 +37,8 @@ export interface Journey {
   entity: string;
   /** Its stays in time order, on every map it is placed on. */
   stays: Stay[];
+  /** (D649) Where it is off the map for a while (it left and comes back), in time order: from when it left to its return. */
+  away: Array<{ from: Instant; to: Instant }>;
 }
 
 export interface Meeting {
@@ -72,7 +74,7 @@ export function characterJourneys(world: World, engine: Engine, o: JourneyOption
   const key = `${engine.revision}|${world.tableRevision('entity')}|${world.tableRevision('map_space')}|${world.tableRevision('layer')}|${world.all('map_space').map((m) => world.arrangement(m.id).revision).join(',')}|${nearKm}|${[...types].join(',')}`;
   const hit = memo.get(engine);
   if (hit && hit.key === key) return hit.journeys;
-  const out = new Map<string, Stay[]>();
+  const out = new Map<string, Stay[]>(), awayOf = new Map<string, Journey['away']>();
   for (const space of world.all('map_space')) {
     const radiusKm = space.radius_m ? space.radius_m / 1000 : EARTH_KM;
     const near = nearKm / radiusKm;
@@ -106,8 +108,9 @@ export function characterJourneys(world: World, engine: Engine, o: JourneyOption
     };
     for (const entity of tracked) {
       if (!types.has(world.get('entity', entity)?.type_id ?? '')) continue;
-      const stays = staysOf(engine.characterTrack(space.id, entity), near);
+      const { stays, away } = staysOf(engine.characterTrack(space.id, entity), near);
       if (!stays.length) continue;
+      if (away.length) awayOf.set(entity, [...(awayOf.get(entity) ?? []), ...away]);
       let l = out.get(entity);
       if (!l) out.set(entity, (l = []));
       for (const s of stays) {
@@ -119,17 +122,24 @@ export function characterJourneys(world: World, engine: Engine, o: JourneyOption
   const seq = (id: string) => world.get('entity', id)?.created_seq ?? 0;
   const journeys = [...out].sort((a, b) => seq(a[0]) - seq(b[0])).map(([entity, stays]) => ({
     entity, stays: stays.sort((a, b) => compare(lo(a.from), lo(b.from)) || compare(hi(a.to), hi(b.to))),
+    away: (awayOf.get(entity) ?? []).sort((a, b) => compare(a.from, b.from)),
   }));
   memo.set(engine, { key, journeys });
   return journeys;
 }
 
-/** A track's stays: where it waits, or the moment it arrives where it travels on at once. */
-function staysOf(tr: Waypoint[], near: number): Array<{ lon: number; lat: number; from: Instant | null; to: Instant | null; events: string[] }> {
+/**
+ * A track's stays: where it waits, or the moment it arrives where it travels on at once; (D649) and where it is off the
+ * map between two places (it left, and comes back).
+ */
+function staysOf(tr: Waypoint[], near: number): { stays: Array<{ lon: number; lat: number; from: Instant | null; to: Instant | null; events: string[] }>; away: Journey['away'] } {
   const out: Array<{ lon: number; lat: number; from: Instant | null; to: Instant | null; events: string[]; open: boolean }> = [];
+  const away: Journey['away'] = [];
+  let left: Instant | null = null;
   for (let i = 0; i < tr.length; i++) {
     const w = tr[i];
-    if (w.off) continue;
+    if (w.off) { if (out.length && !left) left = w.t; continue; }
+    if (left) { if (compare(left, w.t) < 0) away.push({ from: left, to: w.t }); left = null; }
     const next = tr[i + 1];
     const here = lonLatToVec(w.lon, w.lat);
     const same = next && !next.off && angle(here, lonLatToVec(next.lon, next.lat)) <= near;
@@ -147,7 +157,7 @@ function staysOf(tr: Waypoint[], near: number): Array<{ lon: number; lat: number
     }
     out.push({ lon: w.lon, lat: w.lat, from: finite(w.t), to, events: ev, open: !!same });
   }
-  return out.map(({ open: _open, ...s }) => s);
+  return { stays: out.map(({ open: _open, ...s }) => s), away };
 }
 
 /** Where characters meet: at one place (the same city, or within `nearKm` of each other) at one time, in time order. */

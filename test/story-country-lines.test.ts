@@ -117,3 +117,16 @@ test('what events\' changes name, all at once, as one by one; dropping onto a co
   assert.deepEqual(q.parts, [{ id: feast, list: [{ entity: cor }] }]);
   assert.deepEqual(takesPartOf(world.get('event', feast)!.presentation), [{ entity: aria }], 'planned only, nothing changed yet');
 });
+
+test('(D650) branches as forks: a line for each branch, off its parent from its date, not rejoining; the chart is ready', () => {
+  const w = new World();
+  const id = saveStory(w, null, (x) => ({ ...x, lines: 'branches' }), 'branches').result;
+  assert.equal(storySettings(w, id).lines, 'branches');
+  const spans = new Map<string, SLSpan>([['b', { t0: 1020, t1: null, from: 'm' }]]);
+  const l = layoutStoryline([ev('x', 1000, ['m']), ev('y', 1060, ['m']), ev('z', 1040, ['b'])], opts({ lines: ['m', 'b'], spans }));
+  const b = l.lines.find((x) => x.id === 'b')!;
+  assert.ok(b.from && b.from.line === 'm', 'forks off the main line');
+  assert.equal(b.into, undefined, 'does not rejoin');
+  const r = RECIPES.find((x) => x.id === 'branches')!;
+  assert.ok(r.make && r.make({ eras: [] }).lines === 'branches');
+});

@@ -1,5 +1,7 @@
 # Flat maps, the "later" list: the plan (19 December 2026)
 
+**Built (19 to 20 December, D631 to D647).** Not wanted (the user, 20 December): 3b (a drawn PDF), 4b (the shot flying down into a map) and 10b (ProRes movies).
+
 Steps in order of gain to the user. Every step: tests, a decision entry, the docs, a look in the test browser at
 1,916 × 1,118, maps already made unchanged, commit and push.
 

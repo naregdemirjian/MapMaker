@@ -522,6 +522,67 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
 
+### D650. Story line step 10: what-ifs as forks, "A line for: Each branch"; the Branches chart is ready (20 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 10, the last ready-made chart. The user puts little weight on alternative timelines (9 December), so small.
+
+**What.**
+- **A line for: Each branch (what-ifs)** (`lines: 'branches'`; the lines menu and the design panel; missing in kept story lines: as before, where other
+  timelines' events stay hidden). It lists every event of every timeline: the main timeline's line and one line for each branch, an event on the line of
+  the timeline it belongs to. A branch's line starts at its date (`SLSpan.t0`), bends off its parent's line (`from`; a branch of a branch off that branch),
+  runs on dashed to the end and never rejoins (no `into`). Colour and name are the branch's; the stay-apart setting is set with it. Drawn dashed by
+  `Built.dashed` unless the line has a dash of its own set.
+- **Chart "Branches"** now ready (`story-recipes.ts`: paper, each branch, bridged); nothing is waiting any more.
+- The reading of the layout is step 8's (`spans`); no new layout code. Dropping a stop onto another line changes only its date here.
+
+**Checked.** `test/story-country-lines.test.ts` (+1: setting, forks, no rejoin, chart); `test/story-designs.test.ts` updated (branches now ready);
+type check; build; `npm test`. Test browser 1,916 x 1,118 (`story/10-forks/`): a new project with a main timeline of 5 events and two branches
+(one off the other): 3 lines, 2 forks, none rejoining, 10 stops (5 + 3 + 2); the same on viewing a branch; the chart works; no page errors.
+
+**Left.** Not done (cheap or not): piled place names where meetings of characters fall close together (D649 left), and the check that dropping an
+event onto a character's line ticks that character (the code is shared with countries', which was checked, D648; characters not tried in the browser).
+
+### D649. Story line step 9: characters' journeys, their lines meeting where they are at one place; Fit sees it smaller (20 December 2026)
+
+**Why.** `docs/STORYLINE_PLAN.md` step 9, the drawing (the reading is D625): the classic story chart, a line per
+character, lines coming together while the characters are at one place, the place named on the bundle. With it two
+faults D648 left: Fit fitted only the length (33 country lines, about 4,000 px, needed scrolling).
+
+**What.**
+- **A line for: Each character** (☰ and design panel; `lines: 'characters'`; missing in kept story lines: as before;
+  chosen anew it meets). A line for each character placed on a map, from its first place to its last (or from the
+  beginning, to the end), dashed where it was off the map and came back (`Journey.away`, new), and for each character
+  ticked in an event though never placed. An event is on the lines of the characters ticked as taking part and of
+  those its placements move; none: Other events. Lines named and coloured as the character.
+- **Meetings** (`journeyMeetings`): each a stop of its own on its characters' lines (`SLEvent.hollow`, id `place:`):
+  it holds nothing, takes no lane (what happens meanwhile stays on the line), is never gathered nor a bar. With
+  "They meet" the lines run together under it (D629's meeting), drawn as a faint band round the bundle with the place
+  and dates over it; a line goes back to its own level for its own stops meanwhile, and after its last meeting where
+  its dates go on; one starting in a meeting starts a little before its bend, clear of its name. Bridged works too.
+- **Order**: as they first appear, then D629's order where lines meet, a line met by nobody making way
+  (`orderLines(…, free)`, `SLOptions.reorder`); countries keep D648's order.
+- **Dragging**: a meeting cannot be dragged: it follows where the characters are on the map; the tip and a notice say
+  so. A click goes to its date, its menu to the map. Events drag as with countries (onto a character's line: ticked).
+- **The Journeys chart** (D636) draws the real journeys where characters are placed (`RecipeContext.travellers`), else
+  who takes part as before.
+- **Fit both ways**: Fit also sees a story line smaller (`store.story.scale`, down to 0.7, names about 9 px) when its
+  lines are taller than the view; "Fit all, smaller" in the ☰ goes as small as it takes. Zooming in makes it larger
+  first. Pointer, scroll bars, tips and editing boxes follow the scale; pictures saved are as drawn.
+- **"Fit fills half the width"** (D648): measured, it fills it (lines to 1,036 of 1,268 px); the top countries end by 1260.
+
+**Checked.** `test/story-journey-lines.test.ts` (4: the bundle, its stop holding nothing, the line back at its level
+for its own stop and after, never gathered nor a bar, bridged; the order; time off the map; the setting and chart);
+`npm test` 1,493 pass; type check; build. Test browser 1,916 × 1,118 on the Mongols example (`story/9-journeys/`):
+10 lines (9 characters, Other events), 9 meetings (Genghis and Subutai at Almaliq and Samarkand; Subutai and Batu
+together from Volga Bulgaria to Sarai; Batu and William at Sarai twice; Kublai and Marco Polo at "Zhongdu" 1275 to
+1287), crossings 0, bends 7; down, across, bridged, wrapped, true to time, Columns, Bars: no page errors; switching
+meet/bridged redrawn in about 80 ms. 33 country lines: Fit as before (too tall to stay readable), Fit all: all in view
+(scale 0.23). Dragging a meeting: refused with its tip. A stop dragged onto a character's line was not tried in the
+browser (gathered there; the same code as countries', D648).
+
+**Left.** Many meetings close together pile their names up (stems through names 8 at Fit, 3 two steps closer); the
+example's Dadu reads "Zhongdu" (D625). A character with no events and no meetings is a bare line.
+
 ### D648. Story line step 8: a line for each country from the map's history; a moment sits on its own people's bar (20 December 2026)
 
 **Why.** `docs/STORYLINE_PLAN.md` step 8, the drawing (the reading is D625): "A line for: Each country", each from its

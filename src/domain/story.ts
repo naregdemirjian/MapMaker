@@ -49,9 +49,11 @@ export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.
 export interface StorySettings {
   /**
    * One line, a line for each group, (D628) a line for each who takes part (its events' `takesPart`), or (D648) a line
-   * for each country, from its first land on the map to its last (story-countries.ts).
+   * for each country, from its first land on the map to its last (story-countries.ts), or (D649) a line for each
+   * character, from where it is placed on the maps (story-journeys.ts): lines coming together where they are at one place.
    */
-  lines: 'one' | 'groups' | 'takesPart' | 'countries';
+  lines: 'one' | 'groups' | 'takesPart' | 'countries' | 'characters' | 'branches';
+  /** (D650) With `lines: 'branches'`: a line for the main timeline and one for each branch (alternative timeline), each branch forking off dashed at its date. */
   /** (D648) With a line for each country: every country of the time shown, not only those with events. Missing: only those. */
   allCountries?: boolean;
   /**
@@ -151,7 +153,7 @@ export function storySettings(world: World, id: string | null): StorySettings {
   const row = id ? world.get('story', id) : undefined;
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
-    lines: got.lines === 'groups' || got.lines === 'takesPart' || got.lines === 'countries' ? got.lines : 'one',
+    lines: got.lines === 'groups' || got.lines === 'takesPart' || got.lines === 'countries' || got.lines === 'characters' || got.lines === 'branches' ? got.lines : 'one',
     ...(got.allCountries === true ? { allCountries: true } : {}),
     ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
     ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
