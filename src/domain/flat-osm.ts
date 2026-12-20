@@ -40,7 +40,9 @@ export const OSM_MOST = 500_000;
  * The flat map as it stands in a year (null: every year's things), as an .osm file's text; with `box` (plan metres)
  * only the things that meet it.
  */
-export function flatOsm(world: World, spaceId: string, year: number | null, box: readonly [number, number, number, number] | null = null): FlatOsm {
+export function flatOsm(world: World, spaceId: string, year: number | null, box: readonly [number, number, number, number] | null = null, toLonLat: ((x: number, y: number) => [number, number]) | null = null): FlatOsm {
+  // (D643) Placed on a planet map: at its real place there (toLonLat), not at latitude 0, longitude 0.
+  const ll = toLonLat ?? ((x: number, y: number): [number, number] => [x / DEG, y / DEG]);
   useKinds(world);
   const sp = world.get('map_space', spaceId), f = flatOf(sp);
   if (!sp || !f) throw new Error('That is not a flat map.');
@@ -48,7 +50,7 @@ export function flatOsm(world: World, spaceId: string, year: number | null, box:
   const out: FlatOsm = { text: '', nodes: 0, ways: 0, buildings: 0, lines: 0, areas: 0, waters: 0, names: 0 };
   const nodes: string[] = [], ways: string[] = [];
   let id = 0;
-  const at = (x: number, y: number, tags = '') => { const n = ++id; out.nodes++; nodes.push(` <node id="${n}" visible="true" version="1" lat="${(y / DEG).toFixed(7)}" lon="${(x / DEG).toFixed(7)}"${tags ? `>\n${tags} </node>` : '/>'}`); return n; };
+  const at = (x: number, y: number, tags = '') => { const n = ++id, [lo, la] = ll(x, y); out.nodes++; nodes.push(` <node id="${n}" visible="true" version="1" lat="${la.toFixed(7)}" lon="${lo.toFixed(7)}"${tags ? `>\n${tags} </node>` : '/>'}`); return n; };
   const tagsOf = (list: Array<[string, unknown]>) => list.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `  <tag k="${esc(k)}" v="${esc(v)}"/>\n`).join('');
   const way = (g: number[], closed: boolean, tags: Array<[string, unknown]>) => {
     const refs: number[] = [];
@@ -87,7 +89,9 @@ export function flatOsm(world: World, spaceId: string, year: number | null, box:
   });
   if (!out.ways && !out.names) throw new Error('Nothing on this map to write: no building, line, area, water or name that is shown.');
   const w = f.width / 2, h = f.height / 2;
-  const b = (box ? [Math.max(-w, box[0]), Math.max(-h, box[1]), Math.min(w, box[2]), Math.min(h, box[3])] : [-w, -h, w, h]).map((v) => (v / DEG).toFixed(7));
+  const bx = box ? [Math.max(-w, box[0]), Math.max(-h, box[1]), Math.min(w, box[2]), Math.min(h, box[3])] : [-w, -h, w, h];
+  const corners = [ll(bx[0], bx[1]), ll(bx[2], bx[1]), ll(bx[2], bx[3]), ll(bx[0], bx[3])];
+  const b = [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))].map((v) => v.toFixed(7));
   out.text = `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="Map Maker">\n <bounds minlat="${b[1]}" minlon="${b[0]}" maxlat="${b[3]}" maxlon="${b[2]}"/>\n${nodes.join('\n')}\n${ways.join('\n')}\n</osm>\n`;
   return out;
 }

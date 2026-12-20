@@ -4,6 +4,8 @@ import { LenInput, LenField, useFieldUnit } from './LenInput.tsx';
 import { sideAlong } from '../flat-views.ts';
 import { useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { canPlace, placeOf } from '../../domain/map-place.ts';
+import { linkOf } from '../../domain/links.ts';
 import { Api } from '../api.ts';
 import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
@@ -650,6 +652,13 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       {/* (D637) The index of named streets and places, with their squares of the grid (which it shows too). */}
       <label className="check inline" title="A column at the right of the sheet: each named street and place with its square of the grid (B3, C2–C4). The grid letters and numbers show with it."><input type="checkbox" checked={sh.index} onChange={(e) => set({ index: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the index`)} data-testid="sheet-index" /> Index of streets and places</label>
       <button className="small" onClick={() => void saveIndexFile(spaceId)} title="The same index as a spreadsheet file (CSV): name, kind, grid reference, every square it touches" data-testid="sheet-index-csv">Save the index (CSV)</button>
+      {/* (D643) The locator: the wider map small, with this map's place on it (a map linked on a planet or a flat map). */}
+      {(() => {
+        const w = s.world, sp = w?.get('map_space', spaceId), on = w && canPlace(w, sp) ? linkOf(w, sp)!.on : null, placed = !!(on && placeOf(w!, sp, s.engine, s.time));
+        if (!on && !sh.locator) return null;
+        return <label className="check inline" title={on ? (placed ? `A small map of ${on.name} at the top left, with this map's place on it` : `This map has no place on ${on.name} yet: place it there (Properties, Links to other maps)`) : 'Shown once this map is linked to a planet map or a wider flat map'}>
+          <input type="checkbox" checked={sh.locator} disabled={!on} onChange={(e) => set({ locator: e.target.checked }, `${e.target.checked ? 'Show' : 'Hide'} the locator`)} data-testid="sheet-locator" /> Locator{on ? ` (${on.name})` : ''}</label>;
+      })()}
     </div>
     {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
     <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>

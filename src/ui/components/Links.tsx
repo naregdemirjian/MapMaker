@@ -15,6 +15,8 @@ import { spaceScene } from '../../space/scene.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { mapOfThing, openThingOf, placeThingOf, thingOnMap, linkPlaceText } from '../link-actions.ts';
 import { globeScope } from '../map-views.ts';
+import { canPlace, lonLatText, placeMap } from '../../domain/map-place.ts';
+import { placeNow, showPlaceOf, placeAtViewOf, turnPlaceTo } from '../map-place-actions.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import { ownSystemOn, linkMapAsNewBody, bodyOfMap, bodyFrom, bodyProblem, mapProblem, type NewBody } from '../../domain/own-system.ts';
 import { orbitOf, type OwnOrbit } from '../../space/own-system.ts';
@@ -82,6 +84,7 @@ export function MapLinkGroup() {
           <button className="small" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change the link…</button>
           <button className="small" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
         </div>
+        {canPlace(w, sp) && <MapPlaceLine spaceId={sp.id} />}
         {/* (D551, views-104) The globe's reach is said when the link is made, and in the globe's own hint: not here. */}
         {sort === 'planet' && (globeScope(sp) === 'invented' || reach !== 'moon') && <span hidden data-testid="map-link-globe" />}
       </>}
@@ -92,6 +95,7 @@ export function MapLinkGroup() {
         {below.map((m) => (
           <div key={m.id} className="thing-map-row" data-testid={`map-below-${m.name}`}>
             <span className="thing-map-name">{m.name}<span className="muted"> · {linkText(w, m).replace(` ${linkJoin(linkOf(w, m)!.link.kind)} ${sp.name}`, '')}</span></span>
+            {canPlace(w, m) && !placeNow(m.id) && <button className="small" onClick={() => placeAtViewOf(m.id)} data-testid={`map-below-place-${m.name}`} title={`Puts the frame of ${m.name} in the middle of the view, to be moved and turned with Select`}>Place here</button>}
             <button className="link" onClick={() => s.openMap(m.id)} data-testid={`map-below-open-${m.name}`}>Open</button>
           </div>
         ))}
@@ -99,6 +103,39 @@ export function MapLinkGroup() {
     </PropGroup>
   );
 }
+
+/**
+ * (D643) Where a linked flat map sits on the wider map, and how it is turned: shown there, placed there (a country or a
+ * place of its own has no spot until placed), turned by a number, put back at its city.
+ */
+function MapPlaceLine({ spaceId }: { spaceId: string }) {
+  const s = useStore(), w = s.world!, sp = w.get('map_space', spaceId), l = sp ? linkOf(w, sp) : null;
+  const p = placeNow(spaceId);
+  const [turn, setTurn] = useState<string | null>(null);
+  if (!sp || !l) return null;
+  if (!p) return (
+    <div className="link-line" data-testid="map-place-none">
+      <span className="muted">No place on {l.on.name} yet</span> · <button className="small" onClick={() => placeAtViewOf(spaceId)} data-testid="map-place-here" title={`Opens ${l.on.name} and puts this map's frame in the middle of its view, to be moved and turned there with Select`}>Place it on {l.on.name}</button>
+    </div>
+  );
+  const where = p.flatOn ? `${km(p.c[0], 'east', 'west')}, ${km(p.c[1], 'north', 'south')} of its middle` : lonLatText(p.c[0], p.c[1]);
+  const thing = linkThing(w, l.link);
+  return (
+    <div className="map-place" data-testid="map-place">
+      <div className="muted" data-testid="map-place-where" title={p.kept ? `Placed by hand on ${l.on.name}` : `At ${thing?.name || 'its place'} on ${l.on.name}, following it; drag its frame there to place it yourself`}>
+        {p.kept ? 'Sits at' : `At ${thing?.name || 'its place'}:`} {where}
+      </div>
+      <div className="link-actions">
+        <label className="inline" title="Degrees clockwise: where this map's north points on the wider map">Turned <input type="number" className="num" step={1} style={{ width: 56 }} value={turn ?? String(Math.round(p.turn * 10) / 10)} data-testid="map-place-turn"
+          onChange={(e) => setTurn(e.target.value)} onBlur={() => { if (turn !== null) { turnPlaceTo(spaceId, Number(turn)); setTurn(null); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setTurn(null); }} />°</label>
+        <button className="small" onClick={() => showPlaceOf(spaceId)} data-testid="map-place-show" title={`Opens ${l.on.name} at this map's frame: drag it there to move it, its round handle to turn it (Select)`}>Show it on {l.on.name}</button>
+        {p.kept && (l.link.kind === 'city' || l.link.kind === 'area') && <button className="small" onClick={() => s.execute((wd) => placeMap(wd, spaceId, null))} data-testid="map-place-reset" title={`Puts it back at ${thing?.name || 'its place'}, unturned, following it`}>Back to {thing?.name || 'its place'}</button>}
+      </div>
+    </div>
+  );
+}
+const km = (m: number, plus: string, minus: string) => `${(Math.abs(m) / 1000).toLocaleString('en-GB', { maximumFractionDigits: Math.abs(m) < 10_000 ? 2 : 1 })} km ${m < 0 ? minus : plus}`;
 
 /** A map in a few words, in a list of maps: a flat map's size, another's sort. */
 const mapWords = (m: MapSpaceRow): string => (isStarMap(m) ? 'a star map with borders' : mapSort(m) === 'flat' ? flatSizeText(m) : MAP_SORT_NAMES[mapSort(m)]);

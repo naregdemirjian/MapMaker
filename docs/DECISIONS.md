@@ -71,6 +71,49 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 **Not built, not kept.** A Send to… target "Premiere" writing a still map as 120 identical pictures a layer: it only multiplies the disk use; the After Effects target's see-through PNGs already import as stills there. Not checked: opening the files in Premiere or Resolve (none here); the Resolve steps are from its manual, one phrase hedged ("the image-sequence choice in the view menu").
 
+### D643. Flat maps, later step 4a: maps inside maps (a place and a turn on the wider map, its frame there, a locator, real coordinates) (20 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` 4a: a linked flat map (D441, D450, D618) said what it is on the wider map but not
+where it lies there, how it is turned, or how big; its GIS files lay at latitude 0, longitude 0.
+
+**What.** Built on the links, nothing doubled: the link gains `at` (`MapLink.at`): on a planet map the middle in degrees,
+on a wider flat map in its plan metres; `turn` in degrees clockwise. **Missing (every link made before): at its city,
+or its area's middle, unturned, following it as the city moves**; a country or a place of its own has no spot until
+placed. Relinking forgets it; Unlink takes it with the link. `domain/map-place.ts`: `placeOf`, `toWider`/`fromWider`
+(the flat map's metres onto a planet by the gnomonic projection about its middle, as a flat map's own hidden sphere is
+made, D381; onto a flat map by a turn and a shift), `frameRing`, `placeMap` (one undo), `realPlace` (up through flat
+maps on flat maps to the planet).
+- **On the wider map** (`components/MapFrames.tsx`, one SVG over the view for planet and flat maps: the outline is
+  worked out in the wider map's coordinates and put through the view): the outline dashed, its name along its top edge.
+  With Select, its edge or name dragged moves it, the round handle turns it (Shift: 15°); a click on the name opens it.
+  Smaller than 10 px: left to the D618 sign. Working only; off with the signs (What the map shows).
+- **Properties** of the flat map ("Links to other maps"): where it sits, Turned (a number), Show it on ⟨map⟩ (opens it
+  at the frame), Back to ⟨city⟩; with no spot, Place it on ⟨map⟩ (middle of that map's view). The wider map's "Maps
+  linked to it" rows offer Place here for one with no spot.
+- **The sheet**: a tick **Locator (⟨wider map⟩)** (`sheet.locator`, missing: off, so kept maps are unchanged). The wider
+  map drawn small round the place (a planet: 12 times the map across, at least 250 km; a flat map: all of it), the
+  outline in red (a dot in a ring when too small), its name. Made apart (`presentation/locator.ts`, kept in
+  `render-engine/locator-cache.ts`; the sheet draws the one ready and the map is drawn again when it comes); exports
+  make it first in `preloadShot`, up to 2,400 px.
+- **Export data**: under a planet map a tick **At its real place on ⟨planet⟩** (on): the GeoJSON, the GeoPackage
+  (EPSG:4326; the service takes `srs`) and the OSM file in longitude and latitude, turned as placed; the 3D file stays in
+  metres. Such a GeoJSON names its size `size_m`, not `width_m`, so Bring in reads it as degrees (true size, fitted to
+  the view) and not as plan metres.
+
+**Checked.** `test/map-place.test.ts` (5: at its city and following it, none for a place of its own; placed, turned,
+undone, relinked; metres onto the Earth and back at every corner, 1 km a km, the turn's bearing, the far side refused;
+a quarter on a town on a region on the Earth through every step; the three files in degrees at Paris, the GeoPackage
+read back as EPSG:4326). Type check, `npm test` (1,458 pass), build. Test browser at 1,916 × 1,118 (scale 2), no page
+errors: a 6 × 4 km city map linked to the Earth as Paris; Show it on Earth framed it; turned by its handle and moved by
+its name (link written; undo back); a quarter placed on the city map, its frame drawn turned −20°; the sheet's locator;
+Export data: **GDAL 3.12 reads the GeoPackage's layers as EPSG:4326 within 2.34–2.43° E, 48.82–48.87° N**. Pictures:
+`flat/4a-inside/` (before: the frames hidden, as drawn before).
+
+**Limits.** The frame on a planet follows the planet map's projection (a parallelogram on the plain equirectangular
+view, true on the globe of the map); it is not drawn in shots or posters of the wider map. A locator of a city that
+moves is made again only when the link changes. GDAL's GeoPackage checker was not run (no Python GDAL here; pyogrio read
+it). Not built: 4b (the shot flying down), a frame for a country's whole land.
+
 ### D640. The round trip: Edit in…, files kept linked and in sync, Linked files (flat maps step 5; 20 December 2026)
 
 **Why.** The plan's step 5: a picture or a sent map worked on in another program comes back without bringing it in by

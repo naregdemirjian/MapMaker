@@ -3,6 +3,8 @@
 // in the order of its group, each group a pass of its own (so exports give the same layers by the same names).
 // Everything is kept in plan metres and laid on the view by one straight transform (the plan is the gnomonic
 // projection times the hidden sphere's radius, D44).
+import { locatorNow, type Locator } from './locator-cache.ts';
+import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
@@ -1489,6 +1491,41 @@ export class FlatPainter {
     c.restore();
   }
 
+  /** (D643) A sheet's locator in the map's top left corner: the wider map's picture, framed, this map's outline in red. */
+  private drawLocator(c: CanvasRenderingContext2D, loc: Locator, L: number, T: number, Rr: number, B: number, m: number, ink: string, name: string): void {
+    const pw = loc.picture.width, ph = loc.picture.height;
+    if (!pw || !ph) return;
+    const lw = Math.max(40, Math.min((Rr - L) * 0.26, ((B - T) * 0.34 * pw) / ph)), lh = (lw * ph) / pw, k = lw / pw;
+    const x0 = L + m * 0.22, y0 = T + m * 0.22;
+    c.save();
+    c.fillStyle = '#ffffff'; c.fillRect(x0 - 2, y0 - 2, lw + 4, lh + 4);
+    c.drawImage(loc.picture, x0, y0, lw, lh);
+    c.beginPath(); c.rect(x0, y0, lw, lh); c.clip();
+    let a = Infinity, b = Infinity, cx = -Infinity, cy = -Infinity;
+    for (let i = 0; i + 1 < loc.ring.length; i += 2) { a = Math.min(a, loc.ring[i]); cx = Math.max(cx, loc.ring[i]); b = Math.min(b, loc.ring[i + 1]); cy = Math.max(cy, loc.ring[i + 1]); }
+    c.strokeStyle = '#d7261e'; c.fillStyle = 'rgba(215,38,30,0.18)'; c.lineJoin = 'round';
+    if (loc.ring.length >= 6 && Math.max(cx - a, cy - b) * k >= 7) {
+      c.lineWidth = Math.max(1.5, lw * 0.008);
+      c.beginPath();
+      for (let i = 0; i + 1 < loc.ring.length; i += 2) { const px = x0 + loc.ring[i] * k, py = y0 + loc.ring[i + 1] * k; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+      c.closePath(); c.fill(); c.stroke();
+    } else if (loc.ring.length >= 2) {
+      // (Too small to show as a frame: a dot in a ring.)
+      const px = x0 + ((a + cx) / 2) * k, py = y0 + ((b + cy) / 2) * k, r = Math.max(4, lw * 0.03);
+      c.lineWidth = Math.max(1.5, lw * 0.01);
+      c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#d7261e'; c.beginPath(); c.arc(px, py, r * 0.35, 0, Math.PI * 2); c.fill();
+    }
+    if (name) {
+      const fs = Math.max(8, Math.min(m * 0.17, lw * 0.07));
+      c.font = `600 ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'bottom';
+      c.lineWidth = fs * 0.28; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.strokeText(name, x0 + fs * 0.4, y0 + lh - fs * 0.3);
+      c.fillStyle = '#1d1d1d'; c.fillText(name, x0 + fs * 0.4, y0 + lh - fs * 0.3);
+    }
+    c.restore();
+    c.strokeStyle = ink; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(x0 - 2, y0 - 2, lw + 4, lh + 4);
+  }
+
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
     const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
     const m = long * SHEET_MARGIN * x.a; // the margin, px
@@ -1541,6 +1578,11 @@ export class FlatPainter {
       c.strokeStyle = ink; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -s * 0.5); c.lineTo(-s * 0.22, s * 0.32); c.lineTo(0, s * 0.16); c.closePath(); c.stroke();
       c.font = `600 ${Math.max(8, s * 0.32)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -s * 0.52);
       c.restore();
+    }
+    // (D643) The locator: the wider map small, at the top left of the map, with this map's outline on it.
+    if (sh.locator) {
+      const loc = locatorNow(world, spaceId);
+      if (loc) this.drawLocator(c, loc, L, T, Rr, B, m, ink, linkOf(world, world.get('map_space', spaceId))?.on.name ?? '');
     }
     // (D637) The index: the streets and places with their squares, in a column at the right of the map.
     if (sh.index && E > 0) this.drawIndex(c, this.indexFor(world, spaceId, f, things), Rr + m * 0.8, T, Rr + m * 0.5 + E - m * 0.3, B, m, ink);
