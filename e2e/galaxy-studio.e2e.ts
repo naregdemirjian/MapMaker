@@ -1180,6 +1180,9 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-step-arms').click();
     assert.equal(await text('gs-value-arms'), '6', 'your arms brought back');
     await page.keyboard.press('Control+z');
+    // (Undo shows the step of what it took back: Start.)
+    await page.getByTestId('gs-panel-start').waitFor();
+    await page.getByTestId('gs-step-arms').click();
     assert.equal(await text('gs-value-arms'), '2', 'undone: the start\'s two arms');
     // Star birth follows the kind (the fault of D912): at Sab less than at the default kind, unless set by hand.
     await page.getByTestId('gs-step-shape').click();
