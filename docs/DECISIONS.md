@@ -61,6 +61,58 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D915. The Galaxy Studio, step 9a: the new way of drawing arms (look 5); clouds, not dashes; smooth faint arms at Sa; bent dust close in; fleecy, branching and angular arms; the Fleecy and Square spiral starts (20 December 2026)
+
+**Why.** The plan (D488), step 9 as trimmed on 20 December: the new way of drawing arms, mending the dashed blue clouds
+and the straight dust strokes, with fleecy, branching and angular arms, judged by eye (no one-level match, 24 arms, Each
+arm or Make a galaxy like this one); with it D912's fault, rings of knots and blue dashes at Sa and Sab. No question asked.
+
+**What.** *Strands* (`space/galaxy-arms.ts`): each arm a stretch of spiral laid as pieces into a field of its own, which the
+maps read where the push takes each texel (`MAP5_FS`, look 3's maps by exact edits), not the per-texel formula; a tidy,
+curved pattern draws look 4's arms (within 0.12; the pieces' tents corrected for the curve). **Tidy or fleecy** breaks the
+arms into short pieces about where they ran (the light about as before); **Branching** adds branches leaving an arm's
+outer side, more open; **Arm shape** and **Corners per turn** make arms straight between corners on their spirals (every
+arm's corners at the same angles). *Clouds*: complexes and groups about round, turned any way, at uneven gaps; spurs
+bending; the knots between the arms in tight patches, 0.6 as many; where few stars are born fewer, fainter knots
+(`cloudShare`: Sa's 0.28 of look 4's) and the arms' old light stronger (L28); a fleecy pattern's complexes smaller.
+*Dust*: thin filaments' courses meander (2,400 and 800 ly), their drawing bends finer (from 450 ly) and is lumpier at a
+few widths (`CLOUD5_FS`); feathers fewer and fainter (they cut the arms into dashes); the web shorter, more, wandering.
+Star systems ride angular arms. Dials in the Arms step: Tidy or fleecy first; in More settings Branching and, under "Odd
+shapes", Arm shape (hatched past 0.3) and Corners per turn. Starts: Fleecy (twin NGC 4414); a group "Beyond real
+galaxies" with the Square spiral. Surprise me makes fleecy and branching spirals (angular only beyond); a variation
+"fleecier/tidier arms". No control of an earlier part was left for 9a.
+
+**Kept galaxies** (decision 1 (b), D908). Look 4's spirals drawn as look 5; their shapes, star systems, names and kept
+renders unchanged (the shape's key keeps the look made with; the face-on picture made again at the next Apply,
+`FACE_LOOK` 2); their three stills renewed (4.4, 1.9 and 0.07 levels in 255 from above, tilted, edge on). Smooth and
+lens-shaped galaxies drawn as before (identical, pixel for pixel); looks 1 to 3 unchanged until 9c (15 stills identical).
+
+**Decided without asking.** The plan's "you confirm the new way of drawing arms": taken (look 5 for look 4's spirals and
+new ones), shown in the pictures. Fleecy's star birth 0.8 and the Square spiral by eye.
+
+**Measured.** The kit (face on, 1,280 px, 4 samples; table in `kit/results/starts-9a.md`), before → after: the default spiral 5 → 5
+of 5 gates (biggest knot 7.9 → 5.5, colour variety 0.114 → 0.107), informing 16 → 16 of 19; M51's start 2 → 1 (its
+knot slope −1.08 → −1.04, the band to −1.07), informing 16 → 13; Sa 3 → 2, colour variety 0.108 → 0.071 (smooth arms, as
+real Sa: the bands are Sbc–Sc twins'). Trial 2 not needed: trial 1 (a complex's light by its size, not its gap) brought
+the default's biggest knot back (4.9 → 5.5). Quick picture against the 3D, look 5: worst ring 0.7–1.1 levels in 255 (the mark 3). Not
+measured: Windows.
+
+**Seen** (by eye, beside the photographs). No dashes; Sa and Sab smooth with few knots (a little foggy beside M81); close
+in the filaments wander and break up, still smoother than Hubble's ragged dust; Fleecy bluer and less dusty than NGC 4414;
+the Square spiral's outer arms fade before their corners show.
+
+**Tried, not kept.** The clouds' lost light moved into the arms' smooth young light (Sa a blue-white fog); bending the
+dust in its drawing alone (quads 70 times larger); fleecy pieces of 40–75° (long arms still); tents without the curve's
+correction (the arms' outer side 16 % fainter near the middle).
+
+**Checked.** Type check; `npm test` (1,575 pass); the build; the studio's browser check on snapshots: `stills` (today's 9, looks 2
+and 3's 6 identical; look 4's 3 renewed), `studio`, `keys`, `agree`, `face` (on the code before trial 1, which changes
+the clouds' light alone), `starts`, `arms` (new), `smooth`: all pass. Not run: `drag`, `slices`, `ride`, `final`,
+`shots`, `resume` (untouched). Pictures in `docs/research/galaxy-studio/step-9a/`.
+
+**Left** (the plan as trimmed): 9c, 11a, 12a, 13a, 14a, 16a, 17b. The painter for computers without 3D (where no face-on
+picture is kept) draws arms tidy and curved, as before.
+
 ### D914. The Galaxy Studio, step 8a: round and lens-shaped galaxies; the smooth middle in 3D; the Smooth and round, Lens-shaped, Giant and Sombrero starts (20 December 2026)
 
 **Why.** The plan (D488), step 8 as trimmed on 20 December: one part, smooth round shapes in 3D and four starts; no
