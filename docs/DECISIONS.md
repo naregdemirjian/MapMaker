@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D652. The two story line faults D651 left: names through stems where meetings crowd; the example's Dadu (20 December 2026)
+
+**Why.** The user: "just quickly fix those small things now" (D651's "Left").
+
+**Stems through names (mended).** Where three or four meetings fall within a name's width (the Mongols example's Kiev,
+Mongol Empire, Volga Bulgaria and Sarai, wrapped and true to time), a name farther out had nowhere its stem would miss
+the names nearer the line: stems are where their stops are. Now, where no place leaves a name's stem clear, a name
+nearer the line that the stem would run through slides along off it (just past the stem, its own stem still under its
+words, at least 4 px in), if it meets nothing there and covers no other stem; names of earlier clusters on the line too
+(`nudge`, `earlier`). And a name prefers a place where it lies over no stem of a name placed farther out
+(`coversStem`, after "its own stem clear", before the rest), and slides along for it.
+
+**Measured** in the test browser, the Mongols example's Journeys (1,916 × 1,118), the chart and the characters across,
+wrapped and true to time, each at fit and four steps closer (20 views), before → after: stems through place names
+10 → 0; stems through any name 55 → 12 (the 12 are bundled names on "Other events", at one zoom of across and one of
+wrapped); bends through names 51 → 32; names overlapping 0 → 0.
+
+**Dadu (mended, the example only).** Kublai's court read "Zhongdu": the old Jin capital stayed on the map, nearer the
+meeting than Dadu. Zhongdu now leaves the map in 1267, when Dadu is built beside its ruins.
+
+**Checked.** `test/story-journey-lines.test.ts` (+1: four and five meetings within a name's width, no stem through a
+name, none overlapping, every stem under its name; fails without the change); `test/example-mongols.test.ts` (Kublai
+and Marco Polo meet at Dadu); type check; `npm test`; build. Pictures: `e652/names-before-after.png`.
+
+**Left.** The 12 bundled-name stems above (old: also there, more of them).
+
 ### D651. The four browser suites after the story line and flat maps steps (D623–D650); meeting names kept apart (20 December 2026)
 
 **Plan.** Run the four browser suites on one snapshot of the commit after the story line steps (D623–D650) and flat maps

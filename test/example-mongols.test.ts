@@ -73,6 +73,9 @@ test('the Mongol example builds into a whole history of over a hundred events, i
     assert.equal(line('Kingdom of Hungary').spans.length, 2, 'occupied and given up');
     const meets = journeyMeetings(world, characterJourneys(world, engine));
     assert.ok(meets.some((m) => m.who.map(name).join() === 'Kublai Khan,Marco Polo' && m.from && m.from.day === J(1275, 9, 1).day), 'Marco Polo at Kublai\'s court');
+    // (D652) Kublai's capital named Dadu (the old Zhongdu leaves the map when Dadu is built beside it).
+    const court = meets.find((m) => m.who.map(name).join() === 'Kublai Khan,Marco Polo' && m.from?.day === J(1275, 9, 1).day)!;
+    assert.match(court.place.name, /^Dadu/);
     reg.closeAll();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

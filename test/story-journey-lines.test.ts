@@ -133,3 +133,22 @@ test('(D651) meetings close together: their names stagger above and below the bu
   const above = layoutStoryline(events, opts({ lines: ['a', 'b', 'c'], spans, pxPerYear: 30, m: { gather: 0, place: 'above' } }));
   assert.ok(above.stops.filter((s) => s.id.startsWith('place:') && s.line === 'a').every((s) => s.side < 0));
 });
+
+test('(D652) four meetings within a name\'s width: the names nearer the line slide off the stems of those further out', () => {
+  const spans = new Map<string, SLSpan>([['a', { t0: 1000, t1: 1100 }], ['b', { t0: 1000, t1: 1100 }], ['c', { t0: 1000, t1: 1100 }]]);
+  for (const gaps of [[0, 0.8, 1.6, 1.9], [0, 0.7, 1.5, 1.8, 2.3]]) {
+    const events = [ev('a1', 1001, ['a']), ev('b1', 1002, ['b']), ev('c1', 1003, ['c']),
+      ...gaps.map((g, i) => meeting(`place:${i}`, 1010 + g, null, ['a', 'b'])), ev('b2', 1090, ['b'])];
+    const laid = layoutStoryline(events, opts({ lines: ['a', 'b', 'c'], spans, pxPerYear: 30, m: { gather: 0, stop: 13 } }));
+    const named = laid.stops.filter((s) => s.id.startsWith('place:') && s.line === 'a');
+    assert.equal(named.length, gaps.length);
+    assert.deepEqual(storyCrossings(laid, 13).which, [], 'no stem through a name');
+    const rs = named.map(labelRect);
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const p = rs[i], q = rs[j];
+      assert.ok(p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0, `names ${i} and ${j} apart`);
+    }
+    // Each stem still under its own name.
+    for (const s of named) { const r = labelRect(s), x = s.at ?? s.labelX; assert.ok(x > r.x0 + 3 && x < r.x1 - 3, `${s.id}'s stem under its name`); }
+  }
+});
