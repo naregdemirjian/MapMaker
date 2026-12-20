@@ -4,14 +4,17 @@
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { FIELD_TYPES, lifespan, type FieldType } from '../../domain/fields.ts';
-import { oldLook, type DisasterLook } from '../../domain/disasters.ts';
+import { oldLook, asOffered, type DisasterLook } from '../../domain/disasters.ts';
+import { buildingsTaken, markTakenGone, takesSomething, disasterYear } from '../../domain/flat-disasters.ts';
+import { planOf, radiusOf, flatOf, formatLength, unitOf } from '../../domain/flat.ts';
+import { useState } from 'react';
 import { disasterThings, disasterStages, disasterTemplate, spanText } from '../../domain/disaster-things.ts';
 import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { Help } from './Help.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
-import { STRIKE_SIZES, ACCIDENT_SIZES } from './Fields.tsx';
+import { STRIKE_SIZES, ACCIDENT_SIZES, FLAT_STRIKE_SIZES } from './Fields.tsx';
 
 const DAY_MS = 86_400_000;
 /** A moment so many days after another. */
@@ -45,6 +48,9 @@ export function DisasterPanel({ id }: { id: string }) {
   const th = disasterThings(w).get(id);
   if (!th) return <div className="panel" data-testid="disaster-panel"><h3>Disaster</h3><p className="muted">Gone from the map.</p></div>;
   const t = disasterTemplate(th.kind), look = th.look ?? oldLook(th.kind);
+  // (D647) Placed on a flat map: sized there, its place in the map's own lengths, what it took marked gone when asked.
+  const flat = !!th.look?.flat, ts = asOffered(t, flat), sp = w.get('map_space', th.spaceId);
+  const where = flat && sp ? (() => { const [x, y] = planOf(th.at[0], th.at[1], radiusOf(sp)), u = unitOf(flatOf(sp)?.unit); return `${formatLength(Math.abs(x), u)} ${x >= 0 ? 'east' : 'west'}, ${formatLength(Math.abs(y), u)} ${y >= 0 ? 'north' : 'south'} of the middle`; })() : place(th.at);
   const ev = th.eventId ? w.get('event', th.eventId) : undefined;
   const update = (patch: Parameters<typeof cmd.updateDisaster>[2]) => s.execute((wd) => cmd.updateDisaster(wd, id, patch));
   const windy = t.wind;
@@ -53,13 +59,13 @@ export function DisasterPanel({ id }: { id: string }) {
   return (
     <div className="panel disaster-panel" data-testid="disaster-panel">
       <h3>{th.name}</h3>
-      <p className="muted" data-testid="disaster-where">{place(th.at)}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
+      <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
       {!th.look && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       <PropGroup id="disaster:what" title="Size, place and moment">
-        <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
-          <NumberField min={t.size.min} max={t.size.max} step={t.size.step} value={th.size} onCommit={(v) => update({ size: v })} testId="disaster-sel-size" /> {t.size.unit}
+        <label className="inline" title={`From ${ts.size.min} to ${ts.size.max}`}>{ts.size.label}
+          <NumberField min={ts.size.min} max={ts.size.max} step={ts.size.step} value={th.size} onCommit={(v) => update({ size: v })} testId="disaster-sel-size" /> {ts.size.unit}
         </label>
-        {th.kind === 'nuclear' && <div className="buttons">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-yield-${v}`}>{label}</button>)}</div>}
+        {th.kind === 'nuclear' && <div className="buttons">{(flat ? FLAT_STRIKE_SIZES : STRIKE_SIZES).map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-yield-${v}`}>{label}</button>)}</div>}
         {th.kind === 'nuclear' && look.burst && <>
           <label className="inline" title="Air: widest blast, little fallout. Ground: a crater, heavy fallout downwind.">Burst
             <select value={look.burst} onChange={(e) => update({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-sel-burst">
@@ -82,7 +88,7 @@ export function DisasterPanel({ id }: { id: string }) {
             <input type="checkbox" checked={!!th.look?.tsunami} onChange={(e) => update({ tsunami: e.target.checked })} data-testid="disaster-sel-tsunami" /> Tsunami
           </label>
         )}
-        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
+        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || ((th.kind === 'wildfire' || th.kind === 'flood') && !flat)) && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
         {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
         {(th.kind === 'nuclear' || th.kind === 'accident') && <>
           <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">
@@ -154,7 +160,35 @@ export function DisasterPanel({ id }: { id: string }) {
           <p className="muted" data-testid="disaster-sel-age">{!Number.isFinite(age) ? '' : age < 0 ? `The date viewed is ${spanText(-age)} before it strikes.` : age === 0 ? "Date viewed: the strike's moment." : `The date viewed is ${spanText(age)} after it strikes.`}</p>
         </PropGroup>
       )}
+      {flat && takesSomething(th) && <TakenGone id={id} flood={th.kind === 'flood'} />}
       <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Removes it, its crater and event.' : 'Removes it and its crater; its event stays.'} data-testid="disaster-sel-remove">Delete the disaster</button>
     </div>
+  );
+}
+
+/**
+ * (D647) What a disaster on a flat map took, marked gone from its year only when asked: the buildings it ruined, burnt or
+ * flooded deeper than a depth of the user's. One undo; the disaster itself stays as it is.
+ */
+let takenKept = { key: '', n: 0 };
+function TakenGone({ id, flood }: { id: string; flood: boolean }) {
+  const s = useStore();
+  const [deep, setDeep] = useState(1);
+  const th = disasterThings(s.world!).get(id);
+  const year = th ? disasterYear(s.world!, th) : null;
+  const key = `${s.world!.revision}|${id}|${deep}`;
+  if (takenKept.key !== key) takenKept = { key, n: buildingsTaken(s.world!, id, deep).length };
+  const n = takenKept.n;
+  const what = flood ? 'flooded' : th?.kind === 'wildfire' ? 'burnt' : 'ruined';
+  return (
+    <PropGroup id="disaster:taken" title="What it took">
+      {flood && <label className="inline" title="A building counts as taken where the water stood deeper than this at its middle, at its height">Deeper than
+        <NumberField min={0} max={100} step={0.5} value={deep} onCommit={(v) => setDeep(Math.max(0, v))} testId="disaster-sel-deep" /> m
+      </label>}
+      <p className="muted" data-testid="disaster-sel-taken">{n ? `${n.toLocaleString('en')} building${n === 1 ? '' : 's'} standing in ${year} ${what} by it.` : `No building standing in ${year ?? 'its year'} ${what} by it.`}</p>
+      <div className="buttons">
+        <button className="small" disabled={!n} onClick={() => s.execute((wd) => markTakenGone(wd, id, deep))} title={`They stand in the years before ${year} and are gone from ${year} on (Built and Gone, in each one's settings). One undo takes it back.`} data-testid="disaster-sel-gone">Mark what it {what} as gone from {year}</button>
+      </div>
+    </PropGroup>
   );
 }

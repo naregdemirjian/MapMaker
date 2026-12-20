@@ -61,6 +61,25 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D647. Disasters on flat maps: sized in metres, a flood to a height on the map's own ground, fire, bombardment; what they took marked gone only when asked (flat maps step 6; 20 December 2026)
+
+**Why.** `docs/FLAT_MAPS_LATER_PLAN.md` step 6: disasters were offered on round maps only; a flat map's are metres, and a flood must read its own ground.
+
+**What.** The round maps' disasters (D361–D367) reused, not forked: the same conditions on field layers, one thing (D363) in an event, its panel and stages, placed on the flat map's hidden sphere (D381).
+- **The Disasters tool on flat maps** (History). Offered there: Fire, Flood, Bombardment (new, flat maps only), Nuclear strike (buttons 10 t, 1 kt, 15 kt), Earthquake. No "Like" presets, no brush of many (its scatter is in Earth km). Each kind's size on a flat map (`DisasterTemplate.flat`) is kept apart from round maps' (`disaster.flatSize`); a disaster placed there carries `look.flat`, and its size stays in the flat map's terms when changed.
+- **Fire** in metres (20 m to 50 km), spreading over hours or days (a 500 m fire in a day; London's 2 km in four), over the map's own heights, stopping at its sea and its lakes; smoke; burnt land for years.
+- **Flood to a height** ("Water rises to 12 m high"): from where it is clicked (the sea, a river) the water rises over half a day to that height on the map's heights and fills what it reaches that lies lower, over the whole map, no circle (`levelRaster`, `FieldSource.level`); the sea carries it along the coast and is never drawn flooded; a hollow behind higher ground stays dry.
+- **Bombardment** ("Area across", m): hits in spots within two hours (a circle of D362 in spots, `FieldSource.spots`, CPU and shader alike), fires in spots, smoke.
+- **Drawing**: the fields' shader learnt the flat projection (`PROJ.flat`); spreads read the flat ground (`flatFieldGround`; `spreadRaster` takes heights as a function); "land only" kept by a mask from the heights (`flatLand`); on a flat map the conditions are drawn over its roads and buildings, under its names. Strike rings and danger zones are let draw there too (not looked at in the test browser).
+- **What it took** (the disaster's panel, flat maps): "N buildings standing in 2000 flooded/burnt/ruined by it", and a button **Mark what it … as gone from 2000**: those buildings get Gone 2000 (D422, one undo). Ruined = destruction 30 of 100 or more at its height; burnt = reached by its fire; flooded = deeper than a depth the user sets (1 m). Never done unasked.
+- **Also**: our GeoJSON written at its real place (D643: `placed_on`, `middle`, `turn_degrees`, `size_m`) is brought back in its exact place, in plan metres (within 1 cm), the planet's radius by its name.
+
+**Kept from before.** Round maps' disasters, lists and sizes unchanged; a circle without spots draws as before (no circle had spots: a plume made a circle by "no wind" keeps its `patchy`, which circles ignore, and so it stays).
+
+**Checked.** `test/flat-disasters.test.ts` (5: a flood to 12 m on a coast with a hollow: every place reached below 12 m under water as deep as 12 m less its ground, above and the hollow dry, still rising at six hours; the kinds, sizes and plans on a flat map, refusals, a change keeping metres; spots; the houses flooded deeper than 1 m marked gone from 2000 and one undo; the real-place GeoJSON back within 5 cm); `test/disasters.test.ts`'s flat-map refusal changed to a kind not offered. Type check, `npm test` (1,470 pass), build. Test browser at 1,916 × 1,118 (scale 2), no page errors: a 3 × 2 km harbour town of 756 houses; a flood to 12 m at 6 h, 13 h, 3½ days (29 houses deeper than 1 m); a 500 m fire at 6 h, 20 h, 9 days, its 102 houses marked gone (seen gone in 2001, standing in 1999); a 600 m bombardment at 1 h and a week. Pictures: `flat/6-disasters/` (before: no Disasters tool on the flat map).
+
+**Limits.** The fire spreads by the ground, not by what stands on it (woods burn no faster than streets; roads and rivers are no firebreaks); a building gone counts by years (gone for the whole year it burnt). A flood clicked on ground higher than its height floods nothing. Not built: earthquakes' and strikes' ruins kept off water things; "gone" for roads and woods.
+
 ### D646. Packs, more: the user's maps as starts, pictures and picture patterns in packs, a shared library (flat maps step 9; 20 December 2026)
 
 **Why.** The plan's step 9, and the answer to town starts (D387: no whole town from one button): towns become starts

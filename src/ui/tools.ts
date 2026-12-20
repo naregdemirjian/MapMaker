@@ -86,7 +86,7 @@ export function selectHint(w: World | null, spaceId: string, page: string): stri
 /** The tools a map has in a page (Map Studio's or History's), in the order of the strip. */
 export function toolsFor(w: World, spaceId: string, page: ToolPage = 'history'): ToolInfo[] {
   const sp = w.get('map_space', spaceId), space = isSpaceMap(sp);
-  return TOOLS.filter((t) => toolOnPage(t.id, page) && (t.id !== 'sculpt' || terrainSourceOf(sp)) && (t.id !== 'build' || sp?.kind === 'plane') && ((t.id !== 'field' && t.id !== 'disaster') || sp?.kind === 'sphere')
+  return TOOLS.filter((t) => toolOnPage(t.id, page) && (t.id !== 'sculpt' || terrainSourceOf(sp)) && (t.id !== 'build' || sp?.kind === 'plane') && (t.id !== 'field' || sp?.kind === 'sphere') && (t.id !== 'disaster' || sp?.kind === 'sphere' || sp?.kind === 'plane')
     // (D538, history-42) Today's Earth regions only where the map is the Earth: not on invented planets, the ancient
     // Earth, flat maps or city maps.
     && (t.id !== 'regions' || (sp?.kind !== 'plane' && !['planet', 'sim', 'paleo'].includes(terrainSourceOf(sp) ?? '')))
