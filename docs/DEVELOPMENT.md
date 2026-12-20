@@ -1322,7 +1322,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
 - **The Galaxy Studio, step 12a, 20 December** (D918): ragged galaxies and starbursts. The Kind dial runs on past Sd
-  to Sm (9) and Im (10) (`KIND_MAX` 10, `RAGGED_FROM` 7): `space/galaxy-ragged.ts` `raggedFades` fades the arms but the
+  to Sdm (8), Sm (9) and Im (10) (`KIND_MAX` 10, `RAGGED_FROM` 7): `space/galaxy-ragged.ts` `raggedFades` fades the arms but the
   first by Sm and that one by Im (L9: one main arm), thickens the disc (to 4 × at Im, L13) and thins the dust (to half);
   the kind's links (`KIND_LINKS`) now set Lopsided (`lop`, 0 up to Sd, Im 0.35) and Where stars are born (`where`, 0.5
   up to Sd, Im 0.9), and past Sd the middle (`RAGGED_SHARE`) and star birth (L4) too. Both new dials are kept in the
@@ -1346,7 +1346,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   "with a starburst", "a blue compact dwarf"; variations move Where stars are born and Lopsided in a ragged galaxy.
   *D917's fault mended*: `designExposure` meters a galaxy with rings or with its new stars crowded in the middle from
   `meterBase` (without rings, its new stars on the arms), its brightest pixels' limit (`METER.white`) from the galaxy as
-  it is (`caps`); every other galaxy metered as before (`meterOne`). `test/galaxy-ragged.test.ts`; the browser check's
+  it is (`caps`); the studio's small pictures alike (`thumbExposure`); every other galaxy metered as before (`meterOne`). `test/galaxy-ragged.test.ts`; the browser check's
   `lively` step; `kit/step12a.py` the sheet.
 - **The Galaxy Studio, step 11a, 20 December** (D917): rings. `space/galaxy-rings.ts`: a ring is a part of the design
   (`type: 'ring'`, its own number; values only where set: `where` 0 nuclear, 1 inner, 2 outer, `light`, `size`,

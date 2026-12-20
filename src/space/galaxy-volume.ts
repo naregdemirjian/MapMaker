@@ -2233,7 +2233,7 @@ export class GalaxyVolume {
     if (look.glow > 0) this.blurGlow(qp.small!, qp.glow!, qp.tmp!);
     // (Look 4's one exposure as the design's is found, face on, from its own small maps: the working view's metering is
     // left alone. The design's own where it is known already.)
-    const exposure = p.look >= 4 ? this.exposures.get(exposureKey(g, look)) ?? this.thumbMeter(p, look) : qp.exposure;
+    const exposure = p.look >= 4 ? this.exposures.get(exposureKey(g, look)) ?? this.thumbExposure(g, p, look) : qp.exposure;
     if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
     this.display(qp.light!, look.glow > 0 ? qp.glow : null, look, exposure, shot, 0, 0, false, null, 7, GRAIN, { p, sky: true });
     if (!this.ok) return null;
@@ -2254,6 +2254,23 @@ export class GalaxyVolume {
       return meterLight(px);
     } finally {
       this.free(light);
+    }
+  }
+  /**
+   * (D918) A small picture's exposure as `designExposure` finds a design's: a galaxy with rings or a burst metered as
+   * without them (from small maps of its own, made and let go), its brightest pixels' limit from itself; else as before.
+   */
+  private thumbExposure(g: GalaxySettings, p: Prepared, look: GalaxyAppearance): number {
+    const base = meterBase(g);
+    if (!base) return this.thumbMeter(p, look);
+    const ef = this.thumbMeter(p, look), cap = METER.white / Math.max(lastMeter.top, 1e-6);
+    const pb = this.makePrepared(base, THUMB_MAP, 0);
+    if (!pb) return ef;
+    try {
+      this.paintAll(pb, pb);
+      return pb.done ? Math.max(METER.least, Math.min(this.thumbMeter(pb, look), cap)) : ef;
+    } finally {
+      this.freePrepared(pb);
     }
   }
   private thumbOwn: QuickParts = quickParts();

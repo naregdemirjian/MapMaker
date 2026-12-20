@@ -22,6 +22,7 @@ export const KIND_STOPS: ReadonlyArray<{ t: number; code: string; name: string }
   { t: 5, code: 'Sc', name: 'open arms' },
   { t: 6, code: 'Scd', name: 'loose arms' },
   { t: 7, code: 'Sd', name: 'small middle, loose arms' },
+  { t: 8, code: 'Sdm', name: 'loose, ragged arms' },
   { t: 9, code: 'Sm', name: 'ragged, one main arm' },
   { t: 10, code: 'Im', name: 'ragged, no arms' },
 ];

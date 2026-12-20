@@ -74,12 +74,12 @@ middle (so the bar lies off centre) and the young light to another side; past Sd
 stars are born shares the young light, its glowing gas and dust (L20) between the middle (a burst, more dust lifted, L23),
 the arms and clumps scattered over the disc (complexes, groups, clusters and glowing regions laid by its fall). Drawn by
 a map program of its own (`MAP5G_FS`, with rings `MAP5GR_FS`), only for a galaxy with a ragged part; the painter too
-(without clumps). Starts, group Lively: Ragged dwarf (twin NGC 4449), Starburst (M82), Blue compact dwarf (I Zwicky 18),
+(without clumps). Stops Sdm 8, Sm 9, Im 10. Starts, group Lively: Ragged dwarf (twin NGC 4449), Starburst (M82), Blue compact dwarf (I Zwicky 18),
 their photographs in What it is (IBm, "a ragged galaxy", "with a starburst", "a blue compact dwarf"). *The exposure*: a
 galaxy with rings or a burst is metered as without them, its brightest pixels' limit from itself (`meterBase`, `caps`).
 
 **Decided without asking.** The Starburst start pictured tilted, not from the side: fully edge on its own dust hides the
-burst (as M82's hides most of it); the sheet shows it at M82's angle. Kind stops Sm 9 and Im 10 (de Vaucouleurs).
+burst (as M82's hides most of it); the sheet shows it at M82's angle. Kind stops as de Vaucouleurs' stages.
 
 **Measured.** The young light a spiral's arms hold, once (0.73 per unit of the maps' young disc; first guess 0.06: the
 knots 12 × too faint). Exposures (renders, 560 px): the default spiral with an outer ring 5.0 → 7.7 (without it 7.7); with
@@ -91,12 +91,11 @@ knots everywhere; its knots whiter and its pink regions fewer than NGC 4449's, i
 edge on: a dusty disc with a warm bright middle (M82's red wind is step 14's). The blue compact dwarf: a burst in a faint
 body, with more scattered knots round it than I Zwicky 18. At Sm the one main arm hardly shows among the knots.
 
-**Faults found and mended.** About this still said "Ragged galaxies come in a later step"; variations offered more arms,
-longer arms and a tighter winding to an Im, which has none (now left out, and the kind said "more ragged", "nearer a
-spiral").
+**Faults mended.** About this said "Ragged galaxies come in a later step"; variations offered an Im arms it has not; the
+start pictures of the starburst and the dwarf were dark (thumbnails metered the old way: now as `designExposure`).
 
-**Tried, not kept.** Knots of 300–2,500 ly (a dozen in a dwarf, each too bright: the body went dark); the starburst at Im
-from the side (a thin line, its burst a blaze beside a dark disc); a burst of 0.08 radii in a dwarf (now up to 0.25).
+**Tried, not kept.** Knots of 300–2,500 ly (a dozen in a dwarf, too bright: the body went dark); the starburst at Im from
+the side (a thin line, its burst a blaze); a burst of 0.08 radii in a dwarf (now up to 0.25).
 
 **Checked.** Type check; `npm test` (1,591 pass); the build; the studio's browser check on snapshots, 10 of 10: `stills`
 (18 identical), `studio` (15 starts), `keys`, `agree` (on the first commit; untouched since), `face`, `starts`, `arms`,
