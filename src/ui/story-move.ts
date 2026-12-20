@@ -77,6 +77,12 @@ export interface StopDrop {
    */
   byParts?: boolean;
   partOf?: (line: string) => TakesPart | null;
+  /**
+   * (D648) With a line for each country: the countries an event's map changes name (it is on their lines through them,
+   * whoever is ticked). Onto a country's line: that country now takes part; the line it left is left only if it was on
+   * it by who takes part (named by its changes, it stays on both); onto Other events from a line its changes name: refused.
+   */
+  named?: (eventId: string) => readonly string[];
 }
 export interface DropPlan {
   /** The event dragged. */
@@ -119,7 +125,10 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
     for (const id of [d.id, ...d.others]) {
       const e = world.get('event', id);
       if (!e) continue;
-      const had = takesPartOf(e.presentation, world);
+      const had = takesPartOf(e.presentation, world), byChanges = d.named?.(id) ?? [];
+      const namedOne = (one: TakesPart | null) => !!one && 'entity' in one && byChanges.includes(one.entity);
+      if (to && namedOne(to) && id === d.id) throw new Error(`"${e.name}" is on ${partName(to)}'s line already: its changes on the map name it.`);
+      if (!to && namedOne(from) && id === d.id) throw new Error(`"${e.name}" stays on ${partName(from!)}'s line: its changes on the map name it (change them on the map, or hide the event here).`);
       if (to && had.some((o) => sameOne(o, to))) {
         if (id === d.id) throw new Error(`${partName(to)} already takes part in "${e.name}".`);
         if (!from) continue;

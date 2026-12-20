@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 import * as cmd from '../../domain/commands.ts';
 import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
-import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
+import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, disastersOn, asOffered, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
 import type { CommandResult } from '../../domain/commands.ts';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { fieldsDrawable } from '../../render-engine/fields-gl.ts';
@@ -146,6 +146,15 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
 }
 
+/** (D647) The size a disaster is placed at: on a flat map its own (in metres), else the round maps'. */
+export function disasterSize(d: { id: DisasterId; size: number; flatSize?: number }, flat: boolean): number {
+  if (!flat) return d.size;
+  const t = DISASTERS.find((x) => x.id === d.id)!;
+  return d.flatSize ?? asOffered(t, true).size.value;
+}
+/** (D647) A strike's sizes on a flat map, a town's: a shell's worth, a small and Hiroshima's. */
+export const FLAT_STRIKE_SIZES: Array<[number, string, string]> = [[0.01, '10 t', 'About ten tonnes of explosive: a very large bomb'], [1, '1 kt', 'A small nuclear weapon'], [15, '15 kt', 'Like Hiroshima']];
+
 /** A nuclear accident's releases to choose from at once (D365): rough published figures. */
 export const ACCIDENT_SIZES: Array<[number, string, string]> = [[100, 'Kyshtym', 'Kyshtym, 1957: about 100 PBq'], [520, 'Fukushima', 'Fukushima, 2011: about 520 PBq'], [5200, 'Chernobyl', 'Chernobyl, 1986: about 5,200 PBq']];
 
@@ -159,7 +168,7 @@ export function placedSources<T>(r: CommandResult<T>, made: (ids: string[]) => v
 }
 
 /** How far across the map is framed for a famous disaster placed (km): enough to see it whole. */
-const PRESET_VIEW_KM: Record<DisasterId, number> = { nuclear: 250, accident: 900, earthquake: 900, volcano: 1600, flood: 900, wildfire: 900, meteor: 1200, drought: 2600 };
+const PRESET_VIEW_KM: Record<DisasterId, number> = { bombardment: 20, nuclear: 250, accident: 900, earthquake: 900, volcano: 1600, flood: 900, wildfire: 900, meteor: 1200, drought: 2600 };
 
 /** A famous disaster placed where and when it happened (D367): a new event then, the date and map taken there, chosen. */
 export function placePreset(p: DisasterPreset): void {
@@ -195,10 +204,18 @@ export function DisasterToolOptions() {
     const n = lastKind ? DISASTERS.find((x) => x.id === lastKind) : null;
     if (n && n.id !== s.disaster.id) s.set({ disaster: { ...s.disaster, id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, preset: undefined, ...defaultLook(n.id) } });
   }, [s.projectId]);
-  const d = s.disaster, t = DISASTERS.find((x) => x.id === d.id)!;
-  const set = (patch: Partial<typeof d>) => s.set({ disaster: { ...d, ...patch } });
+  // (D647) On a flat map: the disasters it offers, sized in metres (its own size, apart from round maps').
+  const flat = s.world?.get('map_space', s.spaceId)?.kind === 'plane';
+  const offered = disastersOn(flat);
+  useEffect(() => {
+    if (!offered.some((x) => x.id === s.disaster.id)) { const n = offered[0]; s.set({ disaster: { ...s.disaster, id: n.id, many: false, flatSize: asOffered(n, flat).size.value, preset: undefined, ...defaultLook(n.id) } }); }
+    else if (flat && s.disaster.many) s.set({ disaster: { ...s.disaster, many: false } });
+  }, [flat, s.disaster.id, s.disaster.many]);
+  const d0 = s.disaster, d = flat ? { ...d0, many: false } : d0, t = DISASTERS.find((x) => x.id === d.id)!, ts = asOffered(t, flat);
+  const set = (patch: Partial<typeof d>) => s.set({ disaster: { ...d0, ...patch } });
+  const size = disasterSize(d0, flat), setSize = (v: number) => set(flat ? { flatSize: v } : { size: v });
   const look = disasterLook(d);
-  const plan = planDisaster(d.id, d.size, d.windDeg, look);
+  const plan = planDisaster(d.id, size, d.windDeg, flat ? { ...look, flat: true } : look);
   // The disaster last placed, while it is there (D362: another shape for it).
   const last = (s.lastDisaster ?? []).filter((id) => s.world?.get('feature', id));
   const rec = s.recordEventId ? s.world?.get('event', s.recordEventId) : null;
@@ -206,31 +223,31 @@ export function DisasterToolOptions() {
   return (
     <div className="toolbar sub disaster-options" data-testid="disaster-options">
       <label className="inline" title={t.hint}>Disaster
-        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set({ id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...defaultLook(n.id) }); }} data-testid="disaster-kind">
-          {DISASTERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set(flat ? { id: n.id as DisasterId, flatSize: asOffered(n, true).size.value, ...defaultLook(n.id) } : { id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...defaultLook(n.id) }); }} data-testid="disaster-kind">
+          {offered.map((x) => <option key={x.id} value={x.id}>{asOffered(x, flat).name}</option>)}
         </select>
       </label>
-      <label className="inline" title="Start from a famous disaster's kind, size and look; then click the map.">Like
+      {!flat && <label className="inline" title="Start from a famous disaster's kind, size and look; then click the map.">Like
         <select value={d.preset && DISASTER_PRESETS.some((p) => p.id === d.preset && p.kind === d.id) ? d.preset : ''} onChange={(e) => { const p = DISASTER_PRESETS.find((x) => x.id === e.target.value); if (p) set({ id: p.kind, size: p.size, least: p.size, most: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look, preset: p.id }); else set({ preset: undefined }); }} data-testid="disaster-preset">
           <option value="">(none)</option>
           {DISASTER_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-      </label>
-      {(() => {
+      </label>}
+      {!flat && (() => {
         const p = DISASTER_PRESETS.find((x) => x.id === d.preset && x.kind === d.id);
         if (!p || d.many) return null;
         return <button className="small" onClick={() => placePreset(p)} title={`Placed at ${Math.abs(p.at[1]).toFixed(1)}° ${p.at[1] >= 0 ? 'N' : 'S'}, ${Math.abs(p.at[0]).toFixed(1)}° ${p.at[0] >= 0 ? 'E' : 'W'} on the date it happened (a new event), and the map taken there`} data-testid="disaster-preset-place">Place as it happened</button>;
       })()}
-      <label className="inline" title="One where you click, or many scattered along a brush stroke, each different.">Place
+      {!flat && <label className="inline" title="One where you click, or many scattered along a brush stroke, each different.">Place
         <select value={d.many ? 'many' : 'one'} onChange={(e) => set({ many: e.target.value === 'many' })} data-testid="disaster-place">
           <option value="one">One at a click</option><option value="many">Many with a brush</option>
         </select>
-      </label>
-      {!d.many && <label className="inline" title={`From ${t.size.min} to ${t.size.max}`}>{t.size.label}
-        <input type="number" min={t.size.min} max={t.size.max} step={t.size.step} value={d.size} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0) set({ size: v }); }} data-testid="disaster-size" /> {t.size.unit}
+      </label>}
+      {!d.many && <label className="inline" title={`From ${ts.size.min} to ${ts.size.max}`}>{ts.size.label}
+        <input type="number" min={ts.size.min} max={ts.size.max} step={ts.size.step} value={size} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && (v > 0 || (v === 0 && ts.size.min === 0))) setSize(v); }} data-testid="disaster-size" /> {ts.size.unit}
       </label>}
       {!d.many && d.id === 'nuclear' && <>
-        <span className="inline">{STRIKE_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-yield-${v}`}>{label}</button>)}</span>
+        <span className="inline">{(flat ? FLAT_STRIKE_SIZES : STRIKE_SIZES).map(([v, label, hint]) => <button key={v} className={`small ${size === v ? 'on' : ''}`} onClick={() => setSize(v)} title={hint} data-testid={`disaster-yield-${v}`}>{label}</button>)}</span>
         <label className="inline" title="Air: widest blast, little fallout. Ground: a crater, heavy fallout downwind.">Burst
           <select value={look.burst ?? 'air'} onChange={(e) => set({ burst: e.target.value as 'air' | 'ground' })} data-testid="disaster-burst">
             <option value="air">in the air</option><option value="ground">on the ground</option>
@@ -303,7 +320,7 @@ export function DisasterToolOptions() {
       {last.length > 0 && <button className="link" disabled={!last.length} onClick={() => s.execute((wd) => cmd.reshapeSources(wd, last, 1 + Math.floor(Math.random() * 999_983)))} data-testid="disaster-reshape" title={last.length ? 'Give the disaster you placed last another shape of its own' : 'Place a disaster first: then this gives it another shape'}>Another shape</button>}
       {d.many
         ? <span className="muted tool-hint" data-testid="disaster-hint">Drag across the map (or click): {d.count.toLocaleString('en')} {t.name.toLowerCase()}{d.count === 1 ? '' : 's'} scattered within {d.brushKm} km of the stroke, {d.over > 0 ? `one by one over ${d.over} ${d.overUnit}` : 'all at once'}, {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}; spreading conditions as circles, no craters; one undo takes it all back.</span>
-        : <span className="muted tool-hint" data-testid="disaster-hint">{t.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: no terrain)' : ''}; one undo takes it all back.</span>}
+        : <span className="muted tool-hint" data-testid="disaster-hint">{ts.hint}. Click the map: {plan.name.toLowerCase()} {rec ? `in "${rec.name}"` : `as a new event from ${fmt(s.time)}`}{plan.crater && !terrain ? ' (no crater: no terrain)' : ''}; one undo takes it all back.</span>}
     </div>
   );
 }

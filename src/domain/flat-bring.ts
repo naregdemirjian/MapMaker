@@ -12,6 +12,7 @@ import { worldSettings } from '../world-model/world-settings.ts';
 import type { RowDiff } from '../world-model/schema.ts';
 import { readSvg } from './bring-svg.ts';
 import { readDxf, isBinaryDxf, BINARY_REFUSED } from './bring-dxf.ts';
+import { fromWider, EARTH_RADIUS_M } from './map-place.ts';
 
 // ------------------------------------------------------------------------------------------------ what a file holds
 
@@ -61,12 +62,12 @@ export interface Brought {
 }
 
 /** Reads a file by its name and bytes. A binary DXF and anything not understood are refused in plain words. */
-export function readBrought(name: string, bytes: Uint8Array): Brought {
+export function readBrought(name: string, bytes: Uint8Array, radiusOf?: (planet: string) => number | null): Brought {
   const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase();
   const text = () => decode(bytes);
   if (ext === 'dxf') { if (isBinaryDxf(bytes)) throw new Error(BINARY_REFUSED); return readDxf(text(), name); }
   if (ext === 'svg') return readSvg(text(), name);
-  if (ext === 'geojson' || ext === 'json') return readGeoJSON(text(), name);
+  if (ext === 'geojson' || ext === 'json') return readGeoJSON(text(), name, radiusOf);
   throw new Error(`Map Maker brings in GeoJSON, DXF, SVG and PSD files; "${name}" is none of these.`);
 }
 /** UTF-8, or Windows' Latin letters for an older file that is not UTF-8. */
@@ -86,7 +87,7 @@ function osmLayer(p: Record<string, unknown>): string {
 }
 
 /** A GeoJSON file's features as shapes, layer by layer (its `layer` property, else its tags, else the file's name). */
-export function readGeoJSON(text: string, name: string): Brought {
+export function readGeoJSON(text: string, name: string, radiusOf?: (planet: string) => number | null): Brought {
   let doc: unknown;
   try { doc = JSON.parse(text); } catch { throw new Error(`"${name}" is not a GeoJSON file (it cannot be read as JSON).`); }
   const d = doc as { type?: string; features?: unknown[]; properties?: Record<string, unknown> };
@@ -100,7 +101,12 @@ export function readGeoJSON(text: string, name: string): Brought {
   };
   take(doc);
   if (!feats.length && d?.type !== 'FeatureCollection') throw new Error(`"${name}" is not a GeoJSON file (no features in it).`);
-  const own = d?.properties?.made_by === 'Map Maker' && typeof d.properties.width_m === 'number';
+  // (D647) Ours written at its real place (D643): degrees on its planet round its middle, turned as placed; back to its
+  // plan metres exactly (the planet's radius by its name, `radiusOf`; else the Earth's).
+  const pr = d?.properties, mid = pr?.middle;
+  const real = pr?.made_by === 'Map Maker' && typeof pr.placed_on === 'string' && Array.isArray(mid) && Number.isFinite(mid[0]) && Number.isFinite(mid[1]) && Array.isArray(pr.size_m)
+    ? { flatOn: false, c: [Number(mid[0]), Number(mid[1])] as [number, number], turn: Number(pr.turn_degrees) || 0, R: radiusOf?.(pr.placed_on as string) ?? EARTH_RADIUS_M } : null;
+  const own = d?.properties?.made_by === 'Map Maker' && (typeof d.properties.width_m === 'number' || !!real);
   const layers = new Map<string, BroughtLayer>();
   let holes = 0, odd = 0;
   const base = name.replace(/\.[^.]+$/, '');
@@ -138,6 +144,10 @@ export function readGeoJSON(text: string, name: string): Brought {
     geom(f.geometry);
   }
   const out: Brought = { format: 'geojson', file: name, frame: own ? 'plan' : 'units', layers: [...layers.values()].filter((l) => l.shapes.length), notes: [] };
+  if (real) for (const l of out.layers) for (const sh of l.shapes) for (let i = 0; i + 1 < sh.pts.length; i += 2) {
+    const q = fromWider(real, sh.pts[i], sh.pts[i + 1]) ?? [0, 0];
+    sh.pts[i] = Math.round(q[0] * 1000) / 1000; sh.pts[i + 1] = Math.round(q[1] * 1000) / 1000;
+  }
   if (holes) out.notes.push(`${holes.toLocaleString('en')} holes in areas left out (a map's areas have none)`);
   if (odd) out.notes.push(`${odd.toLocaleString('en')} features without a shape left out`);
   if (own) { out.ownMap = String(d.properties!.map ?? ''); return out; }

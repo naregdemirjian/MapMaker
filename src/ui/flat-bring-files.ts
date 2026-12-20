@@ -66,7 +66,7 @@ export async function bringInFiles(files: File[], view: View | null, hooks?: Bri
       if (/\.(psd|psb)$/i.test(file.name)) {
         const psd = readPsd(bytes, { useImageData: true, skipCompositeImageData: true, skipThumbnail: true, skipLinkedFilesData: true }) as unknown as { width: number; height: number; children?: PsdNode[] };
         b = psdBrought(psd, file.name);
-      } else b = readBrought(file.name, bytes);
+      } else b = readBrought(file.name, bytes, (planet) => store.world?.all('map_space').find((sp) => sp.name === planet && sp.kind === 'sphere')?.radius_m ?? null);
       if (!b.layers.length) { refused.push(`${file.name}: nothing in it that a map can show`); continue; }
       // Its where-file: by name, or the only one dropped with it.
       const w = wheres.get(stem(file.name)) ?? (wheres.size === 1 && (b.format === 'svg' || b.format === 'psd') ? [...wheres.values()][0] : null);

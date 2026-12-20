@@ -62,7 +62,7 @@ export interface TerrainSea {
   band?: number;
 }
 const TODAY: TerrainSea = { level: 0, mask: null, maskKey: '' };
-export const PROJ: Partial<Record<ProjectionName, number>> = { equirectangular: 0, mercator: 1, equalEarth: 2, naturalEarth: 3 };
+export const PROJ: Partial<Record<ProjectionName, number>> = { equirectangular: 0, mercator: 1, equalEarth: 2, naturalEarth: 3, flat: 4 };
 
 /**
  * Undoing the projection on the graphics card: a plane point (x, and y up) to [longitude, latitude]
@@ -96,6 +96,10 @@ export const INVERT_PLANE = `bool invertPlane(vec2 p, out vec2 ll) {
     }
     float q2 = phi * phi;
     lam = p.x / (0.8707 + q2 * (-0.131979 + q2 * (-0.013791 + q2 * q2 * q2 * (0.003971 - 0.001529 * q2))));
+  } else if (u_proj == 4) {
+    // (A flat map's hidden sphere, D647: the gnomonic projection about its middle, plane.ts.)
+    lam = atan(p.x);
+    phi = atan(p.y * cos(lam));
   }
   ll = vec2(lam, phi);
   if (abs(phi) > PI / 2.0 + 1e-6) ok = false;

@@ -183,3 +183,31 @@ export function countryLines(world: World, engine: Engine): CountryLine[] {
   memo.set(engine, { key, lines });
   return lines;
 }
+
+/**
+ * (D648) Countries' lines in order, so that their bends cross few lines: each country beside the one it broke away
+ * from (below it, the latest nearest: an earlier one's bend then passes where a later one's line does not run yet),
+ * and one that came from no one shown beside the one it joined (above it, the first to end nearest, for the same
+ * reason); those beside no one by their first land. Given in order of their first land.
+ */
+export function countryOrder<T extends Pick<CountryLine, 'entity' | 'parent' | 'joined'> & { end: CountryLine['end'] }>(given: readonly T[]): T[] {
+  const ids = new Set(given.map((x) => x.entity)), below = new Map<string, T[]>(), above = new Map<string, T[]>(), roots: T[] = [];
+  const add = (m: Map<string, T[]>, k: string, x: T) => { const l = m.get(k) ?? []; l.push(x); m.set(k, l); };
+  for (const x of given) {
+    if (x.parent && x.parent !== x.entity && ids.has(x.parent)) add(below, x.parent, x);
+    else if (x.joined && x.joined !== x.entity && ids.has(x.joined)) add(above, x.joined, x);
+    else roots.push(x);
+  }
+  const t = (x: T) => (x.end ? x.end.day + x.end.ms / 864e5 : Infinity);
+  const seen = new Set<string>();
+  const block = (x: T): T[] => {
+    if (seen.has(x.entity)) return [];
+    seen.add(x.entity);
+    const up = [...(above.get(x.entity) ?? [])].sort((a, b) => t(b) - t(a)).flatMap(block);
+    const down = [...(below.get(x.entity) ?? [])].reverse().flatMap(block);
+    return [...up, x, ...down];
+  };
+  const out = roots.flatMap(block);
+  for (const x of given) out.push(...block(x)); // (a ring of parents: each once all the same)
+  return out;
+}

@@ -47,8 +47,13 @@ export interface StoryPage { size: string; portrait: boolean; margin: number }
 export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.06 };
 
 export interface StorySettings {
-  /** One line, a line for each group, or (D628) a line for each who takes part (its events' `takesPart`). */
-  lines: 'one' | 'groups' | 'takesPart';
+  /**
+   * One line, a line for each group, (D628) a line for each who takes part (its events' `takesPart`), or (D648) a line
+   * for each country, from its first land on the map to its last (story-countries.ts).
+   */
+  lines: 'one' | 'groups' | 'takesPart' | 'countries';
+  /** (D648) With a line for each country: every country of the time shown, not only those with events. Missing: only those. */
+  allCountries?: boolean;
   /**
    * (D629) Where lines share a stop: true, they meet (come together into one stop and part after it); false, they stay
    * apart, bridged. Missing in story lines kept before: bridged, as then (a line for each who takes part chosen anew
@@ -146,7 +151,8 @@ export function storySettings(world: World, id: string | null): StorySettings {
   const row = id ? world.get('story', id) : undefined;
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
-    lines: got.lines === 'groups' || got.lines === 'takesPart' ? got.lines : 'one',
+    lines: got.lines === 'groups' || got.lines === 'takesPart' || got.lines === 'countries' ? got.lines : 'one',
+    ...(got.allCountries === true ? { allCountries: true } : {}),
     ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
     ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
     ...(got.direction === 'down' ? { direction: 'down' as const } : {}),

@@ -25,7 +25,9 @@ import { iconPath, iconTransform } from '../story-icons.ts';
 import { pageOf, pageShape, pageFit, pagePixels } from '../story-pages.ts';
 import { pinAnchor, pinnedPlace, pinAt, moveTo, nearestEvent, type Anchor } from '../story-pin.ts';
 import { snapNear, dateAt, dropAt, planStopDrop, applyDrop, pullOut, type Snap, type DropPlan } from '../story-move.ts';
-import { takesPartOf, partLine, partLines, type TakesPart } from '../../domain/takes-part.ts';
+import { takesPartOf, partLine, partLines, suggestedTakesPartAll, type TakesPart } from '../../domain/takes-part.ts';
+import { countryLines, countryOrder, type CountryLine } from '../../domain/story-countries.ts';
+import type { SLSpan } from '../storyline-layout.ts';
 import { rowBreaks, makeTurn, pageRowWidth, turnBox, rowBands, type Span, type Drawn } from '../story-turn.ts';
 
 const ONE = '__story';
@@ -124,7 +126,8 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart> }
+interface Built { laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
+  /** (D648) What each event's map changes name (with a line for each country). */ named: Map<string, string[]> }
 
 /** A line's name and colour; (D629) for one who takes part, its name at its first event and its later names along it. */
 interface LineInfo { name: string; color: string; renames?: Array<{ t: number; name: string }> }
@@ -352,6 +355,12 @@ export function StoryLine() {
     // (D629) The first and last dates each one takes part on (its name is shown as at the first, and as it changes).
     const partSpan = new Map<string, { a: Instant; b: Instant }>();
     const partName = (one: TakesPart) => ('entity' in one ? world.get('entity', one.entity)?.name ?? '' : one.name);
+    // (D648) A line for each country: each country's line from the map's history, and an event on the lines of the
+    // countries it involves (who takes part, and who its map changes name).
+    const byCountries = settings.lines === 'countries', engine = store.engine;
+    const cLines: CountryLine[] = byCountries && engine ? countryLines(world, engine) : [];
+    const cOf = new Map(cLines.map((x) => [x.entity, x])), named = byCountries ? suggestedTakesPartAll(world) : new Map<string, string[]>();
+    const withEvents = new Set<string>();
     for (const e of world.all('event')) {
       if (!listedHere(e) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
       const look = settings.looks[e.id] ?? {};
@@ -371,14 +380,19 @@ export function StoryLine() {
       typesUsed.add(e.type_id);
       labels.set(e.id, label);
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => known.has(g));
-      const parts = byParts ? takesPartOf(e.presentation, world) : [];
+      const ticked = takesPartOf(e.presentation, world), parts = byParts ? ticked : [];
+      const countries = byCountries ? [...new Set([...ticked.flatMap((x) => ('entity' in x ? [x.entity] : [])), ...(named.get(e.id) ?? [])])].filter((id) => cOf.has(id)) : [];
+      for (const c of countries) withEvents.add(c);
       if (parts.length) {
         partsOf.push({ t0, parts });
         const last = end ?? start;
         for (const one of parts) { const k = partLine(one), had = partSpan.get(k); partSpan.set(k, had ? { a: compare(start, had.a) < 0 ? start : had.a, b: compare(last, had.b) > 0 ? last : had.b } : { a: start, b: last }); }
       }
-      const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED]) : [ONE];
+      const lines = settings.lines === 'groups' ? (gs.length ? gs : [cmd.UNGROUPED]) : byParts ? (parts.length ? parts.map(partLine) : [cmd.UNGROUPED])
+        : byCountries ? (countries.length ? countries.map((c) => partLine({ entity: c })) : [cmd.UNGROUPED]) : [ONE];
       evs.push({
+        // (D648) Whose it is: in the Bars look a moment sits only on a bar of someone it shares.
+        who: [...new Set([...gs, ...ticked.map(partLine), ...countries.map((c) => partLine({ entity: c }))])],
         // (D636) Down the page a name's box lies across the line as it is wide, and along it as it is high.
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: down ? { w: label.h, h: label.w } : { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
@@ -390,7 +404,20 @@ export function StoryLine() {
       first = Math.min(first, t0); last = Math.max(last, t1 ?? t0);
     }
     const partList = byParts ? partLines(partsOf, partName) : [];
-    const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : byParts ? [...partList.map((p) => p.line), cmd.UNGROUPED] : [ONE];
+    // (D648) The countries drawn (those with events, or every one), each after the one it broke away from (the latest
+    // nearest: an earlier one's bend then passes where the later's line is not yet), with their own dates.
+    const cShown = byCountries ? countryOrder(cLines.filter((x) => settings.allCountries || withEvents.has(x.entity))) : [];
+    const cSpans = new Map<string, SLSpan>();
+    {
+      const shown = new Set(cShown.map((x) => x.entity)), yr = (t: Instant | null) => (t ? toApproxYear(t) : null);
+      for (const x of cShown) {
+        const gaps: Array<[number, number]> = [];
+        for (let i = 1; i < x.spans.length; i++) { const a = x.spans[i - 1].end, b = x.spans[i].start; if (a && b) gaps.push([toApproxYear(a), toApproxYear(b)]); }
+        cSpans.set(partLine({ entity: x.entity }), { t0: yr(x.start), t1: yr(x.end), from: x.parent && shown.has(x.parent) ? partLine({ entity: x.parent }) : null, into: x.joined && shown.has(x.joined) ? partLine({ entity: x.joined }) : null, ...(gaps.length ? { gaps } : {}) });
+      }
+    }
+    const lines = settings.lines === 'groups' ? [...groups.map((g) => g.id), cmd.UNGROUPED] : byParts ? [...partList.map((p) => p.line), cmd.UNGROUPED]
+      : byCountries ? [...cShown.map((x) => partLine({ entity: x.entity })), cmd.UNGROUPED] : [ONE];
     const pxPerYear = last > first ? (Math.max(4, evs.length) * step * 1.5) / (last - first) : 1;
     const m: Partial<SLMetrics> = {
       stem: st.names.stem, stop: Math.max(st.stops.size, Object.values(settings.typeLooks).some((t) => iconPath(t.icon)) ? ICON_STOP : 0), line: st.lines.width, laneGap: st.layout.laneGap, lineGap: st.layout.lineGap, bend: st.layout.bendLength,
@@ -423,17 +450,24 @@ export function StoryLine() {
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
     m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const laid = layoutStoryline(evs.filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
-      { ruler: settings.ruler, step, pxPerYear, lines, folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one' });
+      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : {}) });
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
     // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
     // name as first written), and where it is renamed along its line, the new name there.
-    const engine = store.engine;
     for (const p of partList) {
       const span = partSpan.get(p.line), ent = 'entity' in p.one ? p.one.entity : null;
       const at = ent && span && engine ? engine.nameAt(ent, span.a) : null;
       const renames = ent && span && engine ? engine.namesOf(ent).filter((r) => compare(r.t, span.a) > 0 && compare(r.t, span.b) <= 0).map((r) => ({ t: toApproxYear(r.t), name: r.name })) : [];
       info.set(p.line, { name: (at ?? partName(p.one)) || 'Someone', color: (ent ? world.get('entity', ent)?.color : '') || st.lines.color, ...(renames.length ? { renames } : {}) });
+    }
+    // (D648) Each country's line in its colour, named as at its start (from the beginning: as before its first rename),
+    // and its later names along it.
+    for (const x of cShown) {
+      const ent = world.get('entity', x.entity), all = engine ? engine.namesOf(x.entity) : [];
+      const at = x.start && engine ? engine.nameAt(x.entity, x.start) : null;
+      const renames = all.filter((r) => !x.start || compare(r.t, x.start) > 0).map((r) => ({ t: toApproxYear(r.t), name: r.name }));
+      info.set(partLine({ entity: x.entity }), { name: at ?? (x.start ? null : all[0]?.name) ?? ent?.name ?? 'A country', color: ent?.color || st.lines.color, ...(renames.length ? { renames } : {}) });
     }
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
@@ -444,7 +478,7 @@ export function StoryLine() {
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map(partList.map((p) => [p.line, p.one])) };
+    return { laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }])]), named };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const { laid, labels, info, inactive, names, f, spans, secFont } = built;
@@ -684,7 +718,7 @@ export function StoryLine() {
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : ''} (Design: "A line for")`, 'info');
+    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -884,7 +918,7 @@ export function StoryLine() {
     // (Into a box only one at a time, and not into its own; several chosen go to the date and line.)
     const box = target.box && !d.others.length ? target.box.id : null;
     try {
-      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups', byParts: settings.lines === 'takesPart', partOf: (line) => built.parts.get(line) ?? null }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
+      const plan = planStopDrop(world, { id: d.id, from: d.line, start, line: target.line, box, others: d.others, byGroups: settings.lines === 'groups', byParts: settings.lines === 'takesPart' || settings.lines === 'countries', partOf: (line) => built.parts.get(line) ?? null, ...(settings.lines === 'countries' ? { named: (id: string) => built.named.get(id) ?? [] } : {}) }, (t) => calendarNow().format(t, ev.precision === 'year' ? 'year' : 'day'));
       return { plan, refused: null, at: plan.retime[0]?.start ?? fromStore(ev.start_day, ev.start_ms), box, line: target.line };
     } catch (err) {
       return { plan: null, refused: (err as Error).message, at: start, box, line: target.line };
@@ -922,7 +956,7 @@ export function StoryLine() {
       const g = r.box ? laid.grounds.find((x) => x.id === r.box) : null, ln = laid.lines.find((l) => l.id === r.line);
       const across = !r.box && settings.lines !== 'one' && r.line !== null && r.line !== d.line;
       // (D628) Onto Other events from one's line, with a line for each who takes part: that one no longer takes part.
-      const leaves = across && settings.lines === 'takesPart' && r.line === cmd.UNGROUPED;
+      const leaves = across && (settings.lines === 'takesPart' || settings.lines === 'countries') && r.line === cmd.UNGROUPED;
       const where = r.box ? ` · inside "${names.get(r.box) ?? 'it'}"` : leaves ? ` · ${info.get(d.line)?.name ?? 'it'} no longer takes part` : across ? ` · onto ${r.line === cmd.UNGROUPED ? 'Other events' : `"${info.get(r.line!)?.name ?? 'the line'}"`}` : '';
       const gy = g ? Math.max(g.y0 + 10, Math.min(g.y1 - 10, p.y + oy)) : across && ln ? ln.y : d.sy;
       const q = screenPt(e);
@@ -1361,13 +1395,20 @@ export function StoryLine() {
           </g>
         );
       })}
+      {/* (D648) Where a country holds no land for a while, its line dashed and faint. */}
+      {cut && laid.lines.filter((l) => l.gaps?.length).map((l) => {
+        const w = settings.lineLooks[l.id]?.width ?? st.lines.width, c = lineColour(l.id);
+        return <g key={`gap${l.id}`} pointerEvents="none" data-testid="sl-line-gap">{l.gaps!.map(([a, b]) => (
+          <g key={a}><line x1={a} x2={b} y1={l.y} y2={l.y} stroke={bg} strokeWidth={w + 2} /><line x1={a} x2={b} y1={l.y} y2={l.y} stroke={c} strokeWidth={Math.max(1.5, w / 2)} strokeDasharray={`${Math.max(4, w * 1.5)} ${Math.max(4, w * 1.5)}`} opacity={0.7} /></g>))}</g>;
+      })}
       {cut && st.lines.ends !== 'none' && laid.lines.map((l) => {
         const c = lineColour(l.id), w = settings.lineLooks[l.id]?.width ?? st.lines.width;
         // (D629) Where a line starts or ends in a meeting, its end is there.
         const pts = laid.paths.find((p) => !p.strand && p.line === l.id)?.pts, [ax, ay] = pts?.[0] ?? [l.x0, l.y], [bx, by] = pts?.[pts.length - 1] ?? [l.x1, l.y];
+        // (D648) No end where a line bends off another or into one: it goes on there.
         return st.lines.ends === 'arrow'
-          ? <path key={`e${l.id}`} d={`M${bx - w * 1.5},${by - w * 2.2} L${bx + w * 2.5},${by} L${bx - w * 1.5},${by + w * 2.2} Z`} fill={c} />
-          : <g key={`e${l.id}`}><circle cx={ax} cy={ay} r={w * 1.4} fill={c} /><circle cx={bx} cy={by} r={w * 1.4} fill={c} /></g>;
+          ? (l.into ? null : <path key={`e${l.id}`} d={`M${bx - w * 1.5},${by - w * 2.2} L${bx + w * 2.5},${by} L${bx - w * 1.5},${by + w * 2.2} Z`} fill={c} />)
+          : <g key={`e${l.id}`}>{!l.from && <circle cx={ax} cy={ay} r={w * 1.4} fill={c} />}{!l.into && <circle cx={bx} cy={by} r={w * 1.4} fill={c} />}</g>;
       })}
       {/* (D505, storyline-5) On screen a line's name stays in view at the left; in the saved picture, at the line's start. */}
       {cut && laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
@@ -1416,7 +1457,9 @@ export function StoryLine() {
             </g>);
         });
         if (breaks) return <g key={`n${l.id}`}>{marks}</g>;
-        const sx = down ? l.x0 - 10 : l.x0 - 8, sy = down ? l.y : l.y + 4;
+        // (D648) A line that bends off another is named before the bend, on its own level.
+        const lx0 = l.from ? Math.min(l.x0, l.from.x) : l.x0;
+        const sx = down ? lx0 - 10 : lx0 - 8, sy = down ? l.y : l.y + 4;
         if (!win.stick || sx - nameW >= left) return <g key={`n${l.id}`}><text transform={up(sx, l.y)} x={sx} y={sy} textAnchor={down ? 'middle' : 'end'} style={{ font, fill: lineColour(l.id), ...(down ? halo : {}) }}>{name}</text>{marks}</g>;
         if (l.x1 < left + 40 || l.x0 > win.x1) return null;
         // (Pinned at the left: the name it has there.)
@@ -1533,7 +1576,7 @@ export function StoryLine() {
         const near = settings.lines !== 'one' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
         if (near && near.id !== cmd.UNGROUPED && settings.lines === 'groups' && world.get('event_group', near.id)) store.newEventGroup = near.id;
         // (D629) Beside one who takes part's line: they are already ticked in New event.
-        if (near && settings.lines === 'takesPart') store.newEventTakesPart = built.parts.get(near.id) ?? null;
+        if (near && (settings.lines === 'takesPart' || settings.lines === 'countries')) store.newEventTakesPart = built.parts.get(near.id) ?? null;
         store.set({ dialog: 'new-event' });
       }}
       onContextMenu={(e) => {

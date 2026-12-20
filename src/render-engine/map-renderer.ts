@@ -48,12 +48,14 @@ import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
-import { spreadRaster, SLOPED_CELLS, type SpreadRaster, type SpreadKind } from '../domain/spread.ts';
+import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
+import { heightsOf } from '../domain/flat-ground.ts';
 import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
-import { flatOf, useYear } from '../domain/flat.ts';
+import { flatOf, useYear, radiusOf, seaNow, thingsOf, standsIn, yearShown } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
 import { StarMapRenderer, STAR_PASSES } from './star-map-renderer.ts';
 import { isStarMap } from '../world-model/star-map.ts';
@@ -117,7 +119,7 @@ function parseCss(c: string): [number, number, number] | null {
 }
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
-function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: ElevationGrid, gridKey: string, planetKm: number): SpreadRaster {
+function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number): SpreadRaster {
   const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}`;
   let g = spreads.get(key);
   if (!g) {
@@ -126,6 +128,17 @@ function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], g
     while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
   }
   return g;
+}
+/** (D647) A flood to a level over a flat map, worked out once for its place, level-free (the level is drawn) and the ground. */
+function levelFor(s: FieldSource, centre: [number, number], g: FlatFieldGround): SpreadRaster {
+  const key = `level|${g.key}|${centre[0]},${centre[1]}`;
+  let r = spreads.get(key);
+  if (!r) {
+    r = levelRaster(s, centre, g.at, g.sea, g.box, g.key);
+    spreads.set(key, r);
+    while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
+  }
+  return r;
 }
 /** A short name for the sources of a field picture: a hash of everything the shader is given (FNV-1a over the numbers). */
 function hashInstances(inst: FieldInstance[]): string {
@@ -3028,11 +3041,15 @@ export class MapRenderer {
     } else if (base) this.layered(base.name, ctx, base.key, at, base.draw, null, null, opens);
 
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
-    if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
-    // Nuclear strikes drawn as map rings, with their legend (D364).
-    this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
-    if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
-    else this.lastFields = [];
+    // (D647: on a flat map, over its roads and buildings, below.)
+    const fieldsNow = () => {
+      if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
+      // Nuclear strikes drawn as map rings, with their legend (D364).
+      this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
+      if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
+      else this.lastFields = [];
+    };
+    if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is
     // labelled from the lowest layer it is on.
     // (Close in, where the finer heights draw the coast, D176, a name in view goes on their land: the coarser mask
@@ -3069,6 +3086,7 @@ export class MapRenderer {
       // (Roads, buildings and symbols kept as a picture that slides while the map is dragged; names placed every frame.)
       const shapes = (['flat-roads', 'flat-buildings', 'flat-symbols'] as const).filter((p) => opts.passes.has(p));
       if (shapes.length) this.layered('flat-shapes', ctx, partKey(`flat-shapes|${shapes.join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}`), at, (c) => this.flatPainter.overShapes(c, view, world, spaceId, opts.passes));
+      fieldsNow();
       if ((['flat-names', 'flat-pictures', 'flat-sheet', 'flat-ground'] as const).some((p) => opts.passes.has(p))) this.flatPainter.overTop(ctx, view, world, spaceId, opts.passes, opts.mediaSeconds ?? 0);
     }
     this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
@@ -3130,8 +3148,11 @@ export class MapRenderer {
   private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null, land?: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): void {
     this.lastFields = [];
     const space = world.get('map_space', spaceId);
-    if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
-    const radiusKm = (space.radius_m ?? 6371008.8) / 1000;
+    // (D647: and on a flat map, on its hidden sphere; spreading over its own ground.)
+    const flat = !!space && space.kind === 'plane' && sheet.kind === 'flat';
+    if (!space || !(flat || (space.kind === 'sphere' && sheet.kind !== 'flat'))) return;
+    const radiusKm = (flat ? radiusOf(space) : space.radius_m ?? 6371008.8) / 1000;
+    const flatGround = flat ? this.flatGroundOf(world, spaceId, radiusKm * 1000) : null;
     const [k, e, f] = sheet.placement(view);
     const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
     const W = ctx.canvas.width, H = ctx.canvas.height;
@@ -3174,11 +3195,14 @@ export class MapRenderer {
       let grounded = false;
       for (const a of active) {
         // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
-        if (a.source.shape === 'spread' && terrain) {
-          const g = spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain.grid, terrain.key, radiusKm);
+        if (a.source.shape === 'spread' && (terrain || flatGround)) {
+          // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
+          const g = flatGround
+            ? (a.source.level && a.source.spread === 'flood' ? levelFor(a.source, [a.lon, a.lat], flatGround) : spreadFor(a.source.spread, a.source, [a.lon, a.lat], flatGround.at, flatGround.key, radiusKm))
+            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm);
           const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
           for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: a.source.intensity * a.strength });
+            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength) });
           }
           continue;
         }
@@ -3204,7 +3228,7 @@ export class MapRenderer {
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
             // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
             // (A ring's: its crests' spacing and how many, D366.)
-            phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, 0] : edgePhases(a.source.seed),
+            phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
           });
         }
@@ -3214,7 +3238,7 @@ export class MapRenderer {
       // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
       const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
       const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
-      const mask = grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
+      const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
       const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask);
       if (!image) continue;
       ctx.save();
@@ -3258,6 +3282,50 @@ export class MapRenderer {
   }
   private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
 
+  /** (D647) A flat map's ground as the fields read it: heights at a place of its hidden sphere, its sea, its box, kept while they stay. */
+  private flatGroundKept: FlatFieldGround | null = null;
+  private flatGroundOf(world: World, spaceId: string, radiusM: number): FlatFieldGround {
+    const f = flatOf(world.get('map_space', spaceId));
+    const hs = heightsOf(world, spaceId), sea = f?.ground ? seaNow(f.ground) : 0;
+    const lakes = thingsOf(world, spaceId).filter((t) => t.kind === 'lake' && t.geom.length >= 6 && standsIn(t, yearShown()));
+    const key = `${spaceId}|${hs?.key ?? 'even'}|${sea}|${radiusM}|${f?.width}x${f?.height}|${lakes.map((t) => t.id).join(',')}|${world.tableRevision('flat_thing')}`;
+    if (this.flatGroundKept?.key === key) return this.flatGroundKept;
+    this.flatGroundKept = flatFieldGround(key, radiusM, f?.width ?? 1, f?.height ?? 1, hs, sea, lakes.map((t) => t.geom));
+    return this.flatGroundKept;
+  }
+  /**
+   * (D647) A flat map's land for the fields kept to land or sea: opaque above its sea, from its heights (null: no
+   * heights, all land), over the whole canvas at most FIELD_LAND_MOST pixels across. Kept while the frame stays.
+   */
+  private flatLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, g: FlatFieldGround): FieldMask | null {
+    const hs = g.heights;
+    if (!hs) return null;
+    const W = ctx.canvas.width, H = ctx.canvas.height, k = Math.min(1, FIELD_LAND_MOST / Math.max(W, H));
+    const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+    const [pk, pe, pf] = sheet.placement(view);
+    const m = ctx.getTransform().multiply(new DOMMatrix([pk, 0, 0, pk, pe, pf]));
+    const key = `flat|${g.key}|${w}x${h}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${sheet.S},${sheet.ox},${sheet.oy}`;
+    let c = this.fieldLandCanvas;
+    if (!c || c.canvas.width !== w || c.canvas.height !== h) {
+      const canvas = new OffscreenCanvas(w, h);
+      c = this.fieldLandCanvas = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+    }
+    if (c.key !== key) {
+      const img = new OffscreenCanvas(hs.cols, hs.rows), ic = img.getContext('2d')!, data = ic.createImageData(hs.cols, hs.rows);
+      for (let i = 0; i < hs.cols * hs.rows; i++) { data.data[4 * i] = data.data[4 * i + 1] = data.data[4 * i + 2] = 255; data.data[4 * i + 3] = hs.h[i] > g.sea ? 255 : 0; }
+      ic.putImageData(data, 0, 0);
+      const R = g.radiusM, S = sheet.S, cs = (S * hs.cell) / R;
+      const gx = c.ctx;
+      gx.setTransform(1, 0, 0, 1, 0, 0);
+      gx.clearRect(0, 0, w, h);
+      gx.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(m).multiply(new DOMMatrix([cs, 0, 0, cs, S * (hs.x0 / R - sheet.ox), S * (-hs.y0 / R - sheet.oy)])));
+      gx.imageSmoothingEnabled = true;
+      gx.drawImage(img, 0, 0);
+      c.key = key;
+    }
+    return { canvas: c.canvas, key };
+  }
+
   /** (For tests: how many strikes' rings the last frame drew, D364, and how many disasters' danger zones, D365.) */
   lastRings = 0;
   lastZones = 0;
@@ -3270,7 +3338,7 @@ export class MapRenderer {
    */
   private drawStrikeRings(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, spaceId: string, t: Instant, frameAt: DOMMatrix): void {
     const space = world.get('map_space', spaceId);
-    if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
+    if (!space || !((space.kind === 'plane' && sheet.kind === 'flat') || (space.kind === 'sphere' && sheet.kind !== 'flat'))) return;
     const all = [...disasterThings(world).values()].filter((th) => th.spaceId === spaceId && th.t && compare(th.t, t) <= 0);
     const things = all.filter((th) => th.kind === 'nuclear' && th.look?.rings && daysBetween(th.t!, t) <= lifespan(th.parts.find((p) => p.part === 0)?.source ?? DEFAULT_SOURCES.damage));
     // (Danger zones, D365: while they stand.)
@@ -3278,7 +3346,7 @@ export class MapRenderer {
     // (Earthquakes in stages, D366: their faults while their ruins last, and their aftershocks.)
     const quakes = all.filter((th) => th.kind === 'earthquake' && th.look?.stages && !th.parts[0]?.source.hidden && daysBetween(th.t!, t) <= lifespan(th.parts[0]?.source ?? DEFAULT_SOURCES.damage));
     if (!things.length && !zoned.length && !quakes.length) return;
-    const R = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
+    const R = (space.kind === 'plane' ? radiusOf(space) : space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
     const [k, e, f] = sheet.placement(view);
     const m = ctx.getTransform().multiply(new DOMMatrix([k, 0, 0, k, e, f]));
     const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90;

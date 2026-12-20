@@ -66,7 +66,8 @@ test('a disaster placed with one command: an event from its moment, its layers, 
   assert.throws(() => cmd.addDisaster(world, { spaceId, disaster: 'tsunami' as never, size: 1, at: [0, 0], t }), /Unknown kind/);
   assert.throws(() => cmd.addDisaster(world, { spaceId, disaster: 'flood', size: 5, at: [0, 99], t }), /not on the map/);
   const town = cmd.createFlatMap(world, 'Town', 5).result;
-  assert.throws(() => cmd.addDisaster(world, { spaceId: town, disaster: 'flood', size: 5, at: [0, 0], t }), /round maps/);
+  // (D647: a flat map takes the disasters it offers, sized in metres; not the others.)
+  assert.throws(() => cmd.addDisaster(world, { spaceId: town, disaster: 'volcano', size: 5, at: [0, 0], t }), /not offered on flat maps/);
   // A blank world has no terrain: an impact leaves its conditions, not a crater.
   const blank = cmd.createWorld(world, 'Blank', 3000).result;
   cmd.addDisaster(world, { spaceId: blank, disaster: 'meteor', size: 500, at: [0, 0], t });

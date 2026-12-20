@@ -38,7 +38,7 @@ import { relationKind, isRelationKind, type RelationKind } from './relations.ts'
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
-import { planDisaster, isDisasterId, lookChecked, oldLook, DISASTERS, type DisasterId, type DisasterLook } from './disasters.ts';
+import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook } from './disasters.ts';
 import { disasterThings, disasterTagOf, type DisasterTag, type DisasterThing } from './disaster-things.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
@@ -4356,20 +4356,24 @@ export function addFieldSources(world: World, o: { layerId: string; sources: Arr
  */
 export function addDisaster(world: World, o: { spaceId: string; disaster: DisasterId; size: number; windDeg?: number; at: [number, number]; t: Instant; eventId?: string | null; seed?: number; look?: DisasterLook }): CommandResult<string> {
   const space = world.get('map_space', o.spaceId);
-  if (!space || space.kind !== 'sphere') throw new Error('Disasters are placed on round maps.');
+  if (!space || (space.kind !== 'sphere' && space.kind !== 'plane')) throw new Error('Disasters are placed on round and flat maps.');
   if (!isDisasterId(o.disaster)) throw new Error('Unknown kind of disaster.');
+  // (D647: on a flat map, the disasters it offers, sized as it sizes them.)
+  const flat = space.kind === 'plane';
+  if (flat && !DISASTERS.find((d) => d.id === o.disaster)!.flat) throw new Error('That disaster is not offered on flat maps.');
   const [lon0, lat] = o.at;
   if (!Number.isFinite(lon0) || !Number.isFinite(lat) || Math.abs(lat) > 90) throw new Error('That place is not on the map.');
   const lon = ((lon0 + 540) % 360) - 180;
   const ev = o.eventId ? world.get('event', o.eventId) : null;
   if (o.eventId && !ev) throw new Error('That event no longer exists.');
-  const look = lookOf(o.look), t0 = DISASTERS.find((d) => d.id === o.disaster)!;
+  const look = flat ? { ...(lookOf(o.look) ?? defaultLook(o.disaster)), flat: true as const } : lookOf(o.look), t0 = DISASTERS.find((d) => d.id === o.disaster)!;
+  const range = flat ? t0.flat!.size : t0.size;
   const plan = planDisaster(o.disaster, o.size, o.windDeg ?? 90, look);
   return run(world, plan.name, (tx) => {
     const eventId = ev ? ev.id : insertEventIn(tx, { name: plan.name, start: o.t, end: null });
     const at = ev && compare(o.t, fromStore(ev.start_day, ev.start_ms)) > 0 ? o.t : null;
     // (One thing, D363: each of its sources says which disaster it is of and what was asked for.)
-    const x = Math.max(t0.size.min, Math.min(t0.size.max, Number.isFinite(o.size) ? o.size : t0.size.value));
+    const x = Math.max(range.min, Math.min(range.max, Number.isFinite(o.size) ? o.size : range.value));
     disasterIn(tx, space.id, plan, lon, lat, eventId, at, o.t, o.seed ?? 1, { id: newId('dis'), kind: o.disaster, size: x, windDeg: o.windDeg ?? 90, ...(look ? { look } : {}), ...(ev ? {} : { own: true as const }) });
     return eventId;
   });
@@ -4407,7 +4411,9 @@ function adopt(tx: Tx, th: DisasterThing): void {
  */
 export function updateDisaster(world: World, id: string, patch: { size?: number; windDeg?: number; wind?: DisasterLook['wind']; ground?: DisasterLook['ground']; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean; stages?: boolean; tsunami?: boolean }): CommandResult {
   const th = thingOf(world, id), t0 = DISASTERS.find((d) => d.id === th.kind)!;
-  const size = patch.size === undefined ? th.size : Math.max(t0.size.min, Math.min(t0.size.max, Number.isFinite(patch.size) ? patch.size : th.size));
+  // (D647: one placed on a flat map keeps the flat map's sizes.)
+  const range = th.look?.flat && t0.flat ? t0.flat.size : t0.size;
+  const size = patch.size === undefined ? th.size : Math.max(range.min, Math.min(range.max, Number.isFinite(patch.size) ? patch.size : th.size));
   const windDeg = patch.windDeg === undefined || !Number.isFinite(patch.windDeg) ? th.windDeg : ((patch.windDeg % 360) + 360) % 360;
   // (A look chosen for a disaster drawn the way before D362 gives it the shapes of D362; a burst chosen for a strike of
   // D362, its stages of D364.)
@@ -4417,7 +4423,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
@@ -4576,7 +4582,7 @@ export function removeDisaster(world: World, id: string): CommandResult {
  */
 export function addDisasterScatter(world: World, o: { spaceId: string; disaster: DisasterId; least: number; most: number; windDeg?: number; path: Array<[number, number]>; widthKm: number; count: number; spreadDays: number; t: Instant; eventId?: string | null; seed?: number; look?: DisasterLook }): CommandResult<string> {
   const space = world.get('map_space', o.spaceId);
-  if (!space || space.kind !== 'sphere') throw new Error('Disasters are placed on round maps.');
+  if (!space || space.kind !== 'sphere') throw new Error('Many disasters with a brush are placed on round maps.');
   if (!isDisasterId(o.disaster)) throw new Error('Unknown kind of disaster.');
   const path = o.path.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[1]) <= 90).map(([lon, lat]) => [Math.round(((((lon + 540) % 360) - 180)) * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5] as [number, number]);
   if (!path.length) throw new Error('That place is not on the map.');

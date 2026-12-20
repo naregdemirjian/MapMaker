@@ -5,26 +5,39 @@
 // fade by themselves, the crater stays. The sizes are rough rules for a map, not physics.
 import type { FieldSource, FieldType } from './fields.ts';
 
-export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident';
+export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident' | 'bombardment';
 
 export interface DisasterTemplate {
   id: DisasterId; name: string; hint: string;
   /** Its size: what is asked, its unit, usual value and range; whether it has a plume carried by the wind. */
   size: { label: string; unit: string; value: number; min: number; max: number; step: number };
   wind: boolean;
+  /**
+   * On a flat map (D647): offered there, its name and its size there (in metres, the map's own heights for a flood);
+   * absent: not offered on flat maps. `flatOnly`: offered on flat maps alone.
+   */
+  flat?: { name: string; hint: string; size: { label: string; unit: string; value: number; min: number; max: number; step: number } };
+  flatOnly?: true;
 }
 
 export const DISASTERS: DisasterTemplate[] = [
-  { id: 'nuclear', name: 'Nuclear strike', hint: 'Blast and burning around ground zero, and radioactive fallout carried downwind', size: { label: 'Yield', unit: 'kilotons', value: 1000, min: 1, max: 100000, step: 100 }, wind: true },
-  { id: 'earthquake', name: 'Earthquake', hint: 'Destruction around the epicentre, lasting for years', size: { label: 'Magnitude', unit: '', value: 7, min: 4.5, max: 9.5, step: 0.1 }, wind: false },
+  { id: 'nuclear', name: 'Nuclear strike', hint: 'Blast and burning around ground zero, and radioactive fallout carried downwind', size: { label: 'Yield', unit: 'kilotons', value: 1000, min: 1, max: 100000, step: 100 }, wind: true, flat: { name: 'Nuclear strike', hint: 'Blast and burning around ground zero, and radioactive fallout carried downwind', size: { label: 'Yield', unit: 'kilotons', value: 15, min: 0.01, max: 100000, step: 1 } } },
+  { id: 'earthquake', name: 'Earthquake', hint: 'Destruction around the epicentre, lasting for years', size: { label: 'Magnitude', unit: '', value: 7, min: 4.5, max: 9.5, step: 0.1 }, wind: false, flat: { name: 'Earthquake', hint: 'Destruction around the epicentre, lasting for years', size: { label: 'Magnitude', unit: '', value: 6, min: 4.5, max: 9.5, step: 0.1 } } },
   { id: 'volcano', name: 'Volcanic eruption', hint: 'Lava running downhill, an ash plume carried downwind, and the ground ruined around the vent', size: { label: 'Explosivity (VEI)', unit: '', value: 4, min: 1, max: 8, step: 1 }, wind: true },
-  { id: 'flood', name: 'Flood', hint: 'Water rising and filling the low ground around, then receding', size: { label: 'Water rises by', unit: 'm', value: 5, min: 0.5, max: 50, step: 0.5 }, wind: false },
-  { id: 'wildfire', name: 'Wildfire', hint: 'A fire spreading over the land, faster uphill and downwind, with its smoke', size: { label: 'Spreads up to', unit: 'km', value: 60, min: 2, max: 1000, step: 5 }, wind: true },
+  { id: 'flood', name: 'Flood', hint: 'Water rising and filling the low ground around, then receding', size: { label: 'Water rises by', unit: 'm', value: 5, min: 0.5, max: 50, step: 0.5 }, wind: false, flat: { name: 'Flood', hint: 'Water rising to a height on the map\'s own ground from where you click (the sea, a river, a low place), filling what lies lower that it reaches, then receding', size: { label: 'Water rises to', unit: 'm high', value: 5, min: 0, max: 9000, step: 0.5 } } },
+  { id: 'wildfire', name: 'Wildfire', hint: 'A fire spreading over the land, faster uphill and downwind, with its smoke', size: { label: 'Spreads up to', unit: 'km', value: 60, min: 2, max: 1000, step: 5 }, wind: true, flat: { name: 'Fire', hint: 'A fire spreading over the land, faster uphill and downwind, stopping at the sea and lakes, with its smoke and the burnt land it leaves', size: { label: 'Spreads up to', unit: 'm', value: 300, min: 20, max: 50000, step: 10 } } },
   { id: 'meteor', name: 'Meteor impact', hint: 'A crater left in the terrain for good, the land around it flattened and burnt, and dust carried downwind', size: { label: 'Meteor across', unit: 'm', value: 500, min: 10, max: 15000, step: 50 }, wind: true },
   { id: 'drought', name: 'Drought and desertification', hint: 'Land drying out over months and staying dry for years', size: { label: 'Reaches', unit: 'km', value: 500, min: 10, max: 5000, step: 50 }, wind: false },
   { id: 'accident', name: 'Nuclear accident', hint: 'Radioactive material released over days, carried by turning winds, left on the ground in tongues for decades', size: { label: 'Released', unit: 'PBq', value: 5200, min: 10, max: 20000, step: 100 }, wind: true },
+  { id: 'bombardment', name: 'Bombardment', hint: 'Hits scattered over an area within hours: ruins where they fell, fires, and their smoke', size: { label: 'Area across', unit: 'm', value: 400, min: 20, max: 50000, step: 10 }, wind: true, flat: { name: 'Bombardment', hint: 'Hits scattered over an area within hours: ruins where they fell, fires, and their smoke', size: { label: 'Area across', unit: 'm', value: 400, min: 20, max: 50000, step: 10 } }, flatOnly: true },
 ];
 export const isDisasterId = (v: unknown): v is DisasterId => DISASTERS.some((d) => d.id === v);
+/** The disasters offered on a map (D647): on a flat map those with a flat size, else those of round maps. */
+export const disastersOn = (flat: boolean): DisasterTemplate[] => DISASTERS.filter((d) => (flat ? !!d.flat : !d.flatOnly));
+/** A disaster's name, hint and size as offered on a map (D647: on a flat map its own, in metres). */
+export function asOffered(d: DisasterTemplate, flat: boolean): { name: string; hint: string; size: DisasterTemplate['size'] } {
+  return flat && d.flat ? d.flat : d;
+}
 
 /**
  * How a disaster is drawn (D362): its wind (none, steady, or changing: a drift that bends), and where it lies (over
@@ -47,6 +60,8 @@ export interface DisasterLook {
   stages?: boolean;
   /** A tsunami crossing the sea from it (D366: an earthquake's or an impact's), shown when chosen. */
   tsunami?: boolean;
+  /** Placed on a flat map (D647): its size is the flat map's (in metres; a flood's the height its water rises to). */
+  flat?: true;
 }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
@@ -56,7 +71,7 @@ export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all'
  */
 export function defaultLook(id: DisasterId): DisasterLook {
   return {
-    wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' ? 'land' : 'all',
+    wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' || id === 'bombardment' ? 'land' : 'all',
     ...(id === 'nuclear' ? { burst: 'air' as const, rings: false, zones: false, air: false } : {}), ...(id === 'accident' ? { zones: true, air: false } : {}),
     ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' || id === 'wildfire' || id === 'flood' ? { stages: true } : {}),
   };
@@ -69,6 +84,7 @@ export function lookChecked(v: unknown): DisasterLook | null {
     wind: o.wind, ground: o.ground, ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}),
     ...(typeof o.zones === 'boolean' ? { zones: o.zones } : {}), ...(typeof o.air === 'boolean' ? { air: o.air } : {}),
     ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
+    ...(o.flat === true ? { flat: true as const } : {}),
   };
 }
 
@@ -293,6 +309,7 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  * says (D362), or without it as before.
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
+  if (look?.flat) return planFlat(id, size, windDeg, look);
   if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
@@ -303,6 +320,34 @@ export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: 
   }
   const plan = planOf(id, size, windDeg);
   return look ? withLook(plan, look) : plan;
+}
+
+/**
+ * A disaster on a flat map (D647), sized there: a fire in metres, spreading through blocks and woods over hours or days
+ * and leaving burnt land; a flood rising to a height on the map's own ground; a bombardment over an area; a strike or an
+ * earthquake as on a round map (no crater: the flat map's ground is its own).
+ */
+function planFlat(id: DisasterId, size: number, windDeg: number, look: DisasterLook): DisasterPlan {
+  const t = DISASTERS.find((d) => d.id === id)!, r = (t.flat ?? t).size;
+  const x = Math.max(r.min, Math.min(r.max, Number.isFinite(size) ? size : r.value));
+  let plan: DisasterPlan;
+  if (id === 'wildfire') {
+    // (A city's fire: the Great Fire of London burnt some 2 km in four days.)
+    const km = x / 1000, grow = Math.max(0.25, 2 * km);
+    const fire: Partial<FieldSource> = { shape: 'spread', spread: 'fire', radiusKm: km, intensity: 0.9, rise: 0.05, hold: 0.5, decay: 1, grow, windDeg, windKmPerDay: 150 };
+    plan = {
+      name: `Fire (${x >= 1000 ? `${Math.round(x / 100) / 10} km` : `${x} m`})`, crater: null,
+      sources: [
+        { type: 'fire', name: 'Fire', source: fire },
+        { type: 'smoke', name: 'Smoke', source: { shape: 'plume', radiusKm: Math.max(0.03, km / 6), intensity: 4, rise: 0.05, hold: grow, decay: 1, windDeg, windKmPerDay: 250 } },
+        { type: 'damage', name: 'Burnt land', source: { ...fire, intensity: 55, rise: 0.3, hold: 240, decay: 365, noise: 0.4 } },
+      ],
+    };
+  } else if (id === 'flood') {
+    plan = { name: `Flood (to ${x} m)`, crater: null, sources: [{ type: 'flood', name: 'Floodwater', source: { shape: 'spread', spread: 'flood', level: true, radiusKm: 1, intensity: x, rise: 0.5, hold: 2, decay: 2 } }] };
+  } else if (id === 'bombardment') plan = planOf('bombardment', x, windDeg);
+  else plan = { ...planDisaster(id, x, windDeg, { ...look, flat: undefined }), crater: null };
+  return withLook(plan, look);
 }
 
 function planOf(id: DisasterId, size: number, windDeg: number): DisasterPlan {
@@ -358,6 +403,18 @@ function planOf(id: DisasterId, size: number, windDeg: number): DisasterPlan {
     }
     case 'drought':
       return { name: `Drought (${x} km)`, crater: null, sources: [{ type: 'drought', name: 'Drought', source: { shape: 'circle', radiusKm: x, intensity: 0.8, rise: 180, hold: 3650, decay: 3650, grow: 365, noise: 0.6 } }] };
+    case 'bombardment': {
+      // (D647) Hits over an area within a couple of hours: ruins in spots where they fell, fires in spots, their smoke.
+      const km = x / 2000;
+      return {
+        name: `Bombardment (${x >= 1000 ? `${Math.round(x / 100) / 10} km` : `${x} m`} across)`, crater: null,
+        sources: [
+          { type: 'damage', name: 'Hits', source: { shape: 'circle', radiusKm: km, intensity: 85, rise: 0, grow: 0.08, hold: 3650, decay: 3650, noise: 0.6, spots: 0.85 } },
+          { type: 'fire', name: 'Fires', source: { shape: 'circle', radiusKm: 0.9 * km, intensity: 0.9, rise: 0.02, grow: 0.08, hold: 0.5, decay: 0.5, noise: 0.6, spots: 0.7 } },
+          { type: 'smoke', name: 'Smoke', source: { shape: 'plume', radiusKm: Math.max(0.02, 0.6 * km), intensity: 5, rise: 0.03, hold: 0.6, decay: 0.5, windDeg, windKmPerDay: 200 } },
+        ],
+      };
+    }
     case 'accident': {
       // (D365) Released over ten days as the winds turn: fallout that halves in a week (iodine), and contamination in
       // three tongues, one for each wind, halving in thirty years (caesium); its radiation in the air shown when chosen.
