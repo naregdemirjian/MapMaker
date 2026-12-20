@@ -18,7 +18,7 @@ function SendPreview({ noSheet }: { noSheet?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const sp = s.world?.get('map_space', s.spaceId), f = flatOf(sp);
   // (D638) A game's picture is the map alone, without the sheet.
-  const [w, h] = f ? sendSize(noSheet ? gameFlat(f) : f, 260) : [0, 0];
+  const [w, h] = f ? sendSize(noSheet ? gameFlat(f) : f, 200) : [0, 0];
   useEffect(() => {
     const c = ref.current?.getContext('2d');
     if (!c || !f || !s.world || !s.engine) return;
@@ -79,7 +79,6 @@ export function FlatSendDialog() {
   return (
     <DialogFrame title="Send to…" testId="flat-send-dialog" onClose={close} wide>
       <div className="flat-send">
-        <SendPreview noSheet={game} />
         <div className="send-targets" role="radiogroup">
           {SEND_TARGETS.map((x) => (
             <label key={x.id} className={`send-target ${shownTarget === x.id ? 'on' : ''}`} data-testid={`send-${x.id}`}>
@@ -89,6 +88,8 @@ export function FlatSendDialog() {
             </label>
           ))}
         </div>
+        {/* (D645) The picture beside the choices of size, so the window is not taller than it needs to be. */}
+        <div className="send-top"><SendPreview noSheet={game} /><div className="send-top-side">
         <label className="inline">Size
           <select value={shownAcross} disabled={!!job} onChange={(e) => setAcross(Number(e.target.value))} data-testid="send-size">
             {SEND_SIZES.map((n) => { const [a, b] = sendSize(fs, n); return <option key={n} value={n}>{a.toLocaleString()} × {b.toLocaleString()} pixels</option>; })}
@@ -100,6 +101,7 @@ export function FlatSendDialog() {
           </select>
         </label>}
         <span className="muted"> {/* (D619, flatcity-92) In the map's unit. */}{(fieldUnit(f.unit).metres === 1 ? f.width / w : toField(f.width / w, fieldUnit(f.unit))).toLocaleString(undefined, { maximumFractionDigits: 2 })} {fieldUnit(f.unit).short} a pixel</span>
+        </div></div>
         {game
           ? <p className="muted" data-testid="send-layers">The map as one picture (its shown layers, without the sheet); everything on it as objects in a Tiled map, a layer for each kind; {f.ground ? 'the heights; ' : 'no heights (the map has no ground); '}a mask for each kind of land. A note in the folder says how Godot, Unity and Unreal take them.</p>
           : <p className="muted" data-testid="send-layers">{layers.length} layers in {groups.length} groups, the same as in Layers: {groups.join(', ')}. Hidden layers go too, hidden. A where-file goes beside, saying which metres each pixel shows.</p>}
@@ -114,11 +116,12 @@ export function FlatSendDialog() {
           <p>{SEND_TARGETS.find((x) => x.id === done.target)!.open}</p>
           <button onClick={() => void Api.showFolder(s.projectId!, 'exports', done.dir)}>Show in folder</button>
         </div>}
-        <div className="modal-actions">
+      </div>
+      {/* (D645) The buttons are the window's own foot (they stay in view; the middle scrolls). */}
+      <div className="modal-actions">
           <button className="link" onClick={() => s.set({ dialog: 'flat-linked' })} data-testid="send-linked">Linked files…</button>
           <button onClick={close}>Close</button>
           <button className="primary" disabled={!!job} onClick={go} data-testid="send-go">Send to {t.name}</button>
-        </div>
       </div>
     </DialogFrame>
   );

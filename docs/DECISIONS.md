@@ -61,6 +61,16 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D645. Premiere and Resolve the quick way: picture sequences with a plain note; Send to… fits (flat maps step 10a; 20 December 2026)
+
+**Why.** A film editor wants a layer as a row of numbered pictures with see-through. The shot export already writes exactly that (a folder for each pass, PNG with straight alpha, `Shot_pass_000000.png`...), but its only note (COMPOSITING_GUIDE) spoke of Premiere alone. Also the Send to… window (D638, D640) had grown to 916 px of 1,118 and its buttons scrolled away with the middle.
+
+**What.** (1) Every picture-sequence export now also writes `READ ME - Premiere and Resolve.txt`: the real first and last file names, the count, the size, the frame rate, the see-through, step by step for each program (Premiere: Import, tick Image Sequence, Interpret Footage; Resolve: Media page, Clip Attributes frame rate and Alpha Mode Straight). `sequenceReadMe` in `export/writer.ts`. The names stay as they were (a name ending in six digits is what both programs join), so kept checksums and old exports are unchanged. (2) Send to…: the small picture now stands beside the size, a little smaller (200 px), and the buttons are the window's own foot (they stay in view, the middle scrolls): 916 px to 845 px high at 1,916 x 1,118; nothing hidden.
+
+**Checked.** Unit test `test/sequence-names.test.ts`: names, count, size, colour type 6, a PNG read back with a small decoder: see-through pixels have alpha 0, half see-through kept, the note names the true files. In the app (test browser): a quick-test export of a flat map's shot as PNG with see-through: 144 files for 144 pictures, 000000 to 000143, 480 x 270, read back: 16,544 of 129,600 pixels alpha 0, the rest opaque; the note beside it. tsc, build.
+
+**Not built, not kept.** A Send to… target "Premiere" writing a still map as 120 identical pictures a layer: it only multiplies the disk use; the After Effects target's see-through PNGs already import as stills there. Not checked: opening the files in Premiere or Resolve (none here); the Resolve steps are from its manual, one phrase hedged ("the image-sequence choice in the view menu").
+
 ### D640. The round trip: Edit in…, files kept linked and in sync, Linked files (flat maps step 5; 20 December 2026)
 
 **Why.** The plan's step 5: a picture or a sent map worked on in another program comes back without bringing it in by

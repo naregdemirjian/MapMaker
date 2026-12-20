@@ -1675,6 +1675,11 @@ button.pp-more:hover:not(:disabled) { background: #333; color: #fff; border: non
 
 /* Send to… (D384) */
 .flat-send { min-width: 0; }
+/* (D645) Send to…: the small picture beside the size and what it makes, not above them. */
+.send-top { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px; }
+.send-top .send-preview { margin: 0; flex: none; }
+.send-top-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.send-top-side p { margin: 0; }
 /* (The flat maps' later step 2) Bring in: the preview beside where it lands; the rows scroll, the buttons stay. */
 .flat-bring-top { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 8px; }
 .flat-bring-preview { display: block; border: 1px solid var(--line); background: #fff; flex: none; }
