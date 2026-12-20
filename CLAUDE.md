@@ -5,9 +5,8 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **The work is on the branch `claude/youthful-lovelace-81yw8i`** (14 December): every line folded there, to D481
-  (D482). A pull request to `main` waits for the user. Base work on it, or on a branch from it named here.
-  **`claude/new-features`** (16 December): D483 on.
+- **`main` holds everything to D652** (20 December, joined at the user's wish; a Mac build made from it). Work on
+  **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
 - **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; 2 left (the Galaxy Studio's) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
