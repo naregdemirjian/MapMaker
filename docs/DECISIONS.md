@@ -61,6 +61,55 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D913. The Galaxy Studio, step 7b: starting points, Surprise me, six variations, Before, My galaxies and this project's galaxies; star birth set by the kind; planets-44, the Planet Studio's kinds in a "Start from ▾" menu with pictures (20 December 2026)
+
+**Why.** The plan (D488), step 7 as the user trimmed it on 20 December: 7b is the spiral starts, Surprise me, the
+variations, Before, My galaxies and this project's galaxies (no snapshots, no History); lean (one Surprise me sheet as
+the picture of variety, the look judged by eye). With it the overhaul's last point set aside for this part, planets-44.
+Run with no question to the user (PLAN §12).
+
+**What.** *Start* is the studio's step 1 (a new galaxy opens there; a map's at Shape): six spiral starts, four a row,
+each a small picture and its name (Like the Milky Way, Two bold arms like M51, Many arms like M101, Barred like NGC 1300,
+Big middle like M81, Thin from the side like NGC 5907; `space/galaxy-starts.ts`); pointing at one shows it big, "Preview:
+…" over the picture. A start sets the Shape and Arms steps (the kind and what it drives, bar, size, arms, pattern number,
+reach), never the Map step, the name or a turned view; locked dials stay; dials set by hand are replaced, with "Bring
+back your own changes: Arms" and undo ("Starting point: Big middle"). *My galaxies* (Keep this one; × to let go): designs
+kept on this computer for every project (`ui/my-galaxies.ts`, `mapmaker.myGalaxies`, mirrored by D611; shape only, no
+held systems); *This project's galaxies*: the other studio galaxy maps. *Under the picture*: Surprise me (a spiral as
+real spirals go, L39: kinds Sa to Sd, a bar in two of three, mostly two arms, sizes 15,000 to 200,000 light-years, a new
+pattern; "keeps 1 locked"; its ▾ "Beyond real galaxies too"), and after the first change six variations, each a picture
+and its word ("a bigger middle", "fewer arms"), How different (a little, some, a lot: a tenth, a fifth, four tenths of
+the kind's pale band, a lot moving a second dial), Six others. *Before* in the view bar (held, or B held): before your
+last change, as opened, or as the map is (its ▾); "Before your last change" over the picture. Small pictures come from
+the card's own small lane (`GalaxyVolume.thumb`: 256² maps of their own, the quick picture, the design's exposure),
+one a frame. *Star birth* (the fault of D912): a dial the kind sets (L4: Sa 0.16 … Sd 1.97 of today's young stars' and
+glowing gas's light, Kennicutt 1998), in Shape's More settings, set by hand like any; 1 at the default kind and not
+kept in the key there, so today's galaxy is exactly as before; a galaxy given a kind at 7a keeps its look (its star
+birth counted as set by hand). *The overhaul's style*: the steps as numbered tabs in one row (galaxystudio-19, marked
+done but not seen in the studio), headings in normal letters (-25), "From afar" and "Full screen" (-22).
+*planets-44*: the Planet Studio's row of fifteen kinds is one "Start from ▾" button (it names the kind, "(changed)"
+after an edit); its menu shows each kind with a small picture (`data/planet-kinds/`, each worked out once in the app
+from an Earth-like planet of seed 4 with a 100-million-year history, 192 × 96) and its note; Escape folds it.
+
+**Decided without asking** (PLAN §12: fully automatic). The plan's "you confirm the variety sheet": the sheet of twelve
+Surprise me galaxies is made and sent, and taken as confirmed (step 8 goes on, as the plan says it may).
+
+**Measured.** Six starts' pictures in 1.8 s and six variations' in 1.9 s in the test browser (no graphics card).
+Star birth at Sa beside 1: see the pictures (the effect is small: below). Not measured: Windows.
+
+**Found.** Star birth alone does not make Sa's arms smooth: the knots stay, fainter (look 4's one exposure brightens
+what is left; the knots are the clouds' pattern itself); left for the new way of drawing arms (9a). Several of the
+overhaul's Galaxy Studio points are marked done but are not in the studio (galaxystudio-13: About this repeats the
+dials). Not built: a saved picture dropped on the studio (no picture holds its design yet); Home put anywhere (not 7b's).
+
+**Tried, not kept.** Variations moved over a dial's whole track: "a little" doubled the size and "a lot" ran past
+nature; the kind's pale band is used instead.
+
+**Checked.** Type check; `npm test`; the build; the studio's browser check (`studio`, `keys`, `starts`, new) on a
+snapshot; a scratch walk through the Planet Studio's menu. Pictures in `docs/research/galaxy-studio/step-7b/`.
+
+**Left** (the plan as trimmed): 8a, 9a, 9c, 11a, 12a, 13a, 14a, 16a, 17b.
+
 ### D912. The Galaxy Studio, step 7a: the dials' bands, ticks, "set by hand" and locks; the kind and the middle; What it is; the slice timer's floor eases down (20 December 2026)
 
 **Why.** The plan (D488), step 7 as the user trimmed it on 20 December: 7a is the dials' bands, ticks, "set by hand",

@@ -84,6 +84,8 @@ export interface VolumeParams {
   kappa: [number, number, number];
   colours: { old: number[]; oldOut: number[]; young: number[]; hii: number[]; bulge: number[]; bar: number[]; core: number[]; halo: number[] };
   inner: number; bulgeSize: number; discSize: number;
+  /** Star birth (step 7b, D913): a factor on the young stars' and glowing gas's light, as the studio's design says (none: 1, as before). */
+  birth?: number;
 }
 
 /**
@@ -126,6 +128,8 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     kappa: version >= 3 ? [...CAMERA.kappa] : [0.75, 1, 1.3],
     colours,
     inner: innerOf(m), bulgeSize: bulge, discSize: m.disc,
+    // (Kept out where 1, so that today's galaxies' numbers stay as they were: the fingerprints of D489.)
+    ...((m as { birth?: number }).birth !== undefined && (m as { birth?: number }).birth !== 1 ? { birth: (m as { birth?: number }).birth } : {}),
   };
 }
 

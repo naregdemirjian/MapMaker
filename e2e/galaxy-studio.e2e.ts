@@ -132,7 +132,10 @@ async function main(): Promise<void> {
     assert.equal(Math.round(right!.width), 300);
     assert.ok(pic.width > 1200 && pic.height > 900, `the picture ${Math.round(pic.width)} × ${Math.round(pic.height)}`);
     console.log(`  (the picture: ${Math.round(pic.width)} × ${Math.round(pic.height)} px)`);
-    assert.deepEqual(await page.locator('.gs-steps button').allTextContents(), ['1Shape', '2Arms', '3Map']);
+    // (D913) A new galaxy opens on its starting points, step 1.
+    assert.deepEqual(await page.locator('.gs-steps button').allTextContents(), ['1Start', '2Shape', '3Arms', '4Map']);
+    await page.getByTestId('gs-panel-start').waitFor();
+    await page.getByTestId('gs-step-shape').click();
     const t0 = Date.now();
     await sharp();
     console.log(`  (sharp in ${((Date.now() - t0) / 1000).toFixed(0)} s without a graphics card)`);
@@ -354,6 +357,7 @@ async function main(): Promise<void> {
     assert.equal(await maps(), maps2, 'Ctrl+Z in the Planet Studio no longer removes a map');
     assert.equal(await journal(), steps2);
     assert.equal(await page.getByTestId('planet-studio').count(), 1, 'the studio stays open');
+    await page.getByTestId('studio-start-from').click();
     await page.getByTestId('studio-preset-ocean').click();
     await page.keyboard.press('Escape');
     await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
@@ -1131,6 +1135,142 @@ async function main(): Promise<void> {
     for (const id of ['pass-background', 'pass-fills', 'pass-features', 'pass-labels', 'pass-overlays']) await page.getByTestId(id).waitFor();
     assert.deepEqual((await page.getByTestId('separate-passes').locator('label').allInnerTexts()).map((t) => t.trim()), ['Background', 'Realms', 'Lanes', 'Names', 'Texts (the date, title, text boxes and callouts)']);
     await h.screenshot('resume-8-presentation-space-tabs-layers');
+  });
+
+  if (only('starts')) await h.step('starting points, Surprise me, variations, Before, My galaxies and this project\'s galaxies; star birth set by the kind (D913)', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); localStorage.removeItem('mapmaker.myGalaxies'); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Starts');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The First Wheel');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    // A new galaxy opens on its starting points: six spirals, each a small picture; nothing to vary or compare yet.
+    await page.getByTestId('gs-panel-start').waitFor();
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 6);
+    await thumbsReady('[data-testid=gs-starts]', 6);
+    assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
+    assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
+    assert.ok((await box('gs-picture')).height > 900, 'the picture keeps its height above the strip');
+    await sharp();
+    await h.screenshot('starts-1-start-step');
+    // Pointing at a start shows it big, saying so; moving away, your galaxy again.
+    await page.getByTestId('gs-start-m51').hover();
+    await page.getByTestId('gs-shown').waitFor();
+    assert.match(await text('gs-shown'), /^Preview: Two bold arms, like M51/);
+    await page.waitForFunction(() => document.querySelector('[data-testid=gs-status]')?.getAttribute('data-quick') === '1' || document.querySelector('[data-testid=gs-status]')?.getAttribute('data-done') === '1');
+    await h.screenshot('starts-2-preview-m51');
+    await page.mouse.move(700, 1110);
+    await page.getByTestId('gs-shown').waitFor({ state: 'detached' });
+    // A dial set by hand, then a start: it replaces it and offers it back; Undo names the start.
+    await page.getByTestId('gs-step-arms').click();
+    await page.getByTestId('gs-control-arms').fill('6');
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-start-m81').click();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Big middle/);
+    assert.match(await text('gs-bring'), /Bring back your own changes: Arms/);
+    assert.match(await text('gs-what'), /a spiral \(Sab\)/);
+    await page.getByTestId('gs-bring-back').click();
+    await page.getByTestId('gs-step-arms').click();
+    assert.equal(await text('gs-value-arms'), '6', 'your arms brought back');
+    await page.keyboard.press('Control+z');
+    assert.equal(await text('gs-value-arms'), '2', 'undone: the start\'s two arms');
+    // Star birth follows the kind (the fault of D912): at Sab less than at the default kind, unless set by hand.
+    await page.getByTestId('gs-step-shape').click();
+    if (!(await page.getByTestId('gs-dial-birth').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.equal(await page.getByTestId('gs-dial-birth').getAttribute('data-hand'), '0');
+    assert.match(await text('gs-line-birth'), /worked out from the kind/);
+    assert.equal(await text('gs-value-birth'), 'little');
+    // Six variations after the first change, each with its word; How different; Six others.
+    await thumbsReady('[data-testid=gs-variations]', 6);
+    const words = await page.getByTestId('gs-variation').allTextContents();
+    assert.equal(words.length, 6);
+    assert.equal(new Set(words).size, 6, `six words: ${words.join('; ')}`);
+    console.log(`  (variations: ${words.join('; ')})`);
+    await page.getByTestId('gs-how-lot').click();
+    const lot = await page.getByTestId('gs-variation').allTextContents();
+    assert.ok(lot.filter((w) => w.includes(',')).length >= 3, `a lot moves two dials: ${lot.join('; ')}`);
+    await page.getByTestId('gs-how-some').click();
+    await page.getByTestId('gs-vary-again').click();
+    await thumbsReady('[data-testid=gs-variations]', 6);
+    await sharp();
+    await h.screenshot('starts-3-big-middle-variations');
+    // A variation taken; Undo names it.
+    const first = (await page.getByTestId('gs-variation').first().textContent())!;
+    await page.getByTestId('gs-variation').first().click();
+    assert.equal((await page.getByTestId('gs-undo').getAttribute('title'))!, `Undo: Variation: ${first}`);
+    // Before, held (and B held): the picture before the last change, saying so.
+    const b = await box('gs-before');
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.getByTestId('gs-shown').waitFor();
+    assert.equal(await text('gs-shown'), 'Before your last change');
+    await sharp();
+    await h.screenshot('starts-4-before-held');
+    await page.mouse.up();
+    await page.getByTestId('gs-shown').waitFor({ state: 'detached' });
+    await page.locator('.gs-right').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.down('b');
+    await page.getByTestId('gs-shown').waitFor();
+    await page.keyboard.up('b');
+    await page.getByTestId('gs-shown').waitFor({ state: 'detached' });
+    await page.getByTestId('gs-before-menu').click();
+    await page.getByTestId('gs-before-opened').click();
+    assert.match((await page.getByTestId('gs-before').getAttribute('title'))!, /when the studio opened/);
+    // Surprise me keeps a locked dial, and says so.
+    await page.getByTestId('gs-step-arms').click();
+    const arms = await text('gs-value-arms');
+    await page.getByTestId('gs-dial-arms').hover();
+    await page.getByTestId('gs-lock-arms').click();
+    assert.match(await text('gs-surprise-note'), /keeps 1 locked/);
+    for (let i = 0; i < 3; i++) {
+      await page.getByTestId('gs-surprise').click();
+      assert.equal(await text('gs-value-arms'), arms, 'the locked arms kept');
+    }
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Undo: Surprise me/);
+    await sharp();
+    await h.screenshot('starts-5-surprise-locked-arms');
+    // My galaxies: kept on this computer, offered in every project.
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-name').fill('The First Wheel');
+    await page.getByTestId('gs-keep-mine').click();
+    assert.equal(await page.getByTestId('gs-mine-item').count(), 1);
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mapmaker.myGalaxies') ?? '[]'));
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].name, 'The First Wheel');
+    assert.equal(kept[0].g.design.map.pins, undefined, 'no held star systems kept with it');
+    // Used for a map; a second galaxy offers it twice: as one of this project's galaxies, and in My galaxies.
+    const keyOf = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const firstDials = await keyOf();
+    await page.getByTestId('studio-map').click();
+    await page.getByTestId('menu-map').click();
+    await page.getByTestId('command-new-map').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Second Wheel');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    assert.equal(await page.getByTestId('gs-ours-item').count(), 1);
+    assert.equal(await page.getByTestId('gs-mine-item').count(), 1);
+    await thumbsReady('[data-testid=gs-ours]', 1);
+    await page.getByTestId('gs-ours-item').click();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: The First Wheel/);
+    await sharp();
+    await h.screenshot('starts-6-this-projects-galaxy');
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const second = await keyOf();
+    for (const k of ['kind', 'bar', 'size', 'winding', 'middle']) assert.equal(second[k], firstDials[k], `${k} as the first galaxy's`);
   });
 }
 /** A picture's red, green and blue. */

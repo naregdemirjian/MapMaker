@@ -1185,7 +1185,7 @@ Made by `worklist.py` from `worklist.json`; do not edit by hand. Every point of 
 - [x] `planets-41` P2 add: Mark the chosen place and every waiting edit on the picture. — D583-D588
 - [x] `planets-42` P2 words: Give the re-run one name everywhere (today 'Simulate again', 're-run the history (step 8)', shown even in step… — Done in step 3f.2
 - [x] `planets-43` P2 fault: While the first history and then its climate are worked out, the picture stays an empty dark box, and the clim… — already done by earlier steps
-- [ ] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a…
+- [x] `planets-44` P2 hide: Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words a…
 - [x] `planets-45` P2 hide: Put the long help paragraphs of steps 7 and 8 (the climate rules, what is worked out at every point, the check… — Done in step 3f.2
 - [x] `planets-46` P2 words: Show step 4's values in plain units with few digits: carbon dioxide as '420 parts in a million' everywhere, ai… — Done in step 3f.2
 - [x] `planets-47` P2 change: Open the place card beside the picture with a mark on the place it describes, and show its twelve months of wa… — D583-D588

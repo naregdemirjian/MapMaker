@@ -16,6 +16,9 @@ import { armsPart, armNames, designLock, designSet, designUnhand, newRandomDetai
 import { otherSystems } from '../../space/galaxy-ride.ts';
 import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked, starsAndBirth, twinOf, workedOut, KIND_LINKS } from '../../space/galaxy-links.ts';
 import { GalaxyDial } from './GalaxyDial.tsx';
+import { GalaxyThumb } from './GalaxyThumb.tsx';
+import { SPIRAL_STARTS, START_KEYS, applyStart, bringBack, fromDesign, ownChanges, surprise, variations, HOW_DIFFERENT, type GalaxyStart, type HowDifferent, type StartKey } from '../../space/galaxy-starts.ts';
+import { readMyGalaxies, keepMyGalaxy, dropMyGalaxy, type MyGalaxy } from '../my-galaxies.ts';
 import { Help } from './Help.tsx';
 import { heldStarsOf } from '../../domain/commands.ts';
 import { galaxyVolume, designDraft, DETAIL } from '../../space/galaxy-volume.ts';
@@ -35,20 +38,22 @@ import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadi
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
 
-type StepId = 'shape' | 'arms' | 'map';
-/** The steps built so far, in the plan's order (Start, Stars and dust, Extras and Photograph come in later steps). */
+type StepId = 'start' | 'shape' | 'arms' | 'map';
+/** The steps built so far, in the plan's order (Stars and dust, Extras and Photograph come in later steps; Start, D913). */
 const STEPS: Array<{ id: StepId; name: string }> = [
+  { id: 'start', name: 'Start' },
   { id: 'shape', name: 'Shape' },
   { id: 'arms', name: 'Arms' },
   { id: 'map', name: 'Map' },
 ];
 type ViewId = 'above' | 'tilted' | 'side' | 'close' | 'whole';
+// (galaxystudio-22, D913: "From afar" and "Full screen", no longer two names alike.)
 const VIEWS: Array<{ id: ViewId; name: string; tip: string }> = [
   { id: 'above', name: 'From above', tip: 'Straight down on the galaxy' },
   { id: 'tilted', name: 'Tilted', tip: 'Seen at a slant, as most galaxies are photographed' },
   { id: 'side', name: 'From the side', tip: 'Edge on: the thin disc and the middle standing out of it' },
   { id: 'close', name: 'Close in', tip: 'Close to the home system: the arms\' star clouds and dust' },
-  { id: 'whole', name: 'Whole system', tip: 'The whole galaxy with the dark around it' },
+  { id: 'whole', name: 'From afar', tip: 'The whole galaxy with the dark around it' },
 ];
 
 /** A view's camera for a galaxy (`home`: the home system, light-years). */
@@ -62,9 +67,9 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 }
 
 /** The step each setting is set at (undo shows the step of what it took back). */
-const STEP_OF: Record<string, StepId> = { kind: 'shape', middle: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
+const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { shape: ['kind', 'middle', 'bar', 'size'], arms: ['arms', 'winding', 'seed', 'start', 'reach'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], shape: ['kind', 'middle', 'bar', 'size', 'birth'], arms: ['arms', 'winding', 'seed', 'start', 'reach'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -109,7 +114,8 @@ export function GalaxyStudio() {
   const [start] = useState(() => {
     const d = readStudioDraft<GalaxySettings>('galaxy', target);
     const fresh = kept ? { ...kept } : newGalaxy();
-    if (!d) return { g: fresh, base: fresh, name: space?.name ?? s.studioName ?? '', undo: emptyUndo<GalaxyDesign>(), step: 'shape' as StepId, resumed: null as null | { count: number; meanwhile: string[] } };
+    // (D913: a new galaxy opens on its starting points; a map's at Shape.)
+    if (!d) return { g: fresh, base: fresh, name: space?.name ?? s.studioName ?? '', undo: emptyUndo<GalaxyDesign>(), step: (kept ? 'shape' : 'start') as StepId, resumed: null as null | { count: number; meanwhile: string[] } };
     let g = galaxyCore(d.work);
     if (kept && !ridesGalaxy(kept)) g = { ...g, kind: kept.kind, arms: kept.arms, pitch: kept.pitch, seed: kept.seed, systems: Math.max(held.least, g.systems) };
     const meanwhile = kept ? galaxyDifferences(galaxyCore(d.base), kept) : [];
@@ -148,10 +154,10 @@ export function GalaxyStudio() {
   const unused = kept ? changes > 0 : differs.length > 0 || name.trim() !== (s.studioName ?? '').trim();
 
   /** A change of the design by one control: a step of the studio's undo (`rename`: the name with it, in the same step). */
-  const change = (key: string, patch: Partial<GalaxySettings>, rename?: string) => {
+  const change = (key: string, patch: Partial<GalaxySettings>, rename?: string, label?: string) => {
     const next = { ...g, ...patch };
     if (next.systems < least) next.systems = least;
-    setUndo((u) => record(u, key, { g, name }, { g: next, name: rename ?? name }, designLabel, Date.now()));
+    setUndo((u) => record(u, key, { g, name }, { g: next, name: rename ?? name }, label ? () => label : designLabel, Date.now()));
     setG(next);
     if (rename !== undefined) setName(rename);
   };
@@ -186,7 +192,11 @@ export function GalaxyStudio() {
   /** Back to the map as it is (or a new galaxy): itself a step, so nothing is lost. */
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy(), kept ? space?.name ?? '' : undefined); setResumed(null); };
   // (Escape: the whole screen first, then the studio itself, as × does: its work is kept, D497, galaxystudio-8.)
-  useStudioKeys({ undo: () => store.undo(), redo: () => store.redo(), escape: () => { if (whole) { setWhole(false); return true; } return false; }, close });
+  // (D913: B held shows Before; Escape folds an open menu first.)
+  const keyRef = useRef<{ canBefore: boolean; menus: boolean; closeMenus: () => void }>({ canBefore: false, menus: false, closeMenus: () => undefined });
+  useStudioKeys({ undo: () => store.undo(), redo: () => store.redo(),
+    escape: () => { if (keyRef.current.menus) { keyRef.current.closeMenus(); return true; } if (whole) { setWhole(false); return true; } return false; }, close,
+    other: (e) => { if ((e.key === 'b' || e.key === 'B') && keyRef.current.canBefore) { setBefore(true); return true; } return false; } });
   const finishLine = kept ? applyLine(held, kept, g, meanR, moves) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
     : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
   const set = (key: string) => (patch: Partial<GalaxySettings>) => change(key, patch);
@@ -194,7 +204,9 @@ export function GalaxyStudio() {
   // through it, so that a value set by hand is marked so, a worked-out one is not, and the six follow.
   const d = studioDesign(g);
   const d1 = d && d.gen.shape >= 1 ? d : null;
-  const putDesign = (key: string, next: Design) => change(key, { v: 2, design: next, ...sixOf(next) });
+  const putDesign = (key: string, next: Design, label?: string) => change(key, { v: 2, design: next, ...sixOf(next) }, undefined, label);
+  /** A design as this galaxy's settings (a start's, a variation's: for their pictures and previews). */
+  const gOf = (next: Design): GalaxySettings => ({ ...g, v: 2, design: next, ...sixOf(next) });
   const worked = (dd: Design, k: string, v: number) => designSet(dd, k, v, false);
   /** A dial moved by hand: the kind moves the dials it drives that are not set by hand; any other is set by hand. */
   const setDial = (key: string, v: number) => {
@@ -234,6 +246,67 @@ export function GalaxyStudio() {
   const armNameList = d1 && armsPart(d1) ? armNames(d1, g.arms) : [];
   const [names, setNames] = useState<Record<number, string>>({});
 
+  // ---- Step 7b (D913): starting points, Surprise me, variations, Before, My galaxies and this project's galaxies ----
+  /** What the picture shows in place of your design: a start or variation under the pointer ("Preview"). */
+  const [preview, setPreview] = useState<{ g: GalaxySettings; label: string; side?: boolean } | null>(null);
+  const hoverAt = useRef(0);
+  const hover = (p: { g: GalaxySettings; label: string; side?: boolean }) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setPreview(p), 140); };
+  const unhover = () => { window.clearTimeout(hoverAt.current); setPreview(null); };
+  useEffect(() => () => window.clearTimeout(hoverAt.current), []);
+  /** Your own changes a start or Surprise me replaced, for "Bring back your own changes". */
+  const [replaced, setReplaced] = useState<{ before: Design; keys: StartKey[]; names: string[] } | null>(null);
+  const takeAsStart = (key: string, next: Design, label: string) => {
+    if (!d1) return;
+    const own = ownChanges(d1, next);
+    putDesign(key, next, label);
+    setReplaced(own.keys.length ? { before: d1, keys: own.keys, names: own.names } : null);
+    setPreview(null);
+  };
+  const chooseStart = (st: GalaxyStart) => {
+    if (!d1) return;
+    takeAsStart('from-start', applyStart(d1, st), `Starting point: ${st.name}`);
+    // (Its picture is seen from the side: so is the galaxy, unless the view was turned by hand.)
+    if (st.side && view !== null) choose('side');
+  };
+  const lockedKept = d1 ? d1.locked.filter((k) => (START_KEYS as readonly string[]).includes(k)).length : 0;
+  const [beyond, setBeyond] = useState(false);
+  const [surpriseMenu, setSurpriseMenu] = useState(false);
+  const doSurprise = () => { if (d1) takeAsStart('surprise', surprise(d1, newSeed(), beyond), `Surprise me${beyond ? ' (beyond real galaxies too)' : ''}`); };
+  const bring = () => { if (d1 && replaced) { putDesign('bring-back', bringBack(replaced.before, d1, replaced.keys), `Your own changes brought back: ${replaced.names.join(', ')}`); setReplaced(null); } };
+  // Variations (after the first change: the plan, "nine more appear after the first change").
+  const [how, setHow] = useState<HowDifferent>('some');
+  const [round, setRound] = useState(0);
+  const changed = undo.undo.length > 0 || differs.length > 0;
+  const designKey = d1 ? JSON.stringify(d1) : '';
+  const vars = useMemo(() => (d1 && changed ? variations(d1, round, how) : []), [designKey, round, how, changed]);
+  // My galaxies, and this project's galaxies (other galaxy maps made in the studio).
+  const [mine, setMine] = useState<MyGalaxy[]>(() => readMyGalaxies());
+  const [keptMine, setKeptMine] = useState<string | null>(null);
+  const keepMine = () => { const e = keepMyGalaxy(name || 'A galaxy of my own', g); if (e) { setMine(readMyGalaxies()); setKeptMine(e.name); } else setKeptMine(''); };
+  const ours = useMemo(() => (s.world?.all('map_space') ?? []).filter((m) => m.id !== spaceId).flatMap((m) => {
+    const x = spaceSettingsOf(m)?.galaxy, dd = x ? studioDesign(x) : null;
+    return x && dd && dd.gen.shape >= 1 ? [{ id: m.id, name: m.name, g: galaxyCore(x) }] : [];
+  }), [s.world, s.engine, spaceId]);
+  const takeYours = (label: string, src: GalaxySettings) => { const sd = studioDesign(src); if (d1 && sd) takeAsStart('from-mine', fromDesign(d1, sd), `Starting point: ${label}`); };
+  // Before (hold it, or B): the picture before your last change, as opened, or as the map is.
+  const [before, setBefore] = useState(false);
+  const [beforeOf, setBeforeOf] = useState<'last' | 'opened' | 'map'>('last');
+  const [beforeMenu, setBeforeMenu] = useState(false);
+  const lastBefore = undo.undo.length ? undo.undo[undo.undo.length - 1].before.g : null;
+  const beforeG = beforeOf === 'map' ? kept : beforeOf === 'opened' ? start.g : lastBefore;
+  const beforeWords = beforeOf === 'map' ? 'As the map is' : beforeOf === 'opened' ? 'As opened' : 'Before your last change';
+  const canBefore = !!lastBefore || (!!kept && differs.length > 0);
+  useEffect(() => {
+    const up = (e: KeyboardEvent) => { if (e.key === 'b' || e.key === 'B') setBefore(false); };
+    const off = () => setBefore(false);
+    window.addEventListener('keyup', up); window.addEventListener('blur', off);
+    return () => { window.removeEventListener('keyup', up); window.removeEventListener('blur', off); };
+  }, []);
+  const shown = before && beforeG ? beforeG : preview?.g ?? g;
+  const sideCamera = useMemo(() => viewCamera('side', model.home), [model]);
+  const shownLabel = before && beforeG ? beforeWords : preview?.label ?? null;
+  keyRef.current = { canBefore, menus: surpriseMenu || beforeMenu, closeMenus: () => { setSurpriseMenu(false); setBeforeMenu(false); } };
+
   return (
     <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
       <header className="gs-head">
@@ -252,6 +325,13 @@ export function GalaxyStudio() {
         <ol className="gs-steps">
           {STEPS.map((st, i) => <li key={st.id}><button className={step === st.id ? 'on' : ''} onClick={() => setStep(st.id)} data-testid={`gs-step-${st.id}`}><span className="gs-step-no">{i + 1}</span>{st.name}</button></li>)}
         </ol>
+        {replaced && <div className="gs-bring" data-testid="gs-bring">
+          <span>Bring back your own changes: {replaced.names.join(', ')}</span>
+          <span className="gs-resumed-do">
+            <button className="link" onClick={bring} data-testid="gs-bring-back">Bring back</button>
+            <button className="link" onClick={() => setReplaced(null)} aria-label="Put this away" title="Put this away" data-testid="gs-bring-hide">×</button>
+          </span>
+        </div>}
         {resumed && <div className="gs-resumed" data-testid="gs-resumed">
           <b>Where you left off</b> ({kept ? (resumed.count ? `${resumed.count === 1 ? 'one change' : `${resumed.count} changes`} not applied` : 'nothing left to apply') : 'not made into a map yet'})
           {resumed.meanwhile.length > 0 && <div className="gs-meanwhile" data-testid="gs-meanwhile">The map changed meanwhile: {resumed.meanwhile.join('; ')}.</div>}
@@ -261,6 +341,45 @@ export function GalaxyStudio() {
           </div>
         </div>}
         <div className="gs-panel" data-testid={`gs-panel-${step}`}>
+          {step === 'start' && <>
+            <h4>Where to begin</h4>
+            {!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : <>
+              <div className="gs-starts" role="list" aria-label="Starting points" data-testid="gs-starts">
+                {SPIRAL_STARTS.map((st) => {
+                  const sg = gOf(applyStart(d1, st));
+                  return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
+                    onPointerEnter={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side })} onPointerLeave={unhover} onFocus={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side })} onBlur={unhover}
+                    title={`${st.name}: like ${st.like}, ${st.about}. Replaces the Shape and Arms settings (locked ones stay)`}>
+                    <GalaxyThumb g={sg} view={st.side ? 'side' : 'tilted'} w={66} h={50} testId={`gs-start-pic-${st.id}`} />
+                    <span>{st.name}</span>
+                  </button>;
+                })}
+              </div>
+              <p className="gs-note">Each is like a real galaxy: point at one to see it big. It replaces the Shape and Arms settings{lockedKept ? `, keeping ${lockedKept} locked` : ' (a locked dial stays)'}; the Map step, the name and the view stay.</p>
+              <h4>My galaxies <Help text="Galaxies you keep here are offered in every project, on this computer. Only their shape is kept: no star systems held, no names of a project's own." className="gs-q" /></h4>
+              {mine.length > 0 && <div className="gs-starts" role="list" aria-label="My galaxies" data-testid="gs-mine">
+                {mine.map((m) => <span key={m.id} className="gs-start-wrap" role="listitem">
+                  <button className="gs-start" onClick={() => takeYours(m.name, m.g)} data-testid="gs-mine-item" title={`${m.name}: kept ${m.at.slice(0, 10)}. Replaces the Shape and Arms settings (locked ones stay)`}
+                    onPointerEnter={() => hover({ g: { ...g, ...m.g, appearance: g.appearance }, label: `Preview: ${m.name}` })} onPointerLeave={unhover}>
+                    <GalaxyThumb g={{ ...m.g, appearance: g.appearance }} w={66} h={50} />
+                    <span>{m.name}</span>
+                  </button>
+                  <button className="gs-start-drop" onClick={() => { dropMyGalaxy(m.id); setMine(readMyGalaxies()); }} aria-label={`Remove ${m.name} from My galaxies`} title="Remove from My galaxies (the maps made from it stay)" data-testid="gs-mine-drop">×</button>
+                </span>)}
+              </div>}
+              <div className="gs-more-row"><span>{keptMine ? `Kept: “${keptMine}”` : keptMine === '' ? 'This computer would not keep it' : mine.length ? `${mine.length} kept` : 'None kept yet'}</span><button className="small" onClick={keepMine} data-testid="gs-keep-mine" title="Keep this galaxy's shape in My galaxies, offered in every project">Keep this one</button></div>
+              {ours.length > 0 && <>
+                <h4>This project's galaxies</h4>
+                <div className="gs-starts" role="list" aria-label="This project's galaxies" data-testid="gs-ours">
+                  {ours.map((m) => <button key={m.id} role="listitem" className="gs-start" onClick={() => takeYours(m.name, m.g)} data-testid="gs-ours-item" title={`${m.name}: a galaxy map of this project. Replaces the Shape and Arms settings (locked ones stay); that map stays as it is`}
+                    onPointerEnter={() => hover({ g: { ...g, ...m.g, appearance: g.appearance }, label: `Preview: ${m.name}` })} onPointerLeave={unhover}>
+                    <GalaxyThumb g={{ ...m.g, appearance: g.appearance }} w={66} h={50} />
+                    <span>{m.name}</span>
+                  </button>)}
+                </div>
+              </>}
+            </>}
+          </>}
           {step === 'shape' && <>
             <h4>What shape is it?</h4>
             {d && dial('kind', `${kindStop(kindOf(d)).code} · ${kindStop(kindOf(d)).name}`, { fixed: older, step: 0.25, line: older ? undefined : 'the kind sets the middle, the winding and where the arms begin, unless you set them by hand' })}
@@ -275,7 +394,8 @@ export function GalaxyStudio() {
             {d ? dial('size', `${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`, { step: 500, tip: 'Its width: the Milky Way is about 100,000 light-years across; the pale band is where spirals lie' })
               : <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
                 from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />}
-            {d1 && <MoreSettings open={more} onOpen={setMore} count={1}>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={2}>
+              {dial('birth', dialWord('birth', dialState(d1, opt('birth')).value), { step: 0.01 })}
               <div className="gs-more-row"><span>The disc's clouds, dust and single stars</span><button className="small" onClick={() => { const disc = d1.parts.find((p) => p.type === 'disc'); if (disc) putDesign('details-disc', newRandomDetails(d1, disc.id)); }} data-testid="gs-details-disc" title="New random details for the disc alone: the arms, the middle and the star systems stay">New random details</button></div>
             </MoreSettings>}
           </>}
@@ -318,7 +438,7 @@ export function GalaxyStudio() {
               <div className="gs-more-row"><span>The arms' and star systems' names</span><button className="small" onClick={() => putDesign('other-names', otherNames(d1, newSeed()))} data-testid="gs-other-names" title="Names every arm and star system anew; arms you renamed keep their names">Other names</button></div>
             </MoreSettings>}
           </>}
-          {d && step !== 'map' && <div className="gs-step-do">
+          {d && step !== 'map' && step !== 'start' && <div className="gs-step-do">
             <button className="small link" onClick={lockStep} data-testid="gs-lock-step" title={stepLocked ? 'Unlock every dial of this step' : 'Lock every dial of this step: Surprise me, variations, starting points and the kind leave them alone'}>{stepLocked ? '🔒 Unlock this step' : '🔓 Lock this step'}</button>
             {d1 && <button className="small link" onClick={backStep} disabled={!stepWorkedOut} data-testid="gs-back-worked" title="The dials of this step the kind sets, set by it again (locked ones stay)">↺ Back to worked out</button>}
           </div>}
@@ -329,15 +449,51 @@ export function GalaxyStudio() {
         <div className="gs-viewbar" role="toolbar" aria-label="Views">
           {VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} title={v.tip} onClick={() => choose(v.id)} data-testid={`gs-view-${v.id}`}>{v.name}</button>)}
           <span className="gs-sep" />
-          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Whole screen'}</button>
+          {/* (D913) Before: held (or B held), the picture before your last change; its ▾ chooses which. */}
+          {canBefore && <span className="gs-before">
+            <button className={before ? 'on' : ''} data-testid="gs-before" title={`Hold to see the galaxy ${beforeOf === 'map' ? 'as the map has it' : beforeOf === 'opened' ? 'as it was when the studio opened' : 'before your last change'} (or hold B)`}
+              onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); setBefore(true); }} onPointerUp={() => setBefore(false)} onPointerCancel={() => setBefore(false)}
+              onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') setBefore(true); }} onKeyUp={() => setBefore(false)} onBlur={() => setBefore(false)}>Before</button>
+            <button className="gs-before-more" aria-haspopup="menu" aria-expanded={beforeMenu} onClick={() => setBeforeMenu(!beforeMenu)} data-testid="gs-before-menu" title="Before what">▾</button>
+            {beforeMenu && <span className="gs-menu" role="menu" data-testid="gs-before-choices">
+              {([['last', 'Before your last change', !!lastBefore], ['opened', 'As opened', true], ['map', 'As the map is', !!kept]] as Array<['last' | 'opened' | 'map', string, boolean]>).filter((x) => x[2]).map(([id, words]) =>
+                <button key={id} role="menuitemradio" aria-checked={beforeOf === id} className={beforeOf === id ? 'on' : ''} onClick={() => { setBeforeOf(id); setBeforeMenu(false); }} data-testid={`gs-before-${id}`}>{words}</button>)}
+            </span>}
+          </span>}
+          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Full screen'}</button>
         </div>
-        {vol ? <Picture g={g} camera={camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} />
+        {vol ? <Picture g={shown} camera={preview?.side && !before ? sideCamera : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
             {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}
             <p>On the New map page, “Make one now” makes today's kind of galaxy without it.</p>
             <button className="primary" onClick={close} data-testid="gs-make-now">Back to the New map page</button>
           </div>}
+        {vol && d1 && !whole && <div className="gs-strip" data-testid="gs-strip">
+          <span className="gs-surprise">
+            <button onClick={doSurprise} data-testid="gs-surprise" title={`A spiral at random, as real spirals go: kind, bar, arms, size and pattern${lockedKept ? `; keeps ${lockedKept} locked` : ''}. Undo takes it back`}>Surprise me</button>
+            <button className="gs-surprise-more" aria-haspopup="menu" aria-expanded={surpriseMenu} onClick={() => setSurpriseMenu(!surpriseMenu)} data-testid="gs-surprise-menu" title="Beyond real galaxies too">▾</button>
+            {surpriseMenu && <span className="gs-menu up" role="menu">
+              <label className="gs-menu-check"><input type="checkbox" checked={beyond} onChange={(e) => setBeyond(e.target.checked)} data-testid="gs-surprise-beyond" /> Beyond real galaxies too</label>
+            </span>}
+            <span className="gs-strip-note" data-testid="gs-surprise-note">{beyond ? 'beyond real galaxies too' : 'as real spirals go'}{lockedKept ? ` · keeps ${lockedKept} locked` : ''}</span>
+          </span>
+          {vars.length > 0 ? <>
+            <span className="gs-variations" role="list" aria-label="Variations" data-testid="gs-variations">
+              {vars.map((v, i) => { const vg = gOf(v.design); return (
+                <button key={`${round}-${i}`} role="listitem" className="gs-variation" onClick={() => { putDesign('variation', v.design, `Variation: ${v.word}`); setPreview(null); }} data-testid="gs-variation"
+                  onPointerEnter={() => hover({ g: vg, label: `Preview: ${v.word}` })} onPointerLeave={unhover} title={`${v.word}: click to take it (Undo takes it back)`}>
+                  <GalaxyThumb g={vg} w={124} h={66} radius={model.radiusLy} />
+                  <span>{v.word}</span>
+                </button>); })}
+            </span>
+            <span className="gs-how" role="radiogroup" aria-label="How different" data-testid="gs-how">
+              <span className="gs-strip-note">How different</span>
+              <span className="gs-choice">{HOW_DIFFERENT.map((h) => <button key={h.id} role="radio" aria-checked={how === h.id} className={`small ${how === h.id ? 'on' : ''}`} onClick={() => setHow(h.id)} data-testid={`gs-how-${h.id}`}>{h.name}</button>)}</span>
+              <button className="small link" onClick={() => setRound(round + 1)} data-testid="gs-vary-again" title="Six other variations">Six others</button>
+            </span>
+          </> : <span className="gs-strip-note gs-strip-wait">Change anything and six variations of your galaxy appear here.</span>}
+        </div>}
       </main>
 
       <aside className="gs-right" data-testid="gs-right">
@@ -355,7 +511,7 @@ export function GalaxyStudio() {
           <li>{num(g.systems)} star systems along the arms and in the disc, to give to countries and factions.</li>
           {fixed && <li>This map's arms, winding and pattern stay as they are for now, so that its realms stay whole.</li>}
           <li>Drag the picture to turn it, the wheel to zoom; the views above it show it from fixed places.</li>
-          <li>Starting points, Surprise me and the smooth and ragged kinds of galaxy come in later steps.</li>
+          <li>Smooth, lens-shaped and ragged galaxies come in later steps.</li>
         </ol>
         <h4>{kept ? 'Apply to this map' : 'Use this galaxy'}</h4>
         <p className="gs-finish-line" data-testid="gs-finish-line">{busy ? 'Keeping a picture of it from above, for computers without 3D…' : kept && changes === 0 ? 'The map already has this galaxy: change a setting to apply it.' : finishLine}</p>
@@ -380,7 +536,7 @@ function MoreSettings({ open, onOpen, count, children }: { open: boolean; onOpen
  * moves, and until the 3D is cleaner, a quick picture follows at once (D491): without a graphics card the quick picture
  * drawn from the galaxy's maps, on a card the 3D at low detail; then one cross-fade to the 3D.
  */
-function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number }) {
+function Picture({ g, camera, onCamera, radius, label }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number; label?: string | null }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [state, setState] = useState({ samples: 0, done: false, waiting: false, quick: false, held: false });
@@ -439,6 +595,8 @@ function Picture({ g, camera, onCamera, radius }: { g: GalaxySettings; camera: C
       {!state.done && !state.quick && state.waiting && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
       <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} data-held={state.held ? '1' : '0'} title={tip}>{word}</div>
       <div className="gs-hint">Drag to turn · wheel to zoom</div>
+      {/* (D913) Whenever the picture is not your design (Before, a start or variation under the pointer), it says so. */}
+      {label && <div className="gs-shown" data-testid="gs-shown">{label}</div>}
     </div>
   );
 }

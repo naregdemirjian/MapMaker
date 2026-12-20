@@ -33,7 +33,7 @@ const MOVING_MS = 140, DESIGN_MOVING_MS = 300, DESIGN_SETTLE_MS = 200;
  * without a graphics card); the 3D's pixels while moving on a card; the quick picture's most pixels; the 3D's samples
  * before it takes over from the draft, and how long that cross-fade takes (ms).
  */
-const DRAFT_MAP = 512, LOW_PIXELS = 0.6e6, QUICK_PIXELS = 4.2e6, FADE_AT = 5, FADE_MS = 320;
+const DRAFT_MAP = 512, THUMB_MAP = 256, LOW_PIXELS = 0.6e6, QUICK_PIXELS = 4.2e6, FADE_AT = 5, FADE_MS = 320;
 /** The quick picture's sizes while moving (shares of the whole picture's each way), and its time for each picture (ms). */
 const QUICK_SCALES = [1, 0.75, 0.6, 0.5, 0.4, 0.3], QUICK_BUDGET = 40;
 /** The face-on picture's size (px across, D901), and its rows drawn at a time (each waited for: D900). */
@@ -1112,7 +1112,7 @@ export class GalaxyVolume {
     const c = q.colours;
     gl.uniform3fv(P.u('u_cOld'), c.old); gl.uniform3fv(P.u('u_cOldOut'), c.oldOut); gl.uniform3fv(P.u('u_cYoung'), c.young); gl.uniform3fv(P.u('u_cHii'), c.hii);
     gl.uniform3fv(P.u('u_cBulge'), c.bulge); gl.uniform3fv(P.u('u_cBar'), c.bar); gl.uniform3fv(P.u('u_cCore'), c.core); gl.uniform3fv(P.u('u_cHalo'), c.halo);
-    gl.uniform4f(P.u('u_gain'), look.young, look.gas, 1, look.core);
+    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1), look.gas * (q.birth ?? 1), 1, look.core);
   }
 
   /**
@@ -1988,6 +1988,52 @@ export class GalaxyVolume {
     return this.canvas;
   }
   private quickOwn: QuickParts = quickParts();
+
+  /**
+   * (D913) A small picture of a galaxy at once: a starting point, a variation, Surprise me's choices, My galaxies (the
+   * plan, section 4: "variations, hovers and snapshots use a small lane of their own"). The quick picture from small maps
+   * of its own (256², no single stars), with the design's one exposure; the working view's maps are left alone. On a
+   * canvas of its own; null if the card cannot draw it.
+   */
+  thumb(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView): OffscreenCanvas | null {
+    if (!this.ok) return null;
+    const key = volumeKey(g);
+    if (this.thumbMaps && this.thumbMaps.key !== key) { this.freePrepared(this.thumbMaps); this.thumbMaps = null; }
+    this.thumbMaps ??= this.makePrepared(g, THUMB_MAP, 0);
+    const p = this.thumbMaps;
+    if (!p) return null;
+    if (!p.done) this.paintAll(p, p);
+    if (!p.done) return null;
+    const shot = shotOf(view, 1), qp = this.thumbOwn;
+    this.quickPicture(p, look, shot, qp, true, null);
+    if (look.glow > 0) this.blurGlow(qp.small!, qp.glow!, qp.tmp!);
+    // (Look 4's one exposure as the design's is found, face on, from its own small maps: the working view's metering is
+    // left alone. The design's own where it is known already.)
+    const exposure = p.look >= 4 ? this.exposures.get(exposureKey(g, look)) ?? this.thumbMeter(p, look) : qp.exposure;
+    if (this.canvas.width !== shot.width || this.canvas.height !== shot.height) { this.canvas.width = shot.width; this.canvas.height = shot.height; }
+    this.display(qp.light!, look.glow > 0 ? qp.glow : null, look, exposure, shot, 0, 0, false, null, 7, GRAIN, { p, sky: true });
+    if (!this.ok) return null;
+    const out = new OffscreenCanvas(shot.width, shot.height);
+    out.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    return out;
+  }
+  /** A small picture's exposure (look 4): its light face on, metered as `designExposure` meters a design's. */
+  private thumbMeter(p: Prepared, look: GalaxyAppearance): number {
+    const gl = this.gl, size = SMALL_SIZE, shot = faceShot(size, pictureExtent(p.model));
+    const light = this.target(size, size, gl.RGBA16F, gl.NEAREST);
+    try {
+      this.drawQuick(p, look, shot, light, false, null, 0, size, false);
+      const px = new Float32Array(size * size * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, light.fb);
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return meterLight(px);
+    } finally {
+      this.free(light);
+    }
+  }
+  private thumbOwn: QuickParts = quickParts();
+  private thumbMaps: Prepared | null = null;
 
   /**
    * The galaxy in a view at once, with `samples` samples (an export's frame, a poster): on this object's canvas until

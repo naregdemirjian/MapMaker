@@ -1,6 +1,6 @@
 # Building the interface review: the plan (D486, 17 December 2026)
 
-**Built (17 to 19 December, D494 to D622):** 2,000 points done, 15 not kept (each recorded), 2 open: planets-44 and start-92 (the Galaxy Studio, done in another session). All browser suites green (D620).
+**Built (17 to 19 December, D494 to D622):** 2,001 points done, 15 not kept (each recorded), 1 open: start-92 (the Galaxy Studio, done in another session); planets-44 built with the Galaxy Studio's step 7b (D913). All browser suites green (D620).
 
 The plan covered every point of the interface review (D485, `docs/research/ui-review/`): 2,017 points
 and 1,701 texts, the Galaxy Studio's 31 points and 28 texts included (added on 17 December, D493).

@@ -26,6 +26,7 @@ export const GALAXY_FIELDS: Array<{ key: keyof GalaxySettings & string; name: st
 export function dialWord(key: string, v: number): string {
   if (key === 'kind') { const k = kindStop(v); return `${k.code} · ${k.name}`; }
   if (key === 'middle') return v < 0.25 ? 'tiny' : v < 0.6 ? 'small' : v < 1.6 ? 'medium' : v < 2.8 ? 'big' : 'huge';
+  if (key === 'birth') return v < 0.4 ? 'very little' : v < 0.75 ? 'little' : v < 1.3 ? 'some' : v < 2 ? 'much' : 'very much';
   if (key === 'start') return `${Math.round(v * 100)} % of the way out`;
   if (key === 'reach') return `${Math.round(v * 100)} % of the size`;
   if (key === 'lie') return v < 0.15 ? 'on the arms' : v > 0.85 ? 'everywhere' : `${Math.round((1 - v) * 100)} % on the arms`;

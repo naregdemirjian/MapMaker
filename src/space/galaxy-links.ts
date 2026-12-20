@@ -22,8 +22,8 @@ export const KIND_STOPS: ReadonlyArray<{ t: number; code: string; name: string }
 /** The stop nearest a stage. */
 export const kindStop = (t: number) => KIND_STOPS[Math.max(0, Math.min(KIND_STOPS.length - 1, Math.round(t) - 1))];
 
-/** The dials the kind drives (L1: the middle and where the arms begin outside it; L3: the winding). */
-export const KIND_LINKS = ['winding', 'middle', 'start'] as const;
+/** The dials the kind drives (L1: the middle and where the arms begin outside it; L3: the winding; L4: star birth, D913). */
+export const KIND_LINKS = ['winding', 'middle', 'start', 'birth'] as const;
 export type LinkedKey = typeof KIND_LINKS[number];
 
 /** L1: the middle's share of the light by kind (Laurikainen 2007; Graham & Worley 2008): Sa 0.25 … Sd 0.03, between stops in log. */
@@ -37,11 +37,22 @@ export const middleShare = (t: number): number => between(SHARE, t, true);
 /** The default kind (the New map page's galaxy: winding 14°, between Sb and Sbc). */
 export const KIND_DEFAULT = 3.25;
 const SHARE_DEFAULT = middleShare(KIND_DEFAULT);
+/**
+ * L4 (D913): new stars for the light by kind, few in big-middled spirals and many in loose ones (Kennicutt 1998: the
+ * young stars' light for a galaxy's light rises about tenfold from Sa to Sc), gentle past Sc: Sa 0.12 … Sd 1.45, as a
+ * factor on the young stars' and glowing gas's light, 1 at the default kind (the galaxy as before). (Sa 0.3 tried
+ * first: its knots stayed, D913.)
+ */
+const BIRTH = [0.12, 0.3, 0.65, 1.0, 1.25, 1.35, 1.45];
+const BIRTH_DEFAULT = between(BIRTH, KIND_DEFAULT);
+/** Star birth's worked-out factor at a stage (1 at the default kind). */
+export const birthAt = (t: number): number => Math.round((between(BIRTH, t) / BIRTH_DEFAULT) * 100) / 100;
 
 /** The worked-out value of a linked dial at a stage (the middle as a factor on today's, 1 at the default kind). */
 export function workedOut(key: LinkedKey, t: number): number {
   const o = galaxyOption(key)!, clamp = (v: number) => Math.min(o.max, Math.max(o.min, v));
   if (key === 'winding') return clamp(Math.round((1 + 4 * t) * 4) / 4); // L3: Sa ≈ 5°, Sab ≈ 9°, Sb ≈ 13°, Sc ≈ 21°, Sd ≈ 29° (Kennicutt 1981)
+  if (key === 'birth') return clamp(birthAt(t));
   const m = middleShare(t) / SHARE_DEFAULT;
   if (key === 'middle') return clamp(Math.round(m * 100) / 100);
   return clamp(Math.round(0.15 * Math.sqrt(m) * 1000) / 1000); // the arms begin outside the middle, as wide as the square root of its light
@@ -62,6 +73,7 @@ export function kindBand(key: string, t: number): [number, number] | null {
   if (key === 'winding') { const w = workedOut('winding', t); return inTrack(Math.max(4, w - 7), Math.min(40, w + 7)); } // ±7° at one kind (Yu & Ho 2019)
   if (key === 'middle') { const m = workedOut('middle', t); return inTrack(m / 1.8, m * 1.8); }
   if (key === 'start') { const s = workedOut('start', t); return inTrack(s * 0.7, s * 1.4); }
+  if (key === 'birth') { const b = workedOut('birth', t); return inTrack(b / 1.6, b * 1.6); }
   if (key === 'arms') return [2, 4]; // most spirals have two to four
   if (key === 'size') return [7500, 100000]; // spirals 15,000 to 200,000 light-years across (the Milky Way's about 100,000)
   return null;
@@ -82,6 +94,9 @@ export function handOf(d: GalaxyDesign): Set<string> {
   if (d.dials.kind === undefined) {
     const t = kindOf(d);
     for (const k of KIND_LINKS) if (Math.abs(designValue(d, galaxyOption(k)!) - workedOut(k, t)) > 1e-6 * Math.max(1, workedOut(k, t))) hand.add(k);
+  } else if (d.dials.birth === undefined && Math.abs(workedOut('birth', d.dials.kind) - 1) > 1e-6) {
+    // (D913: a galaxy given a kind before star birth followed it keeps its star birth, as set by hand, until handed back.)
+    hand.add('birth');
   }
   return hand;
 }
@@ -148,7 +163,9 @@ export function twinOf(d: GalaxyDesign): GalaxyTwin {
  */
 export function starsAndBirth(d: GalaxyDesign): { stars: number; suns: number } {
   const mass = Math.pow(d.dials.size / 50000, 2.5), gas = between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], kindOf(d));
-  return { stars: 2e11 * mass, suns: 1.7 * mass * (gas / between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], 4)) };
+  // (D913: and its star birth's dial, against what its kind gives.)
+  const birth = (d.dials.birth ?? 1) / (d.dials.kind === undefined && d.dials.birth === undefined ? 1 : workedOut('birth', kindOf(d)));
+  return { stars: 2e11 * mass, suns: 1.7 * mass * (gas / between([0.12, 0.165, 0.21, 0.25, 0.29, 0.325, 0.36], 4)) * birth };
 }
 /** A big number in words ("about 200 billion"). */
 export function aboutWords(n: number): string {

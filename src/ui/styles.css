@@ -1167,6 +1167,15 @@ p.small { font-size: 11.5px; }
 .studio-undo { margin-left: auto; display: flex; gap: 6px; flex: none; }
 .studio-head .studio-undo + .close { margin-left: 0; }
 .studio-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+/* (planets-44, D913) The ready-made kinds in one "Start from ▾" menu: a small picture of each, its name and its note. */
+.studio-start-from { position: relative; }
+.studio-kinds { position: absolute; z-index: 20; left: 0; top: calc(100% + 4px); display: grid; grid-template-columns: repeat(3, 300px); gap: 4px; max-height: calc(100vh - 90px); overflow-y: auto; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.55); }
+.studio-kind { display: flex; gap: 8px; align-items: flex-start; height: auto; padding: 5px; text-align: left; background: none; border-color: transparent; color: var(--text); white-space: normal; }
+.studio-kind:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.studio-kind.on, .studio-kind.on:hover:not(:disabled) { background: var(--panel2); border-color: var(--accent); }
+.studio-kind img { flex: none; width: 96px; height: 48px; background: #000; border-radius: 2px; }
+.studio-kind-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.3; }
+.studio-kind-about { font-size: 11px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .studio-steps { border-right: 1px solid var(--line); background: var(--panel); padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .studio-steps > button { text-align: left; }
 .studio-controls { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -1874,6 +1883,48 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .studio-resumed { margin-left: auto; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
 .studio-resumed .link { padding: 0; }
 /* The whole-screen view: the picture over the window under the header. */
+/* (D913) Step 7b: the steps as numbered tabs in one row (galaxystudio-19); headings in normal letters (galaxystudio-25);
+   the starting points four a row, each a small picture and its name; Surprise me and the six variations under the
+   picture; Before in the view bar; a label over the picture whenever it is not your design. */
+.gs-steps { flex-direction: row; gap: 3px; }
+.gs-steps li { flex: 1; min-width: 0; }
+.gs-steps button { gap: 5px; padding: 4px 6px; font-size: 12px; justify-content: center; white-space: nowrap; }
+.gs-step-no { width: auto; }
+.gs-panel h4 { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--text); font-weight: 600; }
+.gs-starts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.gs-start { display: flex; flex-direction: column; align-items: stretch; gap: 3px; height: auto; padding: 3px; text-align: center; font-size: 10.5px; line-height: 1.2; white-space: normal; background: none; border-color: transparent; color: var(--text); }
+.gs-start:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.gs-start.on, .gs-start.on:hover:not(:disabled) { border-color: var(--accent); background: var(--panel2); }
+.gs-start > span { min-height: 2.4em; }
+.gs-start-wrap { position: relative; display: flex; }
+.gs-start-wrap > .gs-start { flex: 1; }
+.gs-start-drop { position: absolute; top: 1px; right: 1px; visibility: hidden; height: auto; padding: 0 4px; font-size: 12px; line-height: 16px; border: none; background: rgba(0,0,0,0.6); color: #fff; }
+.gs-start-wrap:hover .gs-start-drop, .gs-start-drop:focus { visibility: visible; }
+.gs-thumb { display: block; margin: 0 auto; background: #000; border-radius: 2px; }
+.gs-note { margin: 8px 0 4px; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.gs-bring { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; line-height: 1.4; }
+.gs-middle { gap: 6px; }
+.gs-strip { flex: none; height: 94px; display: flex; align-items: center; gap: 12px; padding: 0 2px; }
+.gs-surprise { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 150px; flex: none; }
+.gs-surprise > button:first-child { width: 120px; }
+.gs-surprise-more, .gs-before-more { padding: 0 5px; }
+.gs-surprise { flex-flow: row wrap; }
+.gs-strip-note { font-size: 11px; color: var(--muted); }
+.gs-strip-wait { flex: 1; text-align: center; }
+.gs-variations { flex: 1; min-width: 0; display: flex; gap: 6px; justify-content: center; }
+.gs-variation { display: flex; flex-direction: column; align-items: center; gap: 3px; height: auto; padding: 3px; min-width: 0; max-width: 140px; font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; background: none; border-color: transparent; color: var(--text); }
+.gs-variation:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
+.gs-variation > span { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-how { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: none; }
+.gs-how .gs-choice button { flex: none; padding: 2px 7px; }
+.gs-before { position: relative; display: inline-flex; gap: 2px; margin-right: 6px; }
+.gs-before > button:first-child { user-select: none; }
+.gs-menu { position: absolute; z-index: 5; left: 0; top: calc(100% + 3px); display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+.gs-menu.up { top: auto; bottom: calc(100% + 3px); }
+.gs-menu > button { text-align: left; background: none; border-color: transparent; }
+.gs-menu > button.on { color: var(--accent2); }
+.gs-menu-check { display: flex; align-items: center; gap: 6px; padding: 4px; font-size: 12px; white-space: nowrap; }
+.gs-shown { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 3px 10px; border-radius: 3px; font-size: 12.5px; color: #fff; background: rgba(20, 30, 50, 0.78); border: 1px solid var(--accent); pointer-events: none; white-space: nowrap; }
 .gs.whole .gs-left, .gs.whole .gs-right { display: none; }
 .gs.whole .gs-middle { grid-column: 1 / -1; padding: 0; gap: 0; }
 .gs.whole .gs-viewbar { position: absolute; z-index: 1; left: 12px; top: 56px; }

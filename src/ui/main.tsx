@@ -11,7 +11,7 @@ import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf,
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
 import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
-import { makeSpaceView } from '../space/space-view.ts';
+import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { galaxyRenderJob, renderGalaxy, lastGalaxyRender } from './galaxy-render-job.ts';
 import { finalTiny } from '../presentation/galaxy-tiles.ts';
@@ -175,6 +175,25 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   },
   /** (D909) Final pictures with a few samples and small maps, for the tests (null: as asked). */
   setTinyFinals,
+  /**
+   * (D913) A sheet of galaxies drawn by the studio's small lane (`thumb`), `cols` a row, each `w` × `h` with its words
+   * under it: Surprise me's sheet of variety. A PNG as a data URL; null without a graphics card.
+   */
+  async galaxySheet(gs: GalaxySettings[], words: string[], cols: number, w: number, h: number): Promise<string | null> {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const rows = Math.ceil(gs.length / cols), lh = 22, sheet = new OffscreenCanvas(cols * w, rows * (h + lh)), ctx = sheet.getContext('2d')!;
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, sheet.width, sheet.height);
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
+    gs.forEach((g, i) => {
+      const x = (i % cols) * w, y = Math.floor(i / cols) * (h + lh);
+      const c = v.thumb(g, appearanceOf(g.appearance), makeSpaceView({ ...spaceCamera(), zoom: 0.35 }, w, h, galaxyModel(g).radiusLy));
+      if (c) ctx.drawImage(c, x, y);
+      ctx.fillText(words[i] ?? '', x + w / 2, y + h + 15, w - 8);
+    });
+    const blob = await sheet.convertToBlob({ type: 'image/png' });
+    return await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); });
+  },
   /** (D910) How many frames' galaxy pictures shots have drawn through the final path since the page opened. */
   galaxyPicturesDrawn,
   /**

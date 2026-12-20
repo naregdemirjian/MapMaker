@@ -1,0 +1,250 @@
+// The Galaxy Studio's starting points, Surprise me and variations (step 7b, D913; the plan D488, section 2, "Starting
+// points", "Surprise me and variations", and section 6, "Variety"). Each changes what a start changes (the Shape and
+// Arms steps: the kind and what it sets, the middle, the bar, the size, star birth, the arms, the pattern number, how far
+// the arms reach) and never the Map step, the name or a view turned by hand; a locked dial is left alone. A start and
+// Surprise me let the kind set the dials it drives (none is left set by hand); a variation moves a dial as a hand would.
+// Pure: the studio draws the pictures.
+import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
+import { armsPart, copyDesign, designSet, designValue, type GalaxyDesign } from './galaxy-design.ts';
+import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } from './galaxy-links.ts';
+
+/** The dials a start, Surprise me and a variation may change (the plan: Shape, Arms, Stars and dust). */
+export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach'] as const;
+export type StartKey = typeof START_KEYS[number];
+
+/** A starting point: the real galaxy it is like, its values, and the view its picture is seen from. */
+export interface GalaxyStart {
+  id: string; name: string;
+  /** The real galaxy it is like (the plan's table), and its kind in words. */
+  like: string; about: string;
+  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number };
+  /** Its picture is seen from the side (a start like NGC 5907); else tilted, as the studio opens. */
+  side?: boolean;
+}
+
+/**
+ * The spiral starts (the plan's group Spirals at step 7; Sombrero comes with step 8, Fleecy with step 9). Sizes are
+ * half the width, as the real galaxies' (*estimates* from their distances); the pattern numbers chosen by eye.
+ */
+export const SPIRAL_STARTS: readonly GalaxyStart[] = [
+  { id: 'milky-way', name: 'Like the Milky Way', like: 'the Milky Way', about: 'a barred spiral with four arms, about 100,000 light-years across (SBbc)', values: { kind: 3.25, bar: 1, arms: 4, size: 50000, seed: 41 } },
+  { id: 'm51', name: 'Two bold arms', like: 'M51, the Whirlpool', about: 'two strong arms round a small middle, about 76,000 light-years across (Sbc)', values: { kind: 4, bar: 0, arms: 2, size: 38000, seed: 7 } },
+  { id: 'm101', name: 'Many arms', like: 'M101, the Pinwheel', about: 'many loose arms, about 170,000 light-years across (Scd)', values: { kind: 6, bar: 0, arms: 5, size: 85000, seed: 23, reach: 1.25 } },
+  { id: 'ngc1300', name: 'Barred', like: 'NGC 1300', about: 'a long bar with two arms from its ends, about 110,000 light-years across (SBbc)', values: { kind: 4, bar: 1, arms: 2, size: 55000, seed: 3 } },
+  { id: 'm81', name: 'Big middle', like: 'M81', about: 'a big bright middle and tightly wound arms, about 90,000 light-years across (Sab)', values: { kind: 2, bar: 0, arms: 2, size: 45000, seed: 11 } },
+  { id: 'ngc5907', name: 'Thin, from the side', like: 'NGC 5907', about: 'a thin disc seen edge on, about 150,000 light-years across (Sc)', values: { kind: 5, bar: 0, arms: 2, size: 75000, seed: 5 }, side: true },
+];
+export const startById = (id: string): GalaxyStart | undefined => SPIRAL_STARTS.find((s) => s.id === id);
+
+const opt = (k: string): GalaxyOption => galaxyOption(k)!;
+const worked = (d: GalaxyDesign, k: string, v: number) => designSet(d, k, v, false);
+
+/**
+ * Values set on a design as a start sets them: locked dials left alone; every dial it may change no longer set by hand
+ * (a start replaces your own changes, on purpose: Bring back and undo restore them); the kind's links then set what it
+ * drives; the rest as given (`values`: any of START_KEYS; the kind's linked dials only if given beside it).
+ */
+export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, number>>, startId?: string): GalaxyDesign {
+  const locked = new Set(d.locked);
+  // (A galaxy without the studio's shape keeps its own: starts are for the studio's galaxies.)
+  if (d.gen.shape < 1) return d;
+  let n = copyDesign(d);
+  // (Counted as set by hand before, without a kind of its own: the kind given first, so that none stays so.)
+  // (And star birth kept as drawn, 1 where none is kept: a galaxy given its kind before star birth followed it counts it
+  // as set by hand, and a start replaces that too, D913.)
+  if (n.dials.kind === undefined || n.dials.birth === undefined) n = { ...n, dials: { ...n.dials, kind: n.dials.kind ?? kindOf(n), birth: n.dials.birth ?? 1 } };
+  n = { ...n, hand: n.hand.filter((k) => locked.has(k) || !(START_KEYS as readonly string[]).includes(k)) };
+  const kind = values.kind !== undefined && !locked.has('kind') ? values.kind : kindOf(n);
+  n = followKind(n, kind, worked);
+  for (const k of START_KEYS) {
+    const v = values[k];
+    if (k === 'kind' || v === undefined || locked.has(k)) continue;
+    n = worked(n, k, v);
+  }
+  if (startId) n = { ...n, start: startId };
+  return n;
+}
+
+/** A start's values on a design (what its picture shows), keeping locked dials. */
+export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => setAsStart(d, { ...s.values, reach: s.values.reach ?? opt('reach').default }, s.id);
+
+/** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */
+export function startValues(d: GalaxyDesign): Record<StartKey, number> {
+  const out = {} as Record<StartKey, number>;
+  for (const k of START_KEYS) out[k] = k === 'kind' ? kindOf(d) : designValue(d, opt(k));
+  return out;
+}
+
+/**
+ * Your own changes a start replaced (the plan: "Bring back your own changes: Dust, Bar…"): the dials set by hand before
+ * whose values the start changed, by name, and the design with them brought back (set by hand again).
+ */
+export function ownChanges(before: GalaxyDesign, after: GalaxyDesign): { names: string[]; keys: StartKey[] } {
+  const hand = handOf(before), a = startValues(before), b = startValues(after), keys: StartKey[] = [];
+  for (const k of START_KEYS) if (hand.has(k) && !before.locked.includes(k) && Math.abs(a[k] - b[k]) > 1e-9 * Math.max(1, Math.abs(a[k]))) keys.push(k);
+  return { keys, names: keys.map((k) => opt(k).name) };
+}
+export function bringBack(before: GalaxyDesign, now: GalaxyDesign, keys: readonly StartKey[]): GalaxyDesign {
+  const a = startValues(before);
+  let n = now;
+  for (const k of keys) n = k === 'kind' ? followKind(n, a.kind, worked) : designSet(n, k, a[k]);
+  return n;
+}
+
+// ---------- Surprise me (L39) ----------
+
+/** A seeded random number (mulberry32). */
+export function rng(seed: number): () => number {
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** A normal deviate (Box–Muller). */
+const normal = (r: () => number): number => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const pick = <T>(r: () => number, weights: ReadonlyArray<[T, number]>): T => {
+  let x = r() * weights.reduce((s, w) => s + w[1], 0);
+  for (const [v, w] of weights) if ((x -= w) <= 0) return v;
+  return weights[weights.length - 1][0];
+};
+
+/**
+ * Surprise me (the plan, L39): a family at equal chance (spirals alone so far); within it the kind and each big dial
+ * follow real spirals' spread: kinds Sa to Sd, the commoner Sb to Sc most often (de Vaucouleurs' counts of bright
+ * spirals, *estimate*); a bar in two of three; two arms most often, then three and four, rarely more; sizes lognormal
+ * round the Milky Way's (15,000 to 200,000 light-years across); how far the arms reach and a new pattern at random.
+ * `beyond` (its ▾ "Beyond real galaxies too"): every dial over its whole track, past nature too. Locked dials stay.
+ */
+export function surprise(d: GalaxyDesign, seed: number, beyond = false): GalaxyDesign {
+  const r = rng(seed);
+  const kind = beyond ? 1 + r() * 6 : pick(r, [[1, 0.7], [1.5, 0.8], [2, 1], [2.5, 1.2], [3, 1.5], [3.5, 1.6], [4, 1.6], [4.5, 1.5], [5, 1.4], [5.5, 1.1], [6, 0.9], [6.5, 0.6], [7, 0.5]] as Array<[number, number]>) + (r() - 0.5) * 0.5;
+  const arms = beyond ? 1 + Math.floor(r() * 8) : pick(r, [[2, 0.55], [3, 0.18], [4, 0.17], [5, 0.06], [6, 0.03], [1, 0.01]] as Array<[number, number]>);
+  const size = beyond ? Math.exp(Math.log(2000) + r() * Math.log(300000 / 2000)) : Math.min(100000, Math.max(7500, 45000 * Math.exp(normal(r) * 0.45)));
+  const values: Partial<Record<StartKey, number>> = {
+    kind: Math.round(Math.max(1, Math.min(7, kind)) * 20) / 20, bar: r() < 2 / 3 ? 1 : 0, arms, size: Math.round(size / 500) * 500,
+    seed: 1 + Math.floor(r() * 999_999), reach: Math.round((beyond ? 0.5 + r() * 0.9 : 0.95 + r() * 0.3) * 100) / 100,
+  };
+  let n = setAsStart(d, values, 'surprise');
+  if (beyond) {
+    // (Past nature: the middle and star birth anywhere on their tracks, as a hand would set them.)
+    for (const k of ['middle', 'birth', 'winding'] as const) if (!d.locked.includes(k)) {
+      const o = opt(k), v = o.log ? o.min * Math.pow(o.max / o.min, r()) : o.min + r() * (o.max - o.min);
+      n = designSet(n, k, v);
+    }
+  }
+  return n;
+}
+
+// ---------- Variations ----------
+
+/** How different the variations are (the plan: "a little", a tenth of each range, to "a lot", four tenths). */
+export const HOW_DIFFERENT = [{ id: 'little', name: 'a little', share: 0.1 }, { id: 'some', name: 'some', share: 0.22 }, { id: 'lot', name: 'a lot', share: 0.4 }] as const;
+export type HowDifferent = typeof HOW_DIFFERENT[number]['id'];
+
+/** What a variation moves, with its word each way. */
+const MOVES: ReadonlyArray<{ key: StartKey; up: string; down: string }> = [
+  { key: 'kind', up: 'looser arms', down: 'tighter arms' },
+  { key: 'middle', up: 'a bigger middle', down: 'a smaller middle' },
+  { key: 'arms', up: 'more arms', down: 'fewer arms' },
+  { key: 'size', up: 'larger', down: 'smaller' },
+  { key: 'reach', up: 'longer arms', down: 'shorter arms' },
+  { key: 'birth', up: 'more young stars', down: 'fewer young stars' },
+  { key: 'winding', up: 'wound more openly', down: 'wound more tightly' },
+  { key: 'start', up: 'arms begin further out', down: 'arms begin nearer the middle' },
+  { key: 'bar', up: 'a bar', down: 'no bar' },
+  { key: 'seed', up: 'other arms', down: 'other arms' },
+];
+
+/** How finely a variation's values are kept (as the dials step). */
+const ROUND: Record<string, number> = { winding: 0.25, middle: 0.01, birth: 0.01, size: 500, reach: 0.01, start: 0.005 };
+/**
+ * A value moved by a share of its range in nature (in log where the setting grows by factors), held within nature's
+ * band (a value already past it is not pulled back): variations stay real unless you went beyond.
+ */
+function moved(o: GalaxyOption, v: number, share: number, t: number): number {
+  // (The range: the pale band of this kind where there is one, else nature's band; held within nature's.)
+  const lo = Math.min(o.band?.[0] ?? o.min, v), hi = Math.max(o.band?.[1] ?? o.max, v), pale = kindBand(o.key, t);
+  const a = pale?.[0] ?? o.band?.[0] ?? o.min, b = pale?.[1] ?? o.band?.[1] ?? o.max;
+  const x = o.log ? v * Math.pow(b / a, share) : v + share * (b - a);
+  const y = Math.min(hi, Math.max(lo, x)), step = ROUND[o.key];
+  return o.whole && !step ? Math.round(y) : step ? Math.min(hi, Math.max(lo, Math.round(y / step) * step)) : y;
+}
+
+export interface GalaxyVariation { design: GalaxyDesign; word: string }
+
+/**
+ * Six variations of a design, each with a word ("bolder arms"): each moves one dial by `how` of its track, up or down,
+ * as a hand would (the kind moves what it drives); "a lot" also moves a second. Locked dials and moves that change
+ * nothing are left out; `round` gives another six. The same design, round and how give the same six.
+ */
+export function variations(d: GalaxyDesign, round: number, how: HowDifferent = 'some', count = 6): GalaxyVariation[] {
+  if (d.gen.shape < 1) return [];
+  const share = HOW_DIFFERENT.find((h) => h.id === how)!.share, r = rng(0x9e3779b9 ^ (round * 7919 + d.seeds.look));
+  const locked = new Set(d.locked);
+  const one = (n: GalaxyDesign, m: typeof MOVES[number], up: boolean): GalaxyDesign | null => {
+    if (locked.has(m.key)) return null;
+    const o = opt(m.key), v = m.key === 'kind' ? kindOf(n) : designValue(n, o);
+    // (Where the arms begin counts only without a bar; with one they begin at its ends.)
+    if (m.key === 'start' && n.dials.bar > 0) return null;
+    if (!armsPart(n) && (m.key === 'arms' || m.key === 'reach' || m.key === 'winding' || m.key === 'start')) return null;
+    let x: number;
+    if (m.key === 'bar') { if ((v > 0) === up) return null; x = up ? 1 : 0; }
+    else if (m.key === 'seed') x = 1 + Math.floor(r() * 999_999);
+    else if (m.key === 'arms') x = Math.min(o.max, Math.max(o.min, v + (up ? 1 : -1) * Math.max(1, Math.round(share * 5))));
+    else x = moved(o, v, up ? share : -share, kindOf(n));
+    if (Math.abs(x - v) < 1e-9 * Math.max(1, Math.abs(v))) return null;
+    return m.key === 'kind' ? followKind(n, x, worked) : designSet(n, m.key, x);
+  };
+  // (The moves in an order of their own for this round, each way at random; the seed's "other arms" last, at most once.)
+  const order = MOVES.map((m) => ({ m, up: r() < 0.5, k: m.key === 'seed' ? 2 : r() })).sort((a, b) => a.k - b.k);
+  const out: GalaxyVariation[] = [], seen = new Set<string>();
+  const same = (n: GalaxyDesign) => JSON.stringify([n.dials, n.parts, n.seeds.look]);
+  seen.add(same(d));
+  for (const { m, up } of order) {
+    if (out.length >= count) break;
+    let n = one(d, m, up), word = up ? m.up : m.down;
+    if (!n) { n = one(d, m, !up); word = up ? m.down : m.up; }
+    if (!n) continue;
+    if (how === 'lot') {
+      // (A second move, of another dial, said too.)
+      const others = order.filter((x) => x.m.key !== m.key && x.m.key !== 'seed');
+      for (let i = 0; i < others.length; i++) {
+        const o2 = others[(i + out.length) % others.length], n2 = one(n, o2.m, o2.up);
+        if (n2) { n = n2; word = `${word}, ${o2.up ? o2.m.up : o2.m.down}`; break; }
+      }
+    }
+    if (seen.has(same(n))) continue;
+    seen.add(same(n));
+    out.push({ design: n, word });
+  }
+  return out;
+}
+
+/** Whether a dial is one the kind drives and the design leaves to it (for the studio's words). */
+export const followsKind = (d: GalaxyDesign, key: string): boolean => linked(key) && !handOf(d).has(key);
+/** The kind's linked dials at their worked-out values (a start's design keeps them so: a test's check). */
+export const allWorkedOut = (d: GalaxyDesign): boolean => KIND_LINKS.every((k) => handOf(d).has(k) || Math.abs(designValue(d, opt(k)) - workedOut(k, kindOf(d))) < 1e-6 * Math.max(1, workedOut(k, kindOf(d))));
+
+/**
+ * Another design taken as a start (My galaxies, this project's galaxies): what a start changes, exactly as that design
+ * has it (its dials set by hand stay so; its arms' and disc's New random details too), locked dials kept.
+ */
+export function fromDesign(d: GalaxyDesign, src: GalaxyDesign, startId = 'yours'): GalaxyDesign {
+  if (d.gen.shape < 1 || src.gen.shape < 1) return d;
+  const v = startValues(src), hand = handOf(src), values: Partial<Record<StartKey, number>> = {};
+  for (const k of START_KEYS) if (!linked(k)) values[k] = v[k];
+  let n = setAsStart(d, values, startId);
+  for (const k of KIND_LINKS) if (hand.has(k) && !d.locked.includes(k)) n = designSet(n, k, v[k]);
+  // (The random details asked of its arms and its disc: the picture you click is what you get.)
+  const roll = (type: 'arms' | 'disc') => src.parts.find((p) => p.type === type)?.values?.roll;
+  n = { ...n, parts: n.parts.map((p) => {
+    if ((p.type !== 'arms' && p.type !== 'disc') || d.locked.includes('seed')) return p;
+    const r = roll(p.type), { roll: _old, ...rest } = p.values ?? {};
+    return { ...p, values: r ? { ...rest, roll: r } : rest };
+  }) };
+  return n;
+}

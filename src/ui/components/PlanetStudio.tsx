@@ -839,7 +839,15 @@ export function PlanetStudio() {
     }
     return false;
   };
-  useStudioKeys({ undo: () => s.undo(), redo: () => s.redo(), escape: () => { if (card) { setCard(null); return true; } return false; }, close, other: keyed });
+  // (planets-44, D913) The ready-made kinds in one "Start from ▾" menu, each with a small picture and its note.
+  const [kindsOpen, setKindsOpen] = useState(false);
+  useEffect(() => {
+    if (!kindsOpen) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.studio-start-from')) setKindsOpen(false); };
+    window.addEventListener('pointerdown', away);
+    return () => window.removeEventListener('pointerdown', away);
+  }, [kindsOpen]);
+  useStudioKeys({ undo: () => s.undo(), redo: () => s.redo(), escape: () => { if (kindsOpen) { setKindsOpen(false); return true; } if (card) { setCard(null); return true; } return false; }, close, other: keyed });
 
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)
@@ -880,12 +888,29 @@ export function PlanetStudio() {
     <div className="studio" role="dialog" aria-label="Planet Studio" data-testid="planet-studio">
       <header className="studio-head">
         <h2>Planet Studio{editing ? `: ${editing.name}` : ''}</h2>
-        <div className="studio-presets">
-          {/* (D268) The second calculation offers the kinds of world in order, each by what it gives; the first, its own as they were. */}
-          {(second ? WORLD_KINDS : (Object.keys(PRESETS) as PresetId[]).filter((id) => !PRESETS[id].second)).map((id) => (
-            <button key={id} className={`small ${def.preset === id || (def.preset === 'custom' && fromKind === id) ? 'on' : ''}`} title={PRESETS[id].about} onClick={() => choosePreset(id)} data-testid={`studio-preset-${id}`}>{second ? PRESETS[id].kind ?? PRESETS[id].name : PRESETS[id].name}{def.preset === 'custom' && fromKind === id ? ' (changed)' : ''}</button>
-          ))}
-        </div>
+        {/* (planets-44, D913) One "Start from ▾" menu in place of a row of words: each kind with a small picture of what it
+            gives (a planet of that kind worked out once in the app) and its note. (D268) The second calculation offers the
+            kinds of world in order, each by what it gives; the first, its own as they were. */}
+        <span className="studio-start-from">
+          {(() => {
+            const at = def.preset !== 'custom' ? def.preset as PresetId : fromKind as PresetId | null;
+            const label = (id: PresetId) => (second ? PRESETS[id].kind ?? PRESETS[id].name : PRESETS[id].name);
+            return <button className={`small ${kindsOpen ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={kindsOpen} onClick={() => setKindsOpen(!kindsOpen)} data-testid="studio-start-from"
+              title="Start from a ready-made kind of world: it replaces the settings (Undo takes it back)">Start from{at && PRESETS[at] ? `: ${label(at)}${def.preset === 'custom' ? ' (changed)' : ''}` : ''} ▾</button>;
+          })()}
+          {kindsOpen && <div className="studio-kinds" role="menu" aria-label="Kinds of world" data-testid="studio-kinds">
+            {(second ? WORLD_KINDS : (Object.keys(PRESETS) as PresetId[]).filter((id) => !PRESETS[id].second)).map((id) => (
+              <button key={id} role="menuitemradio" aria-checked={def.preset === id || (def.preset === 'custom' && fromKind === id)} className={`studio-kind ${def.preset === id || (def.preset === 'custom' && fromKind === id) ? 'on' : ''}`} title={PRESETS[id].about}
+                onClick={() => { choosePreset(id); setKindsOpen(false); }} data-testid={`studio-kind-${id}`}>
+                <img src={`data/planet-kinds/${id}.jpg`} alt="" width={96} height={48} loading="lazy" />
+                <span className="studio-kind-words">
+                  <b data-testid={`studio-preset-${id}`}>{second ? PRESETS[id].kind ?? PRESETS[id].name : PRESETS[id].name}{def.preset === 'custom' && fromKind === id ? ' (changed)' : ''}</b>
+                  <span className="studio-kind-about">{PRESETS[id].about}</span>
+                </span>
+              </button>
+            ))}
+          </div>}
+        </span>
         {leftOff && <div className="studio-resumed" data-testid="studio-resumed">
           <span><b>Where you left off</b> ({editing ? (leftOff.count ? `${leftOff.count === 1 ? 'one change' : `${leftOff.count} changes`} not applied` : 'nothing left to apply') : 'not made into a map yet'}){leftOff.meanwhile > 0 ? ` · the map's planet changed meanwhile (${leftOff.meanwhile === 1 ? 'one setting' : `${leftOff.meanwhile} settings`})` : ''}</span>
           <button className="link" onClick={() => { setDef(base); if (editing) setName(editing.name); setLeftOff(null); }} data-testid="studio-start-again">{editing ? 'Start from the map as it is' : 'Start a new planet'}</button>

@@ -33,6 +33,8 @@ export interface StudioModel extends GalaxyModel {
     /** The seed of the clouds, dust, single stars and the arms' push (the disc's random details). */
     noise: number;
   };
+  /** Star birth (step 7b, D913): a factor on the young stars' and glowing gas's light (none: 1, as before). */
+  birth?: number;
 }
 
 /** A whole number from up to four (frozen with shape 1: do not change). */
@@ -110,6 +112,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     name: 'A galaxy of your own', radiusLy: R * 1.2, arms, bar,
     // (D912: the middle's light as its dial says, its size growing as the square root, so its light grows as the dial.)
     bulge: R * 0.045 * Math.sqrt(d.dials.middle ?? 1), disc: R * 0.17, thickness: R * 0.02, home: [0, 0, 0],
+    // (D913: star birth as its dial says, the kind's worked-out value unless set by hand; none kept: as before.)
+    ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,
