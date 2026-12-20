@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D637. The full sheet: an index with grid references, and a print PDF with bleed and crop marks (flat maps, later step 3a)
+Why: the plan's step 3a. The sheet had a grid of letters and numbers but nothing to look a street up by, and a printed
+sheet could not go to a print shop (no bleed, no marks). Also a fault: with something chosen, the faint hint ("Esc lets
+go · Delete · arrows nudge · Ctrl+C, Ctrl+V") lay under the chosen thing, on the Copy / turn / Delete bar.
+What:
+- `domain/flat-index.ts` (pure): the grid as the sheet draws it (`gridOf`: squares of an eighth of the longer side rounded
+  down, letters from the west, numbers from the north), `indexOf` (roads under Streets; every other named thing under
+  Places; a name once, squares joined; lines and outlines by every square they cross, points by theirs; off the map
+  dropped), references as printed (up to 3 squares as they are, else the range "B2–B5"), `indexCsv` (name, kind, grid
+  reference, every square; BOM, quoted).
+- Sheet: a tick "Index of streets and places" (off for maps made before; the grid letters show with it). The paper grows
+  to the right by 42 % of the longer side (`SHEET_INDEX`, in `sheetBox`, so Whole map, posters and exports all follow);
+  the column is one or two columns, the letters down to 60 % to fit, "and N more: in the index file" past that.
+  Button "Save the index (CSV)" writes the same index into the project's exports (all shown things, whatever the year;
+  the sheet's column is of the date shown).
+- Poster, PDF of a paper: tick "Bleed and crop marks" (3 mm, 0.5 to 20). The picture is the paper plus the bleed on each
+  side at the same scale (camera zoom corrected for the wider picture); the page is the paper plus bleed plus 6 mm each
+  side, with eight 0.25 pt marks at the trim's corners in the room beyond the bleed (1 mm gap, 4 mm long); the PDF
+  names its TrimBox and BleedBox. `export/bleed.ts` (pure, shared); without the tick the PDF is as before.
+- The hint stands on the side of the chosen thing where the bar is not (over it, above the turn handle, when the bar is
+  under it).
+Checked: `test/flat-sheet-index.test.ts` (8 tests: grid cells and edges, references, index of roads, places, buildings,
+a name twice, off-map, CSV quoting, the sheet's width and a kept map's settings, the page's boxes and marks, a PDF written
+and its boxes, content and picture size read back; bleed refused for a PNG or above 20 mm). The PDF read again with pypdf:
+A4 landscape, 150 dpi, 3 mm: MediaBox 315 × 228 mm, TrimBox 297 × 210, BleedBox 303 × 216, eight marks; rendered with
+pdftoppm (marks outside the picture). Test browser at 1,916 × 1,118 (`flat/3a-sheet/`): 31 names indexed, CSV saved, hint
+clear of the bar for a road low and high on the map.
+Not kept / left: names truncated at one narrow column (widened the column from 30 % to 42 % instead). Left: the
+subtitle and the grid's letters overlap on the sheet when both are on (older, noticed); the index is not in Send to… files;
+marks are black, not a registration colour; no CMYK.
+
 ### D635. Flat maps, later plan step 8: starts of plain land, and Connect on the road pen (19 December 2026)
 
 **Why.** The plan's step 8, and the user's rule (D387): no whole town from one button. So the starts are plain land only.

@@ -6,13 +6,14 @@
 import type { World } from '../world-model/world.ts';
 import type { View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { gridStep } from '../domain/flat-marks.ts';
+import { indexOf, colLetter, type IndexEntry } from '../domain/flat-index.ts';
 import { heightStep, shadowOf, lightOf as lightFrom, HEIGHT_STEPS, TILT } from '../domain/flat-skyline.ts';
 import { closeUpOf, laneLines, closePlaces, closeSpots, roofOf, roofOfKind, edgeSpots, insetRing, type CloseUp } from '../domain/flat-close.ts';
 import { symbolPaths } from './flat-symbols.ts';
@@ -1366,6 +1367,55 @@ export class FlatPainter {
 
   // ---------------------------------------------------------------------------------------------- the sheet
 
+  /**
+   * (D637) The index in the box (x0, y0)–(x1, y1): "Streets" then "Places", each name with its squares at the right,
+   * in one column, or two when it is long (the letters smaller down to 60 %); what does not fit is said as a count
+   * ("and 12 more: in the index file").
+   */
+  private indexCache: { key: string; entries: IndexEntry[] } | null = null;
+  /** The index of the things shown, kept while nothing it reads changes (the sheet is drawn at every frame). */
+  private indexFor(world: World, spaceId: string, f: FlatSettings, things: readonly Thing[]): IndexEntry[] {
+    const key = `${spaceId}|${things.length}|${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('map_space')}`;
+    if (this.indexCache?.key !== key) this.indexCache = { key, entries: indexOf(things, f) };
+    return this.indexCache.entries;
+  }
+
+  private drawIndex(c: CanvasRenderingContext2D, entries: readonly IndexEntry[], x0: number, y0: number, x1: number, y1: number, m: number, ink: string): void {
+    const base = Math.max(8, m * 0.2), head = base * 1.6;
+    c.save();
+    c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.font = `600 ${base * 1.25}px "Georgia", serif`;
+    c.fillText('Index', x0, y0 + base * 0.8);
+    const top = y0 + base * 2;
+    if (!entries.length) { c.font = `italic ${base}px "Georgia", serif`; c.fillText('(nothing has a name yet)', x0, top + base); c.restore(); return; }
+    // The rows: a heading before each section.
+    type Row = { head?: string; e?: IndexEntry };
+    const rows: Row[] = [];
+    let last = '';
+    for (const e of entries) { if (e.section !== last) { rows.push({ head: e.section }); last = e.section; } rows.push({ e }); }
+    let scale = 1, cols = 1, fit = rows.length;
+    for (const s of [1, 0.9, 0.8, 0.7, 0.6]) {
+      scale = s;
+      const per = Math.max(1, Math.floor((y1 - top) / (base * s * 1.45)));
+      if (rows.length <= per) { cols = 1; fit = rows.length; break; }
+      if (rows.length <= 2 * per) { cols = 2; fit = rows.length; break; }
+      cols = 2; fit = 2 * per - 1;
+    }
+    const fs = base * scale, rh = fs * 1.45, per = Math.max(1, Math.floor((y1 - top) / rh)), gap = fs * 1.2, colW = (x1 - x0 - (cols - 1) * gap) / cols;
+    const shown = fit < rows.length ? rows.slice(0, fit) : rows;
+    const more = fit < rows.length ? rows.slice(fit).filter((r) => r.e).length : 0;
+    const fitText = (text: string, w: number) => { if (c.measureText(text).width <= w) return text; let t = text; while (t.length > 1 && c.measureText(`${t}…`).width > w) t = t.slice(0, -1); return `${t}…`; };
+    shown.forEach((r, i) => {
+      const col = Math.floor(i / per), x = x0 + col * (colW + gap), y = top + (i % per) * rh + rh / 2;
+      if (r.head) { c.font = `600 ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; c.fillStyle = ink; c.fillText(r.head.toUpperCase(), x, y); return; }
+      c.font = `${fs}px "Inter", system-ui, sans-serif`;
+      c.textAlign = 'right'; const refW = c.measureText(r.e!.ref).width; c.fillText(r.e!.ref, x + colW, y);
+      c.textAlign = 'left'; c.fillText(fitText(r.e!.name, colW - refW - fs * 0.6), x, y);
+    });
+    if (more) { c.font = `italic ${fs}px "Inter", system-ui, sans-serif`; c.textAlign = 'left'; const i = shown.length; c.fillText(`and ${more.toLocaleString('en')} more: in the index file`, x0 + Math.floor(i / per) * (colW + gap), top + (i % per) * rh + rh / 2); }
+    c.restore();
+  }
+
   private drawSheet(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, things: readonly Thing[], pal: FlatPalette, x: PlanXform): void {
     const sh = f.sheet, W = f.width / 2, H = f.height / 2, long = Math.max(f.width, f.height);
     const m = long * SHEET_MARGIN * x.a; // the margin, px
@@ -1374,19 +1424,21 @@ export class FlatPainter {
     // The margin of paper round the map (sheetBox), the neat line and the outer frame; the title above the map, the
     // scale bar and the legend below it, inside the frame (D386).
     c.fillStyle = sheetPaper(pal);
-    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
+    // (D637) With the index on, the paper reaches further to the right, for its column.
+    const E = indexWidth(f) * x.a;
+    c.beginPath(); c.rect(L - m, T - m * SHEET_TOP, Rr - L + 2 * m + E, B - T + m * (SHEET_TOP + SHEET_BOTTOM)); c.rect(L, T, Rr - L, B - T); c.fill('evenodd');
     if (sh.frame) {
       c.strokeStyle = pal.frame; c.lineWidth = Math.max(1, m * 0.02); c.strokeRect(L, T, Rr - L, B - T);
-      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m, B - T + m * 2.1);
+      c.lineWidth = Math.max(1.5, m * 0.05); c.strokeRect(L - m * 0.5, T - m * 1.1, Rr - L + m + E, B - T + m * 2.1);
     }
     const ink = pal.paper === '#1f3b57' ? '#2b2620' : pal.ink;
     // A grid of letters and numbers along the edges.
-    if (sh.grid) {
+    if (sh.grid || sh.index) {
       const step = roundLength(long / 8, f.unit).metres;
       c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 0.8; c.fillStyle = ink;
       c.font = `${Math.max(8, m * 0.16)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       let k = 0;
-      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(String.fromCharCode(65 + (k % 26)), px + (step * x.a) / 2, T - m * 0.25); }
+      for (let gx = -W; gx < W - 1e-6; gx += step, k++) { const px = x.e + gx * x.a; if (k) { c.beginPath(); c.moveTo(px, T); c.lineTo(px, B); c.stroke(); } c.fillText(colLetter(k), px + (step * x.a) / 2, T - m * 0.25); }
       k = 0;
       for (let gy = H; gy > -H + 1e-6; gy -= step, k++) { const py = x.f - gy * x.a; if (k) { c.beginPath(); c.moveTo(L, py); c.lineTo(Rr, py); c.stroke(); } c.fillText(String(k + 1), L - m * 0.25, py + (step * x.a) / 2); }
     }
@@ -1417,6 +1469,8 @@ export class FlatPainter {
       c.font = `600 ${Math.max(8, s * 0.32)}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -s * 0.52);
       c.restore();
     }
+    // (D637) The index: the streets and places with their squares, in a column at the right of the map.
+    if (sh.index && E > 0) this.drawIndex(c, this.indexFor(world, spaceId, f, things), Rr + m * 0.8, T, Rr + m * 0.5 + E - m * 0.3, B, m, ink);
     // The legend, made from what the map shows, at the bottom right under the map.
     if (sh.legend) {
       const items = legendItems(things, f);

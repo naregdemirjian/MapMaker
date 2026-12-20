@@ -188,6 +188,8 @@ export interface PosterRequest {
   format: PosterFormat;
   /** The file's name (the map's). */
   name: string;
+  /** (D637) A PDF of a paper with bleed and crop marks: this many millimetres of picture beyond each edge of the paper. */
+  bleedMm?: number | null;
 }
 
 export interface PosterPlan {
@@ -229,7 +231,11 @@ export function flatWholeCamera(world: World, r: Pick<PosterRequest, 'spaceId' |
 }
 
 function posterShot(world: World, r: PosterRequest, width: number, height: number): ShotSettings {
-  const shot = defaultShot(r.spaceId, flatWholeCamera(world, r, [width, height]) ?? posterCamera(r.camera, r.screen, [width, height]), r.time, r.time, 24, 0);
+  // (D637) With bleed the picture is larger than the paper: the camera is the paper's, its scale kept on the larger picture.
+  const [tw, th] = requestPixels(r);
+  let camera = flatWholeCamera(world, r, [tw, th]) ?? posterCamera(r.camera, r.screen, [tw, th]);
+  if (width !== tw) camera = { ...camera, zoom: camera.zoom + Math.log2(camera.projection === 'globe' ? Math.min(tw, th) / Math.min(width, height) : tw / width) };
+  const shot = defaultShot(r.spaceId, camera, r.time, r.time, 24, 0);
   shot.width = width; shot.height = height; shot.overlays = [];
   if (r.branch) shot.branch = r.branch;
   return shot;
@@ -239,9 +245,18 @@ function posterShot(world: World, r: PosterRequest, width: number, height: numbe
 export const requestPixels = (r: Pick<PosterRequest, 'paper' | 'landscape' | 'dpi' | 'pixels' | 'screen'>): [number, number] =>
   r.pixels ? [r.pixels, pixelHeight(r.pixels, r.screen)] : posterPixels(r.paper, r.landscape, r.dpi);
 
+/** (D637) The pixels of bleed beyond each edge of the paper (0 unless a PDF of a paper with bleed is asked for). */
+export const bleedPixels = (r: Pick<PosterRequest, 'bleedMm' | 'dpi' | 'pixels' | 'format'>): number =>
+  r.bleedMm && r.bleedMm > 0 && !r.pixels && r.format === 'pdf' ? Math.round((r.bleedMm / 25.4) * r.dpi) : 0;
+/** (D637) The picture drawn: the paper's pixels and the bleed round them. */
+export const fullPixels = (r: Pick<PosterRequest, 'paper' | 'landscape' | 'dpi' | 'pixels' | 'screen' | 'bleedMm' | 'format'>): [number, number] => {
+  const [w, h] = requestPixels(r), b = bleedPixels(r);
+  return [w + 2 * b, h + 2 * b];
+};
+
 /** What a poster of a request is drawn with: its shot, size, credits and the map's data (loaded). */
 export async function posterPlan(world: World, r: PosterRequest): Promise<PosterPlan> {
-  const [width, height] = requestPixels(r);
+  const [width, height] = fullPixels(r);
   const shot = posterShot(world, r, width, height), bare = shot;
   const basemap = await basemapFor(world, r.spaceId);
   const terrain = await terrainFor(world, r.spaceId, bare);
@@ -254,7 +269,7 @@ export async function posterPlan(world: World, r: PosterRequest): Promise<Poster
   const earthDetail = !!terrain?.key.startsWith(EARTH_TERRAIN_KEY) && !!terrainLook(space)?.detail;
   const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
   const need = earthDetail && bounds ? detailNeed(bounds, mpp, Number.MAX_SAFE_INTEGER, null, true) : null;
-  return { request: r, shot, width, height, lookPx: lookPxOf(r.screen, [width, height]), credits, line, metresPerPixel: Number.isFinite(mpp) && mpp > 0 ? mpp : null, basemap, terrain, heightsZoom: need?.z ?? null, bounds };
+  return { request: r, shot, width, height, lookPx: lookPxOf(r.screen, requestPixels(r)), credits, line, metresPerPixel: Number.isFinite(mpp) && mpp > 0 ? mpp : null, basemap, terrain, heightsZoom: need?.z ?? null, bounds };
 }
 
 /**
@@ -369,7 +384,7 @@ export async function makePoster(o: {
   const type = zoomable ? await tileType() : undefined;
   const job = await Api.startPoster(o.projectId, {
     name: r.name, width, height, format: r.format, credits: plan.credits, tileType: type,
-    ...(byPixels ? { dpi: null, paper: null, paperMm: null } : { dpi: r.dpi, paper: r.paper.name, paperMm: sheetMm(r.paper, r.landscape) }),
+    ...(byPixels ? { dpi: null, paper: null, paperMm: null } : { dpi: r.dpi, paper: r.paper.name, paperMm: sheetMm(r.paper, r.landscape), bleedMm: bleedPixels(r) ? r.bleedMm : null }),
   });
   // A fresh renderer, at the exports' own finest quality, as for any export.
   const renderer = new MapRenderer();

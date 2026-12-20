@@ -11,6 +11,7 @@ import { chunk } from './png.ts';
 import { exportRoot } from './writer.ts';
 import { POSTER_MOST_PIXELS, POSTER_MOST_SIDE, ZOOM_TILE, posterBytesGuess, type PosterFormat } from './poster-size.ts';
 import { zoomViewerPage } from './zoom-viewer.ts';
+import { MOST_BLEED_MM, bleedPage } from './bleed.ts';
 
 export { POSTER_MOST_PIXELS, type PosterFormat };
 
@@ -28,6 +29,12 @@ export interface PosterSettings {
   dpi?: number | null;
   paper?: string | null;
   paperMm?: [number, number] | null;
+  /**
+   * (D637) A PDF with bleed and crop marks: the picture is the paper's size plus this many millimetres beyond each edge
+   * (`width` and `height` count them); the page is wider again, with the marks at the paper's corners, and the PDF
+   * names its trim and bleed boxes.
+   */
+  bleedMm?: number | null;
   /** A zoomable picture's tiles: 'webp' or 'jpg' (what the map engine could write). */
   tileType?: 'webp' | 'jpg';
   /** Credit lines for the data drawn: in the file's own information, and in a text file beside it. */
@@ -49,6 +56,7 @@ function checkSettings(s: PosterSettings, root: string): void {
   if (format !== 'png' && format !== 'pdf' && format !== 'tiles') throw fail('A poster is a PNG or a PDF file, or a zoomable picture.');
   if (format === 'pdf' && (!(s.dpi! > 0) || !(s.paperMm?.[0]! > 0) || !(s.paperMm?.[1]! > 0))) throw fail('Choose the paper and the print\'s sharpness.');
   if (s.dpi != null && !(s.dpi > 0)) throw fail('Choose the print\'s sharpness.');
+  if (s.bleedMm != null && (format !== 'pdf' || !(s.bleedMm > 0) || s.bleedMm > MOST_BLEED_MM)) throw fail(`Bleed is for a PDF, from 0 to ${MOST_BLEED_MM} mm.`);
   // Room for it (a guess, a little over), checked before the drawing begins rather than failing hours into it.
   const need = posterBytesGuess(width, height, format);
   if (need < 200e6) return;
@@ -60,7 +68,7 @@ function checkSettings(s: PosterSettings, root: string): void {
 /** The name of a poster's file or folder: the map's, with the paper and sharpness, or the pixels; and the time. */
 function posterBase(s: PosterSettings): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  return s.paper && s.dpi ? `${safe(s.name)}_${safe(s.paper)}_${Math.round(s.dpi)}dpi_${stamp}` : `${safe(s.name)}_${s.width}x${s.height}px_${stamp}`;
+  return s.paper && s.dpi ? `${safe(s.name)}_${safe(s.paper)}_${Math.round(s.dpi)}dpi${s.bleedMm ? `_bleed${Number(s.bleedMm.toFixed(1))}mm` : ''}_${stamp}` : `${safe(s.name)}_${s.width}x${s.height}px_${stamp}`;
 }
 
 /** A PDF string of any text (UTF-16, as hexadecimal). */
@@ -154,11 +162,13 @@ export class PosterFile {
     }
     const [wMm, hMm] = this.settings.paperMm!;
     const pt = (mm: number) => ((mm / 25.4) * 72).toFixed(2);
+    const bp = this.settings.bleedMm ? bleedPage([wMm, hMm], this.settings.bleedMm) : null;
+    const box = (b: readonly number[]) => `[${b.map((v) => v.toFixed(2)).join(' ')}]`;
     this.write('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
     const obj = (n: number, body: string) => { this.offsets[n] = this.written; this.write(`${n} 0 obj\n${body}\nendobj\n`); };
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
     obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(wMm)} ${pt(hMm)}] /Resources << /XObject << /Map 4 0 R >> >> /Contents 5 0 R >>`);
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox ${bp ? box(bp.media) : `[0 0 ${pt(wMm)} ${pt(hMm)}]`}${bp ? ` /TrimBox ${box(bp.trim)} /BleedBox ${box(bp.bleed)}` : ''} /Resources << /XObject << /Map 4 0 R >> >> /Contents 5 0 R >>`);
     this.offsets[4] = this.written;
     this.write(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns ${width} >> /Length 6 0 R >>\nstream\n`);
     this.streamAt = this.written;
@@ -225,7 +235,11 @@ export class PosterFile {
       const { name, credits = [], appVersion, paperMm } = this.settings;
       const pt = (mm: number) => ((mm / 25.4) * 72).toFixed(2);
       const obj = (n: number, body: string) => { this.offsets[n] = this.written; this.write(`${n} 0 obj\n${body}\nendobj\n`); };
-      const draw = `q ${pt(paperMm![0])} 0 0 ${pt(paperMm![1])} 0 0 cm /Map Do Q`;
+      // (With bleed: the picture across its own box, then the crop marks, thin and black, beyond it.)
+      const bp = this.settings.bleedMm ? bleedPage(paperMm!, this.settings.bleedMm) : null;
+      const draw = bp
+        ? `q ${(bp.bleed[2] - bp.bleed[0]).toFixed(2)} 0 0 ${(bp.bleed[3] - bp.bleed[1]).toFixed(2)} ${bp.bleed[0].toFixed(2)} ${bp.bleed[1].toFixed(2)} cm /Map Do Q\nq 0 G 0.25 w ${bp.marks.map(([a, b, c, d]) => `${a.toFixed(2)} ${b.toFixed(2)} m ${c.toFixed(2)} ${d.toFixed(2)} l S`).join(' ')} Q`
+        : `q ${pt(paperMm![0])} 0 0 ${pt(paperMm![1])} 0 0 cm /Map Do Q`;
       obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
       obj(6, String(length));
       obj(7, `<< /Title ${pdfText(name)} /Creator ${pdfText(`Map Maker${appVersion ? ` ${appVersion}` : ''}`)} /Producer ${pdfText('Map Maker')}${credits.length ? ` /Subject ${pdfText(credits.join('\n'))}` : ''} >>`);
