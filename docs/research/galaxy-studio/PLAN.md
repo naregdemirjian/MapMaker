@@ -902,7 +902,7 @@ speed, the star systems; 4–6, the look and big pictures; 7, choosing; 8–14, 
 | 14 | **Trimmed by the user, 20 December.** **Around it, one part (14a).** Halo, clusters, little galaxies, How faint, faint starts. ~~14b: shells, streams, jets, wind; 14c: the bright point up to a quasar~~ | faint outskirts; M82's wind; Fornax- and Malin-1-like galaxies; a quasar | the faint outskirts brought out; beside NGC 474, M87, Fornax, DF2 | 1 (was 3) |
 | 15 | **Dropped by the user, 19 December ("too much"); nothing built is removed.** ~~**Encounters, Beta ?** 15a: neighbours, What happened, Stage, placing. 15b: tails and bridges with knots; torn discs, with chaotic dust where the discs overlap. 15c: a cluster's gas. 15d: the Together starts, timed on your card~~ | the Together starts beside NGC 6670, the Mice, the Tadpole, NGC 6240, ESO 137-001 | how lopsided they are; memory and time per start (Windows build) | 0 (was 4) |
 | 16 | **Trimmed by the user, 20 December.** **Brushes, one part (16a).** Brushes, with Tint. ~~16b: drawn lines; your drawing as a start~~ | painted arms with knots and lanes; your sketch as a galaxy | painted strokes stay on the galaxy when it changes; the same at every size | 1 (was 2) |
-| 17 | **Cut by the user, 20 December (too much work for little result: a 6-second film took 14 to 65 hours).** ~~**Mix, handles, places, films.** 17a: Mix with…, handles, places. 17b: films with smooth exposure~~ | two starts mixed; a film round the galaxy | the beyond-nature galaxies reached in the counted clicks | 0 (was 2) |
+| 17 | **Trimmed by the user, 20 December; films brought back the same day, lean** (the user: "what's so complex about just automating multiple renders in a sequence?"). **17b: simple films**: the camera circles or moves through the galaxy; the frames rendered one after another through the final path, with Stop and Resume; one exposure and the same grain for the whole film, so nothing flickers; saved as a video file. ~~17a: Mix with…, handles, places~~ | two starts mixed; a film round the galaxy | the beyond-nature galaxies reached in the counted clicks | 1 (was 2) |
 
 ### How each step is done
 
@@ -1135,9 +1135,9 @@ never take the overhaul's numbers (D900, D901, …).
 
 **Trimmed (the user, 20 December: "surely all of this doesn't take that much work? … stuff that takes a lot of work
 but barely gives any results").** 25 parts left became 11: 6d (Stop and Resume, progress, the map's photograph), 7a,
-7b, 8a, 9a, 9c, 11a, 12a, 13a, 14a, 16a. Cut: 16-bit colour and unprocessed light; estimates, Until clean, the 1:1
+7b, 8a, 9a, 9c, 11a, 12a, 13a, 14a, 16a; then 17b, simple films, brought back the same day (12 parts). Cut: 16-bit colour and unprocessed light; estimates, Until clean, the 1:1
 check; the cameras (step 10); collision-like rings, polar rings, shells, jets, quasars; drawing as a start; Mix,
-handles, films (step 17); and in every part the heavy measuring: twins beside named galaxies become one sheet beside
+handles (step 17a); and in every part the heavy measuring: twins beside named galaxies become one sheet beside
 photographs, the look is judged by eye, Windows timings are not measured. Each struck-through piece in section 7 can
 be brought back. Nothing built is removed.
 
