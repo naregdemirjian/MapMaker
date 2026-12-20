@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D636. Story line step 6: time running down the page, and a long line wrapped onto rows (20 December 2026)
+
+**Why.** The plan's step 6 (`docs/STORYLINE_PLAN.md`): an upright page, a book or a phone shows a story line better
+with time going down, and a long story line printed on one page reads better continued on the next row, like text.
+
+**What.** Two settings of each story line (`direction: 'down'`, `wrap: true`; missing = across, one long line, so kept
+story lines are unchanged), in the bar's ☰ menu ("Time runs": Across, Downwards, Wrapped onto rows / columns) and in
+the design panel ("Time runs", "A long line"). The layout stays the one across; only the drawing turns:
+- **Downwards**: label boxes are laid out with width and height swapped, then the whole scene is drawn transposed;
+  every text is turned back upright (names left and right of the lines, aligned toward them), and text that runs
+  along a line (section headings, group titles, folded groups' names) reads top to bottom. Clicks, dragging stops,
+  resizing, guides, selection boxes, the scroll bars, the wheel and keys follow the turn (`story-turn.ts` maps scene,
+  rows and screen).
+- **Wrapped**: rows are cut where least is cut through (`rowBreaks`: stops, meetings and bridges count 4, group
+  boxes 2, lines 1, within the last three fifths of a row's length); lines and boxes are clipped at a row's ends,
+  stops and their names drawn whole in the row they start in; line names and section headings repeat on each row.
+  Down and wrapped together gives columns.
+- **Pages** (D627): a wrapped story line picks its row length so the rows fill the chosen page's shape
+  (`pageRowWidth`); a downward one is zoomed for the export so its length matches an upright page.
+- Sections (D623), drags (D626), designs, title, key (D627), lines per who takes part (D628) and meetings (D629)
+  work in each direction. The "Metro" chart now wraps; "Journeys" is ready (down, lines per who takes part, meeting).
+
+**Checked.** Type check, `npm test`, build; 6 new unit tests (`test/story-turn.test.ts`: settings kept and missing,
+row cuts, the turn's round trip, row length for a page, swapped boxes never meet). In the test browser at
+1,916 × 1,118 on the Mongols example: down and wrapped, groups, sections, a click chooses an event, a stop dragged down
+changes its date and Ctrl+Z restores it, A4 upright pages fill for down and wrapped, columns. No page errors.
+
+**Tried and not kept.** Cutting rows only at free gaps: dense stories have none, so names were cut at row ends;
+clipping names at the row's edge: replaced by drawing each stop whole in its row.
+
+**Left.** In very dense stories a row's end can still split a line's side names; a wrapped row is as tall as the
+whole story (gaps possible); pictures and notes placed on a wrapped story are not clipped to their row; meetings
+with wrap were not seen in a story that has meetings.
+
 ### D638. Send to… a game engine: a Tiled map, 16-bit heights, a mask per kind of land (flat maps step 7b; 20 December 2026)
 
 **Why.** The plan's 7b: a map made here, used in Godot, Unity or Unreal. Godot and Unity read Tiled maps through their

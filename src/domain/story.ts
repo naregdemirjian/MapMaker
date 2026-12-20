@@ -57,6 +57,10 @@ export interface StorySettings {
   meet?: boolean;
   /** Even, true to time, or (D623) true to time with long quiet gaps squeezed. */
   ruler: 'even' | 'time' | 'squeezed';
+  /** (D636) Time running down the page (names left and right) instead of across. Missing in kept story lines: across. */
+  direction?: 'down';
+  /** (D636) A long story line continued on the next row (down: the next column), like text. Missing: one long line. */
+  wrap?: boolean;
   /** Longer events folded to one stop by hand. */
   folded: string[];
   /** Other versions of events (alternative timelines): left out, or shown faint. */
@@ -145,6 +149,8 @@ export function storySettings(world: World, id: string | null): StorySettings {
     lines: got.lines === 'groups' || got.lines === 'takesPart' ? got.lines : 'one',
     ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
     ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
+    ...(got.direction === 'down' ? { direction: 'down' as const } : {}),
+    ...(got.wrap === true ? { wrap: true } : {}),
     folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
     variants: got.variants === 'faint' ? 'faint' : 'hide',
     theme: typeof got.theme === 'string' ? got.theme : 'night',
@@ -156,6 +162,17 @@ export function storySettings(world: World, id: string | null): StorySettings {
     typeLooks: readTypeLooks(got.typeLooks),
     page: readPage(got.page),
   };
+}
+
+/** (D636) Time down the page or across; across leaves the setting out (as story lines kept before have it). */
+export function withDirection(s: StorySettings, down: boolean): StorySettings {
+  const { direction: _d, ...rest } = s;
+  return down ? { ...rest, direction: 'down' } : rest;
+}
+/** (D636) Wrapped onto rows (down: columns) or one long line; one long line leaves the setting out. */
+export function withWrap(s: StorySettings, wrap: boolean): StorySettings {
+  const { wrap: _w, ...rest } = s;
+  return wrap ? { ...rest, wrap: true } : rest;
 }
 
 /** The story lines of the project, in the order they were made. */
