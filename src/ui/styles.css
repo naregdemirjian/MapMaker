@@ -1802,6 +1802,15 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .galaxy-render-held { display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
 .poster-held-bar { display: flex; align-items: center; gap: 8px; } .poster-held-bar .job-bar { flex: 1; }
 .gs-head .close { border: none; background: none; font-size: 22px; padding: 0 6px; }
+/* (D922, step 17b) The header's Film… and its sheet under it, at the right. */
+.gs-film-at { position: relative; display: inline-flex; }
+.gs-menu.gs-film { left: auto; right: 0; width: 300px; padding: 10px 12px; }
+.gs-film h4 { margin: 0 0 4px; font-size: 13px; }
+.gs-menu.gs-film { text-align: left; gap: 0; }
+.gs-film .range-row { margin-top: 8px; }
+.gs-film .range-row select { width: 100%; }
+.gs-film-line { margin: 10px 0 0; font-size: 12px; }
+.gs-film .row-buttons { display: flex; gap: 8px; margin-top: 10px; }
 .gs-left { border-right: 1px solid var(--line); background: var(--panel); padding: 10px; overflow-y: auto; min-height: 0; }
 .gs-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .gs-steps button { width: 100%; text-align: left; display: flex; gap: 10px; align-items: center; }

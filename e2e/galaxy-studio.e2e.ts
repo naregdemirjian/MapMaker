@@ -39,6 +39,8 @@
 // (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Extras step and its Ring card.
 // (D920, step 14a) GALAXY_STUDIO_ONLY=around: the faint starts, the dials round the galaxy, the Little galaxies card.
 // (D921, step 16a) GALAXY_STUDIO_ONLY=brush: the brushes painted on the picture, kept, the same at every size.
+// (D922, step 17b) GALAXY_STUDIO_ONLY=film: a film of a galaxy beyond nature reached in counted moves from the New map
+// page; a tiny film round it, held by the header's Stop and resumed, saved; one exposure, no flicker; and through it.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -1811,6 +1813,78 @@ async function main(): Promise<void> {
     writeFileSync(join(h.out, 'brush-3-bare.png'), encodePng(W2, H2, Uint8Array.from(bare)));
     assert.ok(blocks >= 20 && dStrokes > 10, `the strokes are seen (${blocks} blocks, ${dStrokes.toFixed(2)})`);
     assert.ok(dSize < dStrokes / 4, `the same at every size (${dSize.toFixed(2)} against ${dStrokes.toFixed(2)})`);
+  });
+  if (only('film')) await h.step('simple films (D922): a galaxy beyond nature filmed in counted moves from the New map page; a tiny film round it, held and resumed from the studio\'s header, saved; one exposure and no flicker; then through it', async () => {
+    page.setDefaultTimeout(900000);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Films');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setTinyFinals({ samples: 2, smallSamples: 2, map: 1024 }); m.setTinyFilms({ width: 160, height: 90, fps: 3 }); m.watchGalaxyFilm([0, 7, 14]); });
+    // (The plan's reach, section 6: every move counted from the New map page; within 7 of it.)
+    let moves = 0;
+    const move = async (id: string, how: 'click' | 'check' | 'space' = 'click') => {
+      moves++;
+      if (how === 'check') await page.getByTestId(id).check();
+      else if (how === 'space') { await page.getByTestId(id).focus(); await page.keyboard.press('Space'); }
+      else await page.getByTestId(id).click();
+    };
+    await move('new-map-galaxies', 'check');
+    await move('new-map-galaxy', 'space');
+    await move('new-map-galaxy-studio');
+    await page.getByTestId('galaxy-studio').waitFor();
+    await move('gs-start-square');
+    await move('gs-film');
+    await page.getByTestId('gs-film-sheet').waitFor();
+    // (The sheet's choices, kept on this computer: the shortest film for the test.)
+    await page.getByTestId('gs-film-move').selectOption('round');
+    await page.getByTestId('gs-film-length').selectOption('5');
+    assert.match(await page.getByTestId('gs-film-line').innerText(), /From the view shown, once round\. 15 frames, each a full picture/);
+    await h.screenshot('film-1-sheet');
+    const t0 = Date.now();
+    await move('gs-film-make');
+    console.log(`  (a film of the Square spiral, a galaxy beyond nature, begun in ${moves} moves from the New map page)`);
+    assert.ok(moves <= 7, `within 7 moves (${moves})`);
+    await page.getByTestId('gs-big').waitFor();
+    assert.match(await page.getByTestId('gs-big').innerText(), /Film of /);
+    // Held by the header's Stop after a few frames: the card let go, nothing drawn meanwhile; Resume carries on.
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyFilmState().done > 4, undefined, { polling: 100 });
+    await page.getByTestId('gs-big-stop').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyFilmState().paused && !(window as any).__mapmaker.galaxyVolume()?.finalBusy, undefined, { polling: 100 });
+    const held = (await page.evaluate(() => (window as any).__mapmaker.galaxyFilmState())).done as number;
+    assert.match(await page.getByTestId('gs-big-how').textContent() ?? '', /^stopped at \d+ %$/);
+    await page.waitForTimeout(2000);
+    assert.equal((await page.evaluate(() => (window as any).__mapmaker.galaxyFilmState())).done, held, 'nothing drawn while held');
+    await h.screenshot('film-2-held');
+    await page.getByTestId('gs-big-resume').click();
+    await page.waitForFunction(() => !(window as any).__mapmaker.galaxyFilmState().running, undefined, { polling: 200 });
+    const st = await page.evaluate(() => (window as any).__mapmaker.galaxyFilmState()) as { done: number; frames: number; note: string };
+    const w = await page.evaluate(() => (window as any).__mapmaker.galaxyFilmWatched()) as { frames: Record<number, string>; means: number[]; exposure: number };
+    const steps = w.means.slice(1).map((m, i) => Math.abs(m - w.means[i]));
+    console.log(`  (15 frames of 160 x 90 at tiny detail in ${((Date.now() - t0) / 1000).toFixed(0)} s here, held at frame ${held.toFixed(1)}; ${st.note}; each frame's mean level ${w.means.map((m) => m.toFixed(1)).join(' ')}: at most ${Math.max(...steps).toFixed(2)} from frame to frame)`);
+    assert.equal(st.done, 15);
+    assert.match(st.note, /^Saved: 5 seconds, 160 × 90/);
+    assert.ok(Math.max(...steps) < 1, 'no flicker: the frames\' levels change smoothly');
+    assert.ok(w.exposure > 0);
+    for (const k of [0, 7, 14]) writeFileSync(join(h.out, `film-3-frame-${k}.png`), Buffer.from(w.frames[k].split(',')[1], 'base64'));
+    // (The film in the project's exports, an MP4 whose box says so.)
+    const dir = join(h.projects, 'Films.mapmaker', 'exports');
+    const film = readdirSync(dir, { recursive: true }).map(String).find((f) => f.endsWith('film.mp4'));
+    assert.ok(film, 'the film saved in the exports');
+    assert.equal(readFileSync(join(dir, film!)).subarray(4, 8).toString('latin1'), 'ftyp');
+    // Through it: the camera low over the disc, past the middle.
+    await page.evaluate(() => (window as any).__mapmaker.watchGalaxyFilm([0, 14]));
+    await page.getByTestId('gs-film').click();
+    await page.getByTestId('gs-film-move').selectOption('through');
+    await page.getByTestId('gs-film-make').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyFilmState().running, undefined, { polling: 100 });
+    await page.waitForFunction(() => !(window as any).__mapmaker.galaxyFilmState().running, undefined, { polling: 200 });
+    const w2 = await page.evaluate(() => (window as any).__mapmaker.galaxyFilmWatched()) as { frames: Record<number, string>; means: number[] };
+    assert.equal(w2.means.length, 15);
+    for (const k of [0, 14]) writeFileSync(join(h.out, `film-4-through-${k}.png`), Buffer.from(w2.frames[k].split(',')[1], 'base64'));
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.setTinyFinals(null); m.setTinyFilms(null); m.watchGalaxyFilm(null); });
+    await page.getByTestId('gs-close').click();
   });
 }
 /** A picture's red, green and blue. */

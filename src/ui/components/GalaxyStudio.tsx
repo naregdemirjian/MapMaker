@@ -36,6 +36,8 @@ import { JobStops, useTick } from './Jobs.tsx';
 import { useJobs, progressWords } from '../jobs.ts';
 import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, systemsLine, ridesGalaxy, dialWord, type GalaxyDesign } from '../galaxy-studio-model.ts';
 import { dropDraft, targetOf } from '../drafts.ts';
+import { GalaxyFilmSheet } from './GalaxyFilm.tsx';
+import { FILM_JOB_KEY } from '../galaxy-film-job.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 
 /** The badge's explanation, as on the New map page (D489). */
@@ -369,6 +371,8 @@ export function GalaxyStudio() {
   const [before, setBefore] = useState(false);
   const [beforeOf, setBeforeOf] = useState<'last' | 'opened' | 'map'>('last');
   const [beforeMenu, setBeforeMenu] = useState(false);
+  // (D922, step 17b) The Film… sheet under the header's button.
+  const [filmOpen, setFilmOpen] = useState(false);
   const lastBefore = undo.undo.length ? undo.undo[undo.undo.length - 1].before.g : null;
   const beforeG = beforeOf === 'map' ? kept : beforeOf === 'opened' ? start.g : lastBefore;
   const beforeWords = beforeOf === 'map' ? 'As the map is' : beforeOf === 'opened' ? 'As opened' : 'Before your last change';
@@ -382,7 +386,7 @@ export function GalaxyStudio() {
   const shown = before && beforeG ? beforeG : wetG ?? preview?.g ?? g;
   const sideCamera = useMemo(() => viewCamera('side', model.home), [model]);
   const shownLabel = before && beforeG ? beforeWords : preview?.label ?? null;
-  keyRef.current = { canBefore, menus: surpriseMenu || beforeMenu, closeMenus: () => { setSurpriseMenu(false); setBeforeMenu(false); }, painting, stopPainting: () => setPainting(false) };
+  keyRef.current = { canBefore, menus: surpriseMenu || beforeMenu || filmOpen, closeMenus: () => { setSurpriseMenu(false); setBeforeMenu(false); setFilmOpen(false); }, painting, stopPainting: () => setPainting(false) };
 
   return (
     <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
@@ -392,6 +396,11 @@ export function GalaxyStudio() {
         <input className="gs-name" value={name} placeholder="Its name, e.g. The Far Spiral" onChange={(e) => typeName(e.target.value)} onBlur={() => setUndo(sealed)} data-testid="gs-name" aria-label="Name" />
         <span className="gs-head-gap" />
         <BigPictureLabel />
+        {/* (D922, step 17b) A simple film of the galaxy as designed, from the view shown. */}
+        {vol && <span className="gs-film-at">
+          <button className={filmOpen ? 'on' : ''} aria-haspopup="dialog" aria-expanded={filmOpen} onClick={() => setFilmOpen(!filmOpen)} data-testid="gs-film" title="A film of your galaxy: the camera round it or through it, saved as a video file">Film…</button>
+          {filmOpen && <GalaxyFilmSheet g={g} camera={camera} radius={model.radiusLy} name={name} onClose={() => setFilmOpen(false)} />}
+        </span>}
         {/* (D498) The app's own Undo and Redo, where the app's are: at the right of the bar. */}
         <UndoButtons ids={['gs-undo', 'gs-redo']} className="gs-undo" arrows />
         <button className="primary" onClick={finish} disabled={busy || (kept ? changes === 0 : false)} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
@@ -846,7 +855,7 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
  */
 function BigPictureLabel() {
   const { running } = useJobs();
-  const j = [...running].reverse().find((x) => (x.kind === 'render' || x.kind === 'poster') && x.hold);
+  const j = [...running].reverse().find((x) => (x.kind === 'render' || x.kind === 'poster' || (x.kind === 'film' && x.key === FILM_JOB_KEY)) && x.hold);
   useTick(!!j);
   if (!j) return null;
   return (

@@ -39,6 +39,8 @@ import * as flatGround from '../domain/flat-ground.ts';
 import * as flatThings from '../domain/flat-things.ts';
 import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
+import { setTinyFilms } from '../presentation/galaxy-film.ts';
+import { watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState } from './galaxy-film-job.ts';
 import { galaxyPosterPlan, makeGalaxyPoster, planShot, setTinyFinals, drawGalaxyPosterPreview } from '../presentation/galaxy-poster.ts';
 import { galaxyPicturesDrawn } from '../presentation/galaxy-frames.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
@@ -175,6 +177,8 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   },
   /** (D909) Final pictures with a few samples and small maps, for the tests (null: as asked). */
   setTinyFinals,
+  /** (D922) Tiny films (their size and frames a second), frames of a film watched, and the film under way. */
+  setTinyFilms, watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState,
   /**
    * (D913) A sheet of galaxies drawn by the studio's small lane (`thumb`), `cols` a row, each `w` × `h` with its words
    * under it: Surprise me's sheet of variety. A PNG as a data URL; null without a graphics card.

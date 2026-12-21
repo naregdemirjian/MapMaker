@@ -307,6 +307,8 @@ interface FinalState extends FinalPass {
   turn: () => Promise<void>; check: () => void;
   /** The small copy's samples (fewer for the tests). */
   smallSamples: number;
+  /** (D922, step 17b) A film's: one exposure held for every frame (absent: metered), and one grain (absent: the shot's own). */
+  heldExposure?: number; grainSeed?: number;
 }
 /** A galaxy made ready on the card: its maps (painted in strips, then its clouds laid on) and its stars. */
 interface Prepared {
@@ -1711,7 +1713,7 @@ export class GalaxyVolume {
    * developing, and whether its picture has the camera's sky (its level, grain and stars in front: not a picture laid
    * over another, `alpha`, nor the face-on picture laid on the plane).
    */
-  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number, grain = GRAIN, cam: { p: Prepared; sky: boolean } | null = null): void {
+  private display(src: Target, glow: Target | null, look: GalaxyAppearance, exposure: number, s: GalaxyShot, x0: number, y0: number, alpha: boolean, fb: WebGLFramebuffer | null, seed: number, grain = GRAIN, cam: { p: Prepared; sky: boolean; grain?: number } | null = null): void {
     const four = !!cam && cam.p.look >= 4, sky = four && cam.sky && !alpha;
     // (Look 4's stars in front, drawn first: their own target, D906.)
     const front = sky ? this.frontTarget(cam!.p, s, x0, y0, src.w, src.h) : null;
@@ -1734,7 +1736,8 @@ export class GalaxyVolume {
     if (four) {
       // (Look 4, D906: the camera's grain in the light before the stretch, from what the picture shows; no grain after it.)
       gl.uniform1f(P.u('u_grain'), 0);
-      gl.uniform1ui(P.u('u_seed'), grainSeedOf(shotKey(s)));
+      // (D922: a film's one grain for every frame, so that nothing flickers; else the shot's own.)
+      gl.uniform1ui(P.u('u_seed'), cam!.grain ?? grainSeedOf(shotKey(s)));
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, front ? front.tex : src.tex);
       gl.uniform1i(P.u('u_front'), 2);
       gl.uniform4f(P.u('u_sky'), CAMERA4.sky.level, CAMERA4.sky.photon, CAMERA4.sky.floor, sky ? 1 : 0);
@@ -2658,7 +2661,7 @@ export class GalaxyVolume {
    * picture's own coordinates, so that the tiles meet without a seam, whatever pieces they are cut into. Rejects when
    * `signal` aborts it or the card is lost (an error named `CardLost`, D900). End it with `finalEnd`.
    */
-  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number } = {}): Promise<FinalPass> {
+  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number; exposure?: number; grainSeed?: number } = {}): Promise<FinalPass> {
     const alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
@@ -2675,6 +2678,8 @@ export class GalaxyVolume {
       width: shot.width, height: shot.height, exposure: 1, closeTexel: 0,
       g, look, shot, p, sm: this.smallCopy(ss.width, ss.height), samples: Math.max(1, o.samples ?? DETAIL.render.samples), alpha, background: o.background ?? !alpha,
       closeMap: null, acc: null, turn, check, smallSamples: o.smallSamples ?? SMALL_SAMPLES * 2,
+      // (D922: a film's frames, one exposure and one grain; absent, as every picture before.)
+      ...(o.exposure !== undefined ? { heldExposure: o.exposure } : {}), ...(o.grainSeed !== undefined ? { grainSeed: o.grainSeed } : {}),
     };
     this.finals.add(f);
     try {
@@ -2695,10 +2700,12 @@ export class GalaxyVolume {
    * (look 4: the design's, the same for every view, D906), and the close maps' grid of texels too (a close map on the
    * same grid is kept). Rejects as `finalBegin` does.
    */
-  async finalAim(pass: FinalPass, shot: GalaxyShot, o: { alpha?: boolean; background?: boolean } = {}): Promise<FinalPass> {
+  async finalAim(pass: FinalPass, shot: GalaxyShot, o: { alpha?: boolean; background?: boolean; exposure?: number } = {}): Promise<FinalPass> {
     const f = pass as FinalState;
     if (!this.finals.has(f)) throw new Error('This picture is no longer being made.');
     f.check();
+    // (D922: a film holds its first frame's exposure for every frame after it.)
+    if (o.exposure !== undefined) { f.heldExposure = o.exposure; (f as { exposure: number }).exposure = o.exposure; }
     const alpha = o.alpha ?? f.alpha;
     Object.assign(f, { alpha, background: o.background ?? !alpha });
     if (shotKey(shot) === shotKey(f.shot)) return f;
@@ -2728,7 +2735,7 @@ export class GalaxyVolume {
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, light);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // (Look 4: the design's one exposure, D906.)
-    (f as { exposure: number }).exposure = p.look >= 4 ? this.designExposure(g, look) : meterLight(light);
+    (f as { exposure: number }).exposure = f.heldExposure ?? (p.look >= 4 ? this.designExposure(g, look) : meterLight(light));
     (f as { closeTexel: number }).closeTexel = finalCloseTexel(shot, p.params, p.texel);
   }
 
@@ -2762,7 +2769,7 @@ export class GalaxyVolume {
     const spec: SampleSpec = { key: a.key, p: f.p, look: f.look, shot: f.shot, x0: X, y0: Y, detail: 'render', background: f.background, close: close === 'split' ? null : close };
     for (let i = 0; i < f.samples; i++) while (!this.sampleSlice('final', a, spec)) await f.turn();
     f.check();
-    this.display(this.mean(a), f.look.glow > 0 ? f.sm.glow : null, f.look, f.exposure, f.shot, X, Y, f.alpha, a.out!.fb, 7, GRAIN, { p: f.p, sky: f.background });
+    this.display(this.mean(a), f.look.glow > 0 ? f.sm.glow : null, f.look, f.exposure, f.shot, X, Y, f.alpha, a.out!.fb, 7, GRAIN, { p: f.p, sky: f.background, grain: f.grainSeed });
     const px = new Uint8ClampedArray(w * h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.out!.fb);
     // (Its middle, without the guard; the target's rows come bottom first.)
