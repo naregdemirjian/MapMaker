@@ -75,6 +75,8 @@ export function sideNumbers(s: SidePart, R: number, birth = 1): SideNumbers {
  * a million points, D919): the threads' column is 1 on average, so that the dust lifted is the share given.
  */
 export const THREADS_MEAN = 0.0327;
+/** The threads' gate's mean (their large patches), measured with THREADS_MEAN: the quick picture reads a column's threads as the gate there over it. */
+export const GATE_MEAN = 0.1605;
 
 /** A design's side part from its dials (defaults where none kept), or undefined when every dial is its default. */
 export function sideOf(dials: Partial<Record<(typeof SIDE_KEYS)[number], number>>): SidePart | undefined {

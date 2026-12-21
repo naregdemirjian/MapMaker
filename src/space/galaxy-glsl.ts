@@ -3,7 +3,7 @@
 // arms, bar and bulge its star systems follow), then for every pixel follows the ray from the camera through the
 // galaxy, adding the light of its parts (bulge, bar, thin and thick discs, arms, gas, a faint halo) as the dust in
 // front dims and reddens it. Single stars are points in space, dimmed by the dust between them and the camera.
-import { THREADS_MEAN } from './galaxy-side.ts';
+import { GATE_MEAN, THREADS_MEAN } from './galaxy-side.ts';
 
 /** Hashing and gradient noise (Perlin's improved noise, from a seed), shared by the shaders. */
 const NOISE = /* glsl */ `
@@ -1610,6 +1610,8 @@ float threadsAt(vec3 p) {
   float bits = smoothstep(0.3, 0.7, texture(u_noise, vec3(xy / (u_dust.z * 9.0), p.z / (u_dust.z * 7.0)) + vec3(0.13, 0.71, 0.29)).g);
   return ridge * ridge * gate * bits * sech2n(p.z, u_h.w * 3.5) * (1.0 / ${THREADS_MEAN.toFixed(4)});
 }
+/** (D919) The threads' dust in a column at a place, over the share given (the quick picture's: their large patches, 1 on average). */
+float threadsColumn(vec2 xy) { return smoothstep(0.5, 0.75, texture(u_noise, vec3(xy / (u_dust.z * 7.0), 0.37)).r) * (1.0 / ${GATE_MEAN.toFixed(4)}); }
 `;
 /**
  * (D919) The peanut (L16): within 0.42 of the bar's length from the middle its stars lifted into two lobes above and below,
@@ -1673,15 +1675,15 @@ function sideOf(src: string, opts: { quick: boolean; smooth: boolean }): string 
       ['e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * gain.x * (1.0 - sheetL));', 'e += u_cYoung * (m.r * sech2n(q.z, u_h.y) / fl * gain.x * (1.0 - sheetL));'],
       ['e += u_cHii * (m.g * sech2n(p.z, u_h.z) * gain.y * (1.0 - sheetL));', 'e += u_cHii * (m.g * sech2n(q.z, u_h.z) / fl * gain.y * (1.0 - sheetL));'],
       ['dustAt(p, m.b * (1.0 - sheet) + mc.b * sheet, 0.0) : 0.0;', 'dustAt(q, m.b * (1.0 - sheet) + mc.b * sheet, 0.0) / fl : 0.0;'],
-      // (The slanted way: the threads' dust as the lifted layer's, the lane's the rest.)
+      // (The slanted way: the threads' dust as the lifted layer's, in their large patches; the lane's the rest.)
       ['dA = kap * (u_dust.x * dust / rz);', 'dA = kap * (u_dust.x * dust * (1.0 - u_side2.w) / rz);'],
-      ['dB = kap * (u_dust.x * sigma * lifted / rz);', 'dB = kap * (u_dust.x * sigma * (lifted + u_side2.w) / rz);'],
+      ['dB = kap * (u_dust.x * sigma * lifted / rz);', 'dB = kap * (u_dust.x * sigma * (lifted + u_side2.w * threadsColumn(Pc.xy)) / rz);'],
       ['0.0, p0.z, 0.0)', '0.0, (p0.z - warpAt(p0.xy)) / flareAt(length(p0.xy)), 0.0)'],
       ['dustColumn(p, m.b', 'dustColumn(q, m.b'],
     );
   }
-  // (The sheet's dimming by the dust in front: the threads' as the lifted layer's.)
-  edits.push(['  return u_dust.x * sigma * (thin * clump + lift * lifted);\n', '  return u_dust.x * sigma * (thin * clump * (1.0 - u_side2.w) + lift * (lifted + u_side2.w));\n']);
+  // (The sheet's dimming by the dust in front: the threads' as the lifted layer's, in their large patches.)
+  edits.push(['  return u_dust.x * sigma * (thin * clump + lift * lifted);\n', '  return u_dust.x * sigma * (thin * clump * (1.0 - u_side2.w) + lift * (lifted + u_side2.w * threadsColumn(p.xy)));\n']);
   // (Today's middle boxy from the side: its shape's measure a rounded box; the smooth middle keeps its own.)
   if (!opts.smooth) edits.push(['float mb = length(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y));', 'vec3 bq = abs(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y)); float bn = 2.0 + 2.0 * u_side2.z; float mb = u_side2.z > 0.0 ? pow(pow(bq.x, bn) + pow(bq.y, bn) + pow(bq.z, bn), 1.0 / bn) : length(bq);']);
   return lookTwo(src, edits);
