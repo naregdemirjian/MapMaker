@@ -63,43 +63,47 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ### D920. The Galaxy Studio, step 14a: round the galaxy (the faint glow round it and its size, star clusters, How faint, the Little galaxies card); three faint starts; the smooth galaxies' glow and the Sombrero's middle mended (21 December 2026)
 
-**Why.** The plan (D488), step 14 as trimmed on 20 December: the halo, clusters, little galaxies, How faint and the faint
-starts in one part (no shells, streams, jets, wind or quasars); one sheet beside photographs, judged by eye. With it two
-faults: 8a's (smooth galaxies' faint glow ends sooner than in photographs) and 13a's (the Sombrero's middle too small at
-6°). No question asked (PLAN §12).
+**Why.** The plan (D488), step 14 as trimmed on 20 December: halo, clusters, little galaxies, How faint and the faint
+starts in one part (no shells, streams, jets, wind, quasars); one sheet beside photographs, judged by eye; with 8a's fault
+(smooth galaxies' glow ends too soon) and 13a's (the Sombrero's middle too small at 6°). No question asked (PLAN §12).
 
 **What.** `galaxy-around.ts`. *Faint glow round it* (0–4 ×, past nature 10) and *Its size* (1–10 radii, past 20), L37:
-every galaxy has had a faint halo since D434 (about 2 % of the disc's light, held in the disc's slab); drawn so where
-neither is set, else a wide halo, a power law (r^−3.5 past a core a tenth of its reach, flattened 0.7) summed along each
+every galaxy has had a faint halo since D434 (about 2 % of the disc's light, held in the disc's slab), drawn so where
+neither is set; else a wide halo, a power law (r^−3.5 past a core a tenth of its reach, flattened 0.7) summed along each
 ray past the space the rays cross, its light the old one's × the dial × (size / 1.2)². The kind works it out below the
-spirals (E 2 ×, 3 radii; S0 1.4 ×, 2 radii; spirals as before). *Star clusters round it* (L18, 0–20,000): points among
-the single stars, each about 200,000 Suns' light whatever the galaxy's size. *How faint* (L40, magnitudes per square
-arcsecond, 21.7 as before): the disc dimmed (a smooth galaxy whole; a spiral's middle kept), after the meter. *Little
-galaxies* (Extras' second card; one a galaxy): How many (worked out by size), Their size, Which kind; How far out, Where
-they lie; soft glows, the ragged ones drawn out with blue and pink knots. Starts, group Faint: Faint dwarf (the Fornax
-dwarf), Faint and wide (NGC 1052-DF2), Ghostly giant (Malin 1, no photograph). The Sombrero start: How faint 23, a glow
-4 × over 2.5 radii, its middle 3.6.
+spirals (E 2 ×, 3 radii; S0 1.4 ×, 2; spirals as before). *Star clusters round it* (L18, 0–20,000): points among the
+single stars, each about 200,000 Suns' light whatever the galaxy's size. *How faint* (L40, magnitudes per square
+arcsecond, 21.7 as before): the disc dimmed (a smooth galaxy whole, a spiral's middle kept) after the meter. *Little
+galaxies* (Extras' second card, one a galaxy): How many (worked out by size), Their size, Which kind; How far out, Where
+they lie; soft glows, ragged ones with blue and pink knots. Faint starts: Faint dwarf (the Fornax dwarf), Faint and wide
+(NGC 1052-DF2), Ghostly giant (Malin 1, no photograph: Wikimedia refused the download). The Sombrero start: How faint 23,
+a glow 4 × over 2.5 radii, its middle 3.6 (the band's top), still 6° above its plane.
 
-**Decided without asking.** Today's galaxies keep their halo as it was (the plan's halo at 1 ×: today's); the wide halo
-only where set or worked out for smooth kinds (kept smooth galaxies change only when their glow or kind is set). The
-halo's track past nature to 10 × and How faint's natural band to 26.5 (L40 puts real ones to 28; the plan's limits were
-estimates). At most 60 little galaxies (the programs' numbers; the plan's 100). The Sombrero kept 6° above its plane.
+**Decided without asking.** Today's galaxies keep their halo as it was (the plan's 1 ×); the wide halo only where set or
+worked out (kept smooth galaxies change only when their glow or kind is set); the halo's track past nature to 10 × and
+How faint's band to 26.5 (L40: real ones to 28; the plan's limits were estimates); at most 60 little galaxies (the plan's
+100: the programs' numbers).
 
-**Measured.** No heavy measuring (the user, 20 December). The wide halo's light against the old one's (equal at 1 × and
-1.2 radii, the test); a cluster's light from the model's units (the Milky Way's disc about 1.7 billion units for some 50
-billion Suns: one about 30 Suns, a cluster about 6,000); exposures of the faint and halo designs equal to their ordinary
-twins' (metered without them: the default spiral 7.61 with and without its glow).
+**Measured** (lean). The wide halo's light equals the old one's at 1 × and 1.2 radii (the test); a cluster's light from
+the model's units (the Milky Way's disc about 1.7 billion units for some 50 billion Suns: a cluster about 6,000);
+exposures with a glow or How faint as without (metered without them: the default spiral 7.61 both).
 
-**Seen** (by eye, `step-14a/`). RESULTS
+**Seen** (by eye, `step-14a/`). The giant smooth start's glow fades far past its body, as NGC 1132's (smaller and dimmer
+than Hubble's). The Sombrero: a big glowing middle and halo above and below the lane, as M104's. Malin 1's: a bright
+middle in a huge ghostly disc with faint arms. Little galaxies seen from afar; clusters as faint points in a giant's
+outskirts close in (lost in its glow from afar, as from the ground), DF2's as points. **Faults found** (left): the faint
+starts are smooth warm glows, the photographs grainy blue-grey swarms of resolved stars; the Sombrero's disc thicker and
+its lane paler than M104's; the glow and little galaxies not drawn without 3D (the painter). Mended on the way: random
+numbers from one pass of `ringHash` put the clusters on curves (hashed twice now); clusters clamped at their reach piled
+into a shell. **Tried, not kept**: the glow's light spread thinner as it grew (4 × over 4 radii hardly seen); clusters at
+a tenth of their light (unseen).
 
-**Faults found and mended on the way.** The clusters' and little galaxies' random numbers from one pass of `ringHash`
-were tied together (the clusters lay on curves): hashed twice now; clusters clamped at their reach piled into a shell:
-drawn within it.
-
-**Tried, not kept.** The wide halo's light spread thinner as it grew (the same light all told): a 4 ×, 4-radii glow was
-hardly seen; clusters at 900 units (a tenth of a cluster's light): unseen.
-
-**Checked.** CHECKS
+**Checked.** Type check; `npm test` (1,603 pass, 6 new); the build; the studio's browser check on snapshots: `stills`
+(the 18 kept stills identical), `studio`, `keys`, `agree`, `face`, `starts` (20), `arms`, `smooth`, `rings`, `lively`,
+`side`, `around` (new). `drag` fails on this machine on the code before this part too (first touch 895 ms, the mark
+0.5 s): not this part's. The Extras note's words for the little galaxies mended after the check. Not measured: Windows.
+Pictures in `docs/research/galaxy-studio/step-14a/` (1 before and after beside NGC 1132 and M104; 2 the faint starts
+beside the Fornax dwarf and NGC 1052-DF2, Malin 1's, little galaxies, clusters; 3 to 5 the studio).
 
 **Left**: 16a, 17b.
 

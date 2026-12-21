@@ -571,7 +571,7 @@ export function GalaxyStudio() {
                   </MoreSettings>
                 </div>}
               </div>}
-              <p className="gs-note" data-testid="gs-extras-note">{rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
+              <p className="gs-note" data-testid="gs-extras-note">{rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : little ? 'Little galaxies lie round yours, each placed by its own random numbers; see them From afar. The star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
             </>}
           </>}
           {d && step !== 'map' && step !== 'start' && step !== 'extras' && <div className="gs-step-do">
