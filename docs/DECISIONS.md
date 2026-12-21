@@ -1090,6 +1090,98 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
 
+### D657. The timeline overhaul, part 1: what the four views are for; planned, nothing built (21 December 2026)
+
+**Why.** The user: "design and plan a complete overhaul of the timeline. First tell me the purposes of each timeline
+menu … timeline, storyline, table, and outline … how it will be used … how it will all fit in. How important it is."
+
+**Seen and read** (the Mongols example at 1,916 × 1,118, The fall of Kiev chosen; the code and D241, D242, D247,
+D377, D623 to D652): the **Timeline** answers "when, and what at the same time": placing and retiming events,
+steering the date, every session beside History; zoomed out, one track takes 18 rows while most of two others are
+marks without names; track names cut; + zooms about the middle, so the date (1240) left the view at 1272 to 1337; the
+map's changes are ticks not tied to their events. The **Story line** answers "how does the story run": threads,
+meetings, ages, a chart to publish; stops gathered ("2", "4") even three steps in; a design studio (16 groups of
+settings) in the same tab. The **Table** answers "what exactly": plan a list, check and change many, spreadsheets in
+and out; only names, dates and types change in place. The **Outline** answers "what is part of what": nesting by
+dates only, names and dates only, the Table's chapters again. Program: the Story line about 4,600 lines, the Timeline
+1,560, the Table 340, the Outline 210. Two small faults (left): after the Story line tab, the Table and the Outline
+keep its design panel instead of Properties, and the bottom bar keeps its hint.
+
+**Written** (`docs/TIMELINE_PLAN.md`, part 1): each view's jobs, use, strengths, faults and weight; how they share
+the events, choice, find and date; what each can change; which leads at each stage of a project; seven things the
+overhaul must solve. Pictures marked in red: `docs/research/timeline/today-*.jpg` (`photos.cjs`, `mark.py`).
+
+**Nothing built**; part 2, the design and the plan, follows the user's reading.
+
+### D656. The workflow, second attempt: five rooms kept, chapters, one Organiser, pages, a diary; History 70/30; planned, nothing built (21 December 2026)
+
+**Why.** The user on D655: one window "will start to get more chaotic and takes longer to find stuff … when projects
+become very big"; "All that matters is organisation … the user actually being able to remember stuff" after
+"hundreds of events … over a period of months"; a project is "several dozen projects in one". The five windows stay
+(each made for one kind of work); Timeline's map "a very small map in the corner"; History "a split in 2, but 70%
+priority towards the actual map. However the timeline is just as important"; and other things not mentioned.
+
+**Measured** (the code and the Mongols example, its 1,313 drawn changes replayed): 116 events in one list, 41
+countries in another, narrowed only by name and (events) by group; groups flat, an event in any number of them, no
+years, cover or status; search reads names, former names, notes and texts, 30 results, no filters or pictures; no
+times kept (only the order of making); no notes on places or dates, no to-dos, no status; a country's history only by
+moving the date, and no "who held this place" on Earth maps (the star maps have one); 34 events with no land, 28 of
+them may need none; History's time 84 px; Timeline's small map about half its left column. What a page could show by
+itself: the Mongol Empire's land 22 regions (1206), 263 (6 December 1240), 431 (1260), taken from 14 countries, then
+four khanates (238, 90, 54, 46); Kiev's 16 regions held by four countries in turn, each change by a named event.
+
+**The plan** (`docs/WORKFLOW_PLAN.md`): chapters (nested; one home per event; themes across them; Unsorted; today's
+groups read as chapters, nothing in a kept project changing); one Organiser on the left of every room (Story, Cast,
+Maps, Shots, Notes), narrowed to the chapter and following the date (on the map now, gone before, coming later); a
+page for every thing (its land over time, where from, what into, events by chapter); What happened here?; notes on
+things, places and dates, to-dos, status, @mentions; a diary and made and changed times; Continue, saved views, loose
+ends, Read the story so far, back and forward; Find with filters (when, where, who, chapter, status, changed) and
+pictures, smart lists; a project's home. History 70/30 with a dope-sheet timeline (a row per country, its land as a
+band, gains and losses at their events, hover lights the change on the map, drag to retime, ● Record on its head,
+onion skin); Timeline with a 300 × 170 corner map, chapter tracks, an overview strip, labels that never overlap. 70
+ideas, eleven stages (0: the tidy-up's rules and parts), measures, five decisions for the user. Drawn over the app's
+own map at the user's size (`docs/research/workflow/mock2/`, five screens; notes, statuses and the diary examples).
+
+**Not kept**: the first attempt's one window and focus tabs, Contents and the Library
+(`docs/research/workflow/first-attempt.md`); kept from it: one key one meaning, the right click = ☰, forms beside the
+map, one Export, one name each, the tidy-up as the skin.
+
+**Nothing built**; waiting for the user's five decisions and word.
+
+### D655. The workflow: one window, the studios as focus tabs, 80 ideas; planned, nothing built (21 December 2026)
+
+**Why.** The user: "so many bits and pieces all over the place … always several ways to do the exact same thing";
+several dozen ideas so that it all works together, simple to use but as deep, nothing removed; "I don't need to
+flick and click all over the place"; planning only, then "do the planning without me".
+
+**Measured.** The everyday job on the real app (`docs/research/workflow/journey.mjs`, the Mongols example at 1,916 ×
+1,118: a new event in 1240 into a group, land for the Mongol Empire, stop, a thicker border, the event on the
+Timeline): 18 steps, 4 page changes, 1 window over the map, the pointer 5.1 screen widths (twice, the same). Read in
+the code: 6 pages in 5 studios, 7 arrangements of 27 panels; 45 named windows and about 15 prompts; 4 screens with
+their own top bar (the star maps' a second app: menus, modes, tools, lists, inspectors, timeline, search, shots);
+6 finders; 7 date strips; 27 "↗" jumps; about 37 right-click and 25 button menus, 10 kinds of ☰ and ≡; 667 ways in
+for 25 everyday actions, 200 of them visible buttons (a thing's look 42, the date 50, the map's settings 45); 17 ways
+into the New event window; the map's settings each in 2 or 3 places; how a change appears in 4; 8 keys with two or
+more meanings by page; a window name nothing opens and an unused star tool bar; two menu names wrong in the app's
+own text (left as they are).
+
+**The cause.** The studios split a thing by job (D234: each "its own piece of software"): land in History, border on
+the Looks page, events on the Timeline page; each gap was patched (jumps, half copies, windows also panels), and new
+kinds of map brought screens of their own.
+
+**The plan** (`docs/WORKFLOW_PLAN.md`): eight rules (one window that stays still; all of a thing in one Inspector;
+studios as focus tabs; one visible home per action, the right-click = the thing's ☰; simple first, "More" in place;
+forms in place, not windows; every kind of map in the window; a Library to use again), 80 ideas in eleven groups,
+where each of today's parts goes, nine stages (0: the tidy-up's rules and parts, D654; then the Inspector, Contents
+and Library, the window and focus tabs, Time, actions, presentation, other maps, starting), a measure for each, and
+five decisions for the user. The design drawn over the app's own map (`mock/make.py`, four screens): the same job in
+10 steps, 0 page changes, 0 windows, 3.0 widths (a design, not built).
+
+**Kept**: `journey.mjs` (one run before and after each stage), `path.py`, the mock-up maker, the pictures, the
+two inventories (every window and screen; every way in, with its place in the code).
+
+**Nothing built**; waiting for the user's five decisions and word.
+
 ### D654. The tidy-up: twenty points that each change the whole app, planned, nothing built (21 December 2026)
 
 **Why.** The user: the interface "looks untidy. It almost looks sloppy": text uneven, too close to lines, placed

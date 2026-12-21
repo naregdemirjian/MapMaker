@@ -1,0 +1,840 @@
+# Every way in for 25 everyday actions (D655): kind | label | where | file:line, read in the code on 21 December
+# 2026 (no file changed). 667 in all. Paths are from the repository's root.
+
+ROUTES FOR 25 ACTIONS. Read-only search; I changed nothing.
+
+All 25 actions are complete and none is partial. A few line numbers are unsure; they are listed at the end.
+
+HOW TO READ THIS
+- Each line is one route: kind | label as the user sees it | where | file:line.
+- "search" means the Search box at the top (Ctrl+F or Ctrl+K). It offers every visible menu command that can run (up to 6) and every tool (up to 4) by name (src/ui/components/Search.tsx:191-202). I count it once per action.
+- Not counted: opening a menu with Alt+letter and the arrows (src/ui/App.tsx:218-221).
+- Counted once, where list-row menus exist: the Menu key or Shift+F10, which opens a row's right-click menu (src/ui/keys.ts:310-318).
+- Places:
+  - "all pages" means every page that has the main menu bar.
+  - "star map" means the star map's own screen (src/ui/star). It has its own menus (src/ui/commands.ts:331-335), Find palette, modes, timeline and keys.
+  - "space maps" means the star catalogue, solar system, own solar system and galaxy maps. "flat" means a flat or city map.
+- Pages: Map Studio, History, Timeline, Looks, Presentation (Shots, Export). Alt+1 to Alt+5 switch between them.
+
+COUNTS
+| # | Action | Routes |
+|---|---|---|
+| 1 | Make a new event | 26 |
+| 2 | Open or edit a thing's looks | 42 |
+| 3 | Change the date viewed | 50 |
+| 4 | Switch to another map | 21 |
+| 5 | Make a new map | 23 |
+| 6 | Make a new country or faction | 18 |
+| 7 | Add a city, character or place | 26 |
+| 8 | Delete what is chosen | 38 |
+| 9 | Rename a thing | 41 |
+| 10 | Undo or redo | 20 |
+| 11 | Search or find | 16 |
+| 12 | Change the view | 18 |
+| 13 | Panels | 38 |
+| 14 | Export | 31 |
+| 15 | Make a shot | 18 |
+| 16 | Draw or change territory | 27 |
+| 17 | Record into | 23 |
+| 18 | Help | 22 |
+| 19 | Map settings | 45 |
+| 20 | Effects | 15 |
+| 21 | Link maps | 16 |
+| 22 | Event groups and types | 28 |
+| 23 | Compare two dates | 8 |
+| 24 | Go to or frame a thing | 26 |
+| 25 | Choose things | 31 |
+| | Total | 667 |
+
+1. Make a new event — 26 routes
+menu | Events › New event… | all pages | src/ui/commands.ts:245
+key | Ctrl+E | all pages | src/ui/commands.ts:245
+search | New event… | Search box | src/ui/components/Search.tsx:191-202
+button | + Event | Time bar (History) | src/ui/components/TimeBar.tsx:331
+button | + Event | Timeline panel head (not History) | src/ui/components/Timeline.tsx:1247
+button | + Event | empty Timeline panel | src/ui/components/Timeline.tsx:1377
+gesture | double-click empty time on a track | Timeline panel | src/ui/components/Timeline.tsx:1330-1340
+gesture | drag across empty time, then New event from A to B | Timeline panel | src/ui/components/Timeline.tsx:989-994
+right-click | New event on <date>… | Timeline panel | src/ui/components/Timeline.tsx:1358
+right-click | New event in this group… | Timeline panel, track head | src/ui/components/Timeline.tsx:1162
+right-click | New event on <day>… | Time bar strip | src/ui/components/TimeBar.tsx:293
+button | + | Events list | src/ui/panels/Lists.tsx:398
+≡ | New event… | Events list ▾ | src/ui/panels/Lists.tsx:400
+button | + Event | Table (Timeline page) | src/ui/panels/EventTable.tsx:107
+button | + Event | Outline (Timeline page) | src/ui/panels/EventOutline.tsx:94
+button | + New event on <date>… | Properties with nothing chosen (Timeline page) | src/ui/panels/Properties.tsx:469
+right-click | Start an event here… | map (History) | src/ui/components/MapView.tsx:1830
+gesture | double-click empty story line | Story line | src/ui/components/StoryLine.tsx:1695-1707
+right-click | New event on… | Story line | src/ui/components/StoryLine.tsx:1715
+window | In an event › A new event… | question after a stroke (History) | src/ui/components/Dialogs.tsx:227-257
+window | In an event › A new event from <date>… | Split, Merge, Regions and Reach windows | src/ui/components/SplitMerge.tsx:59-73
+button | Create and add another | New event window | src/ui/components/Dialogs.tsx:530
+tool | Disasters (D): a click on the map makes an event | History; globe and flat maps | src/ui/components/MapView.tsx:1689-1702
+button | New variant… | Properties, an event | src/ui/panels/Properties.tsx:1047
+button | + Event | star map, Territory › Events | src/ui/star/StarPanels.tsx:315
+button | New variant | star map, an event | src/ui/star/StarPanels.tsx:522
+
+2. Open or edit a thing's looks (colour, border, label) — 42 routes
+menu | Edit › Looks of what is chosen… | all pages | src/ui/commands.ts:169
+key | Ctrl+D | all pages | src/ui/commands.ts:169
+search | Looks of what is chosen…, Copy look, Paste look | Search box | src/ui/components/Search.tsx:191-202
+button | Looks… (Looks ↗ on Map Studio) | Properties: a thing, layer, group or event | src/ui/panels/Looks.tsx:49-56
+tab | Looks | studio bar | src/ui/shell/Shell.tsx:48-51
+key | Alt+4 | all pages | src/ui/commands.ts:274
+menu | Window › Looks (the studio) | all pages | src/ui/commands.ts:274
+menu | Window › Looks panel | History, Timeline, Looks, Shots | src/ui/commands.ts:78-87
+link | Open in the Looks studio ↗ | Looks panel | src/ui/panels/Looks.tsx:75
+button | colour square | Properties: a thing or a group | src/ui/panels/PropParts.tsx:27-46
+right-click | Colour… | thing menu (map, lists) | src/ui/components/ContextMenu.tsx:81
+field | colour inputs | Looks panel (one thing, many chosen, a group) | src/ui/panels/Looks.tsx:98-110
+right-click | Hide label / Show label | thing menu | src/ui/components/ContextMenu.tsx:96-97
+checkbox | label | Looks panel | src/ui/panels/Looks.tsx:231
+≡ | Label style for all… | Countries list ▾ | src/ui/panels/Lists.tsx:366
+menu | Events › Names and labels… | all pages | src/ui/commands.ts:234
+button | How all cities are drawn… | Looks panel, a city | src/ui/panels/Looks.tsx:216
+button | The group's looks… | Looks panel, a group member | src/ui/panels/Looks.tsx:177
+panel | part rows; A country… to An event…; All labels / All cities / The map itself | Parts (Looks page) | src/ui/panels/LookParts.tsx:290-300
+key | ] and [ (next country, the one before; in no menu) | Looks page | src/ui/commands.ts:175-176
+right-click | Looks menu on the map | Looks page | src/ui/looks-stage.ts:328-334
+right-click | Copy look / Paste look | thing menu | src/ui/components/ContextMenu.tsx:94
+key | Ctrl+Alt+C / Ctrl+Alt+V (in no menu) | all pages | src/ui/commands.ts:171-172
+button | Copy look / Paste look / Some parts / Paste these | Looks panel | src/ui/panels/Looks.tsx:145-162
+button | Paste onto all | Looks panel, many chosen | src/ui/panels/Looks.tsx:266
+gesture | click a country with a Looks tool | map (Looks page) | src/ui/components/MapView.tsx:1619-1628
+gesture | drag a label | map (Looks page) | src/ui/components/MapView.tsx:1740-1759
+gesture | click the preview (opens the Looks panel) | Presentation | src/ui/components/MapView.tsx:2069-2071
+right-click | Choose <it> | Presentation preview | src/ui/components/MapView.tsx:1861
+right-click | Its look on this story line… | Story line stop | src/ui/components/StoryLine.tsx:785
+right-click | Colour… | Timeline track head | src/ui/components/Timeline.tsx:1164
+button | group colour | Groups panel (Timeline page) | src/ui/panels/TimelinePanels.tsx:59
+button | type colour | Types panel, Event types window | src/ui/components/EventTypes.tsx:70-81
+button | Looks… | Properties (space maps) | src/ui/panels/Properties.tsx:89
+menu | Map › How it looks… | space maps | src/ui/commands.ts:241
+right-click | How it looks… | space maps | src/ui/components/SpaceView.tsx:360
+button | look button | space map view | src/ui/components/SpaceView.tsx:444
+button | Colours… | Looks panel (flat maps) | src/ui/panels/Looks.tsx:533
+button | Looks (a mode) | star map top bar | src/ui/star/StarPanels.tsx:82-85
+key | Alt+3 | star map | src/ui/App.tsx:112-116
+button | Style | star map, route kinds | src/ui/star/StarWorkspace.tsx:381
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+
+3. Change the date viewed (type, step, previous/next change, play) — 50 routes
+field | date box | Time bar (Map Studio, History) | src/ui/shell/Bars.tsx:54
+field | date chip | studio bar, where no time bar or timeline is shown | src/ui/shell/Shell.tsx:66-67
+field | date box | Timeline panel head | src/ui/components/Timeline.tsx:1244
+field | date box | stage bar (Looks page) | src/ui/components/StageBar.tsx:44
+key | ↑ ↓ and typing in a date box | every date box | src/ui/components/inputs.tsx:45-53
+button | calendar picker | beside a date box | src/ui/components/DatePicker.tsx:65-79
+menu | Events › Go to a date | all pages | src/ui/commands.ts:254
+key | Ctrl+G, then type the year | all pages | src/ui/commands.ts:113-122
+key | ← → (Ctrl: a week; Ctrl+Shift: a month; Ctrl+Shift+Alt: a year; one ruler mark on Timeline tracks) | all pages but Presentation | src/ui/App.tsx:302-317
+key | PageUp / PageDown (a year) | all pages | src/ui/App.tsx:319-324
+menu | Events › Previous change / Next change | all pages | src/ui/commands.ts:255-256
+key | , and . | all pages | src/ui/commands.ts:255-256
+button | |◀ ▶| | Time bar | src/ui/shell/Bars.tsx:53-55
+button | ◀ ▶ | stage bar (Looks page) | src/ui/components/StageBar.tsx:43-45
+gesture | slider (Drag through the history) | stage bar (Looks page) | src/ui/components/StageBar.tsx:46-48
+key | Space (play or pause) | all pages | src/ui/App.tsx:274-281
+menu | Events › Play or pause | all pages | src/ui/commands.ts:250
+button | Play, speed, loop | Timeline panel head | src/ui/components/Timeline.tsx:1473-1516
+button | Play | Time bar | src/ui/components/TimeBar.tsx:335
+gesture | scrub the ruler; drag the playhead arrow | Timeline panel | src/ui/components/Timeline.tsx:846-848
+gesture | click empty time | Timeline panel | src/ui/components/Timeline.tsx:981-986
+gesture | click an event bar | Timeline panel | src/ui/components/Timeline.tsx:1018-1022
+gesture | click a change mark on the strip | Timeline panel | src/ui/components/Timeline.tsx:839-843
+right-click | Go to the date clicked | Timeline panel | src/ui/components/Timeline.tsx:1359
+gesture | click or drag the strip; end arrow | Time bar | src/ui/components/TimeBar.tsx:301-306
+right-click | Go to <day> | Time bar strip | src/ui/components/TimeBar.tsx:292
+gesture | click empty story line | Story line | src/ui/components/StoryLine.tsx:1148
+gesture | click a stop or a date mark | Story line | src/ui/components/StoryLine.tsx:753-760
+right-click | Go to the date clicked; date mark menu | Story line | src/ui/components/StoryLine.tsx:1716
+gesture | click an event row | Events list | src/ui/panels/Lists.tsx:244
+gesture | click a row | Table | src/ui/panels/EventTable.tsx:147
+gesture | click a row | Outline | src/ui/panels/EventOutline.tsx:111
+key | ↑ ↓ through the rows | Outline | src/ui/panels/EventOutline.tsx:79-86
+right-click | Go to its start | event menu | src/ui/components/ContextMenu.tsx:208
+key | Menu / Shift+F10 on an event row | lists | src/ui/keys.ts:310-318
+button | Go to start / Go to end | Properties, an event | src/ui/panels/Properties.tsx:989-990
+button | Go to <date>; change rows; "go there" beside land held | Properties, a thing | src/ui/panels/Properties.tsx:761-762
+button | Go there | recording note under the tools | src/ui/shell/Tools.tsx:489
+search | an event | Search box | src/ui/components/Search.tsx:100-105
+gesture | double-click a row (Show on the map) | lists | src/ui/go-there.ts:16-42
+auto | Record into and Draw in History ↗ move to the event's date | — | src/ui/store.ts:2230-2244
+button | Show event / Show other event | History Health window | src/ui/components/Dialogs.tsx:796-797
+button | ⇄ (swap the two dates) | Compare bar | src/ui/components/CompareBar.tsx:26
+key | ← → Home End (these step the shot's frame instead of the date) | Presentation | src/ui/App.tsx:284-294
+button | |◀ date ▶| | star map top bar | src/ui/star/StarPanels.tsx:102-104
+gesture | click an event row | star map Events | src/ui/star/StarPanels.tsx:318
+key | Space, comma, full stop, ← → | star map | src/ui/App.tsx:124-139
+gesture | scrub | star map timeline | src/ui/star/StarTimeline.tsx:349-368
+button | Play | star map timeline | src/ui/star/StarTimeline.tsx:448
+gesture | click a history row | star map Territory | src/ui/star/Territory.tsx:396
+
+4. Switch to another map — 21 routes
+select | map list | studio bar (all pages but Map Studio) | src/ui/shell/Bars.tsx:89
+gesture | click or double-click a row | Maps list | src/ui/panels/Lists.tsx:437
+right-click | Open (also in the ⋯ menu) | Maps row | src/ui/link-actions.ts:154
+key | Menu / Shift+F10 on a Maps row | Maps list | src/ui/keys.ts:310-318
+menu | Map › Back to the last map | all pages | src/ui/commands.ts:223
+key | Ctrl+M | all pages | src/ui/commands.ts:223
+search | a map, or a thing or layer on another map | Search box | src/ui/components/Search.tsx:64
+button | crumb (the map this one sits in) | studio bar (Map Studio) | src/ui/components/Links.tsx:37
+button | ← | crumb | src/ui/components/Links.tsx:33
+key | Alt+← (back along a link) | all pages | src/ui/App.tsx:253
+right-click | Open its map / Its other maps | thing menu | src/ui/link-actions.ts:93-94
+right-click | Open wider | Maps row | src/ui/link-actions.ts:163
+gesture | double-click a place that has its own map | map | src/ui/components/MapView.tsx:2586-2589
+button | own-map sign | map | src/ui/components/OwnMapSigns.tsx:35
+gesture | click a placed map's frame | map | src/ui/components/MapFrames.tsx:85
+button | Open / Show it on | Properties, This map (links) | src/ui/components/Links.tsx:82
+button | Open | Properties, a thing (its maps) | src/ui/components/Links.tsx:172
+right-click | Open its map | own solar system | src/ui/components/OwnSystem.tsx:230
+button | Go to it | galaxy | src/ui/components/SpaceView.tsx:546
+auto | a new, copied or newly made map opens at once | — | src/ui/components/MapGallery.tsx:440
+select | map list | star map top bar | src/ui/star/StarPanels.tsx:94-96
+
+5. Make a new map — 23 routes
+menu | Map › New map… | all pages | src/ui/commands.ts:221
+key | Ctrl+Alt+M | all pages | src/ui/commands.ts:221
+search | New map… | Search box | src/ui/components/Search.tsx:191-202
+select | + New map… | studio bar map list (not Map Studio) | src/ui/shell/Bars.tsx:89
+button | + Map | Maps list | src/ui/panels/Lists.tsx:348
+menu | Window › New map (the gallery panel) | Map Studio | src/ui/commands.ts:277
+button | New map… | empty map area (no map yet) | src/ui/shell/panels.tsx:47
+button | New map… | Properties, Getting started | src/ui/panels/Properties.tsx:547
+gesture | double-click a card, or Enter | New map gallery | src/ui/components/MapGallery.tsx:327-328
+button | Create | New map gallery | src/ui/components/MapGallery.tsx:440
+gesture | drop a picture | New map gallery | src/ui/components/MapGallery.tsx:345
+button | Design a galaxy… | New map gallery | src/ui/components/MapGallery.tsx:376
+right-click | Create a map of it… | thing menu | src/ui/link-actions.ts:95
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+button | Create a map of it / Create a map of it… | Properties, a thing | src/ui/components/Links.tsx:159-160
+window | Create a map of it… | Link window | src/ui/components/Links.tsx:450
+right-click | Make its map | own solar system | src/ui/components/OwnSystem.tsx:231
+menu | Map › Copy this map | all pages | src/ui/commands.ts:226
+right-click | Make a copy | Maps row | src/ui/link-actions.ts:156
+window | a new project asks for its first map | Projects page (File › New project…) | src/ui/components/ProjectsPage.tsx:483
+auto | first-map gallery in an empty project | — | src/ui/shell/Dock.tsx:508
+button | + Map | star map top bar | src/ui/star/StarPanels.tsx:97
+palette | New map… | star map Find palette | src/ui/star/StarMenus.tsx:157
+
+6. Make a new country or faction — 18 routes
+button | + Country (+ District on flat maps, + Power on space maps) | Countries list | src/ui/panels/Lists.tsx:374
+button | the add button of the empty list | Countries list | src/ui/panels/Lists.tsx:377
+select | Type (in any list's new-thing form) | lists | src/ui/panels/Lists.tsx:297
+select | Give to › New country or faction… | tool strip (space maps: Star systems, Lanes) | src/ui/shell/Tools.tsx:253-259
+window | A new country… | Split window | src/ui/components/SplitMerge.tsx:147
+window | A new country… | Merge window | src/ui/components/SplitMerge.tsx:191
+window | A new country… | Regions window (Earth) | src/ui/components/Regions.tsx:92
+menu | Events › Add today's countries… | Earth | src/ui/commands.ts:232
+≡ | Add today's countries… | Countries list ▾ (Earth) | src/ui/panels/Lists.tsx:370
+menu | File › Import borders from files… | all pages | src/ui/commands.ts:137
+≡ | Import borders… | Countries list ▾ | src/ui/panels/Lists.tsx:371
+search | the commands above | Search box | src/ui/components/Search.tsx:191-202
+button | Go (the Countries step or the Powers step) | Properties, Getting started | src/ui/panels/Properties.tsx:584
+button | + (Powers) | star map Territory | src/ui/star/Territory.tsx:53
+button | + Power | star map Territory | src/ui/star/Territory.tsx:373
+right-click | New power | star map Territory | src/ui/star/Territory.tsx:759
+palette | New power / zone / alliance | star map Find palette | src/ui/star/StarMenus.tsx:144-152
+button | Split off / Merge with | star map Territory | src/ui/star/Territory.tsx:441-442
+
+7. Add a city, character or other place — 26 routes
+button | + Character | Characters and cities list | src/ui/panels/Lists.tsx:383
+button | + City / + Place | Characters and cities list | src/ui/panels/Lists.tsx:389
+≡ | Add today's cities… | that list's ▾ (Earth) | src/ui/panels/Lists.tsx:389
+menu | Events › Add today's cities… | Earth | src/ui/commands.ts:233
+tool | Characters and cities | tool strip | src/ui/tools.ts:27
+key | C | pages that have the tool | src/ui/App.tsx:265-268
+button | + City / + Character | the place tool's bar | src/ui/shell/Tools.tsx:330-337
+gesture | click the map with the place tool (or its New city here… / New character here… menu) | map | src/ui/components/MapView.tsx:1707-1714
+right-click | Put a city here… | map (History) | src/ui/components/MapView.tsx:1829
+button | Put a city here… | Properties, a point | src/ui/panels/Properties.tsx:1127-1133
+right-click | Place it on the map (↗) | thing menu | src/ui/components/ContextMenu.tsx:73
+select | Type (in any list's new-thing form) | lists | src/ui/panels/Lists.tsx:297
+button | + | Areas list | src/ui/panels/Lists.tsx:394
+tool | Areas, lines and points | tool strip | src/ui/tools.ts:26
+key | L | pages that have the tool | src/ui/App.tsx:265-268
+search | the commands and tools | Search box | src/ui/components/Search.tsx:191-202
+menu | Map › Add a star… / Add a planet… / Add a moon… | own solar system | src/ui/commands.ts:238-240
+right-click | add a star, planet or moon | own solar system | src/ui/components/OwnSystem.tsx:220-222
+button | + Star / + Planet / + Moon (on other pages: Add them in Map Studio ↗) | own solar system bar | src/ui/components/OwnSystem.tsx:248-251
+button | + Place / + Text / + Region | star map | src/ui/star/StarWorkspace.tsx:419-421
+right-click | Put a place here | star map | src/ui/star/StarMenus.tsx:80
+button | Put a place | star map inspector | src/ui/star/StarInspector.tsx:148
+right-click | Add a star here | star map | src/ui/star/StarMenus.tsx:98
+button | Add many stars | star map | src/ui/star/StarWorkspace.tsx:203
+button | Add stars / Import | star map inspector | src/ui/star/StarInspector.tsx:276-277
+palette | Add stars / Import | star map Find palette | src/ui/star/StarMenus.tsx:136-137
+
+8. Delete what is chosen — 38 routes
+menu | Edit › Delete what is chosen | all pages | src/ui/commands.ts:160-161
+key | Delete / Backspace | all pages | src/ui/App.tsx:327-341
+search | Delete what is chosen | Search box | src/ui/components/Search.tsx:191-202
+right-click | Delete (asks first) | thing menu | src/ui/components/ContextMenu.tsx:123
+right-click | Delete | event menu | src/ui/components/ContextMenu.tsx:230
+right-click | Delete | area, line or point menu | src/ui/components/ContextMenu.tsx:257
+right-click | Delete group only / Delete group and members | group menu | src/ui/components/ContextMenu.tsx:175-176
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+☰ | Delete | Properties, a thing | src/ui/panels/Properties.tsx:748
+☰ | Delete | Properties, an event | src/ui/panels/Properties.tsx:948
+button | Delete group only | Properties, a group | src/ui/panels/Properties.tsx:261
+button | Delete | Properties, many chosen | src/ui/panels/Properties.tsx:345-357
+button | × on a change | Properties, an event | src/ui/panels/Properties.tsx:903
+button | Delete | Layers row | src/ui/panels/Lists.tsx:516-517
+menu | Map › Delete this map | all pages | src/ui/commands.ts:228
+right-click | Delete | Maps row | src/ui/link-actions.ts:168
+right-click | Delete (a group) | Timeline track head | src/ui/components/Timeline.tsx:1167
+button | ✕ | Groups panel | src/ui/panels/TimelinePanels.tsx:69
+key | Delete (the chosen drawing) | Looks page | src/ui/App.tsx:331-332
+key | Delete (the chosen item) | Story line | src/ui/App.tsx:337-338
+right-click | Delete | Story line item | src/ui/components/StoryLine.tsx:877
+key | Delete / Backspace (river, stroke, disaster, pen point, border point) | map tools | src/ui/components/MapView.tsx:2496-2527
+button | Delete draft | pen tool bar | src/ui/shell/Tools.tsx:57
+button | Remove all N strokes | tool bar | src/ui/shell/Tools.tsx:376
+menu | Shot › Delete the shot | Presentation | src/ui/commands.ts:264
+key | Delete / Backspace (the shot) | Presentation | src/ui/App.tsx:296-300
+right-click | Delete | shot row or clip | src/ui/shot-actions.ts:181
+button | Delete shot | Shot settings | src/ui/components/Presentation.tsx:661
+button | delete (a text) | Presentation | src/ui/components/Presentation.tsx:943
+button | Delete | chosen bar (flat maps) | src/ui/components/FlatChosenBar.tsx:39
+button | Delete | Build panel (flat maps) | src/ui/components/FlatBuild.tsx:884
+right-click | Remove | own solar system | src/ui/components/OwnSystem.tsx:234
+key | Delete | star map | src/ui/star/StarMapView.tsx:1212-1232
+right-click | Delete | star map | src/ui/star/StarMenus.tsx:96
+button | Delete | star map inspector | src/ui/star/StarInspector.tsx:163
+button | delete buttons in its lists (also :510, :636, :670, :700) | star map Territory | src/ui/star/Territory.tsx:486
+button | Delete | star map, a power or an event | src/ui/star/StarPanels.tsx:394
+button | delete | star map Shots | src/ui/star/StarShots.tsx:149
+
+9. Rename a thing — 41 routes
+key | F2 (jumps to the name in Properties: a thing, event, layer or group) | map pages | src/ui/App.tsx:255-257
+key | F2 | Timeline page | src/ui/components/Timeline.tsx:1099
+field | the name, edited in place | Properties: a thing, event, layer, group or map | src/ui/panels/PropParts.tsx:10-24
+right-click | Rename… (F2) | thing menu | src/ui/components/ContextMenu.tsx:77
+right-click | Rename | event menu | src/ui/components/ContextMenu.tsx:212
+right-click | Rename | area, line or point menu | src/ui/components/ContextMenu.tsx:252
+right-click | Rename group… | group menu | src/ui/components/ContextMenu.tsx:171
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+gesture | double-click a thing | map | src/ui/components/MapView.tsx:2597
+gesture | double-click an event bar | Timeline panel | src/ui/components/Timeline.tsx:1343-1349
+gesture | double-click a stop | Story line | src/ui/components/StoryLine.tsx:1401
+gesture | double-click a row | Outline | src/ui/panels/EventOutline.tsx:112
+gesture | double-click the name cell | Table | src/ui/panels/EventTable.tsx:156
+gesture | double-click a row | Maps list | src/ui/panels/Lists.tsx:454-462
+right-click | Rename | Maps row | src/ui/link-actions.ts:155
+menu | Map › Rename this map… | all pages | src/ui/commands.ts:225
+gesture | double-click a row | Layers list | src/ui/panels/Lists.tsx:522
+right-click | Rename | Layers row menu | src/ui/panels/Lists.tsx:508
+gesture | double-click a track head | Timeline panel | src/ui/components/Timeline.tsx:1304
+right-click | Rename | Timeline track head | src/ui/components/Timeline.tsx:1163
+gesture | double-click a group | Groups panel | src/ui/panels/TimelinePanels.tsx:63
+button | ✎ | Groups panel | src/ui/panels/TimelinePanels.tsx:68
+button | ✎ (renamed from a date) | Properties, a thing | src/ui/components/Names.tsx:12
+button | Names over time | Properties, a thing | src/ui/panels/Properties.tsx:793
+button | + Renaming | Properties, an event | src/ui/panels/Properties.tsx:925
+button | Rename a country in an event | Properties | src/ui/panels/Properties.tsx:1068-1080
+gesture | double-click a shot row | Shots list | src/ui/components/Presentation.tsx:118
+gesture | double-click a clip | Clips | src/ui/components/Presentation.tsx:1127
+right-click | Rename | shot row or clip | src/ui/shot-actions.ts:173
+gesture | double-click a section | Story line | src/ui/components/StoryLine.tsx:1556
+right-click | Rename (section menu) | Story line | src/ui/components/StoryLine.tsx:835-838
+button | rename the story line | Story line design | src/ui/panels/StoryDesign.tsx:218-219
+☰ | Rename | saved looks in Effects | src/ui/panels/Effects.tsx:62
+field | type name | Types panel, Event types window | src/ui/components/EventTypes.tsx:70
+button | Edit… | Branches | src/ui/components/Branches.tsx:91
+gesture | double-click a label | Versions window | src/ui/components/Dialogs.tsx:688
+field | draft name | pen tool bar | src/ui/shell/Tools.tsx:60
+right-click | Rename (F2) | Projects page | src/ui/components/ProjectsPage.tsx:219
+gesture | double-click | star map | src/ui/star/StarMapView.tsx:1244-1266
+right-click | Rename | star map | src/ui/star/StarMenus.tsx:60
+button | ✎ (route kind) | star map Routes | src/ui/star/StarWorkspace.tsx:383
+
+10. Undo or redo — 20 routes
+menu | Edit › Undo / Redo | all pages | src/ui/commands.ts:155-157
+key | Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | all pages | src/ui/commands.ts:399-404
+search | Undo / Redo | Search box | src/ui/components/Search.tsx:191-202
+button | ↶ ↷ | studio bar | src/ui/components/UndoButtons.tsx:66-68
+button | ▾ (the last steps; undo several) | studio bar | src/ui/components/UndoButtons.tsx:63
+button | Undo (beside the last change) | status bar | src/ui/components/UndoButtons.tsx:38
+button | Undo in a note (after moving or closing a panel, deleting, unlinking, deleting a type or branch) | notes | src/ui/shell/Dock.tsx:74
+key | Ctrl+Z / Ctrl+Y inside a window (undoes only that window's changes) | windows | src/ui/keys.ts:348-351
+button | take back / Put back | pen tool bar | src/ui/shell/Tools.tsx:54
+key | Ctrl+Z / Backspace (take back a pen point) | map, pen tool | src/ui/components/MapView.tsx:2520-2522
+button | undo | Planet Studio window | src/ui/components/PlanetStudio.tsx:901
+button | undo | Galaxy Studio window | src/ui/components/GalaxyStudio.tsx:174
+menu | Edit › Go back to an earlier version… | all pages | src/ui/commands.ts:159
+menu | File › Versions and backups… | all pages | src/ui/commands.ts:134
+button | Versions | Properties, Getting started | src/ui/panels/Properties.tsx:537
+button | Restore | Versions window | src/ui/components/Dialogs.tsx:662
+key | Ctrl+Z / Ctrl+Y | star map | src/ui/App.tsx:204-205
+button | Undo | star map top bar | src/ui/star/StarPanels.tsx:110
+button | Undo (beside the last change) | star map hint bar | src/ui/star/StarWorkspace.tsx:242
+menu | File › Versions and backups… | star map | src/ui/commands.ts:332
+
+11. Search or find — 16 routes
+field | Search | studio bar, all pages | src/ui/shell/Shell.tsx:70
+key | Ctrl+F / Ctrl+K (on the Timeline page, Ctrl+F opens the timeline's Find instead) | all pages | src/ui/components/Search.tsx:240-252
+field | Find; Only these | Timeline panel head | src/ui/components/Timeline.tsx:1249-1253
+field | filter; Groups ▾; show all | every list | src/ui/panels/Lists.tsx:329-345
+field | filter | Table | src/ui/panels/EventTable.tsx:117
+field | filter | Outline | src/ui/panels/EventOutline.tsx:97
+field | find | Effects | src/ui/panels/Effects.tsx:162
+field | find | Keyboard shortcuts window | src/ui/shell/MenuBar.tsx:95
+field | type to find an event | Record into list, Time bar | src/ui/components/TimeBar.tsx:49
+field | star finder | space maps | src/ui/components/SpaceView.tsx:455
+button | Find | flat maps | src/ui/components/FlatBuild.tsx:163
+field | filter | Projects page | src/ui/components/ProjectsPage.tsx:331
+select | A country… to An event… | Parts (Looks page) | src/ui/panels/LookParts.tsx:290-295
+key | Ctrl+F (opens the Find palette) | star map | src/ui/App.tsx:110
+button | Search… (Find palette) | star map top bar | src/ui/star/StarPanels.tsx:109
+field | star search; filter; route search (:342) | star map lists | src/ui/star/StarWorkspace.tsx:478-479
+
+12. Change the view (map, terrain, globe, orbits…) — 18 routes
+menu | View › Map / Terrain / Globe / Orbits / Side by side / 3D / Chart / Picture | all pages | src/ui/commands.ts:181-187
+key | Ctrl+1 / Ctrl+2 / Ctrl+3 | all pages | src/ui/commands.ts:90
+key | 1 to 9 and ` | not on the Timeline page | src/ui/App.tsx:246-251
+button | View button (reads "Shots show:" in Presentation) | studio bar, not on the Timeline page | src/ui/shell/Shell.tsx:140
+key | ↑ ↓ on the View button | studio bar | src/ui/shell/Shell.tsx:141
+☰ | the views | map's ☰ on calm maps (the Timeline page's small map; space maps off Map Studio) | src/ui/components/QuietMenu.tsx:81-90
+☰ | the views | globe | src/ui/components/Globe.tsx:143
+button | 3D / Picture | galaxy | src/ui/components/SpaceView.tsx:468-469
+menu | View › Distances true to scale / Distances compressed / As a flat chart | solar system | src/ui/commands.ts:197-199
+button | True / Compressed; chart | solar system view | src/ui/components/SpaceView.tsx:509-510
+control | distances | Properties (solar system) | src/ui/panels/Properties.tsx:92
+menu | View › Close-up / Heights / Tilted | flat maps | src/ui/commands.ts:189-192
+button | Close-up, Heights, Tilted; Side view along a line… | View button menu (flat maps) | src/ui/shell/Shell.tsx:168-176
+menu | View › Side by side: sizes and moons… | solar system | src/ui/commands.ts:194
+button | Sizes and moons | solar system view | src/ui/components/SpaceView.tsx:449
+auto | taking a map tool leaves the globe | tool strip | src/ui/shell/Tools.tsx:129
+button | Ground only | studio bar (Map Studio) | src/ui/shell/Shell.tsx:62-63
+search | the views | Search box | src/ui/components/Search.tsx:191-202
+
+13. Open, close, fold or arrange panels — 38 routes
+menu | Window › <panel> (opens it; brings it forward; closes it if in front) | all pages | src/ui/commands.ts:78-87
+menu | Window › Small map | all pages | src/ui/commands.ts:279-280
+menu | Window › Show the map alone | all pages | src/ui/commands.ts:282
+key | \ | all pages | src/ui/commands.ts:282
+menu | Window › Hide or show the left panels / the right panels | all pages | src/ui/commands.ts:284-285
+key | Ctrl+[ / Ctrl+] | all pages | src/ui/commands.ts:284-285
+menu | Window › Keep this panel layout / Back to my kept layout / Back to the first layout / Keep this arrangement as… / the kept arrangements | all pages | src/ui/commands.ts:286-290
+button | ▦ (the same layout items) | studio bar | src/ui/shell/Shell.tsx:74-79
+gesture | click a tab | panels | src/ui/shell/Dock.tsx:108
+gesture | drag a tab to dock it (Ctrl+drag floats it; Esc cancels) | panels | src/ui/shell/Dock.tsx:86-121
+gesture | double-click a tab, or Enter (spreads it across the window) | panels | src/ui/shell/Dock.tsx:422
+button | × | tab | src/ui/shell/Dock.tsx:425-426
+button | ▾ / ▸ (fold the group) | tabs row | src/ui/shell/Dock.tsx:432
+≡ | Show <tab>, Open <panel>, Put back, Open/Fold the group, Across the window, Float, Close, Close all these tabs | tabs row | src/ui/shell/Dock.tsx:380-408
+gesture | double-click the tabs row or a floating panel's title | panels | src/ui/shell/Dock.tsx:410-413
+right-click | lone grip | panels | src/ui/shell/Dock.tsx:421
+gesture | move or resize a floating panel | panels | src/ui/shell/Dock.tsx:455-487
+gesture | drag an edge; double-click resets it | panel edges | src/ui/shell/Dock.tsx:207
+button | ‹ › (fold a side) | panel edges | src/ui/shell/Dock.tsx:208-209
+button | folded strip | folded side | src/ui/shell/Dock.tsx:246
+button | shrunk Properties/Looks pair | panels | src/ui/shell/Dock.tsx:327-328
+button | Show the panels / Show the other panels | map shown alone | src/ui/shell/Dock.tsx:531-532
+tab | studio tabs (each page keeps its own panels) | studio bar | src/ui/shell/Shell.tsx:48-51
+key | Alt+1 to Alt+5 | all pages | src/ui/commands.ts:274-275
+button | ▴ Timeline | Time bar (Map Studio) | src/ui/components/TimeBar.tsx:339
+button | Tracks / Story line / Story design… | Timeline panel head | src/ui/components/Timeline.tsx:1267-1278
+button | Edit groups | group filter | src/ui/components/EventGroups.tsx:76
+right-click | Its look on this story line… | Story line | src/ui/components/StoryLine.tsx:785
+right-click | Its properties | space maps | src/ui/components/SpaceView.tsx:357
+auto | F2 opens Properties; Ctrl+D opens Looks; a click in Presentation opens Looks; Getting started opens lists | — | src/ui/App.tsx:256
+auto | a command opens its panel where the page has one, otherwise a window | — | src/ui/store.ts:2366-2369
+button | ⧉ (open as a panel) | Properties, settings shown inline | src/ui/panels/Properties.tsx:368-372
+auto | the Story line tab comes to the front | — | src/ui/shell/Dock.tsx:518-525
+search | the Window commands | Search box | src/ui/components/Search.tsx:191-202
+button | fold edge; grip double-click; folded strip; Show the panels | star map | src/ui/star/StarWorkspace.tsx:83-125
+key | \ | star map | src/ui/App.tsx:209
+☰ | layers | star map Territory | src/ui/star/Territory.tsx:48
+button | fold the timeline | star map | src/ui/star/StarTimeline.tsx:454
+
+14. Export (picture, poster, video, data, files for other software) — 31 routes
+menu | File › Export data for other programs… | all pages | src/ui/commands.ts:139
+menu | File › Export a poster… | all pages | src/ui/commands.ts:147
+menu | File › Send to… | flat maps | src/ui/commands.ts:142
+menu | File › Linked files… | flat maps | src/ui/commands.ts:146
+menu | File › Show the exports folder | all pages | src/ui/commands.ts:149
+menu | Shot › Export the shot… | Presentation | src/ui/commands.ts:267
+key | Ctrl+Shift+X | Presentation | src/ui/commands.ts:267
+menu | Shot › Save this frame as a picture… | Presentation | src/ui/commands.ts:268-271
+tab | Export (beside Shots) | Presentation | src/ui/components/Presentation.tsx:807
+key | Alt+5 pressed again (switches Shots and Export) | all pages | src/ui/commands.ts:274-275
+menu | Window › Export (the page) | all pages | src/ui/commands.ts:276
+button | Export… | Shot settings | src/ui/components/Presentation.tsx:659
+right-click | Export… | shot row or clip | src/ui/shot-actions.ts:179
+button | Quick test / Export | Export page | src/ui/components/Presentation.tsx:670-671
+button | several shots at once | Export page | src/ui/components/Presentation.tsx:735-750
+button | SVG / Send to | Export page (flat maps) | src/ui/components/Presentation.tsx:650-651
+button | PNG / poster / Send to / Show in folder | frame picture | src/ui/components/Presentation.tsx:774-789
+button | Export data / poster (no shot yet) | Export page | src/ui/components/Presentation.tsx:692-693
+button | Show the export folder | Export page | src/ui/components/Presentation.tsx:647
+button | Export / Show folder | Export data window (its code is in Search.tsx) | src/ui/components/Search.tsx:417-420
+☰ | Export CSV (Import CSV beside it) | Table | src/ui/panels/EventTable.tsx:111-116
+menu | Save… | Story line design | src/ui/panels/StoryDesign.tsx:191-210
+button | Pictures and films (a picture, a film) | globe | src/ui/components/Globe.tsx:132
+menu | Map › Photo-like picture… | galaxy | src/ui/commands.ts:242
+button | Photo-like picture | galaxy view | src/ui/components/SpaceView.tsx:552
+☰ | save looks to a file | Effects | src/ui/panels/Effects.tsx:119
+search | the export commands | Search box | src/ui/components/Search.tsx:191-202
+button | export | star map Shots | src/ui/star/StarShots.tsx:537-538
+button | still picture | star map Shots | src/ui/star/StarShots.tsx:593
+button | Save star list | star map inspector | src/ui/star/StarInspector.tsx:279
+palette | Save star list | star map Find palette | src/ui/star/StarMenus.tsx:139
+
+15. Make a shot — 18 routes
+menu | Shot › New shot | Presentation | src/ui/commands.ts:261
+key | Ctrl+Shift+N | Presentation | src/ui/commands.ts:261
+menu | Shot › New shot of the whole history | Presentation | src/ui/commands.ts:262
+menu | Shot › Duplicate the shot | Presentation | src/ui/commands.ts:263
+key | Ctrl+Shift+D | Presentation | src/ui/commands.ts:263
+menu | Events › Make a shot of the whole history ↗ | all pages | src/ui/commands.ts:259
+button | + Shot | Shots list | src/ui/components/Presentation.tsx:103
+button | + Whole history | Shots list | src/ui/components/Presentation.tsx:102
+≡ | ▾ A new shot of… | Shots list | src/ui/components/Presentation.tsx:105
+button | + Shot / + Whole history | Clips | src/ui/components/Presentation.tsx:1113-1114
+button | Make a shot of this view | Presentation | src/ui/components/Presentation.tsx:810
+right-click | Duplicate | shot row or clip | src/ui/shot-actions.ts:174
+right-click | Make a shot of it ↗ | event menu | src/ui/components/ContextMenu.tsx:229
+key | Menu / Shift+F10 on an event row | lists | src/ui/keys.ts:310-318
+button | Make a shot ↗ | Properties, an event | src/ui/panels/Properties.tsx:882
+button | Make a shot | Properties, many chosen | src/ui/panels/Properties.tsx:345-357
+search | the shot commands (with a note when not in Presentation) | Search box | src/ui/components/Search.tsx:31-57
+button | + Shot | star map Shots | src/ui/star/StarShots.tsx:51
+
+16. Draw or change a country's territory — 27 routes
+tool | Territory brush, Precise shape, Border pen, Border points, Split, Regions (Earth), Advance and buffer zone, Border eraser | tool strip (History) | src/ui/tools.ts:18-25
+key | B G P A K R M E | History | src/ui/App.tsx:265-268
+search | the tools | Search box | src/ui/components/Search.tsx:191-202
+right-click | Draw its land (↗ from other pages) | thing menu | src/ui/components/ContextMenu.tsx:69-72
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+button | Draw territory for <it> | Properties, a country | src/ui/panels/Properties.tsx:765
+auto | + Country picks up the brush | Countries list | src/ui/panels/Lists.tsx:284-286
+button | Draw | Layers row | src/ui/panels/Lists.tsx:529
+link | Territory brush ↗ | Properties, Getting started | src/ui/panels/Properties.tsx:617
+button | Draw in History ↗ / Record into this event | Properties, an event | src/ui/panels/Properties.tsx:982-986
+right-click | Record into / Draw in History ↗ | event menu | src/ui/components/ContextMenu.tsx:206-213
+select | Give to (who gets the land) | tool strip | src/ui/shell/Tools.tsx:277-289
+key | 1 to 9, 0 (nobody), I (the country under the pointer) | History | src/ui/give-keys.ts:37-52
+gesture | Ctrl+Shift+click (Give to the country there) | map | src/ui/components/MapView.tsx:1562-1567
+auto | choosing a country anywhere sets Give to | — | src/ui/store.ts:1418-1426
+menu | Edit › Merge countries… | all pages | src/ui/commands.ts:168
+right-click | Merge into one… | thing menu | src/ui/components/ContextMenu.tsx:110
+button | Merge | Properties, many chosen | src/ui/panels/Properties.tsx:345-357
+button | + Annexation | Properties, an event | src/ui/panels/Properties.tsx:926
+menu | Events › Add today's countries… | Earth | src/ui/commands.ts:232
+menu | File › Import borders from files… | all pages | src/ui/commands.ts:137
+tool | Star systems (S), Lanes (N) | space maps | src/ui/tools.ts:31-36
+button | Territory (a mode; Alt+2) | star map | src/ui/star/StarPanels.tsx:82-85
+button | Claim stars, Draw an area, wave, fall back, front, split, merge, reach | star map Territory | src/ui/star/Territory.tsx:433-443
+right-click | give to | star map Territory | src/ui/star/Territory.tsx:754
+key | number keys for powers | star map | src/ui/star/StarMapView.tsx:1203-1206
+button | Draw territory for <it> | star map | src/ui/star/StarPanels.tsx:386
+
+17. Choose which event the drawing is recorded into ("Record into") — 23 routes
+select | Record into (the events, and "Stop recording") | Time bar (History) | src/ui/components/TimeBar.tsx:49-50
+select | Each stroke: Asks / From the date viewed, no event / In "<event>" | tool strip | src/ui/shell/Tools.tsx:193-217
+right-click | Record into / Stop recording into it | event menu (History) | src/ui/components/ContextMenu.tsx:206
+right-click | Draw in History ↗ | event menu (other pages) | src/ui/components/ContextMenu.tsx:213
+key | Menu / Shift+F10 on an event row | lists | src/ui/keys.ts:310-318
+button | Record into this event | Properties, an event (History) | src/ui/panels/Properties.tsx:985
+button | Draw in History ↗ | Properties, an event | src/ui/panels/Properties.tsx:986
+window | Record what I draw next into this event | New event window (not on the Timeline page) | src/ui/components/Dialogs.tsx:527
+window | Create and draw in History ↗ | New event window (Timeline page) | src/ui/components/Dialogs.tsx:529
+window | In an event (choose one or make one) | question after a stroke | src/ui/components/Dialogs.tsx:227-251
+window | Keep drawing into this event without asking | question after a stroke | src/ui/components/Dialogs.tsx:274
+window | When: In an event | Split, Merge, Regions and Reach windows | src/ui/components/SplitMerge.tsx:59-73
+search | Stop recording into the event | Search box | src/ui/components/Search.tsx:191-202
+menu | Events › Stop recording into the event | all pages | src/ui/commands.ts:247
+key | Ctrl+Shift+E | all pages | src/ui/commands.ts:247
+button | Stop | recording banner on the map | src/ui/shell/Tools.tsx:352
+button | Each change ▾ | recording banner | src/ui/shell/Tools.tsx:351
+button | Stop | Time bar | src/ui/components/TimeBar.tsx:54
+button | Stop | Timeline panel head | src/ui/components/Timeline.tsx:1265
+button | Stop recording | Properties, an event | src/ui/panels/Properties.tsx:982
+auto | deleting the event stops recording | — | src/ui/components/ContextMenu.tsx:235-242
+button | Record into this event / Stop recording | star map, an event | src/ui/star/StarPanels.tsx:477-478
+button | Stop | star map recording banner | src/ui/star/StarPanels.tsx:200
+
+18. Open help — 22 routes
+menu | Help › Getting started… | all pages | src/ui/commands.ts:297
+menu | Help › Show help texts | all pages | src/ui/commands.ts:301
+menu | Help › Keyboard shortcuts… | all pages | src/ui/commands.ts:299
+key | ? | all pages | src/ui/commands.ts:299
+menu | Help › Data sources and credits… | all pages | src/ui/commands.ts:212
+menu | Help › Troubleshooting: test this computer for detailed planet maps… | all pages | src/ui/commands.ts:303
+menu | Help › About Map Maker… | all pages | src/ui/commands.ts:305
+auto | Getting started window when the app first opens | — | src/ui/App.tsx:79-83
+group | Getting started steps | Properties with nothing chosen | src/ui/panels/Properties.tsx:505-516
+button | What it does | status bar | src/ui/shell/Shell.tsx:249
+button | ? (What this is) | beside parts of panels and windows | src/ui/components/Help.tsx:29
+note | help notes that fold away | panels | src/ui/components/Help.tsx:56
+checkbox | help texts | Settings window | src/ui/components/Settings.tsx:93
+button | Credits | Properties, This map | src/ui/panels/Properties.tsx:473
+button | Test this computer… | map (planet detail note) | src/ui/components/MapView.tsx:2762
+link | More about this kind | New map gallery | src/ui/components/MapGallery.tsx:370
+text | tool hint | tool strip | src/ui/shell/Tools.tsx:252
+search | the help commands | Search box | src/ui/components/Search.tsx:191-202
+menu | Help (Getting started, help texts, shortcuts, data sources, About) | star map | src/ui/commands.ts:334
+palette | help texts, Settings, shortcuts, Getting started, Data sources | star map Find palette | src/ui/star/StarMenus.tsx:159-164
+button | What it does | star map hint bar | src/ui/star/StarWorkspace.tsx:240
+key | ? | star map | src/ui/App.tsx:211
+
+19. Change the map's settings (terrain look, sea level, calendar, what is shown) — 45 routes
+menu | Map › Terrain look… | all pages | src/ui/commands.ts:208
+button | Terrain look… | View button menu | src/ui/shell/Shell.tsx:167
+☰ | terrain ☰ | map, Terrain view | src/ui/components/MapView.tsx:2745
+menu | View › What the map shows… | all pages | src/ui/commands.ts:201
+menu | Map › What the map shows… (the same command in a second menu) | all pages | src/ui/commands.ts:318
+button | What the map shows (⧉ opens it as a panel) | Properties, This map | src/ui/panels/Properties.tsx:410
+select | The map itself | Parts (Looks page) | src/ui/panels/LookParts.tsx:300
+button | Ground only | studio bar (Map Studio) | src/ui/shell/Shell.tsx:62-63
+menu | View › Guides: present-day borders / Guides: today's states and provinces | Earth | src/ui/commands.ts:217-218
+checkbox | guide | Properties, This map | src/ui/panels/Properties.tsx:416
+checkbox | guide | Properties, a country | src/ui/panels/Properties.tsx:767-769
+checkbox | guide (today's states) | tool strip (Earth) | src/ui/shell/Tools.tsx:295
+box | the Earth's land | Properties, map setup (Earth) | src/ui/panels/Properties.tsx:124-126
+menu | Map › Sea level over time… | all pages | src/ui/commands.ts:209
+button | Sea level | Properties (Map Studio, Earth) | src/ui/panels/Properties.tsx:447
+menu | Map › Calendar… | all pages | src/ui/commands.ts:210
+button | Calendar | Properties, This map | src/ui/panels/Properties.tsx:411
+panel | Calendar | Timeline page | src/ui/shell/studios.ts:64
+link | The calendar of this map… | date picker | src/ui/components/DatePicker.tsx:84
+menu | Map › Statistics… | all pages | src/ui/commands.ts:243
+button | Statistics | Properties | src/ui/panels/Properties.tsx:450
+panel | Statistics | Timeline page | src/ui/shell/studios.ts:63
+menu | Map › Open in the Planet Studio… | planets | src/ui/commands.ts:236
+button | Planet Studio | Properties, map setup | src/ui/panels/Properties.tsx:141
+right-click | Planet Studio | map | src/ui/components/MapView.tsx:1842
+button | Give it land / Change this planet's land | Properties (planet) | src/ui/panels/Properties.tsx:161
+button | Shape the terrain (T) | Properties, map setup | src/ui/panels/Properties.tsx:100
+menu | Map › How it looks… | space maps | src/ui/commands.ts:241
+button | Looks… | Properties (space maps) | src/ui/panels/Properties.tsx:89
+button | Edit the galaxy… | Properties (galaxy) | src/ui/panels/Properties.tsx:94
+right-click | How it looks… | space maps | src/ui/components/SpaceView.tsx:360
+button | Edit the galaxy; look button | space map view | src/ui/components/SpaceView.tsx:440-444
+menu | Events › Names and labels… | all pages | src/ui/commands.ts:234
+≡ | Label style for all… | Countries list ▾ | src/ui/panels/Lists.tsx:366
+menu | Edit › Settings… | all pages | src/ui/commands.ts:177
+menu | View › Drawing speed… | all pages | src/ui/commands.ts:204
+menu | File › Prepare the Earth's heights… | Earth | src/ui/commands.ts:215
+button | prepare the heights | map (Earth) | src/ui/components/MapView.tsx:2686
+link | Set up this map in Map Studio ↗ | Properties (off Map Studio) | src/ui/panels/Properties.tsx:430
+menu | Map › Library of kinds and stamps… | flat maps | src/ui/commands.ts:231
+button | Colours… | Looks panel (flat maps) | src/ui/panels/Looks.tsx:533
+search | the commands above | Search box | src/ui/components/Search.tsx:191-202
+button | Change theme… | star map | src/ui/star/Style.tsx:301
+button | Centre and direction | star map inspector | src/ui/star/StarInspector.tsx:278
+menu | File › Settings… | star map | src/ui/commands.ts:333
+
+20. Give an effect to a thing — 15 routes
+gesture | drag an effect onto a country | Effects to the map | src/ui/effect-drag.ts:11-26
+gesture | drag onto the Looks panel | Looks panel | src/ui/panels/Looks.tsx:523
+gesture | drag onto a row (a thing, group, layer or event) | lists, Table, Outline | src/ui/panels/Lists.tsx:196
+gesture | drag a graphic or transition onto the shot preview | Presentation | src/ui/shell/panels.tsx:37
+gesture | double-click an effect (gives it to what is chosen) | Effects | src/ui/panels/Effects.tsx:57
+key | Enter on an effect | Effects | src/ui/panels/Effects.tsx:66
+button | Add an effect | Looks panel | src/ui/components/LookEditor.tsx:175-176
+button | Add an effect to all | Looks panel, many chosen | src/ui/panels/Looks.tsx:255-256
+key | Ctrl+Alt+V (pastes a look with its effects) | all pages | src/ui/commands.ts:172
+right-click | Paste look | thing menu; Looks page menu | src/ui/components/ContextMenu.tsx:94
+button | Paste look / Paste these / Paste onto all | Looks panel | src/ui/panels/Looks.tsx:146
+button | Save this look… (into Effects) | Parts | src/ui/panels/LookParts.tsx:266
+☰ | saved looks from a file | Effects | src/ui/panels/Effects.tsx:118
+menu | Window › Effects | History, Timeline, Looks, Shots | src/ui/commands.ts:277
+search | Effects (panel) | Search box | src/ui/components/Search.tsx:191-202
+
+21. Link two maps — 16 routes
+menu | Map › Link this map to another… | all pages | src/ui/commands.ts:227
+right-click | Link… / Change the link | Maps row | src/ui/link-actions.ts:160
+key | Menu / Shift+F10 on a Maps row | Maps list | src/ui/keys.ts:310-318
+gesture | drag a Maps row onto another row | Maps list | src/ui/panels/Lists.tsx:440
+gesture | drag a Maps row onto the map | map | src/ui/components/MapView.tsx:2624
+gesture | drag a Maps row onto a star | space maps | src/ui/components/SpaceView.tsx:459-462
+button | Link… | Properties, This map | src/ui/components/Links.tsx:74
+button | Change the link / Unlink | Properties, This map | src/ui/components/Links.tsx:84-85
+right-click | Link a map to it… / Create a map of it… | thing menu | src/ui/link-actions.ts:95-96
+button | Create a map of it / Link a map to it… | Properties, a thing | src/ui/components/Links.tsx:159-161
+right-click | Make its map / Link | own solar system | src/ui/components/OwnSystem.tsx:231-232
+link | Link it… | note in the New map gallery | src/ui/components/MapGallery.tsx:303
+window | Create a map of it… | Link window | src/ui/components/Links.tsx:450
+right-click | Unlink | Maps row | src/ui/link-actions.ts:164
+button | Place / Place here / Show it on | Properties, links | src/ui/components/Links.tsx:83
+search | Link this map to another… | Search box | src/ui/components/Search.tsx:191-202
+
+22. Event groups and event types — 28 routes
+panel | Groups (All, None, tick, colour, rename, ↑↓, ✕, + Group) | Timeline page | src/ui/panels/TimelinePanels.tsx:16-90
+menu | Window › Groups | Timeline page | src/ui/commands.ts:277
+popover | group filter (+ Group, Edit groups) | Timeline panel head | src/ui/components/EventGroups.tsx:46-76
+≡ | Groups ▾; show all | lists | src/ui/panels/Lists.tsx:332-345
+gesture | track heads (fold; double-click to rename) | Timeline panel | src/ui/components/Timeline.tsx:1299-1305
+right-click | New event in this group, Rename, Colour, Delete, Show only, Show every, Fold others | Timeline track head | src/ui/components/Timeline.tsx:1153-1174
+gesture | drop a bar onto another track | Timeline panel | src/ui/components/Timeline.tsx:1003-1017
+right-click | group ticks; New group from it… | event menu | src/ui/components/ContextMenu.tsx:219-221
+key | Menu / Shift+F10 on an event row | lists | src/ui/keys.ts:310-318
+cell | groups | Table | src/ui/panels/EventTable.tsx:167
+tags | groups; + Group | Properties, an event | src/ui/panels/Properties.tsx:1034
+window | group ticks | New event window | src/ui/components/Dialogs.tsx:524
+☰ | colour by | Timeline panel ☰ | src/ui/components/Timeline.tsx:1221-1222
+right-click | Pull out as a side story | Story line stop | src/ui/components/StoryLine.tsx:794
+auto | double-click on a story line branch sets the group in advance | Story line | src/ui/components/StoryLine.tsx:1703
+menu | Events › Event types… | all pages | src/ui/commands.ts:248
+≡ | Event types… | Events list ▾ | src/ui/panels/Lists.tsx:400
+button | Types… | Properties, an event | src/ui/panels/Properties.tsx:970
+panel | Types | Timeline page | src/ui/panels/TimelinePanels.tsx:93-94
+menu | Window › Types | Timeline page | src/ui/commands.ts:277
+select | Type | Properties, an event | src/ui/panels/Properties.tsx:970
+select | Type | New event window | src/ui/components/Dialogs.tsx:522
+select | Type | question after a stroke (a new event) | src/ui/components/Dialogs.tsx:256
+select | Type | Split and Merge windows | src/ui/components/SplitMerge.tsx:72
+select | Type | Table | src/ui/panels/EventTable.tsx:163-164
+search | Event types… | Search box | src/ui/components/Search.tsx:191-202
+tags | Groups | star map, an event | src/ui/star/StarPanels.tsx:474
+popover | group filter | star map timeline | src/ui/star/StarTimeline.tsx:421
+
+23. Compare two dates — 8 routes
+menu | View › Compare two dates | all pages | src/ui/commands.ts:219
+button | Compare | Time bar (on the Timeline page only while comparing) | src/ui/shell/Bars.tsx:57-58
+bar | Compare bar (the other date, ⇄, close) | map | src/ui/components/CompareBar.tsx:16-29
+☰ | Compare | map's ☰ on calm maps | src/ui/components/MapView.tsx:2731-2739
+gesture | drag the split line | map | src/ui/components/MapView.tsx:1531
+select | the branch to compare with | Compare bar | src/ui/components/CompareBar.tsx:16
+search | Compare two dates | Search box | src/ui/components/Search.tsx:191-202
+button | Old border / Won and lost / Stars held | star map timeline | src/ui/star/StarTimeline.tsx:459-466
+
+24. Go to or frame a thing on the map — 26 routes
+right-click | Show on the map | thing menu | src/ui/components/ContextMenu.tsx:87
+right-click | Show on the map | event menu (History) | src/ui/components/ContextMenu.tsx:215
+right-click | Show | area, line or point menu | src/ui/components/ContextMenu.tsx:250
+key | Menu / Shift+F10 on a row | lists | src/ui/keys.ts:310-318
+gesture | double-click a row | lists | src/ui/panels/Lists.tsx:199
+search | things, areas, and on Earth "Places today" (only moves the map) | Search box | src/ui/components/Search.tsx:60-118
+button | "go there" beside land held; change rows | Properties | src/ui/panels/Properties.tsx:695
+button | Go there | recording note | src/ui/shell/Tools.tsx:489
+key | F (Frame what is designed) | Looks page | src/ui/commands.ts:174
+button | Far / Middle / Near | stage bar (Looks page) | src/ui/components/StageBar.tsx:86-89
+auto | frames by itself | stage bar (Looks page) | src/ui/components/StageBar.tsx:60-72
+button | + − ⌂ | map corner | src/ui/components/MapView.tsx:2724-2726
+button | ⌂ | space map view | src/ui/components/SpaceView.tsx:430
+right-click | Bring the view to <it> / the whole map | space maps | src/ui/components/SpaceView.tsx:356
+gesture | double-click a star | space maps | src/ui/components/SpaceView.tsx:380-386
+field | star finder | space maps | src/ui/components/SpaceView.tsx:455
+gesture | double-click the globe | globe | src/ui/commands.ts:434
+auto | Draw in History ↗ and Open in History ↗ frame it | — | src/ui/store.ts:2230-2267
+☰ | Follow the chosen event | map's ☰ | src/ui/components/QuietMenu.tsx:101
+right-click | Open wider | Maps row | src/ui/link-actions.ts:163
+right-click | Reset the camera | Presentation preview | src/ui/components/MapView.tsx:1869
+key | Home | star map | src/ui/App.tsx:130
+right-click | Centre; Show whole map (:105) | star map | src/ui/star/StarMenus.tsx:88
+palette | a star | star map Find palette | src/ui/star/StarMenus.tsx:190
+right-click | Centre | star map Territory | src/ui/star/Territory.tsx:737
+gesture | double-click a star row | star map | src/ui/star/StarWorkspace.tsx:497
+
+25. Choose things (select tool, lists, map click, search, Ctrl+A) — 31 routes
+tool | Select | tool strip | src/ui/tools.ts:17
+key | V | pages with tools | src/ui/App.tsx:265-268
+key | Esc (lets go of the choice, then takes Select) | all pages | src/ui/App.tsx:187-191
+gesture | click | map | src/ui/components/MapView.tsx:2192-2247
+gesture | Shift+drag a box | map | src/ui/components/MapView.tsx:2117-2122
+gesture | Ctrl+click adds or removes | map | src/ui/components/MapView.tsx:2173-2184
+gesture | right-click on empty map lets go | map | src/ui/components/MapView.tsx:2171
+gesture | click with a Looks tool | map (Looks page) | src/ui/components/MapView.tsx:1619-1628
+gesture | click the preview | Presentation | src/ui/components/MapView.tsx:2069-2071
+right-click | Choose <it> | Presentation preview | src/ui/components/MapView.tsx:1861
+gesture | click a row | lists | src/ui/panels/Lists.tsx:197
+key | ↑ ↓ through a list | lists | src/ui/keys.ts:297-307
+key | Ctrl+A | all pages | src/ui/App.tsx:235-239
+right-click | Select all | group menu | src/ui/components/ContextMenu.tsx:161
+button | Select all; member row; Add chosen; Choose none | Properties, a group | src/ui/panels/Properties.tsx:247-258
+button | the names | Properties, many chosen | src/ui/panels/Properties.tsx:351
+search | choosing a result chooses the thing | Search box | src/ui/components/Search.tsx:60-118
+gesture | click, Shift+click, Ctrl+click, box | Timeline panel | src/ui/components/Timeline.tsx:797-852
+field | Find; Only these | Timeline panel head | src/ui/components/Timeline.tsx:1249-1253
+gesture | click a stop; events gathered together | Story line | src/ui/components/StoryLine.tsx:1378-1398
+gesture | click a row | Table | src/ui/panels/EventTable.tsx:147
+gesture | click a row | Outline | src/ui/panels/EventOutline.tsx:111
+key | ↑ ↓ | Outline | src/ui/panels/EventOutline.tsx:79-86
+gesture | part rows; the kinds menus | Parts (Looks page) | src/ui/panels/LookParts.tsx:288-300
+key | ] and [ | Looks page | src/ui/commands.ts:175-176
+button | Find | flat maps | src/ui/components/FlatBuild.tsx:333
+button | Box / Lasso | star map | src/ui/star/StarWorkspace.tsx:180-181
+button | Select all; click a row | star map lists | src/ui/star/StarWorkspace.tsx:494-497
+right-click | Select every star | star map | src/ui/star/StarMenus.tsx:103
+button | Select these too; choose a group | star map inspector | src/ui/star/StarInspector.tsx:162
+key | Ctrl+A | star map | src/ui/star/StarMapView.tsx:1225
+
+OTHER ACTIONS WITH 4 OR MORE ROUTES
+- Opening History, 9 or more routes:
+  - tab; Alt+2; Window menu
+  - double-click the small map (src/ui/components/MapView.tsx:2542-2547)
+  - Open in History ↗ (src/ui/panels/Properties.tsx:329; src/ui/components/QuietMenu.tsx:102)
+  - Go to History ↗ (src/ui/panels/Properties.tsx:556); History ↗ in Parts (src/ui/panels/LookParts.tsx:282)
+  - every "…in History ↗" item listed above
+- Opening the Timeline page, 6 routes:
+  - tab; Alt+3; Window menu
+  - Go to Timeline ↗ (src/ui/components/TimeBar.tsx:340)
+  - Edit groups (src/ui/components/EventGroups.tsx:76)
+  - From the event ↗ (src/ui/components/Presentation.tsx:349)
+- Opening Map Studio, 6 routes:
+  - tab; Alt+1; Window menu
+  - Set up this map in Map Studio ↗ (src/ui/panels/Properties.tsx:430, :465)
+  - "shape it in Map Studio" (src/ui/components/MapView.tsx:2843)
+  - Add them in Map Studio ↗ (src/ui/components/OwnSystem.tsx:248)
+- Going back after a jump, 5 routes:
+  - ← Back to <page> (src/ui/shell/Shell.tsx:55-56)
+  - Alt+← and Alt+→ (src/ui/App.tsx:283)
+  - mouse side buttons (src/ui/App.tsx:344-347)
+  - crumb ← (src/ui/components/Links.tsx:33)
+  - Back note in Search (src/ui/components/Search.tsx:257-265)
+- Fitting the whole history on the timeline, 8 routes:
+  - Fit (src/ui/components/Timeline.tsx:1256); Home (:1098); canvas double-click (:1350)
+  - Time bar double-click (src/ui/components/TimeBar.tsx:312); "whole history" (:346); right-click Show the whole history (:295)
+  - star map (src/ui/star/StarTimeline.tsx:416, :453)
+- Zooming the timeline to the chosen events, 3 or more routes: F (src/ui/components/Timeline.tsx:1097); To chosen (:1257); Zoom to it, F (src/ui/components/ContextMenu.tsx:217).
+- History Health, 5 routes:
+  - Events › History Health… (src/ui/commands.ts:257)
+  - status bar Health (n) or ✓ (src/ui/shell/Shell.tsx:258-259)
+  - the problem line in Properties (src/ui/panels/Properties.tsx:952)
+  - star map Events menu; star map top bar (src/ui/star/StarPanels.tsx:112)
+- Versions, 5 routes: File › Versions and backups…; Edit › Go back to an earlier version…; Ctrl+S Keep a version now (src/ui/commands.ts:136); Getting started Versions; star map File menu.
+- Projects, 5 routes: File › New project… and Ctrl+Alt+N; File › Open or start a project… and Ctrl+O; the project-name button (src/ui/shell/Bars.tsx:110); the star map project button (src/ui/star/StarPanels.tsx:113); the star map File menu.
+- Planet Studio: Map menu; Properties; map right-click; Search.
+- Merge countries: Edit menu; thing menu; many chosen; Search; star map Merge with.
+- Lock land, 5 routes: thing menu Lock, Unlock and Lock others (src/ui/components/ContextMenu.tsx:104-107); Properties ☰ Lock (src/ui/panels/Properties.tsx:744); group lock (:241); Give to Unlock (src/ui/shell/Tools.tsx:291).
+- Present-day guides, 5 places: two View items; Properties for This map; Properties for a country; the tool strip.
+- Statistics and Calendar, 5 each: Map menu, Properties, a panel on the Timeline page, the Window menu, Search; Calendar also has the date picker link.
+- New layer: Map › New layer… (src/ui/commands.ts:229); + Layer (src/ui/panels/Lists.tsx:354); star map layers ☰; Search.
+- Country groups, which are separate from event groups, 7 routes:
+  - Countries ▾ New group (src/ui/panels/Lists.tsx:368)
+  - thing menu New group from…, Move to, Take out (src/ui/components/ContextMenu.tsx:113-118)
+  - group menu (:161-176); Properties group panel (src/ui/panels/Properties.tsx:237-261)
+  - star map + New group (src/ui/star/StarWorkspace.tsx:216) and + Group (:300)
+- Branches, 5 routes:
+  - Events › ⑂ Branches… (src/ui/commands.ts:249)
+  - branch switcher (src/ui/shell/Bars.tsx:95; src/ui/components/Branches.tsx:34)
+  - Branches panel on the Timeline page; Window menu
+  - branch choice in the Compare bar
+- Taking a tool: the tool strip, letter keys, Search, and every item that hands over a tool (Draw its land, Draw territory for X, + Country, + City, Place it on the map, Draw on a layer row).
+- Keeping the panel layout: the ▦ menu and the Window menu's Layout items are the same commands twice.
+
+ALSO NOTICED
+- Wrong menu names in the interface's own text:
+  - src/ui/shell/Bars.tsx:88: a tooltip says "File › New map…". The command is in the Map menu (src/ui/commands.ts:318).
+  - src/ui/components/MapGallery.tsx:304: a note says "Map › Add today's countries…". The command is in the Events menu (src/ui/commands.ts:320).
+- "What the map shows…" is in both the View and the Map menu.
+- These commands are in no menu (only keys and Search): Copy look, Paste look, Alone (A), Frame (F), ] and [.
+- Some menu items sit in unexpected menus: Add today's countries, Add today's cities, and Names and labels are in Events. Data sources is in Help. Prepare the Earth's heights is in File.
+- One key does different things depending on the page or tool:
+  - F: the Conditions tool; Frame on the Looks page; zoom to the chosen events on the Timeline page.
+  - B: Build, Territory brush, or Brush. P: Border pen or Pen. T: Terrain or Text. A: Border points, or Alone on the Looks page.
+  - Ctrl+F: Search; the timeline's Find on the Timeline page; the Find palette on the star map.
+  - ← →: change the date; step the shot's frame in Presentation; move one ruler mark on Timeline tracks.
+  - Ctrl+Z: the whole project; only the window's changes inside a window; pen points with the pen tool.
+- The star map repeats most of these actions with its own controls: menus, Find palette, modes, timeline, recording banner, lists and keys.
+- Hidden ways to make an event or record into one: the "A new event…" choices in the question after a stroke, and in the Split, Merge, Regions and Reach windows.
+
+LINES I AM NOT SURE OF
+- src/ui/panels/Properties.tsx:345-357: the many-chosen buttons (Delete, Merge, Make a shot). I did not confirm which button is on which line.
+- The Disasters tool's map kinds.
+- The Planet Studio and Galaxy Studio undo lines (src/ui/components/PlanetStudio.tsx:901, src/ui/components/GalaxyStudio.tsx:174) come from my earlier reading; I did not re-check them.
+- I left out the Time bar's "New things start in <year>" checkbox on flat maps (src/ui/components/TimeBar.tsx:337, src/ui/components/FlatBuild.tsx:267). It does not change the date.

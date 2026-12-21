@@ -5,15 +5,15 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D653** (20 December, at the user's wish; a Mac build made from it). Work on
+- **`main` holds everything to D653**. Work on
   **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
 - **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; none left (planets-44 built in D913, start-92 in D916) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
-- **The tidy-up** (D654, `docs/UI_TIDY_PLAN.md`): 20 app-wide points, planned, **not built**; waits for the user's
-  go. Measure with `docs/research/ui-tidy/audit.mjs`.
+- **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`), the workflow (D656,
+  `docs/WORKFLOW_PLAN.md`, 5 decisions open), the timeline overhaul (D657, `docs/TIMELINE_PLAN.md`, part 1 only).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D655.**
+  trying a thing again. **The next number is D658.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 
