@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D654. The tidy-up: twenty points that each change the whole app, planned, nothing built (21 December 2026)
+
+**Why.** The user: the interface "looks untidy. It almost looks sloppy": text uneven, too close to lines, placed
+anyhow, buttons that are not real buttons; twenty major points, each for the whole software, nothing added; planning
+only.
+
+**Measured** (the app at 1,916 × 1,118: the start window and the Mongols example's pages, a country and an event
+chosen, a menu, two windows; 15 screens), with `docs/research/ui-tidy/audit.mjs` and `measure.js`, kept for one run
+before and one after each step; the styles and the code counted by script:
+- 14 text sizes over the screens, 6 to 11 on one (8 to 30 px, halves among them); 76 looks of button, 21 to 38 on one;
+- text within 2 px of a line or frame: 11 to 50 per screen; words off-centre in their buttons: up to 17; left edges of
+  text in one panel: up to 42 (Export), 29 (Properties); clickable plain boxes: 36 to 41 per screen (list rows mostly);
+- in the styles 23 font sizes, 187 paddings, 119 margins, 37 gaps, 25 corner radii, 333 colours written out against 29
+  named; the star maps' screens with a style file of their own;
+- in the code 1,260 buttons of 82 classes (100 styled as links), 93 clicks on plain boxes, 59 typed symbols as icons;
+- no font shipped: Windows shows Segoe UI, the Mac Helvetica Neue, the test browser Inter.
+The start window is the tidiest (6 sizes, 6 looks, nothing near a line). The measure counts no names cut inside a
+clipped parent ("Bukhara and Samarka" is seen cut): to be mended before stage 5.
+
+**The plan** (`docs/UI_TIDY_PLAN.md`): the twenty points (text 1 to 3, space 4 to 6, controls 7 to 10, panels 11 to
+15, the window 16 to 18, colour and drawn text 19 and 20), a mark for each measure, and five stages, each over the
+whole app: the rules (font, five sizes, a spacing ruler, named colours), the parts (button, field, chip, icon, tabs,
+section, list row, form row), the window, the panels screen by screen, the finish (centring, room round text, cut
+names, the timeline's drawn labels). Nothing removed and nothing new; test ids kept. The interface review's shared
+parts (D495 to D504) are behaviours (undo, keys, messages, help); these are the look's.
+
+**Pictures** of the faults, numbered by point: `docs/research/ui-tidy/today-*.jpg`.
+
+**Nothing built**; waiting for the user's word.
+
 ### D653. All the work joined into `main`; the Mac build; the desktop test opens the folded lists (20 December 2026)
 
 **Why.** The user: join this work into the main version and make a Mac build to try it (the Galaxy Studio's session
