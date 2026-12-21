@@ -124,8 +124,8 @@ const LITTLE_AT = (key: string) => `little.${key}` as const;
 /** The Little galaxies card's settings (the plan, section 3, "Step 5 · Extras": first settings, then More settings). */
 export const LITTLE_OPTIONS: readonly GalaxyOption[] = [
   { key: 'littleCount', name: 'How many', ends: ['one', 'many'], type: 'number', at: LITTLE_AT('count'), min: 1, max: MOST_LITTLE, whole: true, default: 6, band: [1, 30], past: [1, MOST_LITTLE], tiers: ['shape', 'systems'], step: 'extras', first: true, build: '14', tip: 'How many little galaxies lie round it: the Milky Way has two big ones (the Magellanic Clouds) and dozens of small faint dwarfs; four galaxies like it in five have no cloud as big as the Magellanic ones' },
-  { key: 'littleSize', name: 'Their size', ends: ['tiny', 'large'], type: 'number', at: LITTLE_AT('size'), min: 0.02, max: 0.5, log: true, default: 0.1, band: [0.02, 0.35], past: [0.02, 0.5], tiers: ['shape', 'systems'], step: 'extras', first: true, build: '14', tip: 'How wide they are beside your galaxy: the Large Magellanic Cloud is about a third as wide as the Milky Way, the dwarfs a twentieth or less' },
-  { key: 'littleKind', name: 'Which kind', ends: ['like the Magellanic Clouds', 'smooth dwarfs'], type: 'number', at: LITTLE_AT('kind'), min: 0, max: 1, default: 0.6, past: 'a share, 0 to 1: both kinds are common', tiers: ['shape', 'systems'], step: 'extras', first: true, build: '14', tip: 'Ragged blue ones with knots of new stars, like the Magellanic Clouds, or small smooth faint ones of old stars, like the dwarfs round the Milky Way; between, a mix' },
+  { key: 'littleSize', name: 'Their size', ends: ['tiny', 'large'], type: 'number', at: LITTLE_AT('size'), min: 0.02, max: 0.5, log: true, default: 0.12, band: [0.02, 0.35], past: [0.02, 0.5], tiers: ['shape', 'systems'], step: 'extras', first: true, build: '14', tip: 'How wide they are beside your galaxy: the Large Magellanic Cloud is about a third as wide as the Milky Way, the dwarfs a twentieth or less' },
+  { key: 'littleKind', name: 'Which kind', ends: ['like the Magellanic Clouds', 'smooth dwarfs'], type: 'number', at: LITTLE_AT('kind'), min: 0, max: 1, default: 0.5, past: 'a share, 0 to 1: both kinds are common', tiers: ['shape', 'systems'], step: 'extras', first: true, build: '14', tip: 'Ragged blue ones with knots of new stars, like the Magellanic Clouds, or small smooth faint ones of old stars, like the dwarfs round the Milky Way; between, a mix' },
   { key: 'littleDist', name: 'How far out', ends: ['near', 'far'], type: 'number', at: LITTLE_AT('dist'), min: 1.5, max: 20, log: true, default: 3, band: [1.5, 10], past: [1.5, 20], tiers: ['shape', 'systems'], step: 'extras', first: false, build: '14', tip: 'How far out the farthest of them lie, in your galaxy\'s radii (the Magellanic Clouds lie about 3 to 4 of the Milky Way\'s out)' },
   { key: 'littlePlane', name: 'Where they lie', ends: ['in a plane', 'everywhere'], type: 'number', at: LITTLE_AT('plane'), min: 0, max: 1, default: 1, past: 'a share, 0 to 1: many galaxies\' dwarfs lie in a thin plane, as the Milky Way\'s do', tiers: ['shape', 'systems'], step: 'extras', first: false, build: '14', tip: 'Scattered all round, or in a thin plane of their own (the Milky Way\'s and Andromeda\'s dwarfs mostly lie so)' },
 ];
@@ -164,7 +164,8 @@ export interface LittleModel { x: number; y: number; z: number; s: number; col: 
 /**
  * A design's little galaxies as drawn (galaxy-shape.ts): each from its own random numbers and the card's number, so that
  * more or fewer keep the others where they were. Its brightness per area: a ragged one about as bright as the host's disc
- * halfway out, a smooth dwarf a tenth of that (dwarf spheroidals 23 to 25 magnitudes per square arcsecond, L40).
+ * a third of the way out, a smooth dwarf a fifth of that (the faintest real dwarfs, 24 to 26 magnitudes per square
+ * arcsecond, L40, would not be seen in a whole view: by eye, D920).
  */
 export function littleOfDesign(d: GalaxyDesign, R: number): LittleModel[] {
   const p = littlePart(d);
@@ -191,7 +192,7 @@ export function littleOfDesign(d: GalaxyDesign, R: number): LittleModel[] {
     const len = Math.hypot(w[0], w[1], w[2]) || 1;
     z = w[2] / len;
     // (Their light per area at the middle, the host disc's at its heart about 1.)
-    const C = (ragged ? 0.28 : 0.035) * Math.exp((u(5) - 0.5) * 0.8);
+    const C = (ragged ? 0.5 : 0.1) * Math.exp((u(5) - 0.5) * 0.8);
     const col: [number, number, number] = ragged ? [0.86 * C, 0.92 * C, 1.0 * C] : [1.0 * C, 0.88 * C, 0.72 * C];
     out.push({ x: (w[0] / len) * r, y: (w[1] / len) * r, z: z * r, s, col, ragged, seed: ringHash(d.seeds.look, p.id, 0x73, i) });
   }

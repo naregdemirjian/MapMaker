@@ -61,6 +61,48 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D920. The Galaxy Studio, step 14a: round the galaxy (the faint glow round it and its size, star clusters, How faint, the Little galaxies card); three faint starts; the smooth galaxies' glow and the Sombrero's middle mended (21 December 2026)
+
+**Why.** The plan (D488), step 14 as trimmed on 20 December: the halo, clusters, little galaxies, How faint and the faint
+starts in one part (no shells, streams, jets, wind or quasars); one sheet beside photographs, judged by eye. With it two
+faults: 8a's (smooth galaxies' faint glow ends sooner than in photographs) and 13a's (the Sombrero's middle too small at
+6°). No question asked (PLAN §12).
+
+**What.** `galaxy-around.ts`. *Faint glow round it* (0–4 ×, past nature 10) and *Its size* (1–10 radii, past 20), L37:
+every galaxy has had a faint halo since D434 (about 2 % of the disc's light, held in the disc's slab); drawn so where
+neither is set, else a wide halo, a power law (r^−3.5 past a core a tenth of its reach, flattened 0.7) summed along each
+ray past the space the rays cross, its light the old one's × the dial × (size / 1.2)². The kind works it out below the
+spirals (E 2 ×, 3 radii; S0 1.4 ×, 2 radii; spirals as before). *Star clusters round it* (L18, 0–20,000): points among
+the single stars, each about 200,000 Suns' light whatever the galaxy's size. *How faint* (L40, magnitudes per square
+arcsecond, 21.7 as before): the disc dimmed (a smooth galaxy whole; a spiral's middle kept), after the meter. *Little
+galaxies* (Extras' second card; one a galaxy): How many (worked out by size), Their size, Which kind; How far out, Where
+they lie; soft glows, the ragged ones drawn out with blue and pink knots. Starts, group Faint: Faint dwarf (the Fornax
+dwarf), Faint and wide (NGC 1052-DF2), Ghostly giant (Malin 1, no photograph). The Sombrero start: How faint 23, a glow
+4 × over 2.5 radii, its middle 3.6.
+
+**Decided without asking.** Today's galaxies keep their halo as it was (the plan's halo at 1 ×: today's); the wide halo
+only where set or worked out for smooth kinds (kept smooth galaxies change only when their glow or kind is set). The
+halo's track past nature to 10 × and How faint's natural band to 26.5 (L40 puts real ones to 28; the plan's limits were
+estimates). At most 60 little galaxies (the programs' numbers; the plan's 100). The Sombrero kept 6° above its plane.
+
+**Measured.** No heavy measuring (the user, 20 December). The wide halo's light against the old one's (equal at 1 × and
+1.2 radii, the test); a cluster's light from the model's units (the Milky Way's disc about 1.7 billion units for some 50
+billion Suns: one about 30 Suns, a cluster about 6,000); exposures of the faint and halo designs equal to their ordinary
+twins' (metered without them: the default spiral 7.61 with and without its glow).
+
+**Seen** (by eye, `step-14a/`). RESULTS
+
+**Faults found and mended on the way.** The clusters' and little galaxies' random numbers from one pass of `ringHash`
+were tied together (the clusters lay on curves): hashed twice now; clusters clamped at their reach piled into a shell:
+drawn within it.
+
+**Tried, not kept.** The wide halo's light spread thinner as it grew (the same light all told): a 4 ×, 4-radii glow was
+hardly seen; clusters at 900 units (a tenth of a cluster's light): unseen.
+
+**Checked.** CHECKS
+
+**Left**: 16a, 17b.
+
 ### D919. The Galaxy Studio, step 13a: galaxies seen from the side (threads of dust above the plane for every spiral; Boxy from the side, Thick disc, Flare, Bent edges, Dust above the plane; two starts from the side); the Sombrero at 6°; a darker lens-shaped lane (21 December 2026)
 
 **Why.** The plan (D488), step 13 as trimmed on 20 December: warps, flares, thick discs, peanut-shaped middles and dust

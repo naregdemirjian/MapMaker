@@ -1669,7 +1669,7 @@ async function main(): Promise<void> {
     await page.getByTestId('gs-step-shape').click();
     if (!(await page.getByTestId('gs-dial-halo').isVisible())) await page.getByTestId('gs-more-button').click();
     assert.match(await text('gs-more-button'), /More settings: 15/);
-    assert.match(await text('gs-value-faint'), /^25\.5 · very faint · 32 × fainter than most/);
+    assert.match(await text('gs-value-faint'), /^25\.5 · very faint · 33 × fainter than most/);
     assert.match(await text('gs-value-halo'), /hardly seen/);
     assert.match(await text('gs-value-clusters'), /^none/);
     // The glow round it by hand: undo names it.

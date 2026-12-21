@@ -188,6 +188,17 @@ the two pages of `../step-13a/` from renders of `step13a.json` by the code befor
 close in before and after beside Hubble's NGC 891 and NGC 4013 (`refs/edge/`, turned level); the two new starts, the
 lens-shaped galaxy and the Sombrero before and after, the Milky Way, a tilted view.
 
+## Step 14a's sheets (D920)
+
+`render.ts`'s `set:` takes the dials round the galaxy (`set:default;halo=4;haloSize=3`, `set:giant;clusters=6000`,
+`faint=25`) and the Little galaxies card (`little=1;littleCount=8`, its settings after it); `start:` the faint starts
+(`start:fornax`, `start:df2`, `start:malin1`). `step14a.py <before renders> <after renders> <out>` makes the two pages
+of `../step-14a/` from renders of `step14a.json` by the code before step 14a (D919's commit) and of `step14a-after.json`
+by the code after it (560 × 360, 10 samples, 8 for the little galaxies and the clusters, rendered after their last change): the giant smooth galaxy and the Sombrero before and after beside NGC 1132
+and M104 (`data/galaxies/`); the default spiral with a glow round it; the faint starts beside the Fornax dwarf and NGC
+1052-DF2; Malin 1's (no photograph); little galaxies; star clusters close in. Run with `KIT_CHROME=0` where Chrome is not
+installed (the bundled Chromium).
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`
