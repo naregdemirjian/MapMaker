@@ -61,6 +61,63 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D922. The Galaxy Studio, step 17b: simple films, round the galaxy or through it, through the final path with Stop and Resume; the studio's planned parts finished (21 December 2026)
+
+**Why.** The plan (D488), step 17 as trimmed on 20 December and brought back lean the same day (the user: "what's so
+complex about just automating multiple renders in a sequence?"): the camera circles or moves through the galaxy; the
+frames rendered one after another through the final path, with Stop and Resume; one exposure and the same grain for the
+whole film, so nothing flickers; saved as a video file. Mix with…, handles and places (17a) stay struck. The last part.
+
+**What.** `presentation/galaxy-film.ts`, `ui/galaxy-film-job.ts`, `components/GalaxyFilm.tsx`. **Film…** in the studio's
+header opens a small sheet: Camera (**Round the galaxy**: once round from the view shown, its tilt, distance and middle,
+at even speed, the film looping; **Through the galaxy**: heading as the view does, from 2.4 radii out, 0.2 radii over the
+disc and 0.18 aside of the middle, on to 0.15 radii past it, looking at the middle while far off and 18° down once near,
+easing in and out), Length (5, 10, 20 s), Size (640 × 360, 1,280 × 720, 1,920 × 1,080), Quality (Render…'s Quick, Good,
+Best), File (MP4, WebM; the other where one cannot be made); a line with the frames and, once this computer has timed a
+render or film, the time here; the choices kept on this computer. 24 frames a second. Each frame through the one final
+path (the maps at full detail painted once; `finalAim` a frame; tiles of 256 on the frame's grid); **one exposure** (the
+first frame's, held by a new `exposure` option of `finalBegin` and `finalAim`) and **one grain** (the first frame's seed,
+`grainSeed`: before, the camera's grain was seeded by each shot, so it would have boiled frame to frame); both absent,
+every picture as before. Encoded by the shots' and the globe's encoder (D121, D448) in memory, saved in the project's
+exports. A job in the status bar and the header (D911's label shows films too): **Stop** holds it (the card let go, the
+frames made and the frame under way's tiles kept while Map Maker runs), **Resume**, × throws it away (asked past a
+minute); it goes on if the studio closes; one film, render or poster at a time.
+
+**Decided without asking** (no "you decide" in this part): the sheet in the header (the plan's header had "Save as a
+picture…", never built: films are its only output there); 24 frames a second, no choice (fewer frames than 30, smooth
+enough); two camera moves only; the file quality fixed at Good. Controls left for after the overhaul that the plan puts
+in 17b: none.
+
+**Measured** (lean; this machine, no graphics card). The browser check (`film`, tiny pictures): a film of the Square
+spiral, a galaxy beyond nature, begun in 6 moves from the New map page (the plan's mark: 7); 15 frames of 160 × 90,
+held by the header's Stop at frame 5 (nothing drawn while held), resumed, saved as an MP4 in 86 s; each frame's mean
+level within 0.18 of the one before (no flicker). The picture sheet: 384 × 216 at 24 samples, 5 frames each: round
+about 50 s a frame here, through about 180 s a frame (close to the disc every tile takes close maps). So a
+10-second film of 1,280 × 720 at Quick (240 frames) would take days here; on a computer with a graphics card *estimated*
+some minutes to an hour (not measured: no Windows build).
+
+**Seen** (`step-17b/`). Round: the galaxy turns evenly, its brightness steady. Through: from afar the disc edge on,
+then over it, past the middle and on over the far side. **Faults found, left**: close over the disc (Through) the disc's
+old light reads as a bright milky haze and dust lanes at a grazing angle as short upright streaks (the thin layers seen
+side on, as 13a's bent edges); a tiny-detail run is soft close in. **Tried, not kept**: Through looking 14° down all
+the way, to 0.5 radii past the middle (the last frames looked past the far edge into empty sky; the first had the
+galaxy high in the picture).
+
+**16a's faults** (passed on): the `drag` check still fails (no small mend: D921); old light painted past the disc's
+edge shows nothing, and strokes are not drawn without 3D: neither small, left.
+
+**The workflow check** (the plan's, step 17): the workflows' galaxy step (the Milky Way: 3D, a render kept and seen
+flat, its look, drawn without the graphics card, a place found, systems held, a frame, another galaxy, undone) passes on
+a snapshot, 2,800 s here beside another run. The reach (section 6): a film of a galaxy beyond nature begun in 6 moves
+from the New map page (above). Steps after it ran on by mistake; "Playing history" failed its speed (1,461.6 then
+1,501.6 years where 100 a second was asked) with two browsers on this machine: not this part's, not judged.
+
+**Checked.** Type check; `npm test` (1,612 pass, 3 new); the build; the studio's browser checks on snapshots: `stills`
+(the 18 kept stills identical), `studio`, `keys`, `film` (new), `final`, `shots`, `resume`: GS2RESULT. Not measured:
+Windows. Pictures in `docs/research/galaxy-studio/step-17b/`.
+
+**Left**: none: the Galaxy Studio's planned parts are finished.
+
 ### D921. The Galaxy Studio, step 16a: the brushes (Your own touches: star birth, stars, dust, clear dust, old light, Tint), painted on the picture, kept in light-years; the drag check read (21 December 2026)
 
 **Why.** The plan (D488), step 16 as trimmed on 20 December: brushes, with Tint, in one part (no drawn lines, no
