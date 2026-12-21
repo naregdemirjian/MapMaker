@@ -384,7 +384,7 @@ export function GalaxyStudio() {
             {!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : <>
               {START_GROUPS.map((grp) => <div key={grp.name} className="gs-start-group">
               <div className="gs-more-title">{grp.name}</div>
-              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : grp.name === 'Lively' ? 'gs-starts-lively' : 'gs-starts-smooth'}>
+              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : grp.name === 'Lively' ? 'gs-starts-lively' : grp.name === 'From the side' ? 'gs-starts-side' : 'gs-starts-smooth'}>
                 {grp.starts.map((st) => {
                   const sg = gOf(applyStart(d1, st));
                   return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}

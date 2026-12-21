@@ -1562,6 +1562,77 @@ async function main(): Promise<void> {
     const d = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(d && d.kind === 10 && d.where === 0.06 && d.lop === 0.2, `kept: ${JSON.stringify(d)}`);
   });
+
+  if (only('side')) await h.step('the side view (D919): the starts seen from the side beside their twins; From the side\'s five dials; the Sombrero 6° above its plane; kept with the map, its star systems riding the bent edges', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Side');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Bent One');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    // The group seen from the side: two pictures, each from the side.
+    await thumbsReady('[data-testid=gs-starts-side]', 2);
+    await page.getByTestId('gs-starts-side').scrollIntoViewIfNeeded();
+    await sharp();
+    await h.screenshot('side-1-start-step-from-the-side');
+    // Peanut middle, bent edges: like NGC 4013.
+    await page.getByTestId('gs-start-ngc4013').click();
+    await away();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Peanut middle, bent edges/);
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4013/);
+    await page.getByTestId('gs-step-shape').click();
+    if (!(await page.getByTestId('gs-dial-warp').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.match(await text('gs-more-button'), /More settings: 11/);
+    assert.match(await text('gs-value-boxy'), /a peanut/);
+    assert.match(await text('gs-value-warp'), /^4\.0° · bent/);
+    assert.match(await text('gs-value-thick'), /^25 % of the old stars/);
+    assert.match(await text('gs-value-flare'), /even to the edge/);
+    assert.match(await text('gs-value-lifted'), /threads/);
+    await page.getByTestId('gs-view-side').click();
+    await away();
+    await sharp();
+    await h.screenshot('side-2-peanut-bent-edges-from-the-side');
+    // Bent edges by hand, past nature: undo names it, What it is says so; undone.
+    await page.getByTestId('gs-control-warp').fill('12');
+    assert.match(await text('gs-value-warp'), /bent past nature/);
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Bent edges/);
+    assert.match(await text('gs-common'), /not seen in nature/);
+    await page.getByTestId('gs-undo').click();
+    assert.match(await text('gs-value-warp'), /^4\.0°/);
+    // The flare and the dust above the plane by hand.
+    await page.getByTestId('gs-control-flare').fill('2.5');
+    assert.match(await text('gs-value-flare'), /2\.5 × as thick at the edge/);
+    await page.getByTestId('gs-control-lifted').fill('1');
+    assert.match(await text('gs-value-lifted'), /thick with threads/);
+    // Dusty, from the side: like NGC 891 (a start puts the side dials back as its picture shows them).
+    await page.getByTestId('gs-step-start').click();
+    await page.getByTestId('gs-start-ngc891').click();
+    await away();
+    assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 891/);
+    await page.getByTestId('gs-view-side').click();
+    await away();
+    await sharp();
+    await h.screenshot('side-3-dusty-from-the-side');
+    // The Sombrero's picture 6° above its plane, as M104 is seen.
+    await page.getByTestId('gs-start-sombrero').hover();
+    await page.getByTestId('gs-shown').waitFor();
+    await page.getByTestId('gs-start-ngc4013').click();
+    await away();
+    // Used for a map: kept with its side dials; its outer star systems lifted with the bent edges.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
+    assert.ok(kept && kept.boxy === 1 && kept.warp === 4 && kept.thick === 0.25, `kept: ${JSON.stringify(kept)}`);
+  });
 }
 /** A picture's red, green and blue. */
 const rgbOf = (img: { data: Uint8Array; width: number; height: number }): Uint8Array => { const n = img.width * img.height, o = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { o[i * 3] = img.data[i * 4]; o[i * 3 + 1] = img.data[i * 4 + 1]; o[i * 3 + 2] = img.data[i * 4 + 2]; } return o; };
