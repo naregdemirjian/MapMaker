@@ -18,6 +18,7 @@ import { designArmNames, galaxyKeys, liveDesign, type GalaxyDesign, type GalaxyL
 import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
 import { seeded } from './legacy/frozen.ts';
+import { warpZ } from './galaxy-side.ts';
 
 // (Today's galaxies, D489: made by the frozen code in legacy/, used from here as before.)
 export { SUN_FROM_CENTRE_LY, SYSTEM_ID_BASE, placeAt, armPoint, armLabels, type GalaxyArm, type GalaxyModel, type GalaxyDust } from './legacy/galaxy-v1.ts';
@@ -170,7 +171,8 @@ export function heldMoves(before: GalaxySettings, after: GalaxySettings, held: H
   const ids = [...new Set(held.map((h) => h.id))];
   const at = (g: GalaxySettings): Map<number, Placed> => {
     const d = studioDesign(g);
-    if (d && d.gen.systems >= 1) { const m = galaxyModel(g) as StudioModel; return new Map(ids.map((id) => [id, placeSystem(m, d, id)])); }
+    // (D919: on bent edges where each is drawn, lifted with them, so that Apply counts a system the edges move.)
+    if (d && d.gen.systems >= 1) { const m = galaxyModel(g) as StudioModel, w = m.side?.warp ?? 0; return new Map(ids.map((id) => { const s = placeSystem(m, d, id); return [id, w > 0 ? { ...s, p: [s.p[0], s.p[1], s.p[2] + warpZ(w, m.radiusLy, s.p[0], s.p[1])] as Vec3 } : s]; })); }
     const cat = galaxyCatalogue(g), out = new Map<number, Placed>();
     for (const id of ids) { const s = cat.byId.get(id); if (s) out.set(id, { id, key: '', at: [0, 0, 0], place: [s.x, s.y, s.z], p: [s.x, s.y, s.z] }); }
     return out;

@@ -3,7 +3,7 @@
 // other system moving; the flare and the peanut keeping the light seen from above; the two starts seen from the side.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawnModel, galaxyLookOf, type GalaxySettings } from '../src/space/galaxy.ts';
+import { drawnModel, galaxyLookOf, heldMoves, type GalaxySettings } from '../src/space/galaxy.ts';
 import { newDesign, designOf, designProblems, designSet, shapeKeyOf, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { twinOf } from '../src/space/galaxy-links.ts';
 import { applyStart, SIDE_STARTS, SOMBRERO_START, startById } from '../src/space/galaxy-starts.ts';
@@ -120,4 +120,11 @@ test('the starts seen from the side: dusty (NGC 891), a peanut and bent edges (N
   const back = applyStart(applyStart(fresh(), startById('ngc4013')!), startById('m51')!);
   assert.equal(studioShape(back).side, undefined);
   assert.equal(SOMBRERO_START.sideLat, 6);
+});
+
+test('Apply counts the star systems the bent edges move (D919)', () => {
+  const d0 = fresh(), d = designSet(d0, 'warp', 6), g0 = of(d0), g1 = of(d);
+  const far = rideCatalogue(studioShape(d0), d0).stars.filter((s) => Math.hypot(s.x, s.y) > 0.8 * studioShape(d0).radiusLy).slice(0, 5).map((s) => ({ id: s.id, realm: 'A' }));
+  const m = heldMoves(g0, g1, far);
+  assert.ok(m.moved.some((x) => x > 100), `the edges lift them: ${m.moved.map((x) => Math.round(x)).join(', ')}`);
 });
