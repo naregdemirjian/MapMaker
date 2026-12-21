@@ -61,6 +61,54 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D919. The Galaxy Studio, step 13a: galaxies seen from the side (threads of dust above the plane for every spiral; Boxy from the side, Thick disc, Flare, Bent edges, Dust above the plane; two starts from the side); the Sombrero at 6°; a darker lens-shaped lane (21 December 2026)
+
+**Why.** The plan (D488), step 13 as trimmed on 20 December: warps, flares, thick discs, peanut-shaped middles and dust
+above the plane in one part (no polar rings, no glow round the middle); the user found the side view too smooth. One
+sheet beside NGC 891 and NGC 4013, judged by eye; 8a's two small side-view faults (D914). No question asked (PLAN §12).
+
+**What.** Side programs made from look 4's by exact edits (`galaxy-side.ts`, `sideOf`), drawing every galaxy of look 5.
+*Threads of dust* (L23): a share of the lane's dust (Dust above the plane 0.35 × 0.5, times the square root of star
+birth) as wisps rising from the lane, about 900 ly across at the Milky Way's size, leaning, broken, few; seen from above
+about as much dust. Five dials in Shape's More settings, "From the side", kept only where set: **Boxy from the side**
+(the bar's inner 0.42 puffed into two lobes with 0.6 of the round middle's light, L16), **Thick disc** (14 % as before),
+**Flare** (1–3, past nature 6), **Bent edges** (0–4°, past nature 20°: an S from half the radius, L33; the star systems
+ride it), **Dust above the plane**. Starts "From the side": Dusty (twin NGC 891), Peanut middle, bent edges (NGC 4013).
+8a's faults: the Sombrero pictured 6° above its plane, as M104; S0's dust 1.3 × a spiral's (0.55): the lens-shaped lane
+as dark as NGC 5866's.
+
+**Decided without asking.** The new side view (the plan's "you confirm"), as recommended under decision 1 (b): the
+threads for every spiral, the Milky Way and older galaxies too; shapes, star systems, names and kept renders unchanged;
+the rest only where set; smooth and lens-shaped galaxies without a side dial stay look 4. The warp's way fixed, across the
+studio's side view.
+
+**Measured.** The threads' mean over the noise once (0.0327). Exposures (renders): the default spiral 7.70 → 7.71, the
+Milky Way 8.29 → 8.29. The quick picture against the 3D: worst ring 2.7 levels in 255 close in, 1.2 from afar (the mark
+3; 4.5 close in while it read the threads as a smooth layer: it reads their large patches now). The look kit (its own
+jobs, face on, `kit/results/table-13a.md`): the default spiral 5 of 5 gates as at 9c; today's default 3 (as at 9c), its
+2 arms 1 (2: knot slope −1.06, the band from −1.07), the Milky Way 4 (3). The 18 stills renewed: from above 0.40–0.52
+levels apart on average, tilted 0.25–0.31, from the side 0.23–0.28.
+
+**Seen** (by eye, `step-13a/`). Close in, wisps leaning up from the lane as in NGC 891 (smoother than Hubble's); whole, a
+little less smooth; tilted views hardly change. The peanut: two bright lobes above and below with the bar side on; the S
+of the bent edges. **Faults found**: at 6° our Sombrero's middle is too small beside its disc (M104's glow reaches about a
+third of the way out, ours a tenth), so the disc covers it (a bigger middle than the dial holds: left); at bent ends the
+outer young clouds spread into short upright streaks (true to the geometry, but they read as streaks); the quick picture
+shows the threads' patches, not the wisps; the peanut shows only with the bar side on. Mended on the way: Apply did not
+count a system the edges lift.
+
+**Tried, not kept.** Threads from the clumps' fine noise (dots: its cells 90 ly); unbroken threads (a comb of lines); the
+peanut from the bar's own light alone (hardly seen beside the disc).
+
+**Checked.** Type check; `npm test` (1,597 pass); the build; the studio's browser check on snapshots: on the last code 9 of
+9 (`stills` renewed then identical, `agree`, `face`, `starts` with 17 starts, `arms`, `smooth`, `rings`, `lively`, `side`
+new), `studio` and `keys` on this part's second commit. The sheets' renders from the commit before the threads' patches
+in the quick picture (the side views the same). Not measured: Windows. Pictures in
+`docs/research/galaxy-studio/step-13a/` (1 before and after beside the photographs; 2 the starts and kinds from the side;
+3 to 5 the studio).
+
+**Left**: 14a, 16a, 17b.
+
 ### D918. The Galaxy Studio, step 12a: ragged galaxies and starbursts (Kind past Sd, Lopsided, Where stars are born, the Lively starts); a ring or a burst no longer darkens the galaxy (20 December 2026)
 
 **Why.** The plan (D488), step 12 as trimmed on 20 December: ragged galaxies and starbursts in one part (old light apart,

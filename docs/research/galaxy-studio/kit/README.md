@@ -179,6 +179,15 @@ makes the page of `../step-12a/` from renders of `step12a.json` (560 px, 10 samp
 copies are the app's twins in `data/galaxies/`), and the default spiral with an outer ring rendered by the code before
 step 12a (`h-default-outer-ring` in a snapshot of D917's commit) for the exposure before and after.
 
+## Step 13a's sheets (D919)
+
+`render.ts`'s `start:` and `set:` take the side starts (`start:ngc891`, `start:ngc4013`) and the side dials
+(`set:default;warp=4;boxy=1;flare=2;thick=0.3;lifted=0.8`). `step13a.py <before renders> <after renders> <out>` makes
+the two pages of `../step-13a/` from renders of `step13a.json` by the code before step 13a (D918's commit) and of
+`step13a-after.json` by the code after it (900 × 330, 12 samples, 24 close in): the default spiral from the side and
+close in before and after beside Hubble's NGC 891 and NGC 4013 (`refs/edge/`, turned level); the two new starts, the
+lens-shaped galaxy and the Sombrero before and after, the Milky Way, a tilted view.
+
 ## The photographs and their credits
 
 For measuring and the sheets only, never in the app. Each is ESA/Hubble's 1,280 px picture as published (`twins.json`
