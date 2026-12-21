@@ -46,6 +46,10 @@ test('through the galaxy: low over the disc from beyond its edge, past the middl
   assert.ok(Math.abs(v.forward[0] / Math.hypot(v.forward[0], v.forward[1]) + Math.cos(yaw)) < 1e-9);
   assert.ok(v.forward[2] < 0);
   assert.ok(Math.abs(Math.hypot(v.eye![0] - v.target[0], v.eye![1] - v.target[1], v.eye![2] - v.target[2]) - CAMERA_DISTANCE * R) < 1e-6);
+  // (Far off, the middle in the middle of the picture; near, looking THROUGH.lat down.)
+  const v0 = makeSpaceView(filmCamera('through', start, 0, R), 640, 360, R), m = v0.project([0, 0, 0])!;
+  assert.ok(Math.abs(m[1] - 180) < 36, `the middle near the picture's middle (${m[1].toFixed(0)})`);
+  assert.ok(Math.abs(filmCamera('through', start, 0.75, R).lat - THROUGH.lat) < 1e-9);
 });
 
 test('a film\'s frames: 24 a second, tiny for the tests (D922)', () => {

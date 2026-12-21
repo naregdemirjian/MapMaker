@@ -1326,7 +1326,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `presentation/galaxy-film.ts`: `filmCamera(move, start, t, radius)`: `round` turns the view's longitude once (constant
   speed, the last frame one step short of the first, `filmTimes`: the film loops) keeping its tilt, zoom and target;
   `through` heads as the view does, the eye (`THROUGH`) 0.2 radii over the plane and 0.18 aside, from 2.4 radii before
-  the middle to 0.15 past it, looking 18° down, eased in and out (the target carried CAMERA_DISTANCE radii ahead of the
+  the middle to 0.15 past it, looking at the middle while far off and 18° down once within 0.62 radii of it, eased in and out (the target carried CAMERA_DISTANCE radii ahead of the
   eye). `makeGalaxyFilm`: one `finalBegin` (the maps at full detail painted once), then `finalAim` a frame, tiles of
   `FILM_TILE` (256) on the frame's grid into one OffscreenCanvas, each frame to `VideoFileEncoder` (D121) into a
   `MemoryFile` (D448); held (Stop) the pass is let go and begun again on Resume, the frame under way keeping its tiles;

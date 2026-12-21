@@ -42,25 +42,28 @@ export const filmTimes = (move: FilmMove, frames: number): number[] =>
 /** Eases in and out (0 to 1): the camera sets off and comes to rest gently. */
 const ease = (t: number): number => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, t)));
 
-/** Through the galaxy: how far down the camera looks (degrees), how high it flies and how far aside the middle (radii). */
+/** Through the galaxy: how far down the camera looks once near (degrees), how high it flies and how far aside the middle (radii). */
 export const THROUGH = { lat: 18, height: 0.2, aside: 0.18, from: 2.4, to: 0.15, zoom: 0.3 } as const;
 
 /**
  * A film's camera at `t` (0 to 1) from the view it starts from (`start`), for a galaxy of `radius` light-years.
  * Round: once round its middle at the same tilt, distance and zoom (constant speed: the film loops). Through: heading
  * as the view does, low over the disc from beyond its edge, past the middle a little aside and on over the far side,
- * easing in and out; the camera's eye where the film puts it (the point it circles carried ahead of it).
+ * easing in and out, looking at the middle while far off and tilting down as it nears; the camera's eye where the film
+ * puts it (the point it circles carried ahead of it).
  */
 export function filmCamera(move: FilmMove, start: Camera, t: number, radius: number): Camera {
   if (move === 'round') return { ...start, rotation: 0, lon: ((((start.lon + 360 * t) % 360) + 540) % 360) - 180 };
-  const yaw = (start.lon * Math.PI) / 180, pitch = (THROUGH.lat * Math.PI) / 180;
+  const yaw = (start.lon * Math.PI) / 180;
   // (Ahead: the way the camera looks, level with the plane; aside: to its right.)
   const ahead = [-Math.cos(yaw), -Math.sin(yaw)], aside = [-Math.sin(yaw), Math.cos(yaw)];
   const along = (-THROUGH.from + (THROUGH.from + THROUGH.to) * ease(t)) * radius;
-  const eye = [ahead[0] * along + aside[0] * THROUGH.aside * radius, ahead[1] * along + aside[1] * THROUGH.aside * radius, THROUGH.height * radius];
+  // (It looks at the middle while far off, and down at THROUGH.lat once nearer: the galaxy in the middle of the picture.)
+  const height = THROUGH.height * radius, pitch = Math.atan2(height, Math.max(height / Math.tan((THROUGH.lat * Math.PI) / 180), -along));
+  const eye = [ahead[0] * along + aside[0] * THROUGH.aside * radius, ahead[1] * along + aside[1] * THROUGH.aside * radius, height];
   // (The eye stands CAMERA_DISTANCE radii back from the point it circles, towards itself: that point is ahead of it.)
   const toCam = [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)], D = CAMERA_DISTANCE * radius;
-  return { ...start, rotation: 0, lat: THROUGH.lat, zoom: THROUGH.zoom, target: [eye[0] - toCam[0] * D, eye[1] - toCam[1] * D, eye[2] - toCam[2] * D] };
+  return { ...start, rotation: 0, lat: (pitch * 180) / Math.PI, zoom: THROUGH.zoom, target: [eye[0] - toCam[0] * D, eye[1] - toCam[1] * D, eye[2] - toCam[2] * D] };
 }
 
 /** A film's size, frames and their units of work (million pixels times samples, as a render's pace is kept: D502). */
