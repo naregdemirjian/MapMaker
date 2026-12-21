@@ -1,0 +1,7 @@
+[{"name":"a-ngc1512-like","galaxy":"set:ngc1300;kind=2;ring=1;ring=0","size":560,"height":560,"camera":{"lon":-60,"lat":52,"zoom":0.35,"rotation":0},"samples":10,"smallSamples":12},
+ {"name":"b-ngc1433-like-close","galaxy":"set:ngc1300;kind=2;ring=1;ring=0","size":560,"reach":0.42,"samples":10,"smallSamples":12},
+ {"name":"c-s0a-inner-outer","galaxy":"set:ngc1300;kind=0;ring=1;ring=2","size":560,"samples":10,"smallSamples":12},
+ {"name":"d-lens-inner-outer","galaxy":"set:lens;bar=1;ring=1;ring=2","size":560,"samples":10,"smallSamples":12},
+ {"name":"e-default-outer","galaxy":"set:default;ring=2","size":560,"samples":10,"smallSamples":12},
+ {"name":"f-default-none","galaxy":"set:default","size":560,"samples":10,"smallSamples":12},
+ {"name":"g-three-tilted","galaxy":"set:default;arms=2;ring=1;ring=2;ring=0","size":560,"height":560,"camera":{"lon":-60,"lat":32,"zoom":0.2,"rotation":0},"samples":10,"smallSamples":12}]

@@ -2,6 +2,8 @@
 // by the map's settings, its commands, the graphics card's drawing and the exports.
 import type { Camera } from '../render-engine/camera.ts';
 import type { GalaxySettings } from './galaxy.ts';
+import { LOOK_OPTIONS } from './galaxy-options.ts';
+import { shapeKeyOf } from './galaxy-design.ts';
 
 /**
  * How a galaxy looks, beyond its shape: how bright the picture is (on top of the exposure set from its light, as a
@@ -10,17 +12,9 @@ import type { GalaxySettings } from './galaxy.ts';
  */
 export interface GalaxyAppearance { exposure: number; dust: number; gas: number; young: number; core: number; stars: number; background: number; glow: number }
 export const DEFAULT_APPEARANCE: GalaxyAppearance = { exposure: 1, dust: 1, gas: 1, young: 1, core: 1, stars: 1, background: 1, glow: 1 };
-/** The parts of the appearance, with their bounds (for the Look panel and for checking). */
-export const APPEARANCE_PARTS: Array<{ key: keyof GalaxyAppearance; label: string; min: number; max: number; tip: string }> = [
-  { key: 'exposure', label: 'Brightness', min: 0.1, max: 8, tip: 'How bright the whole picture is, on top of the exposure set from its light' },
-  { key: 'dust', label: 'Dust', min: 0, max: 4, tip: 'How much the dust dims and reddens the light behind it' },
-  { key: 'young', label: 'Young stars', min: 0, max: 4, tip: 'The blue-white light of young stars along the arms' },
-  { key: 'gas', label: 'Glowing gas', min: 0, max: 4, tip: 'The pink glow of the gas where stars are being born' },
-  { key: 'core', label: 'Bulge and bar', min: 0, max: 4, tip: 'The yellow light of the old stars in the middle' },
-  { key: 'stars', label: 'Single stars', min: 0, max: 4, tip: 'The brightest single stars, as points' },
-  { key: 'background', label: 'Far galaxies', min: 0, max: 4, tip: 'The faint stars and small far galaxies behind it' },
-  { key: 'glow', label: 'Glow', min: 0, max: 4, tip: 'The soft glow a camera spreads round the bright parts' },
-];
+/** The parts of the appearance, with their bounds (for the Look panel and for checking): from the settings list (D901). */
+export const APPEARANCE_PARTS: Array<{ key: keyof GalaxyAppearance; label: string; min: number; max: number; tip: string }> =
+  LOOK_OPTIONS.map((o) => ({ key: o.key as keyof GalaxyAppearance, label: o.name, min: o.min, max: o.max, tip: o.tip }));
 /** Each part of the appearance kept within bounds. */
 export function appearanceOf(o: unknown): GalaxyAppearance {
   const x = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
@@ -33,9 +27,12 @@ export function appearanceOf(o: unknown): GalaxyAppearance {
 }
 export const sameAppearance = (a: GalaxyAppearance, b: GalaxyAppearance): boolean => APPEARANCE_PARTS.every((p) => a[p.key] === b[p.key]);
 
-/** What a galaxy's look in three dimensions depends on: its shape (not its star systems). */
-export function galaxyShapeKey(g: Pick<GalaxySettings, 'kind' | 'seed' | 'arms' | 'pitch' | 'radiusLy' | 'bar'>): string {
-  return g.kind === 'milkyway' ? 'milkyway' : `own|${g.seed}|${g.arms}|${g.pitch}|${g.radiusLy}|${g.bar ? 1 : 0}`;
+/**
+ * What a galaxy's look in three dimensions depends on: its shape (not its star systems). Today's key for today's shape
+ * ("milkyway", "own|seed|arms|pitch|radiusLy|bar"), a studio galaxy's drawn by it too (D901).
+ */
+export function galaxyShapeKey(g: Pick<GalaxySettings, 'kind' | 'seed' | 'arms' | 'pitch' | 'radiusLy' | 'bar' | 'v' | 'design'>): string {
+  return shapeKeyOf(g);
 }
 
 /**

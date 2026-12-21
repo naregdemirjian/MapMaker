@@ -14,6 +14,7 @@ import { startJob, jobFor, useJobs, type JobHandle } from '../jobs.ts';
 import { JobLine } from './Jobs.tsx';
 import { reliefSeconds, sayMinutes, learnTestPace } from '../planet-relief.ts';
 import { defaultWorkers } from '../planet-engine.ts';
+import { galaxyCardLine } from '../../space/galaxy-card-test.ts';
 
 /** What is kept of a run (its pictures only while the app runs). */
 interface Kept { at: number; result: DetailTestResult }
@@ -112,6 +113,7 @@ export function DetailTestDialog() {
               {row('Whole planet, coarsest detail', say(result.level0), before && say(before.level0))}
               {row('Whole planet at about 5 km', <>{say(result.wholePlanet.seconds)}, estimated from the tiles ({Math.round(result.wholePlanet.diskMb)} MB on disk)</>, before && say(before.wholePlanet.seconds), 'detail-test-whole')}
               {row('Close-up, about 150 m', <>{say(result.closeUp.seconds)} the first time, estimated</>, before && say(before.closeUp.seconds), 'detail-test-close')}
+              {result.galaxy && row('Galaxies in 3D', galaxyCardLine(result.galaxy), before?.galaxy ? galaxyCardLine(before.galaxy) : null, 'detail-test-galaxy')}
             </tbody></table>
             {result.pictures.length > 0 && <div className="detail-test-grid" style={{ gridTemplateColumns: `repeat(${zooms.length}, 1fr)` }} data-testid="detail-test-pictures">
               {zooms.map((z) => <div key={z} className="detail-test-zoom">{z}</div>)}

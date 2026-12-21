@@ -299,28 +299,32 @@ export function blob(cx: number, cy: number, rx: number, ry: number, n = 40): Pt
   return pts;
 }
 
+/** A PNG's pixels as red, green, blue and opacity (an RGB one, as posters are written (D909), read as opaque). */
 export function decodePNG(buf: Buffer): { width: number; height: number; data: Uint8Array } {
   assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'not a PNG file');
-  let off = 8, width = 0, height = 0;
+  let off = 8, width = 0, height = 0, channels = 4;
   const idat: Buffer[] = [];
   while (off < buf.length) {
     const len = buf.readUInt32BE(off), type = buf.toString('ascii', off + 4, off + 8), body = buf.subarray(off + 8, off + 8 + len);
-    if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); assert.equal(body[8], 8); assert.equal(body[9], 6, 'expected RGBA'); }
+    if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); assert.equal(body[8], 8); assert.ok(body[9] === 6 || body[9] === 2, 'expected RGBA or RGB'); channels = body[9] === 6 ? 4 : 3; }
     if (type === 'IDAT') idat.push(body);
     off += 12 + len;
   }
-  const raw = inflateSync(Buffer.concat(idat)), stride = width * 4, out = new Uint8Array(height * stride);
+  const raw = inflateSync(Buffer.concat(idat)), n = channels, stride = width * n, rows = new Uint8Array(height * stride);
   let p = 0;
   for (let y = 0; y < height; y++) {
     const f = raw[p++], row = y * stride, prev = (y - 1) * stride;
     for (let x = 0; x < stride; x++) {
-      const a = x >= 4 ? out[row + x - 4] : 0, b = y ? out[prev + x] : 0, c = y && x >= 4 ? out[prev + x - 4] : 0;
+      const a = x >= n ? rows[row + x - n] : 0, b = y ? rows[prev + x] : 0, c = y && x >= n ? rows[prev + x - n] : 0;
       let v = raw[p++];
       if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
       else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      out[row + x] = v & 255;
+      rows[row + x] = v & 255;
     }
   }
+  if (n === 4) return { width, height, data: rows };
+  const out = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) { out[i * 4] = rows[i * 3]; out[i * 4 + 1] = rows[i * 3 + 1]; out[i * 4 + 2] = rows[i * 3 + 2]; out[i * 4 + 3] = 255; }
   return { width, height, data: out };
 }
 export const readPNG = (file: string) => decodePNG(readFileSync(file));

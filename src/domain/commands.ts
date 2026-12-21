@@ -1,6 +1,9 @@
 // Domain commands: every user action is one of these. Each runs inside a transaction against the
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
 import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
+import { galaxyOption, onTrack, summaryClamped } from '../space/galaxy-options.ts';
+import { designOf, designKnown, designWith, liveDesign, type GalaxyDesign } from '../space/galaxy-design.ts';
+import { keepRealms, SYSTEM_ID_BASE, type GalaxySettings, type HeldStar } from '../space/galaxy.ts';
 import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
 import { calendarProblems, type CalendarDef } from '../core-time/index.ts';
@@ -350,18 +353,41 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
       // inner planets crowd round the Sun and their names pile up. (Kept maps keep theirs.)
       : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
-      : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: { ...galaxy!, seed: Math.round(galaxy!.seed), systems: Math.round(galaxy!.systems), arms: Math.round(galaxy!.arms) } }
+      : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: galaxyRecord(galaxy!) }
       : { catalogue: 'nearby', radiusLy: 50 };
     tx.update('map_space', { ...space, kind: 'space', settings: JSON.stringify({ projection: 'equirectangular', basemap: 'none', space: sp }) });
     return id;
   });
 }
 
-/** A galaxy map's settings (D116): the Milky Way or one's own, how many star systems, its arms, size and bar. */
-export interface GalaxyChoice { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean }
+/**
+ * A galaxy map's settings (D116): the Milky Way or one's own, how many star systems, its arms, size and bar; a studio
+ * galaxy's design with them (D901: its own record, `v` 2; the six fields are set on it).
+ */
+export interface GalaxyChoice { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; v?: 2; design?: GalaxyDesign }
 function checkGalaxy(g: GalaxyChoice | undefined): void {
-  if (!g || !(g.systems >= 0 && g.systems <= 5000)) throw new Error('A galaxy map has up to 5,000 star systems.');
-  if (g.kind === 'invented' && (!(g.arms >= 1 && g.arms <= 8) || !(g.pitch >= 4 && g.pitch <= 40) || !(g.radiusLy >= 1000 && g.radiusLy <= 500000))) throw new Error('A galaxy of your own has 1 to 8 arms wound at 4° to 40°, and a radius of 1,000 to 500,000 light-years.');
+  // (The tracks from the settings list, D901; the words as they were.)
+  const o = (k: string) => galaxyOption(k)!, n = (v: number) => v.toLocaleString('en-GB');
+  if (!g || !onTrack(o('systems'), g.systems)) throw new Error(`A galaxy map has up to ${n(o('systems').max)} star systems.`);
+  if (g.kind === 'invented' && (!onTrack(o('arms'), g.arms) || !onTrack(o('winding'), g.pitch) || !onTrack(o('size'), g.radiusLy))) throw new Error(`A galaxy of your own has ${o('arms').min} to ${o('arms').max} arms wound at ${o('winding').min}° to ${o('winding').max}°, and a radius of ${n(o('size').min)} to ${n(o('size').max)} light-years.`);
+}
+
+/**
+ * A galaxy as kept (D116): today's, as it always was (the choice as given, its counts whole); a studio galaxy (D901)
+ * with its design checked and the six set on it (`before`: the map's design, kept when only the six are given).
+ */
+function galaxyRecord(g: GalaxyChoice, before?: GalaxyDesign | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...g, seed: Math.round(g.seed), systems: Math.round(g.systems), arms: Math.round(g.arms) };
+  delete next.v; delete next.design;
+  const six = summaryClamped(next);
+  const was = g.kind === 'invented' ? (g.v === 2 && g.design ? designOf(g.design, six) : before ?? null) : null;
+  if (was && designKnown(was)) {
+    const design = designWith(was, six);
+    // (Its face-on picture while it shows this shape: D901.)
+    if (design.face && design.face.shape !== galaxyShapeKey({ ...next, v: 2, design } as unknown as GalaxyChoice)) delete design.face;
+    Object.assign(next, { v: 2, design });
+  } else if (was) Object.assign(next, { v: 2, design: g.design ?? before });
+  return next;
 }
 
 /**
@@ -374,7 +400,18 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   if (!space || space.kind !== 'space' || o?.space?.catalogue !== 'galaxy') throw new Error('Only a galaxy map can be made again.');
   checkGalaxy(galaxy);
   const before = (o.space.galaxy ?? {}) as Record<string, unknown>;
-  const next: Record<string, unknown> = { ...galaxy, seed: Math.round(galaxy.seed), systems: Math.round(galaxy.systems), arms: Math.round(galaxy.arms) };
+  const kept = before.v === 2 && before.design && typeof before.design === 'object' ? designOf(before.design, summaryClamped(before)) : null;
+  let next = galaxyRecord(galaxy, kept);
+  const held = heldStarsOf(world, spaceId);
+  if (liveDesign(next as unknown as GalaxySettings)?.gen.systems) {
+    // (D902: star systems that ride the galaxy keep their realms whole, the held ones kept past the count.)
+    next = keepRealms(before as unknown as GalaxySettings, next as unknown as GalaxySettings, held) as unknown as Record<string, unknown>;
+  } else {
+    // (Today's star systems are their numbers in order: never fewer than the highest held, or it would leave the map
+    // without a word, as the studio already keeps them, D490.)
+    const top = Math.max(-1, ...held.map((h) => h.id).filter((id) => id >= SYSTEM_ID_BASE));
+    if (top >= 0 && (next.systems as number) < top - SYSTEM_ID_BASE + 1) next = galaxyRecord({ ...galaxy, systems: Math.min(galaxyOption('systems')!.max, top - SYSTEM_ID_BASE + 1) }, kept);
+  }
   // (Its look in three dimensions stays; its render too while it still shows the galaxy's shape, D434.)
   if (before.appearance) next.appearance = before.appearance;
   const render = galaxyRenderOf(before.render);
@@ -382,6 +419,27 @@ export function setGalaxy(world: World, spaceId: string, galaxy: GalaxyChoice, n
   // (Renamed in the same step when a name is given: the Galaxy Studio's Apply is one step, D490.)
   const named = name?.trim() ? name.trim() : space.name;
   return run(world, named !== space.name ? `Make the galaxy again, as "${named}"` : 'Make the galaxy again', (tx) => tx.update('map_space', { ...space, name: named, settings: JSON.stringify({ ...o, space: { ...o.space, radiusLy: galaxy.kind === 'milkyway' ? 60000 : Math.round(galaxy.radiusLy * 1.2), galaxy: next } }) }));
+}
+
+/**
+ * The star systems of a space map ever held or touched by a lane (D902), each with the realm it belongs to: the holder
+ * it was given to last (by the event's time), or the lane's owner for one only on a lane.
+ */
+export function heldStarsOf(world: World, spaceId: string): HeldStar[] {
+  const last = new Map<number, { realm: string; t: number }>(), laned = new Map<number, string>();
+  for (const ef of world.all('effect')) {
+    if (ef.space_id !== spaceId || (ef.kind !== 'system' && ef.kind !== 'lane')) continue;
+    const it = parseJSON<{ star?: number; entity?: string; a?: number; b?: number } | null>(ef.intent, null);
+    if (!it) continue;
+    const ev = world.get('event', ef.event_id), t = ev ? ev.start_day * 1e9 + (ev.start_ms ?? 0) / 1e3 + ef.ordinal * 1e-3 : -Infinity;
+    if (ef.kind === 'system' && Number.isInteger(it.star)) {
+      const was = last.get(it.star!);
+      if (!was || t >= was.t) last.set(it.star!, { realm: it.entity || was?.realm || '', t });
+    } else if (ef.kind === 'lane') for (const s of [it.a, it.b]) if (Number.isInteger(s) && !laned.has(s!)) laned.set(s!, it.entity ?? '');
+  }
+  const out: HeldStar[] = [...last].map(([id, x]) => ({ id, realm: x.realm }));
+  for (const [id, realm] of laned) if (!last.has(id)) out.push({ id, realm });
+  return out.sort((a, b) => a.id - b.id);
 }
 
 /** A galaxy map's settings as kept, or an error for any other map. */

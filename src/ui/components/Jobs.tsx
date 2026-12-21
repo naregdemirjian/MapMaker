@@ -4,7 +4,7 @@
 // than a minute of work or before a project is closed with jobs of it under way, and one progress bar for every job's
 // own place: its empty part seen, Stop on the same line.
 import { useEffect, useRef, useState } from 'react';
-import { useJobs, stopJob, dropNote, progressWords, secondsLeft, leftWords, type Job } from '../jobs.ts';
+import { useJobs, stopJob, holdJob, dropNote, progressWords, secondsLeft, leftWords, type Job } from '../jobs.ts';
 import { useEscapeCloses, useWindowKeys } from '../keys.ts';
 
 /** Drawn again every second while `on` (the time left moves on by itself). */
@@ -50,6 +50,19 @@ export function JobLine({ job, testId, stopTestId, stopTitle }: { job: Job; test
     onStop={job.stop ? () => void stopJob(job.id) : undefined} />;
 }
 
+/**
+ * A job's Stop; (D911) for one that can be held, its Stop keeps what it has done, and once held, Resume and a × that
+ * throws it away (asked first past a minute).
+ */
+export function JobStops({ j, prefix }: { j: Job; prefix: string }) {
+  if (j.hold && j.paused) return <>
+    <button className={`small primary ${prefix}-resume`} onClick={() => holdJob(j.id, false)} title={`Carry on with ${j.name.replace(/^./, (c) => c.toLowerCase())} from where it stopped`} data-testid={`${prefix}-resume`}>Resume</button>
+    {j.stop && <button className={`toast-close ${prefix}-throw`} onClick={() => void stopJob(j.id)} aria-label={`Throw away ${j.name}`} title={`Throw away ${j.name.replace(/^./, (c) => c.toLowerCase())} (nothing of it is kept)`} data-testid={`${prefix}-throw`}>×</button>}
+  </>;
+  if (j.hold) return <button className={`small ${prefix}-stop`} onClick={() => holdJob(j.id, true)} title={`Stop ${j.name.replace(/^./, (c) => c.toLowerCase())}: what is done is kept, and Resume carries on`} data-testid={`${prefix}-stop`}>Stop</button>;
+  return j.stop ? <button className={`small ${prefix}-stop`} onClick={() => void stopJob(j.id)} title={`Stop ${j.name}`} data-testid={`${prefix}-stop`}>Stop</button> : null;
+}
+
 /** One job in the status bar's place, or in its list. */
 function JobItem({ j, t }: { j: Job; t: number }) {
   return (
@@ -57,7 +70,7 @@ function JobItem({ j, t }: { j: Job; t: number }) {
       <button className="link jobs-name" onClick={() => j.open?.()} disabled={!j.open} title={j.open ? `${j.name}: open it${j.step ? ` (${j.step})` : ''}` : j.name} data-testid="jobs-open">{j.name}</button>
       <span className="job-track mini" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, (j.share ?? 0) * 100))}%` }} /></span>
       <span className="jobs-how" data-testid="jobs-how">{progressWords(j, t)}</span>
-      {j.stop && <button className="small jobs-stop" onClick={() => void stopJob(j.id)} title={`Stop ${j.name}`} data-testid="jobs-stop">Stop</button>}
+      <JobStops j={j} prefix="jobs" />
     </span>
   );
 }

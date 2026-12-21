@@ -1,0 +1,108 @@
+// The galaxy's part of the computer test (D900; the Galaxy Studio's plan, step 2b, and its section 5: "Help's computer
+// test gains a galaxy part"). It times the graphics card for the studio's work as the studio does it, in slices, each
+// waited for: a new kind of part (a drawing program built and used once), a new shape's face-on maps, the 3D's
+// samples at the studio's size, the quick picture, a tile of a render; it checks that every slice kept within its
+// time, asks for the most memory a studio beside a big picture would hold, and turns the times into "about N s here".
+// The costs measured are kept for this card, so that the studio's first slices on it are the right size at once.
+import type { Camera } from '../render-engine/camera.ts';
+import { galaxyModel, type GalaxySettings } from './galaxy.ts';
+import { newDesign } from './galaxy-design.ts';
+import { DEFAULT_APPEARANCE } from './galaxy-content.ts';
+import { keepCosts, SLICE_MOST } from './galaxy-slices.ts';
+import { DETAIL, galaxyVolume, type GalaxyCardTimes } from './galaxy-volume.ts';
+import { makeSpaceView } from './space-view.ts';
+
+/** The six of the galaxy timed. */
+const SIX: GalaxySettings = { kind: 'invented', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true };
+/**
+ * The galaxy and view timed: a new barred spiral of four arms, seen tilted, as the studio opens on it (since step 4b, a
+ * studio galaxy drawn with look 2, its star clouds laid on its maps in slices of their own: D904).
+ */
+export const CARD_TEST_GALAXY: GalaxySettings = { ...SIX, v: 2, design: newDesign(SIX, 1) };
+export const CARD_TEST_CAMERA: Camera = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' } as Camera;
+/** The studio's picture at the user's window size, 1,916 × 1,118 (its left column and header aside; D491). */
+export const CARD_TEST_SIZE: [number, number] = [1252, 1013];
+/** The resting 3D's share of the picture's pixels each way without a graphics card (its fewest, D491). */
+const SOFT_REST = 0.36;
+/** How much memory a studio beside a big picture holds at most (MiB; the plan's section 4, "Memory and the graphics card"). */
+export const CARD_TEST_MEMORY = 704;
+
+/** What the galaxy's part of the computer test found. */
+export interface GalaxyCardResult {
+  /** False where this computer cannot draw galaxies in 3D (then `why`). */
+  ok: boolean; why?: string;
+  times?: GalaxyCardTimes;
+  /** Seconds: a new kind of part; a new shape (its maps, and the 3D's first pass over them); one 3D sample at the studio's size; the studio's picture from at rest to sharp. */
+  newPart?: number; newShape?: number; sample?: number; sharp?: number;
+  /**
+   * The slices: how many were timed, the longest and the middle one (ms); the longest but those of the first sample
+   * over new maps (without a graphics card the card prepares its reading of new maps then, up to 1 s a slice: D900);
+   * whether those kept within SLICE_MOST.
+   */
+  slices?: { count: number; most: number; middle: number; others: number; within: boolean };
+  /** A render's pace: seconds for a million pixels at one sample a pixel, at render detail (stars included). */
+  renderPace?: number;
+}
+
+/**
+ * The galaxy's part of the computer test. `quick` (the interface's own tests): a smaller picture, smaller maps and two
+ * pieces of memory. The test's maps and targets are freed after it.
+ */
+export function runGalaxyCardTest(o: { quick?: boolean } = {}): GalaxyCardResult {
+  const vol = galaxyVolume();
+  if (!vol) return { ok: false, why: 'this computer cannot draw galaxies in three dimensions (the galaxy is drawn flat)' };
+  const [w, h] = o.quick ? [320, 260] : CARD_TEST_SIZE;
+  const view = makeSpaceView(CARD_TEST_CAMERA, w, h, galaxyModel(CARD_TEST_GALAXY).radiusLy);
+  const t = vol.cardTest(CARD_TEST_GALAXY, DEFAULT_APPEARANCE, view, 1, o.quick ? { map: 512, memory: 128 } : { memory: CARD_TEST_MEMORY });
+  if (!t) return { ok: false, why: 'the graphics card could not hold the test galaxy' };
+  if (!o.quick) keepCosts(t.renderer, t.units);
+  return { ok: true, ...estimates(t) };
+}
+
+const sum = (l: number[]): number => l.reduce((s, v) => s + v, 0);
+
+/** The times turned into what the studio takes (seconds), and the slices' check. */
+export function estimates(t: GalaxyCardTimes): Omit<GalaxyCardResult, 'ok' | 'why'> {
+  const sample = sum(t.sample) / 1000;
+  // (At rest the studio's 3D takes its samples at its resting pixels, its small copy its own, after the maps: D491.)
+  const rest = t.soft ? SOFT_REST * SOFT_REST : 1;
+  const starsShare = Math.min(1, (t.units.stars * t.stars) / 1000 / Math.max(sample, 1e-6));
+  const restSample = sample * (starsShare + (1 - starsShare) * rest);
+  const newShape = (sum(t.maps) + t.firstPass) / 1000;
+  const sharp = newShape + DETAIL.work.samples * restSample + 24 * (sum(t.smallSample) / 1000);
+  const all = [...t.maps, ...t.firstSample, ...t.sample, ...t.smallSample, ...t.render].sort((a, b) => a - b);
+  const others = Math.max(0, ...t.maps, ...t.sample, ...t.smallSample, ...t.render);
+  // (A render's tile: its pixels at render detail, and the stars over it each sample.)
+  const renderPace = (sum(t.render) / 1000) / (512 * 512 / 1e6);
+  return {
+    times: t, newPart: t.program / 1000, newShape, sample, sharp,
+    slices: { count: all.length, most: all[all.length - 1] ?? 0, middle: all[Math.floor(all.length / 2)] ?? 0, others, within: others <= SLICE_MOST },
+    renderPace,
+  };
+}
+
+/** Seconds in words: "0.4 s", "12 s", "3 min 20 s". */
+const say = (s: number): string => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : s >= 10 ? `${Math.round(s)} s` : `${s.toFixed(1)} s`);
+
+/** One line for the results' table: the studio's times on this computer. */
+export function galaxyCardLine(r: GalaxyCardResult): string {
+  if (!r.ok) return `Not timed: ${r.why}.`;
+  return `A new kind of part about ${say(r.newPart!)} here, a new shape about ${say(r.newShape!)}, the picture sharp about ${say(r.sharp!)} after you let go`;
+}
+
+/** The results as plain text lines, to copy and send. */
+export function galaxyCardText(r: GalaxyCardResult): string[] {
+  if (!r.ok) return [`Galaxies in 3D: not timed (${r.why})`];
+  const t = r.times!, s = r.slices!, ms = (v: number) => `${Math.round(v)} ms`;
+  return [
+    `Galaxies in 3D, on ${t.renderer || 'an unknown card'}${t.soft ? ' (drawn by the processor)' : ''}:`,
+    `  A new kind of part (a drawing program built and first used): ${say(r.newPart!)}`,
+    `  A new shape: its maps (${t.map} x ${t.map}) ${say(sum(t.maps) / 1000)} in ${t.maps.length} slices; the 3D's first pass over them ${say(t.firstPass / 1000)}`,
+    `  One 3D sample at ${t.width} x ${t.height}: ${say(r.sample!)} in ${t.sample.length} slices (the first sample ${t.firstSample.length} slices)`,
+    `  The quick picture at that size, at once: ${ms(t.quick)}`,
+    `  The studio's picture, from at rest to sharp: about ${say(r.sharp!)}`,
+    `  A render: about ${say(r.renderPace!)} for a million pixels at one sample each`,
+    `  Slices: ${s.count}, the middle one ${ms(s.middle)}, the longest ${ms(s.most)}${s.most > s.others ? ` (in the first sample over new maps; the others at most ${ms(s.others)})` : ''}: ${s.within ? `within ${SLICE_MOST} ms` : `some over ${SLICE_MOST} ms`}`,
+    `  Memory: ${t.memory.held} of ${t.memory.asked} MB held${t.memory.held < t.memory.asked ? ' (the card could not give more)' : ''}`,
+  ];
+}

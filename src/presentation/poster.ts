@@ -371,30 +371,33 @@ function halve(src: OffscreenCanvas, w = Math.ceil(src.width / 2), h = Math.ceil
 /** (D375) Of a zoomable picture, the pieces' halves down to a sixteenth are cut into tiles; the sixteenths gathered whole. */
 const GATHERED = 4;
 
-/** A poster drawn in pieces and written to its file; `onProgress` after each piece. Stopped on `isCancelled` (the unfinished file taken away). */
-export async function makePoster(o: {
-  projectId: string; world: World; engine: Engine; plan: PosterPlan;
-  onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean; pieceSize?: number;
-}): Promise<PosterResult> {
-  const started = performance.now();
-  const { plan, world, engine } = o, { width, height, shot, lookPx } = plan;
-  const r = plan.request, zoomable = r.format === 'tiles', byPixels = !!r.pixels;
-  const all = PASS_DEFS.find((d) => d.name === 'all')!;
-  const videoFills = await preloadShot(world, shot, 0);
+/**
+ * (D909) Where a piece's pixels are once drawn: a canvas, and the piece's top left corner in it (the map draws some of
+ * itself round each piece, D360; a galaxy's final path none).
+ */
+export interface PieceDrawn { canvas: OffscreenCanvas; sx: number; sy: number }
+
+/** (D909) What a picture's file is started with (the data service's settings, but for the tiles' kind, chosen here). */
+export interface PictureStart { name: string; credits: string[]; dpi: number | null; paper: string | null; paperMm: [number, number] | null; bleedMm?: number | null }
+
+/**
+ * (D909) A picture written to its file in pieces, whatever draws them (the map's renderer, D360; a galaxy's final path,
+ * D909): a PNG or PDF band by band, the pieces of a band left to right; or a zoomable picture (D375), its pieces on
+ * whole tiles, each cut into tiles and halved to a sixteenth, the sixteenths gathered and the smaller scales made from
+ * them. One piece on its way while the next is drawn. Stopped on `isCancelled` (the unfinished file taken away).
+ */
+export async function writePicture(o: {
+  projectId: string; width: number; height: number; format: PosterFormat; start: PictureStart;
+  /** Draws the piece at x, y of w by h pixels (on a canvas at least `room` larger each way: the largest piece plus that). */
+  drawPiece: (x: number, y: number, w: number, h: number) => Promise<PieceDrawn>;
+  pieceSize?: number; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
+}): Promise<{ file: string; bytes: number; credits: string | null; pieces: number }> {
+  const { width, height, format } = o, zoomable = format === 'tiles';
   const type = zoomable ? await tileType() : undefined;
-  const job = await Api.startPoster(o.projectId, {
-    name: r.name, width, height, format: r.format, credits: plan.credits, tileType: type,
-    ...(byPixels ? { dpi: null, paper: null, paperMm: null } : { dpi: r.dpi, paper: r.paper.name, paperMm: sheetMm(r.paper, r.landscape), bleedMm: bleedPixels(r) ? r.bleedMm : null }),
-  });
-  // A fresh renderer, at the exports' own finest quality, as for any export.
-  const renderer = new MapRenderer();
-  renderer.quality = { ...EXPORT_QUALITY };
-  renderer.caching = 'always';
-  const size = o.pieceSize ?? PIECE, margin = pieceMargin(lookPx);
+  const job = await Api.startPoster(o.projectId, { ...o.start, width, height, format, tileType: type });
+  const size = o.pieceSize ?? PIECE;
   // (A zoomable picture's pieces on whole tiles; a wide PNG's bands lower, the data service holding a band at a time.)
   const pieces = zoomable ? alignedPieces(width, height, size) : piecesOf(width, height, size, Math.min(size, bandRows(width)));
-  const canvas = new OffscreenCanvas(Math.max(...pieces.map((p) => p[2])) + 2 * margin, Math.max(...pieces.map((p) => p[3])) + 2 * margin);
-  const ctx = canvas.getContext('2d', { willReadFrequently: !zoomable }) as unknown as CanvasRenderingContext2D;
   // A zoomable picture's scales: the top one the picture's own; its sixteenths gathered whole (at 10,000 million pixels, 39 million).
   const top = zoomable ? zoomLevels(width, height) - 1 : 0, k16 = 2 ** GATHERED;
   const gathered = zoomable ? new OffscreenCanvas(Math.ceil(width / k16), Math.ceil(height / k16)) : null;
@@ -403,21 +406,15 @@ export async function makePoster(o: {
     for (let i = 0; i < pieces.length; i++) {
       if (o.isCancelled?.()) throw new Error('Poster stopped.');
       const [x, y, w, h] = pieces[i];
-      const part = [x - margin, y - margin, w + 2 * margin, h + 2 * margin] as const;
-      const detail = await detailForFrame(world, shot, 0, width, height, plan.terrain, part);
-      if (videoFills.length) await prepareVideos(videoFills, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(1, 0, 0, 1, -part[0], -part[1]);
-      renderFrame(ctx, renderer, world, engine, shot, 0, all, width, height, plan.basemap, plan.terrain, detail, lookPx);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const { canvas, sx, sy } = await o.drawPiece(x, y, w, h);
+      if (o.isCancelled?.()) throw new Error('Poster stopped.');
       let body: Uint8Array;
       if (zoomable) {
         // The piece on an opaque ground (as the PNG's white paper), its tiles, and its halves' to an eighth.
         let level = new OffscreenCanvas(w, h);
         const g = level.getContext('2d')!;
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-        g.drawImage(canvas, margin, margin, w, h, 0, 0, w, h);
+        g.drawImage(canvas, sx, sy, w, h, 0, 0, w, h);
         const tiles: Awaited<ReturnType<typeof tilesOf>> = [];
         for (let k = 0; ; k++) {
           if (k === GATHERED) { gathered!.getContext('2d')!.drawImage(level, x / k16, y / k16); break; }
@@ -427,7 +424,8 @@ export async function makePoster(o: {
         }
         body = packTiles(tiles);
       } else {
-        const pixels = ctx.getImageData(margin, margin, w, h).data;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
+        const pixels = ctx.getImageData(sx, sy, w, h).data;
         body = new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
       }
       // (One piece on its way while the next is drawn; the file takes them in order.)
@@ -446,10 +444,50 @@ export async function makePoster(o: {
       }
     }
     const fin = await Api.finishPoster(o.projectId, job.jobId);
-    return { ...fin, seconds: (performance.now() - started) / 1000, pieces: pieces.length };
+    return { ...fin, pieces: pieces.length };
   } catch (e) {
     await sending.catch(() => undefined);
     await Api.stopPoster(o.projectId, job.jobId).catch(() => undefined);
     throw e;
   }
+}
+
+/** (D909) What a poster's file is started with, from its request: the paper's size and sharpness, or none (a size in pixels). */
+export const pictureStart = (r: Pick<PosterRequest, 'name' | 'pixels' | 'dpi' | 'paper' | 'landscape' | 'bleedMm' | 'format'>, credits: string[]): PictureStart =>
+  r.pixels ? { name: r.name, credits, dpi: null, paper: null, paperMm: null } : { name: r.name, credits, dpi: r.dpi, paper: r.paper.name, paperMm: sheetMm(r.paper, r.landscape), bleedMm: bleedPixels(r) ? r.bleedMm : null };
+
+/** A poster drawn in pieces and written to its file; `onProgress` after each piece. Stopped on `isCancelled` (the unfinished file taken away). */
+export async function makePoster(o: {
+  projectId: string; world: World; engine: Engine; plan: PosterPlan;
+  onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean; pieceSize?: number;
+}): Promise<PosterResult> {
+  const started = performance.now();
+  const { plan, world, engine } = o, { width, height, shot, lookPx } = plan;
+  const r = plan.request, zoomable = r.format === 'tiles';
+  const all = PASS_DEFS.find((d) => d.name === 'all')!;
+  const videoFills = await preloadShot(world, shot, 0);
+  // A fresh renderer, at the exports' own finest quality, as for any export.
+  const renderer = new MapRenderer();
+  renderer.quality = { ...EXPORT_QUALITY };
+  renderer.caching = 'always';
+  const size = o.pieceSize ?? PIECE, margin = pieceMargin(lookPx);
+  // (The canvas the pieces are drawn on: the largest piece and the map round it.)
+  const pieces = zoomable ? alignedPieces(width, height, size) : piecesOf(width, height, size, Math.min(size, bandRows(width)));
+  const canvas = new OffscreenCanvas(Math.max(...pieces.map((p) => p[2])) + 2 * margin, Math.max(...pieces.map((p) => p[3])) + 2 * margin);
+  const ctx = canvas.getContext('2d', { willReadFrequently: !zoomable }) as unknown as CanvasRenderingContext2D;
+  const fin = await writePicture({
+    projectId: o.projectId, width, height, format: r.format, start: pictureStart(r, plan.credits), pieceSize: size, onProgress: o.onProgress, isCancelled: o.isCancelled,
+    drawPiece: async (x, y, w, h) => {
+      const part = [x - margin, y - margin, w + 2 * margin, h + 2 * margin] as const;
+      const detail = await detailForFrame(world, shot, 0, width, height, plan.terrain, part);
+      if (videoFills.length) await prepareVideos(videoFills, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(1, 0, 0, 1, -part[0], -part[1]);
+      renderFrame(ctx, renderer, world, engine, shot, 0, all, width, height, plan.basemap, plan.terrain, detail, lookPx);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return { canvas, sx: margin, sy: margin };
+    },
+  });
+  return { ...fin, seconds: (performance.now() - started) / 1000 };
 }

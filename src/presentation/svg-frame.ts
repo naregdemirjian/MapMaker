@@ -15,7 +15,7 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
 import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, FRONT_COLOR, FRONT_SIDE, mediaBox, drawTeeth, warsAt, type PassName, type TerritoryFill, type RenderOptions, type FrontTeeth } from '../render-engine/map-renderer.ts';
 import { SvgPen, SvgPath, withSvgPaths, esc, num } from '../export/svg-pen.ts';
-import { frameSetup, basemapFor, terrainFor, detailForFrame, drawShotOverlays, drawSpaceFrame, galaxyFramesReady, lookStyles, PASS_DEFS, type ExportPassDef } from './export-driver.ts';
+import { frameSetup, basemapFor, terrainFor, detailForFrame, drawShotOverlays, drawSpaceFrame, galaxyFramesReady, galaxyFramesOfShot, galaxyNeedAt, lookStyles, PASS_DEFS, type ExportPassDef } from './export-driver.ts';
 import { territoryPolygons, facesPolygons } from '../domain/data-export.ts';
 import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
@@ -181,12 +181,33 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
   if (isSpaceMap(space)) {
     // A space map (D110): the stars, realms, lanes and names through the pen (realms come as a picture: they are joined offscreen).
     if (spaceSettingsOf(space)?.catalogue === 'nearby') { await loadNearbyStars(); await loadExoplanets(); }
-    if (spaceSettingsOf(space)?.catalogue === 'galaxy') await galaxyFramesReady(spaceSettingsOf(space)?.galaxy, shot);
+    const galaxyMap = spaceSettingsOf(space)?.catalogue === 'galaxy';
+    if (galaxyMap) await galaxyFramesReady(spaceSettingsOf(space)?.galaxy, shot);
+    if (galaxyMap) {
+      // (D910) A galaxy map: the galaxy as a picture of its own, as the shot's frames draw it (through the one final path
+      // unless the shot asks for "Draft (as today)"; the render where the shot looks at it flat), on the sky it is added
+      // to (a drawing program cannot add light to what lies beneath: before, the galaxy was left out of the file over a
+      // dark sky); its marks above it in shapes and text.
+      const frames = galaxyFramesOfShot(world, shot);
+      try {
+        const back = PASS_DEFS.find((d) => d.name === 'background')!;
+        const def: ExportPassDef = { ...back, background: !shot.transparent };
+        const plain: ShotSettings = { ...shot, graticule: false, labels: false };
+        const need = frames ? galaxyNeedAt(world, plain, frame, def, W, H) : null;
+        if (need) await frames!.ready(need);
+        const sky = frameCanvas(W, H);
+        drawSpaceFrame(sky.ctx, world, engine, plain, frame, def, W, H, false, frames);
+        const url = sky.url();
+        if (url) mapLayers.push(layer('galaxy', 'The galaxy (a picture)', frameImage(url, W, H)));
+      } finally {
+        frames?.end();
+      }
+    }
     const pen = new SvgPen(W, H, 's');
-    withSvgPaths(() => drawSpaceFrame(pen.asContext(), world, engine, shot, frame, { ...all, overlays: false }, W, H, false));
+    withSvgPaths(() => drawSpaceFrame(pen.asContext(), world, engine, shot, frame, { ...all, overlays: false }, W, H, false, null, galaxyMap));
     note(pen);
     defs.push(pen.defs());
-    mapLayers.push(layer('stars', 'Stars, realms, lanes and names', pen.body()));
+    mapLayers.push(layer('stars', galaxyMap ? 'Star systems, realms, lanes and names' : 'Stars, realms, lanes and names', pen.body()));
   } else {
     const basemap = await basemapFor(world, shot.spaceId);
     const ground = await terrainFor(world, shot.spaceId, shot);

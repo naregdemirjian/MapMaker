@@ -22,6 +22,7 @@ const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
 const storyAllChosen = (s: AppStore) => { const w = s.world; if (!w) return []; const ids = new Set(chosenItems()); return storyNow(w).items.filter((i) => ids.has(i.id)); };
 const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { Api } from './api.ts';
+import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 import { copyLook, pasteLook, lookCopied, framable, frameThing, designNext } from './looks-stage.ts';
@@ -144,7 +145,8 @@ export const COMMANDS: Command[] = [
   { id: 'flat-bring', name: 'Bring in drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
   // (D640) The round trip: pictures edited in other programs and files sent and kept linked.
   { id: 'flat-linked', name: 'Linked files…', enabled: (s) => !!s.projectId && !!s.world, run: dialog('flat-linked') },
-  { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && !isSpaceMap(space(s)), run: dialog('poster') },
+  // (D909, the Galaxy Studio's step 6a) Galaxy maps too, where they are drawn in 3D: the galaxy through the final path.
+  { id: 'export-poster', name: 'Export a poster…', enabled: (s) => !!s.world && !!space(s) && (!isSpaceMap(space(s)) || galaxyPosters(s)), run: dialog('poster') },
   // (session-23) The films, posters and data exported, found from any page (before, only right after an export).
   { id: 'show-exports', name: 'Show the exports folder', enabled: (s) => !!s.projectId,
     run: (s) => { void Api.showFolder(s.projectId!, 'exports').catch((e) => s.toast(`The exports folder could not be shown: ${e instanceof Error ? e.message : String(e)}`, 'error')); } },
@@ -305,6 +307,9 @@ export const COMMANDS: Command[] = [
   { id: 'about', name: 'About Map Maker…', run: (s) => s.toast(`Map Maker, version ${s.appVersion || 'unknown'}.`) },
 ];
 
+/** (D909) Whether the map viewed is a galaxy map drawn in 3D (its posters come through the final path). */
+function galaxyPosters(s: AppStore): boolean { return spaceSettingsOf(space(s))?.catalogue === 'galaxy' && !!galaxyVolume(); }
+
 const BY_ID = new Map(COMMANDS.map((c) => [c.id, c]));
 export const command = (id: string): Command => { const c = BY_ID.get(id); if (!c) throw new Error(`No command ${id}`); return c; };
 
@@ -349,7 +354,8 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
     case 'add-countries': case 'add-cities': case 'prepare-heights': case 'guide-countries': return onlyEarth;
     case 'guide-states': return kind === 'planet' ? onlyEarth : 'Only on planet maps';
     case 'statistics': return 'Only on planet maps';
-    case 'import-borders': case 'export-poster': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
+    case 'import-borders': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
+    case 'export-poster': return kind !== 'space' ? 'Open a map first' : spaceSettingsOf(sp)?.catalogue === 'galaxy' ? 'Needs the galaxy drawn in 3D' : 'On space maps, only galaxy maps';
     case 'flat-send': case 'flat-bring': case 'flat-library': return 'Only on flat and city maps';
     case 'link-map': return 'Make a second map first';
     case 'delete': return 'Choose something first';

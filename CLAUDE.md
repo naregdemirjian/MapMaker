@@ -6,9 +6,9 @@ change it when the user changes a wish.
 ## Where things stand
 
 - **`main` holds everything to D653**. Work on
-  **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
-- **The interface review** (D485, plan D486, `docs/research/ui-review/`): built to D622; 2 left (the Galaxy
-  Studio's). Check a screen there first.
+  **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio is in.
+- **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; none left (plan:
+  `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
 - **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`), the workflow (D656,
   `docs/WORKFLOW_PLAN.md`, 5 decisions open), the timeline overhaul (D657 to D659, `docs/TIMELINE_PLAN.md`, 5 decisions open).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
@@ -93,8 +93,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   Maps connect only by links the user makes, **any map to any map** (D450; a right click on a map: rename, copy,
   link, delete); the globe zooms out only as far as they lead. The projects are a popup at the start.
 - **Custom solar systems (D451)** start blank: the user adds stars, planets, moons.
-- **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488–D491,
-  `docs/research/galaxy-studio/`): overhauled in another session (18 December); leave it alone here.
+- **Galaxy maps (D434, D435, D487)**: 3D photographs. **Galaxy Studio** (D488, `docs/research/galaxy-studio/`):
+  done, joined in (21 December; D489–D491, D900–D922; faults in its `PLAN.md` §11).
 - **Star maps with borders (D452 to D482, `docs/STAR_MAPS_PLAN.md`)**: flat, in light-years, a screen of their own
   (`src/ui/star/`); beside the 3D star maps (D110). Both kept (19 December).
 

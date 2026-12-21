@@ -5641,6 +5641,8 @@ try {
     await page.getByTestId('studio-step-interior').click();
     await page.getByTestId('studio-seed').fill('7');
     // A preset, explained; what follows from it.
+    // (planets-44, D913: the kinds in the "Start from ▾" menu.)
+    await page.getByTestId('studio-start-from').click();
     await page.getByTestId('studio-preset-young-volcanic').click();
     assert.match(await text('studio-explain'), /billion years old/);
     assert.match(await text('studio-readout-year'), /^365\.\d days$/);
@@ -5977,8 +5979,11 @@ try {
       return !document.querySelector('[data-testid=studio-status]') && !document.querySelector('[data-testid=studio-progress]') && d.startsWith('satellite:') && d !== w;
     }, was, { timeout: 240_000 });
     // (Its presets as they were, D268: by their names, none of the kinds only the second calculation makes.)
+    await page.getByTestId('studio-start-from').click();
+    await page.getByTestId('studio-kinds').waitFor();
     assert.equal(await page.getByTestId('studio-preset-lava').count() + await page.getByTestId('studio-preset-ice-age').count(), 0);
     assert.equal(await text('studio-preset-inactive'), 'Geologically inactive');
+    await page.getByTestId('studio-start-from').click();
     // Worked out by itself, as every planet is (D257), by the calculation it was made with.
     await settled('');
     assert.equal(await page.getByTestId('studio-readout-sea').count(), 0, 'no sea worked out from water');
@@ -6502,13 +6507,17 @@ try {
     const surface = async (re: RegExp) => { await page.waitForFunction((src) => new RegExp(src, 'i').test(document.querySelector('[data-testid=studio-why-surface]')?.textContent ?? ''), re.source, { timeout: 300_000 }); return text('studio-why-surface'); };
     await redrawn('');
     // The kinds of world, in order, each called by what it gives.
+    // (planets-44, D913: in the "Start from ▾" menu, each with a small picture and its note.)
+    const kindOf = async (id: string) => { if (!(await page.getByTestId('studio-kinds').count())) await page.getByTestId('studio-start-from').click(); await page.getByTestId(`studio-preset-${id}`).click(); };
+    await page.getByTestId('studio-start-from').click();
+    assert.equal(await page.locator('[data-testid=studio-kinds] img').count(), 15);
     assert.deepEqual(await page.locator('[data-testid^="studio-preset-"]').allTextContents(), [
       'Earth-like', 'Ice age', 'Snowball', 'Hot desert', 'Ocean world', 'Locked to its star', 'Venus-like', 'Scorched world', 'Lava world', 'Mars-like', 'Airless world',
       'Ancient supercontinent', 'Young volcanic world', 'Highly tectonic', 'High-gravity super-Earth',
     ]);
     // A scorched world: said what to expect, then worked out by itself; its seas boiled away, all of it scorched rock.
     let was = await drawnNow();
-    await page.getByTestId('studio-preset-scorched').click();
+    await kindOf('scorched');
     assert.match(await text('studio-explain'), /five times the sunlight/);
     await redrawn(was);
     assert.match(await text('studio-fate'), /^Sunlight boiled the seas/);
@@ -6517,7 +6526,7 @@ try {
     await h.screenshot('planet-studio-scorched-world');
     // An airless world: nothing holds air; dark grey rock whose days and nights are far apart.
     was = await drawnNow();
-    await page.getByTestId('studio-preset-airless').click();
+    await kindOf('airless');
     assert.match(await text('studio-explain'), /like the Moon/);
     await redrawn(was);
     await surface(/bare rock everywhere/);
@@ -6529,7 +6538,7 @@ try {
     await h.screenshot('planet-studio-airless-world');
     // A lava world: one face molten under a star that never sets, the other dark.
     was = await drawnNow();
-    await page.getByTestId('studio-preset-lava').click();
+    await kindOf('lava');
     assert.match(await text('studio-explain'), /stopped its turning/);
     await redrawn(was);
     assert.match(await surface(/molten rock \d+ %/), /bare rock \d+ %/i);

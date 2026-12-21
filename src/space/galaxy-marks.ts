@@ -114,9 +114,19 @@ function spaced(ctx: CanvasRenderingContext2D, em: number): void {
  * An arm's name in spaced capitals along the arm as seen (its letters following the curve, read left to right),
  * centred where the name belongs; written straight there if the arm is too short on screen for it.
  */
-export function armTitle(ctx: CanvasRenderingContext2D, view: SpaceView, name: string, at: Vec3, path: Vec3[] | undefined, colour: string, font: string): void {
+/** A box on the screen: left, top, right, bottom. */
+type Box = [number, number, number, number];
+const meets = (a: Box, b: Box): boolean => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+
+/**
+ * An arm's name in spaced capitals along the arm, read left to right. (start-92, D916) It keeps clear of `avoid` (the
+ * places' symbols and the home's name, on the Milky Way's first view crowded round the Sun, where the Orion–Cygnus
+ * Arm's name ran through them and the Sun's name was left out): it slides along its arm to the nearest place clear of
+ * them, or is left out. Returns the boxes of its letters as written (names keep clear of them), or null if left out.
+ */
+export function armTitle(ctx: CanvasRenderingContext2D, view: SpaceView, name: string, at: Vec3, path: Vec3[] | undefined, colour: string, font: string, avoid: readonly Box[] = []): Box[] | null {
   const u = view.unit, face = planeFacing(view);
-  if (face <= 0.02) return;
+  if (face <= 0.02) return null;
   const text = name.toUpperCase();
   let size = Math.max(9, 13.5 * u);
   ctx.save();
@@ -143,38 +153,47 @@ export function armTitle(ctx: CanvasRenderingContext2D, view: SpaceView, name: s
       const gap = size * 0.32;
       const widths = [...text].map((ch) => ctx.measureText(ch).width + gap);
       const length = widths.reduce((a, b) => a + b, 0) - gap;
-      const mid = Math.min(Math.max(cum[k], length / 2), total - length / 2);
-      if (length <= total * 0.96 && mid - length / 2 >= 0) {
+      // (Where it belongs first; then a little further along or back, each way in turn, until clear.)
+      const home = Math.min(Math.max(cum[k], length / 2), total - length / 2);
+      for (const shift of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) {
+        const mid = home + shift * length * 0.5;
+        if (!(length <= total * 0.96 && mid - length / 2 >= 0 && mid + length / 2 <= total)) continue;
         let s = mid - length / 2;
         // (Bent no more sharply than letters can follow: else written straight.)
         let ok = true, last: number | null = null;
-        const placed: Array<[string, number, number, number]> = [];
+        const placed: Array<[string, number, number, number]> = [], boxes: Box[] = [];
         [...text].forEach((ch, i) => {
           const c = s + (widths[i] - gap) / 2;
           const [x, y, ang] = along(q, cum, c);
           if (last !== null && Math.abs(Math.atan2(Math.sin(ang - last), Math.cos(ang - last))) > 0.5) ok = false;
           last = ang;
           placed.push([ch, x, y, ang]);
+          const r = size * 0.55;
+          boxes.push([x - r, y - r, x + r, y + r]);
           s += widths[i];
         });
-        if (ok) {
-          for (const [ch, x, y, ang] of placed) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillText(ch, 0, 0); ctx.restore(); }
-          ctx.restore();
-          return;
-        }
+        // (Too sharp a bend where it belongs: smaller, as before; further along, the next place.)
+        if (!ok) { if (shift === 0) break; continue; }
+        if (boxes.some((b) => avoid.some((a) => meets(a, b)))) continue;
+        for (const [ch, x, y, ang] of placed) { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillText(ch, 0, 0); ctx.restore(); }
+        ctx.restore();
+        return boxes;
       }
       size *= 0.82;
       if (size < 8) break;
     }
   }
-  // Straight, where it belongs.
+  // Straight, where it belongs (if clear).
   const p = view.project(at);
   if (p) {
-    ctx.font = `600 ${Math.max(8, 12 * u).toFixed(1)}px ${font}`;
+    const sz = Math.max(8, 12 * u);
+    ctx.font = `600 ${sz.toFixed(1)}px ${font}`;
     spaced(ctx, 0.25);
-    ctx.fillText(text, p[0], p[1]);
+    const w = ctx.measureText(text).width, box: Box = [p[0] - w / 2, p[1] - sz * 0.7, p[0] + w / 2, p[1] + sz * 0.7];
+    if (!avoid.some((a) => meets(a, box))) { ctx.fillText(text, p[0], p[1]); ctx.restore(); return [box]; }
   }
   ctx.restore();
+  return null;
 }
 
 /** The point at length `s` along a line of screen points, and the line's direction there. */

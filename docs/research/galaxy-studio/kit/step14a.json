@@ -1,0 +1,3 @@
+[{"name":"a-default","galaxy":"studio-default","size":560,"height":360,"camera":{"lon":-60,"lat":28,"zoom":-0.4,"rotation":0},"samples":10,"smallSamples":8},
+ {"name":"b-giant","galaxy":"start:giant","size":560,"height":360,"camera":{"lon":-60,"lat":28,"zoom":-0.4,"rotation":0},"samples":10,"smallSamples":8},
+ {"name":"c-sombrero","galaxy":"start:sombrero","size":560,"height":360,"camera":{"lon":-60,"lat":6,"zoom":0,"rotation":0},"samples":10,"smallSamples":8}]

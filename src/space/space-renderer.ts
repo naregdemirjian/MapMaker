@@ -63,7 +63,12 @@ export interface SpaceDrawOptions {
    * where the card cannot): a sample more each frame while the view rests, or with `still`, that many at once (an
    * export's frame).
    */
-  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number };
+  /**
+   * A galaxy in three dimensions (D434): drawn by the card in the view (as it gathers samples), at once with `still`
+   * samples (an export's draft frame), or (D910) its `picture` already drawn through the one final path for this view
+   * (as `galaxyAlpha` asks: light as opacity or on the sky), laid as it is.
+   */
+  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number; picture?: CanvasImageSource };
   /** A galaxy map's render (D434), under everything else: the view is then its picture view. */
   photo?: CanvasImageSource | null;
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
@@ -91,6 +96,15 @@ const FRONT_COLOUR = '#ff5c3a';
 const MEAN_STAR = 3.2;
 /** A number between 0 and 1 for a star (its twinkle's own pace and phase). */
 const hashOf = (id: number) => (Math.imul(id + 0x9e3779b9, 2654435761) >>> 0) / 4294967296;
+/**
+ * Whether a galaxy's light is laid as its opacity (on a see-through frame or a light sky) rather than added to the sky
+ * (D434); a picture drawn for a frame is drawn so (D910).
+ */
+export function galaxyAlpha(look: Pick<SkyLook, 'background'> | undefined, transparent: boolean): boolean {
+  const [br, bg, bb] = hexRgb((look ?? DEFAULT_SKY).background);
+  return transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+}
+
 const rgba = (hex: string, a: number) => { const [r, g, b] = hexRgb(hex); return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
 /** The holder of a star now (a star just given up to nobody has none: only its former holder's space shrinks). */
 const heldBy = (holdings: Map<number, Holding> | undefined, id: number): Holding | null => { const h = holdings?.get(id); return h && h.owner ? h : null; };
@@ -145,11 +159,14 @@ export class SpaceRenderer {
   lastStars: DrawnStar[] = [];
   /** Names drawn in the last frame (for tests). */
   lastNames: string[] = [];
+  /** (D917) The arms' names written in the last frame (for tests: start-92's names come back when zoomed in). */
+  lastArms: string[] = [];
 
   render(ctx: CanvasRenderingContext2D, view: SpaceView, cat: StarCatalogue | null, o: SpaceDrawOptions): void {
     const { width: W, height: H, unit: u } = view;
     this.lastStars = [];
     this.lastNames = [];
+    this.lastArms = [];
     const look = o.look ?? DEFAULT_SKY;
     this.look = look;
     ctx.save();
@@ -183,11 +200,15 @@ export class SpaceRenderer {
       // (space-82) An arm's name not written over another's; the stars' names keep clear of those written.
       this.armBoxes = [];
       if (atlas) {
+        // (start-92, D916) The arms' names keep clear of the places' symbols and the home's name (on the Milky Way's
+        // first view the Orion–Cygnus Arm's ran through the crowd round the Sun, and the Sun's name was left out), and
+        // the stars' names keep clear of their letters as written, not of a box at their middle.
+        const avoid = cat ? this.placeBoxes(ctx, view, cat, look) : [];
         for (const a of o.armNames) {
           const box = this.armBox(ctx, view, a.name.toUpperCase(), a.at, Math.max(9, 13.5 * view.unit), NAME_FONTS[look.nameFont]);
           if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
-          this.armBoxes.push(box);
-          armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont]);
+          const letters = armTitle(ctx, view, a.name, a.at, a.path, rgba(mix(look.names, '#c4d4ff', 0.35), 0.8), NAME_FONTS[look.nameFont], [...avoid, ...this.armBoxes]);
+          if (letters) { this.armBoxes.push(...letters); this.lastArms.push(a.name); }
         }
       } else this.armNames(ctx, view, o.armNames);
     }
@@ -658,8 +679,12 @@ export class SpaceRenderer {
     const vol = galaxyVolume();
     if (!vol) return false;
     const m = ctx.getTransform(), k = Math.max(0.25, Math.hypot(m.a, m.b));
-    const [br, bg, bb] = hexRgb(look.background);
-    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    const alpha = galaxyAlpha(look, transparent);
+    if (v.picture) {
+      this.lastVolume = { samples: 0, done: true, ready: true };
+      this.lay(ctx, v.picture, view, alpha);
+      return true;
+    }
     if (v.still) {
       const c = vol.still(v.galaxy, v.look, view, k, alpha, v.still);
       if (!c) return false;
@@ -702,8 +727,7 @@ export class SpaceRenderer {
   /** A galaxy map's render (D434), laid flat where its picture view puts it. */
   private photo(ctx: CanvasRenderingContext2D, view: PictureView, img: CanvasImageSource, look: SkyLook, transparent: boolean): void {
     const f = view.picture.fit;
-    const [br, bg, bb] = hexRgb(look.background);
-    const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
+    const alpha = galaxyAlpha(look, transparent);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, view.width, view.height); ctx.clip();
     if (!alpha) ctx.globalCompositeOperation = 'screen';
@@ -894,6 +918,29 @@ export class SpaceRenderer {
     const w = ctx.measureText(text).width * 1.15;
     ctx.font = was;
     return [p[0] - w / 2, p[1] - size * 0.7, p[0] + w / 2, p[1] + size * 0.7];
+  }
+  /**
+   * (start-92, D916) Where a galaxy map's places are drawn (its symbols, not its star systems) and the home's name (to the
+   * right of its symbol, where the names put it first): boxes the arms' names keep clear of.
+   */
+  private placeBoxes(ctx: CanvasRenderingContext2D, view: SpaceView, cat: StarCatalogue, look: SkyLook): Array<[number, number, number, number]> {
+    const u = view.unit, r = 7 * u, out: Array<[number, number, number, number]> = [];
+    const size = Math.max(10.5, 11.5 * u * (1 + 0.08 * Math.max(0, view.camera.zoom)));
+    for (const s of cat.stars) {
+      if (s.minor) continue;
+      const p = view.project([s.x, s.y, s.z]);
+      if (!p || p[0] < -20 || p[1] < -20 || p[0] > view.width + 20 || p[1] > view.height + 20) continue;
+      out.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
+      if (s.id === 0) {
+        const was = ctx.font;
+        ctx.font = `500 ${size.toFixed(1)}px ${NAME_FONTS[look.nameFont]}`;
+        const w = ctx.measureText(s.name).width;
+        ctx.font = was;
+        // (With the room the names keep round them, D180.)
+        out.push([p[0] + 9.5 * u - size * 0.9, p[1] - size * 0.9, p[0] + 9.5 * u + w + size * 0.9, p[1] + size * 0.9]);
+      }
+    }
+    return out;
   }
   /** The arms' names written in the last frame (the stars' names keep clear of them). */
   private armBoxes: Array<[number, number, number, number]> = [];
@@ -1209,7 +1256,10 @@ export class SpaceRenderer {
       // (words-62: with every name shown, still a little room, so two names do not read as one.)
       const px = o.names === 'all' ? size * 0.3 : size * 0.9, py = o.names === 'all' ? size * 0.1 : size * 0.4;
       const free = places.map(([bx, by]) => [bx, by - size / 2, bx + w, by + size / 2] as [number, number, number, number])
-        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && !discs.some((d) => d.id !== s.id && overlaps(box, d.box)));
+        // (start-92, D916: on a galaxy map the home's name is written first even where places crowd on it, as the
+        // Milky Way's first view has them round the Sun; their symbols are seen through its halo, the other names keep
+        // clear of it. Before, every place beside the Sun shut its name out.)
+        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && (atlas && s.id === 0 || !discs.some((d) => d.id !== s.id && overlaps(box, d.box))));
       if (!free) continue;
       if (o.names !== 'all' && ++written > most) break;
       boxes.push(free);

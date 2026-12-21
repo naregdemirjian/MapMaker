@@ -1,0 +1,80 @@
+// A small picture of a galaxy (step 7b, D913): a starting point, a variation, Surprise me, My galaxies, this project's
+// galaxies. Drawn by the graphics card's small lane (`GalaxyVolume.thumb`: small maps of its own, the quick picture,
+// the design's one exposure), one picture a frame so the studio stays quick, and kept while the app runs.
+import { useEffect, useRef, useState } from 'react';
+import { galaxyVolume } from '../../space/galaxy-volume.ts';
+import { galaxyShapeKey, appearanceOf } from '../../space/galaxy-look.ts';
+import { galaxyModel, type GalaxySettings } from '../../space/galaxy.ts';
+import { makeSpaceView, spaceCamera } from '../../space/space-view.ts';
+import type { Camera } from '../../render-engine/camera.ts';
+
+/** How a small picture sees its galaxy: tilted, as the studio opens; from the side; from above; or (D919) from so many degrees above the plane (the Sombrero's 6°). */
+export type ThumbView = 'tilted' | 'side' | 'above' | 'far' | number;
+// (D920: 'far', tilted from further off, for its little galaxies round it.)
+const cameraOf = (v: ThumbView): Camera => {
+  // (A little closer than the studio's own view: the galaxy fills the small frame.)
+  const c = { ...spaceCamera(), zoom: 0.35 };
+  return typeof v === 'number' ? { ...c, lat: v } : v === 'side' ? { ...c, lat: 0.5 } : v === 'above' ? { ...c, lat: 89.9 } : v === 'far' ? { ...c, zoom: c.zoom - 1.3 } : c;
+};
+
+/** The pictures made (kept while the app runs; the oldest go past 120). */
+const made = new Map<string, OffscreenCanvas>();
+const queue: Array<{ key: string; g: GalaxySettings; view: ThumbView; w: number; h: number; radius?: number; done: (c: OffscreenCanvas | null) => void }> = [];
+let running = false;
+const keyOf = (g: GalaxySettings, view: ThumbView, w: number, h: number, radius?: number) => `${galaxyShapeKey(g)}|${JSON.stringify(appearanceOf(g.appearance))}|${view}|${w}x${h}|${radius ?? ''}`;
+
+function pump(): void {
+  if (running) return;
+  running = true;
+  const next = () => {
+    const job = queue.shift();
+    if (!job) { running = false; return; }
+    let c = made.get(job.key) ?? null;
+    if (!c) {
+      const vol = galaxyVolume();
+      try {
+        c = vol ? vol.thumb(job.g, appearanceOf(job.g.appearance), makeSpaceView(job.radius ? { ...cameraOf(job.view), zoom: 0.1 } : cameraOf(job.view), job.w, job.h, job.radius ?? galaxyModel(job.g).radiusLy)) : null;
+      } catch { c = null; }
+      if (c) { made.set(job.key, c); if (made.size > 120) made.delete(made.keys().next().value!); }
+    }
+    job.done(c);
+    // (One a frame, with a breath between: the studio's own picture and its dials come first.)
+    setTimeout(() => requestAnimationFrame(next), 30);
+  };
+  requestAnimationFrame(next);
+}
+
+/** Asks for a picture; `cancel` drops the ask if it is still waiting. */
+function ask(g: GalaxySettings, view: ThumbView, w: number, h: number, radius: number | undefined, done: (c: OffscreenCanvas | null) => void): () => void {
+  const key = keyOf(g, view, w, h, radius), had = made.get(key);
+  if (had) { done(had); return () => undefined; }
+  const job = { key, g, view, w, h, radius, done };
+  queue.push(job);
+  pump();
+  return () => { const i = queue.indexOf(job); if (i >= 0) queue.splice(i, 1); };
+}
+
+/** How many pictures wait to be drawn (for the tests). */
+export const thumbsWaiting = (): number => queue.length + (running ? 1 : 0);
+
+/**
+ * A galaxy's small picture, `w` × `h` CSS pixels (drawn at the screen's own sharpness); `radius`: framed as a galaxy of
+ * this size would be (a variation beside yours: larger or smaller shows), else framed by its own.
+ */
+export function GalaxyThumb({ g, view = 'tilted', w, h, radius, testId, label }: { g: GalaxySettings; view?: ThumbView; w: number; h: number; radius?: number; testId?: string; label?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const dpr = Math.min(2, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr);
+  const key = keyOf(g, view, W, H, radius);
+  useEffect(() => {
+    setReady(false);
+    return ask(g, view, W, H, radius, (c) => {
+      const el = ref.current;
+      if (!el || !c) return;
+      el.width = W; el.height = H;
+      el.getContext('2d')!.drawImage(c, 0, 0);
+      setReady(true);
+    });
+  }, [key]);
+  return <canvas ref={ref} className={`gs-thumb ${ready ? 'ready' : ''}`} style={{ width: w, height: h }} data-testid={testId} data-ready={ready ? '1' : '0'} aria-label={label} role={label ? 'img' : undefined} />;
+}

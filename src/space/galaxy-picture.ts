@@ -5,8 +5,13 @@
 // single stars. Everything is worked out from the place in the galaxy (light-years), never from the
 // pixel, so the same galaxy painted small (while working) and large (baked) is the same picture, only
 // with more or less of its fine detail. Pure arithmetic: the same bytes in Node, the browser and a worker.
+import { gammaMedian, lnGamma, smoothParams, type SmoothPart } from './galaxy-smooth.ts';
 import { seeded } from '../presentation/looks.ts';
-import { samplePoint, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
+import { samplePointOf, type GalaxyArm, type GalaxyModel } from './galaxy.ts';
+import { cornerFactor, strandsOf, type ArmPattern, type Strand } from './galaxy-arms.ts';
+import type { StudioModel } from './galaxy-shape.ts';
+import { ringLightAt } from './galaxy-ring-light.ts';
+import { raggedLight, raggedNumbers, RAG_SMOOTH, scatteredAt } from './galaxy-ragged.ts';
 
 const RAD = Math.PI / 180;
 
@@ -80,7 +85,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
 export interface Cloud { x: number; y: number; r: number; lum: number; kind: 0 | 1; turn: number }
 
 /** An arm as the painter uses it. */
-interface PaintArm { a: GalaxyArm; tan: number; cos: number; lnRef: number }
+interface PaintArm { a: GalaxyArm & Partial<Strand>; tan: number; cos: number; lnRef: number }
 
 /** What is worked out once for a galaxy's picture (the same for every band of it). */
 export interface GalaxyPainter {
@@ -88,6 +93,17 @@ export interface GalaxyPainter {
   /** Paints rows y0 (inclusive) to y1 (exclusive): RGBA, opaque, the light of the galaxy on black. */
   rows(y0: number, y1: number): Uint8ClampedArray;
 }
+
+/**
+ * The arms a picture paints: the galaxy's arms and those only painted; (D916, D915's fault) a studio galaxy's strands
+ * where its arm pattern is fleecy, branching or angular (look 5's, galaxy-arms.ts), so that a computer without 3D and
+ * without a face-on picture draws them so (before, tidy and curved). A tidy, curved pattern keeps none: as before.
+ */
+export function paintedArms(m: GalaxyModel): Array<GalaxyArm & Partial<Strand>> {
+  return (m as { pattern?: ArmPattern }).pattern ? strandsOf(m as StudioModel) : [...m.arms, ...(m.paintArms ?? [])];
+}
+/** How far an arm lies at an angle as a share of its spiral's radius: 1 but on an angular strand (galaxy-arms.ts). */
+const cornerOf = (a: GalaxyArm & Partial<Strand>, beta: number): number => (a.angular ? cornerFactor(a as Strand, beta) : 1);
 
 /**
  * The clouds of a galaxy: star-forming regions and young clusters along its arms (most just outside the
@@ -98,17 +114,18 @@ export function cloudsOf(m: GalaxyModel, seed: number): Cloud[] {
   const gauss = (): number => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const S = m.radiusLy / 60000;
   const out: Cloud[] = [];
-  const all = [...m.arms, ...(m.paintArms ?? [])];
+  const all = paintedArms(m);
   let total = 0;
   for (const a of all) total += a.weight * (a.to - a.from);
   const inner = m.bar ? m.bar.half * 0.85 : m.bulge * 2.5;
   const count = Math.round(430 * Math.min(2, Math.max(0.5, total / 1100)));
-  for (let i = 0; i < count; i++) {
+  // (A galaxy without arms has no clouds along them, D902.)
+  for (let i = 0; all.length && i < count; i++) {
     let pick = rnd() * total, arm = all[0];
     for (const a of all) { pick -= a.weight * (a.to - a.from); if (pick <= 0) { arm = a; break; } }
     // (In clumps along the arm: several clouds near one another.)
     const beta = arm.from + rnd() * (arm.to - arm.from);
-    const R = arm.rRef * Math.exp(-(beta - arm.betaRef) * RAD * Math.tan(arm.pitch * RAD));
+    const R = arm.rRef * Math.exp(-(beta - arm.betaRef) * RAD * Math.tan(arm.pitch * RAD)) * cornerOf(arm, beta);
     if (R < inner || R > m.radiusLy * 0.97) continue;
     const w = arm.width * (0.6 + 0.5 * Math.min(1, R / (m.radiusLy * 0.5)));
     const members = 1 + Math.floor(rnd() * rnd() * 4);
@@ -147,7 +164,7 @@ function brightStars(m: GalaxyModel, seed: number): Float32Array {
   const S = m.radiusLy / 60000, count = 60000;
   const out = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) {
-    const { p, part } = samplePoint(m, rnd, { bulge: 0.08, arms: 0.6 });
+    const { p, part } = samplePointOf(m, rnd, { bulge: 0.08, arms: 0.6 });
     const b = Math.pow(rnd(), 7) * 1.5 + 0.06, t = rnd();
     // (Arms: mostly blue-white; the middle: yellow and orange; anywhere: now and then a red giant.)
     const warm = part === 0 ? 0.75 : part === 1 ? 0.18 : 0.4;
@@ -163,7 +180,7 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
   const E = pictureExtent(m), px = (2 * E) / size;
   const S = m.radiusLy / 60000;
   const warp = new Noise(spec.seed + 1), streak = new Noise(spec.seed + 2), dustN = new Noise(spec.seed + 3), fine = new Noise(spec.seed + 4);
-  const arms: PaintArm[] = [...m.arms, ...(m.paintArms ?? [])].map((a) => ({ a, tan: Math.tan(a.pitch * RAD), cos: Math.cos(a.pitch * RAD), lnRef: Math.log(a.rRef) }));
+  const arms: PaintArm[] = paintedArms(m).map((a) => ({ a, tan: Math.tan(a.pitch * RAD), cos: Math.cos(a.pitch * RAD), lnRef: Math.log(a.rRef) }));
   const meanPitch = m.arms.length ? m.arms.reduce((s, a) => s + a.pitch * a.weight, 0) / m.arms.reduce((s, a) => s + a.weight, 0) : 14;
   // Streaks follow spirals: one set wound as the arms are (the arms' own clouds), one more open (feathers and dust).
   const cotA = 1 / Math.tan(Math.max(6, meanPitch) * RAD), cotF = 1 / Math.tan(Math.min(40, meanPitch * 2 + 4) * RAD);
@@ -171,6 +188,16 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
   const inner = bar ? bar.half * 0.8 : m.bulge * 2.2;
   const clouds = cloudsOf(m, spec.seed), stars = brightStars(m, spec.seed);
   const R = m.radiusLy, lnR0 = Math.log(R * 0.1);
+  // (D914) A smooth middle seen face on: Sérsic's law in its ellipse, as much light in all as the old middle's; the kind's
+  // fades on the disc and its dust. None: as before.
+  const sp = (m as { smooth?: SmoothPart }).smooth, sq = sp ? smoothParams(sp, m.bulge, R, 1) : null;
+  const flat = sq ? (() => {
+    const n = sq.sersic, bn = gammaMedian(2 * n), re = sq.rh * 0.75;
+    const oldTotal = Math.log((m.bulge * 0.8) ** 2 / (0.8 * 1.15)) + lnGamma(2 / 0.9) - Math.log(0.9);
+    const lnC = oldTotal - (2 * Math.log(re) + Math.log(sq.axes[0] * sq.axes[1]) + Math.log(n) + lnGamma(2 * n) - 2 * n * Math.log(bn));
+    return { n, bn, re, C: Math.exp(lnC), core: sq.mid2[1], reach: sq.mid2[2] };
+  })() : null;
+  const discK = sp ? sp.disc : 1, dustK = sp ? sp.dust : 1;
 
   /** Octaves of noise drawn out along spirals: at the place whose spiral phase has cosine c and sine s, `around` cells round the galaxy, `along` per e-fold of radius. */
   const streaks = (n: Noise, c: number, s: number, lr: number, around: number, along: number, oct: number, ridged: boolean): number => {
@@ -193,9 +220,18 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
     return norm ? sum / norm : 0;
   };
 
+  /** (D914) The smooth middle's light face on at a place in the bar's frame (its heart the old middle's scale of light). */
+  const smoothFace = (bx: number, by: number): number => {
+    const f = flat!, e = Math.hypot(bx / sq!.axes[0], by / sq!.axes[1]), rr = Math.hypot(e, f.core);
+    return f.C * Math.exp(-f.bn * Math.pow(rr / f.re, 1 / f.n)) * (1 - smooth(0.6 * f.reach, f.reach, e * sq!.axes[0]));
+  };
   const rows = (y0: number, y1: number): Uint8ClampedArray => {
     const h = y1 - y0, n = size * h;
     const lum = new Float32Array(n * 3), tauOf = new Float32Array(n);
+    // (Step 11a, D917: the rings, as the maps read their field; none without rings.)
+    const rings = (m as Partial<StudioModel>).rings?.length ? (m as StudioModel).rings! : null;
+    // (Step 12a, D918: a ragged galaxy or a starburst, as its maps draw it, without their clumps; none: as before.)
+    const rg = (m as Partial<StudioModel>).ragged ?? null, rn = rg ? raggedNumbers(rg, R, m.disc) : null, rl2 = rg ? raggedLight(rg, R, m.disc) : null;
     for (let j = y0; j < y1; j++) {
       const y = E - (j + 0.5) * px;
       for (let i = 0; i < size; i++) {
@@ -223,10 +259,12 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
         let armLight = 0, armBroad = 0, lane = 0, glowBand = 0;
         for (const pa of arms) {
           const a = pa.a;
-          for (let turn = -1; turn <= 1; turn++) {
+          // (Six turns of the circle, D902: a studio galaxy's tightly wound arms go round up to four times; today's arms
+          // lie within the last three, so the others add nothing to them.)
+          for (let turn = -4; turn <= 1; turn++) {
             const b = beta + 360 * turn;
             if (b < a.from - 25 || b > a.to + 25) continue;
-            const lnRa = pa.lnRef - (b - a.betaRef) * RAD * pa.tan;
+            const lnRa = pa.lnRef - (b - a.betaRef) * RAD * pa.tan + (a.angular ? Math.log(cornerOf(a, b)) : 0);
             const d = r * (lnr - lnRa) * pa.cos;
             const w = a.width * (0.6 + 0.5 * Math.min(1, r / (R * 0.5))) * (0.8 + 0.55 * a.weight);
             const strong = Math.pow(a.weight, 1.6);
@@ -243,7 +281,10 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
           }
         }
         const insideBar = smooth(inner * 0.55, inner * 1.7, r);
-        armLight = Math.min(1.5, armLight) * insideBar; armBroad = Math.min(1.6, armBroad) * insideBar; lane = Math.min(1.5, lane) * smooth(inner * 0.45, inner * 1.2, r) * (0.15 + 0.85 * smooth(-0.2, 0.3, cloudy(warp, wx + 31000 * S, wy, 6500, 2, false)));
+        armLight = Math.min(1.5, armLight) * insideBar; armBroad = Math.min(1.6, armBroad) * insideBar;
+        const rl = rings ? ringLightAt(rings, wx, wy) : null;
+        if (rl) armLight += rl.young;
+        lane = Math.min(1.5, lane) * smooth(inner * 0.45, inner * 1.2, r) * (0.15 + 0.85 * smooth(-0.2, 0.3, cloudy(warp, wx + 31000 * S, wy, 6500, 2, false)));
 
         // Clouds: drawn out along the arms, feathers more open than they are, and round ones of every size.
         const phiA = lr * cotA + betaRad, cA = Math.cos(phiA), sA_ = Math.sin(phiA);
@@ -263,7 +304,7 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
         // Old stars: the bulge, the bar, the disc.
         const bx = x * barC + y * barS, by = -x * barS + y * barC;
         const re = Math.hypot(bx * 0.8, by * 1.15);
-        const bulge = Math.exp(-Math.pow(re / (m.bulge * 0.8), 0.9));
+        const bulge = flat ? smoothFace(bx, by) : Math.exp(-Math.pow(re / (m.bulge * 0.8), 0.9));
         const core = Math.exp(-r0 / (m.bulge * 0.14));
         let barLight = 0;
         if (bar) {
@@ -282,15 +323,23 @@ export function galaxyPainter(spec: GalaxyPictureSpec): GalaxyPainter {
         const swirlN = streaks(dustN, cF, sF_, lr * 0.6 + 9.2, 2.2, 2.4, 3, true);
         const swirl = (1 - smooth(inner * 0.5, inner * 1.5, r)) * smooth(m.bulge * 0.2, m.bulge * 1.3, r0) * Math.pow(Math.max(0, swirlN * 0.8 + blot * 0.5 + 0.1), 2) * 2.4 * (1 - 0.85 * Math.min(1, barLight * 1.6));
         const gap = Math.max(0, 1 - armBroad * 1.3);
-        const tau = dustEnv * (lane * (0.5 + 1.1 * Math.max(0, dA) + 0.5 * Math.max(0, dR) + 0.5 * Math.max(0, blot)) * (1.5 + 1.3 * (1 - smooth(0.25, 0.6, rho))) + threads * (0.3 + 0.8 * Math.min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff) + Math.pow(Math.max(0, wisps + 0.05), 2) * 1.6 * (0.12 + Math.min(1, lane) + 0.25 * Math.min(1, armBroad))) + swirl;
+        const tau = dustK * dustEnv * (lane * (0.5 + 1.1 * Math.max(0, dA) + 0.5 * Math.max(0, dR) + 0.5 * Math.max(0, blot)) * (1.5 + 1.3 * (1 - smooth(0.25, 0.6, rho))) + threads * (0.3 + 0.8 * Math.min(1.2, armBroad)) + gap * 0.5 * (0.75 - 0.5 * puff) + Math.pow(Math.max(0, wisps + 0.05), 2) * 1.6 * (0.12 + Math.min(1, lane) + 0.25 * Math.min(1, armBroad))) + swirl;
 
         // Light, before the dust: red, green, blue. Old stars warm (bluer far out), young ones blue-white.
-        const young = (armLight * (0.42 + 0.8 * clump) + armBroad * 0.1 * flock) * mid * 2.3 + mid * flock * flock * 0.1;
-        const old = disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35;
-        const haze = Math.exp(-r / (m.disc * 6)) * (1 - smooth(0.9, 1.17, rho)) * 0.08 * (0.6 + 0.6 * flock);
+        let young = ((armLight * (0.42 + 0.8 * clump) + armBroad * 0.1 * flock) * mid * 2.3 + mid * flock * flock * 0.1) * discK;
+        let old = (disc * (0.62 + 0.3 * puff + 0.2 * sA) * 0.95 + armBroad * disc * 0.35 + (rl ? rl.old * disc : 0)) * discK;
+        if (rn && rl2) {
+          // (D918: the arms' share; the scattered and the burst's young light, all of it (the painter has no clouds), as
+          // bright for the maps' as the painter's arms are; the old disc moved off the middle.)
+          const rb = r0 / rn.share[3];
+          young = young * rn.share[2] + ((rl2.scattered * scatteredAt(rn, wx, wy) * edge * (0.6 + 0.8 * puff) + rl2.burst * Math.exp(-rb * rb)) / RAG_SMOOTH) * 2.3 * discK;
+          const ox = x - rn.old[0], oy = y - rn.old[1], c = rn.young[3], sn = rn.young[4];
+          old *= Math.exp((r0 - Math.hypot(ox * c + oy * sn, (-ox * sn + oy * c) / rn.old[3])) * rn.old[2]);
+        }
+        const haze = Math.exp(-r / (m.disc * 6)) * (1 - smooth(0.9, 1.17, rho)) * 0.08 * (0.6 + 0.6 * flock) * discK;
         // Glowing gas along the arms' inner edges, in ragged patches.
         const pinkN = cloudy(fine, wx - 9100 * S, wy + 4700 * S, 1700, 4, false);
-        const pink = Math.min(1.3, glowBand) * insideBar * Math.pow(Math.max(0, pinkN + 0.05), 2) * mid * 9;
+        const pink = (rl ? Math.min(1.3, glowBand) * insideBar + rl.glow : Math.min(1.3, glowBand) * insideBar) * Math.pow(Math.max(0, pinkN + 0.05), 2) * mid * 9 * discK;
         const cool = smooth(0.15, 0.6, rho);
         let cr = old * (1.0 - 0.2 * cool) + young * 0.66 + haze * 0.42 + bulge * 1.2 + barLight * 1.7 + core * 3.4;
         let cg = old * (0.85 - 0.05 * cool) + young * 0.78 + haze * 0.55 + bulge * 1.02 + barLight * 1.42 + core * 3.2;

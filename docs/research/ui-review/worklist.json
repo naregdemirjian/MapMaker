@@ -13486,8 +13486,8 @@
    "size": "medium",
    "where": "Planet Studio › top row of kinds (Earth-like, Ice age…)",
    "text": "Put the 15 ready-made kinds in one 'Start from ▾' menu, each with a small picture, instead of a row of words across the top.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D913 (with the Galaxy Studio's step 7b): one \"Start from ▾\" menu, each kind with a small picture and its note"
   },
   {
    "pid": "planets-45",
@@ -18538,8 +18538,8 @@
    "size": "small",
    "where": "First screen after making the Milky Way",
    "text": "Names near the Sun overlap each other at the first view.",
-   "state": "to do",
-   "note": ""
+   "state": "done",
+   "note": "D916 (with the Galaxy Studio's step 9c): the arms' names slide along their arms clear of the places and the home's name, or are left out; the home's name is written first even where places crowd on it; names keep clear of the arms' letters as written"
   },
   {
    "pid": "start-97",

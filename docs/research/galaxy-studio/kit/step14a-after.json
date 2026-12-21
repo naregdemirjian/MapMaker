@@ -1,0 +1,9 @@
+[{"name": "a-default", "galaxy": "studio-default", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 28, "zoom": -0.4, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "a2-default-halo", "galaxy": "set:default;halo=4;haloSize=3", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 28, "zoom": -0.4, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "b-giant", "galaxy": "start:giant", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 28, "zoom": -0.4, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "c-sombrero", "galaxy": "start:sombrero", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 6, "zoom": 0, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "d-fornax", "galaxy": "start:fornax", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 60, "zoom": 0.3, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "e-df2", "galaxy": "start:df2", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 60, "zoom": 0.3, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "f-malin1", "galaxy": "start:malin1", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 40, "zoom": 0, "rotation": 0}, "samples": 10, "smallSamples": 8},
+ {"name": "g-little", "galaxy": "set:default;little=1;littleCount=8", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 28, "zoom": -1.0, "rotation": 0}, "samples": 8, "smallSamples": 6},
+ {"name": "h-clusters", "galaxy": "set:giant;clusters=6000", "size": 560, "height": 360, "camera": {"lon": -60, "lat": 28, "zoom": 2.2, "rotation": 0}, "target": [110000, 0, 0], "samples": 8, "smallSamples": 6}]

@@ -1,0 +1,5 @@
+[{"name":"a-default-side","galaxy":"studio-default","size":900,"height":330,"camera":{"lon":-60,"lat":0.5,"zoom":0.3,"rotation":0},"samples":12,"smallSamples":10},
+ {"name":"b-default-close","galaxy":"studio-default","size":900,"height":330,"camera":{"lon":-60,"lat":0.5,"zoom":1.2,"rotation":0},"samples":24,"smallSamples":10},
+ {"name":"c-milkyway-side","galaxy":"milkyway","size":900,"height":330,"camera":{"lon":-60,"lat":0.5,"zoom":0.3,"rotation":0},"samples":12,"smallSamples":10},
+ {"name":"g-lens-side","galaxy":"start:lens","size":900,"height":330,"camera":{"lon":-60,"lat":0.5,"zoom":0.3,"rotation":0},"samples":12,"smallSamples":10},
+ {"name":"h-sombrero","galaxy":"start:sombrero","size":900,"height":330,"camera":{"lon":-60,"lat":0.5,"zoom":0.3,"rotation":0},"samples":12,"smallSamples":10}]

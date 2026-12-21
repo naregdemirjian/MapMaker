@@ -7,12 +7,14 @@ import { createRoot } from 'react-dom/client';
 import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
-import { galaxyVolume, setGalaxyVolume, setDesignDraft } from '../space/galaxy-volume.ts';
-import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
-import { DEFAULT_APPEARANCE } from '../space/galaxy-look.ts';
-import { makeSpaceView } from '../space/space-view.ts';
+import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
+import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
+import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
+import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
+import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
-import { galaxyRenderJob } from './galaxy-render-job.ts';
+import { galaxyRenderJob, renderGalaxy, lastGalaxyRender } from './galaxy-render-job.ts';
+import { finalTiny } from '../presentation/galaxy-tiles.ts';
 import { lastMeter } from '../space/galaxy-content.ts';
 import { spaceSettingsOf as galaxySettingsOf } from '../world-model/world-settings.ts';
 import { App } from './App.tsx';
@@ -37,6 +39,10 @@ import * as flatGround from '../domain/flat-ground.ts';
 import * as flatThings from '../domain/flat-things.ts';
 import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
+import { setTinyFilms } from '../presentation/galaxy-film.ts';
+import { watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState } from './galaxy-film-job.ts';
+import { galaxyPosterPlan, makeGalaxyPoster, planShot, setTinyFinals, drawGalaxyPosterPreview } from '../presentation/galaxy-poster.ts';
+import { galaxyPicturesDrawn } from '../presentation/galaxy-frames.ts';
 import { svgFrame } from '../presentation/svg-frame.ts';
 import { decodeCountries, COUNTRY_GROUP_COLORS } from '../domain/countries.ts';
 import { MapRenderer, EXPORT_QUALITY } from '../render-engine/map-renderer.ts';
@@ -81,6 +87,9 @@ import { starMapSettings } from '../world-model/star-map.ts';
 import { shownStars, starPoint } from '../render-engine/stars.ts';
 import { stripLayout } from './star/side-strip.ts';
 
+/** (D909) The final picture begun in the background by the tests. */
+let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
+
 // A small read-only window into the live state, used by the automated interface tests.
 // It changes nothing; everything the tests do to the project goes through the interface itself.
 (window as unknown as { __mapmaker: unknown }).__mapmaker = {
@@ -93,7 +102,7 @@ import { stripLayout } from './star/side-strip.ts';
   resetJobs,
   /** The Galaxy Studio's draft for the tests (D491): 'quick', 'low' (the 3D at low detail, as on a graphics card) or null (by the card). */
   setDesignDraft,
-  galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false } : null; },
+  galaxyVolume() { const v = galaxyVolume(); return v ? { ok: v.ok, meter: { ...lastMeter }, drawn: shownSpace()?.volume ?? null, picture: shownSpace()?.picture ?? false, finalBusy: v.finalBusy } : null; },
   /**
    * A galaxy drawn at once by the graphics card (its `still`, as exports draw it) in a view, `w` by `h`, with the default
    * look: its pixels (red, green, blue), for the fingerprints of today's galaxies (D489). Null where the card cannot.
@@ -108,6 +117,193 @@ import { stripLayout } from './star/side-strip.ts';
     for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     return rgb;
   },
+  /** (D900) The galaxy's part of the computer test (`quick`: small sizes), and the card lost on purpose, as a reset would. */
+  galaxyCardTest(quick = false) { return runGalaxyCardTest({ quick }); },
+  loseGalaxyCard: loseCardForTest,
+  /** (D900) The slices' times as seen lately (ms, a frame's wait included), and whether the 3D is there now. */
+  galaxySlices() { const v = galaxyVolume(); return v ? { ok: v.ok, times: [...v.sliceTimes], ends: [...v.sliceEnds] } : null; },
+  /**
+   * (D900) A small render made whole, then again with the card lost after its first tile and gone on with once it is
+   * back (the tiles made kept): how many tiles each made, and how far the two pictures are apart (levels in 255).
+   */
+  async galaxyRenderResume(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 4) {
+    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), o = { samples, tile: 128, map: 2048, smallSamples: 4 };
+    const pixels = (c: OffscreenCanvas) => c.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const whole = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, shot, o);
+    const a = pixels(whole.canvas);
+    const made = new Set<string>();
+    let into: OffscreenCanvas | undefined, first = 0, second = 0, lostAt = '';
+    try {
+      await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, shot, { ...o, onCanvas: (c) => { into = c; }, onTile: (x, y) => { made.add(`${x},${y}`); first++; if (first === 1) { lostAt = `${x},${y}`; loseCardForTest(); } } });
+    } catch (e) { if ((e as Error).name !== 'CardLost') throw e; }
+    let v = galaxyVolume();
+    for (let i = 0; i < 60 && !v?.ok; i++) { await new Promise((r) => setTimeout(r, 250)); v = galaxyVolume(); }
+    if (!v?.ok) return null;
+    const again = await v.render(g, DEFAULT_APPEARANCE, shot, { ...o, done: made, into, onTile: () => { second++; } });
+    const b = pixels(again.canvas);
+    let most = 0, sum = 0;
+    for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; }
+    return { tiles: Math.ceil(w / 128) * Math.ceil(h / 128), first, second, lostAt, kept: again.canvas === into, most, mean: sum / a.length, exposure: [whole.exposure, again.exposure] };
+  },
+  /**
+   * (D909) A galaxy's final picture drawn whole (one tile) and again in tiles of `tile` px: how far apart (levels in
+   * 255: on average, at most, and on average within 3 px of the tiles' joins and away from them), the seconds each took,
+   * and the tiled picture's pixels (red, green, blue) when `pixels`. The plan's measure "pieces match the whole".
+   */
+  async galaxyTilesAgainstWhole(g: GalaxySettings, camera: Camera, w: number, h: number, o: { samples?: number; tile?: number; map?: number; smallSamples?: number; pixels?: boolean } = {}) {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), T = o.tile ?? 128;
+    const base = { samples: o.samples ?? 8, map: o.map ?? 4096, smallSamples: o.smallSamples ?? 8 };
+    const px = (c: OffscreenCanvas) => c.getContext('2d')!.getImageData(0, 0, w, h).data;
+    let t0 = performance.now();
+    const whole = px((await v.render(g, DEFAULT_APPEARANCE, shot, { ...base, tile: Math.max(w, h) })).canvas);
+    const wholeS = (performance.now() - t0) / 1000;
+    t0 = performance.now();
+    const tiled = px((await v.render(g, DEFAULT_APPEARANCE, shot, { ...base, tile: T })).canvas);
+    const tiledS = (performance.now() - t0) / 1000;
+    let sum = 0, most = 0, nearSum = 0, near = 0, farSum = 0, far = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const d = (Math.abs(whole[i] - tiled[i]) + Math.abs(whole[i + 1] - tiled[i + 1]) + Math.abs(whole[i + 2] - tiled[i + 2])) / 3;
+      sum += d; most = Math.max(most, Math.abs(whole[i] - tiled[i]), Math.abs(whole[i + 1] - tiled[i + 1]), Math.abs(whole[i + 2] - tiled[i + 2]));
+      const dx = Math.min(x % T, T - 1 - (x % T)), dy = Math.min(y % T, T - 1 - (y % T));
+      const atJoin = (x >= T - 3 && x < w - (w % T || T) + 3 && dx < 3) || (y >= T - 3 && y < h - (h % T || T) + 3 && dy < 3);
+      if (atJoin) { nearSum += d; near++; } else { farSum += d; far++; }
+    }
+    const rgb = o.pixels ? Array.from({ length: w * h * 3 }, (_, k) => tiled[Math.floor(k / 3) * 4 + (k % 3)]) : null;
+    const wholeRgb = o.pixels ? Array.from({ length: w * h * 3 }, (_, k) => whole[Math.floor(k / 3) * 4 + (k % 3)]) : null;
+    return { mean: sum / (w * h), most, joins: near ? nearSum / near : 0, away: far ? farSum / far : 0, wholeS, tiledS, rgb, wholeRgb };
+  },
+  /** (D909) Final pictures with a few samples and small maps, for the tests (null: as asked). */
+  setTinyFinals,
+  /** (D922) Tiny films (their size and frames a second), frames of a film watched, and the film under way. */
+  setTinyFilms, watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState,
+  /**
+   * (D913) A sheet of galaxies drawn by the studio's small lane (`thumb`), `cols` a row, each `w` × `h` with its words
+   * under it: Surprise me's sheet of variety. A PNG as a data URL; null without a graphics card.
+   */
+  async galaxySheet(gs: GalaxySettings[], words: string[], cols: number, w: number, h: number): Promise<string | null> {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const rows = Math.ceil(gs.length / cols), lh = 22, sheet = new OffscreenCanvas(cols * w, rows * (h + lh)), ctx = sheet.getContext('2d')!;
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, sheet.width, sheet.height);
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
+    gs.forEach((g, i) => {
+      const x = (i % cols) * w, y = Math.floor(i / cols) * (h + lh);
+      const c = v.thumb(g, appearanceOf(g.appearance), makeSpaceView({ ...spaceCamera(), zoom: 0.35 }, w, h, galaxyModel(g).radiusLy));
+      if (c) ctx.drawImage(c, x, y);
+      ctx.fillText(words[i] ?? '', x + w / 2, y + h + 15, w - 8);
+    });
+    const blob = await sheet.convertToBlob({ type: 'image/png' });
+    return await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); });
+  },
+  /** (D910) How many frames' galaxy pictures shots have drawn through the final path since the page opened. */
+  galaxyPicturesDrawn,
+  /**
+   * (D909) A galaxy poster made through the final path (not the window): a size in pixels of a view of `screen`, as a PNG
+   * or a zoomable picture, in pieces of `pieceSize`; then the same picture drawn by a render (tiles of 512, on a canvas):
+   * the file, its size, how many pieces, the seconds, and the render's pixels (red, green, blue, as base64).
+   */
+  async galaxyPosterTest(g: GalaxySettings, camera: Camera, screen: [number, number], pixels: number, format: 'png' | 'tiles', o: { samples?: number; pieceSize?: number; smallSamples?: number; map?: number; compare?: boolean } = {}) {
+    const projectId = store.projectId;
+    if (!projectId || !galaxyVolume()) return null;
+    const req = { spaceId: store.spaceId, camera, time: store.time, screen, paper: PAPERS[0], landscape: true, dpi: 300, pixels, format, name: 'Galaxy poster test' };
+    const plan = galaxyPosterPlan(req, g, DEFAULT_APPEARANCE, o.samples ?? 2);
+    const made = await makeGalaxyPoster({ projectId, plan, pieceSize: o.pieceSize, smallSamples: o.smallSamples ?? 4, map: o.map ?? 2048 });
+    if (o.compare === false) return { file: made.file, bytes: made.bytes, pieces: made.pieces, seconds: made.seconds, width: plan.width, height: plan.height, rgb: '' };
+    const r = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, planShot(plan), { samples: plan.samples, tile: 512, smallSamples: o.smallSamples ?? 4, map: o.map ?? 2048 });
+    const px = r.canvas.getContext('2d')!.getImageData(0, 0, plan.width, plan.height).data, rgb = new Uint8Array(plan.width * plan.height * 3);
+    for (let i = 0; i < plan.width * plan.height; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+    let bin = '';
+    for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
+    return { file: made.file, bytes: made.bytes, pieces: made.pieces, seconds: made.seconds, width: plan.width, height: plan.height, rgb: btoa(bin) };
+  },
+  /**
+   * (D909) A piece of a galaxy poster on a paper (`rect`: x, y, w, h of the sheet's pixels), drawn through the final path
+   * exactly as the whole poster would draw it there (its small copy, exposure and close maps the whole sheet's): its
+   * pixels (red, green, blue, as base64), the sheet's size, the light-years a pixel spans, the seconds.
+   */
+  async galaxyPosterPiece(g: GalaxySettings, camera: Camera, screen: [number, number], paperId: string, landscape: boolean, dpi: number, rect: [number, number, number, number], samples: number) {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const req = { spaceId: store.spaceId, camera, time: store.time, screen, paper: PAPERS.find((p) => p.id === paperId)!, landscape, dpi, pixels: null, format: 'png' as const, name: 'piece' };
+    const plan = galaxyPosterPlan(req, g, DEFAULT_APPEARANCE, samples), t0 = performance.now();
+    const pass = await v.finalBegin(g, DEFAULT_APPEARANCE, planShot(plan), { samples });
+    const [x, y, w, h] = rect, rgb = new Uint8Array(w * h * 3);
+    try {
+      for (let ty = Math.floor(y / 512) * 512; ty < y + h; ty += 512) for (let tx = Math.floor(x / 512) * 512; tx < x + w; tx += 512) {
+        const x0 = Math.max(x, tx), y0 = Math.max(y, ty), x1 = Math.min(x + w, tx + 512), y1 = Math.min(y + h, ty + 512);
+        const px = await v.finalTile(pass, x0, y0, x1 - x0, y1 - y0);
+        for (let r = 0; r < y1 - y0; r++) for (let c = 0; c < x1 - x0; c++) { const i = (r * (x1 - x0) + c) * 4, o = ((y0 - y + r) * w + x0 - x + c) * 3; rgb[o] = px[i]; rgb[o + 1] = px[i + 1]; rgb[o + 2] = px[i + 2]; }
+      }
+    } finally { v.finalEnd(pass); }
+    let bin = '';
+    for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
+    return { width: plan.width, height: plan.height, lyPerPixel: plan.lyPerPixel, closeTexel: pass.closeTexel, exposure: pass.exposure, seconds: (performance.now() - t0) / 1000, rgb: btoa(bin) };
+  },
+  /** (D909) A galaxy poster's sheet drawn small and at once (the window's small picture): its pixels (red, green, blue, as base64). */
+  galaxyPosterSheet(g: GalaxySettings, camera: Camera, screen: [number, number], paperId: string, landscape: boolean, dpi: number, width: number) {
+    const req = { spaceId: store.spaceId, camera, time: store.time, screen, paper: PAPERS.find((p) => p.id === paperId)!, landscape, dpi, pixels: null, format: 'png' as const, name: 'sheet' };
+    const plan = galaxyPosterPlan(req, g, DEFAULT_APPEARANCE, 1), c = new OffscreenCanvas(1, 1);
+    if (!drawGalaxyPosterPreview(c, plan, width)) return null;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, rgb = new Uint8Array(c.width * c.height * 3);
+    for (let i = 0; i < c.width * c.height; i++) { rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2]; }
+    let bin = '';
+    for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
+    return { width: c.width, height: c.height, rgb: btoa(bin) };
+  },
+  /** (D909) A zoomable picture's tile (its bytes as base64) decoded by the browser: its pixels (red, green, blue, as base64), its size. */
+  async decodeTile(b64: string) {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes]));
+    const c = new OffscreenCanvas(bmp.width, bmp.height), ctx = c.getContext('2d')!;
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data, rgb = new Uint8Array(bmp.width * bmp.height * 3);
+    for (let i = 0; i < bmp.width * bmp.height; i++) { rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2]; }
+    let bin = '';
+    for (let i = 0; i < rgb.length; i += 0x8000) bin += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
+    return { width: bmp.width, height: bmp.height, rgb: btoa(bin) };
+  },
+  /**
+   * (D909) A final picture begun in the background (a render of a galaxy, `w` by `h`, through the final path), for the
+   * test of the studio and a big picture sharing the card; `galaxyFinalDone` waits for it: its seconds, its pixels (base64).
+   */
+  galaxyFinalStart(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 4) {
+    const v = galaxyVolume();
+    if (!v) return false;
+    const t0 = performance.now();
+    finalRun = v.render(g, DEFAULT_APPEARANCE, shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), { samples, tile: 128, map: 2048, smallSamples: 4 }).then((r) => {
+      const px = r.canvas.getContext('2d')!.getImageData(0, 0, w, h).data;
+      let bin = '';
+      for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode(...px.subarray(i, i + 0x8000));
+      return { seconds: (performance.now() - t0) / 1000, rgba: btoa(bin) };
+    });
+    return true;
+  },
+  galaxyFinalDone() { return finalRun; },
+  galaxyFinalBusy() { return !!galaxyVolume()?.finalBusy; },
+  /** (D909) The time the studio's quick picture has taken while final pictures were made (ms). */
+  galaxyHeldSpent() { return galaxyVolume()?.heldSpent ?? 0; },
+  /**
+   * (D901) A galaxy's face-on picture (as kept at Use or Apply, `size` px) beside the 3D's from the same place (straight
+   * down, `samples` a pixel, without the far galaxies): both pixels (red, green, blue), and the face's time (ms).
+   */
+  async galaxyFaceCheck(g: GalaxySettings, size: number, samples = 16) {
+    const v = galaxyVolume();
+    if (!v) return null;
+    const look = { ...DEFAULT_APPEARANCE };
+    const t0 = performance.now(), f = v.face(g, look, size), ms = performance.now() - t0;
+    if (!f) return null;
+    const sharp = await v.render(g, look, faceShot(size, f.extent), { samples, map: 2048, tile: 256, background: false, smallSamples: 8 });
+    const rgb = (c: OffscreenCanvas) => { const px = c.getContext('2d')!.getImageData(0, 0, size, size).data, out: number[] = new Array(size * size * 3); for (let i = 0; i < size * size; i++) { out[i * 3] = px[i * 4]; out[i * 3 + 1] = px[i * 4 + 1]; out[i * 3 + 2] = px[i * 4 + 2]; } return out; };
+    return { face: rgb(f.canvas), sharp: rgb(sharp.canvas), extent: f.extent, ms };
+  },
+  /** (D901) The galaxy map shown: its record (v, design) as kept, and the arms' names its scene draws. */
+  galaxyRecord() {
+    const sp = store.world?.get('map_space', store.spaceId) ?? null, g = galaxySettingsOf(sp)?.galaxy;
+    return g ? { kept: JSON.parse(sp!.settings).space.galaxy, arms: galaxyCached(g).arms.map((a) => a.name) } : null;
+  },
   /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D491): its pixels (red, green, blue). */
   galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {
     const v = galaxyVolume();
@@ -119,7 +315,32 @@ import { stripLayout } from './star/side-strip.ts';
     for (let i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     return rgb;
   },
-  galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height } : null; },
+  galaxyRenderJob() { const j = galaxyRenderJob(); return j ? { spaceId: j.spaceId, progress: j.progress, stage: j.stage, width: j.width, height: j.height, paused: j.paused, finalBusy: !!galaxyVolume()?.finalBusy } : null; },
+  /**
+   * (D911) A render of the map shown, from its camera, w by h px in tiles of `tile`, begun through the map's own render
+   * job (its Stop holds it, Resume carries on); not waited for.
+   */
+  galaxyRenderBegin(w: number, h: number, tile = 128, samples = 48) {
+    const sp = store.world?.get('map_space', store.spaceId), g = sp ? galaxySettingsOf(sp)?.galaxy : null;
+    if (!sp || !g) return false;
+    void renderGalaxy({ spaceId: sp.id, galaxy: g, look: appearanceOf(g.appearance), camera: store.camera, w, h, radius: galaxyModel(g).radiusLy, scale: 1, samples, tile }).catch(() => undefined);
+    return true;
+  },
+  /**
+   * (D911) The last render kept against the same picture made at once now (the map's galaxy, `camera`, the tests' tiny
+   * finals as set; in tiles of `tile`, else whole): how far apart, levels in 255 (on average, at most, values apart).
+   */
+  async galaxyRenderAgainstWhole(camera: Camera, w: number, h: number, samples = 48, tile?: number) {
+    const sp = store.world?.get('map_space', store.spaceId), g = sp ? galaxySettingsOf(sp)?.galaxy : null, kept = lastGalaxyRender();
+    const v = galaxyVolume();
+    if (!g || !kept || !v) return null;
+    const t = finalTiny();
+    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: tile ?? Math.max(kept.width, kept.height) });
+    const a = kept.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data, b = whole.canvas.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data;
+    let most = 0, sum = 0, off = 0;
+    for (let i = 0; i < a.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; if (d) off++; }
+    return { mean: sum / (a.length * 0.75), most, off, width: kept.width, height: kept.height };
+  },
   /** The picture the galaxy map shown draws now: how large, and whether it is the baked one. */
   galaxyPicture() {
     const g = galaxySettingsOf(store.world?.get('map_space', store.spaceId) ?? null)?.galaxy;
@@ -254,6 +475,8 @@ import { stripLayout } from './star/side-strip.ts';
   starRadius(id: number) { return shownSpace()?.stars.find((x) => x.id === id)?.r ?? null; },
   /** The star names written on the space map (D110). */
   spaceNames() { return shownSpace()?.names ?? []; },
+  /** (D917) The arms' names written on a galaxy map's last frame. */
+  spaceArmNames() { return shownSpace()?.arms ?? []; },
   /** The middle of the space map's picture on the page (D110), or null. */
   spaceMiddle() {
     const v = shownSpace();

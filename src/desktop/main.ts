@@ -26,6 +26,10 @@ const START_SIZE: [number, number] = [1180, 760];
 // (no driver, a blocked one, a machine without one), Chromium draws WebGL in software only when allowed
 // to: allowed here, as the window shows nothing but Map Maker's own pages.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+// (D900) When a graphics card resets (Windows does so to a card busy for about two seconds), Chromium otherwise
+// refuses WebGL to the page that was drawing until the app starts again: the galaxy's 3D, the globe and the terrain
+// then rebuild on the card at once instead.
+app.disableDomainBlockingFor3DAPIs();
 
 // (D345) A planet's land in detail is worked out for minutes in the window's background workers. Windows and
 // Chromium slow a window that is covered, minimised or not in front (lower priority, timers held back, on some

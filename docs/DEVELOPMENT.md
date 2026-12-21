@@ -1327,6 +1327,384 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   more (D141 and D146 withdrawn); close in the ground is the smooth surface through the heights with its exact
   slope, drawn as it is; relief fades where one cell of the heights fills the view; a generated planet's land cover
   changes by degrees with its warmth and moisture instead of in flat patches.
+- **The Galaxy Studio, step 17b, 21 December** (D922): simple films, the studio's last planned part.
+  `presentation/galaxy-film.ts`: `filmCamera(move, start, t, radius)`: `round` turns the view's longitude once (constant
+  speed, the last frame one step short of the first, `filmTimes`: the film loops) keeping its tilt, zoom and target;
+  `through` heads as the view does, the eye (`THROUGH`) 0.2 radii over the plane and 0.18 aside, from 2.4 radii before
+  the middle to 0.15 past it, looking at the middle while far off and 18° down once within 0.62 radii of it, eased in and out (the target carried CAMERA_DISTANCE radii ahead of the
+  eye). `makeGalaxyFilm`: one `finalBegin` (the maps at full detail painted once), then `finalAim` a frame, tiles of
+  `FILM_TILE` (256) on the frame's grid into one OffscreenCanvas, each frame to `VideoFileEncoder` (D121) into a
+  `MemoryFile` (D448); held (Stop) the pass is let go and begun again on Resume, the frame under way keeping its tiles;
+  the card lost, `cardBack`. `galaxy-volume.ts`: `finalBegin` and `finalAim` take `exposure` (held for every frame:
+  `heldExposure`, used by `finalSmall` in place of metering) and `finalBegin` `grainSeed` (the first frame's
+  `grainSeedOf(shotKey)`, passed to `display` for look 4's camera grain): absent, every picture as before.
+  `ui/galaxy-film-job.ts`: `makeFilmOf` plans the video (the other format where the one asked cannot be made), a job
+  (`film`, key `galaxy-film`, `hold`, `losesWork`), `saveToExports('Galaxy film', …)`, its pace learned as a render's
+  (units: million pixels × samples × frames); `filmBlocked` (one film, render or poster at a time); `watchGalaxyFilm`
+  for the tests (frames kept as PNGs, each frame's mean level, the exposure). `components/GalaxyFilm.tsx`: the header's
+  Film… sheet (Camera, Length 5/10/20 s, Size 640 × 360 to 1,920 × 1,080, Quality as Render…'s, File; the frames and the
+  time here once timed; choices kept on this computer, `mapmaker.galaxyFilm`); 24 frames a second. The header's
+  `BigPictureLabel` shows the film's job too. `setTinyFilms` for the tests.
+- **The Galaxy Studio, step 16a, 21 December** (D921): the brushes. `space/galaxy-touches.ts`: a design's `touches`
+  (shape 1 alone, kept only where there are any; `touchesOf` checks them: at most 400 strokes, 4,000 points in one,
+  40,000 in all), each `{ id, what, size, strength, soft, tint?, pts }`, its points whole light-years in the galaxy's
+  frame; `addTouch`, `clearTouches`, `strokeWith` (a point kept a quarter of the brush's size from the last). The shape's
+  key holds `touchesKey` (made once a list, a `WeakMap`), the model `touches`; `galaxyLookOf` draws a galaxy with strokes
+  by look 5. `strokePieces` makes each stroke's pieces in the clouds' numbers (CLOUD_FLOATS) from its own number alone,
+  so nothing of the galaxy moves them: Stars (`band` of kind 0, uneven, and `groups`: groups of many sizes in loose clumps,
+  clusters in the larger, `group`), Star birth (`knots`: complexes of many sizes at uneven gaps, young groups, pink
+  regions on the stroke's left, now and then a ring, lone groups between, on a faint band), Dust (`lane`: kind-3 pieces
+  wandering and broken, a soft band with softness, kind-4 dark clouds, kind-5 feathers), Clear dust (a band of negative
+  kind-4 depth), Old light (kind 6, `TOUCH_KIND.old`, into the maps' grain), Tint (kind 7 dabs, the colour packed in the
+  turn, `packTint`, into Tint's map). `band`: one row of soft pieces for a soft brush, up to four for a hard one, its
+  middle at the level asked (`LEVEL`), at most 24,000 pieces a stroke. `touchPieces` joins them (a stroke's kept by its
+  key: a stroke more makes only its own). `galaxy-volume.ts`: `makePrepared` makes the galaxy's own clouds, dust and
+  single stars under its key without strokes (`untouched`, `starsMadeOf`), the strokes' pieces in `touch` (laid after the
+  clouds by `paintParts`, a slice at a time, the whole maps and the close ones alike: `layTouch`, program `TOUCH5_FS` =
+  CLOUD5_FS with kinds 6 and 7) and Tint's map in `tint` (`paintTint`, RGBA16F, at most 1,024² over the maps' square);
+  `galaxy()` binds it on unit 3 (a blank one else) with `u_tintAt`. `tinted()` (galaxy-glsl.ts) gives VOLUME4_FS and
+  QUICK4_FS (and the smooth and side programs made from them) `tintAt`: the light times the tint there (the colour over
+  its own brightness, at most 4 ×, by its weight, fading out from 2 to 6 thin-disc heights above and below the plane); `u_tintAt.w` 0 returns 1 (look 4's fingerprints renewed: the pictures
+  of every galaxy without Tint the same). `meterBase` meters a galaxy without its strokes. The studio: Extras' Add picture
+  "Your own touches" opens its card and painting (a mode with Done, and Escape): What it paints (six), Tint's eight
+  swatches (`TINTS`), Brush size (`BRUSH_OPTIONS`, 10–20,000 ly, log); More settings: Strength, Softness; × takes every
+  stroke away. The picture (`Picture`'s `brush`): a drag paints, the pointer's place on the galaxy's plane from
+  `rayAt(shotOf(view))`, the brush's outline and the stroke's course drawn over it (SVG), the stroke shown on the galaxy
+  as it grows (every 150 ms, `wet`), one step of Undo when lifted ("Painted star birth, 3,000 light-years across"); About this names the strokes.
+  `galaxyDifferences` lists strokes painted and taken away, and (a fault of 14a) the little galaxies.
+  `test/galaxy-touches.test.ts`; the browser check's `brush` step.
+- **The Galaxy Studio, step 14a, 21 December** (D920): round the galaxy. `space/galaxy-around.ts`: four dials kept in
+  the design's `dials` only where not their defaults (`AROUND_DEFAULTS`; `aroundOf` gives the model's `around` then):
+  `halo` (Faint glow round it, 0–10, default 1: the old halo's light) and `haloSize` (Its size, 1–20 radii, default 1.2),
+  `clusters` (Star clusters round it, 0–20,000, its track by the square root: the option's `sqrt`) and `faint` (How
+  faint, 20–28 magnitudes per square arcsecond, default 21.7). Shown in Shape's More settings (How faint after star
+  birth; "Around it" for the other three; 15 settings now). The kind works out `halo` and `haloSize` below the spirals
+  (`KIND_LINKS`: E 2 ×, 3 radii; S0 1.4 ×, 2 radii; the spirals' as before, `followKind` skips them at their defaults).
+  `volumeParams` from look 5: the wide halo (`haloNumbers`: a power law (1 + (m / core)²)^−1.75, core 0.1 of its
+  reach, flattened 0.7, its light the old halo's × `halo` × (size / 1.2)²) replaces the old one (`thick[2]` 0); `faint`
+  gives `faintGains` (the disc's gains × 10^(−0.4 (μ − 21.7)), the middle's × that to the power of 1 − the kind's disc
+  fade: a smooth galaxy dimmed whole, a spiral's middle kept), applied in `body()` and on the single stars' `u_flux`.
+  `meterBase` meters a galaxy without its glow's dials, How faint and little galaxies, so How faint acts after the meter.
+  The side programs (`sideOf`) gain `AROUND_HEAD`: `aroundAlong` after the march, before the far galaxies: the wide halo
+  summed at 24 points crowded where the ray passes nearest the middle (past the space the rays cross), the little
+  galaxies as soft glows in closed form (`glowAlong`; a ragged one three glows drawn out and six knots, blue or pink),
+  what lies past the plane seen through the ray's T; nothing where `u_halo.x` and `u_litN` are 0 (a galaxy as before
+  drawn as before). Clusters (`clusterData`, `CLUSTER_LIGHT` 6,000, about the light of 200,000 Suns in the model's
+  units) appended to the single stars in `makePrepared`, as bright whatever How faint. `galaxyLookOf` draws a galaxy with
+  something round it by look 5. **The Little galaxies card** (Extras, a part `little`, one a galaxy; `LITTLE_OPTIONS`:
+  How many, Their size, Which kind; More settings: How far out, Where they lie): `addLittle` works out the count by
+  size (`littleCountFor`: 6 at the Milky Way's), `littleOfDesign` places each by its own numbers (`unit`: `ringHash`
+  twice; once put the clusters on curves) between 1.2 radii and How far out, pressed to a plane of their own where
+  asked; `littleUniforms` (u_lit, `MOST_LITTLE` 60). Its Add picture and preview seen from further off (the thumbnail's
+  `far`). Starts (group "Faint", `FAINT_STARTS`): Faint dwarf (twin the Fornax dwarf, ESO), Faint and wide (NGC
+  1052-DF2), Ghostly giant (Malin 1: a twin without a photograph, `file` empty); the Sombrero start with How faint 23
+  and a glow 4 ×, 2.5 radii. What it is counts How faint, the glow and its size past nature; a twin's `by` (a
+  photograph from the ground). `test/galaxy-around.test.ts`; the browser check's `around` step; `kit/step14a.py`.
+- **The Galaxy Studio, step 13a, 21 December** (D919): the side view. `space/galaxy-side.ts`: five dials kept in the
+  design's `dials` only where not their defaults (`SIDE_DEFAULTS`; `sideOf` gives the model's `side` then, else none):
+  `boxy` (Boxy from the side, 0–1), `thick` (the thick disc's share of the old light, default 0.14 as before, plus 0.2 ×
+  `early` below the spirals), `flare` (1–6 ×, from `FLARE_FROM` 0.4 of the model's radius to 1.05), `warp` (Bent edges,
+  degrees: `warpZ` rises as the square of the way past `WARP_FROM` 0.5 to tan(angle) × R at the edge, up along
+  `WARP_WAY` and down the other side) and `lifted` (Dust above the plane, default 0.35: `LIFT_PER` 0.5 of it the share of
+  the lane's dust drawn as threads). Shown in Shape's More settings under "From the side" (11 settings now).
+  `volumeParams` from look 5 gives every galaxy `side` (`sideNumbers`: u_side, u_side2; the space the rays cross grown by
+  the edges and the flare); `galaxyLookOf` draws a galaxy with a side dial set by look 5 (a lens-shaped one too).
+  `galaxy-glsl.ts` `sideOf(src)` makes `VOLUME5W_FS`, `QUICK5W_FS` (and `…WS_FS` from the smooth middle's) and
+  `STARS5W_VS` from look 4's by exact edits: the disc's layers read in its own frame (`q = (x, y, (z − warpAt) /
+  flareAt)`, their light over the flare so the face-on light is kept), the sheet met where the ray crosses the bent plane
+  (a few steps toward it; none where they do not settle), `threadsAt` (the noise's ridges about 900 ly across and three
+  times as tall at the Milky Way's size, leaning up to 40° by patch, gated to few, their column 1 on average:
+  `THREADS_MEAN` measured once on `noiseVolume(64, 5)`), the lane's dust less by the threads' share; the bar's light
+  `peanut` (lobes above and below within 0.42 of its length, `lobeZ`) and, as boxy, `PEANUT_SHARE` 0.6 of the round
+  middle's light moved into them (`peanutLight`, u_barI.w); today's middle a rounded box as boxy. Look 4's programs
+  untouched. Star systems ride the edges: `rideCatalogue` lifts each by `warpZ` where it is drawn, `homeAt` takes a
+  place back to the flat disc, `heldMoves` counts the lift; without edges none moves. Starts (group "From the side",
+  `SIDE_STARTS`): Dusty, from the side (twin NGC 891), Peanut middle, bent edges (NGC 4013), their photographs in
+  `data/galaxies/` (turned level); a start's `sideLat` (the Sombrero's 6°) for its pictures. S0's dust 1.3 × (its lane
+  as dark as NGC 5866's; `kindFades`). `test/galaxy-side.test.ts`; the browser check's `side` step; `kit/step13a.py`.
+- **The Galaxy Studio, step 12a, 20 December** (D918): ragged galaxies and starbursts. The Kind dial runs on past Sd
+  to Sdm (8), Sm (9) and Im (10) (`KIND_MAX` 10, `RAGGED_FROM` 7): `space/galaxy-ragged.ts` `raggedFades` fades the arms but the
+  first by Sm and that one by Im (L9: one main arm), thickens the disc (to 4 × at Im, L13) and thins the dust (to half);
+  the kind's links (`KIND_LINKS`) now set Lopsided (`lop`, 0 up to Sd, Im 0.35) and Where stars are born (`where`, 0.5
+  up to Sd, Im 0.9), and past Sd the middle (`RAGGED_SHARE`) and star birth (L4) too. Both new dials are kept in the
+  design's `dials` only where set (`lop` 0–0.9, `where` 0 the middle, 0.5 the arms, 1 everywhere) and shown in Shape's
+  More settings; a spiral as before keeps neither (`followKind` skips them at their defaults). `studioShape` adds
+  `ragged` (`raggedOf`: the kind past Sd, or Lopsided above 0, or where not 0.5; its ways and clumps from the disc's
+  random details; `armsLeft`, how much of the arms the kind leaves) only then; `galaxyLookOf` draws it by look 5 with or
+  without arms. `raggedShares` splits the young light between the middle, the arms (their own light times their share)
+  and the disc scattered (the arms' share where the kind faded them); `raggedNumbers`, `raggedLight` give the maps'
+  numbers (the old disc's centre off the middle by 0.4 × Lopsided × the model's radius, drawn out past Sd; the young
+  light's centre off it to another side; the burst's radius `burstRadius`; the young light a spiral's arms hold,
+  `YOUNG_PER_MID` measured once). `MAP5G_FS` (`MAP5GR_FS` with rings), used only for a ragged galaxy: the arms' young
+  light and glowing gas times their share, the scattered light in clumps of light-years, the burst at the middle, the
+  dust that comes with them (L20), the old disc's light moved off the middle by Lopsided (`oldMod` times exp((r − r′)/h),
+  the bar and the middle where they were), past Sd lumpy and its grain no longer along spiral lines. `starClouds` adds
+  complexes scattered by the young light's fall, or crowded in the burst, each with groups, clusters and glowing regions;
+  every other cloud times the arms' share (1 without a ragged part: as before). `volumeParams`: past Sd the dust thinner,
+  with a burst more dust lifted out of the plane (L23). The painter draws the ragged light without its clumps. The
+  Lively starts (`LIVELY_STARTS`: Ragged dwarf, Starburst from the side, Blue compact dwarf) and their twins NGC 4449,
+  M82, I Zwicky 18 (`GALAXY_TWINS`, `data/galaxies/`, `data/datasets.json`); What it is says IBm, "a ragged galaxy",
+  "with a starburst", "a blue compact dwarf"; variations move Where stars are born and Lopsided in a ragged galaxy.
+  *D917's fault mended*: `designExposure` meters a galaxy with rings or with its new stars crowded in the middle from
+  `meterBase` (without rings, its new stars on the arms), its brightest pixels' limit (`METER.white`) from the galaxy as
+  it is (`caps`); the studio's small pictures alike (`thumbExposure`); every other galaxy metered as before (`meterOne`). `test/galaxy-ragged.test.ts`; the browser check's
+  `lively` step; `kit/step12a.py` the sheet.
+- **The Galaxy Studio, step 11a, 20 December** (D917): rings. `space/galaxy-rings.ts`: a ring is a part of the design
+  (`type: 'ring'`, its own number; values only where set: `where` 0 nuclear, 1 inner, 2 outer, `light`, `size`,
+  `birth`, `width`, `clumps`, `oval`, `dust`; at most four; shape 1 alone), its settings `RING_OPTIONS` (the Ring
+  card's, apart from `GALAXY_OPTIONS`); `ringsOfDesign` places each by the bar's half-length (or the one it would have,
+  17 % of the size): nuclear 0.2 ×, inner 1.02 × along the bar, outer 2.2 × across it (L25), faded with the disc, its
+  young light keeping a share of its own where the galaxy's star birth is low. `studioShape` adds `rings` to the model
+  only where the design keeps any; `galaxyLookOf` draws a galaxy with rings by look 5 (a lens-shaped one too).
+  `space/galaxy-ring-light.ts` draws them: `ringPieces` (closed loops of the arms' pieces, young and old passes into a
+  field of their own, `paintRingField`), read by `MAP5R_FS` (look 5's maps and the rings' field: young light not faded
+  inside the bar, old light added to the disc's, a dimmer zone just inside an inner ring, `u_ringA`, `u_ringGap`);
+  `ringClouds` (complexes, groups and glowing regions round each ring at uneven gaps, its dust lane broken in places)
+  appended to look 5's clouds; `ringLightAt` for the painter. A galaxy without rings draws as before (MAP5_FS, its
+  clouds, keys and pictures unchanged). The studio's Extras step (between Arms and Map): one Add picture, the Ring (a
+  thumbnail of the galaxy with the ring it would get: round the bar first, then far out, then round the heart), its
+  cards (only the one being edited open; Where, Its light, More settings: 6; × takes it away); the kind's letters
+  with rings ((R)SB(r)bc). `galaxyDifferences` names ring steps. Rings carry no star systems (adding one moves none).
+  start-92's check: the arms' names written on a frame (`spaceArmNames`). `test/galaxy-rings.test.ts`; the browser
+  check's `rings` step; `kit/step11a.py` the sheet.
+- **The Galaxy Studio, step 9c, 20 December** (D916): older galaxies' new look (decision 1 (b)). `galaxyLookOf` draws
+  every galaxy with arms as look 5 and those without (smooth, lens-shaped) as look 4: today's galaxies (the Milky Way,
+  those of one's own made before the studio, older ones brought into it) and the studio's made at steps 4b and 5a
+  (looks 2 and 3) take look 5 on their own shapes; `lookOf` still keys the look made with, so kept renders stay. The 3D
+  reads `drawnModel` (`space/galaxy.ts`): a studio galaxy's own model; an older one's with its painted arms (the Milky
+  Way's far side) among its arms, so they carry strands and clouds, and `ride.noise` set so the clouds' push is the
+  3D's (the step-5c kit's `older/` preview, brought into the app); its model, star systems and names untouched.
+  `FACE_LOOK` 3. 9a's small faults: What it is shows no real twin for a galaxy past nature ("No real galaxy is like
+  yours: … goes past nature"; before, the Square spiral beside M51); the painter (no 3D, no face-on picture) draws a
+  fleecy, branching or angular pattern's strands (`paintedArms`, corners by `cornerFactor`; a tidy pattern's pictures
+  identical, byte for byte), its pictures keyed apart (`pictureKey` `|strands`); a fleecy pattern's dust deeper
+  (`DUST5.fleecy` 1.6 at Tidy or fleecy 1) and the Fleecy start's star birth 0.5 (was 0.8). start-92 (the interface
+  review's last point): `armTitle` slides an arm's name along its arm clear of the places' symbols and the home's name
+  (`placeBoxes`), or leaves it out, and returns its letters' boxes, which the names keep clear of; the home's name is
+  written first even where places crowd on it. `test/galaxy-older.test.ts`; the browser check's stills of today's
+  galaxies and looks 2 and 3 renewed; `step9c.py` the sheets.
+- **The Galaxy Studio, step 9a, 20 December** (D915): the new way of drawing arms (look 5). `space/galaxy-arms.ts`: a
+  galaxy's arms become strands (`strandsOf`: its own arms first, as they were; a fleecy pattern's fragments about where
+  they ran, the long arms fading, the light in all about as before; branches leaving an arm's outer side, more open);
+  `cornerFactor` makes a strand angular (straight between corner points on its spiral, every 360/corners degrees from the
+  pattern's angle); `armPieces` lays each strand as pieces (a tent along it from the piece before to the next, corrected
+  for its curve; across it look 4's ridge, broad band, glowing band and lane), `bendOf` moves what a strand lays onto an
+  angular course. `GalaxyVolume.paintArmField` adds the pieces into the arms' field (RGBA16F, up to `ARM_FIELD` 1,024
+  texels, painted once in `makePrepared`) and `MAP5_FS` (look 3's maps by exact edits) reads it where the push takes the
+  texel instead of the formula; `ARMS5_VS/FS`; `CLOUD5_VS/FS` bend the dust's filaments by the galaxy's own noise
+  (`u_warp`, from 450 ly down) and make them lumpier at a few widths. `galaxy-clouds.ts` `starClouds(…, v5)`:
+  laid along the strands, complexes and groups about round and turned any way, uneven gaps (a complex's light by its size), spurs bending, the knots
+  between the arms in tight patches (0.6 as many), `cloudShare` (less where few stars are born) and `fine` (a fleecy
+  pattern's smaller complexes); `galaxy-dust.ts` `cloudsAndDust5`, `dustPieces(…, v5)`: feathers fewer and fainter,
+  the web shorter, more and wandering, thin filaments' courses meandering (`meander`). The arms' old light
+  (`armsOldLight`) stronger where few stars are born, weaker in a fleecy pattern. New dials (`arms.fleece`,
+  `arms.branch`, `arms.angular`, `arms.corners`, kept in the arm pattern's values only where set; `patternOfDesign`,
+  `StudioModel.pattern`): Tidy or fleecy among the Arms step's first dials, Branching, and under "Odd shapes" Arm shape
+  and Corners per turn in More settings. Star systems ride angular arms (`galaxy-ride.ts` `armBend`; curved ones as
+  before). `DESIGN_GEN.look` 5; `galaxyLookOf` draws look 4's and 5's galaxies with arms as look 5 (decision 1) and
+  those without (smooth, lens-shaped) as look 4; the shape's key keeps the look made with (`lookOf`), so kept renders
+  stay; `FACE_LOOK` 2 (faces made again at Apply). Starts `FLEECY_START` (NGC 4414), `BEYOND_STARTS` (Square spiral, the
+  group "Beyond real galaxies"); Surprise me makes fleecy (a third, fewer with a bar) and branching spirals, angular ones
+  only beyond; a variation "fleecier arms" or "tidier arms". The kit: `render.ts` draws `set:<start>;<key>=<value>…`;
+  `step9a.py` the sheets. `test/galaxy-arms.test.ts`; the browser check's `arms` step; look 4's three stills renewed.
+- **The Galaxy Studio, step 8a, 20 December** (D914): round and lens-shaped galaxies. `space/galaxy-smooth.ts`: the
+  smooth middle, Sérsic's law in three dimensions (exp(−β (r/r½)^(1/ν)), ν from the index seen from outside by a
+  measured table, β the gamma median), as much light in all and the same r½ as the old middle at its size, drawn out by
+  Roundness, flattened by the kind; `kindFades` (arms gone by S0, disc and dust by E); `smoothPoint` for the single
+  stars. New dials **Roundness** (`dials.round`) and **Middle's light** (`dials.sersic`, linked to the kind below Sa) in
+  Shape › More settings; the Kind dial from −5 (E) to 7 (`KIND_MIN`, stops E, S0, S0/a). `studioShape` adds
+  `smooth` (and fades the arms) only where the design keeps a kind below 1 or a reshaped middle (`smoothDials`, also in
+  the shape key); `volumeParams` gives `smooth` (look 4 only) and look 4's smooth programs draw it
+  (`VOLUME4S_FS`, `QUICK4S_FS`, made from look 4's by exact edits; `GalaxyVolume.fourSmooth`); `body` sets `u_mid`,
+  `u_mid2` and the disc's share in `u_gain`, `galaxy` the dust's. Starts: `SOMBRERO_START`, `SMOOTH_STARTS`,
+  `START_GROUPS` (the Start step shows them in two groups); twins IC 2006, NGC 5866, NGC 1132, M104. The kit's
+  `render.ts` draws a start (`start:<id>[:<Sérsic>]`); `shoot.mjs` runs on the browser here with `KIT_CHROME=0`.
+- **The Galaxy Studio, step 7b, 20 December** (D913): choosing. *Start* is step 1 (a new galaxy opens there): six
+  spiral starts (`space/galaxy-starts.ts`: like the Milky Way, M51, M101, NGC 1300, M81, NGC 5907), each a small picture
+  (`GalaxyThumb.tsx`, drawn by `GalaxyVolume.thumb`, the card's small lane: 256² maps of their own, one picture a frame,
+  kept while the app runs); pointing at one shows it big with "Preview: …" over the picture; a start sets the Shape and
+  Arms steps (locked dials stay; the Map step, name and view never), and "Bring back your own changes" undoes what it
+  replaced. My galaxies (`ui/my-galaxies.ts`, kept on this computer under `mapmaker.myGalaxies`, shape only) and this
+  project's galaxies are starts too (`fromDesign`). Under the picture: Surprise me (L39's spreads; its ▾ "Beyond real
+  galaxies too"; keeps locked dials and says how many) and, after the first change, six variations with their words, How
+  different (a tenth, a fifth or four tenths of the kind's pale band; a lot moves a second dial) and Six others. Before
+  (held, or B held; its ▾: before your last change, as opened, as the map is) in the view bar. Star birth: a dial the
+  kind sets (L4, `birthAt`; Shape › More settings), a factor on the young stars' and glowing gas's light (`u_gain`), 1 at
+  the default kind and then kept out of the key; a galaxy given a kind at 7a counts it as set by hand. The steps are
+  numbered tabs in one row. The test hook `galaxySheet` draws a sheet of galaxies by the small lane. The Planet Studio
+  (planets-44): its fifteen kinds in one "Start from ▾" menu, each with a small picture (`data/planet-kinds/`) and note.
+- **The Galaxy Studio, step 7a, 20 December** (D912): the dials. A dial (`GalaxyDial.tsx`) is a row of 62 px: name and
+  value, its sentence behind a ?, a track with a word at each end, a pale band where real spirals of this kind lie, a tick
+  where the studio would put it, hatched past nature, a grey line "worked out from the kind" or "set by hand · worked out
+  it would be 13° ↺" (↺ hands it back), and a padlock on the row under the pointer (always once locked). New dials:
+  **Kind of galaxy** (Sa to Sd, stage 1 to 7; it only sets the dials it drives: the winding, the middle and where the
+  arms begin, `space/galaxy-links.ts`, the plan's links L1 and L3) and **The middle** (a factor on its light; its size
+  grows as the square root, `galaxy-shape.ts`). Kept in the design (`dials.kind`, `dials.middle`, `hand`, `locked`); a
+  design without them is drawn and keyed as before, and the kind changes no key. Below the dials: More settings (the
+  arms' course, New random details, the arms' names; the Map step's Where they lie, Clear of the middle, Other star
+  systems, Other names), Lock this step, Back to worked out. What it is: a real galaxy like yours (five Hubble
+  photographs in `data/galaxies/`, credited there and in `data/datasets.json`), how common (from the bands), stars and
+  new suns a year (estimates). The slice timer's floor (D900) now eases down while slices stay within their time
+  (`FLOOR_EASE`; never so far that the costliest level ever seen would make a slice last over a second; a render's
+  floor kept whole).
+- **The Galaxy Studio, step 6d, 20 December** (D911): Stop and Resume for a galaxy's long pictures. On a galaxy's
+  render and its posters and zoomable pictures, Stop holds the work (a job's `hold` in `ui/jobs.ts`, `JobStops` in
+  `Jobs.tsx`): the card let go at its next slice, the tiles made kept while Map Maker runs, Resume carrying on from them
+  (the same picture as one made whole), a × throwing it away; a poster's file stays open meanwhile. Shown in the status
+  bar, at the map's foot, in the poster window, and in the Galaxy Studio's header ("a progress label during big
+  pictures"). Shots' exports keep the galaxy tiles drawn before a stop for the next export of the same shot. "Also give
+  the map this photograph" in the poster window: a copy of at most 12,000 px gathered as the pieces are drawn
+  (`photoGatherer`), made the map's render (one step of Undo). Presentation on a map of space: the Shots | Export tabs
+  over the preview, and the export's Realms, Lanes and Names layers (`SPACE_PASS_DEFS`). Browser check:
+  `GALAXY_STUDIO_ONLY=resume` (several steps at once: `GALAXY_STUDIO_ONLY=face,ride`; `GALAXY_PORT` for a second run).
+- **The Galaxy Studio, step 6b, 20 December** (D910): a galaxy map's shots through the one final path
+  (`presentation/galaxy-frames.ts`): every export of a shot (pictures in PNG or TIFF, MP4 and WebM films, shots joined,
+  "Save this frame as a picture…") draws its galaxy at full detail with the samples the shot asks for (Export page ›
+  Output quality › The galaxy: Draft (as today), Quick, Good, Best; absent, Good, but Draft for an older shot whose
+  camera moves, every frame a picture of its own; told once in a first-day note); one
+  picture a frame, laid in every layer that shows the galaxy (the whole, the background), and a frame whose camera and
+  galaxy are the last one's takes it as it is: a still camera draws the galaxy once for the whole shot, one exposure.
+  The maps at full detail are painted once an export (`GalaxyVolume.finalAim` aims a begun final picture at the next
+  frame's shot). "Draft (as today)" keeps each frame's quick picture (`still`). An SVG frame of a galaxy map has the
+  galaxy as a picture layer of its own on its sky ("The galaxy (a picture)"), its marks above in shapes and text (before,
+  the galaxy was left out over a dark sky: a drawing program cannot add light). Browser check:
+  `GALAXY_STUDIO_ONLY=shots`.
+- **The Galaxy Studio, step 6a, 20 December** (D909; the first part run with no question to the user): one final path
+  for every finished picture (`GalaxyVolume.finalBegin`, `finalTile`, `finalEnd`): Render… goes through it, and galaxy
+  maps drawn in 3D now have posters and zoomable pictures (File › Export a poster…, `presentation/galaxy-poster.ts`;
+  Quality Quick, Good, Best; the galaxy alone). Tiles in the whole picture's coordinates, a guard of 8 pixels round each,
+  close maps on one grid of texels for the whole picture: pieces match the whole close in (was up to 19 levels apart). A
+  final picture's maps are its own; while one is made the 3D waits: the studio's quick picture follows the dials within
+  a tenth of the time, a galaxy map keeps its picture and says so. The map's posters and the galaxy's reach the data
+  service's writers by one way (`writePicture`). Browser check: `GALAXY_STUDIO_ONLY=final`.
+- **The Galaxy Studio: the look confirmed, 19 December** (D908): the user confirmed look 4 and chose decision 1 (b),
+  looks follow the app; older galaxies take the new look at step 9c, on their own shapes; nothing in the app changed.
+- **The Galaxy Studio, step 5c, 19 December** (D907; beside the interface overhaul): the look check prepared; nothing
+  in the app changes (no look, setting or record; the fingerprints and the 18 stills identical). The judging kit's new
+  scripts: `blind.py` with `blind.json` and `fetch-blind.sh` (the blind sheet: six look-4 renders and six Hubble
+  photographs the user had not seen, in one 4:3 frame at the screen's height, shuffled from a seed, whole and one pixel
+  to one; the key written apart), `look.py` (the new default spiral beside the four twins), `onetoone.py` with
+  `onetoone.json` (the 1:1 kit: arm, inter-arm and middle pieces drawn at Hubble's own light-years a pixel beside its full
+  M51 and M101), `older.py` (older galaxies now and in look 4), `starts.py` (every start measured in one table against
+  the last run's bands and controls); `render.ts` knows more designs (`studio-barred-two`, `studio-three-open`,
+  `studio-six-arms`, today's six kinds `own-…`, any design as `studio:pattern,arms,winding,bar,size,names`), a job's
+  `target` and `older4`. `older/galaxy.ts` and `older/galaxy-look.ts` stand between the renderer and the app's
+  galaxy modules in the kit's bundle only (`shoot.mjs`'s plugin): a marked older galaxy is drawn as look 4 on its own
+  shape (its painted arms among its arms, the push's seed as `ride.noise`, its shape key apart); unmarked galaxies go
+  through unchanged (`KIT_NO_OLDER=1` leaves it out: the same pictures byte for byte). The jobs: `kit/jobs-5c.json`.
+- **The Galaxy Studio, step 5b, 19 December** (D906; beside the interface overhaul): galaxies made in the studio from
+  now on are drawn with look 4 (`gen.look` 4; `lookOf` and `galaxyLookOf` give 1 to 4, typed `GalaxyLook`; one made at step
+  5a keeps look 3, its programs and stills unchanged). Look 4 is look 3's maps, clouds, dust and colours through a
+  Hubble-like camera. `galaxy-camera.ts`: `CAMERA4` (the sky's level, photon noise and floor; a point's core, halo and
+  spikes), `FRONT_STARS` and `frontStars` (96,000 stars in front from the galaxy's seed, kept in the order of the sky's
+  cells: `frontCellOf`, `frontCellStarts`, `frontCellCones`), `frontReach`, `grainSeedOf`, `DUST4` (the flat clouds' and
+  birth clouds' depths) with `dustLawAt` and `bornIn` (the programs' laws, for the tests). Look 4's programs
+  (`galaxy-glsl.ts`, from look 2's by `lookTwo` and `flatClouds`): `VOLUME4_FS`, `QUICK4_FS`, `STARS4_VS` (the dust's clumps
+  by `dustNoise`: two lookups turned and scaled apart, bent by the lifted dust's slow noise; every use of the dust's law
+  through `kappaAt(rz)`, the young stars' and gas's gains through `bornIn(rz)`), `FRONT_VS`/`FRONT_FS` (the stars in front
+  as quads, their light as the picture's size squared), `DISPLAY4_FS` (look 1's developing with `u_front`, `u_sky`:
+  the stars in front, the sky's level and the grain added before the stretch, `grainAt` from the whole picture's pixels).
+  `GalaxyVolume.four()` makes them when first wanted (warmed on a tiny look 4 galaxy; look 2's programs are not made for
+  look 4; `three()` now warms on a look 3 galaxy). `display(…, cam)` takes the galaxy and whether its picture has the
+  camera's sky (not `alpha`, not the face-on picture, a render's `background`); `frontTarget` draws the stars in front of a
+  shot's tile once into a target of their own (four kept), the sky's cells in view only (`frontStarsOf`: one buffer for
+  the seed). `designExposure(g, look, when)`: the one exposure of a design, metered from the quick picture of its own 512²
+  maps (`meterMaps`) from straight above without the core (`drawQuick(…, core = false)`), kept by shape and the light's
+  amounts (`exposureKey`); `now` (`quick`, `still`, `face`, `render`) meters at once; `slice` (the working view; the studio
+  once its picture at full size is drawn) paints the maps, draws the picture's rows and reads it back (`meterRead`, a
+  buffer and a fence) a slice at a time, `ahead` begins it while the working view's maps are painted, `last` (a dial
+  moving) never; meanwhile the same galaxy's last one (`lastExposureSeed`; for another galaxy, at once); a view is not
+  done before (`metered`). The studio begins a new shape's full maps once it has rested `DESIGN_SETTLE_MS` (200 ms) past
+  a dial's pause: making them held the page 0.2 s, and a drag's next step with it (all looks). The kit: `edge.py` (an edge-on lane's depth, summed depth, edge,
+  floor and shoulder colours, saturation, width), `sky.py` (the sky's level, grain, how much neighbours share, point
+  sources), the edge-on photographs in `refs/edge/` with `twins-edge.json`; `render.ts` knows `studio-default-look3`.
+  Look 4's fingerprints: `test/fixtures/galaxy-look4-fingerprints.json` (`test/galaxy-camera.test.ts`), and three stills
+  (`studio-5b`, kept with `GALAXY_FINGERPRINTS=add`; `studio-5a` now pinned to look 3).
+- **The Galaxy Studio, step 5a, 19 December** (D905; beside the interface overhaul): galaxies made in the studio from
+  now on are drawn with look 3 (`gen.look` 3; `lookOf` and `galaxyLookOf` give 1, 2 or 3; a galaxy made at step 4b keeps
+  look 2, its programs, clouds and stills unchanged). Look 3 is look 2's clouds with the dust they place and colours from
+  star ages. `galaxy-dust.ts` `dustPieces`: from look 2's complexes as laid (`starClouds`' new `seen`, which records each
+  without drawing a random number, so the clouds stay byte for byte), the dust as pieces in the clouds' numbers (kinds 3
+  sharp-edged, 4 a dark cloud, 5 soft; `Pieces.line` lays a filament as pieces overlapping half their length): each arm's
+  lane on its inner edge hugging the complexes (with a soft shoulder inside it), a second fainter lane within the arm,
+  feathers about 50° to the circle, dark clouds and short filaments among the clusters, a filament inside each spur, the
+  web over the inner disc and into the middle (a share as open as feathers), a bar's lanes on its leading side (soft) and the
+  middle's spiral; sizes in light-years, none wider than an eightieth of the radius; random numbers of its own.
+  `cloudsAndDust`, `cloudsAndDustOf` (the last few kept): the clouds, then the dust, one list laid alike. The maps of
+  look 3 (`MAP3_FS`, from `MAP2_FS` by `lookTwo`: the dust's statement alone) paint only the disc's faint dust and haze;
+  `CLOUD3_VS`, `CLOUD3_FS` (from look 2's) lay the dust into the maps' dust, its edges ragged and its depth lumpy from
+  where it lies (`v_w`), so a lane's pieces share them. Look 3's 3D and quick picture are look 2's programs; its colours and
+  the dust's dimming by band come in their numbers: `volumeParams(m, look, 3)` takes each part's colour from
+  `galaxy-ages.ts` (`PART_POPULATIONS`, `mixColour`; each part as bright as before) and `CAMERA.kappa` (0.60, 1.00, 1.34:
+  near-infrared, visual, blue). `GalaxyVolume.three()` makes look 3's two programs when first wanted (warmed on a tiny
+  galaxy, as look 2's). The judging kit has the dust gate (`dust_red`: dark places on the arms redder than the light round
+  them, knots left out) and the dust features' width and length; `render.ts` draws two more studio galaxies
+  (`studio-two-arms`, `studio-eight-arms`). Look 3's fingerprints: `test/fixtures/galaxy-look3-fingerprints.json`
+  (`test/galaxy-dust.test.ts`), and three stills (`studio-5a`, kept with `GALAXY_FINGERPRINTS=add`).
+- **The Galaxy Studio, step 4b, 18 December** (D904; beside the interface overhaul): galaxies made in the studio from
+  now on are drawn with look 2 (`gen.look` 2; `galaxy-design.ts` `lookOf`, `galaxy.ts` `galaxyLookOf`; the shape's key
+  holds the look from look 2 on, look 1's keys as they were); today's galaxies and every one made before keep look 1,
+  their drawing programs unchanged to the letter (`galaxy-glsl.ts` builds `MAP_FS` from `MAP_HEAD`, `MAP_LIGHT_1`,
+  `MAP_TAIL`; `test/galaxy-clouds.test.ts` checks their texts). `galaxy-clouds.ts` `starClouds`: the young light as a
+  list of clouds whose sizes are in light-years (complexes along the arms as beads, their groups and clusters; glowing
+  regions in chains on the arms' inner side with white-blue hearts, the larger as knots or rings; spurs; strings of
+  patches between the arms; lone knots outside; a complex at each end of a bar), each placed in the arms' frame and drawn
+  where the 3D's push takes it (`galaxy-ride.ts` `pushAt`); `starCloudsOf` keeps the last few; `armsYoungLight` for the
+  tests. The maps of look 2 (`MAP2_FS`, `LOOK2`): the arms keep 30 % of their young light smooth; the clouds
+  (`CLOUD2_VS`, `CLOUD2_FS`, 8 numbers each) are laid on in slices of their own (`galaxy-volume.ts` `layClouds2`,
+  `cloudSlice`; slice kind `clouds` in `galaxy-slices.ts`, taken from the maps' cost where an older computer test kept
+  none); the studio's draft maps leave out the smallest clusters (their light in their groups); look 2's programs are
+  made when first wanted (`two`). Look 2's 3D and quick picture (`VOLUME2_FS`, `QUICK2_FS`, made from look 1's texts
+  by `lookTwo`, each edit found exactly once) keep all the young light and glowing gas in the plane's thin sheet
+  (`sheetL`; the dust's share as look 1's): read along a slanted ray from the layers, a compact cloud streaked, and the
+  quick picture and the 3D parted by 7 levels close in. The sheet is dimmed by the dust truly in front of it
+  (`DUST_COLUMN`'s `dustColumn`: the dust's profile summed from the step's start to the plane; the quick picture's half
+  of each layer, `dustBefore(0.0, …)`), the same at the working view's steps and a render's (look 1's, by the step
+  that crosses the plane, differ: the face-on picture came 3.5 levels off a render). `quickSmall` meters its small copy without the close map, as
+  the 3D's small copies are metered. The browser check draws, compares and times a look-2 galaxy beside today's
+  (`LOOK2` in `e2e/galaxy-studio.e2e.ts`). The computer test times a studio galaxy (`CARD_TEST_GALAXY`). The judging kit's gap
+  sheet shows the spiral before and now (`sheet.py <out> <before.png> <label>`). Look 2's fingerprints:
+  `test/fixtures/galaxy-look2-fingerprints.json`, and three stills (`studio-new`, kept with `GALAXY_FINGERPRINTS=add`).
+- **The Galaxy Studio, step 4a, 18 December** (D903; beside the interface overhaul): the judging kit,
+  `docs/research/galaxy-studio/kit/` (nothing in the app changed). `render.ts` and `shoot.mjs` draw today's galaxies
+  face on by `GalaxyVolume.render` in the test browser (`jobs.json`); `measure.py` brings any picture to the judging
+  scale (half-light radius 220 px, one JPEG at 85, crop recorded) and measures it (the planning's measures, knots from
+  3 px, and the new ones); `controls.py` the plain-noise discs; `run.py` the twins (`twins.json`, `refs/`, `fetch.sh`),
+  today's renders and the controls, each measure's band and standing (gates when every control at the twins' texture
+  misses it clearly), `results/`; `sheet.py`, `sheet.mjs` the gap sheet. Four measures gate: the middle's colour,
+  small-scale colour variety, the knot sizes' slope and their biggest over the typical. Run it after any change to the
+  look (about 50 minutes without a graphics card); the plan's section 6 holds the bands.
+- **The Galaxy Studio, step 3b, 18 December** (D902; beside the interface overhaul): galaxies made from now on have the
+  studio's shape, star systems and names (shape 1, systems 1, names 2; today's, step 3a's and older ones brought in keep
+  theirs). `galaxy-shape.ts` `studioShape`: arms from the bar's ends, the rest between them (`armStarts`), all from one
+  radius out to "How far they reach" whatever the winding, holding their angles half way out (the bar turns to meet
+  them); every part's random details its own (`partRandom`, `newRandomDetails`: the arms, the disc); a galaxy without
+  arms drawn (`samplePointOf`, `galaxyDust`). `galaxy-ride.ts`: each star system from its own number on a carrier
+  chosen by rendezvous (`carriersOf`, `placeSystem`), drawn where the 3D's push takes it onto its arm (`noise2`,
+  `pushAt`, `unpush`: keep them like `galaxy-glsl.ts`), named by number (`systemName`); held realms kept whole as one
+  piece each (`pinHeld`, called from `commands.ts` `setGalaxy` with `heldStarsOf`; `map.realms`, `map.pins`),
+  `otherSystems`, `homeAt`. `galaxy.ts` `keepRealms`, `heldMoves` (Apply's line, `galaxy-studio-model.ts` `rideLine`);
+  the studio opens arms, winding and pattern on a kept map whose systems ride (`ridesGalaxy`). Settings "Where they
+  start", "How far they reach", "Where they lie", "Clear of the middle" in the list, with no controls yet. The 3D's
+  arms go round six turns (today's identical). Measures: `docs/research/galaxy-studio/tools/ride-measure.ts`. Browser
+  test `GALAXY_STUDIO_ONLY=ride`.
+- **The Galaxy Studio, step 3a, 18 December** (D901; beside the interface overhaul): studio galaxies have their own
+  record, `v` 2 and a `design` beside the six fields (kept for older readers, worked out from the design when read):
+  the generators' versions, the dials, parts numbered once, three seeds, set by hand, the face-on picture
+  (`galaxy-design.ts`: `designOf`, `designProblems`, `newDesign`, `designWith`, `summaryOf`, `galaxyKeys` one key per
+  tier). Every command that rewrites a galaxy keeps it (`commands.ts` `galaxyRecord`; `world-settings.ts`). The settings
+  list (`galaxy-options.ts`, `GALAXY_OPTIONS`): track, default, band and what lies past nature, tiers, step; the shape's
+  and picture's keys, the commands' checks, the look's parts and the six's clamping derive from it. Arm names from the
+  names seed and the arm pattern's number (`armNames`; an older galaxy brought in keeps today's, names 0). Use and
+  Apply keep a face-on picture (`GalaxyVolume.face`, `studio-drafts.ts` `galaxyFace`, `finishGalaxy`), which a computer
+  without 3D lays on the plane (`galaxy-pictures.ts` `currentFace`). Browser test `GALAXY_STUDIO_ONLY=face`.
+- **The Galaxy Studio, step 2b, 18 December** (D900; beside the interface overhaul, entries from D900): the galaxy is
+  drawn in slices of about 40 ms (at most 100), each sent once the card has done the last (`galaxy-slices.ts`: the
+  slices' sizes from the costs measured; `galaxy-volume.ts`: `allow`, `sent`, `landed`, `sampleSlice`, `sampleAll`,
+  `paintSlice`, `paintAll`, `quickSlice`), so a dial taken while the 3D sharpens answers in about 0.1 s (was 2.7 s
+  without a graphics card) and Windows never stops the card. After a card's reset the 3D is made again (`galaxyVolume`,
+  `whenCardBack`; a render goes on from its tiles made). Help's computer test has a galaxy part (`galaxy-card-test.ts`,
+  `cardTest`), whose costs are kept for the card. Browser test `GALAXY_STUDIO_ONLY=slices`.
 - **The galaxy line joined with the interface line, 17 December** (D492): `claude/new-features` (the flat, city and
   star maps, the globe, views and links, the interface review) merged into `claude/epic-hawking-sii9jx`; the galaxy
   line's entries renumbered D487 to D491. The Galaxy Studio is paused after step 2a until the interface overhaul is
@@ -2094,7 +2472,7 @@ Terminology: the interface calls them **maps** (DECISIONS D24); the code and old
 | `bench/` | Measuring | Benchmark projects, frame-time and edit benchmarks, script profiles and browser traces, opening, and the stress run (see the commands above). |
 | `data/` | Shipped map data | Natural Earth basemap files and `datasets.json` (source, version, licence, credit of every dataset); copied to `dist/ui/data/` by the build. |
 | `ui/components/Presentation.tsx` | Present and Export workspaces (D212) | `ShotsPanel` (the list of shots), `ShotEditor` (the shot's settings in groups; tabs `SHOT_TABS` in Present, the export groups alone in Export), `ShotTimeline` (transport, frame slider, `ShotClips`: every shot as a clip, chosen and scrubbed there; the sound's waveform). |
-| `src/presentation/` | Shots and export | Shot settings (time remap, camera keys, overlays) and the export driver that renders frames off screen at the exact output size. |
+| `src/presentation/` | Shots and export | Shot settings (time remap, camera keys, overlays) and the export driver that renders frames off screen at the exact output size. Posters (`poster.ts`, D360, D375): `writePicture` the one way a picture's pieces reach its file (a PNG or PDF band by band, a zoomable picture's tiles at every scale, D909), whatever draws them; `galaxy-poster.ts` a galaxy map's posters and zoomable pictures through the final path (D909: the view as seen all on the sheet, the whole picture's tiles in its pieces, a card's reset survived, the small picture the studio's quick picture); `galaxy-frames.ts` a galaxy map's shots through it (D910: `GalaxyFrames`, one picture a frame for every layer, a still camera's once for the shot; `galaxyDrawingOf`, Draft as before); `galaxy-tiles.ts` the final path's tiles and the tests' tiny pictures. |
 | `src/export/` | Files on disk | PNG encoder, export folders, `manifest.json`, `COMPOSITING_GUIDE.txt`. |
 | `src/ui/` | The interface | React. `store.ts` holds the session state and saves every command; components for the map, timeline, panels, dialogs and presentation mode. |
 | `src/examples/`, `server/http.ts` (examples) | Example projects (D171, D176 to D180) | Each built by a script through the commands into the projects folder when chosen in the Projects dialog; `kit.ts` the builder and its helpers (events, changes, features, characters, statistics, shots, branches); `provinces.ts` provinces for a generated planet; `settle.ts` a galaxy's settlement as a race of colony ships; `greater-armenia*.ts`, `constantinople.ts`, `mongols.ts`, `empires.ts`, `fantasy.ts`, `galactic.ts` the projects. |
@@ -2107,7 +2485,10 @@ Terminology: the interface calls them **maps** (DECISIONS D24); the code and old
 | `src/presentation/svg-frame.ts` | SVG frames (D115) | One frame of a shot as an SVG file: pictures of the sea, land and conditions from the renderer; territories and borders from the parcels' outlines, masked at the coast by `MapRenderer.svgMasks`; features, cities, names, characters, stars and texts through the pen. |
 | `src/export/mp4-mux.ts`, `webm-mux.ts`, `video-codecs.ts`; `presentation/video-encoder.ts` | Videos (D121) | The MP4 and WebM writers (frames in, bytes out at their places), codec levels and bit rates; the browser's encoder (WebCodecs) and the upload of the file as it is made. `export-driver.ts` exportVideo draws the frames; `writer.ts` writeVideoBytes fills the file. |
 | `src/export/tiff.ts` | TIFF files (D109) | 8-bit RGBA with straight alpha in strips, uncompressed or Deflate; encoded in the browser during exports (`export-driver.ts` runExport), written by `writer.ts` writeEncodedTiff. |
-| `src/space/` | Space maps (D110–D114, D116–D118, D191 to D193, D434; the camera carried forward and back, `dollySpaceCamera` in `space-view.ts`, D231) | The galaxy in three dimensions (D434): `galaxy-volume.ts` the renderer on the graphics card (face-on maps, close maps of the part in view and `closeWanted`, D435, the volume marched with jittered samples added up, single stars, the exposure from the light, the working view, stills for exports, renders in tiles; the Galaxy Studio's picture `design`, its draft maps, the quick picture and `quick` for the tests, the cross-fade, `lightKey`: brightness and glow kept out of the samples' key, D491), `galaxy-glsl.ts` its shaders (the thin sheet in the plane and its single stars, D435; the side view, D487; the quick picture `QUICK_FS`, D491), `galaxy-content.ts` what it is made from (arms, clouds, stars, the volume's parts, the noise, `meterLight`), `galaxy-look.ts` a galaxy's look and its render as kept, `galaxy-picture-view.ts` the render seen flat (`pictureView`, moved, zoomed, turned), `galaxy-marks.ts` the map as an atlas (lines of longitude, symbols, arm names along the arms); `ui/galaxy-render-job.ts` a render's progress and keeping it, `ui/components/GalaxyLook.tsx` the galaxy's Look…; `galaxy-picture.ts` the painter of a galaxy's picture from its model (D193: bulge, bar, arms, dust, glowing gas, clouds, stars; in bands, the same bytes anywhere); `galaxy-pictures.ts` the pictures made and kept: the rough one, the draft, the bake in workers with its progress, kept in IndexedDB, what a picture depends on; `galaxy-gl.ts` the picture laid on the galactic plane by the graphics card; `ui/galaxy-workers.ts` the pool the rows are painted in (the task `galaxyRows` of `planet/worker/tasks.ts`); `planet-photos.ts` the Sun, planets and Moon as photographed (D191, pictures in `data/solar-textures`); `solar.ts` `SolarRow` the side-by-side row as chosen (D192); `catalogue.ts` the nearby stars (`data/stars/nearby-50ly.json`, made by `scripts/fetch-stars.mjs` from HYG v4.1), their colours and kinds; `space-view.ts` the camera circling a point; `space-renderer.ts` the drawing (far stars, rings, stars, drop lines, realms, lanes, names); `realms.ts` who holds which star and which lanes are open at a moment; `solar.ts` the planets' orbits and where they are on a date, and their large moons; `invented.ts` invented stars from a seed; `galaxy.ts` the Milky Way and galaxies of one's own: arms, places, star systems and their glow (D116); `exoplanets.ts` the known planets of the nearby stars (`data/stars/exoplanets-50ly.json`, made by `scripts/fetch-exoplanets.mjs`, D118); `scene.ts` what a space map shows at a moment. Shown by `ui/components/SpaceView.tsx`, a star's panel `Stars.tsx`; held stars are changes of kind `system` (`commands.ts` holdStars, compiled by the engine's `systemsAt`). |
+| `src/space/` | Space maps (D110–D114, D116–D118, D191 to D193, D434; the camera carried forward and back, `dollySpaceCamera` in `space-view.ts`, D231) | The galaxy in three dimensions (D434): `galaxy-volume.ts` the renderer on the graphics card (face-on maps, close maps of the part in view and `closeWanted`, D435, the volume marched with jittered samples added up, single stars, the exposure from the light, the working view, stills for exports, renders in tiles; the one final path of renders, posters, zoomable pictures and shots' frames, D909, D910: `finalBegin`, `finalAim` (the next frame's shot, the maps kept), `finalTile`, `finalEnd`, its own maps, one exposure and glow, tiles in the whole picture's coordinates with a guard round each, close maps on one grid of texels `finalCloseTexel`, `closeNeed`, `latticeRect`, the working view and the studio's 3D waiting meanwhile; the Galaxy Studio's picture `design`, its draft maps, the quick picture and `quick` for the tests, the cross-fade, `lightKey`: brightness and glow kept out of the samples' key, D491; every long piece of work in slices
+paced by sync objects, the programs used once when made, a lost card's 3D made again and `whenCardBack`, `cardTest`
+for the computer test, D900), `galaxy-slices.ts` the slices' sizes and the costs learned and kept for a card (D900),
+`galaxy-card-test.ts` the computer test's galaxy part and its words (D900), `galaxy-glsl.ts` its shaders (the thin sheet in the plane and its single stars, D435; the side view, D487; the quick picture `QUICK_FS`, D491), `galaxy-content.ts` what it is made from (arms, clouds, stars, the volume's parts, the noise, `meterLight`), `galaxy-look.ts` a galaxy's look and its render as kept, `galaxy-options.ts` the settings list (D901: every setting's track, default, band, tiers and step), `galaxy-design.ts` a studio galaxy's own record (D901: its design checked and filled, its keys by tier, its arm names; D902: the studio's changes of it, `designSet`, `newRandomDetails`, `otherNames`), `galaxy-shape.ts` the studio's shape (D902: arms from the bar's ends, their reach apart from the winding), `galaxy-clouds.ts` look 2's star clouds (D904: complexes, groups and clusters in light-years, glowing regions in chains, laid on the maps by `CLOUD2_FS`), `galaxy-dust.ts` look 3's dust placed by them (D905: lanes, feathers, dark clouds, the web into the middle, a bar's lanes, the middle's spiral; laid by `CLOUD3_FS`), `galaxy-ages.ts` colours from star ages (D905: the table by age, the four populations, the camera's bands and the dust's dimming of each), `galaxy-ride.ts` star systems riding the galaxy (D902: carriers, places, names by number, realms kept whole, the 3D's push ported), the face-on picture kept for computers without 3D (`GalaxyVolume.face`, laid on the plane by `galaxy-pictures.ts`), `galaxy-picture-view.ts` the render seen flat (`pictureView`, moved, zoomed, turned), `galaxy-marks.ts` the map as an atlas (lines of longitude, symbols, arm names along the arms); `ui/galaxy-render-job.ts` a render's progress and keeping it, `ui/components/GalaxyLook.tsx` the galaxy's Look…; `galaxy-picture.ts` the painter of a galaxy's picture from its model (D193: bulge, bar, arms, dust, glowing gas, clouds, stars; in bands, the same bytes anywhere); `galaxy-pictures.ts` the pictures made and kept: the rough one, the draft, the bake in workers with its progress, kept in IndexedDB, what a picture depends on; `galaxy-gl.ts` the picture laid on the galactic plane by the graphics card; `ui/galaxy-workers.ts` the pool the rows are painted in (the task `galaxyRows` of `planet/worker/tasks.ts`); `planet-photos.ts` the Sun, planets and Moon as photographed (D191, pictures in `data/solar-textures`); `solar.ts` `SolarRow` the side-by-side row as chosen (D192); `catalogue.ts` the nearby stars (`data/stars/nearby-50ly.json`, made by `scripts/fetch-stars.mjs` from HYG v4.1), their colours and kinds; `space-view.ts` the camera circling a point; `space-renderer.ts` the drawing (far stars, rings, stars, drop lines, realms, lanes, names); `realms.ts` who holds which star and which lanes are open at a moment; `solar.ts` the planets' orbits and where they are on a date, and their large moons; `invented.ts` invented stars from a seed; `galaxy.ts` the Milky Way and galaxies of one's own: arms, places, star systems and their glow (D116); `exoplanets.ts` the known planets of the nearby stars (`data/stars/exoplanets-50ly.json`, made by `scripts/fetch-exoplanets.mjs`, D118); `scene.ts` what a space map shows at a moment. Shown by `ui/components/SpaceView.tsx`, a star's panel `Stars.tsx`; held stars are changes of kind `system` (`commands.ts` holdStars, compiled by the engine's `systemsAt`). |
 | `src/presentation/looks.ts` | Looks for shots (D108) | The presets and their colours, the grade, darker edges and paper laid over a finished frame (`finishLook`), and what the renderer is given (`export-driver.ts` lookStyles). |
 | `src/presentation/events-box.ts` | Current events box | Which events show at a frame (with fades) and how the box is drawn. |
 | `src/render-engine/label-style.ts`, `assets.ts` | Looks | Label styles (general, per country); how cities are drawn and which show at a scale (`CityStyle`, `cityImportance`, `cityThreshold`, D219); none seen far out and the size of their names (`citiesShown`, `cityNameSize`, D229); pictures and videos (loaded once; exports preload pictures and seek videos per frame on their own elements). |
@@ -2205,7 +2586,26 @@ worked out afresh, and any difference stops the test.
 | `test/border-shifts.test.ts` | 3 | Generated border shifts (D195): the steps (more land at every step from the gainer's border; land given back only with push-back; the same number the same shifts; the steps' dates; at most 60); in history (a step a month as real changes, more every month, land retaken, nobody else's touched, all at the end, the change at the end date and the event lasting until then, followed change by change, undone in one step); made again, without push-back, by weeks and days, removed, and refused (an end not after the change, too many steps, a generated step, land to nobody, a locked country) |
 | `test/terrain-look.test.ts`, `test/biomes.test.ts` (D194) | 2, 1 | Relief from the heights alone: the smooth ground between cells (a cell's own height at its centre, a plane exactly, no crease from cell to cell, closer to the land than straight lines, no rim at a cliff, round the 180th meridian); relief as drawn (the ground's own slopes close in, more from afar, fading from 32 to 160 pixels a cell; the made-up ground's option gone); the colour of a climate (each biome's own inside it, half way at a border, no step anywhere) |
 | `test/region-maps.test.ts` | 2 | Ready-made maps (D175): the Middle East and Armenia's, their countries where they are, their cities, urban areas, provinces, satellite look and 4K shot |
+| `test/galaxy-frames.test.ts` | 5 | A galaxy map's shots through the final path (D910): the choices (Draft as today; Quick, Good, Best with Render…'s samples), a shot's choice read safely (absent: Good), a frame's picture known by its galaxy, look, camera, size and how it is laid (a still camera one picture for the shot; the Milky Way's other star systems the same light), the frames' tiles each pixel once, no galaxy frames without a graphics card |
+| `test/galaxy-resume.test.ts` | 4 | Stop and Resume (D911): a job that can be held keeps its work and asks nothing, says "stopped at 37 %", leaves the time held out of its pace, is thrown away by its × (asked first past a minute, in its own words) and asked about when its project closes; a map of space offers its realms, lanes and names as layers |
+| `test/galaxy-final.test.ts` | 7 | The one final path (D909): a final picture's close maps one texel for the whole picture, a halving of the whole map's, none far out; a tile's close map on the grid of 128 texels, its part of the disc inside the fade, every ray of the tile in it, none too large (quarters instead); two tiles' close maps a whole number of texels apart; nothing wanted where a pixel spans 1.45 texels; the whole picture's tiles within any pieces, each pixel once; a galaxy poster's framing (the view all on the sheet) and plan (the paper's pixels, light-years a pixel) |
 | `test/galaxy-render.test.ts` | 8 | The galaxy in three dimensions and its render (D434): its look within bounds; a render as kept, checked, shown only while the galaxy keeps its shape; kept with the map, undone, kept for other star systems, dropped for another galaxy; the render seen flat (contained, zoomed about the pointer, dragged, turned, the galaxy where the render saw it); the exposure from the light; the atlas look's choices, the arms' lines, its marks fading edge on; close maps (D435): wanted close in round the part in view, finer than the whole map, not for the whole galaxy, edge on or looking away; each pixel's ray as the view projects it; the side view (D487): the discs' thicknesses in order and as the Milky Way's, room above for the disc and bulge, the halo's share, single stars as high as the layers |
+| `test/galaxy-design.test.ts` | 6 | A studio galaxy's own record (D901): the settings list (every setting on its track, a band or a reason past nature, tiers; today's clamping, shape key, picture key and the commands' words from it); each setting changes exactly its tiers' keys; the record kept by every command that rewrites a galaxy, undone, the face kept while it shows the shape, the six worked out from the design; a design checked and filled, a newer version's kept and drawn from its six; arm names from the names seed and the pattern's number, unchanged by anything else, renames kept, none without arms; an older galaxy brought in the same as today's |
+| `test/galaxy-ride.test.ts` | 6 | The studio's shape and riding star systems (D902): arms from the bar's ends at one radius, reaching as far whatever the winding, within the 3D's turns; a galaxy without arms drawn; each system its own number (a new count moves none), named by number, drawn on the 3D's arms, 80 % of neighbours kept for 1° of winding; realms whole through twelve changes in a project, never on an added arm, kept past the count, Apply's line as Apply does; New random details for one part alone, Other star systems, home put anywhere; step 3a's galaxies as made; a legacy map never left with fewer systems than its held ones |
+| `test/galaxy-film.test.ts` | 3 | Simple films (D922): round the galaxy once at the view's tilt, zoom and middle, in even steps, looping; through it at its height, never nearer the middle than its aside, from beyond the edge to over the disc, easing in and out, heading as the view; 24 frames a second, tiny for the tests |
+| `test/galaxy-touches.test.ts` | 6 | The brushes (D921): a galaxy without strokes as before (no strokes kept, key, model and metering unchanged; today's shape takes none); strokes checked when read (kinds, numbers, tracks, whole light-years, the limits); strokes staying where painted when the galaxy changes (winding, size, kind, arms, pattern, a start, Surprise me: the same pieces), a stroke more making only its own; each kind's pieces (finite, the same each time, light growing with strength, Tint's colour packed); the key; a smooth galaxy with strokes drawn by look 5, metered without them; Tint in the programs; Apply's list |
+| `test/galaxy-around.test.ts` | 6 | Round the galaxy (D920): nothing kept as before (key, model, numbers, metering unchanged; at their defaults the same), each dial keyed, kept and checked when read; the wide halo's light (the old one's at 1 and its old size, as bright per area when wider), the old halo off; How faint's factors after the meter (a smooth galaxy dimmed whole, a spiral's middle kept); clusters within reach, about a cluster's light, the same every time; the Little galaxies card (one a galaxy, worked out by size, each by its own numbers, more keeping the others, not metered); the faint starts and their twins |
+| `test/galaxy-side.test.ts` | 6 | The side view (D919): no side dial kept as before (keys and model unchanged, at their defaults the same), each set keyed and kept, checked when read; the bent edges an S (flat inside half the radius, the angle's height at the edge), the flare; star systems riding the edges, none moving without them, home put on them; every look 5 galaxy drawn with the side view's numbers (the thick disc as before), the space the rays cross grown, the peanut's light kept, the side programs by edits, look 4's untouched; the two starts and their twins, the Sombrero at 6°; Apply counting the lift |
+| `test/galaxy-ragged.test.ts` | 6 | Ragged galaxies and starbursts (D918): every kind up to Sd as before (no ragged part, keys and model unchanged, the kind moved past Sd and back); past Sd the arms fade but one, then all, the disc thicker, the kind's links; Lopsided and where stars are born kept and checked, the old light apart from the young, the shares; the clouds scattered or crowded in the middle, a spiral's as before; the lively starts and their twins; the exposure metered without rings or a burst |
+| `test/galaxy-rings.test.ts` | 5 | Rings (D917): parts of the design, added, set, taken away, checked when read (at most four, none on today's shape); a galaxy without rings drawn and keyed as before, its clouds as before with the rings' after; placed by the bar (nuclear within a quarter, inner at its ends along it, outer about 2.2 times across it); a closed field, clouds, glowing regions and a dust lane; adding one moves no star system; the studio's words |
+| `test/galaxy-older.test.ts` | 5 | Older galaxies' new look (D916): every galaxy with arms drawn as look 5, smooth and lens-shaped ones look 4, the look made with still keyed; an older galaxy's drawn model (its painted arms among its arms, the 3D's push seed) with its model, star systems and names untouched; look 5's clouds and dust along its own arms (the Milky Way's far side too); the painter's strands for fleecy and angular arms, tidy ones as before; start-92: an arm's name sliding clear of the places or left out |
+| `test/galaxy-arms.test.ts` | 7 | The new way of drawing arms (D915): a tidy, curved pattern's strands are its arms and their pieces give look 4's arms (within 0.12 of the formula); angular arms straight between corners, star systems riding them and back; fleecy arms many pieces with about the same light, branches leaving their arm; clouds about round, fewer and fainter where few stars are born; a look 4 spiral drawn as look 5 with its key and systems as before, smooth ones as look 4; the four dials and two starts kept and read back; look 5's programs by exact edits |
+| `test/galaxy-smooth.test.ts` | 8 | Round and lens-shaped galaxies (D914): every spiral as before (no smooth middle kept, drawn or keyed, over the kinds and the spiral starts); the smooth middle at the old one's values is the old middle, its light in all kept at Sérsic 0.5 to 8; E and S0 on the Kind dial, the arms, disc and dust fading; the four new starts and their twins; a smooth galaxy's single stars in its round body; the smooth programs made from look 4's; a smooth galaxy's huge middle within nature's band; no own changes offered of the Sombrero's own middle |
+| `test/galaxy-starts.test.ts` | 6 | The Galaxy Studio's starts, Surprise me and variations (D913): star birth follows the kind and leaves today's galaxy exactly as it was; a 7a galaxy keeps its look; a start gives what its picture shows, keeps locked dials and the Map step, and your own changes come back; Surprise me follows real spirals; six variations with words, "a little" to "a lot", still six after 1,000 random runs; My galaxies as starts |
+| `test/galaxy-links.test.ts` | 4 | The Galaxy Studio's links (D912): the kind's worked-out values follow real spirals and give today's galaxy at the default kind; the kind moves only dials neither set by hand nor locked, ↺ hands one back, a galaxy made before the links keeps its own; kept galaxies keyed and drawn as before; how common, the real galaxy like it (each photograph present and credited), stars and new suns a year |
+| `test/galaxy-slices.test.ts` | 5 | The galaxy drawn in slices (D900): a slice's rows by their measured costs or the costliest pixel lately, the stars a share at a time; a slice's time shared by its parts; the costs learned (the first guess a floor until a costly slice, a slowly fading peak; D912: the floor eases down while slices stay within their time, a render's kept); the computer test's costs kept for its card alone; its times turned into the studio's and every slice checked |
+| `test/galaxy-camera.test.ts` | 7 | Look 4 (D906): for studio galaxies made from step 5b on, look 3's kept, their keys apart; its programs from look 2's, each change found once, the older untouched, its developing look 1's but for the camera's sky; the dust's law through its flat clouds (look 3's straight down, grey edge on, the visual kept) and the young light out of its birth clouds; the clumps never repeating (look 1's block of noise read as look 4 reads it, correlated under 0.35 at 1 to 3 clump sizes); the stars in front (the same from a seed, each galaxy its own, evenly over the sky, as many brighter as the counts say, a few with spikes a frame, kept by the sky's cells); the camera's numbers (spikes growing with the picture, the core not, the sky's level and grain as the twins'); fingerprinted |
+| `test/galaxy-dust.test.ts` | 6 | Look 3 (D905): for studio galaxies made at step 5a (look 4's from 5b), look 2's kept; its maps and clouds' programs look 2's but for the dust; colours from star ages (the table, older redder, the middle-aged white, each part's mix as bright as before, the dust dimming blue most); the dust placed by look 2's clouds (the clouds untouched, lanes inside the complexes, filaments as wound as the arms and as open as feathers, a bar's lanes on its leading side, the middle's spiral); widths in light-years whatever the size; every size made; laid in slices; fingerprinted |
 | `test/galaxy-picture.test.ts` | 5 | Galaxies as pictures (D193): the Milky Way painted (white-hot middle, yellow round it, bluer arms, dark beyond the disc); the same picture every time, in any bands, from the workers' task, small and large; galaxies of one's own by seed and shape, with a bar or none; what a picture depends on (shape, not star systems or baking; painted-only arms place no systems; nothing begun where nothing can be drawn); the map's baked setting kept, undone, refused on other maps |
 | `test/planet-photos.test.ts` | 3 | The planets as photographed (D191): a picture wrapped on a sphere (middle, west, north, clear outside, turned); rings from their strip; picture sizes a fifth apart; every picture shipped with its licence and credited; the look kept |
 | `test/places.test.ts` | 4 | Today's cities (D173): capitals, shares, ranks and world cities from the data; which cities each filter keeps; added as cities that remember them, the map's filter stored; cities of the same name told apart by region or by where they stand (D188) |

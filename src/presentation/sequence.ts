@@ -179,6 +179,12 @@ export interface ShotSettings {
   /** Motion blur in exports (D185): several pictures averaged into each frame; absent, one. See motion-blur.ts. */
   motionBlur?: import('./motion-blur.ts').MotionBlur;
   /**
+   * (D910) A galaxy map's shot: how its galaxy is drawn in exports, through the one final path at full detail with the
+   * samples of Quick, Good or Best, or as each frame's quick picture before step 6b ('draft'). Absent: Good (Draft where
+   * an older shot's camera moves). See galaxy-frames.ts.
+   */
+  galaxyDrawing?: import('./galaxy-frames.ts').GalaxyDrawing;
+  /**
    * A globe turning on its own (D127): degrees a second, as the Earth turns (west to east: the middle of the
    * view moves west); negative the other way. Absent or 0: still. Only for the globe.
    */

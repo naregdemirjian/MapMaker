@@ -4,8 +4,10 @@
 // made by the app's own background workers as many at once as there are; and pictures of three of its regions at four
 // zooms, drawn by the map's own renderer, to judge the look. From these, what the whole planet at about 5 km and a
 // close-up filling the screen would take, and how much memory and disk they need. Nothing is kept: the test planet is
-// made apart from every project.
+// made apart from every project. (D900) Then the galaxy's part: the graphics card timed for the Galaxy Studio.
 import { Api } from './api.ts';
+import { runGalaxyCardTest, galaxyCardText, type GalaxyCardResult } from '../space/galaxy-card-test.ts';
+import { learnPace } from './jobs.ts';
 import { newWorker, defaultWorkers, simParams, SIM_WIDTH, SIM_HEIGHT } from './planet-engine.ts';
 import { WorkerPool } from '../planet/worker/pool.ts';
 import { Pipeline } from '../planet/pipeline/scheduler.ts';
@@ -42,6 +44,8 @@ export interface DetailTestResult {
   wholePlanet: { seconds: number; tiles: number; memoryMb: number; diskMb: number };
   closeUp: { seconds: number; tiles: number; diskMb: number };
   pictures: TestPicture[];
+  /** (D900) The galaxy's part: the graphics card timed for the Galaxy Studio (absent in results kept before it). */
+  galaxy?: GalaxyCardResult;
   text: string;
 }
 
@@ -181,6 +185,11 @@ export async function runDetailTest(opts: TestOptions = {}): Promise<DetailTestR
       closeUp: { seconds: closeSeconds, tiles: closeTiles, diskMb: closeTiles * diskTileMb },
       pictures, text: '',
     };
+    // (D900) The galaxy's part, on the graphics card; a failure says why and the rest stands.
+    step('Timing the graphics card for galaxies', 0.98);
+    try { result.galaxy = runGalaxyCardTest({ quick: opts.quick }); } catch (e) { result.galaxy = { ok: false, why: (e as Error).message }; }
+    // (A render's time guessed from it until renders are timed here: million pixels times samples a pixel.)
+    if (!opts.quick && result.galaxy.ok && result.galaxy.renderPace) learnPace('render', 1000, result.galaxy.renderPace * 1000);
     result.text = reportText(result, src.radiusKm);
     step('Done', 1);
     return result;
@@ -202,6 +211,7 @@ export function reportText(r: DetailTestResult, radiusKm = 6371): string {
     `Estimated, a close-up filling a 1920 x 1080 screen at about ${Math.round(cellMetres(FINEST, radiusKm))} m: ${say(r.closeUp.seconds)} the first time (${r.closeUp.tiles} tiles, about ${Math.round(r.closeUp.diskMb)} MB on disk)`,
     'Pictures (time to make their tiles):',
     ...r.pictures.map((p) => `  ${p.region}, ${p.zoom}: ${say(p.seconds)} (${p.tiles} tiles made, down to level ${p.level})`),
+    ...(r.galaxy ? galaxyCardText(r.galaxy) : []),
   ];
   return lines.join('\n');
 }

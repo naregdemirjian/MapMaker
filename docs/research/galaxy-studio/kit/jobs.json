@@ -1,0 +1,5 @@
+[{"name":"studio-default","galaxy":"studio-default","size":1280,"samples":16,"smallSamples":24},
+ {"name":"studio-default-s4","galaxy":"studio-default","size":1280,"samples":4,"smallSamples":24},
+ {"name":"own-default","galaxy":"own-default","size":1280,"samples":16,"smallSamples":24},
+ {"name":"own-two-arms","galaxy":"own-two-arms","size":1280,"samples":16,"smallSamples":24},
+ {"name":"milkyway","galaxy":"milkyway","size":1280,"samples":16,"smallSamples":24}]

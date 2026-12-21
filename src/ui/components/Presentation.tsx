@@ -16,7 +16,8 @@ import { planVideo } from '../../presentation/video-encoder.ts';
 import { VIDEO_QUALITIES, type VideoQuality } from '../../export/video-codecs.ts';
 import { eventsBoxOf, DEFAULT_EVENTS_BOX, EVENTS_BOX_SIZES, sizingOf, withSizing, type EventsBox, type EventsBoxSizing } from '../../presentation/events-box.ts';
 import { LOOKS, LOOK_IDS, GRADES, resolveLook, type LookId, type GradeId, type ShotLook } from '../../presentation/looks.ts';
-import { isSpaceMap, calendarOfSpace, statisticsOf } from '../../world-model/world-settings.ts';
+import { isSpaceMap, calendarOfSpace, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { GALAXY_DRAWINGS, galaxyDrawingOf, type GalaxyDrawing } from '../../presentation/galaxy-frames.ts';
 import { fillStatistics } from '../../presentation/statistics.ts';
 import { spaceCamera } from '../../space/space-view.ts';
 import { LABEL_FONTS } from '../../render-engine/label-style.ts';
@@ -323,7 +324,8 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
   const fromEvent = shot.fromEvent ? w.get('event', shot.fromEvent) : null;
   const goToEvent = () => { if (!fromEvent) return; store.jumpTo('timeline'); store.set({ selection: { kind: 'event', id: fromEvent.id }, multi: null }); };
   // (present-55) A map in space lists only what it has: no land, borders, cities or people of the Earth's maps.
-  const separate = spaceMap ? PASS_DEFS.filter((d) => d.name === 'background' || d.name === 'overlays') : PASS_DEFS.filter((d) => d.name !== 'all');
+  // (D911) Its realms, lanes and names too, which it draws apart.
+  const separate = spaceMap ? passDefsFor(w, shot).filter((d) => d.name !== 'all') : PASS_DEFS.filter((d) => d.name !== 'all');
   const exportPage = only === 'export';
   const groupsShown = exportPage ? EXPORT_GROUPS : SHOT_TABS.find((t) => t.id === tab)?.groups ?? null;
   const frameShape = (
@@ -607,6 +609,13 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <option value={0}>None</option><option value={4}>Light (4 pictures a frame)</option><option value={8}>Film (8)</option><option value={16}>Smooth (16)</option>
           </select></label>
           {shot.motionBlur && <label title="How long each frame's blur lasts; 50 % is like a film camera.">Length of the blur (% of a frame's time; shutter)<NumberField min={5} max={100} step={5} value={Math.round(shot.motionBlur.shutter * 100)} def={50} onCommit={(n) => update({ motionBlur: { ...shot.motionBlur!, shutter: n / 100 } })} testId="export-shutter" /></label>}
+          {/* (D910, the Galaxy Studio's step 6b) A galaxy map's frames at full detail through the one final path, or as before. */}
+          {spaceMap && spaceSettingsOf(space)?.catalogue === 'galaxy' && <>
+            <label title="How the galaxy is drawn in the files: at full detail, as Render… draws it (Quick, Good, Best), or the quicker picture made before">The galaxy<select value={galaxyDrawingOf(shot)} onChange={(e) => update({ galaxyDrawing: e.target.value as GalaxyDrawing })} data-testid="export-galaxy">
+              {GALAXY_DRAWINGS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select></label>
+            <HelpNote id="galaxy-shots" times={1} testId="export-galaxy-note"><p className="muted">Galaxies now come out at full detail, as Render… draws them: sharper, and the same in every frame (a camera that stays still draws the galaxy once for the whole shot). “Draft (as today)” gives the quicker picture made before.</p></HelpNote>
+          </>}
           {video && <>
             <label>Video quality<select value={shot.videoQuality ?? 'good'} onChange={(e) => update({ videoQuality: e.target.value as VideoQuality })} data-testid="export-video-quality">
               {VIDEO_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
