@@ -103,10 +103,12 @@ test('What it is: how common from the bands, a real galaxy like it with its phot
   assert.equal(twinOf(followKind(unbarred, 7, worked)).key, 'm101');
   // Each photograph is in the app with its credit, as in the list of datasets.
   const sets = JSON.parse(readFileSync('data/datasets.json', 'utf8')) as Array<{ id: string; credit: string }>;
-  const hubble = sets.find((x) => x.id === 'hubble-galaxies')!;
+  const hubble = sets.find((x) => x.id === 'hubble-galaxies')!, faint = sets.find((x) => x.id === 'faint-galaxies')!;
   for (const t of GALAXY_TWINS) {
+    // (D920: Malin 1 without a photograph.)
+    if (!t.file) { assert.equal(t.key, 'malin1'); continue; }
     assert.ok(existsSync(t.file), t.file);
-    assert.ok(hubble.credit.includes(t.credit), `${t.name}: credited`);
+    assert.ok(hubble.credit.includes(t.credit) || faint.credit.includes(t.credit), `${t.name}: credited`);
   }
   const sb = starsAndBirth(fresh());
   assert.ok(sb.stars > 1e11 && sb.stars < 3e11 && sb.suns > 1 && sb.suns < 2.5, 'about the Milky Way\'s');

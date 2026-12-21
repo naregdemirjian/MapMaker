@@ -33,6 +33,7 @@ import { clampOption, galaxyOption, GALAXY_OPTIONS, legacyShapeKey, LOOK_OPTIONS
 import { keyOf } from '../planet/state/hash.ts';
 import { MOST_RINGS, ringValuesOf } from './galaxy-rings.ts';
 import { SIDE_DEFAULTS, SIDE_KEYS } from './galaxy-side.ts';
+import { AROUND_DEFAULTS, AROUND_KEYS, littleValuesOf } from './galaxy-around.ts';
 
 /** The generators a new design is made with now. */
 export const DESIGN_GEN = { look: 5, shape: 1, systems: 1, names: 2 } as const;
@@ -47,9 +48,9 @@ const KNOWN = { look: [1, 2, 3, 4, 5], shape: [0, 1], systems: [0, 1], names: [0
  */
 export const FACE_LOOK = 3;
 
-export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms' | 'ring';
+export type GalaxyPartType = 'middle' | 'disc' | 'bar' | 'arms' | 'ring' | 'little';
 /** (Step 11a, D917: rings, galaxy-rings.ts; shape 1 alone, at most MOST_RINGS.) */
-const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms', 'ring'];
+const PART_TYPES: readonly GalaxyPartType[] = ['middle', 'disc', 'bar', 'arms', 'ring', 'little'];
 /**
  * A part of a design: its number (never reused), its kind, its own values and, for an arm pattern, its arms' names as
  * renamed (by arm, from 0). With shape 1 an arm pattern's values are its count, where its arms start and how far they
@@ -86,7 +87,7 @@ export interface GalaxyDesign {
    * winding (degrees); from step 7a (D912, shape 1 alone) the kind (stage 1 Sa to 7 Sd: it only sets worked-out values of
    * others, galaxy-links.ts; none: the kind its winding gives) and the middle (a factor on its light, 1 as before).
    */
-  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number };
+  dials: { bar: number; size: number; winding: number; kind?: number; middle?: number; birth?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; halo?: number; haloSize?: number; clusters?: number; faint?: number };
   parts: GalaxyPart[];
   seeds: { look: number; systems: number; names: number };
   /**
@@ -105,8 +106,8 @@ export interface GalaxyDesign {
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const opt = (key: string) => galaxyOption(key)!;
 /** The dials kept in the design's own `dials` beside the six (steps 7a, 7b and 8a). */
-type DesignDial = 'kind' | 'middle' | 'birth' | 'round' | 'sersic' | 'lop' | 'where' | 'boxy' | 'thick' | 'flare' | 'warp' | 'lifted';
-const DESIGN_DIALS: readonly string[] = ['dials.kind', 'dials.middle', 'dials.birth', 'dials.round', 'dials.sersic', 'dials.lop', 'dials.where', 'dials.boxy', 'dials.thick', 'dials.flare', 'dials.warp', 'dials.lifted'];
+type DesignDial = 'kind' | 'middle' | 'birth' | 'round' | 'sersic' | 'lop' | 'where' | 'boxy' | 'thick' | 'flare' | 'warp' | 'lifted' | 'halo' | 'haloSize' | 'clusters' | 'faint';
+const DESIGN_DIALS: readonly string[] = ['dials.kind', 'dials.middle', 'dials.birth', 'dials.round', 'dials.sersic', 'dials.lop', 'dials.where', 'dials.boxy', 'dials.thick', 'dials.flare', 'dials.warp', 'dials.lifted', 'dials.halo', 'dials.haloSize', 'dials.clusters', 'dials.faint'];
 /** The arm pattern's values a design keeps (its course, step 3b; its shape, step 9a: D915). */
 const ARM_VALUES: readonly string[] = ['arms.start', 'arms.reach', 'arms.fleece', 'arms.branch', 'arms.angular', 'arms.corners'];
 /** The arm pattern's shape (step 9a, D915), kept only where set. */
@@ -189,7 +190,8 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   // (Step 7a, D912: the kind and the middle, kept only where set, and drawn by the studio's shape alone.)
   // (Step 8a, D914: the middle's Roundness and light, likewise.)
   // (Step 12a, D918: Lopsided and where stars are born, likewise.)
-  if (gen.shape >= 1) for (const k of ['kind', 'middle', 'birth', 'round', 'sersic', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
+  // (Step 14a, D920: round the galaxy, likewise.)
+  if (gen.shape >= 1) for (const k of ['kind', 'middle', 'birth', 'round', 'sersic', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'halo', 'haloSize', 'clusters', 'faint'] as const) if (fin(dials0[k])) dials[k] = clampOption(opt(k), dials0[k]);
   const look = clampOption(opt('seed'), seeds0.look, clampOption(opt('seed'), g.seed));
   const seeds = { look, systems: gen.systems === 0 ? look : clampOption(opt('seed'), seeds0.systems, look), names: fin(seeds0.names) && seeds0.names >= 1 ? Math.floor(seeds0.names) >>> 0 || 1 : 1 };
   const map: GalaxyDesign['map'] = { systems: clampOption(opt('systems'), map0.systems, clampOption(opt('systems'), g.systems)) };
@@ -220,11 +222,14 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
     if ((type === 'middle' || type === 'disc' || type === 'arms') && parts.some((q) => q.type === type)) continue;
     if (type === 'bar' && parts.filter((q) => q.type === 'bar').length >= 2) continue;
     if (type === 'ring' && (gen.shape < 1 || parts.filter((q) => q.type === 'ring').length >= MOST_RINGS)) continue;
+    // (Step 14a, D920: one Little galaxies card, shape 1 alone.)
+    if (type === 'little' && (gen.shape < 1 || parts.some((q) => q.type === 'little'))) continue;
     seen.add(id);
     const part: GalaxyPart = { id, type };
     const vals = obj(p.values);
     // (Step 11a, D917: a ring's values, each held on its track, only those set.)
     if (type === 'ring') part.values = ringValuesOf(vals);
+    if (type === 'little') part.values = littleValuesOf(vals);
     if (type === 'arms') part.values = { count: clampOption(opt('arms'), vals.count, clampOption(opt('arms'), g.arms)) };
     if (type === 'arms' && gen.shape >= 1) Object.assign(part.values!, { start: clampOption(opt('start'), vals.start), reach: clampOption(opt('reach'), vals.reach) });
     // (Step 9a, D915: the pattern's shape, only where one is kept: a spiral as before keeps none.)
@@ -419,7 +424,7 @@ const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size,
  * (Step 8a, D914) What draws a round or lens-shaped galaxy: the kind where it is below the spirals (it fades the arms,
  * the disc and the dust there), the middle's Roundness and light where not as before. None in a spiral: its key as before.
  */
-export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number } => ({
+export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; sersic?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number; halo?: number; haloSize?: number; clusters?: number; faint?: number } => ({
   // (Step 12a, D918: past the spirals too, Sd to Im, where it fades the arms but one and thickens the disc; and Lopsided
   // and where stars are born where not as before.)
   ...(d.dials.kind !== undefined && (d.dials.kind < 1 || d.dials.kind > 7) ? { kind: d.dials.kind } : {}),
@@ -429,6 +434,8 @@ export const smoothDials = (d: GalaxyDesign): { kind?: number; round?: number; s
   ...(d.dials.sersic !== undefined && d.dials.sersic !== galaxyOption('sersic')!.default ? { sersic: d.dials.sersic } : {}),
   // (Step 13a, D919: the side view's dials where not as before.)
   ...Object.fromEntries(SIDE_KEYS.filter((k) => d.dials[k] !== undefined && d.dials[k] !== SIDE_DEFAULTS[k]).map((k) => [k, d.dials[k]])),
+  // (Step 14a, D920: round the galaxy, where not as before.)
+  ...Object.fromEntries(AROUND_KEYS.filter((k) => d.dials[k] !== undefined && d.dials[k] !== AROUND_DEFAULTS[k]).map((k) => [k, d.dials[k]])),
 });
 /**
  * The look a design was made with (D904 to D906, D915): look 5 for shape 1's made from step 9a on, look 4 from step 5b,

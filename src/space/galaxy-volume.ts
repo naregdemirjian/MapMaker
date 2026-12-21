@@ -20,6 +20,7 @@ import { newDesign } from './galaxy-design.ts';
 import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { pictureExtent } from './galaxy-picture.ts';
+import { clusterData, type AroundPart } from './galaxy-around.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 
@@ -240,14 +241,19 @@ const exposureKey = (g: GalaxySettings, look: GalaxyAppearance): string => `${vo
 const seedOf = (g: GalaxySettings): number => noiseSeedOf(g);
 /**
  * (Step 12a, D918) The galaxy a design's one exposure is metered from: without its rings, and with its new stars on the
- * arms (or scattered, past Sd) rather than crowded in the middle; null where it has neither (metered as it is, as before).
+ * arms (or scattered, past Sd) rather than crowded in the middle; (D920) without its little galaxies, its glow round it
+ * and how faint it is; null where it has none of them (metered as it is, as before).
  */
 export function meterBase(g: GalaxySettings): GalaxySettings | null {
   const d = g.kind === 'invented' && g.v === 2 ? g.design : undefined;
   if (!d || d.gen.shape < 1) return null;
   const rings = d.parts.some((p) => p.type === 'ring'), burst = (d.dials.where ?? 0.5) < 0.5;
-  if (!rings && !burst) return null;
-  return { ...g, design: { ...d, parts: d.parts.filter((p) => p.type !== 'ring'), dials: burst ? { ...d.dials, where: 0.5 } : d.dials } };
+  // (D920: and as an ordinary galaxy without its glow round it and its little galaxies, so that How faint dims it after
+  // the meter (a faint galaxy stays faint) and neither a bright glow nor a bright neighbour darkens it.)
+  const little = d.parts.some((p) => p.type === 'little'), around = d.dials.faint !== undefined || d.dials.halo !== undefined || d.dials.haloSize !== undefined;
+  if (!rings && !burst && !little && !around) return null;
+  const { faint: _f, halo: _h, haloSize: _s, ...dials } = d.dials;
+  return { ...g, design: { ...d, parts: d.parts.filter((p) => p.type !== 'ring' && p.type !== 'little'), dials: burst ? { ...dials, where: 0.5 } : dials } };
 }
 
 interface Prog { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
@@ -781,7 +787,14 @@ export class GalaxyVolume {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // The single stars.
-    const data = stars > 0 ? starData(model, seed, stars) : new Float32Array(6);
+    // (D920: the star clusters round it after them, where the design keeps any: their light their own, not the disc's.)
+    const around = look >= 5 ? (model as { around?: AroundPart }).around : undefined, nClusters = stars > 0 && around ? Math.round(around.clusters) : 0;
+    const starsOnly = stars > 0 ? starData(model, seed, stars) : new Float32Array(6);
+    const data = nClusters > 0 ? (() => {
+      const c = clusterData(nClusters, model.radiusLy / 1.2, around!.haloSize, seed), f = params.faint ? params.faint[0] : 1;
+      for (let i = 0; i < nClusters; i++) for (let k = 3; k < 6; k++) c[i * 6 + k] /= f;
+      const all = new Float32Array(starsOnly.length + c.length); all.set(starsOnly); all.set(c, starsOnly.length); return all;
+    })() : starsOnly;
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
     const starBuf = gl.createBuffer()!;
@@ -815,7 +828,7 @@ export class GalaxyVolume {
     // (Step 11a, D917: the rings' field beside it, only for a galaxy with rings.)
     const rings = look >= 5 && (model as StudioModel).rings?.length ? this.paintRingField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
     if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); if (rings) gl.deleteTexture(rings.tex); return null; }
-    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars, look, cloud2, field, rings };
+    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars + nClusters, look, cloud2, field, rings };
   }
   private freePrepared(p: Prepared | null): void {
     if (!p) return;
@@ -1336,7 +1349,9 @@ export class GalaxyVolume {
   private body(P: Prog, q: VolumeParams, look: GalaxyAppearance): void {
     const gl = this.gl;
     gl.uniform1f(P.u('u_Zmax'), q.zMax); gl.uniform1f(P.u('u_Rmax'), q.rMax);
-    gl.uniform4fv(P.u('u_thick'), [q.thick[0], q.thick[1], q.thick[2] * look.core, q.thick[3]]);
+    // (D920: how faint the galaxy is, after the meter: its disc's light and its middle's (and halo's) dimmed; none: 1.)
+    const fd = q.faint ? q.faint[0] : 1, fm = q.faint ? q.faint[1] : 1;
+    gl.uniform4fv(P.u('u_thick'), [q.thick[0], q.thick[1], q.thick[2] * look.core * fm, q.thick[3]]);
     gl.uniform4fv(P.u('u_disc'), q.disc);
     gl.uniform4fv(P.u('u_bulge'), q.bulge);
     gl.uniform4fv(P.u('u_bar'), q.bar);
@@ -1348,7 +1363,14 @@ export class GalaxyVolume {
     const sm = q.smooth;
     if (sm) { gl.uniform4fv(P.u('u_mid'), sm.mid); gl.uniform4fv(P.u('u_mid2'), sm.mid2); }
     const disc = sm ? sm.disc : 1;
-    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1) * disc, look.gas * (q.birth ?? 1) * disc, disc, look.core);
+    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1) * disc * fd, look.gas * (q.birth ?? 1) * disc * fd, disc * fd, look.core * fm);
+    // (D920: round the galaxy, in the side programs alone: the wide halo and the little galaxies; none, nothing drawn.)
+    if (q.side) {
+      const a = q.around;
+      gl.uniform4f(P.u('u_halo'), a ? a.halo[0] * look.core * fm : 0, a ? a.halo[1] : 0, a ? a.halo[2] : 0, a ? a.halo[3] : 0);
+      gl.uniform1i(P.u('u_litN'), a ? a.n : 0);
+      if (a && a.n > 0) gl.uniform4fv(P.u('u_lit'), a.lit);
+    }
   }
 
   /**
@@ -1405,7 +1427,8 @@ export class GalaxyVolume {
     this.camera(P, s, x0, y0, w, h, [halton(i, 2), halton(i, 3)]);
     this.galaxy(P, p, look);
     gl.uniform1f(P.u('u_psf'), 0.62);
-    gl.uniform1f(P.u('u_flux'), look.stars);
+    // (D920: a faint galaxy's single stars as dim as its disc; its clusters, among them, made as much brighter beforehand.)
+    gl.uniform1f(P.u('u_flux'), look.stars * (p.params.faint ? p.params.faint[0] : 1));
     gl.uniform1f(P.u('u_detail'), detail === 'render' ? 1 : 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);

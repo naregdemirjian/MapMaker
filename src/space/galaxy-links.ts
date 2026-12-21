@@ -35,9 +35,10 @@ export const RAGGED_FROM = 7;
 
 /**
  * The dials the kind drives (L1: the middle and where the arms begin outside it; L3: the winding; L4: star birth, D913;
- * L10: the middle's light below the spirals, D914; L9: Lopsided, and where stars are born, past Sd, D918).
+ * L10: the middle's light below the spirals, D914; L9: Lopsided, and where stars are born, past Sd, D918; L37: the faint
+ * glow round it and its size below the spirals, D920).
  */
-export const KIND_LINKS = ['winding', 'middle', 'start', 'birth', 'sersic', 'lop', 'where'] as const;
+export const KIND_LINKS = ['winding', 'middle', 'start', 'birth', 'sersic', 'lop', 'where', 'halo', 'haloSize'] as const;
 export type LinkedKey = typeof KIND_LINKS[number];
 
 /** L1: the middle's share of the light by kind (Laurikainen 2007; Graham & Worley 2008): Sa 0.25 … Sd 0.03, between stops in log. */
@@ -95,6 +96,10 @@ export function workedOut(key: LinkedKey, t: number): number {
   if (key === 'where') return Math.round((0.5 + 0.4 * smoothStep(8, 10, t)) * 100) / 100;
   // (D914: the spirals' middles as drawn before, whatever their kind, so that every spiral stays as it was; below them, L10.)
   if (key === 'sersic') return t >= 1 ? o.default : clamp(Math.round(below(t, [[-5, 4], [-2, 2.5], [1, o.default]], true) * 100) / 100);
+  // (D920, L37: below the spirals a brighter, wider glow round it, as round big smooth galaxies, whose light fades out far
+  // past their bright body (step 8a's fault: their glow ended too soon); the spirals' as before, whatever their kind.)
+  if (key === 'halo') return t >= 1 ? o.default : clamp(Math.round(below(t, [[-5, 2], [-2, 1.4], [1, o.default]]) * 100) / 100);
+  if (key === 'haloSize') return t >= 1 ? o.default : clamp(Math.round(below(t, [[-5, 3], [-2, 2], [1, o.default]]) * 100) / 100);
   const m = middleShare(t) / SHARE_DEFAULT;
   if (key === 'middle') return clamp(Math.round(m * 100) / 100);
   return clamp(Math.round(0.15 * Math.sqrt(m) * 1000) / 1000); // the arms begin outside the middle, as wide as the square root of its light
@@ -119,6 +124,9 @@ export function kindBand(key: string, t: number): [number, number] | null {
   // (D914, L2 and L10: spirals' middles 0.5 to 2 from Sbc on, up to 4 in big-middled ones; smooth galaxies' about 2 to 8.)
   if (key === 'sersic') { if (t >= 1) return inTrack(0.5, t < 2.5 ? 4 : 2); const n = workedOut('sersic', t); return inTrack(n / 1.6, Math.min(8, n * 1.8)); }
   if (key === 'round') return [0, 7]; // E0 to E7: none is flatter
+  // (D920: the glow round it, faint round spirals, up to about four times round smooth giants; its size 1 to 5 radii, wider round smooth ones.)
+  if (key === 'halo') { const h = workedOut('halo', t); return inTrack(h / 2.5, Math.min(4, h * 2.5)); }
+  if (key === 'haloSize') { const h = workedOut('haloSize', t); return inTrack(Math.max(1, h / 2), Math.min(10, h * 2.5)); }
   // (D918: spirals hardly lopsided, ragged galaxies up to about 0.5; new stars on the arms in spirals, scattered in ragged
   // galaxies; crowded in the middle, a starburst, is uncommon in any kind.)
   if (key === 'lop') return t > RAGGED_FROM + 0.5 ? inTrack(workedOut('lop', t) * 0.4, 0.5) : [0, 0.15];
@@ -181,6 +189,8 @@ export function followKind(d: GalaxyDesign, t: number, set: (d: GalaxyDesign, ke
     if (k === 'sersic' && next.dials.sersic === undefined && v === galaxyOption('sersic')!.default) continue;
     // (D918: likewise Lopsided and where stars are born, as before in every kind up to Sd.)
     if ((k === 'lop' || k === 'where') && next.dials[k] === undefined && v === galaxyOption(k)!.default) continue;
+    // (D920: likewise the glow round it, as before in every spiral.)
+    if ((k === 'halo' || k === 'haloSize') && next.dials[k] === undefined && v === galaxyOption(k)!.default) continue;
     next = set(next, k, v);
   }
   return next;
@@ -200,7 +210,8 @@ export function howCommon(d: GalaxyDesign, options: readonly GalaxyOption[]): { 
 }
 
 /** The real galaxies the studio shows beside yours (Hubble photographs, credited exactly; data/galaxies/, data/datasets.json). */
-export interface GalaxyTwin { key: string; name: string; kind: string; file: string; credit: string; licence: string; source: string }
+/** (D920) `by`: where its photograph was taken, if not by Hubble; `file` empty: no photograph free to show (Malin 1). */
+export interface GalaxyTwin { key: string; name: string; kind: string; file: string; credit: string; licence: string; source: string; by?: string }
 export const GALAXY_TWINS: readonly GalaxyTwin[] = [
   { key: 'm81', name: 'M81', kind: 'Sab, a big bright middle', file: 'data/galaxies/m81.jpg', credit: 'NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: A. Zezas and J. Huchra (Harvard-Smithsonian Center for Astrophysics)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0710a/' },
   { key: 'm51', name: 'M51, the Whirlpool', kind: 'Sbc, two bold arms', file: 'data/galaxies/m51.jpg', credit: 'NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0506a/' },
@@ -218,11 +229,17 @@ export const GALAXY_TWINS: readonly GalaxyTwin[] = [
   // (Step 13a, D919: seen from the side.)
   { key: 'ngc891', name: 'NGC 891', kind: 'Sb, seen edge on: threads of dust above the plane', file: 'data/galaxies/ngc891.jpg', credit: 'ESA/Hubble & NASA. Acknowledgement: Nick Rose', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/potw1220a/' },
   { key: 'ngc4013', name: 'NGC 4013', kind: 'SBb, seen edge on: a peanut-shaped middle, bent edges', file: 'data/galaxies/ngc4013.jpg', credit: 'NASA/ESA and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0107a/' },
+  // (Step 14a, D920: the faint ones; Malin 1 without a photograph: none found free to show and fetch.)
+  { key: 'fornax', name: 'the Fornax dwarf', kind: 'dE, a faint dwarf round the Milky Way', file: 'data/galaxies/fornax.jpg', credit: 'ESO/Digitized Sky Survey 2', licence: 'CC BY 4.0 (ESO)', source: 'https://www.eso.org/public/images/eso1007a/', by: 'a photograph from the ground' },
+  { key: 'df2', name: 'NGC 1052-DF2', kind: 'a faint, wide galaxy with bright star clusters', file: 'data/galaxies/df2.jpg', credit: 'NASA, ESA, and P. van Dokkum (Yale University)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic1806a/' },
+  { key: 'malin1', name: 'Malin 1', kind: 'a ghostly giant: a bright middle in a faint disc about 650,000 light-years across', file: '', credit: '', licence: '', source: '' },
   { key: 'm104', name: 'M104, the Sombrero', kind: 'Sa, a huge middle and a dark lane', file: 'data/galaxies/m104.jpg', credit: 'NASA/ESA and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0328a/' },
 ];
 /** The real galaxy most like a design: a barred one NGC 1300; else by kind and arms. */
 export function twinOf(d: GalaxyDesign): GalaxyTwin {
   const t = kindOf(d), by = (k: string) => GALAXY_TWINS.find((x) => x.key === k)!;
+  // (D920: a faint galaxy: a smooth one the Fornax dwarf if small, else NGC 1052-DF2; one with a disc Malin 1.)
+  if ((d.dials.faint ?? 21.7) >= 23.5) return t < -0.5 ? (d.dials.size < 10000 ? by('fornax') : by('df2')) : by('malin1');
   // (D914: smooth, by size and how peaked its middle is; lens-shaped; a spiral with a huge, peaked middle the Sombrero.)
   if (t < -3.5) return (d.dials.sersic ?? 4) >= 5 || d.dials.size >= 90000 ? by('ngc1132') : by('ic2006');
   if (t < 0.5) return by('ngc5866');

@@ -9,14 +9,14 @@ import type { DialState } from '../../space/galaxy-links.ts';
 import { Help } from './Help.tsx';
 
 /** A value's place on a dial's track, 0 to 1 (in log where the setting grows by factors). */
-export function trackAt(o: Pick<GalaxyOption, 'min' | 'max' | 'log'>, v: number): number {
+export function trackAt(o: Pick<GalaxyOption, 'min' | 'max' | 'log' | 'sqrt'>, v: number): number {
   const x = Math.min(o.max, Math.max(o.min, v));
-  return o.log ? Math.log(x / o.min) / Math.log(o.max / o.min) : (x - o.min) / (o.max - o.min);
+  return o.log ? Math.log(x / o.min) / Math.log(o.max / o.min) : o.sqrt ? Math.sqrt((x - o.min) / (o.max - o.min)) : (x - o.min) / (o.max - o.min);
 }
 /** The value at a place on the track (rounded: whole, else to `step`). */
-export function trackValue(o: Pick<GalaxyOption, 'min' | 'max' | 'log' | 'whole'>, at: number, step?: number): number {
+export function trackValue(o: Pick<GalaxyOption, 'min' | 'max' | 'log' | 'whole' | 'sqrt'>, at: number, step?: number): number {
   const a = Math.min(1, Math.max(0, at));
-  let v = o.log ? o.min * Math.pow(o.max / o.min, a) : o.min + a * (o.max - o.min);
+  let v = o.log ? o.min * Math.pow(o.max / o.min, a) : o.sqrt ? o.min + a * a * (o.max - o.min) : o.min + a * (o.max - o.min);
   if (o.whole) v = Math.round(v);
   else if (step) v = Math.round(v / step) * step;
   return Math.min(o.max, Math.max(o.min, v));
@@ -58,8 +58,8 @@ export function GalaxyDial({ o, state, value, worked, onChange, onHandBack, onLo
           {state.band && <i className="gs-band" style={span(state.band[0], state.band[1])} data-testid={`gs-band-${o.key}`} />}
           {state.worked !== null && <i className="gs-tick" style={{ left: pct(state.worked) }} data-testid={`gs-tick-${o.key}`} title={worked ? `Worked out: ${worked}` : undefined} />}
         </div>
-        {/* (A dial that grows by factors moves along its track in log, by place; any other by its own values.) */}
-        {o.log ? <input type="range" min={0} max={STEPS} step={1} value={Math.round(trackAt(o, state.value) * STEPS)} disabled={!!fixed}
+        {/* (A dial that grows by factors moves along its track in log, by place, a count by its square root (D920); any other by its own values.) */}
+        {o.log || o.sqrt ? <input type="range" min={0} max={STEPS} step={1} value={Math.round(trackAt(o, state.value) * STEPS)} disabled={!!fixed}
           onChange={(e) => onChange(trackValue(o, Number(e.target.value) / STEPS, step))} data-testid={`gs-control-${o.key}`} aria-label={name ?? o.name} />
           : <input type="range" min={o.min} max={o.max} step={o.whole ? 1 : step ?? (o.max - o.min) / STEPS} value={state.value} disabled={!!fixed}
             onChange={(e) => onChange(Number(e.target.value))} data-testid={`gs-control-${o.key}`} aria-label={name ?? o.name} />}

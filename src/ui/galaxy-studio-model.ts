@@ -57,6 +57,16 @@ export function dialWord(key: string, v: number): string {
   if (key === 'flare') return v < 1.05 ? 'even to the edge' : `${(Math.round(v * 10) / 10).toFixed(1)} × as thick at the edge`;
   if (key === 'warp') return v < 0.25 ? 'flat' : `${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)}° · ${v <= 2 ? 'a little bent' : v <= 4 ? 'bent' : v <= 8 ? 'strongly bent' : 'bent past nature'}`;
   if (key === 'lifted') return v < 0.05 ? 'none' : v < 0.25 ? 'a few threads' : v < 0.6 ? 'threads' : v < 0.85 ? 'many threads' : 'thick with threads';
+  // (D920) Round the galaxy, in words.
+  if (key === 'faint') { const f = Math.pow(10, -0.4 * (v - 21.7)), x = 1 / f; return `${v.toFixed(1)} · ${v < 21.2 ? 'brighter than most' : v <= 22.3 ? 'an ordinary disc' : v <= 24 ? 'faint' : v <= 26 ? 'very faint' : 'ghostly'}${x >= 1.5 ? ` · ${x < 10 ? x.toFixed(1) : Math.round(x)} × fainter than most` : ''}`; }
+  if (key === 'halo') return v < 0.05 ? 'none' : `${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)} × · ${v < 0.6 ? 'fainter than most' : v <= 1.6 ? 'as most spirals\' (hardly seen)' : v <= 4 ? 'bright, as round big smooth galaxies' : 'brighter than any real galaxy\'s'}`;
+  if (key === 'haloSize') return `${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)} × its radius${v > 10 ? ' · wider than any real galaxy\'s' : ''}`;
+  if (key === 'clusters') { const n = Math.round(v); return n === 0 ? 'none' : `${n.toLocaleString('en-GB')} · ${n < 50 ? 'a few' : n < 400 ? 'as many as round the Milky Way' : n < 3000 ? 'many' : 'thousands, as round giant smooth galaxies'}`; }
+  if (key === 'littleCount') return String(Math.round(v));
+  if (key === 'littleSize') return `${Math.round(v * 100)} % as wide · ${v < 0.05 ? 'tiny' : v < 0.15 ? 'small' : v < 0.3 ? 'like the Small Magellanic Cloud' : 'like the Large Magellanic Cloud'}`;
+  if (key === 'littleKind') return v < 0.15 ? 'like the Magellanic Clouds' : v > 0.85 ? 'smooth dwarfs' : `a mix · ${Math.round((1 - v) * 100)} % like the Magellanic Clouds`;
+  if (key === 'littleDist') return `out to ${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)} × its radius`;
+  if (key === 'littlePlane') return v < 0.15 ? 'in a thin plane' : v > 0.85 ? 'everywhere' : 'mostly in a plane';
   if (key === 'corners') { const n = Math.round(v); return `${n} · ${n === 3 ? 'three-sided' : n === 4 ? 'square' : n === 5 ? 'five-sided' : n === 6 ? 'six-sided' : n === 8 ? 'eight-sided' : `${n}-sided`}`; }
   return String(Math.round(v * 100) / 100);
 }

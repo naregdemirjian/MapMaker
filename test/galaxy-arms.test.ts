@@ -153,7 +153,9 @@ test('kept galaxies: a look 4 spiral drawn as look 5, its key, star systems and 
   // (Its key as look 4 keys it: nothing of look 5 in it.)
   assert.ok(!/fleece|branch|angular|corners/.test(JSON.stringify(designOf(JSON.parse(JSON.stringify(d4)), summaryOf(d4)))), 'no pattern kept');
   // Smooth and lens-shaped: drawn with look 4, as at step 8a.
-  for (const id of ['smooth', 'lens', 'giant']) assert.equal(galaxyLookOf(asG({ ...applyStart(fresh(), startById(id)!), gen: { ...fresh().gen, look: 4 } })), 4, id);
+  // (D920: kept as made then, without the glow round them that the kind works out now.)
+  const kept8a = (dd: GalaxyDesign): GalaxyDesign => { const { halo: _h, haloSize: _s, ...dials } = dd.dials; return { ...dd, dials }; };
+  for (const id of ['smooth', 'lens', 'giant']) assert.equal(galaxyLookOf(asG(kept8a({ ...applyStart(fresh(), startById(id)!), gen: { ...fresh().gen, look: 4 } }))), 4, id);
   // Star systems do not follow the look.
   assert.deepEqual(galaxyModel(g4).home, galaxyModel(g5).home);
 });

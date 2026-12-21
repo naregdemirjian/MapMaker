@@ -10,6 +10,7 @@ import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
 import { CAMERA, mixColour, PART_POPULATIONS } from './galaxy-ages.ts';
 import { smoothParams, smoothPoint, type SmoothParams, type SmoothPart } from './galaxy-smooth.ts';
 import { raggedFades, raggedShares, type RaggedPart } from './galaxy-ragged.ts';
+import { faintGains, haloNumbers, littleUniforms, wideHalo, AROUND_DEFAULTS, MOST_LITTLE, type AroundPart, type LittleModel } from './galaxy-around.ts';
 import { bulgeLightOf, peanutLight, SIDE_DEFAULTS, sideNumbers, type SideNumbers, type SidePart } from './galaxy-side.ts';
 
 const RAD = Math.PI / 180;
@@ -97,6 +98,13 @@ export interface VolumeParams {
   smooth?: SmoothParams;
   /** (D919) The side view's numbers (look 5: every galaxy drawn so; galaxy-side.ts), drawn by the side programs. */
   side?: SideNumbers;
+  /**
+   * (D920, look 5: galaxy-around.ts) The wide halo (its brightness at the heart before the middle's gain, its core, its
+   * reach, its flattening; 0 brightness: the old halo, as before) and the little galaxies (two vectors each, how many).
+   */
+  around?: { halo: [number, number, number, number]; lit: Float32Array; n: number };
+  /** (D920) How faint: factors on the disc's light and on the middle's (and the halo's), after the meter; none: as before. */
+  faint?: [number, number];
 }
 
 /**
@@ -145,10 +153,14 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   // (A barred middle made boxy: some of the round middle's light in the peanut's lobes; a smooth middle keeps its own.)
   const pea = sideP && bar && !smooth ? peanutLight(sideP.boxy, bulgeLightOf(bulgeI * look.core, bulge, q), bar.half, bar.width) : { bulge: 1, lobes: 0 };
   const zMax0 = Math.max(th * 12, bulge * 4, smooth ? smooth.mid2[2] : 0);
+  // (D920: round the galaxy, from look 5, only where the design keeps it: the wide halo in place of the old one (drawn
+  // by the side programs past the space the rays cross), the little galaxies, and how faint the galaxy is.)
+  const ar = version >= 5 ? (m as { around?: AroundPart }).around : undefined, lit = version >= 5 ? ((m as { little?: LittleModel[] }).little ?? []) : [];
+  const wide = wideHalo(ar), faint = ar && ar.faint !== AROUND_DEFAULTS.faint ? faintGains(ar.faint, smooth ? smooth.disc : 1) : null;
   return {
     E, R, S, zMax: side ? zMax0 * Math.max(1, 0.5 + 0.5 * side.side2[0]) + side.reach : zMax0, rMax: Math.max(R * 1.18, smooth ? smooth.mid2[2] : 0),
     h,
-    thick: [sideP ? Math.min(1, sideP.thick + 0.2 * early) : 0.14 + 0.2 * early, th * 5.8, 0.03 * look.core, m.disc * 1.2],
+    thick: [sideP ? Math.min(1, sideP.thick + 0.2 * early) : 0.14 + 0.2 * early, th * 5.8, wide ? 0 : 0.03 * look.core, m.disc * 1.2],
     disc: [m.disc * 1.6, innerOf(m), 0, 0],
     bulge: smooth ? [bulge, smooth.az, smooth.intensity, coreR] : [bulge, q, bulgeI * look.core * pea.bulge, coreR],
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
@@ -164,6 +176,8 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     ...((m as { birth?: number }).birth !== undefined && (m as { birth?: number }).birth !== 1 ? { birth: (m as { birth?: number }).birth } : {}),
     ...(smooth ? { smooth } : {}),
     ...(side ? { side } : {}),
+    ...(wide || lit.length ? { around: { halo: wide ? haloNumbers(ar!, R) : [0, 0, 0, 0], lit: littleUniforms(lit), n: Math.min(MOST_LITTLE, lit.length) } } : {}),
+    ...(faint ? { faint: [faint.disc, faint.middle] as [number, number] } : {}),
   };
 }
 

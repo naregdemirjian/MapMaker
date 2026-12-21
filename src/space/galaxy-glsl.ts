@@ -3,6 +3,7 @@
 // arms, bar and bulge its star systems follow), then for every pixel follows the ray from the camera through the
 // galaxy, adding the light of its parts (bulge, bar, thin and thick discs, arms, gas, a faint halo) as the dust in
 // front dims and reddens it. Single stars are points in space, dimmed by the dust between them and the camera.
+import { MOST_LITTLE } from './galaxy-around.ts';
 import { GATE_MEAN, THREADS_MEAN } from './galaxy-side.ts';
 
 /** Hashing and gradient noise (Perlin's improved noise, from a seed), shared by the shaders. */
@@ -1629,6 +1630,76 @@ float peanut(float bx, float z) {
   return u_side2.z > 0.0 ? mix(g, lobeZ(bx, z) * 1.7724539 * H, u_side2.z * puffAt(bx)) : g;
 }
 `;
+// ---------- Round the galaxy (D920; the Galaxy Studio's step 14a) ----------
+
+/**
+ * (D920) Round the galaxy (galaxy-around.ts): the wide halo, a soft power law of old stars out to its reach, summed along
+ * the whole ray (past the space the rays cross too) at points crowded where the ray passes nearest the middle; the little
+ * galaxies, each a soft glow (a ragged one with knots of new stars and pink gas) whose light along a ray is known in
+ * closed form. What lies beyond the plane is seen through the disc's dust (the ray's light let through, T). Nothing
+ * drawn where none is kept (u_halo.x 0, u_litN 0): a galaxy as before is drawn as before.
+ */
+const AROUND_HEAD = /* glsl */ `uniform vec4 u_halo;        // (D920) the wide halo: its brightness at the heart (per ly), its core, its reach (ly), its flattening (0: none)
+uniform vec4 u_lit[${MOST_LITTLE * 2}];  // (D920) the little galaxies: their middle and spread (ly); their colour times light, and ragged (1) with their own number
+uniform int u_litN;
+/** (D920) A soft glow's light along a ray passing b² from its middle, spread s (ly), seen with pixels foot ly across there. */
+float glowAlong(float b2, float s, float foot) {
+  float se2 = s * s + 0.25 * foot * foot;
+  return s * s / se2 * exp(-0.5 * b2 / se2);
+}
+vec3 aroundAlong(vec3 ro, vec3 rd, vec3 T, float pix, float xi) {
+  vec3 sum = vec3(0.0);
+  float tp = abs(rd.z) > 1.0e-6 ? -ro.z / rd.z : -1.0; // (where the ray crosses the plane)
+  if (u_halo.x > 0.0) {
+    float tN = -dot(ro, rd), bN = length(ro + rd * tN), Rh = u_halo.z;
+    if (bN < Rh) {
+      float half_ = sqrt(Rh * Rh - bN * bN), sH = sinh(4.0);
+      vec3 h = vec3(0.0);
+      for (int k = 0; k < 24; k++) {
+        float v = -1.0 + (2.0 * float(k) + 0.5 + xi) / 24.0;
+        float t = tN + half_ * sinh(4.0 * v) / sH;
+        if (t <= 0.0) continue;
+        float dt = half_ * 4.0 * cosh(4.0 * v) / sH * (2.0 / 24.0);
+        vec3 p = ro + rd * t;
+        float m = length(vec3(p.xy, p.z / u_halo.w));
+        float rho = pow(1.0 + (m * m) / (u_halo.y * u_halo.y), -1.75) * (1.0 - smoothstep(0.6 * Rh, Rh, m));
+        h += (tp > 0.0 && t > tp ? T : vec3(1.0)) * (rho * dt);
+      }
+      sum += u_cHalo * h * u_halo.x;
+    }
+  }
+  for (int i = 0; i < ${MOST_LITTLE}; i++) {
+    if (i >= u_litN) break;
+    vec4 a = u_lit[2 * i], c = u_lit[2 * i + 1];
+    vec3 v = a.xyz - ro;
+    float t = dot(v, rd);
+    if (t <= 0.0) continue;
+    float b2 = max(0.0, dot(v, v) - t * t), foot = u_ortho.x > 0.5 ? 1.0 / u_ortho.w : t * pix;
+    if (b2 > 36.0 * (a.w * a.w + 0.25 * foot * foot) * 9.0) continue;
+    vec3 seen = tp > 0.0 && t > tp ? T : vec3(1.0);
+    if (c.w < 1.0) { sum += seen * c.rgb * glowAlong(b2, a.w, foot); continue; }
+    // (A ragged one: a dimmer body drawn out along its own way, and knots of new stars and pink gas in it.)
+    uint id = uint(i) * 977u + uint(fract(c.w) * 2000.0);
+    vec3 ax = normalize(vec3(rand(uvec3(id, 1u, 7u)) - 0.5, rand(uvec3(id, 2u, 7u)) - 0.5, rand(uvec3(id, 3u, 7u)) - 0.5));
+    vec3 g = vec3(0.0);
+    for (int k = -1; k <= 1; k++) {
+      vec3 q = a.xyz + ax * (float(k) * a.w * 0.9) - ro;
+      float tq = dot(q, rd);
+      g += c.rgb * (k == 0 ? 0.5 : 0.3) * glowAlong(max(0.0, dot(q, q) - tq * tq), a.w * 0.8, foot);
+    }
+    for (int k = 0; k < 6; k++) {
+      uvec3 key = uvec3(id, uint(k) + 10u, 11u);
+      vec3 o = (vec3(rand(key), rand(key + 1u), rand(key + 2u)) - 0.5) * a.w * 1.6 + ax * ((rand(key + 3u) - 0.5) * a.w * 2.4);
+      vec3 q = a.xyz + o - ro;
+      float tq = dot(q, rd), pink = rand(key + 4u);
+      vec3 col = pink < 0.35 ? vec3(1.0, 0.45, 0.62) : vec3(0.62, 0.76, 1.0);
+      g += col * (length(c.rgb) * (0.5 + rand(key + 5u))) * glowAlong(max(0.0, dot(q, q) - tq * tq), a.w * 0.16, foot);
+    }
+    sum += seen * g;
+  }
+  return sum;
+}
+`;
 /**
  * (D919) A program's side view: the disc's layers (old stars thin and thick, young stars, glowing gas, dust) read in the
  * disc's own frame (its middle plane bent where it is, its heights grown by the flare, its light per area kept), the thin
@@ -1641,6 +1712,9 @@ function sideOf(src: string, opts: { quick: boolean; smooth: boolean }): string 
     ['float dustAt(vec3 p, float sigma, float detail) {', SIDE_HEAD + 'float dustAt(vec3 p, float sigma, float detail) {'],
     ['  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump + lifted);\n', '  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump * (1.0 - u_side2.w) + lifted + u_side2.w * threadsAt(p));\n'],
     ['float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n', 'float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n' + PEANUT],
+    // (D920: round the galaxy, added before the far galaxies behind.)
+    ['void main() {\n', AROUND_HEAD + 'void main() {\n'],
+    ['  if (u_bg > 0.0 && max(T.r, max(T.g, T.b)) > 0.01 && u_ortho.x < 0.5) L += T * deepSky(rd, pix) * u_bg;\n', `  L += aroundAlong(ro, rd, T, pix, ${opts.quick ? '0.5' : 'xi'});\n  if (u_bg > 0.0 && max(T.r, max(T.g, T.b)) > 0.01 && u_ortho.x < 0.5) L += T * deepSky(rd, pix) * u_bg;\n`],
     // (The bar puffed into a peanut, with the light the middle gives it as boxy: u_barI.w, galaxy-side.ts `peanutShare`.)
     ['exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x', '(peanut(b.x, p.z) * u_barI.x + u_barI.w * puffAt(b.x) * lobeZ(b.x, p.z))'],
     // (The space the rays cross reaches as high as the bent edges: u_Zmax grown so; the disc's slab likewise.)

@@ -28,8 +28,10 @@ test('every older galaxy drawn as look 5; smooth and lens-shaped ones stay look 
   assert.notEqual(shapeKeyOf(made(2)), shapeKeyOf(made(3)));
   const fresh = newDesign(SIX, 1);
   for (const id of ['smooth', 'lens', 'giant']) {
-    const d: GalaxyDesign = applyStart(fresh, startById(id)!);
-    assert.equal(galaxyLookOf({ kind: 'invented', ...summaryOf(d), v: 2, design: d }), 4, id);
+    // (D920: as kept from step 8a on, without the glow round them the kind works out now: look 4; with it, look 5.)
+    const d: GalaxyDesign = applyStart(fresh, startById(id)!), { halo: _h, haloSize: _s, ...dials } = d.dials;
+    assert.equal(galaxyLookOf({ kind: 'invented', ...summaryOf(d), v: 2, design: { ...d, dials } }), 4, id);
+    assert.equal(galaxyLookOf({ kind: 'invented', ...summaryOf(d), v: 2, design: d }), 5, id);
   }
   // (Face-on pictures drawn with an older look are made again at the next Apply.)
   assert.equal(FACE_LOOK, 3);

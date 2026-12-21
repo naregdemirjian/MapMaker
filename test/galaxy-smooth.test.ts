@@ -108,7 +108,8 @@ test('the four new starts: smooth and round, lens-shaped, giant and the Sombrero
   // (D915: Fleecy among the spirals, and a group beyond real galaxies.)
   // (D918: the lively starts between the smooth ones and those beyond real galaxies.)
   // (D919: the two seen from the side before those beyond real galaxies.)
-  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 3, 2, 1]);
+  // (D920: the faint ones before those beyond real galaxies.)
+  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 3, 2, 3, 1]);
   assert.equal(startById('sombrero'), SOMBRERO_START);
   const twins: Record<string, string> = { smooth: 'ic2006', lens: 'ngc5866', giant: 'ngc1132', sombrero: 'm104' };
   for (const s of [...SMOOTH_STARTS, SOMBRERO_START]) {

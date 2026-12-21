@@ -19,6 +19,7 @@ import type { ArmPattern } from './galaxy-arms.ts';
 import { ringsOfDesign, type RingModel } from './galaxy-rings.ts';
 import { raggedFades, type RaggedPart } from './galaxy-ragged.ts';
 import { sideOf, type SidePart } from './galaxy-side.ts';
+import { aroundOf, littleOfDesign, type AroundPart, type LittleModel } from './galaxy-around.ts';
 
 const RAD = Math.PI / 180;
 
@@ -50,6 +51,10 @@ export interface StudioModel extends GalaxyModel {
   ragged?: RaggedPart;
   /** The side view's dials (step 13a, D919; galaxy-side.ts): none kept, their defaults. */
   side?: SidePart;
+  /** Round the galaxy (step 14a, D920; galaxy-around.ts): the halo, clusters, how faint; none kept, as before. */
+  around?: AroundPart;
+  /** The little galaxies round it (D920): none kept, none drawn. */
+  little?: LittleModel[];
 }
 
 /** The arm pattern's shape a design keeps (step 9a, D915): only where it is not tidy and curved, so a spiral as before keeps none. */
@@ -136,6 +141,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     ride.push({ key: `a${part!.id}.${k}`, r0, r1: Math.min(r1, rRef * Math.exp((betaRef - shift - (from - shift + 10)) * RAD * tan)) });
   }
   const side = sideOf(d.dials);
+  // (D920: round the galaxy, and its little galaxies, only where the design keeps them.)
+  const around = aroundOf(d.dials), little = littleOfDesign(d, R);
   // (D918: the ragged part, with how much of the arms the kind leaves: each drawn arm's fade, on average.)
   const ragged = raggedOf(d, t, disc, n ? (fades.arms * (rag.main + (n - 1) * rag.arms)) / n : 0);
   // (Without arms, a bar lies at the pattern's own angle.)
@@ -158,6 +165,8 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     ...(ragged ? { ragged } : {}),
     // (D919: the side view's dials, only where the design keeps one not as before.)
     ...(side ? { side } : {}),
+    ...(around ? { around } : {}),
+    ...(little.length ? { little } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

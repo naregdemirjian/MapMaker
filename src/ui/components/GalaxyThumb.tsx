@@ -9,11 +9,12 @@ import { makeSpaceView, spaceCamera } from '../../space/space-view.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
 /** How a small picture sees its galaxy: tilted, as the studio opens; from the side; from above; or (D919) from so many degrees above the plane (the Sombrero's 6°). */
-export type ThumbView = 'tilted' | 'side' | 'above' | number;
+export type ThumbView = 'tilted' | 'side' | 'above' | 'far' | number;
+// (D920: 'far', tilted from further off, for its little galaxies round it.)
 const cameraOf = (v: ThumbView): Camera => {
   // (A little closer than the studio's own view: the galaxy fills the small frame.)
   const c = { ...spaceCamera(), zoom: 0.35 };
-  return typeof v === 'number' ? { ...c, lat: v } : v === 'side' ? { ...c, lat: 0.5 } : v === 'above' ? { ...c, lat: 89.9 } : c;
+  return typeof v === 'number' ? { ...c, lat: v } : v === 'side' ? { ...c, lat: 0.5 } : v === 'above' ? { ...c, lat: 89.9 } : v === 'far' ? { ...c, zoom: c.zoom - 1.3 } : c;
 };
 
 /** The pictures made (kept while the app runs; the oldest go past 120). */

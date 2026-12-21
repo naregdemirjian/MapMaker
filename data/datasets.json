@@ -267,6 +267,17 @@
     "retrieved": "2026-12-20"
   },
   {
+    "id": "faint-galaxies",
+    "name": "Photographs of two faint galaxies: the Fornax dwarf (ESO) and NGC 1052-DF2 (ESA/Hubble)",
+    "version": "screen-size JPEGs, cut to 552 x 300 px",
+    "source": "https://www.eso.org/public/images/eso1007a/ (the Fornax dwarf), https://esahubble.org/images/heic1806a/ (NGC 1052-DF2)",
+    "licence": "CC BY 4.0 (ESO; ESA/Hubble)",
+    "credit": "The Fornax dwarf: ESO/Digitized Sky Survey 2. NGC 1052-DF2: NASA, ESA, and P. van Dokkum (Yale University).",
+    "usedFor": "A real galaxy like yours, in the Galaxy Studio's What it is, for the faint starts (D920); each shown with its own credit",
+    "converted": "Cut to the middle (NGC 1052-DF2: its full width; the Fornax dwarf: its middle 80 %, a little above the middle) and scaled to 552 x 300 px, JPEG at 82",
+    "retrieved": "2026-12-21"
+  },
+  {
     "id": "solar-system-scope",
     "name": "Solar System Scope planet textures (2k)",
     "version": "2k set",

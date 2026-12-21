@@ -14,6 +14,7 @@ import { galaxyModel, galaxyCatalogue, heldMoves, keepRealms, studioDesign, type
 import { galaxyOption, type GalaxyOption } from '../../space/galaxy-options.ts';
 import { armsPart, armNames, designLock, designSet, designUnhand, newRandomDetails, otherNames, summaryOf, type GalaxyDesign as Design } from '../../space/galaxy-design.ts';
 import { otherSystems } from '../../space/galaxy-ride.ts';
+import { addLittle, littleOption, littlePart, littleValue, removeLittle, setLittle, LITTLE_OPTIONS } from '../../space/galaxy-around.ts';
 import { addRing, removeRing, ringLetters, ringOption, ringParts, ringValue, ringWhere, setRing, RING_KINDS, RING_OPTIONS, MOST_RINGS } from '../../space/galaxy-rings.ts';
 import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked, starsAndBirth, twinOf, workedOut, KIND_LINKS } from '../../space/galaxy-links.ts';
 import { GalaxyDial } from './GalaxyDial.tsx';
@@ -70,9 +71,9 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 }
 
 /** The step each setting is set at (undo shows the step of what it took back). */
-const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', lop: 'shape', where: 'shape', boxy: 'shape', thick: 'shape', flare: 'shape', warp: 'shape', lifted: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
+const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', faint: 'shape', halo: 'shape', haloSize: 'shape', clusters: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', lop: 'shape', where: 'shape', boxy: 'shape', thick: 'shape', flare: 'shape', warp: 'shape', lifted: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'where', 'lop', 'round', 'sersic', 'boxy', 'thick', 'flare', 'warp', 'lifted'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'where', 'lop', 'round', 'sersic', 'boxy', 'thick', 'flare', 'warp', 'lifted', 'faint', 'halo', 'haloSize', 'clusters'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -171,7 +172,7 @@ export function GalaxyStudio() {
     setUndo(r.state);
     setG(r.value.g);
     setName(r.value.name);
-    const st = STEP_OF[r.entry.key] ?? (r.entry.key.startsWith('ring') ? 'extras' : undefined);
+    const st = STEP_OF[r.entry.key] ?? (r.entry.key.startsWith('ring') || r.entry.key.startsWith('little') ? 'extras' : undefined);
     if (st) setStep(st);
   });
 
@@ -243,8 +244,8 @@ export function GalaxyStudio() {
   const older = !d1 ? 'This map\'s galaxy was made before the studio\'s own shape: its kind, its middle and where its arms begin stay as made.' : undefined;
   // (Where the arms begin counts only without a bar: with one they begin at its ends.)
   // (D915: angular arms count too: past a little, not seen in nature.)
-  // (D918: Lopsided and where stars are born count too; D919: the thick disc, the flare and the bent edges.)
-  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular'), opt('lop'), opt('where'), opt('thick'), opt('flare'), opt('warp')] : [])]) : null;
+  // (D918: Lopsided and where stars are born count too; D919: the thick disc, the flare and the bent edges; D920: how faint, the glow round it and its size.)
+  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular'), opt('lop'), opt('where'), opt('thick'), opt('flare'), opt('warp'), opt('faint'), opt('halo'), opt('haloSize')] : [])]) : null;
   // (D916, D915's fault: a galaxy past nature has no real twin: the Square spiral was shown beside M51.)
   const twin = d && what?.word !== 'not seen in nature' ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
@@ -282,13 +283,25 @@ export function GalaxyStudio() {
       value={key === 'ringWhere' ? `${ringName(ringWhere(p))} · ${ringPlace(Math.round(v) as 0 | 1 | 2)}` : dialWord(key, v)} step={o2.step}
       onChange={(x) => putDesign(`ring-${id}-${key}`, setRing(d1, id, key, x))} />;
   };
+  // ---- Step 14a (D920): Extras, the Little galaxies card ----
+  const little = d1 ? littlePart(d1) : undefined;
+  const littleAdded = d1 && !little ? addLittle(d1) : null;
+  const [openLittle, setOpenLittle] = useState(false);
+  const addLittleOne = () => { if (!d1 || !littleAdded) return; putDesign('little-add', littleAdded); setOpenLittle(true); setPreview(null); };
+  /** A Little galaxies dial (its card's: no kind drives it, so no tick, hand or lock). */
+  const littleDial = (key: string, o2: { step?: number } = {}) => {
+    const o = littleOption(key);
+    if (!d1 || !little || !o) return null;
+    return <GalaxyDial key={key} o={o} state={{ value: littleValue(little, o), worked: null, hand: false, locked: false, band: o.band ?? null, nature: Array.isArray(o.past) ? o.band ?? null : null }}
+      value={dialWord(key, littleValue(little, o))} step={o2.step} onChange={(x) => putDesign(`little-${key}`, setLittle(d1, key, x))} />;
+  };
   const [names, setNames] = useState<Record<number, string>>({});
 
   // ---- Step 7b (D913): starting points, Surprise me, variations, Before, My galaxies and this project's galaxies ----
   /** What the picture shows in place of your design: a start or variation under the pointer ("Preview"). */
-  const [preview, setPreview] = useState<{ g: GalaxySettings; label: string; side?: boolean; sideLat?: number } | null>(null);
+  const [preview, setPreview] = useState<{ g: GalaxySettings; label: string; side?: boolean; sideLat?: number; far?: boolean } | null>(null);
   const hoverAt = useRef(0);
-  const hover = (p: { g: GalaxySettings; label: string; side?: boolean; sideLat?: number }) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setPreview(p), 140); };
+  const hover = (p: { g: GalaxySettings; label: string; side?: boolean; sideLat?: number; far?: boolean }) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setPreview(p), 140); };
   const unhover = () => { window.clearTimeout(hoverAt.current); setPreview(null); };
   useEffect(() => () => window.clearTimeout(hoverAt.current), []);
   /** Your own changes a start or Surprise me replaced, for "Bring back your own changes". */
@@ -384,7 +397,7 @@ export function GalaxyStudio() {
             {!d1 ? <p className="gs-fixed" data-testid="gs-starts-older">{older}</p> : <>
               {START_GROUPS.map((grp) => <div key={grp.name} className="gs-start-group">
               <div className="gs-more-title">{grp.name}</div>
-              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : grp.name === 'Lively' ? 'gs-starts-lively' : grp.name === 'From the side' ? 'gs-starts-side' : 'gs-starts-smooth'}>
+              <div className="gs-starts" role="list" aria-label={`Starting points: ${grp.name}`} data-testid={grp.name === 'Spirals' ? 'gs-starts' : grp.name === 'Beyond real galaxies' ? 'gs-starts-beyond' : grp.name === 'Lively' ? 'gs-starts-lively' : grp.name === 'From the side' ? 'gs-starts-side' : grp.name === 'Faint' ? 'gs-starts-faint' : 'gs-starts-smooth'}>
                 {grp.starts.map((st) => {
                   const sg = gOf(applyStart(d1, st));
                   return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
@@ -435,8 +448,10 @@ export function GalaxyStudio() {
             {d ? dial('size', `${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`, { step: 500, tip: 'Its width: the Milky Way is about 100,000 light-years across; the pale band is where spirals lie' })
               : <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
                 from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />}
-            {d1 && <MoreSettings open={more} onOpen={setMore} count={11}>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={15}>
               {dial('birth', dialWord('birth', dialState(d1, opt('birth')).value), { step: 0.01 })}
+              {/* (Step 14a, D920) How faint the disc is (a smooth galaxy: its body), after the meter. */}
+              {dial('faint', dialWord('faint', dialState(d1, opt('faint')).value), { step: 0.1 })}
               {/* (Step 12a, D918) Where stars are born, and how lopsided: ragged galaxies and starbursts. */}
               {dial('where', dialWord('where', dialState(d1, opt('where')).value), { step: 0.01 })}
               {dial('lop', dialWord('lop', dialState(d1, opt('lop')).value), { step: 0.01 })}
@@ -449,6 +464,11 @@ export function GalaxyStudio() {
               {dial('flare', dialWord('flare', dialState(d1, opt('flare')).value), { step: 0.05 })}
               {dial('warp', dialWord('warp', dialState(d1, opt('warp')).value), { step: 0.1 })}
               {dial('lifted', dialWord('lifted', dialState(d1, opt('lifted')).value), { step: 0.01 })}
+              {/* (Step 14a, D920) Around it: the faint glow (the halo) and its size, the star clusters round it. */}
+              <div className="gs-more-title">Around it</div>
+              {dial('halo', dialWord('halo', dialState(d1, opt('halo')).value), { step: 0.05 })}
+              {dial('haloSize', dialWord('haloSize', dialState(d1, opt('haloSize')).value), { step: 0.1 })}
+              {dial('clusters', dialWord('clusters', dialState(d1, opt('clusters')).value))}
               <div className="gs-more-row"><span>The disc's clouds, dust and single stars</span><button className="small" onClick={() => { const disc = d1.parts.find((p) => p.type === 'disc'); if (disc) putDesign('details-disc', newRandomDetails(d1, disc.id)); }} data-testid="gs-details-disc" title="New random details for the disc alone: the arms, the middle and the star systems stay">New random details</button></div>
             </MoreSettings>}
           </>}
@@ -509,6 +529,13 @@ export function GalaxyStudio() {
                   {ringAdded ? <GalaxyThumb g={gOf(ringAdded)} view="above" w={66} h={50} testId="gs-add-ring-pic" /> : <span className="gs-thumb-none" />}
                   <span>Ring</span>
                 </button>
+                {/* (Step 14a, D920) Little galaxies round it: one card, its count worked out by the galaxy's size (L19). */}
+                <button role="listitem" className="gs-start" onClick={addLittleOne} disabled={!littleAdded} data-testid="gs-add-little"
+                  onPointerEnter={() => littleAdded && hover({ g: gOf(littleAdded), label: 'Preview: little galaxies added', far: true })} onPointerLeave={unhover}
+                  title={littleAdded ? 'Add little galaxies round it: dwarfs and Magellanic Clouds, as many as suit its size (Undo takes them back)' : 'It has its little galaxies: change them on their card'}>
+                  {littleAdded ? <GalaxyThumb g={gOf(littleAdded)} view="far" w={66} h={50} testId="gs-add-little-pic" /> : <span className="gs-thumb-none" />}
+                  <span>Little galaxies</span>
+                </button>
               </div>
               {rings.map((p) => { const w = ringWhere(p), on = openRing === p.id; return (
                 <div key={p.id} className={`gs-card ${on ? 'on' : ''}`} data-testid="gs-ring-card">
@@ -529,6 +556,21 @@ export function GalaxyStudio() {
                     </MoreSettings>
                   </div>}
                 </div>); })}
+              {little && <div className={`gs-card ${openLittle ? 'on' : ''}`} data-testid="gs-little-card">
+                <div className="gs-card-head">
+                  <button className="link gs-card-open" aria-expanded={openLittle} onClick={() => setOpenLittle(!openLittle)} data-testid="gs-little-open" title={openLittle ? 'Fold this card' : 'Change the little galaxies'}><b>Little galaxies</b> <span className="muted">{Math.round(littleValue(little, littleOption('littleCount')!))} round it</span> {openLittle ? '▾' : '▸'}</button>
+                  <button className="close small" onClick={() => { putDesign('little-remove', removeLittle(d1)); setOpenLittle(false); }} aria-label="Take the little galaxies away" title="Take the little galaxies away (Undo brings them back)" data-testid="gs-little-remove">×</button>
+                </div>
+                {openLittle && <div className="gs-card-body">
+                  {littleDial('littleCount')}
+                  {littleDial('littleSize', { step: 0.01 })}
+                  {littleDial('littleKind', { step: 0.01 })}
+                  <MoreSettings open={more} onOpen={setMore} count={LITTLE_OPTIONS.length - 3}>
+                    {littleDial('littleDist', { step: 0.1 })}
+                    {littleDial('littlePlane', { step: 0.01 })}
+                  </MoreSettings>
+                </div>}
+              </div>}
               <p className="gs-note" data-testid="gs-extras-note">{rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
             </>}
           </>}
@@ -556,7 +598,7 @@ export function GalaxyStudio() {
           </span>}
           <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Full screen'}</button>
         </div>
-        {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
+        {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : preview?.far && !before ? { ...camera, zoom: camera.zoom - 1.3 } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
             {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}
@@ -593,8 +635,9 @@ export function GalaxyStudio() {
       <aside className="gs-right" data-testid="gs-right">
         <h4>What it is</h4>
         {twin && <figure className="gs-twin" data-testid="gs-twin">
-          <img src={twin.file} alt={`${twin.name}, a real galaxy like yours`} />
-          <figcaption><b>A real galaxy like yours: {twin.name}</b> ({twin.kind}; Hubble photograph)<br /><span className="gs-credit" data-testid="gs-credit">Credit: {twin.credit} · {twin.licence}</span></figcaption>
+          {twin.file && <img src={twin.file} alt={`${twin.name}, a real galaxy like yours`} />}
+          {/* (D920: a photograph from the ground said so; none where none is free to show.) */}
+          <figcaption><b>A real galaxy like yours: {twin.name}</b> ({twin.kind}{twin.file ? `; ${twin.by ?? 'Hubble photograph'}` : ''}){twin.file && <><br /><span className="gs-credit" data-testid="gs-credit">Credit: {twin.credit} · {twin.licence}</span></>}</figcaption>
         </figure>}
         {d && !twin && what && <p className="muted gs-twin-none" data-testid="gs-twin-none">No real galaxy is like yours: {what.past.join(', ').toLowerCase()} {what.past.length === 1 ? 'goes' : 'go'} past nature.</p>}
         <p data-testid="gs-what"><b>Yours: {kindWords}{kindCode && ` (${kindCode})`}</b> · <span data-testid="gs-common" title={what ? (what.past.length ? `Past nature: ${what.past.join(', ')}` : what.odd.length ? `Outside the pale band of its kind: ${what.odd.join(', ')}` : 'Every dial within the pale band of its kind') : undefined}>{!what || what.word === 'common' ? `common: most ${kindPlural} look like this` : what.word === 'uncommon' ? 'uncommon: about 1 in 20' : what.word === 'rare' ? 'rare: about 1 in 1,000' : 'not seen in nature'}</span><br />

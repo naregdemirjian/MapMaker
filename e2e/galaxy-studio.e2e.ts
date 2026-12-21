@@ -37,6 +37,7 @@
 // giving the map its photograph; Presentation's tabs and layers on a map of space.
 // Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts;
 // (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Extras step and its Ring card.
+// (D920, step 14a) GALAXY_STUDIO_ONLY=around: the faint starts, the dials round the galaxy, the Little galaxies card.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -1165,7 +1166,7 @@ async function main(): Promise<void> {
     // three lively ones (D918), two seen from the side (D919) and the Square spiral beyond real galaxies (D915), each a
     // small picture; nothing to vary or compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
-    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 17);
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 20);
     await thumbsReady('[data-testid=gs-starts]', 8);
     assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');
@@ -1591,7 +1592,7 @@ async function main(): Promise<void> {
     assert.match((await page.getByTestId('gs-twin').textContent())!, /NGC 4013/);
     await page.getByTestId('gs-step-shape').click();
     if (!(await page.getByTestId('gs-dial-warp').isVisible())) await page.getByTestId('gs-more-button').click();
-    assert.match(await text('gs-more-button'), /More settings: 11/);
+    assert.match(await text('gs-more-button'), /More settings: 15/);
     assert.match(await text('gs-value-boxy'), /a peanut/);
     assert.match(await text('gs-value-warp'), /^4\.0° · bent/);
     assert.match(await text('gs-value-thick'), /^25 % of the old stars/);
@@ -1632,6 +1633,73 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design.dials; });
     assert.ok(kept && kept.boxy === 1 && kept.warp === 4 && kept.thick === 0.25, `kept: ${JSON.stringify(kept)}`);
+  });
+  if (only('around')) await h.step('round the galaxy (D920): the faint starts beside their twins; How faint, the faint glow round it, its size, the star clusters; the Little galaxies card; kept with the map', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Faint');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Ghost');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    await page.getByTestId('gs-panel-start').waitFor();
+    // The faint group: three pictures.
+    await thumbsReady('[data-testid=gs-starts-faint]', 3);
+    await page.getByTestId('gs-starts-faint').scrollIntoViewIfNeeded();
+    await sharp();
+    await h.screenshot('around-1-start-step-faint');
+    // Faint and wide: like NGC 1052-DF2, its photograph and credit.
+    await page.getByTestId('gs-start-df2').click();
+    await away();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Starting point: Faint and wide/);
+    assert.match(await text('gs-twin'), /NGC 1052-DF2/);
+    assert.match(await text('gs-credit'), /van Dokkum/);
+    // The ghostly giant: like Malin 1, no photograph to show.
+    await page.getByTestId('gs-start-malin1').click();
+    await away();
+    assert.match(await text('gs-twin'), /Malin 1/);
+    assert.equal(await page.locator('[data-testid=gs-twin] img').count(), 0);
+    await page.getByTestId('gs-step-shape').click();
+    if (!(await page.getByTestId('gs-dial-halo').isVisible())) await page.getByTestId('gs-more-button').click();
+    assert.match(await text('gs-more-button'), /More settings: 15/);
+    assert.match(await text('gs-value-faint'), /^25\.5 · very faint · 32 × fainter than most/);
+    assert.match(await text('gs-value-halo'), /hardly seen/);
+    assert.match(await text('gs-value-clusters'), /^none/);
+    // The glow round it by hand: undo names it.
+    await page.getByTestId('gs-control-halo').fill('3');
+    assert.match(await text('gs-value-halo'), /^3\.0 × · bright/);
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Faint glow round it/);
+    await page.getByTestId('gs-dial-haloSize').scrollIntoViewIfNeeded();
+    await sharp();
+    await h.screenshot('around-2-ghostly-giant-glow-round-it');
+    // Little galaxies: added from the Extras step, worked out by the galaxy's size; how many by hand.
+    await page.getByTestId('gs-step-extras').click();
+    await page.getByTestId('gs-add-little').click();
+    await page.getByTestId('gs-little-card').waitFor();
+    assert.match(await text('gs-little-open'), /15 round it/);
+    await page.getByTestId('gs-control-littleCount').fill('8');
+    assert.match(await text('gs-little-open'), /8 round it/);
+    assert.equal(await page.getByTestId('gs-add-little').isDisabled(), true, 'one card a galaxy');
+    await page.getByTestId('gs-view-whole').click();
+    await sharp();
+    await h.screenshot('around-3-little-galaxies-card');
+    // Taken away and brought back.
+    await page.getByTestId('gs-little-remove').click();
+    assert.equal(await page.getByTestId('gs-little-card').count(), 0);
+    await page.getByTestId('gs-undo').click();
+    await page.getByTestId('gs-little-card').waitFor();
+    // Used for a map: kept with its dials round it and its card.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design; });
+    assert.ok(kept && kept.dials.faint === 25.5 && kept.dials.halo === 3 && kept.parts.some((p: { type: string; values?: { count?: number } }) => p.type === 'little' && p.values?.count === 8), `kept: ${JSON.stringify(kept.dials)}`);
   });
 }
 /** A picture's red, green and blue. */
