@@ -72,9 +72,11 @@ flick and click all over the place"; planning only, then "do the planning withou
 Timeline): 18 steps, 4 page changes, 1 window over the map, the pointer 5.1 screen widths (twice, the same). Read in
 the code: 6 pages in 5 studios, 7 arrangements of 27 panels; 45 named windows and about 15 prompts; 4 screens with
 their own top bar (the star maps' a second app: menus, modes, tools, lists, inspectors, timeline, search, shots);
-6 finders; 7 date strips; 27 "↗" jumps; about 37 right-click and 25 button menus, 10 kinds of ☰ and ≡; 17 ways into
-the New event window; the map's settings each in 2 or 3 places; how a change appears in 4; tool letters B, P, T
-with 2 or 3 tools each; a window name nothing opens and an unused star tool bar.
+6 finders; 7 date strips; 27 "↗" jumps; about 37 right-click and 25 button menus, 10 kinds of ☰ and ≡; 667 ways in
+for 25 everyday actions, 200 of them visible buttons (a thing's look 42, the date 50, the map's settings 45); 17 ways
+into the New event window; the map's settings each in 2 or 3 places; how a change appears in 4; 8 keys with two or
+more meanings by page; a window name nothing opens and an unused star tool bar; two menu names wrong in the app's
+own text (left as they are).
 
 **The cause.** The studios split a thing by job (D234: each "its own piece of software"): land in History, border on
 the Looks page, events on the Timeline page; each gap was patched (jumps, half copies, windows also panels), and new
@@ -88,7 +90,8 @@ and Library, the window and focus tabs, Time, actions, presentation, other maps,
 five decisions for the user. The design drawn over the app's own map (`mock/make.py`, four screens): the same job in
 10 steps, 0 page changes, 0 windows, 3.0 widths (a design, not built).
 
-**Kept**: `journey.mjs` (one run before and after each stage), `path.py`, the mock-up maker, the pictures.
+**Kept**: `journey.mjs` (one run before and after each stage), `path.py`, the mock-up maker, the pictures, the
+two inventories (every window and screen; every way in, with its place in the code).
 
 **Nothing built**; waiting for the user's five decisions and word.
 

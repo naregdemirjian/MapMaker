@@ -10,7 +10,9 @@ without me". The decisions that are the user's are at the end, with a recommenda
 
 Pictures: `docs/research/workflow/` (today's six pages; the same job's path today and in the design; four drawn
 screens of the design). The drawn screens are made with `mock/make.py` over crops of the app's own map and
-timeline; `journey.mjs` measures the job on the real app, `path.py` draws a path.
+timeline; `journey.mjs` measures the job on the real app, `path.py` draws a path. The two inventories list, with
+their places in the code, every window, screen, place of settings, time control and search box
+(`inventory-screens.txt`) and every way in for 25 everyday actions (`inventory-routes.txt`): the building's work lists.
 
 ## In one paragraph
 
@@ -29,10 +31,11 @@ removed: the depth stays, folded under "More", in place.**
 | What | Today |
 |---|---|
 | The everyday job: record a new event in 1240 into a group, draw land for the Mongol Empire, stop, thicken its border, see the event on the Timeline | **18 steps, 4 page changes, 1 window over the map, the pointer 5.1 screen widths** (`journey.mjs`) |
+| Ways in for 25 everyday actions (make an event, open a look, change the date, delete, rename, export…) | **667**: 200 visible buttons, 80 menu items, 84 right-click items, 74 keys, 75 gestures, 23 in the search. A thing's look 42 (17 visible), the map's settings 45 (22 visible), the date 50 (16 visible), undo 20 (11 visible buttons) |
 | Pages, and arrangements of the window | 6 pages in 5 studios; 7 arrangements (flat maps have one more) of 27 panels |
 | Named windows | 45, and about 15 more prompts and popups |
 | Screens with their own top bar, menus and timeline | 4: the projects, the star maps' screen, the Planet Studio, the Galaxy Studio |
-| Finders (search a map's things) | 6: the search box, the star maps' palette, Find an event, Find an effect, Find a setting, Find a key; 21 search and filter boxes in all |
+| Finders (type to find) | 6: the search box, the star maps' palette, Find an event, Find an effect, Find a setting, Find a key; 21 search and filter boxes in all |
 | Date and time strips | 7: the time bar, the date in panel heads, the date chip, the Looks page's stage bar, the star maps' date bar and timeline, the globe's sun clock, the Planet Studio's deep time |
 | "↗" jumps to another page | 27 (about 22 different labels), plus "Back to it" notes and "← Back" |
 | Right-click menus; button menus; kinds of ☰ and ≡ | about 37; about 25; 10 |
@@ -40,7 +43,8 @@ removed: the depth stays, folded under "More", in place.**
 | One map setting (what it shows, calendar, sea level, statistics) | each a window and inline in Properties (⧉); calendar and statistics a panel too |
 | How a change appears on the map | set in 4 places (the change, the event's look, a shot's transitions, the record length) |
 | The look of labels | 3 ways in (a window, the Parts panel, a country's Label) |
-| Tool letters with more than one tool | B (3 tools), P (2), T (2: Terrain and Text); the star maps use their own letters |
+| Keys with more than one meaning | F, B, P, T, A (a tool on one page, something else on another), Ctrl+F, ← →, Ctrl+Z; the star maps their own letters |
+| Actions in no menu, or in another thing's menu | copy and paste look, Alone, Frame, ] and [ in none; today's countries and cities and Names and labels under Events, Data sources under Help, the Earth's heights under File |
 | App settings in two or three places | interface size, help texts, guides |
 | Two of the same | two shot systems (Presentation and the star maps' Shots); two finders; flat maps' tools as a column or a bar |
 | Dead | a window name nothing opens (border shifts); the star maps' unused tool bar |
@@ -120,7 +124,8 @@ in the Inspector's Look, pull up Time.
 8. **Forms beside the map, not over it**: a new event, layer, link, body; merge, give regions, divide: in the
    Inspector or on the bar over the map, never a window over it.
 9. **About a dozen windows remain** (of 45): projects, settings, keys, versions, data sources, getting started,
-   Export, Bring in, the heights download, the computer test, the Planet Studio, the Galaxy Studio.
+   the new-map gallery, Export, Bring in, the heights download, the computer test, the Planet Studio, the Galaxy
+   Studio.
 10. **The tidy-up's 20 points (D654) as the skin**: one font, five sizes, one spacing ruler, one look of button,
     section, list row and icon.
 
@@ -169,7 +174,7 @@ in the Inspector's Look, pull up Time.
 34. **One date box** (today 7 strips); the globe's sun and the planet's deep time stay their own clocks, drawn
     alike.
 35. **Groups and types, one place each**: types in the Library, groups as folders in Contents; Time filters by the
-    same groups (today two panels and two windows besides).
+    same groups (today two panels, a window and a popover besides).
 36. **Clips are a view of Time** in Presentation: one timeline for history and shots.
 37. **Branches folded away** in the map path, shown when there are any (little weight on them: the user).
 38. **Compare from the date box**: one Compare beside the date (today also in the View menu and the map's ☰).
@@ -187,7 +192,8 @@ in the Inspector's Look, pull up Time.
 **Tools**
 46. **One tool strip, one pattern** on every map: Select and Hand first, then the focus's tools in stacks.
 47. **The tool's options on a bar over the map**: size, who gets the land ("Gives land to ▾"), what a stroke makes.
-48. **One letter, one tool** (today B is three tools, P two, T two; the star maps their own letters).
+48. **One key, one meaning** (today F, B, P, T, A, Ctrl+F, ← → and Ctrl+Z each mean different things on different
+    pages; the star maps use their own letters).
 49. **One way to finish drawing**: Enter finishes, Esc cancels, everywhere.
 50. **A question asked once**: "What does this drawing mean?" remembers; its answer shows on the bar to change.
 51. **Choices on the bar, not in windows**: split, merge, give regions, divide among cities.
@@ -220,7 +226,8 @@ in the Inspector's Look, pull up Time.
 **Search, help and words**
 66. **One Search everything (Ctrl+K)**: things, actions, settings, help, keys (today 6 finders); the filters at the
     tops of lists stay.
-67. **The menus are the full index**: every action there, with its key; the search finds the same.
+67. **The menus are the full index**: every action there, with its key, in the menu of what it changes (today copy
+    and paste look, Alone and Frame are in none; today's countries and Names and labels sit under Events).
 68. **One right-click rule**: a thing's right-click = its ☰ (today about 62 menus built many ways, 10 kinds of ☰).
 69. **No "↗" jumps**: with everything in place, each of the 27 retires once its target is in the window.
 70. **One name for each thing**: Properties or Inspector, Characters and cities or Places, Areas or Layers: one
@@ -295,7 +302,8 @@ the same screens.
 | Places for how a change appears | 4 | 1 (and a shot's own) |
 | Visible buttons that make an event | about 8 | 2 (● Record, + in Events) |
 | Kinds of ☰ and ≡ | 10 | 1 |
-| Letters with two or more tools | 3 | 0 |
+| Visible buttons for the 25 everyday actions | 200 | about 50 (keys, menus, right-clicks stay) |
+| Keys with two or more meanings | 8 | 0 |
 
 ## Rules of the work
 
@@ -309,6 +317,12 @@ the same screens.
 - Judged by the pictures first: the user's eye outranks the numbers.
 - The Galaxy Studio is another session's work: left alone. Little weight on alternative timelines.
 
+## Small faults found on the way (left as they are: planning only)
+
+- The map's name, in a project of one map, says "File › New map… adds another": New map is in the Map menu.
+- After a new Earth map, the message says "Map › Add today's countries…": it is in the Events menu.
+- A window name nothing opens (border shifts), and the star maps' unused tool bar (code only, nothing seen).
+
 ## The user's decisions (recommendation first)
 
 1. **The studios become focus tabs over one window** (recommended), or stay separate pages as now.
@@ -320,7 +334,8 @@ the same screens.
 
 ## Checked, and a guess
 
-- Checked: the counts, read in the code (windows, panels, commands, tools and jump links counted twice); the job
-  measured on the real app (twice, the same numbers).
+- Checked: the counts, read in the code (windows, panels, commands, tools and jump links counted twice; the 667
+  ways in listed one by one with their places in the code); the job measured on the real app (twice, the same
+  numbers); the two wrong menu names.
 - A guess: the design's 10 steps (drawn, not built; measured when stage 4 is built); the drawn screens are
   pictures, not the app; the size of the work.

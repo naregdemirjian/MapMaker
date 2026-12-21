@@ -1,0 +1,581 @@
+# The interface inventory (D655): windows, separate screens, places that hold settings, time controls, search
+# boxes, panels per page, menus and jump links, read in the code on 21 December 2026 (no file changed).
+# Paths are from the repository's root.
+
+INVENTORY OF THE INTERFACE: all 7 parts are below. This was a read-only search: nothing was changed or created, and the git tree is clean.
+
+Where the files are. Lines below give bare file names. They live in these folders:
+- src/ui/ : App.tsx, store.ts, commands.ts, tools.ts, packs.ts, linked.ts, flat-tool.ts, link-actions.ts
+- src/ui/shell/ : Shell.tsx, Bars.tsx, MenuBar.tsx, Dock.tsx, DialogFrame.tsx, panels.tsx, studios.ts, dock.ts, Tools.tsx
+- src/ui/panels/ : Properties.tsx, PropParts.tsx, Looks.tsx, LookParts.tsx, Effects.tsx, DrawingLooks.tsx, Lists.tsx, EventTable.tsx, EventOutline.tsx, StoryDesign.tsx, TimelinePanels.tsx
+- src/ui/star/ : StarWorkspace.tsx, StarPanels.tsx, StarMenus.tsx, StarTimeline.tsx, StarInspector.tsx, Territory.tsx, Style.tsx, StarShots.tsx, StarDialogs.tsx, ImportStars.tsx, Reframe.tsx, Routes.tsx, tools.ts, territory.ts
+- src/ui/components/ : every other .tsx named below
+- src/domain/flat.ts : the flat-map steps (BUILD_STEPS, MAKE_STEPS, HELP_STEPS)
+- src/star-look/fields.ts : the star map's Looks categories
+
+Earlier tidy-up material exists that I did not read. CLAUDE.md points to it:
+- docs/UI_TIDY_PLAN.md (D654: "20 app-wide points, planned, not built")
+- docs/research/ui-review/ (D485, D486)
+- docs/research/ui-tidy/audit.mjs (the measuring script)
+
+====================================================================
+PART 1 - WINDOWS
+====================================================================
+A. The 45 DialogName values (store.ts:93-139), all drawn in App.tsx:392-436.
+Format: name | title shown | what it does | what opens it (file)
+
+How windows can open:
+- DialogFrame has three modes: normal; "beside" (the map stays usable); "side" (see-through).
+- Modal has modes side, stay and through.
+- panelOrDialog (store.ts:2366) opens a panel where the page has one, else the window. This applies to calendar, statistics, event-types and branches.
+- InlineSettings shows a window's contents inside Properties, with a ⧉ button that opens the window. This applies to show, calendar, sea-level and statistics.
+- "Back to it": a note left after closing a window that held typed content.
+
+1. add-cities | Add today's cities | adds real cities of today (Earth only) | Events › Add today's cities…; Places list ▾; What the map shows › Cities (Back returns there); Back-to-it note (Cities.tsx)
+2. add-countries | Add today's countries | adds real countries of today | Events › Add today's countries…; Countries list ▾; Back-to-it note (AddCountries.tsx)
+3. border-shifts | Generate border shifts | makes small border changes for a change | NO OPENER: nothing sets it. Its contents show only inline, in a change's Properties › Border shifts (ChangePanel.tsx:261-265). An orphan window name. (BorderShifts.tsx)
+4. branches | ⑂ Branches | alternative timelines | Events › ⑂ Branches… (the panel on the Timeline page, else the window); ⑂ button by the map chooser (when there are 2+ branches; not on the Map or Looks pages) (Branches.tsx)
+5. calendar | Calendar of “map” | the map's calendar | Map › Calendar… (the panel on the Timeline page, else the window); date picker link "The calendar of this map…"; Properties ⧉; Back-to-it note (CalendarDialog.tsx)
+6. data-export | Export data | GeoJSON and CSV for other programs | File › Export data for other programs…; Export page "Export data (GeoJSON, CSV)…" (Search.tsx)
+7. data-sources | Data sources | credits and licences | Help › Data sources and credits…; Properties "Credits" (Map Studio); star screen Help menu and search (Dialogs.tsx)
+8. detail-test | Test this computer for detailed planet maps | hardware test | Help › Troubleshooting…; relief note on the map; a job (DetailTest.tsx)
+9. prepare-heights | Prepare the Earth's heights (beside) | elevation download and preparation | File menu; What the map shows › Terrain: "Prepare…" and "Download ahead for offline…"; note on the map (PrepareHeights.tsx)
+10. poster | Export a poster (side) | a print poster | File › Export a poster…; Export page "Export a poster…" and "A poster to print…" (PosterDialog.tsx)
+11. event-types | Event types | edits the event types | Events › Event types… (the Types panel on the Timeline page, else the window); Events list ▾; event Properties "Types…" (EventTypes.tsx)
+12. galaxy-studio | Galaxy Studio (full screen) | designs a galaxy | gallery "Design a galaxy…"; galaxy map HUD "Edit the galaxy…"; Properties "Edit the galaxy…"; Back-to-it note (GalaxyStudio.tsx)
+13. flat-send | Send to… | sends a flat map to other programs | File › Send to…; flat Sheet "Send to…"; Export page "Send to…" (2 places) (FlatSend.tsx)
+14. flat-bring | Bring in | brings drawings and data into a flat map | File › Bring in drawings and data…; flat Sheet "Bring in…"; dropping files (FlatBringIn.tsx)
+15. flat-linked | Linked files | files linked to the map | File › Linked files…; links inside Edit in… and Send to… (FlatLinked.tsx)
+16. flat-edit-in | Edit “picture” in… | opens a picture in another program | openEditIn on a picture (linked.ts:37) (FlatLinked.tsx)
+17. flat-library | Your library | kinds, stamps, layouts, fill templates, name lists, looks, starts, pictures, shared library | Map › Library of kinds and stamps…; flat tools "Library" (from the top bar: this window; from the tool column: the same contents inline beside the tools) (FlatLibrary.tsx)
+18. flat-look | The look's colours | the colours of a flat map's look | LookChooser in Properties › This map; Looks page "The map itself" (FlatLooks.tsx)
+19. getting-started | Getting started | QuickStart | Help menu; star screen Help and search (App.tsx)
+20. give-regions | Give <region(s)> | gives the chosen regions to a country | Regions tool "Give them to…"; Enter (Regions.tsx)
+21. zones | Divide <country> among its cities | zones of reach | an option of the Advance tool (Reach.tsx)
+22. health | History health (side) | conflicts and problems | Events › History Health…; status bar "History Health (N)"; problem line in event Properties; "Show" on the clash toast; star Events menu; star top-bar button (Dialogs.tsx)
+23. import-borders | Import borders from files | borders from files | File menu; Countries list ▾; Back-to-it note (ImportBorders.tsx)
+24. label-style | Names and labels | the look of all labels and all cities | Events › Names and labels…; Countries ▾ "Label style for all…"; Looks "How all cities are drawn…". On the Looks page these open Parts › All labels / All cities instead (LabelStyles.tsx)
+25. link-map | Link this map / A map of X / Link a map to X | links maps | Map › Link this map to another…; Maps row menu; Properties › Links; a thing's "Create a map of it…" and "Link a map to it…"; dragging one map row onto another; toast "Link it…" (Links.tsx)
+26. merge | Merge into one country | merges countries | Edit › Merge countries…; country right-click "Merge into one…" (SplitMerge.tsx)
+27. new-event | New event | creates an event | 17 opener sites: Ctrl+E; Events menu; map right-click "Start an event here…"; TimeBar "+ Event" and its strip menu; Timeline "+ Event", track menu, empty-time menu and empty state; story line menus; Outline and Table "+ Event"; Events list + and ▾; Properties "+ New event on…"; star screen; Back-to-it note (Dialogs.tsx)
+28. new-layer | New layer | creates a layer | Map › New layer…; Layers "+ Layer"; Areas "+ Area…"; Features tool; the "+" by the Conditions layer select (Features.tsx)
+29. own-body | Add a star/planet/moon, or Change X | bodies of your own solar system | Map › Add a star/planet/moon…; HUD +Star / +Planet / +Moon; own-system right-click; Properties group buttons (OwnSystem.tsx)
+30. planet-studio | Planet Studio (full screen) | simulates a planet | Map › Open in the Planet Studio…; gallery; map right-click; Properties button; Back-to-it note (PlanetStudio.tsx)
+31. projects | Projects (full-page popup) | open, create and manage projects | File › New project… (Ctrl+Alt+N) and Open or start a project… (Ctrl+O); project name in the top bar; star File menu (ProjectsPage.tsx)
+32. sea-level | Sea level over time (beside) | sea level curve (Earth) | Map › Sea level over time…; Properties ⧉ (SeaLevelDialog.tsx)
+33. settings | Settings | app settings | Edit › Settings…; View › Drawing speed…; star File menu and search (Settings.tsx)
+34. shortcuts | Keyboard shortcuts | list of keys, with a find box | Help › Keyboard shortcuts…; the ? key; also on the star screen (MenuBar.tsx)
+35. show | What the map shows (beside) | what is shown, cities, terrain | View › What the map shows…; Map › Terrain look… and What the map shows…; View button "Terrain look…"; Properties ⧉ (ShowDialog.tsx)
+36. sky-look | How the stars look / How the solar system looks; on galaxy maps "How the galaxy looks" (GalaxyLook.tsx, via SkyLook.tsx:93) | the look of a space map | Map › How it looks…; space map right-click; HUD look button; Properties "Looks…". Also shown inline on the Looks page (Looks.tsx:533) (SkyLook.tsx)
+37. solar-row | Sizes and moons | sizes and moons in the side-by-side row | View › Side by side: sizes and moons…; HUD "Sizes and moons…" (SolarRow.tsx)
+38. statistics | Statistics of “map” | statistics | Map › Statistics… (the panel on the Timeline page, else the window); Properties ⧉; Back-to-it note (StatisticsDialog.tsx)
+39. versions | Versions and backups | versions and backups | File › Versions and backups…; Edit › Go back to an earlier version…; link in Getting started; Projects ⋯ (for another project); star File menu (Dialogs.tsx)
+40. add-stars | Add stars | star map: adds many stars | Add tool "Add many stars…"; empty list "Add stars…"; StarInspector "Star list ▾"; star search (StarDialogs.tsx)
+41. import-stars | Import a star list | star map: CSV or Excel | StarInspector "Star list ▾"; star search (ImportStars.tsx)
+42. reframe | Centre and direction | star map: centre and plane | StarInspector "Star list ▾"; star right-click "More ▸"; star search (Reframe.tsx)
+43. network | Join stars with routes | star map: routes network | Routes list "Join stars…"; star right-click (several stars); star search (Routes.tsx)
+44. themes | Themes | star map: theme gallery | Looks mode "Change theme…" (Style.tsx:301, ThemeGallery)
+45. new-world | New map | the map gallery as a window | Map › New map… (Ctrl+Alt+M); map chooser "+ New map…"; star "+ Map" and search. In Map Studio the gallery can be a panel instead (store openGallery) (MapGallery.tsx)
+
+B. Other windows and popups (not in DialogName)
+- PaintPrompt | What does this drawing mean? / What does this change mean? | after drawing territory (Dialogs.tsx)
+- VertexPrompt | Move this border point? (Dialogs.tsx)
+- FeaturePrompt | A new shape for “X” / A new <kind> on “layer” (Features.tsx:205)
+- SplitPrompt | Split <country> (SplitMerge.tsx)
+- PlanetChooser (Dialogs.tsx)
+- AskDialog | titles vary: New country or faction, New city, New character, Save a copy elsewhere, Rename… (Dialogs.tsx)
+- OfflineNotice | Changes are not being saved / Map Maker's service has stopped, plus the "Not saving" bar (Dialogs.tsx)
+- ElsewhereNotice | “X” is open in another window, plus the looking and also-open bars (Dialogs.tsx)
+- Job question, title varies (Jobs.tsx)
+- Flag picker | Flags of today's nations (CountryFill.tsx)
+- Enlarged picture (Pictures.tsx)
+- Projects page | Delete project / Delete for good / New project (ProjectsPage.tsx)
+- Star Palette, the star screen's finder (StarMenus.tsx:211)
+- Globe side sheets, Look and Films (Globe.tsx:162)
+- Side view along a line, a strip over the map (FlatSide.tsx)
+- Popovers:
+  - DatePicker CalendarPopover (DatePicker.tsx)
+  - GroupFilter (EventGroups.tsx)
+  - flat symbol grid (FlatBuild.tsx)
+  - kind window (FlatKinds.tsx)
+  - FoldOuts: Drafts ▾, Each change ▾, record length
+  - Help ?
+  - QuietMenu ☰
+  - SmartBrush popover
+  - MoreSettings ☰ (PropParts.tsx)
+  - tool flyout
+  - star and Territory popovers
+  - ColourSwatches
+  - ContextMenu
+  - toasts and Messages
+  - BusyCover
+  - EditPrompt
+
+====================================================================
+PART 2 - SCREENS OUTSIDE THE MAIN SHELL
+====================================================================
+The main shell, for comparison (App.tsx):
+- Top bar: TopBar = MenuBar (File, Edit, View, Map, Events, Shot (Presentation only), Window, Help) and the project name.
+- StudioBar (Shell.tsx): studio tabs; "← Back to <page>"; MapChooser, or on the Map page MapCrumb + "Ground only"; date chip; FlatTop; SearchBox; Undo; ▦ layout menu; View button.
+- Below that: BuildBar (flat maps only); ToolOptions; DockArea (panels); StatusBar (hint, last change, saved mark, jobs, messages, History Health).
+
+A. PROJECTS WINDOW (ProjectsPage.tsx)
+- Bar: its own header ("Map Maker" at the start, "Projects" over an open project, ×). No menu bar.
+- Panels:
+  - left nav: New project; Your projects / Examples / Recently deleted; Show projects folder
+  - main: Filter, Information (Ctrl+I), project cards
+  - Information aside
+  - drop a project folder to add it
+- Time: none. Tools: none.
+- Settings: per project, by right-click or ⋯: Close, Rename F2, Duplicate Ctrl+D, Set thumbnail…, Use the map as thumbnail, Show in folder, Copy file location, Information, Versions and backups…, Delete. There is no project-settings window anywhere.
+- Shares: the Versions window, ContextMenu, AskDialog, Messages.
+
+B. STAR MAP SCREEN (StarWorkspace.tsx; star/*)
+- Bar: its own TopBar (StarPanels.tsx:67):
+  - MenuBar with STAR_MENUS: File, Events, Help only (no Edit, View, Map or Window)
+  - modes Stars / Territory / Looks / Shots (Alt+1-4)
+  - map select; "+ Map"
+  - its own date bar |◀ date ▶|, plus WhenSwitch (set up / change on) in Territory
+  - "Search… (Ctrl+F)" button
+  - Undo
+  - "History Health (N)" button
+  - project name
+  - None of: studio tabs, dock, View button, Window menu.
+- Tools: ToolRail.
+  - Stars mode, STAR_TOOLS (star/tools.ts): Select V, Add star A, Move M, Group brush G, Route L, Place P, Text T, Region E, Measure R.
+  - Territory mode, TERRITORY_TOOLS (territory.ts): Select V, Claim stars C, Border handle H, Treaty line L, Wave W, War front F, Territory brush B, Precise shape G, Border points A, Measure R. Brush, shape and points are stacked.
+  - Looks mode: no tools.
+  - Its own ToolOptions strip.
+- Panels (left lists, foldable):
+  - Stars mode: tabs Stars ("Search stars" + Filter), Groups, Routes ("Search routes" + kind, "+ Route", "Join stars…", "Kinds"), Places ("+ Place", "+ Text", "+ Region")
+  - Territory: TerritoryLists, with ☰ for layers
+  - Looks: StyleLists, categories Background, Grid and guides, Stars, Star names, Territory, Routes, Places and regions, Legend and titles, Depth, War fronts
+- Panels (right inspector, foldable):
+  - StarInspector: star; many stars; group; map, with "Star list ▾" (Add stars…, Import…, Centre and direction…, Save the star list)
+  - TerritoryInspector: Borders with "Border settings"; power; zone; place; star; border handle; treaty line; alliance
+  - StyleInspector + StyleOptions
+- Time: StarTimeline footer (StarTimeline.tsx): play, rate, Fit, fold to a slim strip, GroupFilter, Old border, Won and lost, Stars held, marked date. Not the shell's TimeBar or Timeline.
+- Settings: in the inspectors and in Looks mode (Themes window). File › Settings.
+- Search: Palette (Ctrl+F/K) "Find a star, power, tool…". This is not the shell's SearchBox.
+- Right-click: its own ctx-menus, not openMenu: StarContextMenu (StarMenus.tsx:57), ClaimContextMenu (Territory.tsx:708, two variants at 733 and 749), star list row menu (StarWorkspace.tsx).
+- Bottom: HintBar (hint, last change, jobs, messages) in place of the StatusBar.
+- Shots mode = StarShotsScreen (StarShots.tsx). Separate code from Presentation.tsx:
+  - its own ShotsPanel
+  - ShotToolBar ("what a click on the preview does")
+  - ShotEditor folds: History shown, Camera, Cues, Text, Look for this shot, Export in layers for video editing, Still picture; with "Change a setting: type to search…"
+  - ShotTimeline with camera and history tracks
+- Shares: windows projects, versions, health, settings, shortcuts, getting-started, data-sources, new-world, new-event; Messages; Undo.
+- Dead code: StarPanels.tsx:125-153 ToolBar and TOOLS are never drawn. Their keys (B, P, E) differ from the live keys (B, G, A).
+
+C. PLANET STUDIO (PlanetStudio.tsx; full screen, role=dialog)
+- Bar: its own header:
+  - title
+  - kind-of-world presets
+  - "Where you left off" note
+  - name field + primary button that makes the map
+  - its own Undo/Redo
+  - ×
+- Steps nav, keys 1-8: 1 Star and orbit, 2 Planet, 3 Interior and plates, 4 Air and water, 5 Life and biomes, 6 History, 7 Explore and use, 8 Edit. Each step's controls show under the nav.
+- Main: layer bar ("Showing" select, Month, plates checkbox); canvas with pins and cards; before/after compare.
+- Time: its own deep-time slider (Play/Pause, frame slider, Today) plus "Simulate / Re-run the history".
+- Side: Why it looks like this; What changed; What follows; More; notes and problems.
+- Shares with the shell: only the UndoButtons component (it covers the shell).
+
+D. GALAXY STUDIO (GalaxyStudio.tsx; full screen, role=dialog, "Beta")
+- Bar: title, Beta ?, name, Undo/Redo, primary "Use this galaxy for a new map" / "Apply to this map", ×.
+- Left: steps 1 Shape, 2 Arms, 3 Map; the "Where you left off" note; the step's panel.
+- Middle: 3D picture with views From above, Tilted, From the side, Close in, Whole system.
+- Right: What it is; About this; Apply / Use.
+- Time: none. Shares: UndoButtons.
+
+E. GLOBE (Globe.tsx). A view inside the shell's viewer panel, not a screen.
+- Opened by: the View button or View menu, and the quiet ☰ of small maps.
+- HUD:
+  - Planet select, or "Shown as" select
+  - Go to ▾ (places and eclipses)
+  - Camera ▾ (paths)
+  - help ?
+  - Look and Films buttons, which open side sheets
+  - where-text; frame meter
+- Sheets:
+  - GlobeLookPanel: map, clouds, lights, relief, air, stars, camera; kept looks ("A name for this look" + Keep); Reset
+  - GlobeSpeedPanel: pictures and films, drawing quality, speed test
+- Time: its own clock, GlobeTimePanel "Sun and sky" (run, speed, day, time-of-day slider, Now; Space runs it), separate from the map's date.
+- Quiet mode: everything moves into QuietMenu ☰ (Globe.tsx:143).
+- Its 2 menus use store.menu directly, not openMenu.
+- Shares: the whole shell around it.
+
+F. SOLAR SYSTEMS AND SPACE MAPS (SpaceView.tsx, OwnSystem.tsx, SolarRow.tsx, OwnMapSigns.tsx). Inside the shell's viewer.
+- HUD:
+  - zoom + − ⌂
+  - SolarScale True / Compressed
+  - Chart toggle
+  - "Sizes and moons…" (solar-row window)
+  - look button ("How it looks…" window, or the Looks panel on the Looks page)
+  - galaxy: "Edit the galaxy…" and new-stars buttons
+  - StarFinder find box
+  - OwnBar: +Star / +Planet / +Moon
+  - QuietMenu ☰ with the views and 3D / Picture
+- Views (View button): Orbits, Side by side, Globe, 3D, Chart, Picture.
+- Tools on the History page: Select, Star systems / Planets S, Lanes N.
+- Settings:
+  - sky-look window
+  - Properties group "Stars, planets and moons" (OwnSystem.tsx:304)
+  - own-body window
+  - solar-row window
+  - Looks › OwnBodyLooks
+- Right-click:
+  - own system (ownMenuItems)
+  - a star: "Bring the view to X", "Its properties"
+  - empty space: "The whole map in view", "How it looks…"
+- Drop a map from the Maps list onto a body to link it.
+- Hidden panels on these maps: effects, layers, areas.
+- Time: the shell's TimeBar and Timeline.
+
+G. FLAT AND CITY MAPS (FlatBuild.tsx and the other Flat*.tsx)
+- Tools, shown as a column or a bar:
+  - Column: BuildTools, in Map Studio with the Tools panel visible (FlatBuild.tsx:76). It holds:
+    - Select
+    - steps Ground, Water, Land, Roads, Buildings, Symbols, Names, Pictures, Sheet
+    - makers Layout, Fill, Strip, Site, Skyline, Connect, Copies, Divide, Years (some under "more makers")
+    - "More tools": Pictures, Guides; pins
+    - Library toggle
+    - legend "the map has some"
+    - a side column holding the step's options or the Library
+  - Bar: otherwise, BuildBar along the top (Select, steps, makers, and Library, which opens the window).
+  - Helpers (domain/flat.ts:136): Guides; Choose by rule (FlatFind.tsx).
+- Options: FlatToolOptions (in the side column or the options bar). MakerFoot ☰ under 10 makers.
+- Chosen bar (FlatChosenBar.tsx): floats over chosen things: kind select, Copy, ↺ ↻, Delete, "N chosen".
+- FlatSide.tsx is the "Side view along a line" strip over the map (opened from the View button), not a side panel.
+- Panels:
+  - map-flat dock: Map | Maps+Layers tabs over Properties, over Time
+  - Layers = FlatLayers: groups, Sheet first; hide a group; rename a layer
+  - Properties: FlatMapProperties (with LookChooser); FlatThingProperties (Arrange ☰); FlatManyProperties
+  - Looks page: FlatThingKindLooks + FlatThingLooks
+  - the countries panel is called "Districts" and shows only on History and Looks
+  - statistics hidden
+- Time: WorkYear "New things start in <year>" (in the TimeBar in Map Studio, else in the studio bar via FlatTop); WorkYearBadge on the map, "Building in…".
+- View button adds: flat ticks (Close-up, Heights with hour, Tilted); "Side view along a line…".
+- Library: flat-library window or inline; kind windows ("its settings: all of this kind follow"); SaveAsKind; StampOptions.
+- Files: Send to…, Bring in…, Linked files, Edit in….
+
+H. PRESENTATION (Presentation.tsx = the Shots and Export pages of the shell)
+- Bar: the same shell. The Shot menu is added: new (Ctrl+Shift+N), whole, duplicate, delete, play, play all, export, frame. The View button reads "Shots show:".
+- Panels:
+  - Shots (ShotsPanel: "+ Shot", ▾ menu, row right-click)
+  - Preview (viewer + PreviewExtras guides ☰ + text typed in place)
+  - Shot settings (ShotEditor groups: Timing, Camera, Map look, Transitions, Text, Current events box, Sound, Output quality, Export)
+  - Export (ShotEditor only="export": What to export, Each part on its own, Where, One frame…, Several shots at once…, Save this frame as a picture…)
+  - Looks and Effects (folded), with the note "Changes here go to the whole project (open a shot to change it alone)"
+- Time: Clips (ShotTimeline, Presentation.tsx:1052: play, play all, loop, clip right-click); ShotPlayer; arrow keys step frames; "From the event X ↗".
+- Tools: none.
+
+====================================================================
+PART 3 - PLACES THAT HOLD SETTINGS
+====================================================================
+Format: what it sets | where | how it is opened
+
+App and project
+- interface size, touchpad, drawing speed presets + Fine-tune, show drawing speed, help texts | Settings window (Settings.tsx) | Edit › Settings…, View › Drawing speed…, star File menu
+- interface size (a second place) | Window menu | menu
+- help texts (a second place) | Help › Show help texts; star search "Fold the help texts" | menu or search
+- panel layouts | Window menu (save / reset / original layout, keep arrangement, named arrangements); ▦ menu in the studio bar; Dock ≡ on every group; kept in localStorage mapmaker.docks | menus
+- project | no settings window; the Projects ⋯ / right-click menu; the Versions window | Ctrl+O
+- globe looks kept by name | Globe Look sheet | globe HUD
+
+Map settings (main shell)
+- This map, More, About this map, Earth's More (PropGroups map:map, map:more, map:earth-more, map:about) | Properties with nothing chosen (Properties.tsx MapPanel) | click empty map
+- what is shown while working vs in presentation, history rows, smallest lake, cities shown, terrain | What the map shows window (ShowDialog.tsx, beside; jump links What is shown / Cities / Terrain) + Properties inline ⧉ | View menu, Map menu, View button "Terrain look…"
+- terrain look | the Terrain section of ShowDialog; also the quiet ☰ on the terrain view | Map › Terrain look…; View button
+- sea level | SeaLevelDialog.tsx window + Properties inline ⧉ | Map menu (Earth)
+- calendar | CalendarDialog.tsx window, Calendar panel (Timeline page), Properties inline "Calendar: <name>" ⧉ | Map menu; date picker link
+- statistics | StatisticsDialog.tsx window, Statistics panel (Timeline page), Properties inline ⧉ | Map menu
+- links and map of its own | Links.tsx groups "Links to other maps", "Map of its own" in Properties | Properties; Map › Link…
+- space map look | SkyLook.tsx / GalaxyLook.tsx window; inline on the Looks page "The map itself" | Map › How it looks…; HUD; right-click
+- own solar system bodies | Properties "Stars, planets and moons"; own-body window; Looks › OwnBodyLooks | Map menu; HUD
+- flat map look and colours | Properties › This map (LookChooser); flat-look window; Looks page "The map itself" | Properties
+- planet | Planet Studio | Map › Open in the Planet Studio…
+- galaxy | Galaxy Studio; Map › Photo-like picture… | Map menu; HUD
+- Ground only (hides countries etc. while working) | checkbox in the studio bar, Map page (Shell.tsx:62) | checkbox
+- Guides, in 3 places | View menu (guide-countries / guide-states); Guides in the tool options; a guide checkbox in Properties | each
+
+Per-thing settings
+- Properties (Inspector, Properties.tsx) by kind of selection:
+  - layer: Layer, Coast
+  - group: Group, In it
+  - entity: Its events, Relationships, Names over time
+  - event: Event, Notes and pictures, Groups
+  - change: Change, Animation, Border shifts (ChangePanel.tsx)
+  - disaster: Size, place and moment; Wind and ground; What is shown; Its stages in time; What it took (Disasters.tsx)
+  - feature: kind name, Shapes over time, Notes and pictures (Features.tsx)
+  - TakesPart (1 group)
+  - star: Known planets, Its system, Held by, Lanes on <date> (Stars.tsx)
+  - flat thing: FlatThingProperties, with Arrange ☰
+  - several chosen: ManyChosen, FlatManyProperties
+  - story item: StoryItemPanel
+  - MoreSettings ☰ at Properties.tsx:740 and :947
+  - Totals: 63 PropGroups in 11 files; 67 with InlineSettings.
+- Looks panel (Looks.tsx, 18 PropGroups):
+  - entity: Fill, flag or picture / Colour and fill; Effects and borders; Label; Marker; Dot and name; Colour
+  - several: Colour and fill, Effects, Labels
+  - group: Colour and fill / Colour, Effects, Labels
+  - layer: All its areas/lines/points; Fill and effects; Borders and front lines
+  - feature: Look
+  - event: How its changes appear
+  - also flat-thing kind looks and own looks; river; own body
+  - History and Timeline show only "quick looks"; the full set is on the Looks page
+  - opened by Ctrl+D, "Looks ↗" / "Looks…" (DesignButton), store.design()
+- Parts panel (LookParts.tsx): the parts of the chosen thing; and with nothing chosen, All labels / All cities / The map itself | Looks page
+- Effects panel (Effects.tsx): effect folders, "Find an effect", Saved looks folder with ☰ for files | History (home dock), Looks, Shots
+- DrawingLooks.tsx: Effects on this drawing; The drawing; Texts | Looks panel while a drawing is chosen
+- StageBar.tsx on the Looks page: It alone / On the map; Frame it (far, middle, close); the date
+- copy look / paste look (Ctrl+Alt+C / Ctrl+Alt+V) | keys and search only; in no menu
+- how a change animates: 4 places
+  - Properties › change › Animation (ChangePanel.tsx)
+  - Looks › event "How its changes appear" (select + TransitionPreview + "▶ Play it on the map")
+  - Shot settings › Transitions (TransitionLookControls)
+  - record length and spread (RecordLength.tsx)
+
+Look editors (component | where it appears)
+- LookEditor.tsx (CountryLookSection, LayerLookSection, GroupLookSection; files of looks) | Looks panel
+- GraphicStyleEditor.tsx | Presentation only: date and title style, events box, text boxes
+- LabelStyles.tsx (LabelStyleEditor, AllLabelsSection, AllCitiesSection, CountryLabelSection) | label-style window; Parts › All labels / All cities; Looks › Label; SkyLook; GalaxyLook; CharacterIcons
+- FlatLooks.tsx (FlatLookDialog, LookChooser) | flat-look window; Properties › This map
+- SkyLook.tsx / GalaxyLook.tsx | sky-look window; Looks page inline
+- TransitionLook.tsx | controls only in Shot settings › Transitions; the preview in Looks › event
+- star Looks mode (Style.tsx) + Themes window; star shot "Look for this shot" (StarShots.tsx)
+- Story line design (StoryDesign.tsx: "Find a setting", theme, ready-made charts, items)
+- globe look sheet (GlobeLookPanel); shot "Map look" group (Presentation.tsx:404)
+
+Libraries and presets
+- packs.ts | packs with their files; the shared library every project sees
+- FlatLibrary.tsx | kinds per block, Stamps, Layouts, Fill templates, Lists of names, Looks, Starts, Pictures, Shared library
+- FlatKinds.tsx | KindChooser in about 25 places across the makers; kind window; SaveAsKind
+- FlatStamps.tsx | StampOptions (Copies tool)
+- EventTypes.tsx | Event types window + Types panel (TimelinePanels.tsx) + TypeSelect
+- EventGroups.tsx + Groups panel (TimelinePanels.tsx) | GroupFilter popover (Timeline head, StarTimeline), GroupChecks, the Groups panel's All/None, colours, order, rename, delete
+- label styles | LabelStyles.tsx
+- saved looks | Effects "Saved" folder ☰; LookEditor downloadLooks / pickLooksFile
+- star themes | Themes window (Style.tsx ThemeGallery; "A name for the theme")
+- globe kept looks | Globe.tsx:272
+- map gallery kinds | MapGallery.tsx
+- Planet Studio presets | studio-presets
+- drawing speed presets | Settings
+- story line charts | StoryDesign "Start a story line from a ready-made chart"
+- character icons | CharacterIcons.tsx
+- named arrangements and saved layouts | Window menu
+
+====================================================================
+PART 4 - TIME CONTROLS
+====================================================================
+Format: what it shows | where
+
+Main shell
+- TimeBar, the "Time" panel (TimeBar.tsx) | Map and History pages:
+  - RecordChooser: "● Record into…" (type-to-find), record length ▾ (RecordLength.tsx: length; spread as a front, an expansion or a dissolve), Stop
+  - "+ Event"
+  - HistoryPlayControls: play, speed ▾ menu, loop
+  - DateBar
+  - WorkYear (flat maps, Map Studio)
+  - "▴ Timeline" (Map Studio); "Go to Timeline ↗"
+  - TimeStrip canvas; right-click: Go to <day>, New event on <day>…, Show the whole history; a "whole history" button
+- DateBar (Bars.tsx:48): |◀ date ▶| + Compare (not on the Timeline page) | in the TimeBar and in the heads of Timeline and Story line
+- date chip (Shell.tsx:67) | studio bar, when no Time, Timeline or Clips panel is visible (and not on the Looks page, where the stage bar has the date)
+- Timeline panel (Timeline.tsx, view=tracks) | Timeline page; can be opened on Map, History and Looks:
+  - head: HistoryPlayControls, DateBar, "+ Event", "Find an event", "Only found", − + Fit, the chosen in view (F), Snap, Ripple, GroupFilter, lit entity, recording note, Tracks / Story line switch, story select, Story line design, ☰ bar menu
+  - 5 right-click menus
+- Story line panel (the same component, view=story; StoryLine.tsx) | Timeline page; 7 right-click menus
+- Table (EventTable.tsx) | Timeline page; filter, ☰ More, groups cell, row right-click
+- Outline (EventOutline.tsx) | Timeline page; filter, row right-click
+- Calendar panel and window (CalendarDialog.tsx) | Timeline page; Map menu
+- Branches panel and window; BranchSwitcher in the MapChooser | Timeline page; studio bar
+- Groups panel (TimelinePanels.tsx): which event groups show | Timeline page
+- CompareBar (CompareBar.tsx): Same date / another date, ⇄, × | over the map; started from DateBar Compare, View › Compare, the quiet ☰
+- StageBar (StageBar.tsx): the date + It alone / On the map + Frame it | Looks page
+- WorkYear / WorkYearBadge (FlatBuild.tsx:267, :279) | flat maps
+- HistoryPlayer (Timeline.tsx:1442): the player engine, no interface of its own
+- DatePicker (DatePicker.tsx): « ‹ › », link "The calendar of this map…" | every date field
+- Clips (ShotTimeline, Presentation.tsx:1052) + ShotPlayer + Shot settings › Timing + key right-click (ShotKeys.tsx) | Shots and Export pages
+- Keys: ← → a day (with Ctrl a week, Ctrl+Shift a month, Ctrl+Shift+Alt a year); PgUp/PgDn a year; , and . a change; Ctrl+G Go to date; Space Play. Events menu: Play, Go to date…, Previous / Next change.
+
+Elsewhere
+- star top-bar date bar + WhenSwitch (StarPanels.tsx, Territory.tsx:152)
+- StarTimeline footer (StarTimeline.tsx): play, rate, Fit, fold, GroupFilter, Old border, Won and lost, Stars held, marked date
+- star Shots: ShotTimeline with camera and history tracks (StarShots.tsx:621); ShotEditor "History shown" keys and Pacing
+- globe clock "Sun and sky" (Globe.tsx GlobeTimePanel), apart from the map date
+- Planet Studio deep-time slider + Re-run history (PlanetStudio.tsx:1115)
+- deep-time maps: CurrentDate shows "Today" and how long ago (Bars.tsx DEEP_CAL)
+
+====================================================================
+PART 5 - SEARCH AND FILTER BOXES (21)
+====================================================================
+Format: what it searches | where (file:line)
+- countries, places, events, layers, maps, relationships, features, flat named things, stars and planets, today's countries and cities, commands, tools; keeps recent searches; "Show all" | SearchBox in the studio bar, Ctrl+F/K (Search.tsx:287)
+- modes, tools, commands, groups, powers, zones, alliances, treaty lines, routes, places, regions, stars | Palette "Find a star, power, tool…", star screen Ctrl+F/K (StarMenus.tsx:223)
+- events | "Find an event" + "Only found", Timeline and Story line head; Ctrl+F on the Timeline page (Timeline.tsx:1249)
+- events | "Filter by name or who takes part", Table (EventTable.tsx:117)
+- events | "Filter by name", Outline (EventOutline.tsx:97)
+- list items | "Filter by name", the Countries / Places / Events / Areas / Maps / Layers lists (Lists.tsx:330)
+- event groups | GroupFilter popover, Timeline head and StarTimeline (EventGroups.tsx:22); also the Events list's groups filter and the Groups panel checks
+- effects | "Find an effect", Effects panel (Effects.tsx:162)
+- story line settings | "Find a setting", Story line design (StoryDesign.tsx:258)
+- keys | "Find a key or what it does", Shortcuts window (MenuBar.tsx:95)
+- projects | Filter, Projects (ProjectsPage.tsx:331)
+- stars and bodies of a space map | StarFinder, space HUD or quiet ☰ (SpaceView.tsx:603)
+- stars | "Search stars" + Filter panel (rank, shown as, type, group, origin), star list (StarWorkspace.tsx:478)
+- routes | "Search routes" + kind select (StarWorkspace.tsx:342)
+- star shot settings | "Change a setting: type to search…" (StarShots.tsx:472)
+- symbols | "Find a symbol", flat Symbols step (FlatBuild.tsx:535)
+- flat things by rule | Choose by rule: kind, bigger, taller, built before, steep, inside, near, "Name has" (FlatFind.tsx)
+- flags | "Search, e.g. Japan", flag picker (CountryFill.tsx:48)
+- countries of today | "Search, e.g. Peru" (AddCountries.tsx:142)
+- cities of today | "Search, e.g. Armenia" and "Search cities" (Cities.tsx:116, :173)
+- events to record into | RecordChooser type-to-find (TimeBar.tsx)
+
+====================================================================
+PART 6 - PER PAGE OF THE MAIN SHELL (studios.ts, dock.ts, tools.ts)
+====================================================================
+Five studios on six pages: Map Studio, History, Timeline, Looks, and Presentation (pages Shots and Export).
+There are 28 panel ids. Opened panels go to their homeDock spot.
+
+map
+- First arrangement: tools | Maps over Layers | Map | Properties, over Time. The side columns fold under 1600px.
+- Flat variant (map-flat): tools | Map | Maps+Layers tabs over Properties, over Time.
+- Other panels: gallery "New map" (a tab), countries, places, areas, events, timeline (over Time), story-line, story-design.
+- Tools: Select V; Terrain T (maps with terrain); Build B (flat maps, where BuildTools or BuildBar replace the strip). Maps with Select only have no strip.
+
+history
+- First arrangement: tools | Countries, Places, Events, Areas (folded at 1500px or less) | Map | Properties+Looks tabs, over Time.
+- Other panels: maps, layers, effects, timeline (190px over Time), story-line, story-design.
+- Tools:
+  - Select
+  - a stack of Territory brush B / Border pen P / Precise shape G
+  - Border points A
+  - Split K
+  - Regions R (Earth)
+  - Advance and buffer zone M
+  - Border eraser E
+  - Areas, lines and points L
+  - Characters and cities C
+  - Disasters D
+  - Conditions F
+  - Space maps: Select, Star systems / Planets S, Lanes N.
+  - The tool strip also has an "Aa" names toggle.
+
+timeline
+- First arrangement: small map over Groups+Types | Timeline, Story line, Table, Outline | Properties, Looks, Story line design.
+- Other panels: maps, layers, countries, places, areas, events, effects, branches, statistics, calendar.
+- Tools: none.
+
+looks
+- First arrangement: tools | Countries, Layers, Places, Areas, Events (folded under 1600px) | Map with StageBar | Parts over Looks over Effects.
+- Other panels: maps, properties, timeline, story-line, story-design.
+- Tools: Select, Pen P, Shapes U, Brush B, Text T.
+
+shots
+- First arrangement: Shots (folded) | Preview | Shot settings over Looks (folded) and Effects (folded), over Clips.
+- No other panels. No tools.
+
+export
+- First arrangement: Shots | Preview | Export, over Clips.
+- No other panels. No tools.
+
+Panels hidden by kind of map (panelFits):
+- space maps: effects, layers, areas
+- flat maps: countries outside History and Looks; statistics
+
+Letters used by more than one tool: B for 3 tools, P for 2, T for 2. The star screen uses its own key set again.
+
+====================================================================
+PART 7 - COUNTS
+====================================================================
+Right-click and button menus
+- openMenu (ContextMenu.tsx:55): 56 call sites in 21 files.
+- About 33 of them are right-click menus:
+  - map: 5 in MapView (map point or thing, sim planet, Looks country, entity, preview)
+  - Story line: 7 (event, section, several items, item, meeting, cluster, empty)
+  - Timeline: 5 (track, selection, bar, gathered, empty)
+  - Lists: 5 (group, entity, event, map, layer)
+  - one each: Features row, shot row, clip, project card, shot key, own system, space map, time strip, saved effect, outline row, table row
+- About 23 are button menus:
+  - ⋯: Versions, Projects, Maps, sculpt
+  - Place tool click
+  - ▾: new shot, Lists, the Undo list, "Its maps" (own maps)
+  - Timeline: drag-span; ☰; speed and Other speeds
+  - ☰: saved looks, Table
+  - Table groups cell
+  - Events groups filter
+  - LookParts kinds
+  - StoryDesign: 3
+  - Dock ≡ (also on right-click of a lone grip)
+  - ▦ layout
+- Not through openMenu:
+  - star screen: StarContextMenu, ClaimContextMenu (2 variants), star row menu
+  - Globe: Go to ▾, Camera ▾
+  - the menu bar (MenuBar.tsx:13)
+- Total: about 37 distinct right-click menus and about 25 button menus.
+- Shared item builders: entityMenu, eventMenu, featureMenu, groupMenu, looksMenu (ContextMenu.tsx); mapMenuItems (link-actions.ts); shotMenu; ownMenuItems; trackMenu; barMenu.
+
+≡ and ☰ menus
+- ≡: 1 kind (Dock.tsx:433), on every panel group and floating window. It holds: the group's panels; Open <closed home panels>; Put back; Fold the group to its tabs; Across the window; Float; Close; Close all these tabs.
+- ☰: 9 kinds:
+  - Timeline / Story line bar (Timeline.tsx:1281)
+  - Table More (EventTable.tsx:116)
+  - Saved looks (Effects.tsx:174)
+  - MoreSettings (PropParts.tsx:52; used at Properties.tsx:740 and :947)
+  - MakerFoot (MakerFoot.tsx:53; under 10 makers)
+  - flat thing rarer actions (FlatBuild.tsx:865)
+  - QuietMenu (QuietMenu.tsx:71; at MapView.tsx:2731 and :2745, Globe.tsx:143, SpaceView.tsx:463)
+  - preview guides (Presentation.tsx:812)
+  - star Layers (Territory.tsx:49)
+- Related: ▦ layout menu (studio bar); 4 ⋯ menus; many ▾ menus.
+
+"↗" jump links between pages: 27 clickable code sites, about 22 distinct labels. There are also 2 instructional texts (Properties.tsx:613, :993).
+- "Make a shot of the whole history ↗" (Events menu, commands.ts)
+- "Place on the map… ↗" (Characters.tsx:69)
+- "Draw its land in History ↗" (ContextMenu.tsx:69)
+- "Place it on the map in History ↗" (ContextMenu.tsx:73)
+- "Draw in History ↗" (ContextMenu.tsx:213; Properties.tsx:982, :986)
+- "Make a shot of it ↗" / "Make a shot of these N events ↗" (ContextMenu.tsx:229)
+- "Create and draw in History ↗" (Dialogs.tsx:529, New event window on the Timeline page)
+- "<place> ↗", map crumb going from map to map (Links.tsx:39)
+- "Add them in Map Studio ↗" (OwnSystem.tsx:248)
+- "Add stars, planets and moons in Map Studio ↗" (OwnSystem.tsx:317)
+- "From the event <name> ↗" (Presentation.tsx:349)
+- "Open in History ↗" (QuietMenu.tsx:102; Properties.tsx:329)
+- "Go to Timeline ↗" (TimeBar.tsx:340)
+- "+ Area in History ↗" (Lists.tsx:394)
+- "History ↗" (LookParts.tsx:282)
+- "Looks ↗" (Looks.tsx:55, Map Studio only)
+- "Open in the Looks studio ↗" (Looks.tsx:75)
+- "Set up this map in Map Studio ↗" (Properties.tsx:430, :465)
+- "Go to History ↗" (Properties.tsx:556)
+- "Countries ↗" (Properties.tsx:616)
+- "Territory brush ↗" (Properties.tsx:617)
+- "Draw territory for <name> ↗" (Properties.tsx:765)
+- "Make a shot ↗" (Properties.tsx:882)
+- Jumps without ↗:
+  - "Go to History" toast (MapGallery)
+  - story line "Show them on the map there"
+  - Ctrl+D / Design…
+  - takeTool, which jumps to History
+  - a job "open", which goes to Export
+  - "Show the shot"
+  - side-view line, which goes to Map
+- Ways back: "← Back to <page>"; Alt+← / Alt+→; the mouse's side buttons.
+
+====================================================================
+OVERLAPS NOTICED (for planning; one line each)
+====================================================================
+- Two separate shot systems: Presentation.tsx and star/StarShots.tsx (different panels, timelines and settings).
+- Two separate finders: SearchBox (Search.tsx) and the star Palette (StarMenus.tsx). There are also 19 local filter boxes.
+- Seven different date and time strips: TimeBar, DateBar in the panel heads, date chip, StageBar, star date bar + StarTimeline, globe clock, Planet Studio slider.
+- How a change animates is set in 4 places (Part 3).
+- Four map settings (show, calendar, sea level, statistics) each exist as a window, inline in Properties (⧉), and for calendar and statistics also as a panel.
+- Duplicated app settings: help texts (Settings + Help menu); interface size (Settings + Window menu); guides (3 places).
+- Label style has 3 ways in (window, Parts › All labels / All cities, Looks › Label); on the Looks page the window's links redirect to Parts.
+- Flat tools come in two forms (left column vs top bar) depending on whether the Tools panel is visible; the Library is likewise a window or inline.
+- The star screen has its own top bar, menus (3), modes, tools, lists, inspector, timeline, hint bar and right-click menus. It shares only the windows.
+- Orphan: the window name border-shifts has no opener. Dead code: the star ToolBar and TOOLS (StarPanels.tsx:125-153).
+- Tool letters are reused across pages (B ×3, P ×2, T ×2), and the star screen has its own key set.
+- About 27 ↗ jump links, plus "Back to it" notes, "← Back", and Alt+← / Alt+→ for moving between pages.
