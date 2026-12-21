@@ -113,8 +113,15 @@ from the New map page (above). Steps after it ran on by mistake; "Playing histor
 1,501.6 years where 100 a second was asked) with two browsers on this machine: not this part's, not judged.
 
 **Checked.** Type check; `npm test` (1,612 pass, 3 new); the build; the studio's browser checks on snapshots: `stills`
-(the 18 kept stills identical), `studio`, `keys`, `film` (new), `final`, `shots`, `resume`: GS2RESULT. Not measured:
-Windows. Pictures in `docs/research/galaxy-studio/step-17b/`.
+(the 18 kept stills identical), `studio`, `keys`, `film` (new) pass; `final`: its tiles against the whole 0.000 on
+average, at most 1, and a PNG within 1 level as before, but it fails at the zoomable picture (its compressed tiles 2.38
+levels from the render, the mark 2: the same number on the code before this part, so older; PLAN §11); its last part
+(the studio beside a big picture) stopped by hand after an hour here (not judged); `shots`: a frame in tiles against the
+whole 0.000, but the layers stacked 0.505 % of pixels apart against the mark 0.5 % (the places' symbols; the same on
+the code before: older; PLAN §11); `resume`: a render and a poster held and resumed are the pictures made at once (0
+apart); its last part (Presentation's + Shot) not reached, as the failed `shots` left Presentation on its Export page,
+where + Shot is not offered though its words name it ("+ Shot, below, makes one"): another screen's, left. `drag` not
+run (16a's fault: no small mend). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-17b/`.
 
 **Left**: none: the Galaxy Studio's planned parts are finished.
 
