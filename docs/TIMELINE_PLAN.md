@@ -5,8 +5,8 @@ purposes of each timeline menu you have: timeline, storyline, table, and outline
 it will be used, and everything like that for each of them. Truly dive deep into the workflow, how it will all fit
 in. How important it is."
 
-**Part 1: what the four views are for. Part 2 (at the end, D658): the design and the plan, with the user's
-periods.** Nothing is built. It builds on the second attempt at the workflow (D656, `WORKFLOW_PLAN.md`: chapters,
+**Part 1: what the four views are for. Part 2 (D658): the first design, with the user's periods. Part 3 (at the
+end, D659): the second design, which replaces part 2's.** Nothing is built. It builds on the second attempt at the workflow (D656, `WORKFLOW_PLAN.md`: chapters,
 one Organiser in every room, a page for every thing, History 70/30, the Timeline's map small in the corner).
 
 Pictures (the Mongols example in the app at the user's size, 1,916 × 1,118; The fall of Kiev chosen; red numbers
@@ -411,3 +411,124 @@ Where this plan says chapters, today's groups serve until the workflow (D656) is
   colours and land counts; the period's 10 events and 124 regions counted from the example.
 - A guess: how it feels in the app; the number of steps; that the gathered groups stay readable with 1,000 events
   (to be measured in stage 2).
+
+# Part 3: the second design (21 December 2026, D659; nothing built; replaces part 2's design)
+
+The user (21 December): "I want you to improve. Do a second attempt at redesigning the timeline page. Because there's
+gotta be a better way at how it all works and stuff and the look of it. Like just analyse how it is when there's a lot
+of events, and even without a small amount of events there's gotta be a better design for it"
+
+Part 2 kept today's page (thin tracks, two side columns, four tabs) and added to it. This part changes the page itself.
+The user's periods stay as part 2 has them, drawn anew.
+
+Pictures (drawn, not the app; at the user's size): `research/timeline/second-1-few.jpg` to `second-7-list.jpg`, made
+with `research/timeline/second/make.py`. Today's page, photographed in the app: `today-8-empty.jpg`, `today-9-few.jpg`,
+`today-10-600-arrival.jpg`, `today-11-600-fit.jpg`. The 7 events ("A world war") and the 600 ("A long history", ten
+chapters, names made up by lot) were made for the test and not kept; the 116 are the Mongols example.
+
+## What is wrong today (photographed and measured)
+
+| Events | Today |
+|---|---|
+| None | one line of help in about 1,000 px of black, crossed by the date line |
+| 7 (2029 to 2041) | the view shows 200 years (1930 to 2130): the events take 6 % of the width and 85 % of the area is empty until Fit is pressed; the side columns take 640 px and show little (Properties: 4 lines) |
+| 600 in 10 chapters | on arrival 190 years around the date, 6 chapters look empty and nothing says where their events are; after Fit about 40 names, the rest tiny marks and number boxes (confetti); each track as tall as its busiest moment, so 8 of 10 fit and the rest scroll; names cut ("The foundin…") |
+| 116 (the Mongols) | 49 named; one chapter 18 rows tall; zooming in loses the date (part 1) |
+
+Part 2 would have mended some of this (named groups, folded tracks), but a small story would still look lost and a big
+one would still be dense tracks of groups.
+
+## The design in seven ideas
+
+1. **The view fits the story.** On arrival, and after events are added or removed, it shows every event, first to
+   last, with a small margin; never 200 empty years. Zooming keeps the point under the pointer still.
+2. **Each event shows as much as its room allows, like places on a map**: a card (name, date, two lines of what
+   happened, a small picture of the map at that date, or a dashed "Draw it" where nothing is drawn yet), then a name,
+   then a dot. Key events (★) and those that change the most land keep their names longest. Events without a name are
+   counted: "+8" after a neighbour's name, or "6 more"; a count opens into a list with "Zoom to them". Nothing is
+   hidden without a count.
+3. **One row per chapter, as tall as it needs.** A chapter's life line runs from its first event to its last, every
+   event a mark on it: filled when drawn on the map, hollow when still to draw, a thick stroke for one that lasts.
+   The names hang below it.
+4. **The page is for the events.** One chapter column on the left, whose names are the rows' headers (today's separate
+   Groups list goes; showing, hiding, colour, order and renaming move onto the names); the map small in the corner
+   (300 × 170, D656); no right column until something is chosen, then a 360 px page for it: before and after
+   pictures, what changed, Draw in History, Play it, what happened, its periods, who takes part, notes.
+5. **A head that says where you are**: the toolbar (play, the date, the path, Story | List, find, + Event); a strip of
+   the whole story (every event a tick, the part in view framed); the periods; the ruler. The date line is white with
+   the date on a flag, so no chapter's or period's colour is mistaken for it; it runs under names and cards.
+6. **Zooming in is a path**: "All events › The western campaigns › 1236 to 1244", back with Esc or the arrow. Chapters
+   with nothing in view fold to one line saying what comes next ("next: Batu dies, 1255 ›"; a click goes there).
+7. **Adding is typing.** An empty project opens with one box: "The war begins, 1 June 2030" and Enter (also
+   "1 June 2030 – 1 June 2031", "in The war", "2030"); beside it the three other ways (double-click the time line,
+   start on the map in History, read a list). A new event appears as a card in place, its boxes ready (Enter adds
+   it, Tab goes to the next box, Esc leaves it); an "Add an event" line waits under the chapters.
+
+**Two arrangements of one view instead of four tabs.** **Story**: the rows above. **List**: a line an event (its name
+under the map, then When, Lasts, Drawn and any chosen column, then its bar on the same ruler); chapters fold to their
+life lines; parts indented; written like an outline (Enter, Tab); sorted, filtered and changed many at once like the
+table. The List keeps every ability of today's Outline and Table, with part 2's parts by choice and events with no date
+yet. The Story line chart moves to Presentation › Charts, read and designed there.
+
+**Chapters are rows, periods are columns.** Periods as part 2 (the user's idea): a name, a colour and a stretch of
+time, in rows the user names; at the top the name over a line (thin or thick); lines at its ends (none, solid,
+dashed); a wash behind the events (none, light, strong); on every chapter or only some (then the chapter's dot beside
+the name); also on History's timeline and beside the date. Made by dragging along the top, or from two events (then
+it follows their dates).
+
+## The pictures
+
+| Picture | Shows |
+|---|---|
+| 3, no events | the start box and the other three ways; where periods go |
+| 1, 7 events | the view fitted (2028 to 2042): the events spread over 88 % of the width as cards; World War 3 as a red period |
+| 2, 7 events, at work | a new event typed in place; the period's box with the user's options |
+| 4, 116 events | all in view: 70 named, the other 46 counted; rows of 3 to 5 lines |
+| 5, zoomed in | the path; cards with map pictures; a chosen event's page; three chapters folded with what comes next |
+| 6, 600 events | all ten chapters on one screen with room to spare: 104 named, the other 496 counted, key events first |
+| 7, the List | the same events as lines with columns and bars; parts indented; the other chapters folded |
+
+## The order of building (a guess: 20 to 30 steps)
+
+| Stage | What | The user sees |
+|---|---|---|
+| 1 | The view fits the story; zoom about the pointer; the path and Esc | a small story fills the page |
+| 2 | Events by room: cards, names, dots, counts that open into lists | every story readable, 7 events or 600 |
+| 3 | Chapter rows with life lines; one chapter column; the corner map; the right column only when chosen | the page for the events |
+| 4 | Typing to add; the start box; changing in place | the fastest way to write a story |
+| 5 | Periods (part 2's, drawn here) | the user's idea |
+| 6 | The List (the Outline and the Table in one) | |
+| 7 | The Story line chart to Presentation | |
+| 8 | History's timeline drawn the same way | |
+
+## Measures (today → the drawings)
+
+| Measure | Today | The drawings |
+|---|---|---|
+| 7 events: width they use on arrival | 6 % | 88 % |
+| 600 events: chapters on one screen | 8 of 10, after Fit | 10 of 10, on arrival |
+| 600 events: named at the whole view | about 40 | 104; all others counted |
+| 116 events: named at the whole view | 49 | 70; all others counted |
+| Width for the events with nothing chosen | 1,276 px | 1,616 px |
+
+## Decisions for the user (recommendation first; they replace part 2's five)
+
+1. **Cards when there is room**, with a small picture of the map at the event's date. Recommended.
+2. **Two arrangements, Story and List, instead of four tabs**: the Outline and the Table become the List, keeping all
+   they do. Recommended.
+3. **The Story line chart to Presentation › Charts.** Recommended.
+4. **One chapter column, and the right column only when something is chosen.** Recommended.
+5. **The page first, periods after** (stages 1 to 3, then periods). Recommended; periods first is the other way.
+
+## Faults found on the way (left as they are)
+
+- After the Story line tab, the Table and the Outline keep the Story line's design panel and its hint at the bottom.
+- With no events the date line crosses the help text; the view never fits the events on arrival; long chapter names
+  are cut at 150 px.
+
+## Checked, and a guess (part 3)
+
+- Checked: today's page photographed in the app with no, 7 and 600 events, and the numbers above measured on those
+  photos; the drawings' counts come from their own layout (the rules above run on the events; text widths estimated).
+- A guess: how it feels in the app; the steps; that small map pictures can be made fast enough for hundreds of events
+  (to measure in stage 2).

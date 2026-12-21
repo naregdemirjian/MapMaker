@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D659. The timeline page, second design: it fits the story, events show what their room allows; planned, nothing built (21 December 2026)
+
+**Why.** The user: "Do a second attempt at redesigning the timeline page … there's gotta be a better way at how it all
+works … and the look of it … analyse how it is when there's a lot of events, and even … a small amount of events".
+D658 kept today's page and added to it.
+
+**Seen** (the app, at the user's size, with lists read in and not kept): with no events, one line of help in about
+1,000 px of black, crossed by the date line; with 7 events (2029 to 2041), a view of 200 years, the events on 6 % of
+the width, 85 % of the area empty until Fit; side columns of 640 px showing little; with 600 events in 10 chapters,
+190 years on arrival (6 chapters look empty), after Fit about 40 names among tiny marks and number boxes, tracks as
+tall as their busiest moment (8 of 10 fit), names cut.
+
+**Designed** (`docs/TIMELINE_PLAN.md`, part 3; seven drawings `docs/research/timeline/second-*.jpg` from
+`research/timeline/second/make.py`; today's photos `today-8` to `today-11`): the view fits the story on arrival and
+after changes; each event shows what its room allows (a card with name, date, what happened and a small map picture
+or "Draw it"; a name; a dot), key events and those that change most land first, the rest counted ("+8", "6 more",
+opening into a list); one row per chapter, as tall as it needs, with a life line (filled marks drawn, hollow to draw);
+one chapter column (the Groups list goes, its abilities onto the names), the map 300 × 170 in the corner, the right
+column only when something is chosen; a head with the toolbar, a whole-story strip, the periods and the ruler; a white
+date line; zooming in as a path with folded chapters saying what comes next; adding by typing (a start box, cards
+typed in place); two arrangements instead of four tabs (Story; List = the Outline and the Table, all they do kept);
+the Story line chart to Presentation › Charts. Periods as D658. Eight stages, five decisions (cards; Story and List;
+the chart to Presentation; one chapter column and the right column when chosen; the page before periods).
+
+**Measured on the drawings**: 7 events spread over 88 % of the width (today 6 %); 600 events, all 10 chapters on one
+screen, 104 named and the other 496 counted (today about 40 named, 8 chapters); the Mongols, 70 named and 46 counted
+(today 49 named). **A guess**: how it feels; the steps (20 to 30); the map pictures' speed with hundreds of events.
+
+**Tried in the drawings and not kept**: names with stems (29 of 116 named); wide cards when zoomed in (names cut, a
+staircase of rows); a count's list opened over the whole view (it hid names).
+
+**Faults found, left**: after the Story line tab, the Table and the Outline keep its design panel and hint.
+
+**Nothing built.**
+
 ### D658. The timeline overhaul, part 2: the design, with the user's periods; planned, nothing built (21 December 2026)
 
 **Why.** The user: "Ok start the design, but remember do not actually implement it yet", with an idea: periods, "a
