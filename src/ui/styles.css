@@ -2881,3 +2881,13 @@ input[type=color].unset { opacity: 0.35; }
 .story-line .sl-section-head { cursor: default; user-select: none; }
 .story-design .sd-section-head { display: flex; gap: 6px; align-items: center; }
 .story-design .sd-section-head input { flex: 1; min-width: 0; font-weight: 600; }
+/* (D921) The Galaxy Studio's brushes: what it paints, Tint's swatches, the brush's outline over the picture. */
+.gs-paint { width: 100%; margin: 4px 0 6px; }
+.gs-paints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
+.gs-paints button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gs-swatches { display: flex; gap: 5px; margin: 0 0 6px; }
+.gs-swatch { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.gs-swatch.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--panel2); }
+.gs-brush { position: absolute; left: 0; top: 0; pointer-events: none; }
+.gs-brush-ring { fill: none; stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.gs-brush-path { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }

@@ -16,7 +16,7 @@ export interface GalaxyOption {
   /** A number (whole when `whole`), a choice of two (kept as 1 or 0), or a pattern number. */
   type: 'number' | 'choice' | 'seed';
   /** Where it is kept: in the design (D901), in the map's look (the Look… window's, D434). */
-  at: 'dials.kind' | 'dials.middle' | 'dials.birth' | 'dials.round' | 'dials.sersic' | 'dials.lop' | 'dials.where' | 'dials.boxy' | 'dials.thick' | 'dials.flare' | 'dials.warp' | 'dials.lifted' | 'dials.halo' | 'dials.haloSize' | 'dials.clusters' | 'dials.faint' | 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'arms.fleece' | 'arms.branch' | 'arms.angular' | 'arms.corners' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}` | `ring.${string}` | `little.${string}`;
+  at: 'dials.kind' | 'dials.middle' | 'dials.birth' | 'dials.round' | 'dials.sersic' | 'dials.lop' | 'dials.where' | 'dials.boxy' | 'dials.thick' | 'dials.flare' | 'dials.warp' | 'dials.lifted' | 'dials.halo' | 'dials.haloSize' | 'dials.clusters' | 'dials.faint' | 'dials.bar' | 'dials.size' | 'dials.winding' | 'arms.count' | 'arms.start' | 'arms.reach' | 'arms.fleece' | 'arms.branch' | 'arms.angular' | 'arms.corners' | 'seeds.look' | 'map.systems' | 'map.lie' | 'map.clear' | `look.${string}` | `ring.${string}` | `little.${string}` | `touch.${string}`;
   /** The field of the six a galaxy map has always kept (kept for older readers, and read by today's generators), if any. */
   summary?: 'bar' | 'radiusLy' | 'pitch' | 'arms' | 'seed' | 'systems';
   /** Its place in today's key of a galaxy's shape ("own|seed|arms|pitch|radiusLy|bar"), which never changes. */

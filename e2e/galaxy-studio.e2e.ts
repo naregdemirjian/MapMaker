@@ -38,6 +38,7 @@
 // Then (D913, step 7b) GALAXY_STUDIO_ONLY=starts; (D914, step 8a) GALAXY_STUDIO_ONLY=smooth: the round and lens-shaped starts;
 // (D917, step 11a) GALAXY_STUDIO_ONLY=rings: the Extras step and its Ring card.
 // (D920, step 14a) GALAXY_STUDIO_ONLY=around: the faint starts, the dials round the galaxy, the Little galaxies card.
+// (D921, step 16a) GALAXY_STUDIO_ONLY=brush: the brushes painted on the picture, kept, the same at every size.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -1700,6 +1701,111 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.design; });
     assert.ok(kept && kept.dials.faint === 25.5 && kept.dials.halo === 3 && kept.parts.some((p: { type: string; values?: { count?: number } }) => p.type === 'little' && p.values?.count === 8), `kept: ${JSON.stringify(kept.dials)}`);
+  });
+
+  if (only('brush')) await h.step('the brushes (D921): Your own touches painted on the picture (two arms of star birth with lanes of dust on a lens-shaped galaxy, a tint), each one step of Undo; the strokes stay when the galaxy changes, kept with the map, the same at every size', async () => {
+    page.setDefaultTimeout(300000);
+    const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Painted');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('map-gallery').waitFor();
+    await page.getByTestId('new-map-galaxies').check();
+    await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space');
+    await page.getByTestId('new-map-name').fill('The Painted Spiral');
+    await page.getByTestId('new-map-galaxy-studio').click();
+    await page.getByTestId('galaxy-studio').waitFor();
+    // (A lens-shaped galaxy, without arms of its own: the arms painted on it are its only ones.)
+    await page.getByTestId('gs-start-lens').click();
+    await page.getByTestId('gs-step-extras').click();
+    await page.getByTestId('gs-view-above').click();
+    // The card: painting at once; what it paints, the brush's size; Tint's colours only for Tint.
+    await page.getByTestId('gs-add-touch').click();
+    await page.getByTestId('gs-touch-card').waitFor();
+    assert.equal(await page.getByTestId('gs-canvas').getAttribute('data-painting'), '1');
+    assert.match(await text('gs-touch-count'), /none yet/);
+    assert.equal(await page.getByTestId('gs-paints').locator('button').count(), 6);
+    assert.equal(await page.getByTestId('gs-tints').count(), 0);
+    assert.match(await text('gs-value-brushSize'), /^2,000 light-years across/);
+    const box = (await page.getByTestId('gs-canvas').boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    /** A stroke along part of a spiral round the middle (px from it, at its start and end), as a hand would paint it. */
+    const paint = async (r0: number, r1: number, a0: number, a1: number) => {
+      const at = (f: number): [number, number] => { const r = r0 + (r1 - r0) * f, a = a0 + (a1 - a0) * f; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+      await page.mouse.move(...at(0));
+      await page.mouse.down();
+      for (let i = 1; i <= 40; i++) await page.mouse.move(...at(i / 40));
+      await page.mouse.up();
+    };
+    const size = async (ly: number) => { await page.getByTestId('gs-control-brushSize').fill(String(Math.round(1000 * Math.log(ly / 10) / Math.log(20000 / 10)))); };
+    // Two arms of star birth, a lane of dust along the inner edge of each, a tint over part of one.
+    await page.getByTestId('gs-paints-birth').click();
+    await size(3000);
+    assert.match(await text('gs-value-brushSize'), /^3,000 light-years across/);
+    await paint(60, 330, 0, 3.4);
+    await page.getByTestId('gs-touch-count').filter({ hasText: '1 stroke' }).waitFor();
+    assert.match((await page.getByTestId('gs-undo').getAttribute('title'))!, /Painted star birth, 3,000 light-years across/);
+    await paint(60, 330, Math.PI, Math.PI + 3.4);
+    await page.getByTestId('gs-paints-dust').click();
+    await size(1000);
+    await paint(52, 310, 0.1, 3.4);
+    await paint(52, 310, Math.PI + 0.1, Math.PI + 3.4);
+    await page.getByTestId('gs-paints-tint').click();
+    await page.getByTestId('gs-tints').waitFor();
+    await page.getByTestId('gs-tint-pink').click();
+    await size(8000);
+    await paint(140, 300, Math.PI + 1.4, Math.PI + 3.0);
+    await page.getByTestId('gs-touch-count').filter({ hasText: '5 strokes' }).waitFor();
+    await page.mouse.move(cx + 40, cy - 60);
+    await sharp();
+    await h.screenshot('brush-1-painted-from-above');
+    // Done: dragging turns the galaxy again; Escape too stops painting.
+    await page.getByTestId('gs-paint').click();
+    assert.equal(await page.getByTestId('gs-canvas').getAttribute('data-painting'), '0');
+    await page.getByTestId('gs-paint').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByTestId('gs-canvas').getAttribute('data-painting'), '0');
+    assert.equal(await page.getByTestId('galaxy-studio').count(), 1, 'Escape stopped painting, the studio open');
+    // The galaxy changed (a new winding): the strokes stay as painted.
+    const draft = () => page.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/galaxy/i.test(k) && /draft/i.test(k)) { const d = JSON.parse(localStorage.getItem(k)!); return JSON.stringify(d.work?.design?.touches ?? null); } } return null; });
+    const before = await draft();
+    assert.ok(before && JSON.parse(before).length === 5, `the draft keeps 5 strokes: ${before?.slice(0, 80)}`);
+    await page.getByTestId('gs-step-shape').click();
+    await page.getByTestId('gs-control-size').fill(String(Math.round(1000 * Math.log(70000 / 1000) / Math.log(500000 / 1000))));
+    await page.getByTestId('gs-view-tilted').click();
+    await sharp();
+    await h.screenshot('brush-2-larger-strokes-stay');
+    assert.equal(await draft(), before, 'a new size leaves every stroke as painted');
+    // Undo: the size, then the tint; Redo brings it back.
+    await page.getByTestId('gs-undo').click();
+    await page.getByTestId('gs-undo').click();
+    await page.getByTestId('gs-panel-extras').waitFor();
+    assert.match(await text('gs-touch-count'), /4 strokes/);
+    await page.getByTestId('gs-redo').click();
+    assert.match(await text('gs-touch-count'), /5 strokes/);
+    // Kept with the map.
+    await page.getByTestId('gs-finish').click();
+    await page.getByTestId('galaxy-studio').waitFor({ state: 'detached', timeout: 600000 });
+    const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy; });
+    assert.deepEqual(kept.design.touches.map((t: { what: string }) => t.what), ['birth', 'birth', 'dust', 'dust', 'tint']);
+    // The same at every size: the picture at twice the size, halved, as the picture at once; the strokes far more than the difference.
+    const cam = { lon: -60, lat: 89.9, zoom: 0, rotation: 0, projection: 'equirectangular' };
+    const still = (g: unknown, w: number, hh: number) => h.hook<number[]>('galaxyStill', g, cam, w, hh, 16);
+    const W2 = 320, H2 = 200, small = await still(kept, W2, H2), big = await still(kept, W2 * 2, H2 * 2);
+    const bare = await still({ ...kept, design: { ...kept.design, touches: undefined } }, W2, H2);
+    let dSize = 0, dStrokes = 0;
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) for (let c = 0; c < 3; c++) {
+      const i = (y * W2 + x) * 3 + c, b = (k: number, l: number) => big[((y * 2 + l) * W2 * 2 + x * 2 + k) * 3 + c];
+      dSize += Math.abs(small[i] - (b(0, 0) + b(1, 0) + b(0, 1) + b(1, 1)) / 4);
+      dStrokes += Math.abs(small[i] - bare[i]);
+    }
+    dSize /= W2 * H2 * 3; dStrokes /= W2 * H2 * 3;
+    console.log(`  (twice the size, halved, against the picture at once: ${dSize.toFixed(2)} levels in 255 on average; with and without the strokes: ${dStrokes.toFixed(2)})`);
+    writeFileSync(join(h.out, 'brush-3-small.png'), encodePng(W2, H2, Uint8Array.from(small)));
+    writeFileSync(join(h.out, 'brush-3-big.png'), encodePng(W2 * 2, H2 * 2, Uint8Array.from(big)));
+    writeFileSync(join(h.out, 'brush-3-bare.png'), encodePng(W2, H2, Uint8Array.from(bare)));
+    assert.ok(dStrokes > 1.5, `the strokes are seen (${dStrokes.toFixed(2)})`);
+    assert.ok(dSize < dStrokes / 2, `the same at every size (${dSize.toFixed(2)} against ${dStrokes.toFixed(2)})`);
   });
 }
 /** A picture's red, green and blue. */

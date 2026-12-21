@@ -20,6 +20,7 @@ import { ringsOfDesign, type RingModel } from './galaxy-rings.ts';
 import { raggedFades, type RaggedPart } from './galaxy-ragged.ts';
 import { sideOf, type SidePart } from './galaxy-side.ts';
 import { aroundOf, littleOfDesign, type AroundPart, type LittleModel } from './galaxy-around.ts';
+import type { Touch } from './galaxy-touches.ts';
 
 const RAD = Math.PI / 180;
 
@@ -55,6 +56,8 @@ export interface StudioModel extends GalaxyModel {
   around?: AroundPart;
   /** The little galaxies round it (D920): none kept, none drawn. */
   little?: LittleModel[];
+  /** The strokes painted with the brushes (step 16a, D921; galaxy-touches.ts): none kept, none drawn. */
+  touches?: Touch[];
 }
 
 /** The arm pattern's shape a design keeps (step 9a, D915): only where it is not tidy and curved, so a spiral as before keeps none. */
@@ -167,6 +170,7 @@ export function studioShape(d: GalaxyDesign): StudioModel {
     ...(side ? { side } : {}),
     ...(around ? { around } : {}),
     ...(little.length ? { little } : {}),
+    ...(d.touches?.length ? { touches: d.touches } : {}),
     ride: {
       size: R, winding: p, base, rA: rRef, arms: ride,
       disc: `d${disc?.id ?? 2}`, middle: `m${middle?.id ?? 1}`, bar: bar && barPart ? `b${barPart.id}` : null,

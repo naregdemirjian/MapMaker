@@ -34,6 +34,7 @@ import { keyOf } from '../planet/state/hash.ts';
 import { MOST_RINGS, ringValuesOf } from './galaxy-rings.ts';
 import { SIDE_DEFAULTS, SIDE_KEYS } from './galaxy-side.ts';
 import { AROUND_DEFAULTS, AROUND_KEYS, littleValuesOf } from './galaxy-around.ts';
+import { touchesKey, touchesOf, type Touch } from './galaxy-touches.ts';
 
 /** The generators a new design is made with now. */
 export const DESIGN_GEN = { look: 5, shape: 1, systems: 1, names: 2 } as const;
@@ -99,6 +100,11 @@ export interface GalaxyDesign {
   /** Settings set by hand (links, step 7a, never move them) and locked. */
   hand: string[]; locked: string[];
   face?: GalaxyFace;
+  /**
+   * (Step 16a, D921; galaxy-touches.ts) The strokes painted with the brushes, in light-years in the galaxy's frame;
+   * none kept: drawn as before. Shape 1 alone.
+   */
+  touches?: Touch[];
   /** The next part's number. */
   nextId: number;
 }
@@ -252,7 +258,9 @@ export function designOf(o: unknown, g: GalaxySummary): GalaxyDesign {
   const options = new Set(GALAXY_OPTIONS.filter((o) => !o.at.startsWith('look.')).map((s) => s.key));
   const keys = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).filter((k): k is string => typeof k === 'string' && options.has(k)))];
   const face = faceOf(x.face);
-  const d: GalaxyDesign = { gen, start: typeof x.start === 'string' && x.start ? x.start.slice(0, 40) : 'spiral', dials, parts, seeds, map, hand: keys(x.hand), locked: keys(x.locked), ...(face ? { face } : {}), nextId };
+  // (Step 16a, D921: the strokes, shape 1 alone, only where there are any.)
+  const touches = gen.shape >= 1 ? touchesOf(x.touches) : [];
+  const d: GalaxyDesign = { gen, start: typeof x.start === 'string' && x.start ? x.start.slice(0, 40) : 'spiral', dials, parts, seeds, map, hand: keys(x.hand), locked: keys(x.locked), ...(face ? { face } : {}), ...(touches.length ? { touches } : {}), nextId };
   return withBar(d);
 }
 
@@ -280,7 +288,7 @@ export function designProblems(o: unknown, g: GalaxySummary): string[] {
   const d = designOf(o, g), x = o as Record<string, unknown>;
   for (const k of ['look', 'shape', 'systems', 'names'] as const) if (!(KNOWN[k] as readonly number[]).includes(d.gen[k])) out.push(`made by a newer version (${k} ${d.gen[k]}): drawn from its six fields`);
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  for (const k of ['gen', 'dials', 'seeds', 'map', 'parts', 'hand', 'locked', 'nextId', 'start'] as const) if (!same(x[k], d[k])) out.push(`${k} checked and filled`);
+  for (const k of ['gen', 'dials', 'seeds', 'map', 'parts', 'hand', 'locked', 'nextId', 'start', 'touches'] as const) if (!same(x[k], d[k])) out.push(`${k} checked and filled`);
   if (x.face !== undefined && !same(x.face, d.face)) out.push('the face-on picture is not whole: left out');
   return out;
 }
@@ -357,7 +365,8 @@ export function copyDesign(d: GalaxyDesign): GalaxyDesign {
   if (d.map.home) map.home = typeof d.map.home === 'string' ? d.map.home : [...d.map.home] as PinEntry;
   if (d.map.pins) map.pins = Object.fromEntries(Object.entries(d.map.pins).map(([k, v]) => [k, typeof v === 'string' ? v : [...v] as PinEntry]));
   if (d.map.realms) map.realms = d.map.realms.map((r) => [...r] as RealmAnchor);
-  return { ...d, gen: { ...d.gen }, dials: { ...d.dials }, seeds: { ...d.seeds }, map, hand: [...d.hand], locked: [...d.locked], parts: d.parts.map((p) => ({ ...p, ...(p.values ? { values: { ...p.values } } : {}), ...(p.names ? { names: { ...p.names } } : {}) })) };
+  // (Strokes are never changed in place: the list is copied, each stroke shared.)
+  return { ...d, gen: { ...d.gen }, dials: { ...d.dials }, seeds: { ...d.seeds }, map, hand: [...d.hand], locked: [...d.locked], ...(d.touches ? { touches: [...d.touches] } : {}), parts: d.parts.map((p) => ({ ...p, ...(p.values ? { values: { ...p.values } } : {}), ...(p.names ? { names: { ...p.names } } : {}) })) };
 }
 
 // ---------- Names ----------
@@ -417,7 +426,10 @@ export function liveDesign(g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Parti
  * What a shape 1 galaxy's shape is made from (its maps, pictures and render are kept under it): all but names, home and
  * the star systems; from look 2 on, the look that draws it too (its maps differ: D904; look 1's key is as it was).
  */
-const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: shapeDials(d), look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}) });
+const shapeOf1 = (d: GalaxyDesign) => ({ gen: d.gen.shape, dials: shapeDials(d), look: d.seeds.look, parts: d.parts.map((p) => ({ id: p.id, type: p.type, values: p.values ?? {} })), ...(lookOf(d) >= 2 ? { looks: lookOf(d) } : {}), ...(d.touches?.length ? { touches: touchesKeyOf(d.touches) } : {}) });
+/** (D921) The strokes' key, made once a list (a list is never changed in place). */
+const strokeKeys = new WeakMap<readonly Touch[], string>();
+const touchesKeyOf = (ts: readonly Touch[]): string => { let k = strokeKeys.get(ts); if (k === undefined) { k = touchesKey(ts); strokeKeys.set(ts, k); } return k; };
 /** The dials that draw a shape (D912): not the kind (it only sets others), the middle only where it is not as before. */
 const shapeDials = (d: GalaxyDesign) => ({ bar: d.dials.bar, size: d.dials.size, winding: d.dials.winding, ...(d.dials.middle !== undefined && d.dials.middle !== 1 ? { middle: d.dials.middle } : {}), ...(d.dials.birth !== undefined && d.dials.birth !== 1 ? { birth: d.dials.birth } : {}), ...smoothDials(d) });
 /**

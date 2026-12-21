@@ -21,6 +21,7 @@ import * as GLSL from './galaxy-glsl.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
 import { pictureExtent } from './galaxy-picture.ts';
 import { clusterData, type AroundPart } from './galaxy-around.ts';
+import { clearTouches, touchPieces } from './galaxy-touches.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
 
@@ -242,7 +243,7 @@ const seedOf = (g: GalaxySettings): number => noiseSeedOf(g);
 /**
  * (Step 12a, D918) The galaxy a design's one exposure is metered from: without its rings, and with its new stars on the
  * arms (or scattered, past Sd) rather than crowded in the middle; (D920) without its little galaxies, its glow round it
- * and how faint it is; null where it has none of them (metered as it is, as before).
+ * and how faint it is; (D921) without its strokes; null where it has none of them (metered as it is, as before).
  */
 export function meterBase(g: GalaxySettings): GalaxySettings | null {
   const d = g.kind === 'invented' && g.v === 2 ? g.design : undefined;
@@ -251,9 +252,12 @@ export function meterBase(g: GalaxySettings): GalaxySettings | null {
   // (D920: and as an ordinary galaxy without its glow round it and its little galaxies, so that How faint dims it after
   // the meter (a faint galaxy stays faint) and neither a bright glow nor a bright neighbour darkens it.)
   const little = d.parts.some((p) => p.type === 'little'), around = d.dials.faint !== undefined || d.dials.halo !== undefined || d.dials.haloSize !== undefined;
-  if (!rings && !burst && !little && !around) return null;
+  // (D921: and without its strokes, so that painting never darkens or brightens the whole galaxy.)
+  const touched = !!d.touches?.length;
+  if (!rings && !burst && !little && !around && !touched) return null;
   const { faint: _f, halo: _h, haloSize: _s, ...dials } = d.dials;
-  return { ...g, design: { ...d, parts: d.parts.filter((p) => p.type !== 'ring' && p.type !== 'little'), dials: burst ? { ...dials, where: 0.5 } : dials } };
+  const { touches: _t, ...rest } = d;
+  return { ...g, design: { ...rest, parts: d.parts.filter((p) => p.type !== 'ring' && p.type !== 'little'), dials: burst ? { ...dials, where: 0.5 } : dials } };
 }
 
 interface Prog { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
@@ -287,7 +291,7 @@ interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; expo
  * A face-on map on the card: the whole galaxy's, or a close one of a square of its disc (D435): its texels across, the
  * square (corner x, y and side, light-years), its texel, and the rows painted so far (then its clouds laid on).
  */
-interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; clouds: number; done: boolean }
+interface Painted { tex: WebGLTexture; fb: WebGLFramebuffer; size: number; rect: [number, number, number]; texel: number; rows: number; clouds: number; done: boolean; touched?: number }
 /** A close map, and which galaxy's it is. */
 interface CloseMap extends Painted { key: string; id: number }
 /**
@@ -317,7 +321,29 @@ interface Prepared {
   field: ArmField | null;
   /** (Step 11a, D917) The rings' field (galaxy-ring-light.ts), read beside the arms' by MAP5R_FS; none without rings. */
   rings: ArmField | null;
+  /**
+   * (Step 16a, D921) The brushes' strokes (galaxy-touches.ts): their pieces for the face-on maps, laid after the clouds
+   * (TOUCH5_FS); Tint's map, read by the 3D and the quick picture. None without strokes.
+   */
+  touch?: { buf: WebGLBuffer; n: number; data: Float32Array } | null;
+  tint?: ArmField | null;
 }
+/** (D921) The least the young light's and dust's factors are on a galaxy with strokes (a smooth galaxy's are none). */
+export const TOUCH_FLOOR = 0.02;
+/**
+ * (D921) Strokes' pieces lifted by the galaxy's own factors on what they paint (star birth and the kind's fades on young
+ * light and glowing gas, the kind's on dust: as `body` and `galaxy` set them), so that a stroke paints as bright and as
+ * dark on any galaxy as its strength says.
+ */
+export function touchLift(data: Float32Array, q: VolumeParams): Float32Array {
+  const young = 1 / Math.max((q.birth ?? 1) * (q.smooth ? q.smooth.disc : 1), q.touched ?? TOUCH_FLOOR), dust = 1 / Math.max(q.smooth ? q.smooth.dust : 1, q.touched ?? TOUCH_FLOOR);
+  if (young === 1 && dust === 1) return data;
+  const out = data.slice();
+  for (let o = 0; o < out.length; o += CLOUD_FLOATS) { const k = out[o + 5]; out[o + 4] *= k < 2.5 ? young : k < 5.5 ? dust : 1; }
+  return out;
+}
+/** (D921) A galaxy without its strokes: its clouds, dust and single stars are made under its key so, and kept while strokes are painted. */
+const untouched = (g: GalaxySettings): GalaxySettings => (g.design?.touches ? { ...g, design: clearTouches(g.design) } : g);
 /**
  * (Look 5, D915) The arms' share of the old disc's light (look 4's 0.35): more where few stars are born (tidy arms are in
  * old stars, L28), less as the pattern grows fleecy (fleecy arms are young light, L28).
@@ -768,7 +794,9 @@ export class GalaxyVolume {
   /** A galaxy's maps on the card, to paint (`size` texels across), and its single stars (`stars` of them; none: 0). */
   private makePrepared(g: GalaxySettings, size: number, stars: number): Prepared | null {
     const gl = this.gl, key = volumeKey(g);
-    const look = galaxyLookOf(g), model = drawnModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
+    const look = galaxyLookOf(g), model = drawnModel(g), seed = seedOf(g), params0 = volumeParams(model, DEFAULT_APPEARANCE, look);
+    // (D921: with strokes, the young light's and dust's factors at least TOUCH_FLOOR, so that strokes on a smooth galaxy are seen.)
+    const params: VolumeParams = look >= 5 && (model as StudioModel).touches?.length ? { ...params0, touched: TOUCH_FLOOR } : params0;
     // (Look 4's programs, made and used once before anything of this galaxy's is bound: making them draws a tiny galaxy, D906.)
     if (look >= 4) this.four();
     // (D919: likewise the side view's.)
@@ -789,7 +817,10 @@ export class GalaxyVolume {
     // The single stars.
     // (D920: the star clusters round it after them, where the design keeps any: their light their own, not the disc's.)
     const around = look >= 5 ? (model as { around?: AroundPart }).around : undefined, nClusters = stars > 0 && around ? Math.round(around.clusters) : 0;
-    const starsOnly = stars > 0 ? starData(model, seed, stars) : new Float32Array(6);
+    // (D921: the galaxy's own clouds, dust and single stars made under its key without its strokes, so that a stroke more
+    // makes only its own pieces.)
+    const touches = look >= 5 ? (model as StudioModel).touches : undefined, baseKey = touches?.length ? volumeKey(untouched(g)) : key;
+    const starsOnly = stars > 0 ? this.starsMadeOf(baseKey, model, seed, stars) : new Float32Array(6);
     const data = nClusters > 0 ? (() => {
       const c = clusterData(nClusters, model.radiusLy / 1.2, around!.haloSize, seed), f = params.faint ? params.faint[0] : 1;
       for (let i = 0; i < nClusters; i++) for (let k = 3; k < 6; k++) c[i * 6 + k] /= f;
@@ -818,7 +849,7 @@ export class GalaxyVolume {
       if (look >= 5) this.five();
       // (Maps too coarse for the smallest clusters, the studio's draft ones, without them: their light in their groups.
       // Look 5's laid along its strands, D915.)
-      const data = look >= 5 ? cloudsAndDust5Of(key, model as StudioModel, seed, size >= 1024) : look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
+      const data = look >= 5 ? cloudsAndDust5Of(baseKey, model as StudioModel, seed, size >= 1024) : look >= 3 ? cloudsAndDustOf(key, model as StudioModel, seed, size >= 1024) : starCloudsOf(key, model as StudioModel, seed, size >= 1024), buf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       cloud2 = { buf, n: data.length / CLOUD_FLOATS, data };
@@ -827,8 +858,16 @@ export class GalaxyVolume {
     const field = look >= 5 ? this.paintArmField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
     // (Step 11a, D917: the rings' field beside it, only for a galaxy with rings.)
     const rings = look >= 5 && (model as StudioModel).rings?.length ? this.paintRingField(model as StudioModel, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E]) : null;
-    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); if (rings) gl.deleteTexture(rings.tex); return null; }
-    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars + nClusters, look, cloud2, field, rings };
+    // (Step 16a, D921: the strokes' pieces, laid after the clouds; Tint's map beside the arms' field, on the same square.)
+    let touch: Prepared['touch'] = null, tint: ArmField | null = null;
+    if (touches?.length) {
+      const tp = touchPieces(touches);
+      const maps = touchLift(tp.maps, params);
+      if (maps.length) { const buf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, maps, gl.STATIC_DRAW); touch = { buf, n: maps.length / CLOUD_FLOATS, data: maps }; }
+      if (tp.tint.length) tint = this.paintTint(tp.tint, Math.min(ARM_FIELD, size), [-params.E, -params.E, 2 * params.E], seed);
+    }
+    if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); gl.deleteBuffer(starBuf); gl.deleteVertexArray(vao); if (cloud2) gl.deleteBuffer(cloud2.buf); if (field) gl.deleteTexture(field.tex); if (rings) gl.deleteTexture(rings.tex); if (touch) gl.deleteBuffer(touch.buf); if (tint) gl.deleteTexture(tint.tex); return null; }
+    return { key, size, tex, fb, texel: (2 * params.E) / size, rect: [-params.E, -params.E, 2 * params.E], model, params, seed, rows: 0, clouds: 0, done: false, stars: vao, starBuf, starCount: stars + nClusters, look, cloud2, field, rings, touch, tint };
   }
   private freePrepared(p: Prepared | null): void {
     if (!p) return;
@@ -837,6 +876,100 @@ export class GalaxyVolume {
     if (p.cloud2) gl.deleteBuffer(p.cloud2.buf);
     if (p.field) gl.deleteTexture(p.field.tex);
     if (p.rings) gl.deleteTexture(p.rings.tex);
+    if (p.touch) gl.deleteBuffer(p.touch.buf);
+    if (p.tint) gl.deleteTexture(p.tint.tex);
+  }
+  /** (D921) A galaxy's single stars, kept for the last two galaxies (by its key without strokes): painting strokes makes none anew. */
+  private starsMade: Array<{ key: string; n: number; data: Float32Array }> = [];
+  private starsMadeOf(key: string, model: GalaxyModel, seed: number, n: number): Float32Array {
+    const hit = this.starsMade.find((s) => s.key === key && s.n === n);
+    if (hit) return hit.data;
+    const data = starData(model, seed, n);
+    this.starsMade = [{ key, n, data }, ...this.starsMade].slice(0, 2);
+    return data;
+  }
+  /** (Step 16a, D921) The program that lays the strokes' pieces (TOUCH5_FS: look 5's clouds and dust, old light and tint), and its corners and numbers. */
+  private touch5: { prog: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number } | null = null;
+  private touchKit(): { prog: Prog; vao: WebGLVertexArrayObject; aCloud: number; aMore: number } {
+    if (this.touch5) return this.touch5;
+    const gl = this.gl;
+    this.five();
+    const prog = this.program(GLSL.CLOUD5_VS, GLSL.TOUCH5_FS, 'strokes (look 5)');
+    const corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    const aCorner = gl.getAttribLocation(prog.p, 'a_corner'), aCloud = gl.getAttribLocation(prog.p, 'a_cloud'), aMore = gl.getAttribLocation(prog.p, 'a_more');
+    gl.enableVertexAttribArray(aCorner);
+    gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 8, 0);
+    gl.enableVertexAttribArray(aCloud);
+    gl.vertexAttribDivisor(aCloud, 1);
+    gl.enableVertexAttribArray(aMore);
+    gl.vertexAttribDivisor(aMore, 1);
+    gl.bindVertexArray(null);
+    return (this.touch5 = { prog, vao, aCloud, aMore });
+  }
+  /** Lays `n` of the strokes' pieces (from `first`, of `data` in `buf`) onto a target of `size` texels over `rect` (the maps, or Tint's map). */
+  private layTouch(buf: WebGLBuffer, fb: WebGLFramebuffer, size: number, rect: readonly [number, number, number], texel: number, seed: number, R: number, first: number, n: number): void {
+    const gl = this.gl, k = this.touchKit(), P = k.prog;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.viewport(0, 0, size, size);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.useProgram(P.p);
+    gl.uniform1f(P.u('u_px'), texel);
+    gl.uniform4f(P.u('u_rect'), rect[0], rect[1], rect[2], 0);
+    gl.uniform1ui(P.u('u_seed'), seed);
+    // (The dust's finer bending as the galaxy's own: layClouds2's.)
+    const w = Math.sqrt(Math.min(1, R / 60000));
+    gl.uniform4f(P.u('u_warp'), 110 * w, 450 * w, 60 * w, 0);
+    gl.bindVertexArray(k.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.vertexAttribPointer(k.aCloud, 4, gl.FLOAT, false, CLOUD_FLOATS * 4, first * CLOUD_FLOATS * 4);
+    gl.vertexAttribPointer(k.aMore, 4, gl.FLOAT, false, CLOUD_FLOATS * 4, first * CLOUD_FLOATS * 4 + 16);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /** (D921) Tint's map: its dabs laid at once into a map of its own (`size` texels over `rect`). */
+  private paintTint(data: Float32Array, size: number, rect: [number, number, number], seed: number): ArmField | null {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.viewport(0, 0, size, size);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+    this.layTouch(buf, fb, size, rect, rect[2] / size, seed, rect[2] / 2.6, 0, data.length / CLOUD_FLOATS);
+    gl.deleteBuffer(buf);
+    gl.deleteFramebuffer(fb);
+    return { tex, size, rect };
+  }
+  /** (D921) A blank texture for Tint's sampler where a galaxy has none (each program's samplers bound to something). */
+  private blank: WebGLTexture | null = null;
+  private blankTex(): WebGLTexture {
+    if (this.blank) return this.blank;
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return (this.blank = t);
   }
 
   /**
@@ -914,6 +1047,13 @@ export class GalaxyVolume {
       return [{ kind: 'clouds', est: texels * per, units: texels }];
     }
     if (!p.cloud2 && !into.clouds) { this.layClouds(p, into); into.clouds = 1; return [{ kind: 'map', est: ms, units: 0 }]; }
+    // (Step 16a, D921: the strokes' pieces after the clouds, as many as fit each slice.)
+    if (p.touch && (into.touched ?? 0) < p.touch.n) {
+      const from = into.touched ?? 0, per = this.costs.unit('clouds'), { n, texels } = cloudSlice(p.touch.data, from, into.rect, into.size, ms / per);
+      this.layTouch(p.touch.buf, into.fb, into.size, into.rect, into.texel, p.seed, p.model.radiusLy, from, n);
+      into.touched = from + n;
+      return [{ kind: 'clouds', est: texels * per, units: texels }];
+    }
     gl.bindTexture(gl.TEXTURE_2D, into.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
     into.done = true;
@@ -1329,6 +1469,11 @@ export class GalaxyVolume {
   /** The galaxy's uniforms shared by the volume and the stars. */
   private galaxy(P: Prog, p: Prepared, look: GalaxyAppearance, close: Painted | null = null): void {
     const gl = this.gl, q = p.params;
+    // (Step 16a, D921: Tint's map, where the galaxy has one; a blank one bound else, and none read.)
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.tint ? p.tint.tex : this.blankTex());
+    gl.uniform1i(P.u('u_tint'), 3);
+    if (p.tint) gl.uniform4f(P.u('u_tintAt'), p.tint.rect[0], p.tint.rect[1], p.tint.rect[2], 1);
+    else gl.uniform4f(P.u('u_tintAt'), 0, 0, 0, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.noise);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, close?.done ? close.tex : p.tex);
@@ -1337,7 +1482,7 @@ export class GalaxyVolume {
     else gl.uniform4f(P.u('u_closeAt'), 0, 0, 0, 0);
     gl.uniform1f(P.u('u_E'), q.E); gl.uniform1f(P.u('u_R'), q.R); gl.uniform1f(P.u('u_texel'), p.texel);
     gl.uniform4fv(P.u('u_h'), q.h);
-    gl.uniform4f(P.u('u_dust'), q.dust[0] * look.dust * (q.smooth ? q.smooth.dust : 1), q.dust[1], q.dust[2], q.dust[3]);
+    gl.uniform4f(P.u('u_dust'), q.dust[0] * look.dust * Math.max(q.smooth ? q.smooth.dust : 1, q.touched ?? 0), q.dust[1], q.dust[2], q.dust[3]);
     gl.uniform3fv(P.u('u_kappa'), q.kappa);
     // (Look 4's flat clouds of dust, D906; other looks' programs have none.)
     gl.uniform2f(P.u('u_flat'), DUST4.flat, DUST4.born);
@@ -1363,7 +1508,9 @@ export class GalaxyVolume {
     const sm = q.smooth;
     if (sm) { gl.uniform4fv(P.u('u_mid'), sm.mid); gl.uniform4fv(P.u('u_mid2'), sm.mid2); }
     const disc = sm ? sm.disc : 1;
-    gl.uniform4f(P.u('u_gain'), look.young * (q.birth ?? 1) * disc * fd, look.gas * (q.birth ?? 1) * disc * fd, disc * fd, look.core * fm);
+    // (D921: with strokes, at least `touched`.)
+    const yb = Math.max((q.birth ?? 1) * disc, q.touched ?? 0);
+    gl.uniform4f(P.u('u_gain'), look.young * yb * fd, look.gas * yb * fd, disc * fd, look.core * fm);
     // (D920: round the galaxy, in the side programs alone: the wide halo and the little galaxies; none, nothing drawn.)
     if (q.side) {
       const a = q.around;

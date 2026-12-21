@@ -15,6 +15,7 @@ import { galaxyOption, type GalaxyOption } from '../../space/galaxy-options.ts';
 import { armsPart, armNames, designLock, designSet, designUnhand, newRandomDetails, otherNames, summaryOf, type GalaxyDesign as Design } from '../../space/galaxy-design.ts';
 import { otherSystems } from '../../space/galaxy-ride.ts';
 import { addLittle, littleOption, littlePart, littleValue, removeLittle, setLittle, LITTLE_OPTIONS } from '../../space/galaxy-around.ts';
+import { addTouch, brushOption, clearTouches, designTouches, pointsLeft, strokeWith, touchWords, BRUSH_OPTIONS, TINTS, TOUCH_WHAT, type TouchWhat } from '../../space/galaxy-touches.ts';
 import { addRing, removeRing, ringLetters, ringOption, ringParts, ringValue, ringWhere, setRing, RING_KINDS, RING_OPTIONS, MOST_RINGS } from '../../space/galaxy-rings.ts';
 import { aboutWords, dialState, followKind, howCommon, kindOf, kindStop, linked, starsAndBirth, twinOf, workedOut, KIND_LINKS } from '../../space/galaxy-links.ts';
 import { GalaxyDial } from './GalaxyDial.tsx';
@@ -23,7 +24,7 @@ import { START_GROUPS, START_KEYS, applyStart, bringBack, fromDesign, ownChanges
 import { readMyGalaxies, keepMyGalaxy, dropMyGalaxy, type MyGalaxy } from '../my-galaxies.ts';
 import { Help } from './Help.tsx';
 import { heldStarsOf } from '../../domain/commands.ts';
-import { galaxyVolume, designDraft, DETAIL } from '../../space/galaxy-volume.ts';
+import { galaxyVolume, designDraft, rayAt, shotOf, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
 import type { Camera } from '../../render-engine/camera.ts';
@@ -172,7 +173,7 @@ export function GalaxyStudio() {
     setUndo(r.state);
     setG(r.value.g);
     setName(r.value.name);
-    const st = STEP_OF[r.entry.key] ?? (r.entry.key.startsWith('ring') || r.entry.key.startsWith('little') ? 'extras' : undefined);
+    const st = STEP_OF[r.entry.key] ?? (r.entry.key.startsWith('ring') || r.entry.key.startsWith('little') || r.entry.key.startsWith('touch') ? 'extras' : undefined);
     if (st) setStep(st);
   });
 
@@ -197,9 +198,9 @@ export function GalaxyStudio() {
   const startAgain = () => { change('start', kept ? { ...kept } : newGalaxy(), kept ? space?.name ?? '' : undefined); setResumed(null); };
   // (Escape: the whole screen first, then the studio itself, as × does: its work is kept, D497, galaxystudio-8.)
   // (D913: B held shows Before; Escape folds an open menu first.)
-  const keyRef = useRef<{ canBefore: boolean; menus: boolean; closeMenus: () => void }>({ canBefore: false, menus: false, closeMenus: () => undefined });
+  const keyRef = useRef<{ canBefore: boolean; menus: boolean; closeMenus: () => void; painting: boolean; stopPainting: () => void }>({ canBefore: false, menus: false, closeMenus: () => undefined, painting: false, stopPainting: () => undefined });
   useStudioKeys({ undo: () => store.undo(), redo: () => store.redo(),
-    escape: () => { if (keyRef.current.menus) { keyRef.current.closeMenus(); return true; } if (whole) { setWhole(false); return true; } return false; }, close,
+    escape: () => { if (keyRef.current.menus) { keyRef.current.closeMenus(); return true; } if (keyRef.current.painting) { keyRef.current.stopPainting(); return true; } if (whole) { setWhole(false); return true; } return false; }, close,
     other: (e) => { if ((e.key === 'b' || e.key === 'B') && keyRef.current.canBefore) { setBefore(true); return true; } return false; } });
   const finishLine = kept ? applyLine(held, kept, g, meanR, moves) + (renamed && !differs.length ? ` Renamed "${name.trim()}".` : '')
     : `Makes a new galaxy map${name.trim() ? `, "${name.trim()}"` : ''}, with ${num(g.systems)} star systems to give to countries and factions (one step: Undo takes it back).`;
@@ -295,6 +296,31 @@ export function GalaxyStudio() {
     return <GalaxyDial key={key} o={o} state={{ value: littleValue(little, o), worked: null, hand: false, locked: false, band: o.band ?? null, nature: Array.isArray(o.past) ? o.band ?? null : null }}
       value={dialWord(key, littleValue(little, o))} step={o2.step} onChange={(x) => putDesign(`little-${key}`, setLittle(d1, key, x))} />;
   };
+  // ---- Step 16a (D921): Extras, Your own touches (the brushes) ----
+  const touches = d1 ? designTouches(d1) : [];
+  const [openTouch, setOpenTouch] = useState(false);
+  /** Painting (a mode with Done, the plan, section 2): a drag on the picture paints instead of turning it. */
+  const [painting, setPainting] = useState(false);
+  /** The brush: what it paints, its size across (light-years), strength, softness, Tint's colour (the tool's, not the galaxy's). */
+  const [brush, setBrush] = useState<{ what: TouchWhat; size: number; strength: number; soft: number; tint: string }>(() => ({ what: 'birth', size: 2000, strength: 0.5, soft: 0.5, tint: TINTS[0].hex }));
+  /** The stroke being painted (its points), shown on the galaxy as it grows; one step of Undo when the brush is lifted. */
+  const [wet, setWet] = useState<number[] | null>(null);
+  const strokeOf = (pts: number[]) => ({ what: brush.what, size: brush.size, strength: brush.strength, soft: brush.soft, ...(brush.what === 'tint' ? { tint: brush.tint } : {}), pts });
+  const startTouches = () => { setOpenTouch(true); setPainting(true); setPreview(null); };
+  const strokeDone = (pts: number[]) => {
+    setWet(null);
+    if (!d1 || !pts.length) return;
+    const next = addTouch(d1, strokeOf(pts));
+    if (next !== d1) putDesign('touch-add', next, `Painted ${touchWords(brush).replace(/^./, (c) => c.toLowerCase())}`);
+  };
+  const wetG = useMemo(() => (wet && d1 ? gOf(addTouch(d1, strokeOf(wet))) : null), [wet, g, brush]);
+  const brushDial = (key: string, o2: { step?: number } = {}) => {
+    const o = brushOption(key)!, v = key === 'brushSize' ? brush.size : key === 'brushStrength' ? brush.strength : brush.soft;
+    return <GalaxyDial key={key} o={o} state={{ value: v, worked: null, hand: false, locked: false, band: null, nature: null }} value={dialWord(key, v)} step={o2.step}
+      onChange={(x) => setBrush((b) => (key === 'brushSize' ? { ...b, size: x < 100 ? Math.round(x) : x < 1000 ? Math.round(x / 10) * 10 : Math.round(x / 100) * 100 } : key === 'brushStrength' ? { ...b, strength: x } : { ...b, soft: x }))} />;
+  };
+  // (Painting stops when another step is chosen.)
+  useEffect(() => { if (step !== 'extras') setPainting(false); }, [step]);
   const [names, setNames] = useState<Record<number, string>>({});
 
   // ---- Step 7b (D913): starting points, Surprise me, variations, Before, My galaxies and this project's galaxies ----
@@ -353,10 +379,10 @@ export function GalaxyStudio() {
     window.addEventListener('keyup', up); window.addEventListener('blur', off);
     return () => { window.removeEventListener('keyup', up); window.removeEventListener('blur', off); };
   }, []);
-  const shown = before && beforeG ? beforeG : preview?.g ?? g;
+  const shown = before && beforeG ? beforeG : wetG ?? preview?.g ?? g;
   const sideCamera = useMemo(() => viewCamera('side', model.home), [model]);
   const shownLabel = before && beforeG ? beforeWords : preview?.label ?? null;
-  keyRef.current = { canBefore, menus: surpriseMenu || beforeMenu, closeMenus: () => { setSurpriseMenu(false); setBeforeMenu(false); } };
+  keyRef.current = { canBefore, menus: surpriseMenu || beforeMenu, closeMenus: () => { setSurpriseMenu(false); setBeforeMenu(false); }, painting, stopPainting: () => setPainting(false) };
 
   return (
     <div className={`gs ${whole ? 'whole' : ''}`} role="dialog" aria-label="Galaxy Studio" data-testid="galaxy-studio">
@@ -536,6 +562,12 @@ export function GalaxyStudio() {
                   {littleAdded ? <GalaxyThumb g={gOf(littleAdded)} view="far" w={66} h={50} testId="gs-add-little-pic" /> : <span className="gs-thumb-none" />}
                   <span>Little galaxies</span>
                 </button>
+                {/* (Step 16a, D921) Your own touches: brushes that paint on the galaxy. */}
+                <button role="listitem" className={`gs-start ${painting ? 'on' : ''}`} onClick={startTouches} data-testid="gs-add-touch"
+                  title="Paint on the galaxy with brushes: star birth, stars, dust, clear dust, old light, a tint (each stroke one step of Undo)">
+                  <GalaxyThumb g={g} view="above" w={66} h={50} testId="gs-add-touch-pic" />
+                  <span>Your own touches</span>
+                </button>
               </div>
               {rings.map((p) => { const w = ringWhere(p), on = openRing === p.id; return (
                 <div key={p.id} className={`gs-card ${on ? 'on' : ''}`} data-testid="gs-ring-card">
@@ -571,7 +603,30 @@ export function GalaxyStudio() {
                   </MoreSettings>
                 </div>}
               </div>}
-              <p className="gs-note" data-testid="gs-extras-note">{rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : little ? 'Little galaxies lie round yours, each placed by its own random numbers; see them From afar. The star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
+              {(touches.length > 0 || openTouch) && <div className={`gs-card ${openTouch ? 'on' : ''}`} data-testid="gs-touch-card">
+                <div className="gs-card-head">
+                  <button className="link gs-card-open" aria-expanded={openTouch} onClick={() => { if (openTouch) setPainting(false); setOpenTouch(!openTouch); }} data-testid="gs-touch-open" title={openTouch ? 'Fold this card' : 'Paint more, or change the brush'}><b>Your own touches</b> <span className="muted" data-testid="gs-touch-count">{touches.length ? `${touches.length} ${touches.length === 1 ? 'stroke' : 'strokes'}` : 'none yet'}</span> {openTouch ? '▾' : '▸'}</button>
+                  {touches.length > 0 && <button className="close small" onClick={() => putDesign('touch-clear', clearTouches(d1), 'Your own touches taken away')} aria-label="Take every stroke away" title="Take every stroke away (Undo brings them back)" data-testid="gs-touch-clear">×</button>}
+                </div>
+                {openTouch && <div className="gs-card-body">
+                  <button className={`gs-paint ${painting ? 'primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)} data-testid="gs-paint"
+                    title={painting ? 'Stop painting: dragging the picture turns it again (or Escape)' : 'Drag on the picture to paint; each stroke is one step of Undo'}>{painting ? 'Done' : 'Paint on the picture'}</button>
+                  <div className="gs-more-title">What it paints</div>
+                  <div className="gs-paints" role="radiogroup" aria-label="What it paints" data-testid="gs-paints">
+                    {TOUCH_WHAT.map((w) => <button key={w.id} role="radio" aria-checked={brush.what === w.id} className={`small ${brush.what === w.id ? 'on' : ''}`} title={w.tip} onClick={() => setBrush({ ...brush, what: w.id })} data-testid={`gs-paints-${w.id}`}>{w.name}</button>)}
+                  </div>
+                  {brush.what === 'tint' && <div className="gs-swatches" role="radiogroup" aria-label="Its colour" data-testid="gs-tints">
+                    {TINTS.map((t) => <button key={t.hex} role="radio" aria-checked={brush.tint === t.hex} aria-label={t.name} title={t.name} className={`gs-swatch ${brush.tint === t.hex ? 'on' : ''}`} style={{ background: t.hex }} onClick={() => setBrush({ ...brush, tint: t.hex })} data-testid={`gs-tint-${t.name}`} />)}
+                  </div>}
+                  {brushDial('brushSize')}
+                  <MoreSettings open={more} onOpen={setMore} count={BRUSH_OPTIONS.length - 1}>
+                    {brushDial('brushStrength', { step: 0.01 })}
+                    {brushDial('brushSoft', { step: 0.01 })}
+                  </MoreSettings>
+                  {pointsLeft(d1) < 2000 && <p className="gs-fixed" data-testid="gs-touch-full">{pointsLeft(d1) <= 0 ? 'No room for more strokes: take some away (Undo, or × above).' : 'Room for only a few more strokes.'}</p>}
+                </div>}
+              </div>}
+              <p className="gs-note" data-testid="gs-extras-note">{painting ? 'Drag on the picture to paint. Strokes stay where you paint them, in light-years, whatever else you change; the star systems stay where they are.' : rings.length ? 'Rings lie where the bar gathers gas, measured by its length; the star systems stay where they are.' : little ? 'Little galaxies lie round yours, each placed by its own random numbers; see them From afar. The star systems stay where they are.' : 'A ring is placed to suit your galaxy: round the bar first, then far out, then round the heart. Point at it to see it.'}</p>
             </>}
           </>}
           {d && step !== 'map' && step !== 'start' && step !== 'extras' && <div className="gs-step-do">
@@ -598,7 +653,8 @@ export function GalaxyStudio() {
           </span>}
           <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Full screen'}</button>
         </div>
-        {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : preview?.far && !before ? { ...camera, zoom: camera.zoom - 1.3 } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
+        {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : preview?.far && !before ? { ...camera, zoom: camera.zoom - 1.3 } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel}
+          brush={painting && d1 ? { size: brush.size, onWet: setWet, onStroke: strokeDone } : undefined} />
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
             {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}
@@ -676,9 +732,36 @@ function MoreSettings({ open, onOpen, count, children }: { open: boolean; onOpen
  * moves, and until the 3D is cleaner, a quick picture follows at once (D491): without a graphics card the quick picture
  * drawn from the galaxy's maps, on a card the 3D at low detail; then one cross-fade to the 3D.
  */
-function Picture({ g, camera, onCamera, radius, label }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number; label?: string | null }) {
+/** (D921) The brush while painting: its size across (light-years); the stroke as it grows (every so often), and when it is lifted. */
+interface PictureBrush { size: number; onWet: (pts: number[] | null) => void; onStroke: (pts: number[]) => void }
+/** How often the stroke being painted is shown on the galaxy as it grows (ms): the outline follows the pointer meanwhile. */
+const WET_MS = 150;
+
+function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySettings; camera: Camera; onCamera: (c: Camera) => void; radius: number; label?: string | null; brush?: PictureBrush }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // (D921) Painting: where on the galaxy's plane a point of the picture lies (light-years), the stroke's points, the brush's place.
+  const stroke = useRef<{ pts: number[]; sent: number } | null>(null);
+  const [outline, setOutline] = useState<{ at: [number, number] | null; pts: number[] }>({ at: null, pts: [] });
+  const planeAt = (clientX: number, clientY: number): [number, number] | null => {
+    const r = canvas.current?.getBoundingClientRect();
+    if (!r || size.w < 2) return null;
+    const { ro, rd } = rayAt(shotOf(makeSpaceView(camera, size.w, size.h, radius), 1), clientX - r.left, clientY - r.top);
+    if (Math.abs(rd[2]) < 1e-6) return null;
+    const t = -ro[2] / rd[2];
+    return t > 0 ? [ro[0] + rd[0] * t, ro[1] + rd[1] * t] : null;
+  };
+  const paintMove = (clientX: number, clientY: number, last = false) => {
+    const at = planeAt(clientX, clientY), st = stroke.current;
+    if (st && at) st.pts = strokeWith(st.pts, at[0], at[1], brush!.size);
+    if (st && (last || performance.now() - st.sent > WET_MS)) { st.sent = performance.now(); brush!.onWet([...st.pts]); }
+    setOutline({ at, pts: st ? st.pts : [] });
+  };
+  useEffect(() => { if (!brush) { stroke.current = null; setOutline({ at: null, pts: [] }); } }, [!!brush]);
+  /** The brush's outline and the stroke's course on the picture (the galaxy's plane seen as the picture sees it). */
+  const sv = brush && size.w > 1 ? makeSpaceView(camera, size.w, size.h, radius) : null;
+  const ring = sv && outline.at ? Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI * 2, q = sv.project([outline.at![0] + (brush!.size / 2) * Math.cos(a), outline.at![1] + (brush!.size / 2) * Math.sin(a), 0]); return q ? `${q[0].toFixed(1)},${q[1].toFixed(1)}` : null; }).filter(Boolean).join(' ') : '';
+  const path = sv && outline.pts.length >= 4 ? Array.from({ length: outline.pts.length / 2 }, (_, i) => sv.project([outline.pts[i * 2], outline.pts[i * 2 + 1], 0])).filter((q): q is [number, number, number] => !!q).map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ') : '';
   const [state, setState] = useState({ samples: 0, done: false, waiting: false, quick: false, held: false });
   const drag = useRef<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
@@ -727,14 +810,28 @@ function Picture({ g, camera, onCamera, radius, label }: { g: GalaxySettings; ca
   const tip = state.held ? 'The sharp picture waits while a render or poster is being made; this one follows your changes' : state.quick ? 'Drawn at once while things move; the full picture takes over when it is ready' : undefined;
   return (
     <div className="gs-picture" ref={box} data-testid="gs-picture">
-      <canvas ref={canvas} style={{ width: size.w, height: size.h, cursor: drag.current ? 'grabbing' : 'grab' }} data-testid="gs-canvas"
-        onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY }; (e.target as Element).setPointerCapture(e.pointerId); }}
-        onPointerMove={(e) => { const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={() => { drag.current = null; }}
+      <canvas ref={canvas} style={{ width: size.w, height: size.h, cursor: brush ? 'crosshair' : drag.current ? 'grabbing' : 'grab' }} data-testid="gs-canvas" data-painting={brush ? '1' : '0'}
+        onPointerDown={(e) => {
+          (e.target as Element).setPointerCapture(e.pointerId);
+          // (D921: painting, a stroke begins where the brush is put down.)
+          if (brush) { if (e.button !== 0) return; stroke.current = { pts: [], sent: performance.now() }; paintMove(e.clientX, e.clientY); return; }
+          drag.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerMove={(e) => { if (brush) { paintMove(e.clientX, e.clientY); return; } const d = drag.current; if (!d) return; onCamera(orbitCamera(camera, e.clientX - d.x, e.clientY - d.y)); drag.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={(e) => {
+          drag.current = null;
+          const st = stroke.current;
+          if (brush && st) { paintMove(e.clientX, e.clientY, true); stroke.current = null; setOutline((o) => ({ ...o, pts: [] })); brush.onStroke(st.pts); }
+        }}
+        onPointerLeave={() => { if (brush && !stroke.current) setOutline({ at: null, pts: [] }); }}
         onWheel={(e) => onCamera({ ...camera, zoom: Math.max(-3, Math.min(8, camera.zoom - Math.sign(e.deltaY) * 0.25)) })} />
       {!state.done && !state.quick && state.waiting && <div className="gs-progress" data-testid="gs-progress"><i style={{ width: `${Math.min(100, (state.samples / max) * 100)}%` }} /></div>}
       <div className="gs-status" data-testid="gs-status" data-done={state.done ? '1' : '0'} data-quick={state.quick ? '1' : '0'} data-held={state.held ? '1' : '0'} title={tip}>{word}</div>
-      <div className="gs-hint">Drag to turn · wheel to zoom</div>
+      {brush && <svg className="gs-brush" width={size.w} height={size.h} aria-hidden="true" data-testid="gs-brush">
+        {path && <polyline points={path} className="gs-brush-path" />}
+        {ring && <polygon points={ring} className="gs-brush-ring" />}
+      </svg>}
+      <div className="gs-hint">{brush ? 'Drag to paint · wheel to zoom · Done (or Escape) to turn it again' : 'Drag to turn · wheel to zoom'}</div>
       {/* (D913) Whenever the picture is not your design (Before, a start or variation under the pointer), it says so. */}
       {label && <div className="gs-shown" data-testid="gs-shown">{label}</div>}
     </div>

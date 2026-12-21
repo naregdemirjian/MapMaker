@@ -61,6 +61,61 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D921. The Galaxy Studio, step 16a: the brushes (Your own touches: star birth, stars, dust, clear dust, old light, Tint), painted on the picture, kept in light-years; the drag check read (21 December 2026)
+
+**Why.** The plan (D488), step 16 as trimmed on 20 December: brushes, with Tint, in one part (no drawn lines, no
+"your drawing as a start"). Its test: painted strokes stay on the galaxy when it changes, and look the same at every
+size; painted arms with knots and lanes shown in pictures. Lean (the user, 20 December): judged by eye. No question
+asked (PLAN §12). And 14a's open check: is the `drag` step's slow first touch the test machine or a real delay?
+
+**What.** `galaxy-touches.ts`. A design keeps `touches` (shape 1 alone; none: drawn and keyed as before): each stroke
+its number, what it paints, its size across (10–20,000 ly), strength, softness, Tint's colour and its points in whole
+light-years in the galaxy's frame. Each stroke becomes pieces the face-on maps already lay (the clouds' and dust's
+kinds, two more: old light, a dab of tint), from its own number alone, so nothing of the galaxy moves it: **Star birth**,
+knots (complexes of many sizes at uneven gaps, young groups with clusters, pink regions with white-blue hearts on the
+stroke's left, now and then a ring) on a faint band; **Stars**, groups of many sizes in loose clumps on an uneven band;
+**Dust**, a lane (sharp-edged, wandering, broken), dark clouds along it, feathers leaving it, softer with softness;
+**Clear dust**, negative dust; **Old light**, more of the old disc's light; **Tint**, a colour over the light, in a map
+of its own (1,024² over the galaxy) that the 3D and the quick picture multiply by (none: untouched), with the disc (not the glow round it). Laid after the
+clouds a slice at a time, in the whole maps and the close ones alike. Lifted by the galaxy's own star birth and fades
+(at least 0.02), so a stroke paints as its strength says on any galaxy. Metered without the strokes (painting never
+darkens the whole). A galaxy with strokes is drawn by look 5. **The studio**: Extras' third Add picture, **Your own
+touches**: its card opens painting (a mode with Done, and Escape: a drag paints, the wheel zooms), What it paints (six),
+Tint's eight swatches, Brush size; More settings: Strength, Softness; × takes every stroke away. Over the picture the
+brush's outline on the galaxy's plane and the stroke's course; the stroke shown on the galaxy as it grows; one step of
+Undo when lifted ("Painted star birth, 3,000 light-years across").
+
+**Decided without asking.** Strokes kept in the design's record, not a project file of their own (the plan's): simpler,
+at most 40,000 points (about 0.3 MB); strokes keep their light-years when the size changes (the plan: kept in light-years
+in the galaxy's frame; "moves with it": none); a start, Surprise me and the variations keep them; Tint as eight swatches,
+each about as bright. Look 4's programs' fingerprints renewed: they gain Tint's branch, which returns 1 where a galaxy
+has no Tint (the 18 stills identical). **Not built**: the guide picture (lean; brought back on request), drawn lines
+and "your drawing as a start" (struck), strokes without 3D (the painter; its face-on picture, made at Use or Apply,
+shows them). Controls left for after the overhaul that the plan puts in 16a: none.
+
+**Measured** (lean). The browser check: five strokes painted by hand, kept with the map; a picture twice the size,
+halved, against one drawn at once: 2.9 levels in 255 apart on average, the strokes 7.1 (the sky's grain the rest).
+**The drag check (14a's)**: every step of a dragged dial takes 0.5–1.1 s on this machine, not the first alone (on the
+code before 16a: 1,033 ms the first, 987 the middle); profiled over eight steps: about 40 % waiting on the software
+graphics (no graphics card here), about a third the page remaking the galaxy's clouds and dust for each new winding
+(about 250 ms a step), and the rest path's starting while steps come slower than its 0.2 s. The mark is for a computer
+with a graphics card; on one, *estimated* 100–250 ms a step (not measured: no Windows build). No small mend: left.
+
+**Seen** (by eye, `step-16a/`). On a lens-shaped galaxy, two painted arms of star birth read as a spiral's arms: knots
+of blue groups with pink regions, uneven, lanes along their inner edges close in. On the spiral, painted arms blend with
+its own. Strokes stay where painted when the spiral is wound open or the galaxy made larger. **Faults found**: 14a's
+list of changes behind Apply had no line for the little galaxies (added alone on a kept map, Apply stayed greyed):
+mended. Mine, mended before keeping: knots spaced too close read as a neon band; strokes darkened the whole galaxy
+(the meter); on a lens-shaped or smooth galaxy painted star birth showed at a tenth or not at all, painted dust not at
+all; Tint coloured the glow above and below the disc too (a pink plume from the side); a lane too faint to read. Left: old light painted past the disc's edge shows nothing (said in its tip); Tint is soft close in (its map's
+texels); seen face on, a lane dims only the old light behind it, so it reads less than against young light.
+**Tried, not kept**: tubes of smooth light for Stars and Star birth (read as neon tubes, not arms).
+
+**Checked.** Type check; `npm test` (1,609 pass, 6 new); the build; the studio's browser checks on a snapshot (listed
+in PLAN §12). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-16a/`.
+
+**Left**: 17b.
+
 ### D920. The Galaxy Studio, step 14a: round the galaxy (the faint glow round it and its size, star clusters, How faint, the Little galaxies card); three faint starts; the smooth galaxies' glow and the Sombrero's middle mended (21 December 2026)
 
 **Why.** The plan (D488), step 14 as trimmed on 20 December: halo, clusters, little galaxies, How faint and the faint

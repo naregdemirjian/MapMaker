@@ -105,6 +105,11 @@ export interface VolumeParams {
   around?: { halo: [number, number, number, number]; lit: Float32Array; n: number };
   /** (D920) How faint: factors on the disc's light and on the middle's (and the halo's), after the meter; none: as before. */
   faint?: [number, number];
+  /**
+   * (D921) A galaxy with strokes: the least its young light's and dust's factors may be (its star birth times the kind's
+   * fades), so that strokes painted on a smooth galaxy are seen (their pieces lifted by as much: `touchLift`); none: as before.
+   */
+  touched?: number;
 }
 
 /**

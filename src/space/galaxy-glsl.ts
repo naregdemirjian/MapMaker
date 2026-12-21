@@ -1229,15 +1229,50 @@ function flatClouds(src: string, before: string, after: string, rz: string, uses
 }
 
 /**
+ * (Step 16a, D921) Tint: the strokes' colour, in a map of its own over the galaxy's square (its numbers the colours times
+ * their weight, and the weight: galaxy-touches.ts, TOUCH5_FS), laid over the light where painted, its brightness kept
+ * (the colour over its own brightness, at most 4 times in any colour), as much as its weight says (all at 1). None
+ * (\`u_tintAt.w\` 0, a galaxy without Tint): the light as before, untouched.
+ */
+const TINT_AT = /* glsl */ `uniform sampler2D u_tint;
+uniform vec4 u_tintAt;      // (D921) the tint's map: its square's corner (x, y) and side (ly); w 1 where there is one
+vec3 tintAt(vec2 xy, float z) {
+  if (u_tintAt.w < 0.5) return vec3(1.0);
+  vec2 uv = (xy - u_tintAt.xy) / u_tintAt.z;
+  if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return vec3(1.0);
+  vec4 t = textureLod(u_tint, uv, 0.0);
+  if (t.a <= 1.0e-4) return vec3(1.0);
+  vec3 c = max(t.rgb / t.a, vec3(0.0));
+  c = min(c / max(0.05, dot(c, vec3(0.2126, 0.7152, 0.0722))), vec3(4.0));
+  // (With the disc: fading out above and below it, so that the glow round the galaxy is not tinted.)
+  return mix(vec3(1.0), c, min(1.0, t.a) * (1.0 - smoothstep(2.0 * u_h.x, 6.0 * u_h.x, abs(z))));
+}
+`;
+/** (D921) Where Tint's uniforms and function go: after the galaxy's uniforms (it reads the discs' heights). */
+const GALAXY_KAPPA = 'uniform vec3 u_kappa;       // how much dust dims red, green and blue\n';
+/** (D921) A 3D or quick program of look 4's with Tint: the light the disc gives at a place (and the middle there) times the tint there. */
+function tinted(src: string, quick: boolean): string {
+  return lookTwo(src, quick ? [
+    [GALAXY_KAPPA, GALAXY_KAPPA + TINT_AT],
+    ['        Lm += Tm * e * w;\n', '        Lm += Tm * (e * tintAt(p.xy, p.z)) * w;\n'],
+    ['    L = mix(Lm, Lc, slanted);\n', '    if (meets) Lc *= tintAt((ro + rd * tc).xy, 0.0);\n    L = mix(Lm, Lc, slanted);\n'],
+  ] : [
+    [GALAXY_KAPPA, GALAXY_KAPPA + TINT_AT],
+    ['      L += T * e * w;\n', '      L += T * (e * tintAt(p.xy, p.z)) * w;\n'],
+    ['        vec3 eS = ', '        vec3 eS = tintAt(Pc.xy, 0.0) * '],
+  ]);
+}
+
+/**
  * Look 4's 3D (D906): look 2's (look 3's), its dust's clumps never repeating, read alike at the working detail and in a
  * render (look 2's working view read only the first, coarser lookup).
  */
-export const VOLUME4_FS = flatClouds(lookTwo(VOLUME2_FS, [...DUST_AT4, ...DUST_COLUMN4]), 'uniform vec4 u_plane;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 2, 2);
+export const VOLUME4_FS = tinted(flatClouds(lookTwo(VOLUME2_FS, [...DUST_AT4, ...DUST_COLUMN4]), 'uniform vec4 u_plane;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 2, 2), false);
 /** Look 4's quick picture (D906): look 2's (look 3's), its dust's clumps as look 4's 3D reads them. */
-export const QUICK4_FS = flatClouds(lookTwo(QUICK2_FS, [...DUST_AT4, ...DUST_COLUMN4,
+export const QUICK4_FS = tinted(flatClouds(lookTwo(QUICK2_FS, [...DUST_AT4, ...DUST_COLUMN4,
   ['          float n = texture(u_noise, Pk / u_dust.z).r;\n', '          float n = dustNoise(Pk).x;\n'],
   ['        float lifted = u_dust.w * sm(0.55, 0.85, texture(u_noise, Pc / (u_dust.z * 2.3) + 0.71).g);', '        float lifted = u_dust.w * sm(0.55, 0.85, dustNoise(Pc).y);'],
-]), 'uniform vec4 u_quick;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 4, 4);
+]), 'uniform vec4 u_quick;', '    float rz = max(abs(rd.z), 1.0e-5), hz = length(rd.xy);\n', 'rz', 4, 4), true);
 /** Look 4's single stars (D906): dimmed by the dust in front of them as look 4's 3D has it. */
 export const STARS4_VS = flatClouds(lookTwo(STARS_VS, DUST_AT4), 'uniform float u_psf;', '  float zd = u_h.w * 4.0;\n', 'abs(to.z)', 1);
 
@@ -1578,6 +1613,24 @@ export const CLOUD5_FS = lookTwo(CLOUD3_FS, [
   }
 `],
 ]);
+
+/**
+ * (Step 16a, D921) The brushes' strokes (galaxy-touches.ts), laid as look 5's clouds and dust are, and two kinds more:
+ * old light (kind 6) into the old disc's grain, and a dab of tint (kind 7: its colour packed in its turn, r + 256 g +
+ * 65,536 b) into the tint's map as its colour times its weight, and its weight. Soft and round, as bright in all where
+ * smaller than a texel.
+ */
+export const TOUCH5_FS = lookTwo(CLOUD5_FS, [['void main() {\n', `void main() {
+  if (v_kind > 5.5) {
+    float d2 = dot(v_q, v_q);
+    if (d2 > 8.0) discard;
+    float w = v_lum * exp(-2.0 * d2);
+    if (v_kind < 6.5) { o = vec4(0.0, 0.0, 0.0, w); return; }
+    float c = floor(v_turn + 0.5);
+    o = vec4(vec3(mod(c, 256.0), mod(floor(c / 256.0), 256.0), floor(c / 65536.0)) / 255.0 * w, w);
+    return;
+  }
+`]]);
 
 // ---------- The side view (D919; the Galaxy Studio's step 13a) ----------
 

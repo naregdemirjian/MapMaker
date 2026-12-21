@@ -7,6 +7,7 @@ import { SUMMARY_OPTIONS, GALAXY_OPTIONS, galaxyOption, type GalaxyOption } from
 import { armsPart, designValue, type GalaxyDesign as Design } from '../space/galaxy-design.ts';
 import { kindOf, kindStop } from '../space/galaxy-links.ts';
 import { ringParts, ringValue, ringWhere, RING_KINDS, RING_OPTIONS } from '../space/galaxy-rings.ts';
+import { littlePart, littleValue, LITTLE_OPTIONS } from '../space/galaxy-around.ts';
 
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
 
@@ -63,6 +64,10 @@ export function dialWord(key: string, v: number): string {
   if (key === 'haloSize') return `${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)} × its radius${v > 10 ? ' · wider than any real galaxy\'s' : ''}`;
   if (key === 'clusters') { const n = Math.round(v); return n === 0 ? 'none' : `${n.toLocaleString('en-GB')} · ${n < 50 ? 'a few' : n < 400 ? 'as many as round the Milky Way' : n < 3000 ? 'many' : 'thousands, as round giant smooth galaxies'}`; }
   if (key === 'littleCount') return String(Math.round(v));
+  // (D921: the brush's dials.)
+  if (key === 'brushSize') return `${(v < 100 ? Math.round(v) : v < 1000 ? Math.round(v / 10) * 10 : Math.round(v / 100) * 100).toLocaleString('en-GB')} light-years across`;
+  if (key === 'brushStrength') return `${Math.round(v * 100)} % · ${v < 0.2 ? 'faint' : v < 0.45 ? 'gentle' : v < 0.75 ? 'as usual' : 'strong'}`;
+  if (key === 'brushSoft') return v < 0.2 ? 'hard' : v < 0.45 ? 'a little soft' : v < 0.8 ? 'soft' : 'very soft';
   if (key === 'littleSize') return `${Math.round(v * 100)} % as wide · ${v < 0.05 ? 'tiny' : v < 0.15 ? 'small' : v < 0.3 ? 'like the Small Magellanic Cloud' : 'like the Large Magellanic Cloud'}`;
   if (key === 'littleKind') return v < 0.15 ? 'like the Magellanic Clouds' : v > 0.85 ? 'smooth dwarfs' : `a mix · ${Math.round((1 - v) * 100)} % like the Magellanic Clouds`;
   if (key === 'littleDist') return `out to ${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)} × its radius`;
@@ -97,6 +102,16 @@ export function galaxyDifferences(a: GalaxySettings, b: GalaxySettings): string[
     for (const o of RING_OPTIONS) { const k = o.at.slice(5), va = ringValue(q, o), vb = ringValue(p, o); if (q.values?.[k] !== p.values?.[k] && Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va))) out.push(`${o.key === 'ringWhere' ? 'Ring' : rname(p)}: ${o.key === 'ringWhere' ? `${rname(q).toLowerCase()} → ${rname(p).toLowerCase()}` : `${o.name}: ${dialWord(o.key, va)} → ${dialWord(o.key, vb)}`}`); }
   }
   for (const q of ra) if (!rb.some((x) => x.id === q.id)) out.push(`Ring taken away: ${rname(q).toLowerCase()}`);
+  // (D921, a fault of 14a found at 16a: the little galaxies counted too, so that Apply is offered for them alone.)
+  const la = da ? littlePart(da) : undefined, lb = littlePart(db);
+  if (lb && !la) out.push('Little galaxies added');
+  else if (la && !lb) out.push('Little galaxies taken away');
+  else if (la && lb) for (const o of LITTLE_OPTIONS) { const va = littleValue(la, o), vb = littleValue(lb, o); if (Math.abs(va - vb) > 1e-9 * Math.max(1, Math.abs(va))) out.push(`Little galaxies: ${o.name}: ${dialWord(o.key, va)} → ${dialWord(o.key, vb)}`); }
+  // (D921) Strokes painted or taken away.
+  const ta = da?.touches ?? [], tb = db.touches ?? [], had = new Set(ta.map((t) => t.id)), has = new Set(tb.map((t) => t.id));
+  const painted = tb.filter((t) => !had.has(t.id)).length, gone = ta.filter((t) => !has.has(t.id)).length;
+  if (painted) out.push(`Painted: ${painted === 1 ? 'a stroke' : `${painted} strokes`}`);
+  if (gone) out.push(`Taken away: ${gone === 1 ? 'a stroke' : `${gone} strokes`}`);
   const roll = (d: Design | null, type: string) => d?.parts.find((p) => p.type === type)?.values?.roll ?? 0;
   if (roll(da, 'arms') !== roll(db, 'arms')) out.push('New random details: the arms');
   if (roll(da, 'disc') !== roll(db, 'disc')) out.push('New random details: the disc');

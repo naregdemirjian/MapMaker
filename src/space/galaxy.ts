@@ -108,8 +108,9 @@ export function galaxyLookOf(g: GalaxySettings): GalaxyLook {
   // starburst likewise, with or without arms.)
   // (D919: one with a side dial set too: look 5's side programs draw it.)
   // (D920: one with a part round it, or little galaxies, likewise: look 5's side programs draw them.)
-  const m = galaxyModel(g) as GalaxyModel & { rings?: unknown[]; ragged?: unknown; side?: unknown; around?: unknown; little?: unknown[] };
-  return m.arms.length > 0 || (m.rings?.length ?? 0) > 0 || !!m.ragged || !!m.side || !!m.around || (m.little?.length ?? 0) > 0 ? 5 : 4;
+  // (D921: one with strokes painted on it likewise: look 5's maps lay them.)
+  const m = galaxyModel(g) as GalaxyModel & { rings?: unknown[]; ragged?: unknown; side?: unknown; around?: unknown; little?: unknown[]; touches?: unknown[] };
+  return m.arms.length > 0 || (m.rings?.length ?? 0) > 0 || !!m.ragged || !!m.side || !!m.around || (m.little?.length ?? 0) > 0 || (m.touches?.length ?? 0) > 0 ? 5 : 4;
 }
 
 /**
