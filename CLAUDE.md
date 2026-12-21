@@ -5,13 +5,15 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D653** (20 December, joined at the user's wish; a Mac build made from it). Work on
+- **`main` holds everything to D653** (20 December, at the user's wish; a Mac build made from it). Work on
   **`claude/new-features`**; join into `main` only when the user asks. The Galaxy Studio's session is not in yet.
 - **The interface review** (D485, D493, `docs/research/ui-review/`): 2,017 points; built to D622; none left (planets-44 built in D913, start-92 in D916) (plan:
   `docs/UI_REVIEW_PLAN.md`, D486). Check a screen there first.
+- **The tidy-up** (D654, `docs/UI_TIDY_PLAN.md`): 20 app-wide points, planned, **not built**; waits for the user's
+  go. Measure with `docs/research/ui-tidy/audit.mjs`.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D654.**
+  trying a thing again. **The next number is D655.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 
@@ -77,11 +79,11 @@ temperature; more hotspot groups; the supercontinent event's mark.
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).
 - **The terrain view matters most to the user** (the Earth's: D355 to D360; planets' close-ups: D433). Judge
   a change at the user's map size (1,916 × 1,118), first visit, zooming out, in pictures.
-- **Story line** (plan D377, `docs/STORYLINE_PLAN.md`): all built (D378, D379, D623 to D652). **Little weight on
+- **Story line** (plan D377, `docs/STORYLINE_PLAN.md`): built (D378, D379, D623 to D652). **Little weight on
   alternative timelines** (the user, 9 December).
 - **Disasters**: done (D361–D367); pictures: `docs/research/disasters/`.
-- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): all five steps done (D381, D382, D384 to D386);
-  its "later" list (`docs/FLAT_MAPS_LATER_PLAN.md`) built, D631 to D647 (three costly steps not wanted, 20 December).
+- **Flat maps** (plan D380, `docs/FLAT_MAPS_PLAN.md`): done (D381 to D386); its "later" list built (D631 to D647;
+  three costly steps not wanted, 20 December).
 - **City maps** (design D387 to D389, `docs/CITY_MAPS_PLAN.md`): steps C0 to C6 done (D390–D427); since then
   speed, part exports, its test `e2e/city-maps.e2e.ts` (D428–D431). Real cities: `docs/research/city-maps/real/`.
 - **The globe** (D443 to D448, `docs/GLOBE_PLAN.md`): done. 60 fps first. A program reads 16 pictures at most

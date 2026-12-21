@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D654** (21 December): the tidy-up planned, nothing built: twenty app-wide points against untidiness (text, space, controls, panels, the window, colour), measured on 15 screens (14 text sizes, 76 looks of button, text touching lines on every screen); five stages (`docs/UI_TIDY_PLAN.md`; pictures and the measure in `docs/research/ui-tidy/`).
 - **D653** (20 December): everything joined into `main`; the Mac build from it; the desktop test opens the lists' folded strip first (`openTab`).
 - **D652** (20 December): story line names where meetings crowd: a name nearer the line slides off the stem of one farther out (`nudge`), a name prefers no place over another's stem (`coversStem`); stems through place names 10 → 0 over 20 views of the Mongols example; the example's Zhongdu leaves the map in 1267 (Dadu named).
 - **D651** (20 December): the four browser suites green after D623–D650 (134, 25, 11, 20, nothing to mend); on the Journeys view meetings close together name their places above and below the bundle (`SLEvent.under`), the lines running on under the band past a name below before they bend (`meetAt`); an event dropped onto a character's line checked (ticked, one undo).
