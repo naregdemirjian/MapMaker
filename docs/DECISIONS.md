@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D656. The workflow, second attempt: five rooms kept, chapters, one Organiser, pages, a diary; History 70/30; planned, nothing built (21 December 2026)
+
+**Why.** The user on D655: one window "will start to get more chaotic and takes longer to find stuff … when projects
+become very big"; "All that matters is organisation … the user actually being able to remember stuff" after
+"hundreds of events … over a period of months"; a project is "several dozen projects in one". The five windows stay
+(each made for one kind of work); Timeline's map "a very small map in the corner"; History "a split in 2, but 70%
+priority towards the actual map. However the timeline is just as important"; and other things not mentioned.
+
+**Measured** (the code and the Mongols example, its 1,313 drawn changes replayed): 116 events in one list, 41
+countries in another, narrowed only by name and (events) by group; groups flat, an event in any number of them, no
+years, cover or status; search reads names, former names, notes and texts, 30 results, no filters or pictures; no
+times kept (only the order of making); no notes on places or dates, no to-dos, no status; a country's history only by
+moving the date, and no "who held this place" on Earth maps (the star maps have one); 34 events with no land, 28 of
+them may need none; History's time 84 px; Timeline's small map about half its left column. What a page could show by
+itself: the Mongol Empire's land 22 regions (1206), 263 (6 December 1240), 431 (1260), taken from 14 countries, then
+four khanates (238, 90, 54, 46); Kiev's 16 regions held by four countries in turn, each change by a named event.
+
+**The plan** (`docs/WORKFLOW_PLAN.md`): chapters (nested; one home per event; themes across them; Unsorted; today's
+groups read as chapters, nothing in a kept project changing); one Organiser on the left of every room (Story, Cast,
+Maps, Shots, Notes), narrowed to the chapter and following the date (on the map now, gone before, coming later); a
+page for every thing (its land over time, where from, what into, events by chapter); What happened here?; notes on
+things, places and dates, to-dos, status, @mentions; a diary and made and changed times; Continue, saved views, loose
+ends, Read the story so far, back and forward; Find with filters (when, where, who, chapter, status, changed) and
+pictures, smart lists; a project's home. History 70/30 with a dope-sheet timeline (a row per country, its land as a
+band, gains and losses at their events, hover lights the change on the map, drag to retime, ● Record on its head,
+onion skin); Timeline with a 300 × 170 corner map, chapter tracks, an overview strip, labels that never overlap. 70
+ideas, eleven stages (0: the tidy-up's rules and parts), measures, five decisions for the user. Drawn over the app's
+own map at the user's size (`docs/research/workflow/mock2/`, five screens; notes, statuses and the diary examples).
+
+**Not kept**: the first attempt's one window and focus tabs, Contents and the Library
+(`docs/research/workflow/first-attempt.md`); kept from it: one key one meaning, the right click = ☰, forms beside the
+map, one Export, one name each, the tidy-up as the skin.
+
+**Nothing built**; waiting for the user's five decisions and word.
+
 ### D655. The workflow: one window, the studios as focus tabs, 80 ideas; planned, nothing built (21 December 2026)
 
 **Why.** The user: "so many bits and pieces all over the place … always several ways to do the exact same thing";

@@ -10,10 +10,10 @@ change it when the user changes a wish.
 - **The interface review** (D485, plan D486, `docs/research/ui-review/`): built to D622; 2 left (the Galaxy
   Studio's). Check a screen there first.
 - **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`) and the workflow
-  (D655, `docs/WORKFLOW_PLAN.md`, 5 decisions open); measures in `docs/research/ui-tidy/`, `…/workflow/`.
+  (D656, `docs/WORKFLOW_PLAN.md`, 5 decisions open); measures in `docs/research/ui-tidy/`, `…/workflow/`.
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D656.**
+  trying a thing again. **The next number is D657.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 
