@@ -10,6 +10,7 @@ import { DEFAULT_APPEARANCE, type GalaxyAppearance } from './galaxy-look.ts';
 import { CAMERA, mixColour, PART_POPULATIONS } from './galaxy-ages.ts';
 import { smoothParams, smoothPoint, type SmoothParams, type SmoothPart } from './galaxy-smooth.ts';
 import { raggedFades, raggedShares, type RaggedPart } from './galaxy-ragged.ts';
+import { bulgeLightOf, peanutLight, SIDE_DEFAULTS, sideNumbers, type SideNumbers, type SidePart } from './galaxy-side.ts';
 
 const RAD = Math.PI / 180;
 
@@ -94,6 +95,8 @@ export interface VolumeParams {
   birth?: number;
   /** The smooth middle and the kind's fades (step 8a, D914; drawn by the smooth programs): none, drawn as before. */
   smooth?: SmoothParams;
+  /** (D919) The side view's numbers (look 5: every galaxy drawn so; galaxy-side.ts), drawn by the side programs. */
+  side?: SideNumbers;
 }
 
 /**
@@ -136,14 +139,20 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     for (const k of ['old', 'oldOut'] as const) { const c = colours[k], b = colours.bulge, f = lum(c) / lum(b); colours[k] = c.map((x, i) => x * (1 - early) + b[i] * f * early); }
   }
+  // (D919: from look 5 the side view, its dials as the design keeps them (else their defaults: the threads of dust a new
+  // look for every galaxy); the space the rays cross as high as the bent edges and the flared disc reach.)
+  const sideP = version >= 5 ? ((m as { side?: SidePart }).side ?? SIDE_DEFAULTS) : undefined, side = sideP ? sideNumbers(sideP, R) : undefined;
+  // (A barred middle made boxy: some of the round middle's light in the peanut's lobes; a smooth middle keeps its own.)
+  const pea = sideP && bar && !smooth ? peanutLight(sideP.boxy, bulgeLightOf(bulgeI * look.core, bulge, q), bar.half, bar.width) : { bulge: 1, lobes: 0 };
+  const zMax0 = Math.max(th * 12, bulge * 4, smooth ? smooth.mid2[2] : 0);
   return {
-    E, R, S, zMax: Math.max(th * 12, bulge * 4, smooth ? smooth.mid2[2] : 0), rMax: Math.max(R * 1.18, smooth ? smooth.mid2[2] : 0),
+    E, R, S, zMax: side ? zMax0 * Math.max(1, 0.5 + 0.5 * side.side2[0]) + side.reach : zMax0, rMax: Math.max(R * 1.18, smooth ? smooth.mid2[2] : 0),
     h,
-    thick: [0.14 + 0.2 * early, th * 5.8, 0.03 * look.core, m.disc * 1.2],
+    thick: [sideP ? Math.min(1, sideP.thick + 0.2 * early) : 0.14 + 0.2 * early, th * 5.8, 0.03 * look.core, m.disc * 1.2],
     disc: [m.disc * 1.6, innerOf(m), 0, 0],
-    bulge: smooth ? [bulge, smooth.az, smooth.intensity, coreR] : [bulge, q, bulgeI * look.core, coreR],
+    bulge: smooth ? [bulge, smooth.az, smooth.intensity, coreR] : [bulge, q, bulgeI * look.core * pea.bulge, coreR],
     bar: bar ? [bar.half, bar.width, Math.cos(barAngle), Math.sin(barAngle)] : [0, 0, 1, 0],
-    barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, 0],
+    barI: [bar ? (1 / (Math.sqrt(Math.PI) * barH)) * look.core : 0, barH, coreI * look.core, pea.lobes],
     // (D918: past Sd the dust thins, a ragged dwarf's to half at Im; as before up to Sd.)
     // (And with new stars crowded in the middle, more dust lifted out of the plane, L23: a starburst's threads; as before
     // without.)
@@ -154,6 +163,7 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
     // (Kept out where 1, so that today's galaxies' numbers stay as they were: the fingerprints of D489.)
     ...((m as { birth?: number }).birth !== undefined && (m as { birth?: number }).birth !== 1 ? { birth: (m as { birth?: number }).birth } : {}),
     ...(smooth ? { smooth } : {}),
+    ...(side ? { side } : {}),
   };
 }
 

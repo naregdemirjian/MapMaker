@@ -23,6 +23,7 @@ import type { Vec3 } from './space-view.ts';
 import { copyDesign, type GalaxyDesign, type PinEntry, type RealmAnchor } from './galaxy-design.ts';
 import { hash4, type RideArm, type StudioModel } from './galaxy-shape.ts';
 import { betaOfPlace, cornerFactor } from './galaxy-arms.ts';
+import { warpZ } from './galaxy-side.ts';
 
 const RAD = Math.PI / 180;
 type Kind = 'arm' | 'disc' | 'bar' | 'middle';
@@ -355,7 +356,9 @@ export function systemName(names: number, id: number): string {
 
 /** A studio galaxy's catalogue (systems 1, names 2): home (0), then each star system, named by its number. */
 export function rideCatalogue(m: StudioModel, d: GalaxyDesign): StarCatalogue {
-  const placed = rideSystems(m, d), home = placed[0].p;
+  // (D919: on bent edges each system rides them, lifted as the disc's middle plane is where it is drawn; without them, as before.)
+  const w = m.side?.warp ?? 0, R = m.radiusLy;
+  const placed = rideSystems(m, d).map((s) => (w > 0 ? { ...s, p: [s.p[0], s.p[1], s.p[2] + warpZ(w, R, s.p[0], s.p[1])] as Vec3 } : s)), home = placed[0].p;
   const stars: Star[] = placed.map((s) => s.id === 0
     ? { id: 0, name: systemName(d.seeds.names, 0), alt: 'Home', x: s.p[0], y: s.p[1], z: s.p[2], dist: 0, absmag: 4.83, spect: 'G2V', system: 0, color: '#fff1c9', size: 4.2, kind: 'home system' }
     : { id: s.id, name: systemName(d.seeds.names, s.id), alt: '', x: s.p[0], y: s.p[1], z: s.p[2], dist: Math.hypot(s.p[0] - home[0], s.p[1] - home[1], s.p[2] - home[2]), absmag: 8, spect: '', system: 0, color: '#dfe7ff', size: 2.1, kind: 'star system', minor: true });
@@ -473,7 +476,9 @@ export function otherSystems(d: GalaxyDesign, seed: number): GalaxyDesign {
 
 /** Home put at a place on the map (the Map step's "Put home here"): on the arm it lies on, else the disc, where it is. */
 export function homeAt(m: StudioModel, d: GalaxyDesign, p: Vec3): GalaxyDesign {
-  const carriers = carriersOf(m, d), q = pushed(m, p);
+  // (D919: a place on bent edges taken back to the flat disc it rides, first.)
+  const w = m.side?.warp ?? 0, flat: Vec3 = w > 0 ? [p[0], p[1], p[2] - warpZ(w, m.radiusLy, p[0], p[1])] : p;
+  const carriers = carriersOf(m, d), q = pushed(m, flat);
   let c = carriers.find((x) => x.kind === 'disc')!;
   for (const x of carriers) if (x.kind === 'arm' && gapTo(m, d, x, q) < armWidth(m, x.arm!, Math.hypot(q[0], q[1])) * 1.5) { c = x; break; }
   const out = copyDesign(d);

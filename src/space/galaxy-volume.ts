@@ -765,6 +765,8 @@ export class GalaxyVolume {
     const look = galaxyLookOf(g), model = drawnModel(g), seed = seedOf(g), params = volumeParams(model, DEFAULT_APPEARANCE, look);
     // (Look 4's programs, made and used once before anything of this galaxy's is bound: making them draws a tiny galaxy, D906.)
     if (look >= 4) this.four();
+    // (D919: likewise the side view's.)
+    if (params.side) { this.fiveSide(!!params.smooth); this.fiveSideStars(); }
     const levels = Math.floor(Math.log2(size)) + 1;
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -786,7 +788,8 @@ export class GalaxyVolume {
     gl.bindBuffer(gl.ARRAY_BUFFER, starBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     // (Look 4's single stars are dimmed by its own dust: their program's places, D906.)
-    const sp = (look >= 4 ? this.four().stars : this.prog.stars).p, aPos = gl.getAttribLocation(sp, 'a_pos'), aCol = gl.getAttribLocation(sp, 'a_col');
+    // (D919: the side view's, which lift them with the bent plane.)
+    const sp = (params.side ? this.fiveSideStars() : look >= 4 ? this.four().stars : this.prog.stars).p, aPos = gl.getAttribLocation(sp, 'a_pos'), aCol = gl.getAttribLocation(sp, 'a_col');
     gl.enableVertexAttribArray(aPos);
     gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(aCol);
@@ -1272,6 +1275,32 @@ export class GalaxyVolume {
     return this.look4s;
   }
 
+  /**
+   * (D919) Look 5's side programs (its 3D and quick picture with the bent edges, the flare, the peanut and the threads of
+   * dust; galaxy-glsl.ts `sideOf`), from today's middle or the smooth one, made when first drawn and used once at once on a
+   * tiny galaxy, as look 4's.
+   */
+  private look5w: { volume: Prog; quick: Prog } | null = null;
+  private look5ws: { volume: Prog; quick: Prog } | null = null;
+  private fiveSide(smooth: boolean): { volume: Prog; quick: Prog } {
+    if (smooth ? this.look5ws : this.look5w) return (smooth ? this.look5ws : this.look5w)!;
+    if (smooth) this.fourSmooth(); else this.four();
+    const made = smooth
+      ? { volume: this.program(GLSL.FULLSCREEN_VS, GLSL.VOLUME5WS_FS, 'volume (look 5, side, smooth)'), quick: this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK5WS_FS, 'quick (look 5, side, smooth)') }
+      : { volume: this.program(GLSL.FULLSCREEN_VS, GLSL.VOLUME5W_FS, 'volume (look 5, side)'), quick: this.program(GLSL.FULLSCREEN_VS, GLSL.QUICK5W_FS, 'quick (look 5, side)') };
+    if (smooth) this.look5ws = made; else this.look5w = made;
+    const small: GalaxySettings = { kind: 'invented', seed: 1, systems: 0, arms: 2, pitch: 14, radiusLy: 5000, bar: !smooth }, d = newDesign(small, 1);
+    this.warmWith({ ...small, v: 2, design: smooth ? { ...d, dials: { ...d.dials, kind: -5, sersic: 4, round: 1 } } : d });
+    return made;
+  }
+
+  /** (D919) Look 5's single stars in the side view (lifted with the bent plane, spread up with the flare). */
+  private stars5w: Prog | null = null;
+  private fiveSideStars(): Prog {
+    this.four();
+    return (this.stars5w ??= this.program(GLSL.STARS5W_VS, GLSL.STARS_FS, 'stars (look 5, side)'));
+  }
+
   /** The camera's uniforms, for a tile at (x0, y0) of w by h of the shot. */
   private camera(P: Prog, s: GalaxyShot, x0: number, y0: number, w: number, h: number, jitter: [number, number]): void {
     const gl = this.gl;
@@ -1299,6 +1328,8 @@ export class GalaxyVolume {
     gl.uniform3fv(P.u('u_kappa'), q.kappa);
     // (Look 4's flat clouds of dust, D906; other looks' programs have none.)
     gl.uniform2f(P.u('u_flat'), DUST4.flat, DUST4.born);
+    // (D919: the side view's, in the side programs alone.)
+    if (q.side) { gl.uniform4fv(P.u('u_side'), q.side.side); gl.uniform4fv(P.u('u_side2'), q.side.side2); }
   }
 
   /** The galaxy's parts as the volume and the quick picture take them: its middle, discs, halo, colours and gains. */
@@ -1332,7 +1363,7 @@ export class GalaxyVolume {
     this.accumulate(a, i, i);
   }
   /** The volume's light for rows y0..y1 of a sample's target (rows from the top, as the picture's), sample `i`. */
-  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.look >= 4 ? (p.params.smooth ? this.fourSmooth().volume : this.four().volume) : p.look >= 2 ? this.two().volume : this.prog.volume): void {
+  private volumeRows(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, a: Accumulator, x0: number, y0: number, detail: GalaxyDetail, background: boolean, close: Painted | null, i: number, r0: number, r1: number, P = p.params.side ? this.fiveSide(!!p.params.smooth).volume : p.look >= 4 ? (p.params.smooth ? this.fourSmooth().volume : this.four().volume) : p.look >= 2 ? this.two().volume : this.prog.volume): void {
     const gl = this.gl, q = p.params, w = a.sample.w, h = a.sample.h;
     const jitter: [number, number] = [halton(i, 2), halton(i, 3)];
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.sample.fb);
@@ -1367,7 +1398,7 @@ export class GalaxyVolume {
   /** The single stars added over a target's light (`starsOver`'s, into any target: the face-on picture's too, D901). */
   private starsTo(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, t: Target, x0: number, y0: number, detail: GalaxyDetail, i: number, first = 0, count = p.starCount): void {
     if (!(look.stars > 0 && p.starCount > 0) || count <= 0) return;
-    const gl = this.gl, w = t.w, h = t.h, P = p.look >= 4 ? this.four().stars : this.prog.stars;
+    const gl = this.gl, w = t.w, h = t.h, P = p.params.side ? this.fiveSideStars() : p.look >= 4 ? this.four().stars : this.prog.stars;
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.viewport(0, 0, w, h);
     gl.useProgram(P.p);
@@ -2123,7 +2154,7 @@ export class GalaxyVolume {
    * r0..r1 of it (from the top; D900: a slice at a time at rest), else the whole.
    */
   private drawQuick(p: Prepared, look: GalaxyAppearance, s: GalaxyShot, into: Target, background: boolean, close: Painted | null, r0 = 0, r1 = into.h, core = true): void {
-    const gl = this.gl, P = p.look >= 4 ? (p.params.smooth ? this.fourSmooth().quick : this.four().quick) : p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
+    const gl = this.gl, P = p.params.side ? this.fiveSide(!!p.params.smooth).quick : p.look >= 4 ? (p.params.smooth ? this.fourSmooth().quick : this.four().quick) : p.look >= 2 ? this.two().quick : this.extras().quick, q = p.params;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.fb);
     gl.viewport(0, 0, into.w, into.h);
     const part = r0 > 0 || r1 < into.h;

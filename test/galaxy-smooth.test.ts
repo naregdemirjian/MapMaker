@@ -78,7 +78,8 @@ test('the kinds before the spirals: E and S0 on the Kind dial; the arms, the dis
   assert.deepEqual(kindFades(1), { arms: 1, disc: 1, dust: 1 });
   assert.equal(kindFades(-1).arms, 0);
   assert.equal(kindFades(-5).disc, 0);
-  assert.ok(kindFades(-2).disc > 0.8 && kindFades(-2).dust < 0.6);
+  // (D919: S0's dust lane as dark as NGC 5866's: more dust than a spiral's, its few clouds placing little.)
+  assert.ok(kindFades(-2).disc > 0.8 && kindFades(-2).dust > 1.2);
   assert.equal(workedOut('sersic', 3), galaxyOption('sersic')!.default);
   assert.equal(workedOut('sersic', -5), 4);
   assert.equal(workedOut('sersic', -2), 2.5);
@@ -106,7 +107,8 @@ test('the kinds before the spirals: E and S0 on the Kind dial; the arms, the dis
 test('the four new starts: smooth and round, lens-shaped, giant and the Sombrero, beside their twins (D914)', () => {
   // (D915: Fleecy among the spirals, and a group beyond real galaxies.)
   // (D918: the lively starts between the smooth ones and those beyond real galaxies.)
-  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 3, 1]);
+  // (D919: the two seen from the side before those beyond real galaxies.)
+  assert.deepEqual(START_GROUPS.map((g) => g.starts.length), [8, 3, 3, 2, 1]);
   assert.equal(startById('sombrero'), SOMBRERO_START);
   const twins: Record<string, string> = { smooth: 'ic2006', lens: 'ngc5866', giant: 'ngc1132', sombrero: 'm104' };
   for (const s of [...SMOOTH_STARTS, SOMBRERO_START]) {

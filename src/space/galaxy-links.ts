@@ -215,6 +215,9 @@ export const GALAXY_TWINS: readonly GalaxyTwin[] = [
   { key: 'ngc4449', name: 'NGC 4449', kind: 'IBm, a ragged dwarf', file: 'data/galaxies/ngc4449.jpg', credit: 'NASA, ESA, A. Aloisi (STScI/ESA), and The Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0711a/' },
   { key: 'm82', name: 'M82, the Cigar', kind: 'I0, a starburst, seen nearly edge on', file: 'data/galaxies/m82.jpg', credit: 'NASA, ESA and the Hubble Heritage Team (STScI/AURA). Acknowledgment: J. Gallagher (University of Wisconsin), M. Mountain (STScI) and P. Puxley (NSF)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0604a/' },
   { key: 'izw18', name: 'I Zwicky 18', kind: 'a blue compact dwarf', file: 'data/galaxies/izw18.jpg', credit: 'NASA, ESA, and A. Aloisi (European Space Agency and Space Telescope Science Institute)', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/heic0716a/' },
+  // (Step 13a, D919: seen from the side.)
+  { key: 'ngc891', name: 'NGC 891', kind: 'Sb, seen edge on: threads of dust above the plane', file: 'data/galaxies/ngc891.jpg', credit: 'ESA/Hubble & NASA. Acknowledgement: Nick Rose', licence: 'CC BY 4.0 (ESA/Hubble)', source: 'https://esahubble.org/images/potw1220a/' },
+  { key: 'ngc4013', name: 'NGC 4013', kind: 'SBb, seen edge on: a peanut-shaped middle, bent edges', file: 'data/galaxies/ngc4013.jpg', credit: 'NASA/ESA and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0107a/' },
   { key: 'm104', name: 'M104, the Sombrero', kind: 'Sa, a huge middle and a dark lane', file: 'data/galaxies/m104.jpg', credit: 'NASA/ESA and The Hubble Heritage Team (STScI/AURA)', licence: 'NASA/STScI Hubble Heritage: not under copyright in the United States, credit asked', source: 'https://esahubble.org/images/opo0328a/' },
 ];
 /** The real galaxy most like a design: a barred one NGC 1300; else by kind and arms. */
@@ -227,6 +230,9 @@ export function twinOf(d: GalaxyDesign): GalaxyTwin {
   if ((d.dials.where ?? 0.5) < 0.3) return d.dials.size < 8000 ? by('izw18') : by('m82');
   if (t > RAGGED_FROM + 0.5) return by('ngc4449');
   if ((d.dials.sersic ?? 0) >= 2.5 && (d.dials.middle ?? 1) >= 3) return by('m104');
+  // (D919: a spiral with a boxy middle or bent edges, NGC 4013; with much dust above the plane, NGC 891.)
+  if ((d.dials.boxy ?? 0) >= 0.5 || (d.dials.warp ?? 0) >= 2) return by('ngc4013');
+  if ((d.dials.lifted ?? 0) >= 0.7) return by('ngc891');
   // (D915: a fleecy pattern, NGC 4414's many short pieces of arm.)
   if ((armsPart(d)?.values?.fleece ?? 0) >= 0.5) return by('ngc4414');
   if (d.dials.bar > 0) return by('ngc1300');

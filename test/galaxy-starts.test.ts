@@ -127,7 +127,8 @@ test('six variations, each with its word, differing by "a little" to "a lot"; lo
     // (D914: Roundness and the middle's light vary a spiral only once reshaped by hand; a galaxy without arms has none to vary.)
     // (D915: Branching, Arm shape and Corners per turn are not varied; Tidy or fleecy is, as the arms are.)
     // (D918: where stars are born and Lopsided vary a ragged galaxy, or one where they were set.)
-    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < -0.5 || kindOf(x) > 9.5) && ['arms', 'reach', 'winding', 'start', 'seed', 'fleece'].includes(k))).length;
+    // (D919: the side view's dials are not varied.)
+    const free = START_KEYS.filter((k) => !['branch', 'angular', 'corners', 'boxy', 'thick', 'flare', 'warp', 'lifted'].includes(k) && !x.locked.includes(k) && !((k === 'round' || k === 'sersic') && kindOf(x) >= 1 && x.dials[k] === undefined) && !((k === 'where' || k === 'lop') && kindOf(x) <= 7.5 && x.dials[k] === undefined) && !((kindOf(x) < -0.5 || kindOf(x) > 9.5) && ['arms', 'reach', 'winding', 'start', 'seed', 'fleece'].includes(k))).length;
     if (free >= 6) assert.ok(v.length >= 5, `${v.length} variations with ${free} dials free`);
     for (const y of v) { onTracks(y.design); for (const k of x.locked) assert.equal(k === 'kind' ? kindOf(y.design) : designValue(y.design, opt(k)), k === 'kind' ? kindOf(x) : designValue(x, opt(k)), `${k} locked`); }
     // The keys of a design held as kept are well formed.

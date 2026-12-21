@@ -51,6 +51,12 @@ export function dialWord(key: string, v: number): string {
   if (key === 'ringClumps') return v < 0.2 ? 'smooth' : v < 0.5 ? 'a little clumpy' : v < 0.8 ? 'clumpy' : 'knots with gaps';
   if (key === 'ringOval') return `${(1 - v).toFixed(2)} as wide as long · ${v < 0.08 ? 'round' : v < 0.3 ? 'a little oval' : 'oval'}`;
   if (key === 'ringDust') return v < 0.05 ? 'none' : v < 0.6 ? 'faint' : v < 1.5 ? 'some' : 'much';
+  // (D919) The side view's dials in words.
+  if (key === 'boxy') return v < 0.1 ? 'round' : v < 0.45 ? 'a little boxy' : v < 0.8 ? 'boxy' : 'a peanut';
+  if (key === 'thick') return `${Math.round(v * 100)} % of the old stars · ${v < 0.08 ? 'hardly any' : v < 0.2 ? 'faint' : v < 0.45 ? 'clear' : v <= 0.6 ? 'strong' : 'thicker than any real galaxy\'s'}`;
+  if (key === 'flare') return v < 1.05 ? 'even to the edge' : `${(Math.round(v * 10) / 10).toFixed(1)} × as thick at the edge`;
+  if (key === 'warp') return v < 0.25 ? 'flat' : `${v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : Math.round(v)}° · ${v <= 2 ? 'a little bent' : v <= 4 ? 'bent' : v <= 8 ? 'strongly bent' : 'bent past nature'}`;
+  if (key === 'lifted') return v < 0.05 ? 'none' : v < 0.25 ? 'a few threads' : v < 0.6 ? 'threads' : v < 0.85 ? 'many threads' : 'thick with threads';
   if (key === 'corners') { const n = Math.round(v); return `${n} · ${n === 3 ? 'three-sided' : n === 4 ? 'square' : n === 5 ? 'five-sided' : n === 6 ? 'six-sided' : n === 8 ? 'eight-sided' : `${n}-sided`}`; }
   return String(Math.round(v * 100) / 100);
 }

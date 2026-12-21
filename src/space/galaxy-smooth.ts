@@ -57,7 +57,9 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
 export function kindFades(t: number): { arms: number; disc: number; dust: number } {
   if (t >= 1) return { arms: 1, disc: 1, dust: 1 };
   const disc = smooth(-4.5, -1.5, t);
-  return { arms: smooth(-1, 1, t), disc, dust: disc * (0.55 + 0.45 * smooth(-2, 1, t)) };
+  // (D919: S0's dust lane as dark as NGC 5866's, 1.3 times a spiral's (its few clouds place little dust); 0.55 before,
+  // a faint lane.)
+  return { arms: smooth(-1, 1, t), disc, dust: disc * (1.3 - 0.3 * smooth(-2, 1, t)) };
 }
 
 /** A studio galaxy's smooth middle and kind, as its model keeps them (none: drawn as before). */

@@ -7,9 +7,12 @@
 import { galaxyOption, type GalaxyOption } from './galaxy-options.ts';
 import { armsPart, copyDesign, designSet, designValue, PATTERN_KEYS, type GalaxyDesign } from './galaxy-design.ts';
 import { followKind, handOf, kindBand, kindOf, KIND_LINKS, linked, workedOut } from './galaxy-links.ts';
+import { SIDE_KEYS } from './galaxy-side.ts';
 
 /** The dials a start, Surprise me and a variation may change (the plan: Shape, Arms, Stars and dust). */
-export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners', 'lop', 'where'] as const;
+export const START_KEYS = ['kind', 'middle', 'birth', 'bar', 'size', 'arms', 'winding', 'seed', 'start', 'reach', 'round', 'sersic', 'fleece', 'branch', 'angular', 'corners', 'lop', 'where', 'boxy', 'thick', 'flare', 'warp', 'lifted'] as const;
+/** (D919) The side view's among them: kept by a design only where set, so a galaxy as before keeps none. */
+const SIDE: readonly string[] = SIDE_KEYS;
 /** (D915) The arm pattern's shape among them: kept by a design only where set, so a spiral as before keeps none. */
 const PATTERN: readonly string[] = PATTERN_KEYS;
 export type StartKey = typeof START_KEYS[number];
@@ -19,9 +22,11 @@ export interface GalaxyStart {
   id: string; name: string;
   /** The real galaxy it is like (the plan's table), and its kind in words. */
   like: string; about: string;
-  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number };
+  values: { kind: number; bar: 0 | 1; arms: number; size: number; seed: number; reach?: number; middle?: number; sersic?: number; round?: number; birth?: number; fleece?: number; branch?: number; angular?: number; corners?: number; lop?: number; where?: number; boxy?: number; thick?: number; flare?: number; warp?: number; lifted?: number };
   /** Its picture is seen from the side (a start like NGC 5907); else tilted, as the studio opens. */
   side?: boolean;
+  /** (D919) How far above the plane its side picture is seen (degrees; 0.5 where not said): the Sombrero's 6°, as M104's. */
+  sideLat?: number;
 }
 
 /**
@@ -41,7 +46,7 @@ export const SPIRAL_STARTS: readonly GalaxyStart[] = [
  * half the width (*estimates* from the real galaxies' distances); Roundness and the middle's light as their photographs
  * show them, by eye.
  */
-export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 19, middle: 3.5, sersic: 4 }, side: true };
+export const SOMBRERO_START: GalaxyStart = { id: 'sombrero', name: 'Sombrero', like: 'M104, the Sombrero', about: 'a huge round middle round a thin disc with a dark lane, seen nearly edge on, about 50,000 light-years across (Sa)', values: { kind: 1, bar: 0, arms: 2, size: 25000, seed: 19, middle: 3.5, sersic: 4 }, side: true, sideLat: 6 };
 export const SMOOTH_STARTS: readonly GalaxyStart[] = [
   { id: 'smooth', name: 'Smooth and round', like: 'IC 2006', about: 'a smooth ball of old stars, nearly round, its light falling off from a bright heart, about 60,000 light-years across (E1)', values: { kind: -5, bar: 0, arms: 2, size: 30000, seed: 13, round: 1 } },
   { id: 'lens', name: 'Lens-shaped', like: 'NGC 5866', about: 'a disc of old stars round a big middle, without arms, a thin dark lane along it, seen edge on, about 60,000 light-years across (S0)', values: { kind: -2, bar: 0, arms: 2, size: 30000, seed: 17, round: 1 }, side: true },
@@ -68,14 +73,24 @@ export const LIVELY_STARTS: readonly GalaxyStart[] = [
   { id: 'starburst', name: 'Starburst', like: 'M82', about: 'new stars born many times faster than in the Milky Way, crowded in its middle with their dust (fully edge on the dust hides them), about 37,000 light-years across (I0)', values: { kind: 8, bar: 1, arms: 2, size: 18500, seed: 37, where: 0.08, birth: 3.2, lop: 0.1 } },
   { id: 'bcd', name: 'Blue compact dwarf', like: 'I Zwicky 18', about: 'a tiny galaxy lit by a blaze of new stars in its middle, in a faint glow of older ones, about 5,000 light-years across', values: { kind: 10, bar: 0, arms: 2, size: 2500, seed: 43, where: 0.06, birth: 3.6, lop: 0.2 } },
 ];
+/**
+ * (Step 13a, D919) The starts seen from the side: a dusty disc with threads of dust above the plane and a thick disc round
+ * it (NGC 891); a barred spiral whose middle is a peanut and whose edges bend (NGC 4013). Sizes half the width
+ * (*estimates* from the real galaxies' distances); the side dials and the pattern numbers by eye.
+ */
+export const SIDE_STARTS: readonly GalaxyStart[] = [
+  { id: 'ngc891', name: 'Dusty, from the side', like: 'NGC 891', about: 'a spiral seen edge on, its dark lane ragged with threads of dust rising thousands of light-years above it, in a thick soft disc, about 120,000 light-years across (Sb)', values: { kind: 3, bar: 0, arms: 4, size: 60000, seed: 47, birth: 1.3, lifted: 1, thick: 0.3 }, side: true },
+  { id: 'ngc4013', name: 'Peanut middle, bent edges', like: 'NGC 4013', about: 'a barred spiral seen edge on: its middle puffed into a peanut by the bar, its disc\'s edges bent up on one side and down on the other, about 80,000 light-years across (SBb)', values: { kind: 3, bar: 1, arms: 2, size: 40000, seed: 53, boxy: 1, warp: 4, thick: 0.25, lifted: 0.6 }, side: true },
+];
 /** Every start, in the studio's groups: the spirals (the Sombrero last), the smooth ones, the lively ones, then those beyond real galaxies. */
 export const START_GROUPS: ReadonlyArray<{ name: string; starts: readonly GalaxyStart[] }> = [
   { name: 'Spirals', starts: [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START] },
   { name: 'Smooth and lens-shaped', starts: SMOOTH_STARTS },
   { name: 'Lively', starts: LIVELY_STARTS },
+  { name: 'From the side', starts: SIDE_STARTS },
   { name: 'Beyond real galaxies', starts: BEYOND_STARTS },
 ];
-export const startById = (id: string): GalaxyStart | undefined => [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START, ...SMOOTH_STARTS, ...LIVELY_STARTS, ...BEYOND_STARTS].find((s) => s.id === id);
+export const startById = (id: string): GalaxyStart | undefined => [...SPIRAL_STARTS, FLEECY_START, SOMBRERO_START, ...SMOOTH_STARTS, ...LIVELY_STARTS, ...SIDE_STARTS, ...BEYOND_STARTS].find((s) => s.id === id);
 
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 const worked = (d: GalaxyDesign, k: string, v: number) => designSet(d, k, v, false);
@@ -104,6 +119,8 @@ export function setAsStart(d: GalaxyDesign, values: Partial<Record<StartKey, num
     // D915: the arm pattern's shape likewise.)
     if ((k === 'round' || k === 'sersic') && n.dials[k] === undefined && v === opt(k).default) continue;
     if (PATTERN.includes(k) && armsPart(n)?.values?.[k] === undefined && v === opt(k).default) continue;
+    // (D919: the side view's likewise.)
+    if (SIDE.includes(k) && n.dials[k as keyof GalaxyDesign['dials']] === undefined && v === opt(k).default) continue;
     // (A dial the kind drives given another value, the Sombrero's huge middle: set by hand, as it differs from the kind's.)
     n = linked(k) && Math.abs(v - workedOut(k, kindOf(n))) > 1e-9 * Math.max(1, Math.abs(v)) ? designSet(n, k, v) : worked(n, k, v);
   }
@@ -116,6 +133,8 @@ export const applyStart = (d: GalaxyDesign, s: GalaxyStart): GalaxyDesign => set
   ...s.values, reach: s.values.reach ?? opt('reach').default, round: s.values.round ?? opt('round').default,
   // (D915: a start's arms as its picture shows them: tidy and curved unless it says otherwise.)
   fleece: s.values.fleece ?? opt('fleece').default, branch: s.values.branch ?? opt('branch').default, angular: s.values.angular ?? opt('angular').default, corners: s.values.corners ?? opt('corners').default,
+  // (D919: its side view as its picture shows it: as before unless it says otherwise.)
+  ...Object.fromEntries(SIDE_KEYS.map((k) => [k, s.values[k] ?? opt(k).default])),
 }, s.id);
 
 /** The values of a design a start, Surprise me or a variation sets (for "Bring back your own changes"). */

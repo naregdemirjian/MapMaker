@@ -3,6 +3,7 @@
 // arms, bar and bulge its star systems follow), then for every pixel follows the ray from the camera through the
 // galaxy, adding the light of its parts (bulge, bar, thin and thick discs, arms, gas, a faint halo) as the dust in
 // front dims and reddens it. Single stars are points in space, dimmed by the dust between them and the camera.
+import { THREADS_MEAN } from './galaxy-side.ts';
 
 /** Hashing and gradient noise (Perlin's improved noise, from a seed), shared by the shaders. */
 const NOISE = /* glsl */ `
@@ -1576,3 +1577,131 @@ export const CLOUD5_FS = lookTwo(CLOUD3_FS, [
   }
 `],
 ]);
+
+// ---------- The side view (D919; the Galaxy Studio's step 13a) ----------
+
+/**
+ * (D919) The side view's uniforms and its parts' shapes (galaxy-side.ts): the bent edges (the disc's middle plane above the
+ * plane at a place), the flare (how many times thicker at a radius), the threads of dust rising from the lane, the peanut.
+ */
+const SIDE_HEAD = /* glsl */ `uniform vec4 u_side;        // (D919) the bent edges: their height at the edge (ly), where they begin (ly), the way they rise (cos, sin)
+uniform vec4 u_side2;       // (D919) the flare: how many times thicker at the edge, where it begins (ly); how boxy the middle; the share of the dust lifted in threads
+/** (D919) How far the disc's middle plane lies above the plane at a place (galaxy-side.ts: warpZ). */
+float warpAt(vec2 xy) {
+  if (u_side.x <= 0.0) return 0.0;
+  float r = length(xy), d = max(0.0, min(r, u_R * 1.25) - u_side.y) / max(1.0, u_R - u_side.y);
+  return u_side.x * d * d * (dot(xy, u_side.zw) / max(r, 1.0));
+}
+/** (D919) How many times thicker the disc is at a radius (galaxy-side.ts: flareAt). */
+float flareAt(float r) { return 1.0 + (u_side2.x - 1.0) * smoothstep(u_side2.y, u_R * 1.05, r); }
+/**
+ * (D919) Threads of dust rising from the lane (L23; NGC 891's): the noise's narrow ridges, about 900 light-years across
+ * and three times as tall at the Milky Way's size, where a gate of large patches lets them be (few), most near the lane;
+ * 1 on average over a column (galaxy-side.ts: THREADS_MEAN).
+ */
+float threadsAt(vec3 p) {
+  // (Each patch's threads lean their own way, up to about 40°.)
+  vec2 lean = (texture(u_noise, vec3(p.xy / (u_dust.z * 9.0), 0.71)).rg - 0.5) * 1.6;
+  vec2 xy = p.xy + lean * p.z;
+  float n = texture(u_noise, vec3(xy / (u_dust.z * 2.0), p.z / (u_dust.z * 4.5)) + vec3(0.31, 0.57, 0.11)).r;
+  float ridge = max(0.0, 1.0 - abs(2.0 * n - 1.0) * 2.5);
+  float gate = smoothstep(0.5, 0.75, texture(u_noise, vec3(p.xy / (u_dust.z * 7.0), 0.37)).r);
+  return ridge * ridge * gate * sech2n(p.z, u_h.w * 3.5) * (1.0 / ${THREADS_MEAN.toFixed(4)});
+}
+`;
+/**
+ * (D919) The peanut (L16): within 0.42 of the bar's length from the middle its stars lifted into two lobes above and below,
+ * rising as the way along it (seen from the side an X); `lobeZ` their fall above the plane (its sum up through it 1),
+ * `peanut` the bar's own light's (1 in the plane: its thin fall, or as boxy, as much light puffed into the lobes).
+ */
+const PEANUT = /* glsl */ `float puffAt(float bx) { return 1.0 - smoothstep(0.55, 1.15, abs(bx) / (u_bar.x * 0.84)); }
+float lobeZ(float bx, float z) {
+  float H = u_barI.y, L = u_bar.x * 0.84, s = abs(bx) / L;
+  float zp = 0.55 * abs(bx) * (1.0 - smoothstep(0.7, 1.3, s)), w = max(H, 0.2 * L), x = zp / w, d = abs(z) - zp;
+  return exp(-d * d / (w * w)) / (1.7724539 * w * (1.0 + tanh(1.128 * x + 0.0895 * x * x * x)));
+}
+float peanut(float bx, float z) {
+  float H = u_barI.y, g = exp(-(z * z) / (H * H));
+  return u_side2.z > 0.0 ? mix(g, lobeZ(bx, z) * 1.7724539 * H, u_side2.z * puffAt(bx)) : g;
+}
+`;
+/**
+ * (D919) A program's side view: the disc's layers (old stars thin and thick, young stars, glowing gas, dust) read in the
+ * disc's own frame (its middle plane bent where it is, its heights grown by the flare, its light per area kept), the thin
+ * sheet met where the ray crosses the bent plane, a share of the dust in threads above it, the bar a peanut where boxy
+ * (and, with today's middle, the middle boxy). `march`: the 3D's main loop (else the quick picture's, whose slanted way
+ * keeps its flat plane and reads the threads' dust as the lifted layer's).
+ */
+function sideOf(src: string, opts: { quick: boolean; smooth: boolean }): string {
+  const edits: Array<[string, string]> = [
+    ['float dustAt(vec3 p, float sigma, float detail) {', SIDE_HEAD + 'float dustAt(vec3 p, float sigma, float detail) {'],
+    ['  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump + lifted);\n', '  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump * (1.0 - u_side2.w) + lifted + u_side2.w * threadsAt(p));\n'],
+    ['float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n', 'float sm(float a, float b, float x) { return smoothstep(a, b, x); }\n' + PEANUT],
+    // (The bar puffed into a peanut, with the light the middle gives it as boxy: u_barI.w, galaxy-side.ts `peanutShare`.)
+    ['exp(-(p.z * p.z) / (u_barI.y * u_barI.y)) * u_barI.x', '(peanut(b.x, p.z) * u_barI.x + u_barI.w * puffAt(b.x) * lobeZ(b.x, p.z))'],
+    // (The space the rays cross reaches as high as the bent edges: u_Zmax grown so; the disc's slab likewise.)
+    ['float tc = abs(rd.z) > 1.0e-6 ? -ro.z / rd.z : -1.0;', `float tc = abs(rd.z) > 1.0e-6 ? -ro.z / rd.z : -1.0;
+    if (u_side.x > 0.0 && tc > 0.0) {
+      // (Where the ray crosses the bent plane: a few steps toward it; none where they do not settle, the layers then carry the sheet's light.)
+      for (int k = 0; k < 6; k++) tc = (warpAt(ro.xy + rd.xy * tc) - ro.z) / rd.z;
+      vec3 Pw = ro + rd * tc;
+      if (abs(Pw.z - warpAt(Pw.xy)) > u_h.w * 0.5) tc = -1.0;
+    }`],
+  ];
+  if (!opts.quick) {
+    edits.push(
+      ['    float zd = u_h.x * 3.0, s0 = t0, s1 = t1;\n', '    float zd = u_h.x * 3.0 * u_side2.x + u_side.x * 2.25, s0 = t0, s1 = t1;\n'],
+      ['(u_h.w * 0.7 + abs(p0.z) * 0.35) / rz', '(u_h.w * 0.7 + abs(p0.z - warpAt(p0.xy)) * 0.35) / rz'],
+      ['      float r = length(p.xy), rho = r / u_R;\n', '      float r = length(p.xy), rho = r / u_R;\n      float fl = flareAt(r);\n      vec3 q = vec3(p.xy, (p.z - warpAt(p.xy)) / fl);\n'],
+      ['((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y) * fadeZ);', '((1.0 - u_thick.x) * sech2n(q.z, u_h.x) + u_thick.x * sech2n(q.z, u_thick.y) * fadeZ) / fl;'],
+      ['e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * gain.x * (1.0 - sheetL));', 'e += u_cYoung * (m.r * sech2n(q.z, u_h.y) / fl * gain.x * (1.0 - sheetL));'],
+      ['e += u_cHii * (m.g * sech2n(p.z, u_h.z) * gain.y * (1.0 - sheetL));', 'e += u_cHii * (m.g * sech2n(q.z, u_h.z) / fl * gain.y * (1.0 - sheetL));'],
+      ['float dd = dustAt(p, m.b * (1.0 - sheet) + mc.b * sheet, u_detail);', 'float dd = dustAt(q, m.b * (1.0 - sheet) + mc.b * sheet, u_detail) / fl;'],
+      ['u_detail, p0.z, 0.0)', 'u_detail, (p0.z - warpAt(p0.xy)) / flareAt(length(p0.xy)), 0.0)'],
+      ['vec3 dq = vec3(at - P.xy, -P.z);', 'vec3 dq = vec3(at - P.xy, warpAt(at) - P.z);'],
+      ['dustColumn(p, m.b', 'dustColumn(q, m.b'],
+    );
+  } else {
+    edits.push(
+      ['      float zd = u_h.x * 3.0, s0 = t0, s1 = t1;\n', '      float zd = u_h.x * 3.0 * u_side2.x + u_side.x * 2.25, s0 = t0, s1 = t1;\n'],
+      ['(u_h.w * 0.7 + abs(p0.z) * 0.35) / rz', '(u_h.w * 0.7 + abs(p0.z - warpAt(p0.xy)) * 0.35) / rz'],
+      ['        float r = length(p.xy);\n', '        float r = length(p.xy);\n        float fl = flareAt(r);\n        vec3 q = vec3(p.xy, (p.z - warpAt(p.xy)) / fl);\n'],
+      ['((1.0 - u_thick.x) * sech2n(p.z, u_h.x) + u_thick.x * sech2n(p.z, u_thick.y) * fadeZ);', '((1.0 - u_thick.x) * sech2n(q.z, u_h.x) + u_thick.x * sech2n(q.z, u_thick.y) * fadeZ) / fl;'],
+      ['bool inDisc = abs(p.z) < zd;', 'bool inDisc = abs(q.z) * fl < zd;'],
+      ['e += u_cYoung * (m.r * sech2n(p.z, u_h.y) * gain.x * (1.0 - sheetL));', 'e += u_cYoung * (m.r * sech2n(q.z, u_h.y) / fl * gain.x * (1.0 - sheetL));'],
+      ['e += u_cHii * (m.g * sech2n(p.z, u_h.z) * gain.y * (1.0 - sheetL));', 'e += u_cHii * (m.g * sech2n(q.z, u_h.z) / fl * gain.y * (1.0 - sheetL));'],
+      ['dustAt(p, m.b * (1.0 - sheet) + mc.b * sheet, 0.0) : 0.0;', 'dustAt(q, m.b * (1.0 - sheet) + mc.b * sheet, 0.0) / fl : 0.0;'],
+      // (The slanted way: the threads' dust as the lifted layer's, the lane's the rest.)
+      ['dA = kap * (u_dust.x * dust / rz);', 'dA = kap * (u_dust.x * dust * (1.0 - u_side2.w) / rz);'],
+      ['dB = kap * (u_dust.x * sigma * lifted / rz);', 'dB = kap * (u_dust.x * sigma * (lifted + u_side2.w) / rz);'],
+      ['0.0, p0.z, 0.0)', '0.0, (p0.z - warpAt(p0.xy)) / flareAt(length(p0.xy)), 0.0)'],
+      ['dustColumn(p, m.b', 'dustColumn(q, m.b'],
+    );
+  }
+  // (The sheet's dimming by the dust in front: the threads' as the lifted layer's.)
+  edits.push(['  return u_dust.x * sigma * (thin * clump + lift * lifted);\n', '  return u_dust.x * sigma * (thin * clump * (1.0 - u_side2.w) + lift * (lifted + u_side2.w));\n']);
+  // (Today's middle boxy from the side: its shape's measure a rounded box; the smooth middle keeps its own.)
+  if (!opts.smooth) edits.push(['float mb = length(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y));', 'vec3 bq = abs(vec3(b.x * 0.8, b.y * 1.15, p.z / u_bulge.y)); float bn = 2.0 + 2.0 * u_side2.z; float mb = u_side2.z > 0.0 ? pow(pow(bq.x, bn) + pow(bq.y, bn) + pow(bq.z, bn), 1.0 / bn) : length(bq);']);
+  return lookTwo(src, edits);
+}
+/** (D919) Look 5's side view: look 4's 3D and quick picture with the side view's parts (every galaxy drawn as look 5). */
+export const VOLUME5W_FS = sideOf(VOLUME4_FS, { quick: false, smooth: false });
+export const QUICK5W_FS = sideOf(QUICK4_FS, { quick: true, smooth: false });
+/** (D919) The same for a smooth middle (look 4's smooth programs, D914). */
+export const VOLUME5WS_FS = sideOf(VOLUME4S_FS, { quick: false, smooth: true });
+export const QUICK5WS_FS = sideOf(QUICK4S_FS, { quick: true, smooth: true });
+/**
+ * (D919) Look 5's single stars in the side view: each lifted with the bent plane and spread up with the flare where it
+ * lies, dimmed by the dust in front as the side 3D has it (its threads too).
+ */
+export const STARS5W_VS = (() => {
+  const body = STARS4_VS.slice(STARS4_VS.indexOf('void main() {')).split('a_pos').join('pos');
+  const head = STARS4_VS.slice(0, STARS4_VS.indexOf('void main() {'));
+  return lookTwo(head + body, [
+    ['float dustAt(vec3 p, float sigma, float detail) {', SIDE_HEAD + 'float dustAt(vec3 p, float sigma, float detail) {'],
+    ['  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump + lifted);\n', '  return u_dust.x * sigma * (sech2n(p.z, u_h.w) * clump * (1.0 - u_side2.w) + lifted + u_side2.w * threadsAt(p));\n'],
+    ['void main() {\n', 'void main() {\n  vec3 pos = vec3(a_pos.xy, a_pos.z * flareAt(length(a_pos.xy)) + warpAt(a_pos.xy));\n'],
+    ['  float zd = u_h.w * 4.0;\n', '  float zd = u_h.w * 4.0 * u_side2.x + u_side.x * 2.25;\n'],
+    ['tau += kap * dustAt(p, mapAt(p.xy, u_texel * 2.0).b, u_detail) * ds;', 'float fl = flareAt(length(p.xy));\n      tau += kap * dustAt(vec3(p.xy, (p.z - warpAt(p.xy)) / fl), mapAt(p.xy, u_texel * 2.0).b, u_detail) / fl * ds;'],
+  ]);
+})();

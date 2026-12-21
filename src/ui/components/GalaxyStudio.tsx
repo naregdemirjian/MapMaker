@@ -70,9 +70,9 @@ function viewCamera(v: ViewId, home: [number, number, number]): Camera {
 }
 
 /** The step each setting is set at (undo shows the step of what it took back). */
-const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', lop: 'shape', where: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
+const STEP_OF: Record<string, StepId> = { 'from-start': 'start', 'from-mine': 'start', 'bring-back': 'start', birth: 'shape', kind: 'shape', middle: 'shape', round: 'shape', sersic: 'shape', lop: 'shape', where: 'shape', boxy: 'shape', thick: 'shape', flare: 'shape', warp: 'shape', lifted: 'shape', bar: 'shape', size: 'shape', 'details-disc': 'shape', arms: 'arms', winding: 'arms', seed: 'arms', start: 'arms', reach: 'arms', 'details-arms': 'arms', 'arm-name': 'arms', systems: 'map', lie: 'map', clear: 'map', 'other-systems': 'map', 'other-names': 'map' };
 /** The dials of each step that a lock or "Back to worked out" reaches (D912). */
-const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'where', 'lop', 'round', 'sersic'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
+const STEP_DIALS: Record<StepId, string[]> = { start: [], extras: [], shape: ['kind', 'middle', 'bar', 'size', 'birth', 'where', 'lop', 'round', 'sersic', 'boxy', 'thick', 'flare', 'warp', 'lifted'], arms: ['arms', 'winding', 'fleece', 'seed', 'start', 'reach', 'branch', 'angular', 'corners'], map: ['systems', 'lie', 'clear'] };
 const opt = (k: string): GalaxyOption => galaxyOption(k)!;
 /** A design's six fields, as a galaxy map keeps them beside it. */
 const sixOf = (d: Design): Partial<GalaxySettings> => { const x = summaryOf(d); return { seed: x.seed, systems: x.systems, arms: x.arms, pitch: x.pitch, radiusLy: x.radiusLy, bar: x.bar }; };
@@ -286,9 +286,9 @@ export function GalaxyStudio() {
 
   // ---- Step 7b (D913): starting points, Surprise me, variations, Before, My galaxies and this project's galaxies ----
   /** What the picture shows in place of your design: a start or variation under the pointer ("Preview"). */
-  const [preview, setPreview] = useState<{ g: GalaxySettings; label: string; side?: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ g: GalaxySettings; label: string; side?: boolean; sideLat?: number } | null>(null);
   const hoverAt = useRef(0);
-  const hover = (p: { g: GalaxySettings; label: string; side?: boolean }) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setPreview(p), 140); };
+  const hover = (p: { g: GalaxySettings; label: string; side?: boolean; sideLat?: number }) => { window.clearTimeout(hoverAt.current); hoverAt.current = window.setTimeout(() => setPreview(p), 140); };
   const unhover = () => { window.clearTimeout(hoverAt.current); setPreview(null); };
   useEffect(() => () => window.clearTimeout(hoverAt.current), []);
   /** Your own changes a start or Surprise me replaced, for "Bring back your own changes". */
@@ -388,9 +388,9 @@ export function GalaxyStudio() {
                 {grp.starts.map((st) => {
                   const sg = gOf(applyStart(d1, st));
                   return <button key={st.id} role="listitem" className={`gs-start ${d1.start === st.id ? 'on' : ''}`} onClick={() => chooseStart(st)} data-testid={`gs-start-${st.id}`}
-                    onPointerEnter={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side })} onPointerLeave={unhover} onFocus={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side })} onBlur={unhover}
+                    onPointerEnter={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side, sideLat: st.sideLat })} onPointerLeave={unhover} onFocus={() => hover({ g: sg, label: `Preview: ${st.name}, like ${st.like}`, side: st.side, sideLat: st.sideLat })} onBlur={unhover}
                     title={`${st.name}: like ${st.like}, ${st.about}. Replaces the Shape and Arms settings (locked ones stay)`}>
-                    <GalaxyThumb g={sg} view={st.side ? 'side' : 'tilted'} w={66} h={50} testId={`gs-start-pic-${st.id}`} />
+                    <GalaxyThumb g={sg} view={st.side ? (st.sideLat ?? 'side') : 'tilted'} w={66} h={50} testId={`gs-start-pic-${st.id}`} />
                     <span>{st.name}</span>
                   </button>;
                 })}
@@ -435,13 +435,20 @@ export function GalaxyStudio() {
             {d ? dial('size', `${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`, { step: 500, tip: 'Its width: the Milky Way is about 100,000 light-years across; the pale band is where spirals lie' })
               : <Dial id="size" name="Size" value={`${num(g.radiusLy * 2)} light-years across · ${sizeWord(g.radiusLy)}`} min={0} max={1000} at={Math.round((Math.log(g.radiusLy / 1000) / Math.log(500)) * 1000)}
                 from={(p) => Math.round((1000 * Math.pow(500, p / 1000)) / 500) * 500 || 1000} left="dwarf" right="giant" line="The Milky Way is about 100,000 light-years across." onChange={(v) => set('size')({ radiusLy: Math.max(1000, Math.min(500000, v)) })} />}
-            {d1 && <MoreSettings open={more} onOpen={setMore} count={6}>
+            {d1 && <MoreSettings open={more} onOpen={setMore} count={11}>
               {dial('birth', dialWord('birth', dialState(d1, opt('birth')).value), { step: 0.01 })}
               {/* (Step 12a, D918) Where stars are born, and how lopsided: ragged galaxies and starbursts. */}
               {dial('where', dialWord('where', dialState(d1, opt('where')).value), { step: 0.01 })}
               {dial('lop', dialWord('lop', dialState(d1, opt('lop')).value), { step: 0.01 })}
               {dial('round', dialWord('round', dialState(d1, opt('round')).value), { step: 0.1 })}
               {dial('sersic', dialWord('sersic', dialState(d1, opt('sersic')).value), { step: 0.05 })}
+              {/* (Step 13a, D919) From the side: the middle boxy, the thick disc, the flare, the bent edges, the dust above the plane. */}
+              <div className="gs-more-title">From the side</div>
+              {dial('boxy', dialWord('boxy', dialState(d1, opt('boxy')).value), { step: 0.01, tip: g.bar ? undefined : 'Seen from the side, a round middle or a boxy one; with a bar, its inner part puffs up into a peanut (add a bar to see it)' })}
+              {dial('thick', dialWord('thick', dialState(d1, opt('thick')).value), { step: 0.01 })}
+              {dial('flare', dialWord('flare', dialState(d1, opt('flare')).value), { step: 0.05 })}
+              {dial('warp', dialWord('warp', dialState(d1, opt('warp')).value), { step: 0.1 })}
+              {dial('lifted', dialWord('lifted', dialState(d1, opt('lifted')).value), { step: 0.01 })}
               <div className="gs-more-row"><span>The disc's clouds, dust and single stars</span><button className="small" onClick={() => { const disc = d1.parts.find((p) => p.type === 'disc'); if (disc) putDesign('details-disc', newRandomDetails(d1, disc.id)); }} data-testid="gs-details-disc" title="New random details for the disc alone: the arms, the middle and the star systems stay">New random details</button></div>
             </MoreSettings>}
           </>}
@@ -549,7 +556,7 @@ export function GalaxyStudio() {
           </span>}
           <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Full screen'}</button>
         </div>
-        {vol ? <Picture g={shown} camera={preview?.side && !before ? sideCamera : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
+        {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel} />
           : <div className="gs-nogl" data-testid="gs-no-3d">
             <p><b>This computer cannot draw galaxies in three dimensions here</b> (its graphics card, or the browser, does not offer it), so the studio cannot show your galaxy.</p>
             {/* (D507, galaxystudio-1) The button only closes the studio: it says so. */}

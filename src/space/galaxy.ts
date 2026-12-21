@@ -105,8 +105,9 @@ export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
 export function galaxyLookOf(g: GalaxySettings): GalaxyLook {
   // (D917: a galaxy with rings is drawn by look 5, which draws them, a lens-shaped one too; D918: a ragged galaxy or a
   // starburst likewise, with or without arms.)
-  const m = galaxyModel(g) as GalaxyModel & { rings?: unknown[]; ragged?: unknown };
-  return m.arms.length > 0 || (m.rings?.length ?? 0) > 0 || !!m.ragged ? 5 : 4;
+  // (D919: one with a side dial set too: look 5's side programs draw it.)
+  const m = galaxyModel(g) as GalaxyModel & { rings?: unknown[]; ragged?: unknown; side?: unknown };
+  return m.arms.length > 0 || (m.rings?.length ?? 0) > 0 || !!m.ragged || !!m.side ? 5 : 4;
 }
 
 /**
