@@ -1097,6 +1097,37 @@ another galaxy never ends (one galaxy's maps on the card at a time; older, the p
 **Checked:** type check; `npm test`; the build; test browser: stills (9 identical), studio, keys, agree, drag, slices
 (new); pictures in `docs/research/galaxy-studio/step-2b/`.
 
+### D658. The timeline overhaul, part 2: the design, with the user's periods; planned, nothing built (21 December 2026)
+
+**Why.** The user: "Ok start the design, but remember do not actually implement it yet", with an idea: periods, "a
+working organisational thing" that "shows on the actual top of the timeline (or very lightly shaded …)", "can even be
+only applied to groups"; e.g. "2030-2040 … "world war 3" … red", with options for "red lines dividing this period from
+periods next to it" and a coloured background.
+
+**Designed** (`docs/TIMELINE_PLAN.md`, part 2; six drawings, `docs/research/timeline/design-*.jpg`, from
+`research/timeline/mock/make.py` on D656's drawings and the Mongols example's events, dates, colours and land counts).
+Four views with one job each: **Tracks** (today's Timeline tab: place and work), **Outline** (write and structure),
+**Table** (the facts; change many), **Story line** (read the whole; its design studio to Presentation › Charts).
+**Periods**: named, coloured stretches in rows the user names (Ages, Reigns, Wars …), changing nothing on the map; the
+name and a line at the top, lines at their ends (off, solid, dashed), the background (off, light, strong), on every
+track or only chosen chapters; made by dragging along the top, from chosen events (following their dates) or from the
+Organiser; shown on History's timeline, the story line (as sections), beside the date, in Find, the Table and the
+Outline; a new `period` table. **Tracks**: crowded events gathered into groups saying count, years and starred names
+(today 67 of 116 are nameless marks at the whole view), fair heights, empty tracks folded with what comes next, stars
+and land moved on events, parts under what holds them, zoom keeping the date, an overview strip, notes and status, a
+tray for events with no date yet. **Outline**: type to make events, Tab to put one inside another by choice (a new
+"part of" link), texts, pictures, period dividers, events with no date. **Table**: every cell in place, chosen
+columns, column filters kept as smart lists, group by with totals, change many in the right column (shared by all
+four). Later ideas: uncertain dates, "leads to" links, squeezed quiet years, locked chapters, the cast's lifetimes.
+Eight stages (periods and readable Tracks first; a guess of 25 to 35 steps), seven measures, five decisions for the
+user (the name "Tracks"; Charts in Presentation; parts by choice; events with no date; periods and Tracks first).
+
+**Checked**: the drawings' events, dates, colours and counts are the example's (the period's 10 events and 124
+regions counted). **A guess**: the steps, and that the gathered groups stay readable with 1,000 events (to measure in
+stage 2).
+
+**Nothing built.**
+
 ### D657. The timeline overhaul, part 1: what the four views are for; planned, nothing built (21 December 2026)
 
 **Why.** The user: "design and plan a complete overhaul of the timeline. First tell me the purposes of each timeline
