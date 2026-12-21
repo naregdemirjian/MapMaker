@@ -85,6 +85,9 @@ test('drawn: every galaxy of look 5 with the side view\'s numbers (today\'s at t
   assert.equal(mw.side!.side2[0], 1, 'no flare');
   assert.equal(mw.side!.side2[3], SIDE_DEFAULTS.lifted * LIFT_PER, 'threads of dust');
   assert.equal(mw.thick[0], 0.14, 'the thick disc as before');
+  // (L23: the threads follow star birth, its square root: a quarter of the new stars, half the threads.)
+  const few = volumeParams(studioShape(designSet(fresh(), 'birth', 0.25)), DEFAULT_APPEARANCE, 5);
+  assert.ok(Math.abs(few.side!.side2[3] - mw.side!.side2[3] * 0.5) < 1e-9);
   const old = volumeParams(drawnModel({ kind: 'milkyway', seed: 1, systems: 600, arms: 4, pitch: 14, radiusLy: 50000, bar: true }), DEFAULT_APPEARANCE, 4);
   assert.equal(old.side, undefined, 'look 4 (smooth and lens-shaped galaxies as before) without it');
   assert.equal(old.zMax, mw.zMax, 'the space the rays cross as before without edges or flare');

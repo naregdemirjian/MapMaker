@@ -1162,10 +1162,10 @@ async function main(): Promise<void> {
     await page.getByTestId('new-map-galaxy-studio').click();
     await page.getByTestId('galaxy-studio').waitFor();
     // A new galaxy opens on its starting points: six spirals, Fleecy (D915) and the Sombrero, then three smooth ones (D914),
-    // three lively ones (D918) and the Square spiral beyond real galaxies (D915), each a small picture; nothing to vary or
-    // compare yet.
+    // three lively ones (D918), two seen from the side (D919) and the Square spiral beyond real galaxies (D915), each a
+    // small picture; nothing to vary or compare yet.
     await page.getByTestId('gs-panel-start').waitFor();
-    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 15);
+    assert.equal(await page.locator('[data-testid^=gs-start-pic-]').count(), 17);
     await thumbsReady('[data-testid=gs-starts]', 8);
     assert.equal(await page.getByTestId('gs-variations').count(), 0, 'no variations before the first change');
     assert.equal(await page.getByTestId('gs-before').count(), 0, 'no Before before the first change');

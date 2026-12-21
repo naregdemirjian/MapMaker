@@ -56,21 +56,25 @@ export function flareAt(flare: number, R: number, r: number): number {
 
 /** The numbers the side programs are drawn with (u_side, u_side2), and how far above the plane the disc can now reach. */
 export interface SideNumbers { side: [number, number, number, number]; side2: [number, number, number, number]; reach: number }
-export function sideNumbers(s: SidePart, R: number): SideNumbers {
+/**
+ * `birth`: star birth's factor (1 the default kind's): the threads follow it (L23: dust lifted where many stars are born,
+ * its square root, at most 1.5 times), so a big-middled Sa with few new stars has few.
+ */
+export function sideNumbers(s: SidePart, R: number, birth = 1): SideNumbers {
   const A = warpHeight(s.warp, R);
   return {
     side: [A, WARP_FROM * R, WARP_WAY[0], WARP_WAY[1]],
-    side2: [Math.max(1, s.flare), FLARE_FROM * R, Math.max(0, Math.min(1, s.boxy)), Math.max(0, Math.min(1, s.lifted * LIFT_PER))],
+    side2: [Math.max(1, s.flare), FLARE_FROM * R, Math.max(0, Math.min(1, s.boxy)), Math.max(0, Math.min(1, s.lifted * LIFT_PER * Math.min(1.5, Math.sqrt(Math.max(0, birth)))))],
     // (The bent edges' height where the space the rays cross ends, 1.25 radii: (0.75 / 0.5)², 2.25 times the edge's.)
     reach: A * 2.25,
   };
 }
 
 /**
- * The threads' mean over the noise (ridge² past the gate), measured once on the 3D's block of noise (`noiseVolume(64, 5)`,
+ * The threads' mean over the noise (ridge² past the gate, broken into pieces), measured once on the 3D's block of noise (`noiseVolume(64, 5)`,
  * a million points, D919): the threads' column is 1 on average, so that the dust lifted is the share given.
  */
-export const THREADS_MEAN = 0.0653;
+export const THREADS_MEAN = 0.0327;
 
 /** A design's side part from its dials (defaults where none kept), or undefined when every dial is its default. */
 export function sideOf(dials: Partial<Record<(typeof SIDE_KEYS)[number], number>>): SidePart | undefined {

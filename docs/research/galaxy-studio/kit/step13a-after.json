@@ -1,0 +1,170 @@
+[
+{
+"name": "a-default-side",
+"galaxy": "studio-default",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "b-default-close",
+"galaxy": "studio-default",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 1.2,
+"rotation": 0
+},
+"samples": 24,
+"smallSamples": 10
+},
+{
+"name": "c-milkyway-side",
+"galaxy": "milkyway",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "g-lens-side",
+"galaxy": "start:lens",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "h-sombrero",
+"galaxy": "start:sombrero",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "d-ngc891-side",
+"galaxy": "start:ngc891",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "d2-ngc891-close",
+"galaxy": "start:ngc891",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 1.2,
+"rotation": 0
+},
+"samples": 24,
+"smallSamples": 10
+},
+{
+"name": "e-ngc4013-side",
+"galaxy": "start:ngc4013",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "e2-ngc4013-close",
+"galaxy": "start:ngc4013",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 0.5,
+"zoom": 1.2,
+"rotation": 0
+},
+"samples": 24,
+"smallSamples": 10
+},
+{
+"name": "h2-sombrero-6",
+"galaxy": "start:sombrero",
+"size": 900,
+"height": 330,
+"camera": {
+"lon": -60,
+"lat": 6,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "i-warp-tilted",
+"galaxy": "start:ngc4013",
+"size": 900,
+"height": 500,
+"camera": {
+"lon": -60,
+"lat": 18,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+},
+{
+"name": "j-default-tilted",
+"galaxy": "studio-default",
+"size": 900,
+"height": 500,
+"camera": {
+"lon": -60,
+"lat": 28,
+"zoom": 0.3,
+"rotation": 0
+},
+"samples": 12,
+"smallSamples": 10
+}
+]

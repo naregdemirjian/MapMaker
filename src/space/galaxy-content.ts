@@ -141,7 +141,7 @@ export function volumeParams(m: GalaxyModel, look: GalaxyAppearance = DEFAULT_AP
   }
   // (D919: from look 5 the side view, its dials as the design keeps them (else their defaults: the threads of dust a new
   // look for every galaxy); the space the rays cross as high as the bent edges and the flared disc reach.)
-  const sideP = version >= 5 ? ((m as { side?: SidePart }).side ?? SIDE_DEFAULTS) : undefined, side = sideP ? sideNumbers(sideP, R) : undefined;
+  const sideP = version >= 5 ? ((m as { side?: SidePart }).side ?? SIDE_DEFAULTS) : undefined, side = sideP ? sideNumbers(sideP, R, (m as { birth?: number }).birth ?? 1) : undefined;
   // (A barred middle made boxy: some of the round middle's light in the peanut's lobes; a smooth middle keeps its own.)
   const pea = sideP && bar && !smooth ? peanutLight(sideP.boxy, bulgeLightOf(bulgeI * look.core, bulge, q), bar.half, bar.width) : { bulge: 1, lobes: 0 };
   const zMax0 = Math.max(th * 12, bulge * 4, smooth ? smooth.mid2[2] : 0);

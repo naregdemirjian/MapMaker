@@ -1606,7 +1606,9 @@ float threadsAt(vec3 p) {
   float n = texture(u_noise, vec3(xy / (u_dust.z * 2.0), p.z / (u_dust.z * 4.5)) + vec3(0.31, 0.57, 0.11)).r;
   float ridge = max(0.0, 1.0 - abs(2.0 * n - 1.0) * 2.5);
   float gate = smoothstep(0.5, 0.75, texture(u_noise, vec3(p.xy / (u_dust.z * 7.0), 0.37)).r);
-  return ridge * ridge * gate * sech2n(p.z, u_h.w * 3.5) * (1.0 / ${THREADS_MEAN.toFixed(4)});
+  // (Each thread broken along its way, in pieces about as long as it is wide: wisps, not a comb of lines.)
+  float bits = smoothstep(0.3, 0.7, texture(u_noise, vec3(xy / (u_dust.z * 9.0), p.z / (u_dust.z * 7.0)) + vec3(0.13, 0.71, 0.29)).g);
+  return ridge * ridge * gate * bits * sech2n(p.z, u_h.w * 3.5) * (1.0 / ${THREADS_MEAN.toFixed(4)});
 }
 `;
 /**

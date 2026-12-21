@@ -243,8 +243,8 @@ export function GalaxyStudio() {
   const older = !d1 ? 'This map\'s galaxy was made before the studio\'s own shape: its kind, its middle and where its arms begin stay as made.' : undefined;
   // (Where the arms begin counts only without a bar: with one they begin at its ends.)
   // (D915: angular arms count too: past a little, not seen in nature.)
-  // (D918: Lopsided and where stars are born count too.)
-  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular'), opt('lop'), opt('where')] : [])]) : null;
+  // (D918: Lopsided and where stars are born count too; D919: the thick disc, the flare and the bent edges.)
+  const what = d ? howCommon(d, [opt('middle'), opt('size'), opt('arms'), opt('winding'), ...(g.bar || !d1 ? [] : [opt('start')]), ...(d1 ? [opt('angular'), opt('lop'), opt('where'), opt('thick'), opt('flare'), opt('warp')] : [])]) : null;
   // (D916, D915's fault: a galaxy past nature has no real twin: the Square spiral was shown beside M51.)
   const twin = d && what?.word !== 'not seen in nature' ? twinOf(d) : null;
   // (D914: E has no bar's letter; S0 and the spirals SB with a bar.)
