@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D657. The timeline overhaul, part 1: what the four views are for; planned, nothing built (21 December 2026)
+
+**Why.** The user: "design and plan a complete overhaul of the timeline. First tell me the purposes of each timeline
+menu … timeline, storyline, table, and outline … how it will be used … how it will all fit in. How important it is."
+
+**Seen and read** (the Mongols example at 1,916 × 1,118, The fall of Kiev chosen; the code and D241, D242, D247,
+D377, D623 to D652): the **Timeline** answers "when, and what at the same time": placing and retiming events,
+steering the date, every session beside History; zoomed out, one track takes 18 rows while most of two others are
+marks without names; track names cut; + zooms about the middle, so the date (1240) left the view at 1272 to 1337; the
+map's changes are ticks not tied to their events. The **Story line** answers "how does the story run": threads,
+meetings, ages, a chart to publish; stops gathered ("2", "4") even three steps in; a design studio (16 groups of
+settings) in the same tab. The **Table** answers "what exactly": plan a list, check and change many, spreadsheets in
+and out; only names, dates and types change in place. The **Outline** answers "what is part of what": nesting by
+dates only, names and dates only, the Table's chapters again. Program: the Story line about 4,600 lines, the Timeline
+1,560, the Table 340, the Outline 210. Two small faults (left): after the Story line tab, the Table and the Outline
+keep its design panel instead of Properties, and the bottom bar keeps its hint.
+
+**Written** (`docs/TIMELINE_PLAN.md`, part 1): each view's jobs, use, strengths, faults and weight; how they share
+the events, choice, find and date; what each can change; which leads at each stage of a project; seven things the
+overhaul must solve. Pictures marked in red: `docs/research/timeline/today-*.jpg` (`photos.cjs`, `mark.py`).
+
+**Nothing built**; part 2, the design and the plan, follows the user's reading.
+
 ### D656. The workflow, second attempt: five rooms kept, chapters, one Organiser, pages, a diary; History 70/30; planned, nothing built (21 December 2026)
 
 **Why.** The user on D655: one window "will start to get more chaotic and takes longer to find stuff … when projects
