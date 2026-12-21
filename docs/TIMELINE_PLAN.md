@@ -5,8 +5,8 @@ purposes of each timeline menu you have: timeline, storyline, table, and outline
 it will be used, and everything like that for each of them. Truly dive deep into the workflow, how it will all fit
 in. How important it is."
 
-**Part 1 (this file, now): what the four views are for.** Part 2, the design and the plan, follows once the user
-has read it. Nothing is built. It builds on the second attempt at the workflow (D656, `WORKFLOW_PLAN.md`: chapters,
+**Part 1: what the four views are for. Part 2 (at the end, D658): the design and the plan, with the user's
+periods.** Nothing is built. It builds on the second attempt at the workflow (D656, `WORKFLOW_PLAN.md`: chapters,
 one Organiser in every room, a page for every thing, History 70/30, the Timeline's map small in the corner).
 
 Pictures (the Mongols example in the app at the user's size, 1,916 × 1,118; The fall of Kiev chosen; red numbers
@@ -219,3 +219,195 @@ about 340, the Outline about 210. The views a big project leans on most have had
 - Checked: what each view shows and does (read in the code and its decisions, seen in the app at the user's size);
   the faults (seen in the pictures, the first also read in the code); the sizes of the program.
 - A guess: the share of time in each view and the order of importance (from the jobs, not measured).
+
+# Part 2: the design (21 December 2026, D658; nothing built)
+
+The user (21 December): "Ok start the design, but remember do not actually implement it yet. And here are some other
+ideas you might want to consider along with any other ideas you have: 1. A way to make time periods, able to set
+colours for those time periods. This is just a working organisational thing, and it shows on the actual top of the
+timeline (or very lightly shaded in the actual timeline as well), and can even be only applied to groups. For example
+I just want to create a period of time from 2030-2040 and label it "world war 3" and just want to colour code it as
+red. It doesn't change anything but now we get a small label at the top and the top has a red line, and maybe some
+options for this as well like if there will also be red lines dividing this period from periods next to it, and if
+the actual background of the timeline is coloured this as well."
+
+Pictures (drawn, not the app; built on D656's drawings; the Mongols example's events, dates, colours and land counts;
+the periods, stars, notes, statuses and three events with no date are examples of what a user would add):
+`research/timeline/design-1-tracks.jpg` to `design-6-charts.jpg`, made with `research/timeline/mock/make.py`.
+
+## The design in one table
+
+| View | Its one job | The question | What changes most |
+|---|---|---|---|
+| **Tracks** (today's "Timeline" tab) | place events in time and work on them | When? What at once? | every event named or counted at every zoom; periods; stars and land on events; parts under what holds them; zoom keeps the date |
+| **Outline** | write the story and give it its structure | What happens, in order? What is part of what? | type to make events; Tab puts one inside another by choice; texts; events with no date yet |
+| **Table** | the facts, and many changed at once | What exactly? Which ones? | every cell changes in place; chosen columns; filters kept as smart lists; change many |
+| **Story line** | read the whole and its threads | How does it run? | a view to read in the room; its design studio moves to Presentation › Charts |
+
+Each view keeps one job; what they share (choosing, the right-click, changing many, periods, find) works the same in
+all four. This answers part 1's seven points: readable at every zoom (Tracks 1, 2), weight visible (Tracks 3), the same
+abilities everywhere (Shared), Table and Outline clearly different (writing against facts), the Story line's two jobs
+apart (Charts), built on D656 (the corner map, the Organiser, chapters, notes, status), at size (groups at far zoom).
+
+## Periods (the user's idea; pictures 1 and 2)
+
+**What a period is.** A named stretch of time with a colour: World War 3, 2030 to 2040, red. It changes nothing on the
+map; it is for finding one's way. Periods sit in rows the user names (Ages, Reigns, Wars, Working): a row is shown or
+hidden as a whole; periods in a row may touch (reigns, one after another) or overlap (then they stack).
+
+**How it looks** (each a choice on the period; picture 2 draws the user's example four ways):
+1. Its name, small, at the top of the timeline, over a line in its colour (the start; thin or thick).
+2. Lines at its two ends, down through the tracks, parting it from the periods beside it: off, solid or dashed.
+3. The background between its ends coloured: off, light or strong.
+4. On every track, or only on chosen chapters or themes: the colour and the lines then go on those tracks only, and
+   its name at the top carries the chapter's dot.
+
+**How it is made.**
+- Drag along the periods at the top of the Tracks: a small box opens (name, from and to, row, colour, where it shows,
+  its looks); Enter makes it.
+- Choose events, right-click, **Make a period from them**: it can follow their dates (if they move, it moves).
+- **+** beside Periods in the Organiser's Story list (D656).
+- Right-click a period: rename, colour, looks, zoom to it, play it, make a shot of it, choose its events, delete.
+
+**Its page** (picture 1, right): when (its own dates, or following two events), colour, shown on (every track or some),
+looks, also shown (History's timeline, the story line as a section, beside the date, the captions of shots), what is in
+it (10 events and 124 regions changing hands for The invasion of Europe, by chapter), notes.
+
+**Where else it shows.** History's timeline (the same rows over the countries); the story line (as sections: today's
+sections stay, and a story line can take its sections from a row of periods); beside the date while in it ("6
+December 1240 · The invasion of Europe"; the shortest period there); the overview strip (the ages as bands); Find ("in
+World War 3"); the Table (a Period column, group by period); the Outline (a divider where it begins and ends);
+Presentation (a shot of a period; a caption if wished); the Organiser (Periods, by row).
+
+**In the data.** A new table, `period`: name, colour, start and end (a day and a time, as events have), row, the
+chapters and themes it shows on (none: every track), its looks (name, line, ends, background), the two events it
+follows (optional), notes, order. An older project opens with no periods; nothing else in it changes. The calendar's
+eras stay as they are (they count the years); a row of periods can be made from them.
+
+## Tracks (pictures 1 and 3)
+
+1. **Every event named or counted, at every zoom.** Where events crowd, they gather into a group that says its count,
+   its years and its starred events by name ("12 events · 1236–1243 ★ The fall of Kiev ★ Battle of Mohi"); under the
+   pointer it lists them; a click zooms in to them, Ctrl+click chooses them. No nameless marks (today 67 of 116 at the
+   whole view).
+2. **Fair heights.** A track is as tall as its rows need. A track with nothing in the years shown folds to one line
+   that says what comes next ("nothing in these years · next: Batu dies, 1255 ›").
+3. **Weight.** Events the user stars (★, the user's own choice) are named first, in bold; the regions an event moved
+   show on it (a small map and the number); the land-changes chart below names the big ones.
+4. **Parts.** An event's parts sit in the rows just under it, joined by a line (Into Poland and Hungary holds Legnica
+   and Mohi): parts by choice (from the Outline), else by dates as today.
+5. **Zoom keeps the date** (or the chosen event) where it is; the wheel zooms where the pointer is.
+6. **The overview strip**: the whole story, chapters as lines, ages as bands, the stretch shown in a frame to drag.
+7. **Full track names**, with years, count and how much is drawn (15/20); the years outside a chapter darker.
+8. **Tracks by** chapter (first), type, who takes part, place; **colour by** type, chapter, status.
+9. **Notes and status** on the timeline (D656): a note pinned to an event or a date; "to check" marked.
+10. **Date to set**: events with no date yet (made in the Outline) wait in a tray under the tracks; drag one onto a
+    track to give it its dates.
+11. **Change many**: choose several (a box, Ctrl+click, a group); the right column changes them all, as in the Table.
+12. **Before and after on hover**: the map just before and after an event, under the pointer.
+13. The corner map (300 × 170) and the Organiser on the left, the chosen thing's page on the right (D656).
+
+## Outline (picture 4)
+
+1. **Where the story is written.** Type a name; Enter makes the next; Tab puts it inside the one above, Shift+Tab takes
+   it out; Alt+arrows move it; Ctrl+D gives it dates.
+2. **Parts by choice**: an event can be part of another whatever its dates (a new link, "part of"); without one,
+   nesting by dates as today.
+3. **Events with no date yet** keep their place in the outline and wait in the Tracks' tray; their page says where
+   they must lie ("part of The Rus' of the northeast, so somewhere in 16 Dec 1237 – 4 Mar 1238").
+4. **Texts, pictures, periods, status, notes** shown on the rows; a divider where a period begins and ends.
+5. **Write and Read**: Read shows a chapter as a page (texts as paragraphs, pictures), to read through or print.
+
+## Table (picture 5)
+
+1. **Every cell changes in place**: name, dates, type, chapter, themes, status, part of, who takes part, text.
+2. **Columns chosen and ordered**: status, length, chapter, themes, type, period, land, notes, who, made, changed.
+3. **Filters by column** ("Type: conquest, war"), kept as a smart list (D656) in one click.
+4. **Group by** chapter, type, period or status, with a total under each group (count, first and last date, land).
+5. **Change many**: choose rows; the right column changes them all (chapter, type, status, themes, part of, star,
+   move their dates), undone in one step. The Tracks and the Outline use the same page.
+6. Rows pasted from a spreadsheet; CSV in and out as today.
+
+## Story line and Charts (picture 6)
+
+1. **In the Timeline room, a view to read**: lines by chapter (or who takes part, country, character, branch), periods
+   as sections, crowded stops named as on the Tracks; the right column stays the chosen event's page (mending part
+   1's fault).
+2. **Its design studio moves to Presentation › Charts**, beside the shots: the five looks, the 16 groups of settings,
+   placed notes and pictures, page sizes, saving. Nothing is lost: every setting and every story line kept comes
+   along (each is a chart).
+3. **Two kinds of chart**: a story line, or the Tracks with their periods (a timeline to print).
+
+## Shared by all four
+
+- The chosen event is the same in all four: choose it in the Table, open the Tracks, it is there and in view.
+- One right-click menu (rename, type, chapter, part of, star, status, note, make a period from it, delete).
+- Change many, in the right column. Find in each; the chapter chosen at the top (D656) narrows all four.
+- Periods in all four and in History.
+
+## More ideas (small; later)
+
+1. Uncertain dates: "about 1240", "before 1243"; bars with faded ends; the Table writes "c. 1240".
+2. "Leads to" links between events (Ögedei dies → The Mongols leave Hungary): arrows on hover, listed on the page.
+3. Quiet years squeezed: long empty stretches drawn narrow, with a mark.
+4. A chapter locked against dragging by mistake.
+5. The cast's lifetimes as thin lines (Tracks by who takes part).
+6. Keys: J and K step between events, [ and ] between periods.
+7. A row of periods made from the calendar's eras.
+
+## Today's parts, and where they go
+
+| Today | In the design |
+|---|---|
+| The Timeline tab | Tracks (renamed: decision 1) |
+| The Story line tab and its design panel | a Story line to read in the room; the design in Presentation › Charts (decision 2) |
+| The Table | the Table, every cell and change many |
+| The Outline | the Outline, written in, parts by choice (decision 3) |
+| The story line's sections | stay; can come from a row of periods |
+| The calendar's eras | stay; can make a row of periods |
+| History's timeline | gets the rows of periods; later the same drawing as the Tracks |
+
+## The order of building (a guess: 25 to 35 steps)
+
+| Stage | What | The user sees |
+|---|---|---|
+| 1 | Periods: the table, the rows at the top, the box and the page, the looks, History's timeline, beside the date | the idea asked for |
+| 2 | Tracks readable: named groups, fair heights, folded empty tracks, zoom keeps the date, full names | the biggest everyday gain |
+| 3 | Weight and parts: stars, land on events, the overview strip, parts drawn under what holds them | |
+| 4 | Table: every cell, columns, filters as smart lists, group by, change many | |
+| 5 | Outline: type to make, parts by choice, texts, dividers, events with no date | |
+| 6 | Story line to read; Charts in Presentation | |
+| 7 | Shared: one right-click, the chosen event in all four, box choosing | |
+| 8 | With the workflow (D656): chapters, notes, status, the corner map | |
+
+The tidy-up's shared parts (D654) come first where a stage needs them.
+
+## Measures (today → the mark)
+
+| Measure | Today | The mark |
+|---|---|---|
+| Events named or counted at the whole view (the Mongols) | 49 of 116 | all 116 |
+| The tallest track at the whole view | 18 rows | the rows it needs, beside folded empty tracks |
+| Zooming keeps the date in view | no | yes |
+| Fields changed in place in the Table | 4 | all |
+| Changing many at once | Shift dates only | every field, in every view |
+| Parts by choice | no | yes |
+| Periods | none (the story line's sections, the calendar's eras) | in all four views and History |
+
+## Decisions for the user (recommendation first)
+
+1. **Rename the Timeline tab "Tracks"** (the room is the Timeline; the tab is one of its four views). Recommended.
+2. **Move the Story line's design studio to Presentation › Charts**, keeping a Story line to read in the room.
+   Recommended.
+3. **Parts by choice** in the Outline (a new "part of" link). Recommended.
+4. **Events with no date yet** ("date to set"), so a story can be written before it is dated. Recommended.
+5. **Start with periods and readable Tracks** (stages 1 and 2). Recommended.
+
+Where this plan says chapters, today's groups serve until the workflow (D656) is built.
+
+## Checked, and a guess (part 2)
+
+- Checked: the counts of part 1 (49 of 116 named, 18 rows, the zoom); the drawings use the example's events, dates,
+  colours and land counts; the period's 10 events and 124 regions counted from the example.
+- A guess: how it feels in the app; the number of steps; that the gathered groups stay readable with 1,000 events
+  (to be measured in stage 2).
