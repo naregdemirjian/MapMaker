@@ -1756,6 +1756,7 @@ async function main(): Promise<void> {
     await size(8000);
     await paint(140, 300, Math.PI + 1.4, Math.PI + 3.0);
     await page.getByTestId('gs-touch-count').filter({ hasText: '5 strokes' }).waitFor();
+    assert.match(await text('gs-about-touches'), /5 strokes painted on it/);
     await page.mouse.move(cx + 40, cy - 60);
     await sharp();
     await h.screenshot('brush-1-painted-from-above');
@@ -1794,19 +1795,22 @@ async function main(): Promise<void> {
     const still = (g: unknown, w: number, hh: number) => h.hook<number[]>('galaxyStill', g, cam, w, hh, 16);
     const W2 = 320, H2 = 200, small = await still(kept, W2, H2), big = await still(kept, W2 * 2, H2 * 2);
     const bare = await still({ ...kept, design: { ...kept.design, touches: undefined } }, W2, H2);
-    let dSize = 0, dStrokes = 0;
-    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) for (let c = 0; c < 3; c++) {
-      const i = (y * W2 + x) * 3 + c, b = (k: number, l: number) => big[((y * 2 + l) * W2 * 2 + x * 2 + k) * 3 + c];
-      dSize += Math.abs(small[i] - (b(0, 0) + b(1, 0) + b(0, 1) + b(1, 1)) / 4);
-      dStrokes += Math.abs(small[i] - bare[i]);
+    // (In blocks of 8 pixels (16 in the big one), so that the pictures' own grain, which differs with the size, averages
+    // out; where the strokes change the picture by more than 4 levels.)
+    const K = 8, BW = W2 / K, BH = H2 / K, mean = (img: number[], w: number, k: number, bx: number, by: number, c: number) => { let t = 0; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) t += img[((by * k + y) * w + bx * k + x) * 3 + c]; return t / (k * k); };
+    let dSize = 0, dStrokes = 0, blocks = 0;
+    for (let by = 0; by < BH; by++) for (let bx = 0; bx < BW; bx++) {
+      let st = 0, sz = 0;
+      for (let c = 0; c < 3; c++) { const a = mean(small, W2, K, bx, by, c); st += Math.abs(a - mean(bare, W2, K, bx, by, c)) / 3; sz += Math.abs(a - mean(big, W2 * 2, K * 2, bx, by, c)) / 3; }
+      if (st > 4) { blocks++; dStrokes += st; dSize += sz; }
     }
-    dSize /= W2 * H2 * 3; dStrokes /= W2 * H2 * 3;
-    console.log(`  (twice the size, halved, against the picture at once: ${dSize.toFixed(2)} levels in 255 on average; with and without the strokes: ${dStrokes.toFixed(2)})`);
+    dSize /= Math.max(1, blocks); dStrokes /= Math.max(1, blocks);
+    console.log(`  (where the strokes are, ${blocks} blocks of 8 pixels: the picture at twice the size, halved, against the picture at once ${dSize.toFixed(2)} levels in 255 on average; with and without the strokes ${dStrokes.toFixed(2)})`);
     writeFileSync(join(h.out, 'brush-3-small.png'), encodePng(W2, H2, Uint8Array.from(small)));
     writeFileSync(join(h.out, 'brush-3-big.png'), encodePng(W2 * 2, H2 * 2, Uint8Array.from(big)));
     writeFileSync(join(h.out, 'brush-3-bare.png'), encodePng(W2, H2, Uint8Array.from(bare)));
-    assert.ok(dStrokes > 1.5, `the strokes are seen (${dStrokes.toFixed(2)})`);
-    assert.ok(dSize < dStrokes / 2, `the same at every size (${dSize.toFixed(2)} against ${dStrokes.toFixed(2)})`);
+    assert.ok(blocks >= 20 && dStrokes > 10, `the strokes are seen (${blocks} blocks, ${dStrokes.toFixed(2)})`);
+    assert.ok(dSize < dStrokes / 4, `the same at every size (${dSize.toFixed(2)} against ${dStrokes.toFixed(2)})`);
   });
 }
 /** A picture's red, green and blue. */

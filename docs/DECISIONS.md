@@ -94,8 +94,9 @@ has no Tint (the 18 stills identical). **Not built**: the guide picture (lean; b
 and "your drawing as a start" (struck), strokes without 3D (the painter; its face-on picture, made at Use or Apply,
 shows them). Controls left for after the overhaul that the plan puts in 16a: none.
 
-**Measured** (lean). The browser check: five strokes painted by hand, kept with the map; a picture twice the size,
-halved, against one drawn at once: 2.9 levels in 255 apart on average, the strokes 7.1 (the sky's grain the rest).
+**Measured** (lean). The browser check: five strokes painted by hand, kept with the map; where the strokes are (blocks of 8 pixels,
+so the pictures' grain averages out), a picture twice the size, halved, against one drawn at once: 3.7 levels in 255
+apart on average; the strokes change it by 32.
 **The drag check (14a's)**: every step of a dragged dial takes 0.5–1.1 s on this machine, not the first alone (on the
 code before 16a: 1,033 ms the first, 987 the middle); profiled over eight steps: about 40 % waiting on the software
 graphics (no graphics card here), about a third the page remaking the galaxy's clouds and dust for each new winding
@@ -112,8 +113,9 @@ all; Tint coloured the glow above and below the disc too (a pink plume from the 
 texels); seen face on, a lane dims only the old light behind it, so it reads less than against young light.
 **Tried, not kept**: tubes of smooth light for Stars and Star birth (read as neon tubes, not arms).
 
-**Checked.** Type check; `npm test` (1,609 pass, 6 new); the build; the studio's browser checks on a snapshot (listed
-in PLAN §12). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-16a/`.
+**Checked.** Type check; `npm test` (1,609 pass, 6 new); the build; the studio's browser checks on snapshots: `stills`
+(the 18 kept stills identical), `studio`, `keys`, `agree`, `face`, `starts`, `arms`, `smooth`, `rings`, `lively`, `side`,
+`around`, `brush` (new); `drag` fails as before (first touch 970 ms, 1,033 on the code before). Not measured: Windows. Pictures in `docs/research/galaxy-studio/step-16a/`.
 
 **Left**: 17b.
 

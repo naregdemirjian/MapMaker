@@ -1346,7 +1346,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   swatches (`TINTS`), Brush size (`BRUSH_OPTIONS`, 10–20,000 ly, log); More settings: Strength, Softness; × takes every
   stroke away. The picture (`Picture`'s `brush`): a drag paints, the pointer's place on the galaxy's plane from
   `rayAt(shotOf(view))`, the brush's outline and the stroke's course drawn over it (SVG), the stroke shown on the galaxy
-  as it grows (every 150 ms, `wet`), one step of Undo when lifted ("Painted star birth, 3,000 light-years across").
+  as it grows (every 150 ms, `wet`), one step of Undo when lifted ("Painted star birth, 3,000 light-years across"); About this names the strokes.
   `galaxyDifferences` lists strokes painted and taken away, and (a fault of 14a) the little galaxies.
   `test/galaxy-touches.test.ts`; the browser check's `brush` step.
 - **The Galaxy Studio, step 14a, 21 December** (D920): round the galaxy. `space/galaxy-around.ts`: four dials kept in

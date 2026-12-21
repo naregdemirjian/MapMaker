@@ -42,7 +42,7 @@ def main(src, out):
     tile(sheet, d, R('spiral-six-above'), cols[1], rows[0], w, h, 'Painted (winding 14°)', 'painted arms blend with its own; the tint stands out')
     tile(sheet, d, R('spiral-six-wound'), cols[2], rows[0], w, h, 'The same strokes, the arms wound open (30°)', 'the strokes and their knots where they were painted')
     tile(sheet, d, R('size-small'), cols[0], rows[1], w, h, 'Drawn 240 × 160, shown enlarged', 'the same strokes, knots and lanes', Image.NEAREST)
-    tile(sheet, d, R('size-big'), cols[1], rows[1], w, h, 'Drawn 960 × 640, shown smaller', 'the browser check: halved, 2.9 levels in 255 from one drawn small; the strokes 7.1', Image.LANCZOS)
+    tile(sheet, d, R('size-big'), cols[1], rows[1], w, h, 'Drawn 960 × 640, shown smaller', 'the browser check, where the strokes are: halved, 3.7 levels in 255 from one drawn small; the strokes 32', Image.LANCZOS)
     tile(sheet, d, R('spiral-six-close-birth'), cols[2], rows[1], w, h, 'The painted star birth on the spiral, close in')
     sheet.save(os.path.join(out, '2-strokes-stay-and-same-at-every-size.jpg'), quality=90)
 
