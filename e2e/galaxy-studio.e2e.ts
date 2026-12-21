@@ -1767,7 +1767,8 @@ async function main(): Promise<void> {
     assert.equal(await page.getByTestId('gs-canvas').getAttribute('data-painting'), '0');
     assert.equal(await page.getByTestId('galaxy-studio').count(), 1, 'Escape stopped painting, the studio open');
     // The galaxy changed (a new winding): the strokes stay as painted.
-    const draft = () => page.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/galaxy/i.test(k) && /draft/i.test(k)) { const d = JSON.parse(localStorage.getItem(k)!); return JSON.stringify(d.work?.design?.touches ?? null); } } return null; });
+    // (The newest galaxy draft: earlier steps leave their own projects' drafts.)
+    const draft = () => page.evaluate(() => { let best: { at: number; t: string } | null = null; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (/^mapmaker\.draft\..*\.galaxy\./.test(k)) { const d = JSON.parse(localStorage.getItem(k)!); if (!best || (d.savedAt ?? 0) > best.at) best = { at: d.savedAt ?? 0, t: JSON.stringify(d.work?.design?.touches ?? null) }; } } return best?.t ?? null; });
     const before = await draft();
     assert.ok(before && JSON.parse(before).length === 5, `the draft keeps 5 strokes: ${before?.slice(0, 80)}`);
     await page.getByTestId('gs-step-shape').click();

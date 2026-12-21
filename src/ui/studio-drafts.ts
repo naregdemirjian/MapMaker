@@ -29,9 +29,16 @@ export interface StudioDraft<T> extends Draft<T> {
 }
 
 export const readStudioDraft = <T>(kind: StudioKind, target: string): StudioDraft<T> | null => readDraft<StudioDraft<T>>(kind, target);
-/** (Too big for this computer's store, a planet's long undo: kept without its oldest steps.) */
+/**
+ * (Too big for this computer's store, a planet's long undo: kept without its oldest steps; D921: with a galaxy's many
+ * painted strokes in each step, fewer still, halved until it is under about 2 MB.)
+ */
 export const writeStudioDraft = <T>(kind: StudioKind, target: string, d: StudioDraft<T>): void =>
-  writeDraft(kind, target, d, { slim: (x) => ({ ...x, undo: { undo: x.undo.undo.slice(-20), redo: [] } }) });
+  writeDraft(kind, target, d, { slim: (x) => {
+    let n = 20, y = x;
+    do { y = { ...x, undo: { undo: x.undo.undo.slice(-n), redo: [] } }; n = n >> 1; } while (n > 0 && JSON.stringify(y).length > 2_000_000);
+    return n > 0 || JSON.stringify(y).length <= 2_000_000 ? y : { ...x, undo: { undo: [], redo: [] } };
+  } });
 
 /** The studio whose draft a map in view may hold: a galaxy of the user's own, a planet of the planet maker. */
 export function studioKindOf(spaceId: string | null | undefined): StudioKind | null {

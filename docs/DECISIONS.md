@@ -88,7 +88,8 @@ Undo when lifted ("Painted star birth, 3,000 light-years across").
 **Decided without asking.** Strokes kept in the design's record, not a project file of their own (the plan's): simpler,
 at most 40,000 points (about 0.3 MB); strokes keep their light-years when the size changes (the plan: kept in light-years
 in the galaxy's frame; "moves with it": none); a start, Surprise me and the variations keep them; Tint as eight swatches,
-each about as bright. Look 4's programs' fingerprints renewed: they gain Tint's branch, which returns 1 where a galaxy
+each about as bright; a draft too big for the browser's store keeps fewer undo steps (halved from 20 until under about
+2 MB: each step holds the strokes), else it lasted this visit only. Look 4's programs' fingerprints renewed: they gain Tint's branch, which returns 1 where a galaxy
 has no Tint (the 18 stills identical). **Not built**: the guide picture (lean; brought back on request), drawn lines
 and "your drawing as a start" (struck), strokes without 3D (the painter; its face-on picture, made at Use or Apply,
 shows them). Controls left for after the overhaul that the plan puts in 16a: none.
