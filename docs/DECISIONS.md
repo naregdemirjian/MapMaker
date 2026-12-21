@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D655. The workflow: one window, the studios as focus tabs, 80 ideas; planned, nothing built (21 December 2026)
+
+**Why.** The user: "so many bits and pieces all over the place … always several ways to do the exact same thing";
+several dozen ideas so that it all works together, simple to use but as deep, nothing removed; "I don't need to
+flick and click all over the place"; planning only, then "do the planning without me".
+
+**Measured.** The everyday job on the real app (`docs/research/workflow/journey.mjs`, the Mongols example at 1,916 ×
+1,118: a new event in 1240 into a group, land for the Mongol Empire, stop, a thicker border, the event on the
+Timeline): 18 steps, 4 page changes, 1 window over the map, the pointer 5.1 screen widths (twice, the same). Read in
+the code: 6 pages in 5 studios, 7 arrangements of 27 panels; 45 named windows and about 15 prompts; 4 screens with
+their own top bar (the star maps' a second app: menus, modes, tools, lists, inspectors, timeline, search, shots);
+6 finders; 7 date strips; 27 "↗" jumps; about 37 right-click and 25 button menus, 10 kinds of ☰ and ≡; 17 ways into
+the New event window; the map's settings each in 2 or 3 places; how a change appears in 4; tool letters B, P, T
+with 2 or 3 tools each; a window name nothing opens and an unused star tool bar.
+
+**The cause.** The studios split a thing by job (D234: each "its own piece of software"): land in History, border on
+the Looks page, events on the Timeline page; each gap was patched (jumps, half copies, windows also panels), and new
+kinds of map brought screens of their own.
+
+**The plan** (`docs/WORKFLOW_PLAN.md`): eight rules (one window that stays still; all of a thing in one Inspector;
+studios as focus tabs; one visible home per action, the right-click = the thing's ☰; simple first, "More" in place;
+forms in place, not windows; every kind of map in the window; a Library to use again), 80 ideas in eleven groups,
+where each of today's parts goes, nine stages (0: the tidy-up's rules and parts, D654; then the Inspector, Contents
+and Library, the window and focus tabs, Time, actions, presentation, other maps, starting), a measure for each, and
+five decisions for the user. The design drawn over the app's own map (`mock/make.py`, four screens): the same job in
+10 steps, 0 page changes, 0 windows, 3.0 widths (a design, not built).
+
+**Kept**: `journey.mjs` (one run before and after each stage), `path.py`, the mock-up maker, the pictures.
+
+**Nothing built**; waiting for the user's five decisions and word.
+
 ### D654. The tidy-up: twenty points that each change the whole app, planned, nothing built (21 December 2026)
 
 **Why.** The user: the interface "looks untidy. It almost looks sloppy": text uneven, too close to lines, placed
