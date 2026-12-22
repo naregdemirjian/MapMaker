@@ -43,6 +43,13 @@ in (a view at 2.7 pc a pixel was made, not judged; the stars are too few for it)
 the two together** (A's stars and placement, F's fields for the dust below the size of lanes and for close
 views): the layers-apart look and the critic's split both point there. Details: `LOG.md` section 9.
 
+**Added after the judging** (the parent session's eye, one trial): every picture of ours read as rings because
+the bright bands (2 kpc) are wider than the gaps between the app's courses (1 to 1.5 kpc between 4 and 10 kpc).
+A cast of few bright arms (Perseus great, Norma–Outer and Scutum–Centaurus next, the latter fading at 9.5 kpc,
+the rest thin or faint; the disc out to 19 kpc) **reads as arms and fills the frame**
+(`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`; my eye alone, not judged). The courses stay; only strengths
+and widths change.
+
 ## D3000 (22 December 2026): the galaxy's new look: study and plan; nothing built
 
 **Why**: the user finds the galaxies "generated", with "hard spots" and "artistic lines", and wants the quality of

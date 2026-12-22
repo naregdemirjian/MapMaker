@@ -10,6 +10,7 @@ import { starMapSettings } from '../../world-model/star-map.ts';
 import { mapLook, findTheme, themeLibrary, type Theme } from '../../star-look/look.ts';
 import type { LookValues } from '../../star-look/fields.ts';
 import { toFlat } from './depth-view.ts';
+import { spaceMeter } from '../../render-engine/star-space.ts';
 
 const renderer = new MapRenderer();
 const queue: Array<() => void> = [];
@@ -56,6 +57,8 @@ export function drawSmallPicture(c: HTMLCanvasElement, p: SmallPicture): boolean
   // Deep space is drawn on the flat map (until it is built in 3D): the same part of the map, seen from above.
   const cam: Camera = p.whole ? fitStarCamera(cfg.radiusLy, p.width, p.height) : deep ? toFlat(store.camera, store.camera.rotation) : store.camera;
   const layers = w.all('layer').filter((l) => l.space_id === store.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
+  // (The meter of Deep space is the map's: a small picture leaves it as it was.)
+  const meter = { ...spaceMeter };
   try {
     renderer.render(ctx, makeView(cam, p.width, p.height), w, e, store.spaceId, store.time, {
       passes: new Set<PassName>(p.whole ? BARE : deep ? DEEP : PLAIN), transparent: false, layerIds: layers, lookTheme: p.theme ?? undefined, borderStill: true,
@@ -65,4 +68,5 @@ export function drawSmallPicture(c: HTMLCanvasElement, p: SmallPicture): boolean
     });
     return true;
   } catch { return false; /* a picture that cannot be drawn stays empty; what it stands for can still be chosen */ }
+  finally { Object.assign(spaceMeter, meter); }
 }

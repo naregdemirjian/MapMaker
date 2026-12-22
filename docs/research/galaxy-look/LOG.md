@@ -421,3 +421,23 @@ point to.
 **Still wrong with F, worst first**: flat star bands (stars born by a smooth rule have no grain of their own);
 streaks of sheared stars all one way; a blank inner disc; pink as flat discs; the bar's lanes as dashes; a plain
 edge round the middle; the outer disc ends too soon.
+
+**After the judging: the parent session's eye on the first picture, and one trial of it (T12).** Its main point: A
+and F alike read as rings because between 4 and 10 kpc five or six of the app's courses run 1 to 1.5 kpc apart and
+our bright bands are 2 kpc wide: bands wider than gaps. Asked: few bright arms, never two closer than some 3 kpc,
+widths by the room, dark gaps, the disc out to 18 kpc.
+
+- **T12. A cast of few bright arms (kept as a trial; `trials/R4-05-F-a-cast-of-few-bright-arms.jpg`).** Perseus the
+  great arm (1.25, band 0.8 kpc), Norma–Outer and Scutum–Centaurus next (1.0 and 1.1, 0.6 kpc; Scutum–Centaurus
+  fades at 9.5 kpc, before it nears Perseus), Sagittarius thin (0.6, 0.35 kpc), Orion and the two unnamed as faint
+  spurs (0.25); star birth and dust out to 19 to 20 kpc. Run: `python3 make5.py c2 weights=[1.1,1.25,0.6,1.0,0.25,
+  0.25,0.25] wold=[1.2,1.3,0.6,1.1,0.3,0.3,0.3] sigma=[0.6,0.8,0.35,0.6,0.25,0.25,0.25] sig_old=[0.7,0.9,0.4,0.7,
+  0.3,0.3,0.3] arm_end=[9.5,0,0,0,0,0,0] sf_out=20.0 dust_out=19.0`. A draft in 26 s showed it, the full picture
+  confirmed it: **the galaxy fills the frame and reads as arms** (a great outer arm sweeping round with a dark gap
+  inside it, fainter bluer sweeps beyond), where every picture before read as a ring. By my eye alone; no critic
+  and no blind judge saw it (no room left). Still there: one bright ring at 6 to 7 kpc where Sagittarius, Norma
+  and Scutum–Centaurus still run together, the flat patches on it, the streaks, the blank inner disc, the bar's
+  dashes. The parent's other points (2 to 7: plates, the middle's edge, mottle in the inner disc, pink as many
+  small knots, the stars' own mottle) agree with the critic's and are not mended.
+- **What this shows**: the cast, not the way of making the detail, decides "rings or arms", and F tries a cast in
+  half a minute. The rule holds for A as well, where a cast costs 20 minutes.

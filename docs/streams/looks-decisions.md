@@ -35,6 +35,12 @@ look held is read as it was seen.
 other areas' among them (countries, cities and people do go together). Dragging and turning other names than countries' by hand; smallest and largest size
 for them. People's, areas', lines' and points' names are part of the picture in the Globe view, so they lie on the ground there (people are not drawn in it at all), as before.
 
+**Tried in the app by the parent session** on a large project (200 countries, 500 cities, 300 roads, seas and bases, 40 looks: `docs/research/looks/big-project.ts`
+makes it in half a minute): it holds. The North Sea's name blue, spaced and larger in five settings; kept as a look, given to all 30 seas in 0.34 s; a country, a
+city and a person pressed by their names and coloured together; a whole layer's names. What is missing shows there: a sea pressed with Ctrl beside a city does
+nothing and says nothing (step 5 takes it). Moving the map is smooth; zooming takes 1.5 to 2 s a picture without a graphics card, in the version before this
+page too (D660): nine tenths of it is the relief's picture read back.
+
 **Not mended, as before**: the plain name of a point and of a person can lie over one another ("Iron Gate", "Genghis Khan", zoomed out).
 
 **Tests.** `test/own-name.test.ts`, `test/name-looks.test.ts`, more in `test/part-looks.test.ts` and `test/look-carry.test.ts`, one step of the long test.
@@ -84,7 +90,7 @@ graphics card is slow: the card's picture is read back. *Its look taken off* (D1
 conditions of a strike placed since D13001 (thin smoke, fallout on the ground: not in the plan without a look), so it still counts as having one, here and
 in Properties. Five steps of the long test expect what was before D13001 to D13004 and fail without
 this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
-many*, *Event types*, *A shot framed*, *Current events*; and this area's *The Effects panel (D238)*, which looks for folders not shown now.
+many*, *Event types*, *A shot framed*, *Current events*. (This area's *The Effects panel (D238)* passes when the steps it builds on are named with it.)
 
 ## D7006: looks with names for everything (step 4b, built, 22 December 2026)
 

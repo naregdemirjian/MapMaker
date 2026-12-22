@@ -62,6 +62,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Next, the parent session's choice**: carry on with the history and mend its local faults, or try the two
   together (the history's stars and placement, the new fields for dust below the size of lanes and close in),
   which was not tried. `LOG.md` section 9.
+  **Added**: why all our pictures read as rings is found (bright bands wider than the gaps between the courses);
+  a cast of few bright arms on the same courses reads as arms (`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`,
+  not judged). Whatever way is chosen should use such a cast.
 
 ## What the user asked for
 

@@ -12,6 +12,7 @@ async function newThingHere(type: 'settlement' | 'character', ll: [number, numbe
 }
 import { ownersInRect, ownersAlong, ownerAtScreen, wholePieces, type MapAt } from '../map-select.ts';
 import { canDropOnMap, dropOnMap, giveItems, placeHere } from '../list-drag.ts';
+import { historyToAsk, whatHappenedHere } from '../things.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
@@ -80,6 +81,7 @@ import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
+import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -701,6 +703,8 @@ export function MapView() {
     let waitsForRest = false;
     // (D357) Finer heights are fading into the picture: it is drawn again at the next frame.
     let fadingIn = false;
+    // (Map Studio, D4011) The satellite colours of a finer grid are coming in: drawn again at the next frame, as for those.
+    let coloursComing = false;
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
@@ -723,8 +727,10 @@ export function MapView() {
         let made = '';
         for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
         if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
+        // (D4011) Colours that arrive on a grid already in the picture come in over a moment, not at once.
+        if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
       }
-      fadingIn = !!st?.settling;
+      fadingIn = !!st?.settling || coloursComing;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -752,8 +758,10 @@ export function MapView() {
             let made = '';
             for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
             if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
+            // (D4011) And they come in over a moment, as the Earth's.
+            if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
           }
-          if (st?.settling) fadingIn = true;
+          if (st?.settling || coloursComing) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }
@@ -1913,12 +1921,15 @@ export function MapView() {
       // (D676) The land here given to the country in hand, as when its row is dropped here.
       const into = who && hand && hand !== who ? w.get('entity', hand) : undefined, give = into ? giveItems(into.id, ll) : [];
       if (give.length) items.push({ label: `Give land here to ${into!.name}…`, testId: 'map-menu-give', run: () => openHere(() => give, `${into!.name} takes`) });
+      items.push(...askHere(ll));
       items.push({ label: 'Put a city here…', testId: 'map-menu-city', run: () => void newThingHere('settlement', ll) });
       items.push({ label: 'Start an event here…', testId: 'map-menu-event', run: () => store.set({ dialog: 'new-event' }) });
     }
     if (items.length) openMenu(e, items, title);
     return true;
   }
+  /** (D678) Who held the place, when, and what changed it: its page, where the map has a history. */
+  const askHere = (ll: [number, number] | null): MenuItem[] => (ll && historyToAsk() ? [{ label: 'What happened here?', testId: 'map-menu-here', run: () => whatHappenedHere(ll[0], ll[1]) }] : []);
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
     if (plan || historyMenu(e)) return;
@@ -1935,16 +1946,18 @@ export function MapView() {
       return;
     }
     // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
+    // (D678) Not on the Looks page, whose menus are of designing.
+    const ask = presentation || side || lookOnly || flatTakes() || store.pageNow() === 'looks' ? [] : askHere(screenToLonLat(view, p[0], p[1]));
     if (!who) {
-      const here = store.world?.get('map_space', store.spaceId);
-      if (simOf(here) && !presentation && !lookOnly && !drag.current.kind.startsWith('pan')) openMenu(e, [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }], here?.name);
+      const here = store.world?.get('map_space', store.spaceId), planet: MenuItem[] = simOf(here) && !presentation && !lookOnly ? [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }] : [];
+      if ((ask.length || planet.length) && !drag.current.kind.startsWith('pan')) openMenu(e, [...ask, ...planet], here?.name);
       return;
     }
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
     // (D533, looks-27) On the Looks page a short menu of designing: the rest of a country's menu is History's.
     if (store.pageNow() === 'looks' && !presentation) { openMenu(e, looksMenu(who, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`); return; }
-    openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
+    openMenu(e, [...entityMenu(store.world!, ids), ...(ask.length ? ['divider' as const, ...ask] : [])], ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
   }
   /**
    * (input-15, D527) A right-click on the shot's preview that did not move: a menu of what is under the pointer (the
