@@ -1,16 +1,18 @@
 // The editing place of a disaster's look (D13001): press a strike on the map, pick a ready-made picture, see it at
 // once. One row of small pictures of the very thing (Symbol, Realistic, Rings; pointing at one tries it on the map,
 // pressing it keeps it, one undo takes it back), what a change goes to (this one, every strike on the map, the ones
-// chosen with Ctrl+click), the look's few settings, and what can be shown with any look: all off unless chosen. A
-// strike kept from before draws as before until its one button here is pressed.
-import { useEffect, useRef, useState } from 'react';
+// chosen with Ctrl+click), the look's few settings, and what can be shown with any look: all off unless chosen. Every
+// other kind of disaster has the same row and settings (D13004, D13007): its parts and colours come from its kind. One
+// kept from before draws as before until its one button here is pressed.
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { Icon } from './Icon.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { compare } from '../../core-time/index.ts';
 import { strikesOn, strikeCount, type DisasterThing } from '../../domain/disaster-things.ts';
 import type { DisasterId, LookChange } from '../../domain/disasters.ts';
-import { APPEARANCES, KIND_LOOKS, colourOfKind, extrasOf, signOfKind, signsOf, sizeAsYield, SIGN_SIZE, SIGN_SIZES, STAYS, SIGN_ARRIVES, ARRIVE_SECONDS, ARRIVE_SECONDS_RANGE, WAVES, WAVES_MOST, WAVE_REACH, WAVE_REACH_RANGE, GLOW_MOST, FAINT_LEAST, PLAY_SECONDS, PLAY_SECONDS_RANGE, PART_MOST, LARGER_MOST, REAL_PARTS, RINGS, RING_WIDTH, RING_WIDTH_RANGE, RING_TINT_MOST, RING_SECONDS, RING_SECONDS_MOST, FIRE_COLOUR, CLOUD_COLOUR, type Appearance, type ExtraId, type LookStyle, type StrikeSign } from '../../domain/disaster-looks.ts';
+import { APPEARANCES, KIND_LOOKS, aboutLook, appearancesOf, colourOfKind, coloursOf, extrasOf, partsOf, signOfKind, signsOf, sizeAsYield, SIGN_SIZE, SIGN_SIZES, STAYS, SIGN_ARRIVES, ARRIVE_SECONDS, ARRIVE_SECONDS_RANGE, WAVES, WAVES_MOST, WAVE_REACH, WAVE_REACH_RANGE, GLOW_MOST, FAINT_LEAST, PLAY_SECONDS, PLAY_SECONDS_RANGE, PART_MOST, LARGER_MOST, RINGS, RING_WIDTH, RING_WIDTH_RANGE, RING_TINT_MOST, RING_SECONDS, RING_SECONDS_MOST, type Appearance, type ExtraId, type LookStyle, type StrikeSign } from '../../domain/disaster-looks.ts';
+import { isSlow, LIFE_SECONDS } from '../../domain/disaster-real.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { drawLookPicture, drawSignPicture } from '../../render-engine/disaster-draw.ts';
@@ -56,7 +58,9 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
   const scope = looksUi.scope === 'chosen' && !chosen.length ? 'one' : looksUi.scope;
   const targets = strikesInScope(th.id), ids = targets.map((x) => x.id);
   const named = targets.filter((x) => x.look?.appearance), kept = all.filter((x) => !x.look?.appearance);
-  const look = th.look?.appearance ? (strike ? th.look.appearance : 'symbol') : null, style = th.look?.style ?? {}, extras = th.look?.extras ?? {};
+  const look = th.look?.appearance ?? null, style = th.look?.style ?? {}, extras = th.look?.extras ?? {};
+  // (D13007: a flood, a fire or a drought follows the days; every other kind plays in seconds.)
+  const slow = isSlow(kind);
   const struck = (x: DisasterThing) => !!x.t && compare(x.t, s.time) <= 0;
   /** A change kept: one step, one undo. The Realistic look given plays at once. */
   const apply = (change: LookChange, to = ids) => {
@@ -84,9 +88,9 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
       <div className="dlook-line">
         <span className="dlook-label">Look</span>
         <div className="dlook-row" onMouseLeave={() => tryOn(null)}>
-          {APPEARANCES.filter((a) => strike || a.id === 'symbol').map((a) => (
+          {appearancesOf(kind).map((a) => (
             <button key={a.id} className={`dlook-tile ${look === a.id ? 'on' : ''}`} onMouseEnter={() => tryOn({ appearance: a.id })} onMouseLeave={() => tryOn(null)}
-              onClick={() => apply({ appearance: a.id })} title={`${strike ? a.about : `A plain sign: tells any viewer ${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one} happened here${K.area ? ', with a quiet outline of the land it covers' : ''}`}. Press to give it to ${what}; one undo takes it back.`} aria-pressed={look === a.id} data-testid={`disaster-look-${a.id}`}>
+              onClick={() => apply({ appearance: a.id })} title={`${aboutLook(kind, a.id)}${!strike && a.id === 'symbol' && K.area ? ', with a quiet outline of the land it covers' : ''}. Press to give it to ${what}; one undo takes it back.`} aria-pressed={look === a.id} data-testid={`disaster-look-${a.id}`}>
               <LookPicture look={a.id} kt={eq} style={style} kind={kind} width={look || !strike ? 56 : 42} />
               <span>{a.name}</span>
             </button>
@@ -98,7 +102,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
             </button>
           )}
           {!strike && (
-            // (D13004) Another kind can go back to its conditions as colours (the look before the ready-made ones), until its view from above is built.
+            // (D13004) Another kind can go back to its conditions as colours (the look before the ready-made ones).
             <button className={`dlook-tile ${look ? '' : 'on'}`} onClick={() => { if (look) apply({ appearance: null }); }} title={`Its conditions as colours, spreading over the days: the look before the ready-made ones.${look ? ` Press to give it to ${what}; one undo takes it back.` : ''}`} aria-pressed={!look} data-testid="disaster-look-before">
               <LookPicture look="before" kt={eq} kind={kind} width={56} />
               <span>Conditions</span>
@@ -115,8 +119,8 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
       {look && <>
         <div className="dlook-line">
           <span className="dlook-label" />
-          <button className="small" disabled={!targets.some(struck)} onClick={() => playStrikes(targets.filter(struck).map((x) => x.id))} title={targets.some(struck) ? (look === 'realistic' ? 'Plays its seconds again on the map: flash, fireball, shock wave, cloud' : 'Shows it arriving again') : 'The date viewed is before it strikes'} data-testid="disaster-look-play"><Icon name="play" size={12} /> Play</button>
-          <span className="muted dlook-note">{look === 'realistic' ? 'Seconds on the screen; the burnt ground stays.' : ''}</span>
+          <button className="small" disabled={!targets.some(struck)} onClick={() => playStrikes(targets.filter(struck).map((x) => x.id))} title={targets.some(struck) ? (look !== 'realistic' ? 'Shows it arriving again' : strike ? 'Plays its seconds again on the map: flash, fireball, shock wave, cloud' : slow ? 'Shows its days in some seconds, from its first to its full extent, then the date viewed again' : 'Plays its seconds again on the map') : `The date viewed is before it ${slow ? 'begins' : 'strikes'}`} data-testid="disaster-look-play"><Icon name="play" size={12} /> Play</button>
+          <span className="muted dlook-note">{look !== 'realistic' ? '' : strike ? 'Seconds on the screen; the burnt ground stays.' : slow ? 'Its days in some seconds; then the date viewed.' : 'Seconds on the screen; what it leaves stays.'}</span>
         </div>
         {look === 'symbol' && <>
           <div className="dlook-line">
@@ -159,7 +163,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
         )}
         <div className="dlook-also">Also shown, with any look</div>
         <div className="dlook-extras">
-          {extrasOf(kind).filter((x) => !(set && x.id === 'name')).map((x) => <Extra key={x.id} id={x.id} name={x.name} about={x.about} on={!!extras[x.id]} set={(on) => tune({ extras: { [x.id]: on } })} />)}
+          {extrasOf(kind, look).filter((x) => !(set && x.id === 'name')).map((x) => <Extra key={x.id} id={x.id} name={x.name} about={x.about} on={!!extras[x.id]} set={(on) => tune({ extras: { [x.id]: on } })} />)}
           {look === 'symbol' && (
             <label className="check" title={`Its ${strike ? 'yield' : 'size'} in words under its sign, where there is room`}>
               <input type="checkbox" checked={style.yieldText !== false} onChange={(e) => tune({ style: { yieldText: e.target.checked ? undefined : false } })} data-testid="disaster-look-yield" /> Its {strike ? 'yield' : 'size'} under it
@@ -173,7 +177,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
           <button className="small dlook-more" onClick={() => { looksUi.more = !looksUi.more; s.notify(); }} aria-expanded={looksUi.more} title={`How the ${APPEARANCES.find((a) => a.id === look)!.name} look plays, part by part`} data-testid="disaster-look-more"><Icon name={looksUi.more ? 'down' : 'right'} size={12} /> More</button>
           {looksUi.more && PLAY_KEYS[look].some((k) => style[k] !== undefined) && <button className="small" onClick={() => tune({ style: Object.fromEntries(PLAY_KEYS[look].map((k) => [k, undefined])) })} title="Every setting below back to its usual value; one undo takes it back" data-testid="disaster-look-usual">Back to the usual</button>}
         </div>
-        {looksUi.more && <MoreLook look={look} style={style} tune={tune} tryOn={tryOn} colour={colourOfKind(kind, style)} />}
+        {looksUi.more && <MoreLook kind={kind} look={look} style={style} tune={tune} tryOn={tryOn} colour={colourOfKind(kind, style)} />}
       </>}
     </div>
   );
@@ -182,7 +186,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
 /** (D13003) The settings of how each look plays: the ones "Back to the usual" puts back. */
 const PLAY_KEYS: Record<Appearance, Array<keyof LookStyle>> = {
   symbol: ['arrive', 'arriveSeconds', 'shake', 'waves', 'waveReach', 'waveColour', 'flash', 'glow', 'disc', 'faint', 'image'],
-  realistic: ['playSeconds', 'parts', 'fireColour', 'cloudColour', 'larger'],
+  realistic: ['playSeconds', 'parts', 'fireColour', 'cloudColour', 'groundColour', 'larger'],
   rings: ['ringsShown', 'ringColours', 'ringWidth', 'ringTint', 'ringSeconds'],
 };
 
@@ -190,7 +194,7 @@ const PLAY_KEYS: Record<Appearance, Array<keyof LookStyle>> = {
  * (D13003) How a look plays, behind "More" so that the main settings stay few: the sign's coming, the parts of the play
  * from above, the rings one by one. Each is tried on the map while it is dragged and kept as one step when let go.
  */
-function MoreLook({ look, style, tune, tryOn, colour: signColour }: { look: Appearance; style: LookStyle; tune: (c: LookChange) => void; tryOn: (c: LookChange | null) => void; colour: string }) {
+function MoreLook({ kind, look, style, tune, tryOn, colour: signColour }: { kind: DisasterId; look: Appearance; style: LookStyle; tune: (c: LookChange) => void; tryOn: (c: LookChange | null) => void; colour: string }) {
   const s = useStore();
   const slider = (label: string, title: string, key: 'arriveSeconds' | 'shake' | 'waveReach' | 'flash' | 'glow' | 'faint' | 'playSeconds' | 'larger' | 'ringWidth' | 'ringTint' | 'ringSeconds', usual: number, min: number, max: number, step: number, words: (v: number) => string) => (
     <Tried label={label} title={title} value={style[key] ?? usual} onTry={(v) => tryOn({ style: { [key]: v } })} onKeep={(v) => tune({ style: { [key]: v } })}>
@@ -248,8 +252,11 @@ function MoreLook({ look, style, tune, tryOn, colour: signColour }: { look: Appe
   if (look === 'realistic') {
     return (
       <div className="dlook-more-body" data-testid="disaster-more-realistic">
-        {slider('Plays', 'How long the whole play lasts on the screen: flash, fireball, shock wave and cloud', 'playSeconds', PLAY_SECONDS, PLAY_SECONDS_RANGE[0], PLAY_SECONDS_RANGE[1], 0.5, secs)}
-        {REAL_PARTS.map((p) => {
+        {isSlow(kind)
+          // (D13007: a slow one's days, shown in half that many seconds.)
+          ? slider('Plays', 'In how many seconds its days are shown when it is placed or played', 'playSeconds', PLAY_SECONDS, PLAY_SECONDS_RANGE[0], PLAY_SECONDS_RANGE[1], 1, (v) => secs((v * LIFE_SECONDS) / PLAY_SECONDS))
+          : slider('Plays', kind === 'nuclear' ? 'How long the whole play lasts on the screen: flash, fireball, shock wave and cloud' : 'How long the whole play lasts on the screen', 'playSeconds', PLAY_SECONDS, PLAY_SECONDS_RANGE[0], PLAY_SECONDS_RANGE[1], 0.5, secs)}
+        {partsOf(kind).map((p) => {
           const v = style.parts?.[p.id] ?? 1;
           return (
             <Tried key={p.id} label="" title={`${p.name}: on or off, and how strong`} value={v} onTry={(x) => tryOn({ style: { parts: { [p.id]: x } } })} onKeep={(x) => tune({ style: { parts: { [p.id]: x } } })}>
@@ -260,9 +267,8 @@ function MoreLook({ look, style, tune, tryOn, colour: signColour }: { look: Appe
             </Tried>
           );
         })}
-        {colour('Fireball', "The fireball's colour (white at its heart)", style.fireColour ?? FIRE_COLOUR, (v) => ({ style: { fireColour: v } }), !style.fireColour, 'usual')}
-        {colour('Cloud', "The cloud's colour", style.cloudColour ?? CLOUD_COLOUR, (v) => ({ style: { cloudColour: v } }), !style.cloudColour, 'usual')}
-        {slider('Larger', 'So many times larger than life, so that it is seen from farther out', 'larger', 1, 1, LARGER_MOST, 0.5, (v) => `${+v.toFixed(1)} ×`)}
+        {coloursOf(kind).map((c) => <Fragment key={c.key}>{colour(c.name, kind === 'nuclear' && c.key === 'fireColour' ? "The fireball's colour (white at its heart)" : `Colour: ${c.name.toLowerCase()}`, style[c.key] ?? c.usual, (v) => ({ style: { [c.key]: v } }), !style[c.key], 'usual')}</Fragment>)}
+        {!isSlow(kind) && slider('Larger', 'So many times larger than life, so that it is seen from farther out', 'larger', 1, 1, LARGER_MOST, 0.5, (v) => `${+v.toFixed(1)} ×`)}
       </div>
     );
   }
@@ -315,11 +321,12 @@ export function PlaceLooks({ kind = 'nuclear' }: { kind?: DisasterId }) {
   const s = useStore();
   void s;
   const p = looksUi.place;
-  // (D13004) Another kind: its sign (the usual) or its conditions as colours.
+  // (D13004) Another kind: its sign (the usual), as seen from above (D13007), or its conditions as colours.
   if (kind !== 'nuclear') return (
     <span className="place-looks" data-testid="disaster-place-looks">Look
       <span className="seg" role="group" aria-label={`The look a new ${KIND_LOOKS[kind].one} gets`}>
         <button className={`small ${looksUi.placeOther === 'symbol' ? 'on' : ''}`} onClick={() => setPlaceOther('symbol')} title={`A plain sign${KIND_LOOKS[kind].area ? ' and a quiet outline of the land it covers' : ''}`} aria-pressed={looksUi.placeOther === 'symbol'} data-testid="disaster-place-look-symbol">Symbol</button>
+        {appearancesOf(kind).some((a) => a.id === 'realistic') && <button className={`small ${looksUi.placeOther === 'realistic' ? 'on' : ''}`} onClick={() => setPlaceOther('realistic')} title={aboutLook(kind, 'realistic')} aria-pressed={looksUi.placeOther === 'realistic'} data-testid="disaster-place-look-realistic">Realistic</button>}
         <button className={`small ${looksUi.placeOther === 'conditions' ? 'on' : ''}`} onClick={() => setPlaceOther('conditions')} title="Its conditions as colours, spreading over the days" aria-pressed={looksUi.placeOther === 'conditions'} data-testid="disaster-place-look-conditions">Conditions</button>
       </span>
     </span>

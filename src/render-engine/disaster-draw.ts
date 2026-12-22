@@ -23,6 +23,7 @@ import { lotsOf, oneStrike, setSeconds, setStrikes, type Lots, type Strikes } fr
 import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../domain/disaster-many.ts';
 import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
 import { drawReal, realHalf } from './disaster-real.ts';
+import { drawRealPicture } from './disaster-pictures.ts';
 import { RealLayers, realGL } from './disaster-real-gl.ts';
 import { fullAfter, isSlow, lifeAge, realReachKm, slowNow, LIFE_SECONDS } from '../domain/disaster-real.ts';
 import { DEFAULT_SOURCES, aliveAt, daysBetween, fieldLayerStyleOf, fieldSourceOf, sourcesShown, type ActiveSource, type FieldSource, type FieldType } from '../domain/fields.ts';
@@ -1029,6 +1030,8 @@ export function drawLookPicture(ctx: Ctx, w: number, h: number, look: Appearance
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   const x = w / 2, y = h / 2, seed = o.seed ?? 3, unit = h / 70;
   const kind = o.kind ?? 'nuclear';
+  // (D13007: another kind as it is seen from above, on a piece of hilly ground.)
+  if (look === 'realistic' && kind !== 'nuclear') { drawRealPicture(ctx, w, h, kind, o.style); ctx.restore(); return; }
   if (look === 'symbol') {
     const colour = colourOfKind(kind, o.style), size = Math.min(0.62 * h, 0.62 * h * (signSize(o.style, o.kt) / signSize(o.style, 1000)) ** 0.5), g = o.style?.glow ?? 1;
     // (D13004) A kind that covers ground: its area's quiet outline round the sign.

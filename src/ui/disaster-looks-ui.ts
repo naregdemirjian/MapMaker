@@ -10,13 +10,16 @@ import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../do
 import { daysBetween } from '../domain/fields.ts';
 import type { DisasterId, LookChange } from '../domain/disasters.ts';
 import type { World } from '../world-model/world.ts';
+import { isSlow } from '../domain/disaster-real.ts';
 import { playLength, type Appearance, type LookExtras, type LookStyle } from '../domain/disaster-looks.ts';
 
 export type LookScope = 'one' | 'all' | 'chosen';
-export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle; wears?: string }; placeOther: 'symbol' | 'conditions'; scope: LookScope; chosen: Set<string>; more: boolean } = {
+/** What the tool places every kind but the strike with: its sign, as seen from above (D13007), or its conditions as colours. */
+export type OtherLook = 'symbol' | 'realistic' | 'conditions';
+export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle; wears?: string }; placeOther: OtherLook; scope: LookScope; chosen: Set<string>; more: boolean } = {
   // (A new disaster's usual look is Symbol: the user's choice of 22 December 2026.)
   place: { appearance: 'symbol', extras: {}, style: {} },
-  // (D13004: every other kind's too; or its conditions as colours, where chosen in the tool.)
+  // (D13004: every other kind's too; or as seen from above, or its conditions as colours, where chosen in the tool.)
   placeOther: 'symbol',
   scope: 'one',
   chosen: new Set(),
@@ -26,7 +29,7 @@ export const looksUi: { place: { appearance: Appearance; extras: LookExtras; sty
 
 /** What the Disasters tool places a strike with, changed. */
 export function setPlaceLook(patch: Partial<typeof looksUi.place>): void { looksUi.place = { ...looksUi.place, ...patch }; store.notify(); }
-export function setPlaceOther(v: 'symbol' | 'conditions'): void { looksUi.placeOther = v; store.notify(); }
+export function setPlaceOther(v: OtherLook): void { looksUi.placeOther = v; store.notify(); }
 export function setLookScope(scope: LookScope): void { looksUi.scope = scope; store.notify(); }
 
 /**
@@ -168,6 +171,8 @@ function watch(): void {
   let sets = false;
   for (const th of disasterThings(w).values()) {
     if (th.spaceId !== store.spaceId || !th.t || !th.look?.appearance) continue;
+    // (D13007: a flood, a fire or a drought seen from above follows the date itself: nothing to set going.)
+    if (isSlow(th.kind) && th.look.appearance === 'realistic') continue;
     if (th.set) {
       // (D13002) Each strike of a set as the date passes its own moment; after a jump over the whole of it, played over as it fell.
       const s = setStrikes(th.set), a0 = daysBetween(th.t, was.t), a1 = daysBetween(th.t, t);
