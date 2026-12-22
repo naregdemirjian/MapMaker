@@ -21,8 +21,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   default; True brightness; Everything visible, which is the picture as before), glare from true brightness. The
   Windows check `globe` passed twice (3.7 s and 6.3 s to be ready against 2.2 s in D437; no drawing lost). Pictures:
   `docs/research/globe/overhaul/step1/`. The light shows under the Sun-lit looks ("Shown as: Photo"); the map's own
-  looks are lit by a lamp as before. **Next: step 2 (heat).** Not good enough yet, said in D1005: a giant star's
-  face is a pale textured wall, not blinding; two suns light as one (step 5).
+  looks are lit by a lamp as before. Not good enough, said in D1005: a giant star's face was a pale textured
+  wall, not blinding; two suns light as one (step 5).
+- 22 December 2026: **a star's face, brilliance first** (D1006, after the area's session judged sheet 1): a star
+  large in the picture is burnt out to clean white, its light spills over the sky and the picture, the sky's stars
+  are lost beside it; grain only by cause (none on a hot star or a dwarf). Sheets 1 to 3 remade in three columns
+  (before, as joined, now). The Earth and the real planets are as they were (their light's numbers exactly; 93
+  pictures at most one grey step a dot off). **Next: step 2 (heat).**
 
 ## What the user asked for
 
@@ -95,12 +100,18 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (no star, no heat, no clouds today).
 - **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
   works the size out from the light and the temperature (D1001, `starRadiusKm`).
-- **Light since step 1** (D1001 to D1005). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
-  colour, the eye's rule, the face's bound, the glare's and the halo's limits, the sky's true values); a frame's
+- **Light since step 1** (D1001 to D1006). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
+  colour, the eye's rule, the face's bound, the glare's and the halo's limits, a large star's white and spill, the
+  grain's cell by cause, the sky's true values); a frame's
   light is made in `makeFrame` (`scene.ts`) from `FrameOptions.light`: **without it, or with the camera
   `visible`, the frame of the Earth and the real planets is the old one, number for number**
-  (`test/globe3d-light.test.ts` holds a frozen copy of the old code: change the old path and that test tells; an
-  invented planet's own star is new there too: no Sun filter, a large one's face and halo as under the eye). The picture's 1 is the Earth's sunlight; the camera's setting
+  (`test/globe3d-light.test.ts` holds a frozen copy of the old code: change the old path and that test tells;
+  under the eye and with true brightness the real worlds' frames are kept as fingerprints since D1006, renewed
+  only with a decision entry, as the test's own lines say; an
+  invented planet's own star is new there too: no Sun filter, a large one's face and glow as under the eye).
+  **A star's spill** (D1006) is the glow's own chain, weighted by the copies' size in dots and carried on to two
+  dots across (`Frame.spill`; null for every real world: the glow as before): light added to the scene glows and
+  spills with it, nothing else to do. The picture's 1 is the Earth's sunlight; the camera's setting
   is in the light (`Frame.light.gain`), never in the exposure. New light (heat's glow, clouds, a second star) must
   be multiplied by that gain, and counts for the eye's meter by being part of the scene's colour (the meter reads
   all but the star map's light).
@@ -114,6 +125,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   desktop app drawing in software (two minutes; it says nothing of Direct3D itself, and there the globe loses its
   drawing once at the first sharp frame, which Windows does not; if the app's start times out, run it again).
 - **The kit's scripts for a step's pictures**: `kit/earth-views.mjs`, `kit/solar-views.mjs`, `kit/planet-views.mjs`
-  (each `<out> <port> … [camera]`), `kit/step1-sheets.py <before> <now> <out>`; the three trial planets of step 1:
+  (each `<out> <port> … [camera]`), `kit/step1-sheets.py <before> <now> <out> [<as joined>]` (`kit/README.md`: the
+  sizes check, the far views' line that differs by the hour of the run); the three trial planets of step 1:
   `reddwarf tidally-locked '{}'`, `giantfar - '{"starMass":1000,"distance":1000}'`,
   `giantstar - '{"starMass":1000,"distance":0}'`.

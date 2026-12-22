@@ -93,7 +93,7 @@ function sizes(o: StrikeWish, kt: number, burst: 'air' | 'ground', W: number, h:
   const drift = o.days && n === 'one' ? Math.max(l.extras.smoke ? 330 : 0, l.extras.fallout ? 9 * Math.cbrt(kt) * (burst === 'ground' ? 1.6 : 1) : 0) : 0;
   if (drift) { ppk = Math.min(ppk, (0.74 * W) / drift); aside = true; }
   const waves = (l.style.waves ?? WAVES) > 0 && !o.days ? l.style.waveReach ?? WAVE_REACH : 0;
-  const unit = l.appearance === 'symbol' ? { one: Math.min(o.days ? 3.4 : 5, (0.5 * h) / (SIGN_SIZE * u * Math.max(0.9, waves))), several: Math.min(2.4, (0.42 * h) / (SIGN_SIZE * u * Math.max(0.9, waves))), many: 1.15 }[n] : { one: 1.6, several: 1.25, many: 1 }[n];
+  const unit = l.appearance === 'symbol' ? { one: Math.min(o.days ? 5 : 8, (0.5 * h) / (SIGN_SIZE * u * Math.max(0.9, waves))), several: Math.min(2.4, (0.42 * h) / (SIGN_SIZE * u * Math.max(0.9, waves))), many: 1.15 }[n] : { one: 1.6, several: 1.25, many: 1 }[n];
   return o.large ? { ppk, unit: unit * u, aside } : { ppk: Math.max(o.mapPpk, W / 24_000), unit: u, aside };
 }
 

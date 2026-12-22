@@ -1,0 +1,63 @@
+// Satellite colours on simulated planets close in (Map Studio, D4009): the planet's climate as a picture for the
+// close-in rule (terrain/mapcolour-climate.ts), read smoothly of its foundation as its ground reads it
+// (planet/detail/ground.ts): each month's temperature brought to sea level by the planet's own lapse rate, the year's
+// rain, where its ice lasts, and the tone of the rock at its surface. Plain arithmetic on what the planet's own
+// calculation left: nothing of the planet is changed or kept.
+import { readerOf, readAt, read, WIDE, type GroundSource } from '../planet/detail/ground.ts';
+import { growingWarmth, snowLineOf, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
+
+/** What the picture reads of a planet's ground source. */
+export type ClimateSource = Pick<GroundSource, 'meshLevel' | 'radiusKm' | 'height' | 'iceM' | 'caps' | 'temp' | 'precip' | 'lapse' | 'bare' | 'bareMean'> & { world: { thin: boolean; life: { vegetation: string } } };
+
+/** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground). */
+const ROCK_TONE = 0.7;
+
+/**
+ * A planet's climate as the satellite colours' picture (`width` × `height`, longitude and latitude): read widely
+ * between its foundation's cells, so that nothing of their six sides shows. `frozen`: where its sea lies frozen.
+ */
+export function climatePictureOf(src: ClimateSource, frozen: ClimatePicture['frozen'] = null, width = 512, height = 256): ClimatePicture {
+  const m = climatePictureMaker(src, frozen, width, height);
+  m.rows(0, height);
+  return m.picture;
+}
+
+/** The same in slices: the picture, and what fills its rows `j0` to `j1` (all of them must be filled; a quarter of a second in all). */
+export function climatePictureMaker(src: ClimateSource, frozen: ClimatePicture['frozen'] = null, width = 512, height = 256): { picture: ClimatePicture; rows: (j0: number, j1: number) => void } {
+  const n = src.height.length, lapse = src.lapse, f = { mean: new Float32Array(n), grow: new Float32Array(n), snow: new Float32Array(n), rain: new Float32Array(n), ice: new Float32Array(n) };
+  const warmth = new Float64Array(12), fall = new Float64Array(12);
+  const rockOf = src.bare && src.bareMean ? new Float32Array(3 * n) : null;
+  for (let c = 0; c < n; c++) {
+    // (Brought to sea level: warmer by the planet's lapse rate for the height of the foundation's ground.)
+    const up = (lapse * Math.max(0, src.height[c])) / 1000;
+    let sum = 0, hot = -Infinity, year = 0;
+    for (let m = 0; m < 12; m++) {
+      const t = src.temp[m * n + c];
+      sum += t; hot = Math.max(hot, t); year += fall[m] = Math.max(0, src.precip[m * n + c]);
+      warmth[m] = t + up;
+    }
+    const mean = sum / 12;
+    f.mean[c] = mean + up; f.grow[c] = growingWarmth(mean, hot) + up; f.snow[c] = snowLineOf(warmth, fall, lapse); f.rain[c] = year;
+    f.ice[c] = src.iceM[c] > 50 || src.caps?.[c] ? 1 : 0;
+    if (rockOf) for (let q = 0; q < 3; q++) rockOf[3 * c + q] = (src.bare![3 * c + q] / src.bareMean![q]) ** ROCK_TONE;
+  }
+  const size = width * height, out: ClimatePicture = {
+    width, height, mean: new Float32Array(size), grow: new Float32Array(size), snow: new Float32Array(size), rain: new Float32Array(size), ice: new Float32Array(size),
+    ...(rockOf ? { rock: new Float32Array(3 * size) } : {}), lapse, radiusKm: src.radiusKm, plants: src.world.life.vegetation !== 'none' && !src.world.thin, frozen,
+  };
+  const reader = readerOf(src.meshLevel, WIDE), p = [0, 0, 0];
+  const rows = (j0: number, j1: number): void => {
+    for (let j = Math.max(0, j0); j < Math.min(height, j1); j++) {
+      const lat = ((90 - ((j + 0.5) * 180) / height) * Math.PI) / 180, cos = Math.cos(lat);
+      p[2] = Math.sin(lat);
+      for (let i = 0; i < width; i++) {
+        const lon = ((-180 + ((i + 0.5) * 360) / width) * Math.PI) / 180, k = j * width + i;
+        p[0] = cos * Math.cos(lon); p[1] = cos * Math.sin(lon);
+        readAt(reader, p);
+        out.mean[k] = read(reader, f.mean); out.grow[k] = read(reader, f.grow); out.snow[k] = read(reader, f.snow); out.rain[k] = read(reader, f.rain); out.ice[k] = read(reader, f.ice);
+        if (rockOf) for (let q = 0; q < 3; q++) { let v = 0; for (let e = 0; e < reader.count; e++) v += reader.w[e] * rockOf[3 * reader.idx[e] + q]; out.rock![3 * k + q] = v; }
+      }
+    }
+  };
+  return { picture: out, rows };
+}

@@ -60,6 +60,36 @@ sheet with a strong law (orange lace); a steep birth law (white plates); pink as
 the middle; quality levels give different galaxies (no trusted draft); ragged weak; starburst, dwarf, Sombrero
 not tried; the feature table not checked again against the code; nothing run on a graphics card.
 
+## D3003 (22 December 2026): the new look, round 3, second part: bold arms and dark gaps; two critics say no, "plainly better than today's"; nothing built
+
+**Why**: after the first part the Milky Way from above was pale and thin beside the reference: arms as thin rings,
+pink as beads, dust as hairlines, a plain oval middle, two tubes at the rim (D3002).
+
+**What** (study only, `docs/research/galaxy-look/kit4/`; nothing in `src/`):
+
+- The arms' pull as broad wells (0.8 kpc for the two strong arms, 0.3 to 0.4 for the weak), none where the
+  pattern turns with the stars. A cloud ripens 10 to 40 Myr before it bears stars.
+- A second, broader field from the same courses for the stars: the old light swells on it, and stars past their
+  first youth are weighted by it (ragged, uneven along each arm).
+- The layers of light weighed apart: old × 0.45, stars × 2, a steeper tone curve; warm inside, blue outside.
+- Dust strength 0.15, a layer of 65 pc, none beyond 16 kpc. Pink from each young cluster's own scattered stars.
+- A long thin bar with a steep climb and a small heart, dim bays, dust from 2.2 kpc.
+
+**Seen**: the rim's tubes are gone; newborn stars lie in ragged groups across the arm, not on a string; the
+picture has bold bands with dark gaps, cream to blue. Ring colours 206/176/166, 148/119/118, 81/73/84 (the
+reference 221/194/176, 134/118/123, 76/75/93); no white pixel. **Two fresh critics: no**, the middle first ("a
+flat, cream, blown-out oval with a hard rim"), then the hard right rim, arms as shells, thin dust lines, even
+pink. Against today's app: "plainly better". Close in, beside M51 and M83, it is soft. Pictures:
+`r3-4-milky-way.jpg`, `r3-5-pieces.jpg`, `r3-6-close.jpg`, `full/r3b-*`, `trials/R3-08` to `R3-13`.
+
+**Tried and not kept**: the wave at full strength (two white bands, a near ring); pink by the gas's shape (loops)
+or without it (balls); for the middle: no dust inside 2.5 kpc (an egg), dust kept (a whorl of loops), the loops
+blurred (a target), a bar pull a third as strong (the same ring).
+
+**Open**: the middle (its cause is the history's gas ring round the bar); the great arm's hard outer rim; arms as
+shells; dust banks; the close view's softness; the blind test (not run); the 20 pc level; the other kinds.
+Details and guesses: `LOG.md` section 8.
+
 ## D3002 (22 December 2026): the new look, round 3: threads in place of beads, light from points; a fresh critic still says no; nothing built
 
 **Why**: round 2 was plainly better than today's but not beside the user's reference: the picture was carried by

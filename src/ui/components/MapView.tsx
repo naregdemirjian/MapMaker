@@ -33,6 +33,7 @@ import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { mapPicture, shotPicture } from '../plan/picture.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -78,6 +79,7 @@ import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
+import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -743,6 +745,14 @@ export function MapView() {
           const st = closeUpStack(simDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
           terrain.detail = st?.grids[0] ?? null;
           terrain.nest = st && (st.grids.length > 1 || st.settling) ? { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}` } : null;
+          // (Map Studio, D4009) With the satellite colours each of these grids is coloured from its own heights and the
+          // planet's climate (made a moment after the grid; the whole planet's picture meanwhile). Any other choice: none.
+          if (st) {
+            const ownLook = !!cover && !!look && !!PALETTES[look.palette].own;
+            let made = '';
+            for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
+            if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
+          }
           if (st?.settling) fadingIn = true;
           if (moving) waitsForRest = true;
         }
@@ -952,7 +962,8 @@ export function MapView() {
     // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
     if (!presentation) for (const th of chosenStrikes()) { if (th.set) { setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height, '#7cc7ff'); continue; } const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
-    if (s.selection?.kind === 'disaster' && !(s.changeOnMap && s.pageNow() === 'looks')) {
+    // (Not on the Looks page: it would lie on the sign being designed.)
+    if (s.selection?.kind === 'disaster' && s.pageNow() !== 'looks') {
       const th = disasterThings(w).get(s.selection.id);
       const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId && !th.set ? th.at : null;
       // ((D13002) Many brushed at once and chosen: a thin ring round each of its strikes.)
@@ -2741,6 +2752,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
+      {!lookOnly && !presentation && !side && <ChangeOnMap pic={planPic} view={view} w={size.w} h={size.h} clip={planEdge} />}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}

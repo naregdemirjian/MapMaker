@@ -2,7 +2,7 @@
 // kept of the layouts on this computer made valid again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
+import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, historyD674, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
 import { panelsOf, sameShape, stack, split, openPanel, removePanel, holderOf, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
 import { toolsFor, toolForKey, toolOnPage } from '../src/ui/tools.ts';
 import { World } from '../src/world-model/world.ts';
@@ -42,7 +42,8 @@ test('each page opens with its own layout, holding only panels it can hold, the 
   const want: Record<Page, string> = {
     // (D674) The same five lists at the left of every room, the one the room is for in front.
     map: '(([tools]@44 | [story,cast,maps*,shots,notes]@300 | [viewer] | [properties]@350) / [timebar]@84)',
-    history: '(([tools]@44 | [story,cast*,maps,shots,notes]@300 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
+    // (D677) History: its timeline under the map, 30 % of the window's height (334 without a window).
+    history: '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar]@334) | [properties*,looks]@310)',
     // (D656) a very small map in the corner, over the lists.
     timeline: '(([viewer]@196 / [story*,cast,maps,shots,notes])@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
     looks: '([tools]@44 | [library,story,cast*,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
@@ -61,13 +62,13 @@ test('each page opens with its own layout, holding only panels it can hold, the 
   }
 });
 
-test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the timeline opened there goes under the map, over the time bar', () => {
+test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the full Timeline opened there is a tab beside the time bar (D677)', () => {
   assert.ok(panelOn('timebar', 'history') && panelOn('timebar', 'map') && !['timeline', 'looks', 'shots', 'export'].some((p) => panelOn('timebar', p as Page)));
   assert.ok(panelOn('timeline', 'history'), 'the full timeline can still be opened in History');
   // Not in History's first layout: placed where homeDock puts it, not floating.
   const first = defaultDock('history');
   const opened = openPanel(first, 'timeline', homeDock('history'));
-  assert.equal(sig(opened.root), '(([tools]@44 | [story,cast*,maps,shots,notes]@300 | [viewer] | [properties*,looks]@310) / [timeline]@190 / [timebar]@84)');
+  assert.equal(sig(opened.root), '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar,timeline*]@334) | [properties*,looks]@310)');
   assert.deepEqual(opened.floats, []);
   // The time bar closed and opened again: back under the map.
   const closed = removePanel(first, 'timebar');
@@ -129,6 +130,8 @@ test('the layouts kept from before the five lists (D674): an untouched one becom
     timeline: split('row', [split('col', [stack([VIEWER]), stack(['groups', 'types'])], 320), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320)]),
   };
   for (const [page, root] of Object.entries(old)) assert.ok(sameShape(cleanDocks({ [page]: dock(root) })[page as Page].live, defaultDock(page as Page)), page);
+  // (D677) And History as it opened from D674 to D676, the full Timeline open in it or not.
+  for (const timeline of [false, true]) assert.ok(sameShape(cleanDocks({ history: { live: historyD674(timeline), saved: null }, organiser: 1 }).history.live, defaultDock('history')), `the Timeline open: ${timeline}`);
   // By hand: Events and Chapters are the Story list now; the others join them, what was in front stays there.
   const mine = split('row', [stack([VIEWER]), stack(['groups', 'types', 'events'], 0, 'types'), stack(['timeline', 'story-line'])]);
   assert.equal(sig(cleanDocks({ timeline: dock(mine) }).timeline.live.root), '([viewer] | [story,cast,maps,shots,notes,types*] | [timeline*,story-line])');

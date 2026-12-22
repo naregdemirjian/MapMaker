@@ -7,10 +7,10 @@
 // its start; asked for a date inside it, the land is taken to change hands evenly.
 import type { World } from '../world-model/world.ts';
 import { type Engine, leafDescendants, childrenMap, orderCmp } from '../temporal-engine/engine.ts';
-import { type Instant, compare, diffMs, NEG_INF } from '../core-time/index.ts';
+import { type Instant, addMs, compare, diffMs, toApproxYear, NEG_INF } from '../core-time/index.ts';
 
-/** Land that went from one holder to another (null: nobody). */
-export interface LandMove { from: string | null; to: string | null; area: number }
+/** Land that went from one holder to another (null: nobody), and the parcels it is made of. */
+export interface LandMove { from: string | null; to: string | null; area: number; faces: number[] }
 
 /** What one event changed of the land at one moment (an event without a name of its own too: the changes put in by hand, with a date). */
 export interface LandChange { t: Instant; end: Instant; eventId: string; effects: string[]; moves: LandMove[] }
@@ -61,7 +61,7 @@ export function* readLand(world: World, engine: Engine, spaceId: string, layerId
       c.effects.add(a.effectId);
       if (compare(a.end, c.end) > 0) c.end = a.end;
       const k = `${was ?? ''}>${now ?? ''}`, m = c.moves.get(k), area = arr.faceArea(f) * m2;
-      if (m) m.area += area; else c.moves.set(k, { from: was, to: now, area });
+      if (m) { m.area += area; m.faces.push(f); } else c.moves.set(k, { from: was, to: now, area, faces: [f] });
       if (was) c.parcels.set(was, (c.parcels.get(was) ?? 0) - 1);
       if (now) c.parcels.set(now, (c.parcels.get(now) ?? 0) + 1);
     }
@@ -146,3 +146,30 @@ export function standAt(l: LandLine | undefined, t: Instant): LandStand {
   for (let i = all.length - 1; i >= 0; i--) if (all[i].to && compare(all[i].to!, t) <= 0) return { is: 'gone', t: all[i].to! };
   return all.length && all[0].from ? { is: 'later', t: all[0].from } : { is: 'never' };
 }
+
+const everyHolder = new WeakMap<LandLedger, Map<number, Array<{ t: Instant; id: string | null }>>>();
+/** Who has held each parcel, in order: from when on, and who (null: nobody). Those nobody ever held are not in it. */
+export function holdersOf(land: LandLedger): Map<number, Array<{ t: Instant; id: string | null }>> {
+  let all = everyHolder.get(land);
+  if (all) return all;
+  everyHolder.set(land, (all = new Map()));
+  for (const c of land.changes) for (const m of c.moves) for (const f of m.faces) {
+    const l = all.get(f), one = { t: c.t, id: m.to };
+    if (l) l.push(one); else all.set(f, [one]);
+  }
+  return all;
+}
+
+/** Where the line of a country's land turns: at `y` (in years, as a timeline counts them), from how much to how much. */
+export interface LandTurn { y: number; was: number; now: number }
+const everyTurn = new WeakMap<LandLine, LandTurn[]>();
+/** Every turn of a country's land, in order: level between them, but for a change that takes a while (a slope from its start to its end). */
+export function turnsOf(l: LandLine): LandTurn[] {
+  let out = everyTurn.get(l);
+  if (out) return out;
+  const at = l.marks.flatMap((m) => (compare(m.end, m.t) > 0 ? [m.t, m.end] : [m.t])).filter((t) => compare(t, NEG_INF) > 0).sort(compare).filter((t, i, all) => !i || compare(t, all[i - 1]) !== 0);
+  everyTurn.set(l, (out = at.map((t) => ({ y: toApproxYear(t), was: landAt(l, addMs(t, -1)), now: landAt(l, t) }))));
+  return out;
+}
+/** What a country holds before its first turn. */
+export const landAtFirst = (l: LandLine): number => turnsOf(l)[0]?.was ?? landAt(l, NEG_INF);

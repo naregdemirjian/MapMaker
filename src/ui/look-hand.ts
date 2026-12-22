@@ -79,7 +79,7 @@ function press(list: Wearer[], give = false): boolean {
 /** Of what lies under the pointer, that which a look can be given to. */
 export function handUnder(list: Under[], kind: string): Under | undefined {
   const w = store.world!, of = (u: Under): Wearer | null => { const o = u.opens.selection; return o?.kind === 'entity' || o?.kind === 'feature' || o?.kind === 'disaster' ? { on: o.kind, id: o.id } : null; };
-  if (kind === 'strike') return list.find((u) => u.opens.selection?.kind === 'disaster');
+  if (kind === 'strike') return list.find((u) => { const o = u.opens.selection; return o?.kind === 'disaster' && !!strikeOf(w, o.id); });
   // (A country by its land or its name; its border could be its neighbour's.)
   return list.find((u) => { const at = of(u); return !!at && !u.key.startsWith('border:') && !u.key.startsWith('drawing:') && lookedKind(w, at) === kind; });
 }

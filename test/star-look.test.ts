@@ -81,7 +81,10 @@ test('the list of settings is sound: one of each, every one in a category, every
 });
 
 test('every shipped theme is complete, and they differ from one another', () => {
-  assert.equal(THEMES.length, 11);   // (D6005) the template Deep space and the ten classic looks
+  // (D6005, D6009) The ten classic looks, and the templates before them: Deep space, the Atlas. (A new template adds one: the count of the classic looks is the one that must hold.)
+  assert.equal(THEMES.filter((t) => t.family === 'classic').length, 10);
+  assert.equal(THEMES.filter((t) => t.family === 'template').length, THEMES.length - 10);
+  assert.ok(THEMES.length >= 12);
   assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length);
   assert.equal(new Set(THEMES.map((t) => t.name)).size, THEMES.length);
   assert.ok(THEME_BY_ID.has(DEFAULT_THEME));

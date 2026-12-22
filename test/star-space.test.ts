@@ -7,11 +7,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIELDS, FIELD, CATEGORIES, categoryShown } from '../src/star-look/fields.ts';
 import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, themeProblem } from '../src/star-look/themes.ts';
-import { galleryGroups, newMapLook } from '../src/star-look/look.ts';
+import { galleryGroups, newMapLook, parseLook } from '../src/star-look/look.ts';
 import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, deepStandIn } from '../src/star-look/space-fields.ts';
 import {
   srgbToLinear, linearToSrgb, luminosity, dustLight, lightAt, hollowSize, usualLight, lightHeldBack, starFlux, starReach, asLayer, layOver, pcg, hash2, seedOf, digest,
-  latticeAt, regionMask, autoStep, QUALITY_SCALE, type RGB,
+  latticeAt, regionMask, autoStep, QUALITY_SCALE, generationWeight, generationsAt, type RGB,
 } from '../src/star-look/space-math.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,12 +22,12 @@ test('the template "Deep space": first in the gallery, whole, and new maps still
   assert.ok(!themeProblem(deep));
   assert.deepEqual([deep.values['space.kind'], deep.values['stars.kind'], deep.values['territory.kind']], ['deep', 'lights', 'light']);
   const groups = galleryGroups(THEMES);
-  assert.deepEqual(groups.map((g) => [g.title, g.themes.length]), [['Templates', 1], ['Classic looks', 10]]);
+  assert.deepEqual([groups[0].title, groups[0].themes[0].id, groups[1].title, groups[1].themes.length], ['Templates', 'deep-space', 'Classic looks', 10]);
   assert.equal(DEFAULT_THEME, 'deep-field');
   assert.equal(NEW_MAP_THEME, 'deep-field', 'new maps change only in L5');
   assert.equal(newMapLook(), undefined);
   // No classic look draws Deep space, so none of them changes.
-  for (const t of THEMES.slice(1)) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
+  for (const t of groups[1].themes) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
 });
 
 test('every number of Deep space is a setting with a value, a range and plain words; its pages show only for it', () => {
@@ -140,4 +140,25 @@ test('a region the user drew becomes a soft mask with no outline left; the quali
   assert.equal(autoStep('coarse', { moving: 80 }), 'carry');
   assert.equal(autoStep('carry', { moving: 80 }), 'carry');
   assert.equal(autoStep('fine', { moving: 10 }), 'fine');
+});
+
+test('far in: the same clouds again, smaller each time; a kept look that names the clumps of an earlier build still opens', () => {
+  // (D6007) A generation counts nothing while its clouds are small on the picture, and comes in smoothly.
+  const from = Number(SPACE_VALUES['dust.againFrom']), to = Number(SPACE_VALUES['dust.againTo']), by = Number(SPACE_VALUES['dust.againStep']);
+  assert.deepEqual([from, to, by, SPACE_VALUES['dust.again'], SPACE_VALUES['dust.againFloor'], SPACE_VALUES['dust.againMost']], [53, 170, 8, 1, 0.12, 5]);
+  assert.equal(generationWeight(from, from, to), 0);
+  assert.equal(generationWeight(to, from, to), 1);
+  let last = 0;
+  for (let p = from; p <= to; p += 1) { const w = generationWeight(p, from, to); assert.ok(w >= last && w - last < 0.02, 'no jump'); last = w; }
+  // The whole trial map (clouds of 24 light-years, 8.84 points to one) and the plan's close-up are the design's own dust.
+  assert.equal(generationWeight((24 * 8.84) / by, from, to), 0);
+  assert.ok(generationWeight((24 * 8.84 * 2.3) / by, from, to) < 0.02);
+  assert.ok(generationWeight((24 * 8.84 * 6.4) / by, from, to) > 0.999);
+  assert.deepEqual([1, 8, 64, 2 ** 11.5].map((z) => generationsAt(24 * 8.84 * z, by, from)), [1, 2, 3, 5]);
+  // No hollow round a star unless the look asks; the two settings of round 2 are gone and are dropped on reading.
+  assert.equal(SPACE_VALUES['light.hollow'], 0);
+  assert.ok(!FIELD.has('dust.clumps') && !FIELD.has('dust.clumpSize'));
+  const kept = parseLook({ theme: 'deep-space', set: { 'dust.clumps': 0.36, 'dust.clumpSize': 1.5, 'dust.amount': 0.8 } });
+  assert.deepEqual(kept.set, { 'dust.amount': 0.8 });
+  for (const f of SPACE_FIELDS.filter((x) => x.key.startsWith('dust.again'))) assert.ok(f.label && f.hint && f.when, f.key);
 });

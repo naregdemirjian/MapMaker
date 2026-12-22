@@ -21,6 +21,8 @@ import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp,
 import { globePicture } from '../plan/picture.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
+import { useLitChange } from '../lit-change.ts';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 
 const FRAME_MS = 1000 / 60;
@@ -156,6 +158,7 @@ export function GlobePanel() {
         <div className="globe-panel" ref={panel} data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
+          {g.ready && !quiet && <GlobeChange at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} />}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -189,6 +192,11 @@ export function GlobePanel() {
   );
 }
 
+/** (D677) The change of land pointed at on History's timeline, on the globe too. */
+function GlobeChange({ at }: { at: { left: number; top: number } }) {
+  const lit = useLitChange(), seen = useGlobeSeen(!!lit), pic = lit && seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
+  return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><ChangeOnMap pic={pic} w={pic.width} h={pic.height} /></div>;
+}
 /**
  * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,
  * where that is asked for. (D672) Borders are drawn on the flat map; the note's are seen here.
@@ -416,8 +424,8 @@ export function GlobeLookPanel() {
           </div>
         </>}
         {!lamp && s.camera === 'eye' && <Check label="Stars and city lights as faint as they truly are" value={s.trueSky} onChange={(v) => set({ trueSky: v })} testId="globe-true-sky" hint="Off: the stars and the lights at night always show, as before. On: they show only when the eye has opened in the dark, as for an eye in space" />}
-        {!lamp && s.camera !== 'visible' && <Range label="Glare" value={s.glare} def={d.glare} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glare: v })} testId="globe-glare" hint="The star’s glare, as bright as the star truly is there: a burnt-out middle, a soft veil, thin streaks. 0: none" />}
-        {own && <Check label="The star’s grain and spots" value={s.starFace} onChange={(v) => set({ starFace: v })} testId="globe-star-face" hint="The fine shapes on your star’s face (drawn by lot, the same for a star always). Off: its face plain, darker toward its edge" />}
+        {!lamp && s.camera !== 'visible' && <Range label="Glare" value={s.glare} def={d.glare} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glare: v })} testId="globe-glare" hint="The star’s glare, as bright as the star truly is there: a burnt-out middle, a soft veil, thin streaks; a star that fills the sky spills its light over the picture. 0: none (such a star still glows at its edge)" />}
+        {own && <Check label="The star’s grain and spots" value={s.starFace} onChange={(v) => set({ starFace: v })} testId="globe-star-face" hint="Your star’s spots, and on a great cool giant the grain of its boiling skin (which places is by lot, the same for a star always). They show where the camera is set for its face: through a long lens, or True brightness toward A star’s face. Off: its face plain, darker toward its edge" />}
         <Range label="Exposure" value={s.exposure} def={d.exposure} min={-3} max={3} step={0.1} format={stops} onChange={(v) => set({ exposure: v })} testId="globe-exposure" hint="Brighter or darker, in stops (each doubles the light)" />
         <Range label="Glow" value={s.glow} def={d.glow} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glow: v })} testId="globe-glow" hint="The soft glow around bright things, as in a camera's lens" />
         <Range label="Grain" value={s.grain} def={d.grain} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ grain: v })} testId="globe-grain" hint="A camera's fine speckle over the picture" />

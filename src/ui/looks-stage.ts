@@ -4,7 +4,7 @@
 // on the map before it is given. Pure but for the store it reads and the camera it sets.
 import { strikeOf } from '../domain/strike-look-commands.ts';
 import { nuclearRings } from '../domain/disasters.ts';
-import type { DisasterThing } from '../domain/disaster-things.ts';
+import { disasterThings, type DisasterThing } from '../domain/disaster-things.ts';
 import { strikesOfThing } from '../render-engine/disaster-draw.ts';
 import { store } from './store.ts';
 import { makeView, type Camera } from '../render-engine/camera.ts';
@@ -105,10 +105,10 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     const box = eventsBox(w, engine, [ev.id], s.spaceId);
     return box ? { box } : null;
   }
-  // (D7007) A nuclear strike: as far round it as it reaches, on the day it strikes if the date viewed is before.
+  // (D7007) A nuclear strike or another disaster: as far round it as it reaches, on the day it strikes if the date viewed is before.
   if (sel.kind === 'disaster') {
-    const th = strikeOf(w, sel.id);
-    if (!th?.t || th.spaceId !== s.spaceId) return null;
+    const th = disasterThings(w).get(sel.id);
+    if (!th?.t || th.spaceId !== s.spaceId || th.look?.flat) return null;
     if (compare(s.time, th.t) < 0) s.setTime(th.t);
     return strikePoints(th);
   }
@@ -227,7 +227,7 @@ export function framable(w: World, sel: Sel): boolean {
   if (sel.kind === 'entity') return !!w.get('entity', sel.id);
   if (sel.kind === 'group') return w.all('entity').some((e) => e.group_id === sel.id);
   if (sel.kind === 'layer') { const l = w.get('layer', sel.id); return !!l && l.space_id === store.spaceId && l.kind !== 'field'; }
-  if (sel.kind === 'disaster') return !!strikeOf(w, sel.id);
+  if (sel.kind === 'disaster') { const th = disasterThings(w).get(sel.id); return !!th && !th.look?.flat; }
   return sel.kind === 'feature' || sel.kind === 'event';
 }
 
