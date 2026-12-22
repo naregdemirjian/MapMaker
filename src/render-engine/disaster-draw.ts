@@ -18,7 +18,10 @@ import type { World } from '../world-model/world.ts';
 import { calendarOfSpace } from '../world-model/world-settings.ts';
 import type { View } from './camera.ts';
 import { projectPoint, type Sheet } from './plane.ts';
-import { disasterThings, burntKm, type DisasterThing } from '../domain/disaster-things.ts';
+import { disasterThings, type DisasterThing } from '../domain/disaster-things.ts';
+import { lotsOf, oneStrike, setSeconds, setStrikes, type Lots, type Strikes } from '../domain/disaster-sets.ts';
+import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../domain/disaster-many.ts';
+import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
 import { daysBetween } from '../domain/fields.ts';
 import { nuclearRings, dangerZones, strikeLookAfter, type DisasterLook, type LookChange } from '../domain/disasters.ts';
 import { firesAt, lotNumber, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
@@ -32,12 +35,15 @@ const going = new Map<string, number>();
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 /** Sets strikes' seconds going from now (the working map). */
 export function playLooks(ids: Iterable<string>, at = nowMs()): void { for (const id of ids) going.set(id, at); }
-let held: number | null = null;
-/** (For photographs and tests: every strike's seconds held at one value; null lets them run again.) */
-export function holdLooksAt(sec: number | null): void { held = sec; }
+let held: number | { perDay: number } | null = null;
+/**
+ * (For photographs and tests: every strike's seconds held at one value, or at so many seconds for each day since it
+ * struck, so that a war's strikes are each at their own moment by the date alone; null lets them run again.)
+ */
+export function holdLooksAt(sec: number | { perDay: number } | null): void { held = sec; }
 /** Seconds on the screen since a strike was set going (infinite: not going, only what stays is shown). */
 export function liveSeconds(id: string, at = nowMs()): number {
-  if (held !== null) return held;
+  if (typeof held === 'number') return held;
   const t0 = going.get(id);
   if (t0 === undefined) return Infinity;
   const sec = (at - t0) / 1000;
@@ -47,7 +53,25 @@ export function liveSeconds(id: string, at = nowMs()): number {
 /** Whether any strike's seconds are running (the working map is then drawn again and again). */
 export function looksPlaying(at = nowMs()): boolean {
   for (const [id, t0] of going) if ((at - t0) / 1000 > STRIKE_SECONDS) going.delete(id);
-  return going.size > 0;
+  for (const [id, g] of goingSets) if (at > g.until) goingSets.delete(id);
+  return going.size > 0 || goingSets.size > 0;
+}
+// A set's strikes each have a start of their own on the screen's clock (not a number: not going).
+const goingSets = new Map<string, { at: Float64Array; until: number }>();
+/** Sets strikes of a set of `n` going: strike `j` in `after(j)` seconds from now (not a number: it is left as it is). */
+export function playSetLooks(id: string, n: number, after: (j: number) => number, at = nowMs()): void {
+  let g = goingSets.get(id);
+  if (!g || g.at.length !== n) { g = { at: new Float64Array(n).fill(NaN), until: 0 }; goingSets.set(id, g); }
+  for (let j = 0; j < n; j++) { const a = after(j); if (a === a) { g.at[j] = at + 1000 * a; if (g.at[j] + 1000 * STRIKE_SECONDS > g.until) g.until = g.at[j] + 1000 * STRIKE_SECONDS; } }
+}
+/** Seconds on the screen since strike `j` of a set was set going (infinite: not going; below 0: it is yet to come in a playing over). */
+function liveSecondsOf(id: string, j: number, at: number): number {
+  const g = goingSets.get(id);
+  if (!g) return Infinity;
+  const t0 = g.at[j];
+  if (t0 !== t0) return Infinity;
+  const sec = (at - t0) / 1000;
+  return sec > STRIKE_SECONDS ? Infinity : sec;
 }
 
 // ---- A look tried before it is kept (pointing at a picture in the row): these strikes drawn as if changed so.
@@ -291,308 +315,396 @@ function drawLight(ctx: Ctx, a: Above): void {
   if (fl) stamp(ctx, FLASH(), a.x, a.y, 2 * Math.max(7 * min, (fl.radius / 15) * 1.15 * a.L), 0, fl.alpha);
 }
 
-// ---- What lies on the ground is drawn apart, cut by the map's land, and laid over.
-let scratch: Picture | null = null;
-/**
- * Draws with `draw` and lays the result on `ctx` (picture pixels), kept to the land where the map has a picture of its
- * land (`land`: as large as the picture, or smaller at the same shape). `box`: the part of the picture drawn on.
- */
-function onLand(ctx: Ctx, land: CanvasImageSource | null, box: [number, number, number, number], blend: GlobalCompositeOperation, draw: (g: Ctx) => void): void {
-  const W = ctx.canvas.width, H = ctx.canvas.height;
-  const x0 = Math.max(0, Math.floor(box[0])), y0 = Math.max(0, Math.floor(box[1])), x1 = Math.min(W, Math.ceil(box[2])), y1 = Math.min(H, Math.ceil(box[3])), w = x1 - x0, h = y1 - y0;
-  if (w <= 0 || h <= 0) return;
-  if (!land) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = blend; draw(ctx); ctx.restore(); return; }
-  if (!scratch || scratch.width < w || scratch.height < h) scratch = canvasOf(Math.max(w, scratch?.width ?? 0, 256), Math.max(h, scratch?.height ?? 0, 256));
-  const g = ctxOf(scratch);
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-  g.clearRect(0, 0, w, h);
-  g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  g.setTransform(1, 0, 0, 1, -x0, -y0);
-  draw(g);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 1;
-  const lw = (land as { width: number }).width, lh = (land as { height: number }).height, kx = lw / W, ky = lh / H;
-  g.drawImage(land, x0 * kx, y0 * ky, w * kx, h * ky, 0, 0, w, h);
-  g.restore();
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = blend; ctx.drawImage(scratch, 0, 0, w, h, x0, y0, w, h); ctx.restore();
-}
-
-// ---- The frame: where a place falls on the picture, and how the map stretches the ground there.
+// ---- The frame (D13002): every strike of the map with a look named, a single one or one of a brushed set, as rows of
+// stamps for the graphics card (`disaster-stamps.ts`), far out and close in by the same rules; words and dashed lines
+// are drawn after, on the map's own picture.
 export interface LooksFrame {
   world: World; spaceId: string; t: Instant; view: View; sheet: Sheet;
   /** A film's clock: screen seconds since the frame that shows a moment (absent: the working map, where strikes are set going). */
   secondsSince?: (t0: Instant) => number;
   /** Screen seconds into a film (0 on the working map): for what flickers. */
   mediaSeconds?: number;
-  /** The map's land as a picture over the whole frame (null: the map has none; nothing is cut). Asked for only when needed. */
-  land: () => CanvasImageSource | null;
+  /** The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none; nothing is cut). Asked for only when needed. */
+  land: () => { canvas: CanvasImageSource; key: string } | null;
 }
-interface Spot { x: number; y: number; shape: Shape; k: number; lon: number }
 
-/** (For tests: what the last frame drew.) */
-export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, ms: 0 };
+/** (For tests: what the last frame drew, and what it cost: `ms` all of ours, `card` the graphics card's share of it.) */
+export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0 };
+
+const pictureSheet = { now: null as PictureSheet | null };
+const layers = new StampLayers();
+const slotOf = (key: string, size: number, pic: () => Picture): Slot | null => {
+  const sh = pictureSheet.now ?? (pictureSheet.now = new PictureSheet());
+  return sh.slot(key, size, (c, s) => c.drawImage(pic() as CanvasImageSource, 0, 0, s, s));
+};
+/** A soft round spot (for what is summed: far fires, the pall). */
+const SOFT = () => glow('soft', [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.72)'], [0.55, 'rgba(255,255,255,0.26)'], [0.8, 'rgba(255,255,255,0.06)'], [1, 'rgba(255,255,255,0)']]);
+/** A hard small spot with a soft rim (a fire's bright point from far). */
+const CORE = () => glow('core', [[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.9)'], [0.75, 'rgba(255,255,255,0.25)'], [1, 'rgba(255,255,255,0)']]);
+/** Fallout lying downwind of a strike (the wind to the right): a streak, widest a third of the way out, patchy, thinning to nothing. Four of them. */
+function streakPicture(v: number): Picture {
+  return picture(`streak:${v}`, 160, (x, s) => {
+    const im = x.createImageData(s, s);
+    for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
+      const u = (i + 0.5) / s, w = ((j + 0.5) / s - 0.5) * 2;
+      // (Its middle line wavers; its half-width swells then narrows; hot spots along it.)
+      const mid = 0.16 * (fbm(u * 3 + 5, 1.5, 800 + v, 3) - 0.5) * u * 2, half = 0.07 + 0.3 * Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 0.7 * (0.7 + 0.6 * fbm(u * 4, 7, 820 + v, 2));
+      const across = Math.max(0, 1 - Math.abs(w - mid) / half), along = smooth(u / 0.06) * (1 - smooth((u - 0.45) / 0.55)) ** 1.3;
+      const patch = 0.35 + 0.95 * fbm(i / 13, j / 9, 840 + v, 4), al = smooth(across) * along * patch, p = 4 * (j * s + i);
+      im.data[p] = im.data[p + 1] = im.data[p + 2] = 255; im.data[p + 3] = 255 * clamp(al);
+    }
+    x.putImageData(im, 0, 0);
+  });
+}
+
+// (Rows kept from frame to frame for the strikes in view: where each is, how the map stretches the ground there, which
+// group and which of its strikes, its age and its seconds.)
+let room = 0, vx = new Float32Array(0), vy = new Float32Array(0), vk = new Float32Array(0), vsh = new Float32Array(0), vage = new Float64Array(0), vsec = new Float64Array(0), vgroup = new Int32Array(0), vj = new Int32Array(0), vthin = new Float32Array(0);
+function roomFor(n: number): void {
+  if (n <= room) return;
+  const m = Math.max(1024, 2 * room, n), grow = <T extends Float32Array | Float64Array | Int32Array>(a: T, k = 1): T => { const b = new (a.constructor as new (n: number) => T)(m * k); b.set(a); return b; };
+  vx = grow(vx); vy = grow(vy); vk = grow(vk); vsh = grow(vsh, 4); vage = grow(vage); vsec = grow(vsec); vgroup = grow(vgroup); vj = grow(vj); vthin = grow(vthin);
+  room = m;
+}
+const DAY = 86_400_000;
+const after = (t: Instant, days: number): Instant => { const ms = t.ms + Math.round(days * DAY), d = Math.floor(ms / DAY); return { day: t.day + d, ms: ms - d * DAY }; };
+const ones = new WeakMap<DisasterThing, Strikes>();
+/** A thing's strikes as rows: a set's, or the one it is. */
+export function strikesOfThing(th: DisasterThing): Strikes {
+  if (th.set) return setStrikes(th.set);
+  let s = ones.get(th);
+  if (!s) { s = oneStrike(th.at, th.size, th.parts[0]?.source.seed ?? 1); ones.set(th, s); }
+  return s;
+}
+const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
+const mul = (A: readonly number[], b0: number, b1: number, b2: number, b3: number, o: number[]) => { o[0] = A[0] * b0 + A[2] * b1; o[1] = A[1] * b0 + A[3] * b1; o[2] = A[0] * b2 + A[2] * b3; o[3] = A[1] * b2 + A[3] * b3; return o; };
+
+interface Group { th: DisasterThing; look: DisasterLook; s: Strikes; lots: Lots; age0: number; sec: (j: number, age: number) => number; wind: number | null; ground: boolean; tried: boolean }
 
 /**
  * Every nuclear strike of the map with a look named, as it is at `t`, drawn on `ctx`. Those kept from before (no look
  * named) are left to the drawing of before.
  */
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
-  Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, ms: 0 });
+  Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0 });
   const began = nowMs();
   const { world, spaceId, t, view, sheet } = f;
   const space = world.get('map_space', spaceId);
   if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
-  const all: Array<{ th: DisasterThing; look: DisasterLook; age: number }> = [];
+  const groups: Group[] = [];
+  const at = nowMs();
   for (const th of disasterThings(world).values()) {
     if (th.kind !== 'nuclear' || th.spaceId !== spaceId || !th.t || !th.look?.appearance || compare(th.t, t) > 0) continue;
     const look = lookNow(th);
-    if (look?.appearance) all.push({ th, look, age: daysBetween(th.t, t) });
+    if (!look?.appearance) continue;
+    const s = strikesOfThing(th), t0 = th.t, tried = !!preview?.ids.has(th.id);
+    let sec: Group['sec'];
+    if (tried) { const v = preview!.change.appearance === 'realistic' ? 6.5 : Infinity; sec = () => v; }
+    else if (held !== null) { const h = held; sec = typeof h === 'number' ? () => h : (_j, age) => age * h.perDay; }
+    else if (f.secondsSince) { const since = f.secondsSince, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
+    else { const id = th.id; sec = th.set ? (j) => liveSecondsOf(id, j, at) : () => liveSeconds(id, at); }
+    groups.push({ th, look, s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried });
+    lastLooks.strikes += s.n;
   }
-  if (!all.length) return;
+  if (!groups.length) return;
   const Rkm = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
   const [pk, pe, pf] = sheet.placement(view);
   const m = ctx.getTransform().multiply(new DOMMatrix([pk, 0, 0, pk, pe, pf]));
-  const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
-  const toScreen = (lon: number, lat: number, copy: number): [number, number] | null => {
-    const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
-    if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
-    const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S;
-    return [m.a * sx + m.c * sy + m.e, m.b * sx + m.d * sy + m.f];
+  const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90, kind = sheet.kind, S = sheet.S;
+  let PX = 0, PY = 0;
+  const toScreen = (lon: number, lat: number): boolean => {
+    const [px, py] = projectPoint(kind, lon - sheet.lonRef, lat > maxLat ? maxLat : lat < -maxLat ? -maxLat : lat);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+    const sx = (px - sheet.ox) * S, sy = (py - sheet.oy) * S;
+    PX = m.a * sx + m.c * sy + m.e; PY = m.b * sx + m.d * sy + m.f;
+    return true;
   };
-  /** The place `km` from a place towards a bearing (radians from north), on the sphere. */
-  const destination = (from: [number, number], km: number, b: number): [number, number] => {
-    const d = km / Rkm, p1 = from[1] * rad;
-    const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
-    return [from[0] + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2)) / rad, p2 / rad];
-  };
-  /** Where a place falls on the picture, in each copy of the planet shown within `reachKm` of the picture; the map's stretch there. */
-  const spots = (at: [number, number], reachKm: number, marginPx: number): Spot[] => {
-    const reach = Math.min(89, reachKm / Rkm / rad + 0.01), wide = reach / Math.max(0.05, Math.cos(at[1] * rad));
-    const out: Spot[] = [];
-    for (const copy of sheet.copies([at[0] - wide, at[1] - reach, at[0] + wide, at[1] + reach])) {
-      const p = toScreen(at[0], at[1], copy);
-      if (!p) continue;
-      // (A kilometre east and north of it, on the picture: by a step small enough to be straight, large enough to be exact.)
-      const step = Math.max(0.5, Math.min(50, reachKm / 4 || 1)), e = toScreen(...destination(at, step, Math.PI / 2), copy), n = toScreen(...destination(at, step, 0), copy);
-      if (!e || !n) continue;
-      const ax = (e[0] - p[0]) / step, ay = (e[1] - p[1]) / step, bx = (n[0] - p[0]) / step, by = (n[1] - p[1]) / step;
-      const k = Math.sqrt(Math.abs(ax * by - ay * bx));
+  // (About how many screen points a kilometre is, at the middle of the picture: for what is left out before it is placed exactly.)
+  const k0 = (S * Math.hypot(m.a, m.b)) / Rkm, perDeg = Rkm * rad;
+
+  // ---- Which strikes are in the picture, where, and how the map stretches the ground there.
+  let nv = 0;
+  for (let g = 0; g < groups.length; g++) {
+    const G = groups[g], s = G.s, ex = G.look.extras, long = (ex?.smoke ? 420 : 0) + (ex?.fallout ? 260 : 0);
+    const reachDeg = Math.min(60, (long + 400) / perDeg + 60 * u / (k0 * perDeg));
+    const copies = sheet.copies([s.box[0] - reachDeg * 2, Math.max(-90, s.box[1] - reachDeg), s.box[2] + reachDeg * 2, Math.min(90, s.box[3] + reachDeg)]);
+    for (const copy of copies) for (let j = 0; j < s.n; j++) {
+      const age = G.age0 - s.delay[j];
+      if (age < 0) continue;
+      const lon = s.lon[j] + 360 * copy, lat = s.lat[j];
+      if (!toScreen(lon, lat)) continue;
+      const x = PX, y = PY, c = Math.cbrt(s.kt[j]);
+      // (Its light reaches about one and a half kilometres for each kiloton's cube root; three times that for the map's stretch.)
+      const far = (4.8 * c + long) * k0 * 2 + 70 * u;
+      if (x < -far || y < -far || x > W + far || y > H + far) continue;
+      // (A step east and a step north of it on the picture: how many screen points a kilometre is there, each way.)
+      const dLat = lat > 80 ? -0.04 : 0.04, dLon = 0.04 / Math.max(0.05, Math.cos(lat * rad));
+      if (!toScreen(lon + dLon, lat)) continue;
+      const ax = (PX - x) / (0.04 * perDeg), ay = (PY - y) / (0.04 * perDeg);
+      if (!toScreen(lon, lat + dLat)) continue;
+      const bx = (PX - x) / (dLat * perDeg), by = (PY - y) / (dLat * perDeg), k = Math.sqrt(Math.abs(ax * by - ay * bx));
       if (!(k > 0) || !Number.isFinite(k)) continue;
-      const far = reachKm * Math.max(Math.hypot(ax, ay), Math.hypot(bx, by)) + marginPx;
-      if (p[0] < -far || p[1] < -far || p[0] > W + far || p[1] > H + far) continue;
+      roomFor(nv + 1);
+      const sec = G.sec(j, age);
+      // (In a playing over on the working map: yet to come.)
+      if (sec < 0) continue;
+      vx[nv] = x; vy[nv] = y; vk[nv] = k; vage[nv] = age; vsec[nv] = sec; vgroup[nv] = g; vj[nv] = j;
       // (East to the right, south down, as a matrix of area 1.)
-      out.push({ x: p[0], y: p[1], shape: [ax / k, ay / k, -bx / k, -by / k], k, lon: at[0] + 360 * copy });
+      vsh[4 * nv] = ax / k; vsh[4 * nv + 1] = ay / k; vsh[4 * nv + 2] = -bx / k; vsh[4 * nv + 3] = -by / k;
+      nv++;
     }
-    return out;
-  };
-  /** A circle on the sphere round a place, `km` out, as a path on the picture (one copy), and its northernmost point. */
-  // (As many points as its size on the screen asks for: a ring a few points wide needs no more than a few dozen.)
-  const circle = (at: [number, number], km: number, copy: number, px = Infinity): { path: Path2D; top: [number, number] | null; ne: [number, number] | null; bottom: [number, number] | null; box: [number, number, number, number] } => {
-    const path = new Path2D();
-    let on = false, top: [number, number] | null = null, ne: [number, number] | null = null, bottom: [number, number] | null = null;
-    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-    const n = 8 * clamp(Math.ceil(px / (5 * u)), 3, 12);
-    for (let i = 0; i <= n; i++) {
-      const q = toScreen(...destination(at, km, (i / n) * 2 * Math.PI), copy);
-      if (!q) { on = false; continue; }
-      if (i === 0) top = q; if (i === n / 8) ne = q; if (i === n / 2) bottom = q;
-      box[0] = Math.min(box[0], q[0] - 2); box[1] = Math.min(box[1], q[1] - 2); box[2] = Math.max(box[2], q[0] + 2); box[3] = Math.max(box[3], q[1] + 2);
-      if (on) path.lineTo(q[0], q[1]); else { path.moveTo(q[0], q[1]); on = true; }
-    }
-    path.closePath();
-    return { path, top, ne, bottom, box };
-  };
-  const secOf = (th: DisasterThing): number => {
-    if (preview?.ids.has(th.id)) return preview.change.appearance === 'realistic' ? 6.5 : Infinity;
-    return f.secondsSince ? f.secondsSince(th.t!) : liveSeconds(th.id);
-  };
-  let land: CanvasImageSource | null | undefined;
-  const frameAt = ctx.getTransform();
-  // (Asked for with the frame's own placing: the map makes its land's picture by it.)
-  const landNow = () => { if (land === undefined) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); } return land; };
+  }
+  lastLooks.seen = nv;
+  if (!nv) { lastLooks.ms = nowMs() - began; return; }
+  // How crowded each place is: a point of light is smaller and fainter the more crowd round it.
+  const crowd = new Crowd(W, H, CROWD_CELL * u);
+  for (let i = 0; i < nv; i++) crowd.add(vx[i], vy[i]);
+  for (let i = 0; i < nv; i++) vthin[i] = thinOf(crowd.near(vx[i], vy[i]));
+
+  layers.clear();
+  const L = layers, sh4 = [1, 0, 0, 1], M = [0, 0, 0, 0], M2 = [0, 0, 0, 0];
+  const dotS = slotOf('dot', 64, DOT), flashS = slotOf('flash', 64, FLASH), fireS = slotOf('fire', 64, FIRE), emberS = slotOf('ember', 64, EMBER), sootS = slotOf('soot', 64, SOOT), softS = slotOf('soft', 64, SOFT), coreS = slotOf('core', 64, CORE);
   const cal = calendarOfSpace(space);
+  const labels: Array<{ x: number; y: number; text: string; px: number; alpha: number; colour?: string }> = [];
+  const zones: Array<{ x: number; y: number; shape: number[]; r: number; km: number; sign: boolean }> = [];
+  const signs: number[] = [];
+  const named: Array<{ i: number; r: number[]; rings: ReturnType<typeof nuclearRings> }> = [];
+  let smokeWind = 0, smokeWinds = 0;
+  const seenIn = new Set<number>();
 
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < nv; i++) {
+    const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
+    const stays = staysAt(style, age);
+    if (!seenIn.has(g)) { seenIn.add(g); if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
+    const c = Math.cbrt(kt), gr = G.ground, least = !style?.trueSize, yf = yieldShare(kt);
+    const shape = [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]];
+    const playing = Number.isFinite(sec) && sec < STRIKE_SECONDS && !G.tried;
 
-  // ---- Realistic: the ground first (burnt ground, then its fires as light), cut to the land; then what is in the air.
-  const above: Above[] = [];
-  const names: Array<{ x: number; y: number; text: string; alpha: number }> = [];
-  for (const { th, look, age } of all) {
-    if (look.appearance !== 'realistic') continue;
-    const stays = staysAt(look.style, age), lot = strikeLot(th.parts[0]?.source.seed ?? 1), sec = secOf(th), m0 = strikeMoment(sec, lot);
-    const burst = look.burst ?? 'air', rings = nuclearRings(th.size, burst), fire = rings[4].km * lot.scale, houses = rings[2].km * lot.scale, light = rings[0].km, least = !look.style?.trueSize;
-    if (Number.isFinite(sec) && sec < STRIKE_SECONDS && !preview?.ids.has(th.id)) lastLooks.playing++;
-    for (const s of spots(th.at, 1.3 * light, 12 * u)) {
-      const near = nearOf(houses * s.k, u);
+    if (look.appearance === 'symbol') { if (stays > 0) { signs.push(i); if (playing && sec < 1.2) lastLooks.playing++; } }
+    else if (look.appearance === 'realistic') {
+      // From above. Sizes on the screen, true to the map: `R` the fireball at its largest, `Hs` how far most houses fell,
+      // `Ls` how far windows broke. Far out each has a least size, by its yield and by the crowd round it.
+      const scale = lots.scale[j], R = 0.07 * kt ** 0.4 * scale * k, Hs = 0.59 * c * (gr ? 0.7 : 1) * scale * k, Ls = 1.56 * c * (gr ? 0.65 : 1) * k;
+      const near = nearOf(Hs, u), small = least ? yf * thin * u : 0;
+      if (playing) lastLooks.playing++;
       // (Far out a round point; nearer, stretched as the map stretches the ground.)
-      const shape: Shape = [lerp(1, s.shape[0], near), lerp(0, s.shape[1], near), lerp(0, s.shape[2], near), lerp(1, s.shape[3], near)];
-      above.push({ x: s.x, y: s.y, R: fire * s.k, H: houses * s.k, L: light * s.k, shape, lot, m: m0, fires: firesAt(age), stays, wind: look.wind === 'none' ? null : th.windDeg * rad, seed: th.parts[0]?.source.seed ?? 1, least, unit: u });
-      if (look.extras?.name && stays > 0) names.push({ x: s.x, y: s.y + Math.max(1.3 * houses * s.k, 4 * u) + 12 * u, text: nameOf(world, th, cal), alpha: stays });
-    }
-    lastLooks.realistic++;
-  }
-  if (above.length) {
-    const box = (reach: (a: Above) => number): [number, number, number, number] => {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const a of above) { const r = 1.5 * reach(a) + 2; x0 = Math.min(x0, a.x - r); y0 = Math.min(y0, a.y - r); x1 = Math.max(x1, a.x + r); y1 = Math.max(y1, a.y + r); }
-      return [x0, y0, x1, y1];
-    };
-    if (above.some((a) => a.m.ground * a.stays > 0.004)) onLand(ctx, landNow(), box((a) => Math.max(5 * u, 1.85 * a.H)), 'source-over', (g) => { for (const a of above) drawBurn(g, a); });
-    if (above.some((a) => a.m.fires * a.fires * a.stays > 0.004)) onLand(ctx, landNow(), box((a) => Math.max(5 * u, 1.5 * a.H)), 'lighter', (g) => { g.globalCompositeOperation = 'lighter'; for (const a of above) drawFires(g, a); });
-  }
-
-  // ---- Rings: each effect's reach as a thin named ring, its tint on the land only; far out a small mark.
-  type Ringed = { mid: [number, number]; stays: number; small: number; come: number; names: boolean; rings: ReturnType<typeof nuclearRings>; drawn: Array<{ r: ReturnType<typeof nuclearRings>[number]; c: ReturnType<typeof circle> }> };
-  const ringed: Ringed[] = [];
-  for (const { th, look, age } of all) {
-    if (look.appearance !== 'rings') continue;
-    const stays = staysAt(look.style, age);
-    if (stays <= 0) continue;
-    const rings = nuclearRings(th.size, look.burst ?? 'air'), least = !look.style?.trueSize, sec = secOf(th);
-    // (Arriving, on the screen's clock: the rings run out to their places in half a second.)
-    const come = Number.isFinite(sec) ? smooth(sec / 0.5) : 1;
-    for (const s of spots(th.at, rings[0].km, 40 * u)) {
-      // (Told from its size on the screen before any ring is worked out: far out it is a mark, and costs no more.)
-      const outer = rings[0].km * s.k, small = least ? 1 - smooth((outer / u - 5) / 5) : 0;
-      if (small >= 1) { ringed.push({ mid: [s.x, s.y], stays, small, come, names: false, rings, drawn: [] }); continue; }
-      if (outer < 0.6 * u) continue;
-      const copy = Math.round((s.lon - th.at[0]) / 360);
-      ringed.push({ mid: [s.x, s.y], stays, small, come, names: look.style?.ringNames !== false && come >= 1, rings, drawn: rings.map((r) => ({ r, c: circle(th.at, Math.max(1e-3, r.km * come), copy, r.km * come * s.k) })) });
-      if (look.extras?.name) { const low = ringed[ringed.length - 1].drawn[0].c.bottom; names.push({ x: s.x, y: Math.max(s.y + 8 * u, low ? low[1] : s.y) + 12 * u, text: nameOf(world, th, cal), alpha: stays }); }
-    }
-    lastLooks.rings++;
-  }
-  if (ringed.length) {
-    // Their tints, all at once, on the land only.
-    const tinted = ringed.filter((g) => g.drawn.length);
-    if (tinted.length) {
-      const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const g of tinted) { const b = g.drawn[0].c.box; box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]); }
-      onLand(ctx, landNow(), box, 'source-over', (g2) => { for (const g of tinted) { g2.globalAlpha = g.stays * (1 - g.small); for (const d of g.drawn) { g2.fillStyle = `${d.r.color}24`; g2.fill(d.c.path); } } g2.globalAlpha = 1; });
-    }
-    ctx.lineJoin = 'round';
-    for (const g of ringed) {
-      const mid = g.mid, size = (c: ReturnType<typeof circle>) => (c.top ? Math.hypot(c.top[0] - mid[0], c.top[1] - mid[1]) : 0);
-      if (g.drawn.length) {
-        ctx.globalAlpha = g.stays * (1 - g.small);
-        for (const d of g.drawn) {
-          ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 2.8 * u; ctx.stroke(d.c.path);
-          ctx.strokeStyle = d.r.color; ctx.lineWidth = 1.5 * u; ctx.stroke(d.c.path);
+      sh4[0] = lerp(1, shape[0], near); sh4[1] = lerp(0, shape[1], near); sh4[2] = lerp(0, shape[2], near); sh4[3] = lerp(1, shape[3], near);
+      const pace = lots.pace[j];
+      const mo = playing ? strikeMoment(sec, { pace, reach: lots.reach[j], stretch: lots.stretch[j] }) : SETTLED;
+      // The burnt ground (stays): out to about where most houses fell, its edge uneven, each turned its own way; far out a soft dark spot.
+      const trueHalf = 1.8 * Hs, half = Math.max(5.2 * small, trueHalf), burnA = mo.ground * stays * lerp(0.8, 0.92, near);
+      if (burnA > 0.004 && half > 0.2) {
+        const spot = least ? 1 - smooth((trueHalf / u - 5) / 7) : 0;
+        if (spot < 1) { const v = lots.burn[j], tn = lots.turn[j]; mul(sh4, half * Math.cos(tn), half * Math.sin(tn), -half * Math.sin(tn), half * Math.cos(tn), M); L.put(L.burn, slotOf(`burn:${v}`, 192, () => burnPicture(v)), x, y, M[0], M[1], M[2], M[3], burnA * (1 - spot)); }
+        if (spot > 0) L.dot(L.burn, sootS, x, y, 2.9 * half, burnA * spot);
+      }
+      // Fires in the ruins, dying down over days: close in small points, each strike its own scatter; far out one glow,
+      // as a town burning is seen at night, and where many burn their light adds up.
+      const on = mo.fires * firesAt(age) * stays;
+      if (on > 0.004) {
+        if (near < 1 && least) {
+          L.dot(L.fire, softS, x, y, Math.max(21 * small, 3.2 * Hs), 0.4 * on * (1 - near));
+          L.dot(L.fire, coreS, x, y, Math.max(7.5 * small, 1.1 * Hs), Math.min(1, 1.7 * on) * (1 - near));
         }
-        // Their names, each at the top of its ring where it has room (not over the ring inside it, nor the one outside).
-        if (g.names) {
-          const fs = 11.5 * u;
-          let above0 = -Infinity;
-          for (let i = g.drawn.length - 1; i >= 0; i--) {
-            const d = g.drawn[i], r = size(d.c), inner = i + 1 < g.drawn.length ? size(g.drawn[i + 1].c) : 0;
-            if (!d.c.top || r < 22 * u || r - inner < 1.5 * fs || r - above0 < 1.5 * fs) continue;
-            const short = RING_NAMES[d.r.key], km = d.r.km >= 10 ? `${d.r.km.toFixed(0)} km` : `${d.r.km.toFixed(1)} km`;
-            words(ctx, r > 62 * u ? `${short} · ${km}` : short, d.c.top[0], d.c.top[1] + 0.85 * fs, fs, { colour: d.r.color });
-            above0 = r;
+        if (near > 0) {
+          let st = (s.seed[j] * 2654435761) >>> 0 || 1;
+          const h = () => { st = (st + 0x6d2b79f5) >>> 0; let q = st; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+          const reach = 1.15 * Hs, count = Math.ceil(lots.fires[j] * Math.min(1, 0.35 + near));
+          for (let e = 0; e < count; e++) {
+            const ang = h() * 2 * Math.PI, d = Math.sqrt(h()) * reach, sz = h(), own = lerp(0.5, 1, h()), left = clamp((on - (1 - own) * 0.9) / 0.35);
+            const ex = d * Math.cos(ang), ey = d * Math.sin(ang);
+            L.dot(L.fire, emberS, x + sh4[0] * ex + sh4[2] * ey, y + sh4[1] * ex + sh4[3] * ey, Math.max(2.6 * u, lerp(0.08, 0.2, sz) * Hs), near * left * own);
           }
         }
       }
-      if (g.small > 0) {
-        // (Far out: a small ring and dot in the rings' colours, so that it is never unseen.)
-        ctx.globalAlpha = g.stays * g.small;
-        ctx.beginPath(); ctx.arc(mid[0], mid[1], 5.5 * u, 0, 7); ctx.fillStyle = 'rgba(18,19,22,0.5)'; ctx.fill(); ctx.strokeStyle = g.rings[1].color; ctx.lineWidth = 1.5 * u; ctx.stroke();
-        ctx.beginPath(); ctx.arc(mid[0], mid[1], 1.9 * u, 0, 7); ctx.fillStyle = g.rings[4].color; ctx.fill();
+      if (playing) {
+        // The shock wave: a thin pale ring running out once; far out it still runs out a little way, so that it is seen.
+        const sw = mo.shock, show = Math.max(near, least ? 0.62 : 0);
+        if (sw && show > 0) {
+          const kk = Math.max(Ls, 15 * small) / 14, rr = sw.radius * kk;
+          L.ring(L.shock, x, y, sh4, rr, Math.max(1.2 * u, sw.width * kk), 1, 1, 1, sw.alpha * show);
+          L.ring(L.shock, x, y, sh4, Math.max(0.1, rr - 0.6 * kk), Math.max(3 * u, 1.1 * kk), 1, 1, 1, 0.21 * sw.alpha * show);
+        }
+        // The cloud's top from above with its shadow to the south-east: it rises (grows), drifts with the wind, stretches along it and thins.
+        const cl = mo.cloud;
+        if (cl && near > 0) {
+          const kk = Hs / 2.35, cr = cl.radius * kk, w = G.wind, dx = w === null ? 0 : cl.drift * kk * Math.sin(w), dy = w === null ? 0 : -cl.drift * kk * Math.cos(w);
+          const stc = w === null ? 1 : cl.stretch, wa = w === null ? 0 : Math.PI / 2 - w, tone = lots.tone[j] < 0.45 ? 0 : lots.tone[j] < 0.8 ? 1 : 2, v = lots.cloud[j], tn = wa + lots.turn[j];
+          // (Turned its own way, stretched along the wind, laid as the map stretches the ground.)
+          mul([Math.cos(-wa), Math.sin(-wa), -Math.sin(-wa), Math.cos(-wa)], stc * Math.cos(tn), Math.sin(tn) / Math.sqrt(stc), -stc * Math.sin(tn), Math.cos(tn) / Math.sqrt(stc), M2);
+          mul(sh4, cr * M2[0], cr * M2[1], cr * M2[2], cr * M2[3], M);
+          const cx = x + sh4[0] * dx + sh4[2] * dy, cy = y + sh4[1] * dx + sh4[3] * dy, ox = 0.5 * cr, oy = 0.5 * cr;
+          L.put(L.shadow, slotOf(`shadow:${v}`, CLOUD_PX, () => shadowPicture(v)), cx + sh4[0] * ox + sh4[2] * oy, cy + sh4[1] * ox + sh4[3] * oy, M[0], M[1], M[2], M[3], cl.shadow * near);
+          L.put(L.cloud, slotOf(`cloud:${v}:${tone}`, CLOUD_PX, () => cloudPicture(v, tone)), cx, cy, M[0], M[1], M[2], M[3], cl.alpha * near);
+        }
+        // The fireball (white, then yellow, orange, dark red) and the flash (half a second of white): both add light.
+        if (mo.fireball) L.dot(L.light, fireS, x, y, 2.6 * Math.max(3.6 * small, mo.fireball.radius * R), mo.fireball.alpha);
+        if (mo.flash) L.dot(L.light, flashS, x, y, 2 * Math.max(13 * small, (mo.flash.radius / 15) * 1.15 * Ls), mo.flash.alpha);
       }
-      ctx.globalAlpha = 1;
+      if (look.extras?.name && !G.th.set && stays > 0) labels.push({ x, y: y + Math.max(1.3 * Hs, 4 * u) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
+    } else if (stays > 0) {
+      // Rings: each effect's reach. Summed over all the strikes, so that where they overlap there is one outline and one
+      // tint for each effect. Far out a strike's rings keep a least size, so that the attack's reach is still seen.
+      const come = Number.isFinite(sec) ? smooth(sec / 0.5) : 1, rings = ringKm(kt, gr);
+      const outer = rings[0] * k, grow = (least ? Math.max(1, (5.2 * yf * u) / Math.max(outer, 1e-6)) : 1) * come, near = smooth((outer / u - 6) / 10);
+      if (outer * grow >= 0.5 * u) {
+        sh4[0] = lerp(1, shape[0], near); sh4[1] = lerp(0, shape[1], near); sh4[2] = lerp(0, shape[2], near); sh4[3] = lerp(1, shape[3], near);
+        const q = k * grow;
+        L.rings(x, y, sh4, rings[0] * q, rings[1] * q, rings[2] * q, rings[3] * q, stays);
+        // (The fireball: a small disc in its own colour, over the rest.)
+        const fb = Math.max(rings[4] * q, least ? 1.3 * u : 0);
+        if (fb > 0.4) L.ring(L.mark, x, y, sh4, fb / 2, fb, 0.96, 0.84, 0.28, stays);
+        if (style?.ringNames !== false && come >= 1 && outer >= 22 * u) named.push({ i, r: [rings[0] * q, rings[1] * q, rings[2] * q, rings[3] * q, rings[4] * q], rings: nuclearRings(kt, gr ? 'ground' : 'air') });
+        if (look.extras?.name && !G.th.set) labels.push({ x, y: y + Math.max(8 * u, rings[0] * q * Math.abs(sh4[3])) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
+      }
+    }
+
+    // With any look, when chosen. (A single strike's smoke and fallout are conditions of its own; a set's are drawn here.)
+    const ex = look.extras;
+    if (ex?.zone && stays > 0) {
+      const z = dangerZones('nuclear', kt, look);
+      if (z && age <= z.years * 365.25 && z.nogo * k >= 9 * u) { zones.push({ x, y, shape, r: z.nogo * k, km: z.nogo, sign: look.appearance !== 'symbol' }); }
+    }
+    if (G.th.set && ex?.fallout) {
+      // Fallout lying on the land downwind: a faint streak, coming over hours, fading over weeks.
+      const rb = 0.9 * c, str = (age < 0.08 ? age / 0.08 : age < 3.08 ? 1 : 0.5 ** ((age - 3.08) / 30)) * (gr ? 1 : 0.62);
+      if (str > 0.02) {
+        const len = Math.min((gr ? 16 : 9) * rb, 90 * age + 0.6 * rb) * k, wide = (0.55 * rb * k + 0.2 * len) * (0.8 + 0.4 * lots.stretch[j]), w = G.wind ?? lots.turn[j], v = lots.burn[j];
+        const hl = 0.5 * len + 0.55 * rb * k, cs = Math.sin(w), sn = -Math.cos(w);
+        mul(shape, hl * cs, hl * sn, -wide * sn, wide * cs, M);
+        const ox = (0.5 * len - 0.2 * rb * k) * cs, oy = (0.5 * len - 0.2 * rb * k) * sn;
+        L.put(L.fallout, slotOf(`streak:${v}`, 160, () => streakPicture(v)), x + shape[0] * ox + shape[2] * oy, y + shape[1] * ox + shape[3] * oy, M[0], M[1], M[2], M[3], 0.95 * str);
+      }
+    }
+    if (G.th.set && ex?.smoke) {
+      // Smoke: each burning town feeds one pall that drifts downwind, widens and thins over a day or two.
+      const str = age < 0.06 ? age / 0.06 : age < 1.06 ? 1 : 0.5 ** ((age - 1.06) / 0.8);
+      if (str > 0.02) {
+        const rb = 0.9 * c, w = G.wind, run = w === null ? 0 : 160 * Math.min(age, 2.4) * k, wide = (1.6 * rb + (w === null ? 60 : 26) * Math.min(age, 2.4)) * k * (0.8 + 0.5 * lots.stretch[j]);
+        const hl = 0.5 * run + wide, wd = w ?? 0, cs = Math.sin(wd), sn = -Math.cos(wd);
+        mul(shape, hl * cs, hl * sn, -wide * sn, wide * cs, M);
+        const ox = 0.5 * run * cs, oy = 0.5 * run * sn;
+        // (As much smoke however far it has spread: thinner the wider it lies.)
+        const amount = 1.15 * str * yf * Math.min(1, (22 * rb * k * rb * k) / (hl * wide) + 0.06);
+        L.put(L.pall, softS, x + shape[0] * ox + shape[2] * oy, y + shape[1] * ox + shape[3] * oy, M[0], M[1], M[2], M[3], amount);
+        if (w !== null) { smokeWind += w; smokeWinds++; }
+      }
     }
   }
 
-  // ---- A danger zone, when chosen: a dashed line round the area kept out of, a small sign on it, while it stands.
-  for (const { th, look, age } of all) {
-    const z = look.extras?.zone ? dangerZones('nuclear', th.size, look) : null;
-    if (!z || age > z.years * 365.25) continue;
-    for (const sp of spots(th.at, z.nogo, 20 * u)) {
-      // (Too small to be a line round anything: left out, before its outline is worked out.)
-      if (z.nogo * sp.k < 9 * u) continue;
-      const mid: [number, number] = [sp.x, sp.y], c = circle(th.at, z.nogo, Math.round((sp.lon - th.at[0]) / 360));
-      if (!c.top) continue;
-      const r = Math.hypot(c.top[0] - mid[0], c.top[1] - mid[1]);
-      ctx.setLineDash([]); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3 * u; ctx.stroke(c.path);
-      ctx.setLineDash([7 * u, 5 * u]); ctx.strokeStyle = SIGN_COLOUR; ctx.lineWidth = 1.6 * u; ctx.stroke(c.path); ctx.setLineDash([]);
-      if (c.ne && r > 26 * u && look.appearance !== 'symbol') stamp(ctx, signPicture('trefoil', SIGN_COLOUR), c.ne[0], c.ne[1], 20 * u);
-      if (c.ne && r > 60 * u) words(ctx, `Danger zone · ${z.nogo >= 10 ? z.nogo.toFixed(0) : z.nogo.toFixed(1)} km`, c.top[0], c.top[1] - 9 * u, 11.5 * u, { colour: SIGN_COLOUR });
-    }
-    lastLooks.zones++;
-  }
-
-  // ---- Realistic, in the air: the shock wave, the cloud and its shadow; then the light, which adds up.
-  if (above.length) {
-    for (const a of above) drawShock(ctx, a);
-    for (const a of above) drawCloud(ctx, a);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const a of above) drawLight(ctx, a);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
-  // ---- Symbol: the sign, a fixed size on the screen, with a soft glow and its yield in words where there is room.
-  const signs: Array<{ x: number; y: number; size: number; th: DisasterThing; look: DisasterLook; stays: number; sec: number }> = [];
-  for (const { th, look, age } of all) {
-    if (look.appearance !== 'symbol') continue;
-    const stays = staysAt(look.style, age);
-    if (stays <= 0) continue;
-    const size = signSize(look.style, th.size) * u, sec = secOf(th);
-    if (Number.isFinite(sec) && sec < 1.2) lastLooks.playing++;
-    for (const copy of sheet.copies([th.at[0] - 0.01, th.at[1] - 0.01, th.at[0] + 0.01, th.at[1] + 0.01])) {
-      const p = toScreen(th.at[0], th.at[1], copy);
-      if (p && p[0] > -3 * size && p[1] > -3 * size && p[0] < W + 3 * size && p[1] < H + 3 * size) signs.push({ x: p[0], y: p[1], size, th, look, stays, sec });
-    }
-  }
+  // ---- Symbol: a sign of a fixed size on the screen. Where signs would touch, the largest keep theirs and the others
+  // shrink and turn into points of light; in a throng all are points of light, each smaller and fainter by the crowd.
+  const full: number[] = [];
   if (signs.length) {
-    // How crowded: the mean number of signs in a cell of 40 screen points that holds any. Crowded, each is a point of
-    // light, smaller and fainter the more crowd around it, and lights add up; with room, the sign itself.
-    // Crowded too where most signs lie over a neighbour (a few hundred across a continent), though each cell holds few.
-    const cells = new Map<number, number[]>(), cellOf = (x: number, y: number) => Math.floor(x / (40 * u)) * 100003 + Math.floor(y / (40 * u));
-    signs.forEach((s, i) => { const key = cellOf(s.x, s.y), list = cells.get(key); if (list) list.push(i); else cells.set(key, [i]); });
-    let over = 0;
-    if (signs.length >= 12) for (const s of signs) {
-      let hit = false;
-      for (let dx = -1; dx <= 1 && !hit; dx++) for (let dy = -1; dy <= 1 && !hit; dy++) for (const k of cells.get(cellOf(s.x + dx * 40 * u, s.y + dy * 40 * u)) ?? []) { const o = signs[k]; if (o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 0.42 * (o.size + s.size)) { hit = true; break; } }
-      if (hit) over++;
+    const n = signs.length, sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), allow = new Float32Array(n), kts = new Float32Array(n);
+    for (let q = 0; q < n; q++) {
+      const i = signs[q], G = groups[vgroup[i]];
+      sx[q] = vx[i]; sy[q] = vy[i]; kts[q] = G.s.kt[vj[i]]; sz[q] = signSize(G.look.style, kts[q]) * u; allow[q] = signRoom(crowd.near(vx[i], vy[i]));
     }
-    const crowd = signs.length / Math.max(1, cells.size), far = Math.max(smooth((crowd - 1.7) / 0.9), smooth((over / signs.length - 0.42) / 0.14)), thin = clamp(3.4 / Math.sqrt(crowd), 0.3, 1), roomy = (1 - smooth((crowd - 1.15) / 0.4)) * (1 - far);
-    const flick = (s: (typeof signs)[number]) => (f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + strikeLot(s.th.parts[0]?.source.seed ?? 1).flicker)) : 1);
-    ctx.globalCompositeOperation = 'lighter';
-    for (const s of signs) {
-      const colour = s.look.style?.colour ?? SIGN_COLOUR, arrive = signArrival(s.sec);
-      if (far < 1) stamp(ctx, halo(colour), s.x, s.y, 3.2 * s.size, 0, 0.42 * (1 - far) * s.stays * arrive.glow * flick(s));
-      if (far > 0) { const r = (5 + 3.2 * Math.cbrt(s.th.size / 100)) * thin * u; stamp(ctx, DOT(), s.x, s.y, 2 * r, 0, 0.85 * clamp(0.45 + 0.55 * thin) * far * s.stays * flick(s)); lastLooks.points++; }
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    if (far < 1) {
-      const placed: Array<[number, number, number, number]> = signs.map((s) => [s.x - s.size / 2, s.y - s.size / 2, s.x + s.size / 2, s.y + s.size / 2]);
-      // (The larger first for their words; drawn from the top of the picture down, so that a lower sign lies over a higher one.)
-      const order = [...signs].sort((a, b) => a.y - b.y);
-      for (const s of order) {
-        const colour = s.look.style?.colour ?? SIGN_COLOUR, arrive = signArrival(s.sec), alpha = (1 - far) * s.stays;
-        if (arrive.ring) { ctx.strokeStyle = colour; ctx.globalAlpha = arrive.ring.alpha * alpha; ctx.lineWidth = Math.max(1.2 * u, 0.06 * s.size); ctx.beginPath(); ctx.arc(s.x, s.y, arrive.ring.radius * s.size * 0.5, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-        stamp(ctx, signPicture(s.look.style?.sign ?? 'trefoil', colour), s.x, s.y, s.size * arrive.scale, 0, alpha);
+    const order = Array.from({ length: n }, (_, q) => q).sort((a, b) => kts[b] - kts[a] || groups[vgroup[signs[a]]].s.seed[vj[signs[a]]] - groups[vgroup[signs[b]]].s.seed[vj[signs[b]]]);
+    const { scale, share } = signShares(sx, sy, sz, order, allow, n);
+    const colours = new Map<string, { rgb: [number, number, number]; halo: Slot | null }>();
+    for (let q = 0; q < n; q++) {
+      const i = signs[q], G = groups[vgroup[i]], j = vj[i], look = G.look, style = look.style, x = sx[q], y = sy[q], size = sz[q], sec = vsec[i], stays = staysAt(style, vage[i]);
+      const colour = style?.colour ?? SIGN_COLOUR, arrive = signArrival(sec), flick = f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + G.lots.flicker[j])) : 1;
+      let col = colours.get(colour);
+      if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)) }; colours.set(colour, col); }
+      const a = share[q], thin = vthin[i];
+      if (a > 0.004) {
+        const drawn = size * scale[q];
+        L.dot(L.halo, col.halo, x, y, 3.2 * drawn, 0.42 * a * stays * arrive.glow * flick);
+        if (arrive.ring) L.ring(L.arrive, x, y, [1, 0, 0, 1], arrive.ring.radius * drawn * 0.5, Math.max(1.2 * u, 0.06 * drawn), col.rgb[0], col.rgb[1], col.rgb[2], arrive.ring.alpha * a * stays);
+        const sign = style?.sign ?? 'trefoil';
+        L.dot(L.sign, slotOf(`sign:${sign}:${colour}`, 160, () => signPicture(sign, colour)), x, y, drawn * arrive.scale, a * stays);
         lastLooks.symbols++;
+        if (a > 0.98 && scale[q] > 0.98) full.push(q);
       }
-      if (roomy > 0.02) for (const s of [...signs].sort((a, b) => b.size - a.size)) {
-        const fs = 12 * u, lines: string[] = [];
-        if (s.look.style?.yieldText !== false && s.size >= 15 * u) lines.push(yieldText(s.th.size));
-        if (s.look.extras?.name) lines.push(nameOf(world, s.th, cal));
-        lines.forEach((text, i) => {
-          const y = s.y + s.size / 2 + (0.75 + 1.25 * i) * fs, half = 0.3 * fs * text.length + 2;
-          const rect: [number, number, number, number] = [s.x - half, y - 0.6 * fs, s.x + half, y + 0.6 * fs];
-          // (Only where there is room: not over another sign nor over words already placed.)
-          if (placed.some((p, k) => !(signs[k] === s && k < signs.length) && p[0] < rect[2] && p[2] > rect[0] && p[1] < rect[3] && p[3] > rect[1])) return;
+      if (a < 0.996) {
+        const r = (5 + 3.2 * Math.cbrt(kts[q] / 100)) * thin * u;
+        L.dot(L.point, dotS, x, y, 2 * r * (Number.isFinite(sec) ? arrive.scale : 1), 0.85 * clamp(0.45 + 0.55 * thin) * (1 - a) * stays * flick * (Number.isFinite(sec) ? Math.min(2, arrive.glow) : 1));
+        lastLooks.points++;
+      }
+    }
+    // Their yields and names in words, only where a whole sign has room for them: not over another sign nor over words already placed.
+    if (full.length && full.length <= 400) {
+      const placed: Array<[number, number, number, number]> = [];
+      for (let q = 0; q < n; q++) if (share[q] > 0.3) placed.push([sx[q] - (sz[q] * scale[q]) / 2, sy[q] - (sz[q] * scale[q]) / 2, sx[q] + (sz[q] * scale[q]) / 2, sy[q] + (sz[q] * scale[q]) / 2]);
+      const own = new Map<number, number>(); let pi = 0;
+      for (let q = 0; q < n; q++) if (share[q] > 0.3) own.set(q, pi++);
+      for (const q of full.sort((a, b) => sz[b] - sz[a])) {
+        const i = signs[q], G = groups[vgroup[i]], look = G.look, fs = 12 * u, lines: string[] = [], sec = vsec[i];
+        if (look.style?.yieldText !== false && sz[q] >= 15 * u) lines.push(yieldText(kts[q]));
+        if (look.extras?.name && !G.th.set) lines.push(nameOf(world, G.th, cal));
+        lines.forEach((text, li) => {
+          const y = sy[q] + sz[q] / 2 + (0.75 + 1.25 * li) * fs, half = 0.3 * fs * text.length + 2;
+          const rect: [number, number, number, number] = [sx[q] - half, y - 0.6 * fs, sx[q] + half, y + 0.6 * fs];
+          if (placed.some((p, k) => k !== own.get(q) && p[0] < rect[2] && p[2] > rect[0] && p[1] < rect[3] && p[3] > rect[1])) return;
           placed.push(rect);
-          words(ctx, text, s.x, y, fs, { alpha: roomy * s.stays * (Number.isFinite(s.sec) ? smooth((s.sec - 0.25) / 0.4) : 1) });
-          if (i === 1 || s.look.style?.yieldText === false) lastLooks.names++;
+          labels.push({ x: sx[q], y, text, px: fs, alpha: staysAt(look.style, vage[i]) * (Number.isFinite(sec) ? smooth((sec - 0.25) / 0.4) : 1) });
         });
       }
     }
   }
-  for (const n of names) { words(ctx, n.text, n.x, n.y, 12 * u, { alpha: n.alpha }); lastLooks.names++; }
+
+  // ---- Laid on: the stamps as one picture from the graphics card, then words and dashed lines on the map's own picture.
+  const frameAt = ctx.getTransform();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  lastLooks.stamps = L.count;
+  const gl = L.empty ? null : stampGL();
+  if (gl && pictureSheet.now) {
+    const needsLand = L.burn.n + L.fallout.n + L.fire.n + L.ringed.n > 0;
+    let land: ReturnType<LooksFrame['land']> = null;
+    // (Asked for with the frame's own placing: the map makes its land's picture by it.)
+    if (needsLand) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
+    const inv = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]).inverse();
+    L.pallWind = smokeWinds ? smokeWind / smokeWinds : 1.05;
+    L.pallDrift = ((t.day % 4096) + t.ms / DAY) * (160 / Rkm);
+    const t1 = nowMs();
+    const scale = gl.draw(L, pictureSheet.now, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null, plane: [inv.a / S, inv.b / S, inv.c / S, inv.d / S, inv.e / S + sheet.ox, inv.f / S + sheet.oy] });
+    if (scale === 1) ctx.drawImage(gl.canvas, 0, 0); else ctx.drawImage(gl.canvas, 0, 0, W, H);
+    lastLooks.card = nowMs() - t1;
+  }
+  // A danger zone, when chosen: a dashed line round the area kept out of, a small sign on it, while it stands.
+  for (const z of zones) {
+    ctx.save(); ctx.transform(z.shape[0], z.shape[1], z.shape[2], z.shape[3], z.x, z.y);
+    ctx.beginPath(); ctx.arc(0, 0, z.r, 0, 7);
+    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3 * u; ctx.stroke();
+    ctx.setLineDash([7 * u, 5 * u]); ctx.strokeStyle = SIGN_COLOUR; ctx.lineWidth = 1.6 * u; ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    const nx = z.x + (z.shape[0] - z.shape[2]) * z.r * Math.SQRT1_2, ny = z.y + (z.shape[1] - z.shape[3]) * z.r * Math.SQRT1_2;
+    if (z.r > 26 * u && z.sign) stamp(ctx, signPicture('trefoil', SIGN_COLOUR), nx, ny, 20 * u);
+    if (z.r > 60 * u) words(ctx, `Danger zone · ${z.km >= 10 ? z.km.toFixed(0) : z.km.toFixed(1)} km`, z.x - z.shape[2] * z.r, z.y - z.shape[3] * z.r - 9 * u, 11.5 * u, { colour: SIGN_COLOUR });
+    lastLooks.zones++;
+  }
+  // The rings' names, each at the top of its ring where it has room (not over the ring inside it, nor the one outside): the largest strikes' first, a few dozen at most.
+  if (named.length) {
+    const fs = 11.5 * u;
+    for (const g of named.sort((a, b) => b.r[0] - a.r[0]).slice(0, 40)) {
+      const i = g.i, top = Math.abs(vsh[4 * i + 3]);
+      let above0 = -Infinity;
+      for (let l = 4; l >= 0; l--) {
+        const r = g.r[l], inner = l + 1 < 5 ? g.r[l + 1] : 0, d = g.rings[l];
+        if (r < 22 * u || r - inner < 1.5 * fs || r - above0 < 1.5 * fs) continue;
+        const short = RING_NAMES[d.key], km = d.km >= 10 ? `${d.km.toFixed(0)} km` : `${d.km.toFixed(1)} km`;
+        words(ctx, r > 62 * u ? `${short} · ${km}` : short, vx[i] - vsh[4 * i + 2] * r, vy[i] - top * r + 0.85 * fs, fs, { colour: d.color });
+        above0 = r;
+      }
+    }
+  }
+  for (const n of labels) { words(ctx, n.text, n.x, n.y, n.px, { alpha: n.alpha, colour: n.colour }); lastLooks.names++; }
   ctx.restore();
   lastLooks.ms = nowMs() - began;
+}
+
+/** A strike past its seconds, or where no clock runs: only what stays. */
+const SETTLED: StrikeMoment = { flash: null, fireball: null, shock: null, cloud: null, ground: 1, fires: 1 };
+/** The reaches of a strike's effects, km (as `nuclearRings`, without its words): light damage, burns, houses, heavy damage, fireball. */
+const ringsOut = [0, 0, 0, 0, 0];
+function ringKm(kt: number, ground: boolean): number[] {
+  const c = Math.cbrt(kt);
+  ringsOut[0] = 1.56 * c * (ground ? 0.65 : 1); ringsOut[1] = 0.66 * kt ** 0.41 * (ground ? 0.75 : 1); ringsOut[2] = 0.59 * c * (ground ? 0.7 : 1); ringsOut[3] = 0.29 * c * (ground ? 0.85 : 1); ringsOut[4] = 0.07 * kt ** 0.4;
+  return ringsOut;
 }
 
 /** A ring's name on the map, short. */
@@ -656,4 +768,4 @@ export const __test = {
 };
 
 // (For the app's tests and photographs, as window.__mapmaker is: the clock to hold, what the last frame drew.)
-if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, holdLooksAt, previewLooks, lastLooks, things: (world: World) => [...disasterThings(world).values()] };
+if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, playSetLooks, holdLooksAt, previewLooks, lastLooks, things: (world: World) => [...disasterThings(world).values()] };

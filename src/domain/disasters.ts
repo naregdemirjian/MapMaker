@@ -364,8 +364,10 @@ export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: 
     return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
   }
   const plan = planOf(id, size, windDeg);
-  // (D13001) Many strikes at once, placed with a look named: their fallout shown only when chosen, as a single strike's.
-  if (id === 'nuclear' && look?.appearance && !look.extras?.fallout) plan.sources[2] = { ...plan.sources[2], source: { ...plan.sources[2].source, hidden: true } };
+  // (D13002) Many strikes at once, placed with a look named: one thing, drawn by the map itself from its recipe
+  // (`render-engine/disaster-draw.ts`), its smoke and fallout too when chosen. Its three conditions of before are kept,
+  // not shown, as a single strike's are.
+  if (id === 'nuclear' && look?.appearance) plan.sources = plan.sources.map((p) => ({ ...p, source: { ...p.source, hidden: true as const } }));
   return look ? withLook(plan, look) : plan;
 }
 
