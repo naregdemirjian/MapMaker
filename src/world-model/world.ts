@@ -155,6 +155,19 @@ export class World {
     return c as unknown as World;
   }
 
+  /**
+   * (D668) This world with other rows in one table, to look at (a plan's countries): all else is this world's own, and
+   * neither is ever changed through the other. `stamp`: a number no other such look has, for what is kept by revision.
+   */
+  withRows<K extends TableName>(table: K, rows: Iterable<Rows[K]>, stamp: number): World {
+    const c = Object.create(this) as { tables: World['tables']; tableRevisions: World['tableRevisions']; rowLists: World['rowLists']; revision: number };
+    c.tables = new Map(this.tables).set(table, new Map([...rows].map((r) => [rowKey(table, r as AnyRow), r as AnyRow])));
+    c.tableRevisions = new Map(this.tableRevisions).set(table, stamp);
+    c.rowLists = new Map();
+    c.revision = stamp;
+    return c as unknown as World;
+  }
+
   /** Internal: apply one diff without bumping the revision (transactions batch them). */
   applyOne(d: RowDiff): void {
     const def = TABLES[d.table];

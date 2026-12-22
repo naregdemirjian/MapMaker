@@ -2,7 +2,7 @@
 // projection, rotation and zoom level from the whole planet down to city detail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeView, screenToLonLat, lonLatToScreen, zoomCameraAt, panCamera, PROJECTIONS, type Camera } from '../src/render-engine/camera.ts';
+import { cameraOver, makeView, screenToLonLat, lonLatToScreen, zoomCameraAt, panCamera, PROJECTIONS, type Camera } from '../src/render-engine/camera.ts';
 import { rng } from './helpers.ts';
 
 const angDiff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
@@ -107,4 +107,16 @@ test('a map shaped by its middle meridian can hold it: the camera stays in the m
     assert.equal(a.key, b.key);
     assert.deepEqual(lonLatToScreen(a, 55, 41), lonLatToScreen(b, 55, 41));
   }
+});
+
+test('the camera over some places shows all of them, as close as that allows, whatever the projection, the turn, or the date line between them', () => {
+  const r = rng(9), sets = [[[60, 40], [75, 45], [66, 33]], [[172, -10], [-170, -22]], [[-70, 60], [-68, -40]], [[12.4, 41.9]]] as Array<Array<[number, number]>>;
+  for (const proj of [...PROJECTIONS.map((p) => p.id), 'flat', 'globe'] as Array<Camera['projection']>) for (const places of sets) for (const [w, h] of [[284, 100], [1600, 900]]) {
+    const flat = proj === 'flat', at = flat ? places.map(([x, y]): [number, number] => [x / 90, y / 90]) : places, cam = cameraOver(at, { lon: r.float(-180, 180), lat: 0, zoom: 3, rotation: flat ? 0 : 20, projection: proj }, w, h, 9)!;
+    const v = makeView(cam, w, h), seen = at.map(([x, y]) => lonLatToScreen(v, x, y)!), why = `${proj} ${JSON.stringify(places)} ${w}`;
+    for (const p of seen) assert.ok(p && p[0] >= -1 && p[0] <= w + 1 && p[1] >= -1 && p[1] <= h + 1, `${why}: ${p}`);
+    if (places.length === 1) assert.ok(cam.zoom === 9 && Math.hypot(seen[0][0] - w / 2, seen[0][1] - h / 2) < 1, why);
+    else if (proj !== 'globe') assert.ok(Math.max(...seen.map((p) => Math.max(Math.abs(p[0] - w / 2) / w, Math.abs(p[1] - h / 2) / h))) > 0.3, `${why}: they fill the frame`);
+  }
+  assert.equal(cameraOver([], { lon: 0, lat: 0, zoom: 1, rotation: 0, projection: 'mercator' }, 300, 100, 5), null);
 });

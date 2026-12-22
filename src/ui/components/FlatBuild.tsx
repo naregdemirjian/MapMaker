@@ -17,6 +17,7 @@ import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
 import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow } from '../flat-tool-state.ts';
+import { startRelief } from '../../domain/flat-starts.ts';
 import { useKeptFold, CornerMenu } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
@@ -482,7 +483,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const g = f.ground, fu = fieldUnit(f.unit), hm = (m: number) => `${Math.round(toField(m, fu))} ${fu.short}`;
   const hs = heightsOf(s.world!, spaceId);
   // (flatcity-79) Relief starts from the map's size (60 m on a city, some hundreds of metres on a region) until typed.
-  const relief0 = Math.max(60, Math.min(3000, Math.round(Math.max(f.width, f.height) / 1000 / 10) * 10));
+  const relief0 = startRelief(f.width, f.height);
   // (D619) On a map in another unit the first relief is a round number of it (200 ft, not 196.85).
   const relief = t.reliefSet ? t.relief : fu.metres === 1 ? relief0 : fromField(Math.round(toField(relief0, fu) / 10) * 10, fu);
   // (Working in a year, what is made or brushed changes the ground from that year on, D426.)

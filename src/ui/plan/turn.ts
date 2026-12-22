@@ -140,8 +140,10 @@ export function turn(to = !sides.on): void {
       for (const look of [...boxes]) look(false);
       tell();
     });
-    const back = hands[to ? 'plan' : 'work'], first = to && !back?.el.isConnected ? firstHand?.() : null;
-    giveHand(first ? { el: first, from: null, to: null, dir: null } : back);
+    const back = hands[to ? 'plan' : 'work'], lost = to && !back?.el.isConnected;
+    // (A box being written in on the map is made anew with the map's things: the cursor goes back to its place in it.)
+    const box = lost && back?.el.matches('.plan-write') ? document.querySelector<HTMLElement>('.plan-write') : null, first = lost ? box ?? firstHand?.() : null;
+    giveHand(first ? { ...(box ? back! : { from: null, to: null, dir: null }), el: first } : back);
   });
 }
 

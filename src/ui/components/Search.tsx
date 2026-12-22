@@ -21,7 +21,7 @@ import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { realPlace, lonLatText } from '../../domain/map-place.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { findStars, solarKind, type Star } from '../../space/catalogue.ts';
-import { cameraToStar } from '../../space/space-view.ts';
+import { cameraToBody } from '../../space/space-view.ts';
 import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { COMMANDS, canRun, type Command } from '../commands.ts';
@@ -285,7 +285,7 @@ export function SearchBox() {
       // A star or planet: chosen, and the view brought to it (D215).
       const st = item.star;
       s.set({ selection: { kind: 'star', id: st.id }, mode: 'world', tool: 'select' });
-      s.setCamera(cameraToStar(s.camera, [st.x, st.y, st.z]));
+      s.setCamera(cameraToBody(s.camera, st));
     }
     setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur();
   };
