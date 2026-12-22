@@ -5,6 +5,8 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
+import { starColour, adaptedColour, eyeGain, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
+import type { CameraKind } from './settings.ts';
 
 const RAD = Math.PI / 180;
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -112,6 +114,21 @@ export function eclipsesPossible(sun: Vec3, moon: Vec3): { solar: boolean; lunar
 }
 
 // ---------------------------------------------------------------- frames
+/** (D1001) The camera a frame is made for and the light it is given (left out: everything visible, the picture as before). */
+export interface LightOptions {
+  camera: CameraKind;
+  /** The light the world gets from its star: the Earth's sunlight 1. */
+  S: number;
+  /** As the eye: how far it has opened in the dark (stops). True brightness: its fixed setting (stops from the Earth by day). */
+  stops: number;
+  /** The glare's strength (0: none). */
+  glare: number;
+  /** The sky's stars and the night's lights at their true brightness (else never dimmer than the look has them). */
+  trueSky: boolean;
+  /** The Stars and the Lights settings (1: as they are), for their true light. */
+  stars: number; lights: number;
+}
+
 export interface FrameOptions {
   W: number; H: number;
   cam: Camera;
@@ -130,6 +147,35 @@ export interface FrameOptions {
   world?: World;
   /** (D448) Far out: the Sun gives no light (the world and its Sun are the Space maps' to draw, smaller than a pixel). */
   sunHidden?: boolean;
+  /** (D1001) The camera and the light in true amounts (left out, or its camera 'visible': the picture as before). */
+  light?: LightOptions;
+  /** (D1001) An invented star's grain and spots (drawn unless false). */
+  starGrain?: boolean;
+}
+
+/** (The last star's face: the same star is drawn frame after frame.) */
+let faceOf: { key: string; face: StarFace } | null = null;
+
+/**
+ * (D1001) The share of the picture a star's disc covers (0 to 1; what the world itself hides not counted): on a grid
+ * of 16 by 9 of the picture's rays. `toStar` and `toWorld` from the camera (km), their radii.
+ */
+export function starShare(cam: Camera, W: number, H: number, toStar: Vec3, Rstar: number, toWorld: Vec3, Rworld: number): number {
+  const d = len(toStar), rs = Math.asin(Math.min(1, Rstar / d));
+  // (A star small in the sky covers next to nothing of any picture a lens of this width takes.)
+  if (rs < 0.02 * cam.fov * RAD) return 0;
+  const s = scale(toStar, 1 / d), cosR = Math.cos(rs), t = Math.tan((cam.fov * RAD) / 2), b0 = dot(toWorld, toWorld) - Rworld * Rworld;
+  let n = 0;
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 16; i++) {
+    const x = ((i + 0.5) / 16 * 2 - 1) * t, y = ((j + 0.5) / 9 * 2 - 1) * t * (H / W);
+    const r = normalize(add(cam.fwd, add(scale(cam.right, x), scale(cam.up, y))));
+    if (dot(r, s) < cosR) continue;
+    // (Behind the world's own body: not seen.)
+    const b = dot(toWorld, r);
+    if (b > 0 && b0 > 0 && b * b - b0 > 0) continue;
+    n++;
+  }
+  return n / 144;
 }
 
 /** The Earth's frame for the renderer at a moment, seen by a camera (world coordinates, km). */
@@ -150,35 +196,104 @@ export function makeFrame(o: FrameOptions): Frame {
   const textures: Frame['textures'] = {};
   for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
+  // (D1001) The world's own star, where it has one (an invented planet's): its size from its light and temperature, its
+  // colour by its temperature. The Sun, and a lamp, as they were.
+  const star = o.sunAt ? undefined : w.star, Rstar = star?.R ?? A.R_SUN;
+  const tint: Vec3 = star ? starColour(star.teffK) : [1, 1, 1];
   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
-  const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
+  // (A star may fill much of its world's sky: its true angle, and the sky it covers by the angle's sine.)
+  const sunDist = len(sub(Sun, P)), sinS = Math.min(0.95, Rstar / sunDist);
+  const sunAng = star ? Math.asin(sinS) : A.R_SUN / sunDist, omega = star ? Math.PI * sinS * sinS : Math.PI * sunAng * sunAng;
   // (D447) Seen from far planets the Sun's disc is less than a pixel (at Neptune a quarter of one) and falls between
   // them: drawn at least 1.2 pixels round, as bright in all (not the Earth's: 13 pixels round at its widest view, and
   // its eclipses reckon with its true size). And no brighter than the picture's numbers hold (half floats, to 65,504):
   // from Jupiter on, it would be brighter still and drawn black. The Earth's Sun (1.5e4) is as it was.
-  const camDist = len(sub(Sun, cam.eye)), Rs = earth ? A.R_SUN : Math.max(A.R_SUN, 1.2 * ((cam.fov * RAD) / W) * camDist);
-  const Ls = Math.min((1 / omega) * (A.R_SUN / Rs) ** 2, 3e4);
-  const E: Vec3 = o.sunHidden ? [0, 0, 0] : [1, 1, 1], L: Vec3 = o.sunHidden ? [0, 0, 0] : [Ls, Ls, Ls];
+  const camDist = len(sub(Sun, cam.eye)), Rs = earth ? Rstar : Math.max(Rstar, 1.2 * ((cam.fov * RAD) / W) * camDist);
+  // (D1001) The light in true amounts, under the eye's camera or the one of true brightness; else as before.
+  const light = o.light && o.light.camera !== 'visible' && !o.sunAt ? o.light : null;
   // The Sun on the screen, and how much of it shows (for the lens's spikes).
-  let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1;
+  let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1, vis = 0, close = 0, rs = 0, across = 0, moonLets = 1;
   const sp = project(cam, W, H, Sun);
-  if (!o.sunHidden && sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
-    const toS = sub(Sun, cam.eye), rs = A.R_SUN / len(toS);
+  if (!o.sunHidden && sp) {
+    const toS = sub(Sun, cam.eye);
+    rs = star ? Math.asin(Math.min(1, Rstar / len(toS))) : A.R_SUN / len(toS);
     const toP = sub(P, cam.eye);
-    let vis = 1 - cover(rs, Math.asin(Math.min(1, (Rg + (atmosphere.on ? 15 : 0)) / len(toP))), angle(toS, toP));
+    vis = 1 - cover(rs, Math.asin(Math.min(1, (Rg + (atmosphere.on ? 15 : 0)) / len(toP))), angle(toS, toP));
     let byMoon = 1;
     if (M) { const toM = sub(M, cam.eye); byMoon = 1 - cover(rs, Math.asin(Math.min(1, A.R_MOON / len(toM))), angle(toS, toM)); vis *= byMoon; }
-    sunScreen = [sp[0], H - sp[1], vis];          // (the film pass counts rows from the bottom)
-    if (!o.sunAt) {
-      // (D446) The Sun hidden by the Moon (a total eclipse): its corona shows round it. (Not when the Earth hides it,
-      // nor round a lamp.)
-      corona = byMoon < 0.03 ? 1 - byMoon / 0.03 : 0;
-      // (D446) Looked at close (its disc over 1.5 % of the picture across) while it shows: as through a Sun filter, the
-      // exposure set for its disc, so the Moon's bite or ring is seen and not lost in glare. Off as totality comes.
-      const across = (2 * rs) / (cam.fov * RAD);
-      const on = smooth(0.015, 0.03, across) * smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);
-      if (on > 0) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+    moonLets = byMoon;
+    if (sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
+      sunScreen = [sp[0], H - sp[1], vis];          // (the film pass counts rows from the bottom)
+      if (!o.sunAt) {
+        // (D446) The Sun hidden by the Moon (a total eclipse): its corona shows round it. (Not when the Earth hides it,
+        // nor round a lamp.)
+        corona = byMoon < 0.03 ? 1 - byMoon / 0.03 : 0;
+        // (D446) Looked at close (its disc over 1.5 % of the picture across) while it shows: as through a Sun filter, the
+        // exposure set for its disc, so the Moon's bite or ring is seen and not lost in glare. Off as totality comes.
+        across = (2 * rs) / (cam.fov * RAD);
+        const shows = smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);
+        const on = smooth(0.015, 0.03, across) * shows;
+        if (on > 0 && !light) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+        // (D1001) The eye's own: through a long lens only (in an ordinary view a star dazzles, and is not looked into).
+        close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
+      }
     }
+  }
+  const look: Look = { ...DEFAULT_LOOK, ...o.look, coronaGain: Math.max(o.look?.coronaGain ?? 0, corona) };
+  const lit = o.sunHidden ? 0 : 1;
+  let E: Vec3, L: Vec3, cap = 0, halo: Vec3 = [0, 0, 0], gain = 1, glare: Frame['glare'] = null, starsTrue: Frame['starsTrue'] = null;
+  if (!light) {
+    const Ls = Math.min((1 / omega) * (Rstar / Rs) ** 2, 3e4);
+    E = [lit, lit, lit];
+    L = star ? scale(tint, Ls * lit) : [Ls * lit, Ls * lit, Ls * lit];
+  } else {
+    const eye = light.camera === 'eye', S = Math.max(0, light.S);
+    // (As the eye, the star's colour half way to white: the eye lives in its light.)
+    const shown: Vec3 = star && eye ? adaptedColour(tint) : tint;
+    // Its face's true light (the light at the world over the sky its disc covers), and what the camera makes of it:
+    // the eye adapted to the world's day and opened in the dark, or one fixed setting.
+    const faceTrue = (S / omega) * (Rstar / Rs) ** 2;
+    const g0 = eye ? eyeGain(S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light.stops) : 1;
+    // (In place of D446's Sun filter: the eye looking at a star through a long lens closes until its face's shapes show.)
+    const squint = eye && close > 0 ? Math.pow(Math.min(1, FACE_SHOWN / Math.max(faceTrue * g0 * dark, 1e-30)), close) : 1;
+    // (And with a large star in the picture, a little: until white ground under it is no brighter than its face is shown.)
+    const share = eye && lit && !o.sunAt ? starShare(cam, W, H, sub(Sun, cam.eye), Rstar, sub(P, cam.eye), Rg) : 0;
+    const beside = share > 0 ? Math.pow(Math.min(1, (Math.PI * FACE_SHOWN) / Math.max(S * g0 * dark, 1e-30)), smooth(BIG_STAR_SHARE[0], BIG_STAR_SHARE[1], share)) : 1;
+    gain = g0 * dark * squint * beside;
+    E = scale(shown, S * gain * lit);
+    // (Its face in true light, and the most it is shown at once the air has dimmed it: there its shapes show. Its
+    // corona and its glare go by its true light.)
+    L = scale(shown, Math.min(faceTrue * gain, 1e30) * lit);
+    cap = eye ? FACE_SHOWN : FACE_TRUE;
+    // A star large in the picture: a halo along its edge in place of the glare about a point (less as the Moon hides it).
+    const big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], across) * light.glare;
+    if (big > 0 && lit) halo = scale(shown, Math.min(faceTrue * gain, HALO.most * cap) * big * moonLets);
+    // The sky's stars and the night's lights: in true light, and never dimmer than the look has them unless asked.
+    const tg = TRUE_GLOW * gain * light.stars, starGain = light.trueSky ? tg : Math.max(look.starGain, tg);
+    if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : look.starGain / starGain };
+    const tl = TRUE_LIGHTS * gain * light.lights;
+    look.starGain = starGain;
+    look.lights = light.trueSky ? tl : Math.max(look.lights, tl);
+    // The star's glare, in proportion to its light as shown where the camera is (less through the world's air, and as
+    // much of its disc is hidden); a star large in the picture has none: its own light spreads as the picture's glow.
+    // Nor one outside the picture (it fades over a tenth of the picture's width past the edge).
+    if (light.glare > 0 && lit && sp && across > 0) {
+      const rad = (2 * Math.tan((cam.fov * RAD) / 2)) / W, big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], across);
+      const outside = Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H), inside = 1 - smooth(0, 0.1 * W, outside);
+      const k = S * (sunDist / camDist) ** 2 * gain * moonLets * (1 - big) * inside * light.glare;
+      if (k > 1e-9) {
+        const T = starThrough(atmosphere, sub(cam.eye, P), sub(Sun, cam.eye), rs);
+        if (T[0] + T[1] + T[2] > 1e-9) glare = { at: [sp[0], H - sp[1]], E: [shown[0] * T[0] * k, shown[1] * T[1] * k, shown[2] * T[2] * k], rad, disc2: (0.8 * rs) ** 2 };
+      }
+    }
+  }
+  // (D1001) An invented star's face, by rule and by lot (the Sun keeps its photograph).
+  let face: Frame['sun']['face'] = null;
+  if (star) {
+    const key = `${star.teffK}|${star.seed}`;
+    if (faceOf?.key !== key) faceOf = { key, face: starFace(star.teffK, star.seed) };
+    const f = faceOf.face, plain = o.starGrain === false;
+    face = { limb: f.limb, tint: f.limbTint, grain: plain ? [f.grain[0], 0, f.grain[2], 0] : f.grain, spots: plain ? [] : f.spots.flat(), offset: f.offset };
   }
   const ecl = M ? eclipsesPossible(Sun, M) : { solar: false, lunar: false };
   return {
@@ -186,16 +301,18 @@ export function makeFrame(o: FrameOptions): Frame {
     atmosphere: { ...atmosphere, sunAng },
     camera: { right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov },
     planet: { c: sub(P, cam.eye), frame: axes.frame, pole: axes.pole, kind: w.kind },
-    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: Rs, E, L },
+    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: Rs, E, L, cap, contrast: light ? FACE_CONTRAST : 1, halo, edge: Math.asin(Math.min(1, Rs / camDist)), face },
     moon: M ? {
       c: sub(M, cam.eye), p: sub(M, P), pm: sub(P, M), R: A.R_MOON, frame: moonAxes(M, P, m.jdTT), albedo: 0.45, relief: 1.5,
       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,
     } : null,
-    look: { ...DEFAULT_LOOK, ...o.look, coronaGain: Math.max(o.look?.coronaGain ?? 0, corona) },
+    look,
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
     curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
+    glare, starsTrue, meter: !!light && light.camera === 'eye' && !o.sunHidden,
+    light: { camera: light?.camera ?? 'visible', gain, stops: light?.stops ?? 0 },
   };
 }
 
