@@ -9,6 +9,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D677** (22 December): History's timeline (`src/ui/components/HistoryTime.tsx`, inside the time bar from 150 px of height on; `store.foldTime`). Its parts are to be used again by the
+  Timeline page: `src/ui/time/` (`axis` the ruler, `lanes` the events and crowds, `bands` the land, `moves` the dragging, `shape` what stands where, `span` the years typed,
+  `ChangeCard`, `RowNames`). What became of a country's land: `turnsOf`, `LandMark` (`src/domain/land-ledger.ts`), which rows: `src/domain/land-rows.ts`. A change lit on the
+  map: `lightChange` (`src/ui/lit-change.ts`), drawn by `ChangeOnMap.tsx`; the onion skin there too. A change moved apart from its event: `cmd.redateChanges`.
 - **D676** (22 December): small pictures of any map, date and view (`src/ui/map-pictures.tsx`: `MapPicture`, `ShotPicture`, `MapAsSeen`; one at a time, kept in the browser's
   store `mapmaker-pictures`); the Shots list by chapter (`src/ui/panels/Shots.tsx`; `ShotSettings.chapter`, `shotChapter` in `src/ui/shot-actions.ts`); what is on the map in view
   (`src/ui/in-view.ts`: `useInView`); rows of the Cast dragged out (`src/ui/list-drag.ts`; a new place to drop them asks `carriedOver(e)`).

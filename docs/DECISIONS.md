@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D677. The workflow, stage 5: History's timeline under the map (22 December 2026)
+
+**Files of other areas touched:** the Timeline page's `Timeline.tsx` (its ruler, bars and moves now in `src/ui/time/`, used by both; it looks and works as
+before), the Borders area's strip "Moving on …" (`styles.css`: narrower columns, never over half the map, above the comparison's bar), the dock.
+
+**Why.** D656, ideas 40 to 49. The user: "a split in 2, but 70% priority towards the actual map. However the timeline is just as important". Under the map
+stood one line with ticks: no event could be told from another, and what became of a country's land was nowhere to be seen.
+
+**What.** *The place*: under the map alone (the lists and Properties go to the foot), 30 % of the window's height, 150 to 334; dragged lower, or folded, it is the
+old strip; its height is kept. A layout the user made stays; one never touched becomes the new one. The full Timeline opened in History is a tab beside it.
+*From the top*: the bar (record into, + Event, play, date, compare); the years shown, typed or chosen; the chapters; the events in lanes, crowds as
+"+7", which a click opens; a row per country with the band of its land and a sign where an event gave it land (▲) or took it (▽). Rows: the pinned,
+then the countries in view whose land changes in the years shown, the most changed first; the others behind "and 6 more in view" (or: every, the chosen, the
+changing, none).
+*The hand*: a click or drag on empty time moves the date (caught by the changes nearby); right drag slides; the wheel zooms; a double-click
+names a new event there; a double-click on a chapter fits it. A sign or event pointed at: a card with its numbers, the change lit on the map; clicked: the date
+goes there and it is chosen; dragged: it moves in time and the map follows (several chosen together; one Undo). The recording bar says into which chapter.
+*Onion skin* (the tools' options): the borders of a moment before, dashed.
+*Plan*: the planned events in the place of the countries' rows; as a guide in Work between the two.
+
+**Set aside.** Recording is said once, in this bar (D539), not in the bottom bar too as the plan had it; notes as marks on the map: Plan does that (D662). The
+page of what is chosen (idea 50) comes with the pages.
+
+**Checked.** In the app: every act above, with Undo; 1,916 × 1,118 to 1,000 × 640 and the sizes of 90 and 150 %; an empty project, a town, a star map, the globe, another
+timeline, Plan. Two mends found so: the comparison's bar lay hidden under the Borders area's strip; the time bar's × stood under the lists. With 1,000 events and 243
+countries: a day 41 ms (54 before), a year 98 (79 at stage 2, 99 at stage 3), dragging the date 26 pictures a second, sliding 45, the wheel 58. 3 new test files; a new
+step in `e2e/workflows.e2e.ts`, run alone with the two steps that name the old layout; the Borders area's own test (14 of 14); all ordinary ones.
+**Not checked:** the rest of the long end-to-end test (by rule); a calendar of one's own.
+
 ### D676. The workflow, stage 4: pictures in the lists, only what is in view, rows dragged onto the map (22 December 2026)
 
 **Files of other areas touched:** Presentation's Shots panel (now `src/ui/panels/Shots.tsx`) and its clips, the shots' own small pictures (gone), the

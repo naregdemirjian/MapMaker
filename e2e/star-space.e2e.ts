@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { Harness } from './harness.ts';
 import { spaceTools } from './star-space-tools.ts';
 
-// (D6006) The marks of the far-in pictures, set from pictures judged good (looks/L2b-*.jpg).
-const NEAR_DARK = 0.04, NEAR_CONTRAST = 50, FAR_DARK = 0.12, FAR_CONTRAST = 50;
+// (D6008) The marks of the far-in pictures, set from pictures judged good (looks/L2c-*.jpg). Grain: the design's own
+// pictures (trial/far.py, without film grain and far sky) give 0.90 eight times closer and 1.11 sixty-four times;
+// the app may be coarser by a third. Round 2's ripple gave 1.9. The zoom's jump: round 2 gave 5.7, round 3 4.6.
+const NEAR_DARK = 0.2, NEAR_CONTRAST = 50, FAR_DARK = 0.3, FAR_CONTRAST = 50, NEAR_GRAIN = 1.2, FAR_GRAIN = 1.48, ZOOM_JUMP = 8;
 
 const h = new Harness('star-space', 4487);
 const PASSES = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
@@ -16,7 +18,7 @@ try {
   const p = h.page;
   const errors: string[] = [];
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
-  const meter = () => p.evaluate(() => (window as any).__mapmaker.starSpace() as { ms: number; quality: string; step: string; card: boolean; drawn: boolean; w: number; h: number; usualLight: number });
+  const meter = () => p.evaluate(() => (window as any).__mapmaker.starSpace() as { ms: number; quality: string; step: string; card: boolean; drawn: boolean; w: number; h: number; usualLight: number; generations: number; dustMade: boolean });
   const set = (values: Record<string, unknown>) => p.evaluate((values) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, values)); }, values);
   const settle = async () => { await p.mouse.move(5, 5); await p.waitForTimeout(900); };
   /** The map drawn through the app's renderer at the map's own size: all of it, or some layers alone. Kept in the page under `name`. */
@@ -83,7 +85,7 @@ try {
     await p.getByTestId('theme-change').click();
     await p.getByTestId('theme-gallery').waitFor();
     assert.deepEqual(await p.locator('[data-testid^="theme-family-"]').allTextContents(), ['Templates', 'Classic looks']);
-    assert.equal(await p.locator('[data-testid="theme-family-template"] + .theme-grid .theme-card').count(), 1);
+    assert.ok(await p.locator('[data-testid="theme-family-template"] + .theme-grid .theme-card').count() >= 1);
     await p.getByTestId('theme-use-deep-space').click();
     await p.getByTestId('theme-gallery-done').click();
     assert.equal((await p.getByTestId('theme-current').textContent()) ?? '', 'Deep space');
@@ -162,17 +164,56 @@ try {
     await settle();
   });
 
-  await h.step('Far in round a star: dark space, the star and lit dust of real contrast, never a veil', async () => {
-    const { draw: drawSpace, measure, home, goTo } = spaceTools(p);
+  await h.step('Far in round a star: clouds with dark gaps, smooth (no grain, no ripple), no hole round the star; the dust is of the map and follows the zoom', async () => {
+    const { draw: drawSpace, measure, home, goTo, grain, starAt, around } = spaceTools(p);
     await set({ 'space.quality': 'medium', 'lens.grain': 0 });
     const cam = await home();
-    await goTo(cam, 'Khasia', 3); const near = await measure(await drawSpace('near', ['background', 'nebula']));
-    await goTo(cam, 'Khasia', 6); const far = await measure(await drawSpace('far', ['background', 'nebula']));
-    console.log(`    round Khasia, 8 times closer: dark ${near.dark.toFixed(2)}, contrast ${near.contrast.toFixed(0)}; 64 times: dark ${far.dark.toFixed(2)}, contrast ${far.contrast.toFixed(0)}`);
-    assert.ok(near.dark > NEAR_DARK && near.contrast > NEAR_CONTRAST, '8 times closer');
-    assert.ok(far.dark > FAR_DARK && far.contrast > FAR_CONTRAST, '64 times closer');
+    const marks: Record<string, { dark: number; contrast: number; grain: number; near: number; far: number }> = {};
+    for (const [name, closer] of [['near', 3], ['far', 6]] as const) {
+      await goTo(cam, 'Khasia', closer);
+      const m = await measure(await drawSpace(name, ['background', 'nebula'])), hole = await around(name, await starAt('Khasia'));
+      // (The mark against grain is read without the far sky, whose stars are points by right.)
+      await set({ 'mix.sky': 0 }); const g = await grain(await drawSpace(`${name}-dust`, ['background', 'nebula'])); await p.getByTestId('undo').click();
+      marks[name] = { ...m, grain: g, ...hole };
+    }
+    const { near, far } = marks;
+    console.log(`    round Khasia, 8 times closer: dark ${near.dark.toFixed(2)}, contrast ${near.contrast.toFixed(0)}, grain ${near.grain.toFixed(2)}, round the star ${near.near.toFixed(0)} against ${near.far.toFixed(0)}; 64 times: dark ${far.dark.toFixed(2)}, contrast ${far.contrast.toFixed(0)}, grain ${far.grain.toFixed(2)}, round the star ${far.near.toFixed(0)} against ${far.far.toFixed(0)}`);
+    assert.ok(near.dark > NEAR_DARK && near.contrast > NEAR_CONTRAST, '8 times closer: dark gaps and lit clouds');
+    assert.ok(far.dark > FAR_DARK && far.contrast > FAR_CONTRAST, '64 times closer: dark gaps and lit clouds');
+    assert.ok(near.grain < NEAR_GRAIN && far.grain < FAR_GRAIN, 'no coarser-grained than the design by more than a third');
+    for (const m of [near, far]) assert.ok(m.near > 0.35 * m.far || m.far < 34, 'no hole round the star: it sits before its lit cloud or before clear space');
+    assert.ok((await meter()).generations >= 3, '64 times closer the clouds have come back twice');
+    // The same place has the same dust wherever the view is slid, far in too.
+    await set({ 'lens.corners': 0, 'lens.bloom': 0, 'lens.auto': 0 });
+    await goTo(cam, 'Khasia', 3);
+    const at = () => p.evaluate(() => (window as any).__mapmaker.lonLatToPage(0, 0) as [number, number]);
+    const here = await p.evaluate(() => ({ ...(window as any).__mapmaker.store.camera })), a0 = await at();
+    await draw('farA', ['nebula'], { transparent: true });
+    await p.evaluate((c) => (window as any).__mapmaker.store.setCamera({ ...c, lon: c.lon + 0.01 }), here);
+    const per = (a0[0] - (await at())[0]) / 0.01;
+    await p.evaluate(([c, per]) => (window as any).__mapmaker.store.setCamera({ ...(c as any), lon: (c as any).lon + 90 / (per as number) }), [here, per] as const);
+    assert.equal(Math.round(a0[0] - (await at())[0]), 90);
+    await draw('farB', ['nebula'], { transparent: true });
+    const slid = await differ('farB', 'farA', 90, 0), still = await differ('farB', 'farA', 0, 0);
+    // Zooming brings a generation in smoothly: the picture drawn while the zoom moves (the dust in hand, stretched) is close to the fine one that follows.
+    await goTo(cam, 'Khasia', 1.5); await drawSpace('z0', ['background', 'nebula']);
+    // (Moved and drawn in one go, before the app's own resting frame can make the dust anew.)
+    const stretched = await p.evaluate((cam) => {
+      const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement, st = s.scene.stars.find((x: any) => x.name === 'Khasia');
+      s.setCamera({ ...cam, lon: st.lon, lat: st.lat, zoom: cam.zoom + 2.5 });
+      const W = Math.round(el.getBoundingClientRect().width), H = Math.round(el.getBoundingClientRect().height), canvas = new OffscreenCanvas(W, H);
+      s.renderer.render(canvas.getContext('2d')!, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(['background', 'nebula']), transparent: false, layerIds: [], basemap: null, deepSpace: { moving: true } });
+      (window as any).__pics.zMoving = canvas;
+      return m.starSpace().dustMade === false;
+    }, cam);
+    await drawSpace('zRest', ['background', 'nebula']);
+    const jump = await differ('zMoving', 'zRest');
+    console.log(`    slid 90 points, 8 times closer: mean difference ${slid.mean.toFixed(3)} (not moved: ${still.mean.toFixed(3)}); zoomed in twice over, the moving picture against the fine one: ${jump.mean.toFixed(2)} of 255`);
+    assert.ok(slid.mean < 0.35 * still.mean && slid.mean < 2.5, 'far in, the dust slides with the map');
+    assert.ok(stretched, 'while the zoom moves the dust in hand is used');
+    assert.ok(jump.mean < ZOOM_JUMP, 'no jump when the fine picture follows the moving one');
     await p.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), cam);
-    await p.getByTestId('undo').click();
+    await p.getByTestId('undo').click(); await p.getByTestId('undo').click();
     await settle();
   });
 

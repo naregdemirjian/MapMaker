@@ -153,7 +153,7 @@ export function LandMini({ d }: { d: string }) {
 }
 
 /** What stands at the end of a country's row: what it holds at the date viewed, or until or from when it held land. */
-function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
+export function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
   const l = land.lines.get(id), at: LandStand = standAt(l, t);
   if (!l || at.is === 'never') return { d: '', side: '', hint: '', dim: true };
   const by = (c: LandChange | null | undefined) => { const n = c && !isBaseEvent(c.eventId) ? w.get('event', c.eventId)?.name : null; return n ? `: ${n}` : ''; }, all = spellsOf(l);

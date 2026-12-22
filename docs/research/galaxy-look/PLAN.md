@@ -21,6 +21,11 @@ denser, so it is a web of threads), the dust is brown and see-through, the arms'
 history itself moved, the pink is unequal, no pixel is white, the colours lie in the reference's family. **A fresh
 critic still says no**: the middle, pink strung like beads, arms as rings. The round is not finished (section 8).
 
+**Round 3, second part (22 December, `r3-4-milky-way.jpg`, `r3-5-pieces.jpg`, `r3-6-close.jpg`; `LOG.md` section
+8)**: bold arm bands with dark gaps, cream to blue; newborn stars in ragged groups, not on a string; the rim's
+tubes gone. **Two fresh critics still say no** (the middle first; a hard right rim; arms as shells; thin dust
+lines), and "plainly better" than today's app. Close in it is soft beside M51 and M83. Not ready to build.
+
 **The result, plainly**
 
 - **Better than today's app: yes, plainly**, whole, tilted, from the side and close. A fresh critic said so in
@@ -232,6 +237,12 @@ lanes). New or still open, worst first: the middle (a pale oval, no long bar wit
 rings; pink only on the lanes; dust as hairlines without body; bright tubes at the rim where the pattern turns
 with the stars; the making takes 18 minutes at the fine level in the kit (2 at the coarse). Not tried: the level
 of 20 pc; the blind test; the other kinds with the new laws.
+
+**After round 3's second part**: *arms as thin rings*, *pink only on the lanes* and *the tubes at the rim* are
+solved in the whole picture (broad wells, ripening clouds, stars that follow a broad wave). Open, worst first: the
+middle (the history's bar sweeps the gas into an oval ring; five tries, `LOG.md` T8); the great arm's hard outer
+rim; arms as shells; dust lanes thin beside the reference's banks; the close view soft. Not tried: a bar and arms
+as one pull; the level of 20 pc; the blind test.
 
 - **Arms as rings (the Milky Way).** Cause: the tight measured courses, not the method (the two-armed galaxy has
   bold open arms). Ways: decision 1.

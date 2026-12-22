@@ -9,7 +9,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -63,7 +63,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadEarthCover, loadEarthMapColour, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
-import { simMapCovers } from '../ui/mapcolour-sim.ts';
+import { simMapCovers, simCloseColoursNow, simWholeCoverNow, wearColours } from '../ui/mapcolour-sim.ts';
 import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
@@ -229,12 +229,12 @@ export function visibleLayers(world: World, shot: ShotSettings): string[] {
 }
 
 /** Text overlays and the current-events box of a shot frame (the same in the preview and exports). */
-export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine, full = false): OverlayRect[] {
+export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine, full = false, keep?: KeepClear | null): OverlayRect[] {
   // (Callouts point at places on the map: where the frame's view shows them, D107.)
   const project = view ? (lon: number, lat: number) => lonLatToScreen(view, lon, lat) as [number, number] | null : undefined;
   // (Dates in the calendar of the shot's map, D149.)
   const cal = calendarOfSpace(world.get('map_space', shot.spaceId));
-  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId)), full), width / 1920, DEFAULT_STYLE.font, project);
+  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId)), full), width / 1920, DEFAULT_STYLE.font, project, keep);
   const box = eventsBoxOf(shot.eventsBox);
   if (!box.show) return rects;
   const groups = box.groups ? new Set(box.groups) : null;
@@ -276,6 +276,8 @@ export interface Ground {
   relief?: ReliefMap | null; reliefKey?: string;
   /** (D288) The planet whose relief it is: its close-ups. */
   simDef?: PlanetDefinition;
+  /** (Map Studio, D4009) With the satellite colours: the whole planet's land in detail coloured by the close-in rule. */
+  mapCover?: TerrainCover | null;
 }
 
 /**
@@ -313,7 +315,9 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     if (relief && covers && !relief.groundBase) await makeGround(sim, relief).catch(() => null);
     // (D338: and its lakes as shapes, where the map shows lakes.)
     if (relief && shown(space, 'export', 'lakes') && !relief.lakeShapes) await makeLakes(sim, relief).catch(() => null);
-    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}) };
+    // (Map Studio, D4009: with the satellite colours, today's land in detail coloured from its own heights.)
+    const mapCover = relief?.base && best && covers && look && PALETTES[look.palette].own ? await simWholeCoverNow(sim, relief.base, `sim:${r.key}:paleo:0.0000:relief:${reliefKey(sim, best.quality)}${relief.lakes ? ':lakes' : ''}`).catch(() => null) : null;
+    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}), ...(mapCover ? { mapCover } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
   const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);
@@ -362,7 +366,8 @@ function drawStarFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, wor
   const passes = shotPasses(shot, def.passes, all && shot.transparent);
   const { t, opts } = shotFrame(world, shot, frame, passes, transparent);
   if (passes.size) renderer.render(ctx, view, world, engine, shot.spaceId, t, def.matte ? { ...opts, matte: def.matte } : opts);
-  if (def.overlays) drawShotOverlays(ctx, view.width, view.height, world, shot, frame, t, view, engine);
+  // (D6009) The date keeps clear of a look's frame and of its panels, whichever layers this picture holds.
+  if (def.overlays) drawShotOverlays(ctx, view.width, view.height, world, shot, frame, t, view, engine, false, shot.overlays.some((o) => o.kind === 'date') ? renderer.stars.keepClear(view, world, engine, shot.spaceId, t, opts) : null);
 }
 
 /** Whether a shot's star map shows stars that came from the catalogue of real stars (its exports then credit the catalogue). */
@@ -415,8 +420,10 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
     // (Map Studio, D4005: with the satellite colours the close-ups carry no colours of their own.)
     const coarse = PALETTES[look.palette].own ? null : coverPicture(ground.covers?.covers[0]);
-    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coarse, shown(space, 'export', 'grain')), photo: null };
-    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coarse, shown(space, 'export', 'grain')), photo: null };
+    const heights = level !== null && region && ground.simDef ? await closeUpNow(ground.simDef, ground.relief, shows, region, level, coarse, shown(space, 'export', 'grain')) : reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coarse, shown(space, 'export', 'grain'));
+    // (Map Studio, D4009) With the satellite colours, their land coloured from their own heights and the planet's climate.
+    wearColours(heights, look.colours && PALETTES[look.palette].own && ground.simDef && shown(space, 'export', 'terrain') ? await simCloseColoursNow(ground.simDef, heights) : null);
+    return { heights, photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
@@ -509,7 +516,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // (D352: with the land's fine pattern where the map's exports show it.)
   const grain = shown(space, 'export', 'grain') && relief?.groundBaseFine ? relief.groundBaseFine : null;
   // (Map Studio, D4005: not with the satellite colours, whose land is coloured from the planet's climate.)
-  const groundCover = relief?.groundBase && ground && !PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true } : null;
+  const groundCover = relief?.groundBase && ground && !PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true }
+    : relief && ground?.mapCover && PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? ground.mapCover : null; // (Map Studio, D4009)
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
