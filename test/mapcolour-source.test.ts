@@ -1,7 +1,8 @@
 // Satellite colours on a simulated planet close in (Map Studio, D4009): its climate as the rule's picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { climatePictureOf, climatePictureMaker, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { climatePictureOf, climatePictureMaker, ownRock, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { definitionFromPreset, PRESETS, type PresetId } from '../src/planet/model/definition.ts';
 import { climateCells, growingWarmth, snowLineOf, SNOW_FLOOR } from '../src/terrain/mapcolour-climate.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 
@@ -50,4 +51,13 @@ test('a planet\'s climate picture: nothing grows without life or with thin air; 
   for (let c = 0; c < n; c++) bare.set([0.6, 0.3, 0.2], 3 * c);
   const pic = climatePictureOf(source({ bare, bareMean: [0.5, 0.4, 0.3] } as Partial<ClimateSource>), null, 32, 16);
   assert.ok(pic.rock && pic.rock[0] > 1.05 && pic.rock[1] < 0.9 && pic.rock[2] < 0.85, `redder than the mean: ${pic.rock?.slice(0, 3)}`);
+});
+
+test('satellite colours, planets: (D4015) a world of bare rock no climate has coloured keeps its own rock\'s colours', () => {
+  const rock = (Object.keys(PRESETS) as PresetId[]).filter((id) => ownRock(definitionFromPreset(id, 11)));
+  assert.deepEqual(rock.sort(), ['airless', 'hothouse', 'lava', 'scorched']);
+  // By what the planet is, not by its name: the Earth-like one without its air.
+  const def = definitionFromPreset('earthlike', 11);
+  def.atmosphere.pressureBar = 0.001;
+  assert.equal(ownRock(def), true);
 });

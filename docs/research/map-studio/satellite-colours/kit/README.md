@@ -191,3 +191,10 @@ python3 -I $K/planet_sheets.py $W/now23 $W/before23 docs/research/map-studio/sat
 
 - Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
   browsers open the one app, and one planet is photographed under the other's name.
+
+## What holds the page (D4015)
+
+`page-held.e2e.ts` records the page's own thread while a kept project's planet comes onto the globe (or, `VIEW=terrain`,
+onto the flat map) and writes down each moment it did not answer; `page_held.py` reads the recording: which functions,
+called by whom, when. A colour rule made on the page rather than in the workers shows here and nowhere else: the pictures
+look the same. Its times are this machine's (no graphics card: `transferToImageBitmap` is the drawing, short on a real one).

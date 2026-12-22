@@ -142,6 +142,8 @@ export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp
  */
 export const LEAST_SNOW = 5, WHOLE_SNOW = 15;
 export const snowCover = (fallMm: number): number => ss(fallMm, LEAST_SNOW, WHOLE_SNOW);
+/** How far an invented planet's land is cold enough for lasting snow, by its year's mean warmth (°C). */
+export const coldForSnow = (warmth: number): number => 1 - ss(warmth, -19, -14);
 
 /** An invented planet's bare ground where it is warm and where it is cold (its tone before it is brought into the band of lightness). */
 export const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
@@ -181,7 +183,7 @@ export function landFromClimate(warmth: number, moisture: number, l: LandAt = no
   const cold = simulated ? GREY_GROUND : COLD_GROUND, sand = simulated ? WARM_GROUND : SAND, w = simulated ? warmTone(warmth) : ss(warmth, 0, 12);
   l.bareR = cold[0] + (sand[0] - cold[0]) * w; l.bareG = cold[1] + (sand[1] - cold[1]) * w; l.bareB = cold[2] + (sand[2] - cold[2]) * w;
   if (simulated) { const e = edgeTone(l.plants, w); l.bareR *= 1 + (EDGE_GROUND[0] - 1) * e; l.bareG *= 1 + (EDGE_GROUND[1] - 1) * e; l.bareB *= 1 + (EDGE_GROUND[2] - 1) * e; }
-  l.snow = 1 - ss(warmth, -19, -14);
+  l.snow = coldForSnow(warmth);
   l.temp = warmth; l.above = 0; l.thin = 0; l.rock = 0;
   return l;
 }
