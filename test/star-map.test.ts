@@ -313,7 +313,7 @@ test('a star map survives saving, reopening and undo, stars and all; the file fo
     const db2 = registry().get(info.id);
     const snap = db2.snapshot();
     assert.equal(snap.meta!.find((m) => m.key === 'schema_version')!.value, String(SCHEMA_VERSION));
-    assert.equal(SCHEMA_VERSION, 16); // the star maps' format 6, in the joined numbering (D482)
+    assert.ok(SCHEMA_VERSION >= 16); // the star maps' format 6, in the joined numbering (D482)
     const w2 = World.fromSnapshot(snap);
     const e2 = new Engine(w2);
     assert.ok(isStarMap(w2.get('map_space', spaceId)));

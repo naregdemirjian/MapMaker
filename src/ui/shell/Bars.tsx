@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { StudioBar } from './Shell.tsx';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
+import { ChapterCrumb } from '../components/ChapterCrumb.tsx';
 import { OnlineCloud } from '../components/OnlineCloud.tsx';
 import { planning, turn } from '../plan/turn.ts';
 
@@ -107,6 +108,8 @@ export function TopBar() {
       {/* (D11002) Saving online: a small cloud beside the project's name (nothing while it is off). */}
       <OnlineCloud />
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      {/* (D673) Then the chapter of the story the user is in. */}
+      <ChapterCrumb />
       <SideSwitch />
     </header>
   );

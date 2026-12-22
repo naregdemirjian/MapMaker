@@ -8,6 +8,8 @@ import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
+import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
+import { chapterNow } from '../chapter.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { World } from '../../world-model/world.ts';
 import { Icon, signed } from './Icon.tsx';
@@ -33,11 +35,10 @@ export function ContextMenu() {
   const ticks = m.items.some((it) => it !== 'divider' && 'label' in it && it.checked !== undefined);
   // (A menu of the menu bar stays under its name, never over the bar: one too long for the window scrolls.)
   const bar = !!m.bar;
-  const x = Math.min(m.x, window.innerWidth - 260), y = bar ? m.y : Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
-  // (scale-20) A long menu (one line per group) scrolls inside the window, so its last items (Delete) stay in reach.
-  const top = Math.max(4, y);
+  // (scale-20) A long menu (one line per chapter) scrolls inside the window, so its last items (Delete) stay in reach.
+  const x = Math.min(m.x, window.innerWidth - 260), top = Math.max(4, m.y);
   return (
-    <div className="context-menu" style={{ left: x, top, maxHeight: window.innerHeight - top - 8, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" ref={(el) => { if (el && !bar) el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
@@ -55,6 +56,7 @@ export function ContextMenu() {
 /** Open a menu at the pointer. */
 export function openMenu(e: { clientX: number; clientY: number; preventDefault: () => void }, items: MenuItem[], title?: string): void {
   e.preventDefault();
+  lastMenu = { x: e.clientX, y: e.clientY };
   store.set({ menu: { x: e.clientX, y: e.clientY, items, title } });
 }
 
@@ -183,20 +185,27 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
 }
 
 /** Actions for events (one or many). */
-/** (D521, timeline-69, -89) The event groups, ticked where the events are in them: a click adds them or takes them out. */
-export function groupItems(w: World, ids: string[]): MenuItem[] {
-  const groups = w.all('event_group').sort((a, b) => a.sort_order - b.sort_order);
-  if (!groups.length) return [];
-  const items: MenuItem[] = [{ heading: 'Event groups' }];
-  for (const g of groups) {
-    const all = ids.every((id) => cmd.groupsOfEvent(w, id).includes(g.id));
-    items.push({ label: g.name, checked: all, testId: `menu-group-${g.name}`, run: () => {
-      if (!all) { store.execute((wd) => cmd.addEventsToGroup(wd, ids, g.id)); return; }
+/** (D521, timeline-69, -89) The chapters, ticked where the events are in them: a click adds them or takes them out. With
+ *  many, only those they are in, and the one entered; the rest behind "Another chapter…" (`all`: every one of them). */
+export function groupItems(w: World, ids: string[], all = false): MenuItem[] {
+  const tree = chapterTree(w);
+  if (!tree.length) return [];
+  const items: MenuItem[] = all ? [] : [{ heading: 'Chapters' }], now = chapterNow(), few = !all && tree.length > 9;
+  const shown = few ? tree.filter((n) => n.id === now || ids.some((id) => cmd.groupsOfEvent(w, id).includes(n.id))) : tree;
+  for (const n of shown) {
+    const g = n.row, every = ids.every((id) => cmd.groupsOfEvent(w, id).includes(g.id));
+    items.push({ label: few && n.depth ? chapterTitle(w, g.id) : g.name, checked: every, indent: !few && n.depth > 0, note: n.theme ? 'theme' : undefined, testId: `menu-group-${g.name}`, run: () => {
+      if (!every) { store.execute((wd) => cmd.addEventsToGroup(wd, ids, g.id)); return; }
+      store.beginGesture();
       for (const id of ids) store.execute((wd) => cmd.setEventGroups(wd, id, cmd.groupsOfEvent(wd, id).filter((x) => x !== g.id)));
+      store.endGesture(false, `Out of "${g.name}"`);
     } });
   }
+  // (It opens where this one is.)
+  if (few) items.push({ label: 'Another chapter…', testId: 'menu-other-chapter', run: () => { const at = lastMenu; setTimeout(() => store.set({ menu: { ...at, items: groupItems(store.world!, ids, true), title: 'Chapters' } }), 0); } });
   return items;
 }
+let lastMenu = { x: 0, y: 0 };
 
 export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);
@@ -217,14 +226,19 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
-  // (D521, timeline-69) The groups ticked where the events are in them: a click adds or takes out.
+  // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
-  // (D521, timeline-68) A new group made straight from the events chosen.
-  items.push({ label: evs.length === 1 ? 'New group from it…' : `New group from these ${evs.length}…`, testId: 'menu-new-group-from', run: async () => {
-    const name = await store.askText('New group', 'Name of the group (a war, a dynasty, a region)', '', 'Create group');
+  // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a
+  // campaign out of a reign stays part of it).
+  items.push({ label: evs.length === 1 ? 'New chapter from it…' : `New chapter from these ${evs.length}…`, testId: 'menu-new-group-from', run: async () => {
+    const homes = new Set(evs.map((e) => homeChapter(w, e.id))), parent = homes.size === 1 ? [...homes][0] ?? '' : '';
+    const name = await store.askText('New chapter', parent ? `Its name (it goes inside “${w.get('event_group', parent)?.name}”, where they are now)` : 'Its name (a war, a dynasty, a region)', '', 'Create chapter');
     if (!name?.trim()) return;
-    const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim()));
-    if (id) store.execute((wd) => cmd.addEventsToGroup(wd, evs.map((e) => e.id), id));
+    store.beginGesture();
+    const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent }));
+    if (id) store.execute((wd) => cmd.moveToChapter(wd, evs.map((e) => e.id), id));
+    store.endGesture(false, `New chapter "${name.trim()}"`);
+    if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
   } });
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)

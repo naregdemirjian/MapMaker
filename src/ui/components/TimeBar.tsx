@@ -6,6 +6,7 @@
 // nearby, as on the timeline; Alt goes without), the date under the pointer is shown while it hovers, the wheel zooms
 // about the pointer (Shift moves along), a double-click shows the whole history. Organising events is the Timeline
 // studio's work; this bar is for drawing at the right moment.
+import { chapterNow, fitChapter, fitWords, fitYears } from '../chapter.ts';
 import { WorkYear } from './FlatBuild.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
@@ -298,6 +299,7 @@ function TimeStrip() {
           ...(planning() ? [] : [{ label: `New event on ${day}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } }]),
           'divider',
           { label: 'Show the whole history', run: () => { store.fitTimeline(); store.notify(); } },
+          ...(chapterNow() ? [{ label: 'Show the chapter’s years', run: () => fitChapter(chapterNow()!) }] : []),
         ]);
       }}
       onPointerDown={(e) => {
@@ -314,7 +316,7 @@ function TimeStrip() {
       onPointerUp={() => { drag.current = false; slide.current = null; }}
       onPointerCancel={() => { drag.current = false; slide.current = null; }}
       onPointerLeave={() => setHover(null)}
-      onDoubleClick={() => { const b = before.current; before.current = null; if (b) store.setTime(b.time, true); store.fitTimeline(); store.notify(); }} />
+      onDoubleClick={() => { const b = before.current; before.current = null; if (b) store.setTime(b.time, true); fitYears(); }} />
   );
 }
 
@@ -342,13 +344,13 @@ export function TimeBar() {
         {studio && <WorkYear />}
         <span className="spacer" />
         {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline"><Icon name="up" size={12} /> Timeline</button>}
-        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline <Icon name="open" size={12} /></button>
+        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their chapters and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline <Icon name="open" size={12} /></button>
         </>}
       </div>
       {!full && <div className="tb-strip-box">
         <TimeStrip />
         {/* (D539, history-64) The whole history, said on the strip itself (a double-click does the same). */}
-        <button className="tb-whole" onClick={() => { store.fitTimeline(); store.notify(); }} title="Show the whole history in the strip (or double-click the strip)" data-testid="timebar-whole">whole history</button>
+        <button className="tb-whole" onClick={fitYears} title={`${fitWords()} (or double-click the strip)`} data-testid="timebar-whole">{chapterNow() ? 'whole chapter' : 'whole history'}</button>
       </div>}
     </div>
   );

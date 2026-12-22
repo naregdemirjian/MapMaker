@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D673. The workflow, stage 1: chapters, and going into one (22 December 2026)
+
+**Files of other areas touched:** the timeline and the story line (words, the keys of what is kept, new events' chapters), the Looks
+library's sets, the star maps' lists and three of their tests (words; the file format's number), the globe's and the flat maps' none.
+
+**Why.** D656, stage 1 (ideas 1 to 8): a big project is "several dozen projects in one". Its parts were flat groups of events that only
+the Timeline showed. Now they are the story's chapters, one inside another, and the whole window can go into one.
+
+**What.** The file's format 17 (claimed): `event_group` gains the chapter it is in, its kind (a chapter or a theme) and its settings (years
+said by hand, a few words, a status, a cover); a membership says whether it is the event's own chapter. Columns only: a project of
+before opens as it was, its groups all chapters on top. `src/domain/chapters.ts` reads them (the tree, the own chapter, counts, years);
+`src/ui/chapter.ts` is the one gone into: the crumb beside the project's name (`Project › ● Chapter ▾ ×`, nothing until there is a
+chapter) goes in and out. Inside, the timeline, the lists, the Table and the Outline show its events, "Fit" and "whole" bring its years,
+an event made in any way lands in it (`World.newEventsIn`: also cities, areas and plans put in as events, which landed nowhere before),
+and the search leads on to the chapter an event is in. A chapter's menu (a right click anywhere it is named): go into it, its years, a new event or
+chapter inside, rename, colour, order, in or out of another, a theme, delete (its events and chapters go up into the one it was in).
+
+**Differences from the plan, and why.** One chapter for the whole window, not one for each room: the date and the map are shared by the rooms
+already, and a crumb that changes with the room loses the thread. The date and the map move only when the date lies outside the
+chapter (to where the user last was in it, else its beginning); leaving moves nothing. "Unsorted" can be gone into too. A story line's own
+picture keeps the line's name "Other events", for that is what a film shows. The events' list as a file says "Chapters"; "Groups" is read too.
+
+**Checked.** 9 tests of its own (a file of format 16 opened as it was; a thousand events moved in under 1.5 s), the ordinary tests, and the
+app on the example and on a test project of 1,000 events, 243 countries and 32 chapters: going in 33 to 45 ms, a day's step 18 to 47 ms.
+Mended on the way: a long menu near the foot of the window stood too high (its height was guessed, now measured).
+
+**Not yet.** What a chapter holds is seen in the Story list, next (D674).
+
 ### D672. Plan mode, stage 6, second half: borders on star maps, and the note's borders on the globe (22 December 2026)
 
 **Files of other areas touched:** star maps (their view and renderer: the note's powers, its dashes, where each power's name was

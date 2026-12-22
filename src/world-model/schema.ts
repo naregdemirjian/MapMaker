@@ -40,10 +40,18 @@ export interface EffectRow {
   id: string; event_id: string; ordinal: number; kind: EffectKind; space_id: string | null; layer_id: string | null;
   at_day: number | null; at_ms: number | null; transition: Json; intent: Json; resolution: Json; basis_hash: string;
 }
-/** A group of events chosen by the user (by country, by world, or any grouping of their own). */
-export interface EventGroupRow { id: string; name: string; color: string; sort_order: number; created_seq: number }
-/** Membership of an event in a group; an event can belong to several groups. Key: `${group_id}|${event_id}`. */
-export interface EventGroupMemberRow { id: string; group_id: string; event_id: string }
+/**
+ * A chapter of the story, chosen by the user (a reign, a war, a century): a group of events (D8), since D673 a part of
+ * the story with chapters of its own inside. `parent_id`: the chapter it is inside ('' for none); `kind`: '' a chapter,
+ * 'theme' a label across chapters (travellers, trade); `settings`: its years set by hand, summary, status and cover
+ * (JSON, see domain/chapters.ts ChapterSettings). All three added in file format 17.
+ */
+export interface EventGroupRow { id: string; name: string; color: string; sort_order: number; created_seq: number; parent_id: string; kind: string; settings: Json }
+/**
+ * An event in a chapter or under a theme; it can be in several. Key: `${group_id}|${event_id}`. `home`: 1 for the
+ * chapter that is its home, where it is in several (0 on all: the first of them). Added in file format 17.
+ */
+export interface EventGroupMemberRow { id: string; group_id: string; event_id: string; home: number }
 export interface SequenceRow { id: string; name: string; created_seq: number; settings: Json }
 /**
  * An area, line or point on a feature layer (a claim, an influence zone, a river, a road, a manual
@@ -165,8 +173,8 @@ export const TABLES: { [K in TableName]: TableDef } = {
   event: { key: 'id', columns: { id: 'text', type_id: 'text', branch_id: 'text', name: 'text', start_day: 'int', start_ms: 'int', end_day: 'int?', end_ms: 'int?', precision: 'text', precedence: 'int', description: 'text', fields: 'text', presentation: 'text', created_seq: 'int', variant_group: 'text?', variant_active: 'int' } },
   effect: { key: 'id', columns: { id: 'text', event_id: 'text', ordinal: 'int', kind: 'text', space_id: 'text?', layer_id: 'text?', at_day: 'int?', at_ms: 'int?', transition: 'text', intent: 'text', resolution: 'text', basis_hash: 'text' } },
   sequence: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
-  event_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int' } },
-  event_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', event_id: 'text' } },
+  event_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', parent_id: 'text', kind: 'text', settings: 'text' }, defaults: { parent_id: '', kind: '', settings: '{}' } },
+  event_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', event_id: 'text', home: 'int' }, defaults: { home: 0 } },
   entity_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', style: 'text' }, defaults: { style: '{}' } },
   feature: { key: 'id', columns: { id: 'text', layer_id: 'text', name: 'text', entity_id: 'text', style: 'text', notes: 'text', created_seq: 'int' } },
   relation: { key: 'id', columns: { id: 'text', kind: 'text', a: 'text', b: 'text', notes: 'text', created_seq: 'int' } },
@@ -241,11 +249,13 @@ export function composeDiffs(diffs: RowDiff[]): RowDiff[] {
  * shape, but older versions would show such a map without its territories, so they must refuse the file.
  * 16: routes, places and regions (tables star_route, star_place, star_region). A star map's lanes become
  * routes of the type "Lane", and its lane settings become part of its look (see world-model/routes.ts).
+ * 17: chapters (D656, D673). A group of events is read as a chapter: it can be inside another (parent_id) or be a
+ * theme (kind), and keeps its years, summary, status and cover (settings); an event in several has a home (home).
  * A file saved by the star maps' own builds before the join says 3 to 6. It is told apart by its entity table,
  * which never had the column `style` (format 3 here), and upgraded as 13 to 16 (see ProjectDb.migrate).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 /** How far a file saved by the star maps' own builds (3 to 6 there) moves in the joined numbering (D482). */
 export const STAR_BUILD_FORMAT_OFFSET = 10;
 

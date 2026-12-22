@@ -7,6 +7,7 @@ import { branchTree, branchStart } from '../../temporal-engine/branches.ts';
 import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
+import { filterKey } from '../chapter.ts';
 import { layoutStoryline, labelRect, storyCrossings, lineCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
@@ -366,7 +367,7 @@ export function StoryLine() {
   }, []);
 
   const { items: _items, ...shape } = settings;
-  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), world.tableRevision('entity'), s.branch, (s.eventFilter ?? ['*']).join(','),
+  const key = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('event_type'), world.tableRevision('entity'), s.branch, filterKey(),
     step, JSON.stringify(shape), s.engine?.revision ?? 0, calendarNow().id ?? '', namesAll && exporting ? 'all' : '', Math.round(vh / 40)].join('|');
   const built: Built = useMemo(() => {
     const f = fontsOf(st);
@@ -798,20 +799,20 @@ export function StoryLine() {
     openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
   }
   /**
-   * (D626) Events pulled out as a side story: a group of their own (named now), out of the groups they were in, so on a
-   * line of their own; a story line showing one story shows a line for each group from then on. One undo step.
+   * (D626) Events pulled out as a side story: a chapter of their own (named now), out of those they were in, so on a
+   * line of their own; a story line showing one story shows a line for each chapter from then on. One undo step.
    */
   async function pullOutSide(ids: string[]) {
-    const name = (await store.askText('A side story', 'Its name (the events go into a group of their own, on a line of their own)', '', 'Pull out'))?.trim();
+    const name = (await store.askText('A side story', 'Its name (the events go into a chapter of their own, on a line of their own)', '', 'Pull out'))?.trim();
     if (!name) return;
     const one = settings.lines !== 'groups';
     store.beginGesture();
     const g = pullOut(ids, name, (fn) => store.execute(fn));
-    if (g && one) changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per group');
+    if (g && one) changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per chapter');
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast(`The story line now has a line for each group${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
+    if (one) store.toast(`The story line now has a line for each chapter${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
