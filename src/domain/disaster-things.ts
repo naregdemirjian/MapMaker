@@ -9,8 +9,8 @@ import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
-import { DISASTERS, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
-import { signSize, staysAt } from './disaster-looks.ts';
+import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
+import { KIND_LOOKS, signSize, sizeAsYield, staysAt } from './disaster-looks.ts';
 import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
@@ -23,7 +23,7 @@ export function disasterTagOf(styleJson: string | undefined): DisasterTag | null
   if (!styleJson || !styleJson.includes('"disaster"')) return null;
   const d = parseJSON<{ disaster?: Record<string, unknown> } | null>(styleJson, null)?.disaster;
   if (!d || typeof d.id !== 'string' || !d.id || !isDisasterId(d.kind) || typeof d.size !== 'number' || !Number.isFinite(d.size)) return null;
-  const look = lookChecked(d.look);
+  const look = lookChecked(d.look, d.kind);
   return {
     id: d.id, kind: d.kind, size: d.size, windDeg: typeof d.windDeg === 'number' && Number.isFinite(d.windDeg) ? d.windDeg : 90,
     ...(look ? { look } : {}),
@@ -211,7 +211,8 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
     }
     // (D13002) A set is told by its first condition's recipe; its name is its event's, not a single strike's.
     for (const th of things.values()) {
-      const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
+      // (D13004: a tagged set of another kind too; its places are those of the condition that outlines its area, or its first.)
+      const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : setTags.has(th.id) ? th.parts.find((p) => p.source.outline) ?? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
       if (!first || !sc) continue;
       const [least, most] = setTags.has(th.id) ? [setTags.get(th.id)!.least, setTags.get(th.id)!.most] : setYields(first.source.radiusKm, sc.reach);
       th.set = { scatter: sc, count: sc.count, least, most };
@@ -253,7 +254,8 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     // outer ring (one kept from before: on its blast).
     if (th.set) {
       const s = setStrikes(th.set), age0 = daysBetween(th.t, t), look = th.look, a = look?.appearance, burst = look?.burst ?? 'air';
-      const reach = (j: number) => (!a ? Math.max(nearKm, 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' ? (nearKm * signSize(look!.style, s.kt[j])) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst) * (look!.style?.larger ?? 1)));
+      const other = th.kind !== 'nuclear';
+      const reach = (j: number) => (!a ? Math.max(nearKm, other ? 0 : 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' || other ? (nearKm * signSize(look!.style, sizeAsYield(th.kind, s.kt[j]))) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst) * (look!.style?.larger ?? 1)));
       const at = strikeAt(s, lon, lat, reach, (j) => age0 >= s.delay[j] && (!a || staysAt(look!.style, age0 - s.delay[j]) > 0), radiusKm);
       if (at && at.km < bestD) { best = th.id; bestD = at.km; }
       continue;
@@ -266,9 +268,10 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     if (!hit && zones && age <= zones.years * 365.25 && d <= zones.nogo) hit = true;
     // (D13001) A ready-made look, while it stays: anywhere on its sign (`nearKm` is ten screen points), within its
     // outer ring, on its burnt ground; within its danger zone while that stands.
-    if (!hit && th.kind === 'nuclear' && th.look?.appearance) {
-      const look = th.look, a = look.appearance;
-      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, th.size)) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air') * (look.style?.larger ?? 1));
+    if (!hit && th.look?.appearance) {
+      // (D13004: any kind's sign.)
+      const look = th.look, a = th.kind === 'nuclear' ? look.appearance : 'symbol';
+      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, sizeAsYield(th.kind, th.size))) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air') * (look.style?.larger ?? 1));
       const z = look.extras?.zone ? dangerZones(th.kind, th.size, look) : null;
       if (!hit && z && age <= z.years * 365.25 && d <= z.nogo) hit = true;
     }
@@ -288,8 +291,35 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
 export const burntKm = (kt: number, burst: 'air' | 'ground') => 1.3 * nuclearRings(kt, burst)[2].km;
 
 /** The nuclear strikes of a map that can take a ready-made look (D13001: those on round maps), in the order placed. */
-export function strikesOn(world: World, spaceId: string): DisasterThing[] {
-  return [...disasterThings(world).values()].filter((th) => th.kind === 'nuclear' && th.spaceId === spaceId && !th.look?.flat);
+export function strikesOn(world: World, spaceId: string, kind: DisasterId = 'nuclear'): DisasterThing[] {
+  return [...disasterThings(world).values()].filter((th) => th.kind === kind && th.spaceId === spaceId && !th.look?.flat);
+}
+
+/**
+ * (D13004) What giving disasters a look, or a change to it, comes to for each (`setDisasterLooks` of the commands): its
+ * look after, its conditions planned by it, and which of them are shown as the plan says (the others keep what was
+ * switched by hand): all of them when the look is given to one kept from before or taken off again; else only what the change is about (a strike's fallout and smoke, a kind's outlined area). `setSource`:
+ * a brushed set's condition as the look shows it (a strike's not at all; another kind's as its plan says).
+ */
+export function lookJobs(things: DisasterThing[], change: LookChange): Array<{ th: DisasterThing; look: DisasterLook; plan: DisasterPlan; asPlanned: (type: FieldType) => boolean; setSource: (p: DisasterPart) => FieldSource }> {
+  return things.map((th) => {
+    const look = lookChecked(strikeLookAfter(th, change), th.kind)!, was = th.look?.extras ?? {}, plan = planDisaster(th.kind, th.size, th.windDeg, look);
+    const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke;
+    const whole = !th.look?.appearance || !look.appearance, area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
+    const asPlanned = (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area;
+    const setSource = (p: DisasterPart): FieldSource => {
+      const { hidden: _h, outline: _o, ...rest } = p.source, planned = plan.sources[p.part]?.source;
+      if (th.kind === 'nuclear') return look.appearance ? { ...rest, hidden: true } : rest;
+      return { ...rest, ...(planned?.hidden ? { hidden: true as const } : {}), ...(planned?.outline ? { outline: planned.outline, ground: 'land' as const } : {}) };
+    };
+    return { th, look, plan, asPlanned, setSource };
+  });
+}
+/** The name of that step ("Look of 300 earthquakes"). */
+export function looksLabel(things: DisasterThing[]): string {
+  if (things.length === 1) return `Look of "${things[0].name}"`;
+  const kinds = new Set(things.map((th) => th.kind)), n = strikeCount(things), k = kinds.size === 1 ? KIND_LOOKS[things[0].kind] : null;
+  return `Look of ${n.toLocaleString('en')} ${things[0].kind === 'nuclear' && k ? 'nuclear strikes' : k ? (n === 1 ? k.one : k.many) : 'disasters'}`;
 }
 /** How many strikes things are in all (D13002: a set counts as many as it holds). */
 export const strikeCount = (things: Iterable<DisasterThing>) => { let n = 0; for (const th of things) n += th.set ? th.set.count : 1; return n; };

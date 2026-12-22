@@ -455,9 +455,6 @@ a { color: var(--accent-text); cursor: pointer; }
 .link-own-size { display: flex; gap: 12px; }
 .link-own-size label { flex: 1; }
 .row.map-under .map-under-mark { color: var(--muted); }
-/* (D450) A map's row stays one line: its name whole, its note cut short where the list is narrow. */
-.row[data-depth] { flex-wrap: nowrap; white-space: nowrap; }
-.row[data-depth] > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The timeline: its head, the tracks' heads, the tracks (D201). */
 .timeline { display: flex; flex-direction: column; }
 /* (In a narrow column, as the Timeline studio's middle one, D241: its controls go on two lines.) */
@@ -1224,6 +1221,35 @@ img.icon-own { width: 30px; height: 30px; object-fit: contain; }
 .record-length select, .change-length select { padding: 2px 4px; }
 input.count { width: 56px; padding: 2px 4px; }
 .change-length { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+/* (D9005) Border moves: the box at a border clicked, the notes, the strip "Moving on this date". */
+.border-move-box { min-width: 300px; max-width: 380px; }
+.border-move-box .move-row { display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 3px; cursor: pointer; min-height: 26px; }
+.border-move-box .move-row:hover { background: var(--sel-over); }
+.border-move-box .move-row.on { background: var(--sel); }
+.border-move-box .move-row.tick { cursor: default; color: var(--text); }
+.border-move-box .move-row.tick input { margin: 0 4px 0 0; }
+.border-move-box .move-what { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.border-move-box .move-row input.count { width: 52px; padding: 2px 4px; }
+.border-move-box .move-row select { padding: 2px 4px; }
+.border-move-box .move-row .date-field, .border-move-box .move-row input[type=text] { width: 150px; }
+.border-move-box .menu-title { white-space: normal; }
+.move-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
+.move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
+.move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 4px 8px; white-space: normal; }
+.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
+.moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moving-rows { display: grid; grid-template-columns: 210px 1fr 300px; column-gap: 12px; row-gap: 4px; align-items: center; }
+.moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
+.moving-tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.moving-tick.end { transform: translateX(-100%); }
+.moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.moving-name.on { color: var(--accent-text); }
+.moving-track { position: relative; height: 14px; }
+.moving-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.moving-bar.on { background: var(--accent-text); }
+.moving-now { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--now); pointer-events: none; }
+.moving-end { position: absolute; top: 0; width: 9px; height: 14px; transform: translateX(-50%); border-radius: 3px; background: var(--text); border: 1px solid var(--black); cursor: ew-resize; touch-action: none; }
+.moving-says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .effect-tools label.inline > select { max-width: 160px; }
 .change-length .date-field, .change-length input[type=text] { width: 150px; }
 /* Locked countries (D87) */
@@ -2452,7 +2478,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
-.shot-no { display: inline-block; min-width: 1.6em; margin-right: 8px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shot-no { margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* (D527 to D529) Presentation: Shots and Export */
 .two.aligned { align-items: end; }
@@ -2462,12 +2488,20 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D570) Several shots exported at once: the list scrolls when long. */
 .several-shots { display: flex; flex-direction: column; gap: 8px; }
 .several-shots .several-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
-.shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+/* (D676) A row with a picture of what it is: the shots', the maps'. Its name on two lines at most, and below it what more there is
+   to say, each on one. (The room of a picture not drawn yet is there already, so that nothing moves when it comes.) */
+.map-picture { display: block; object-fit: contain; }
+.row-pic { flex: none; width: 80px; height: 45px; border-radius: 3px; background: var(--input-bg); }
+.shot-row, .map-row { flex-wrap: nowrap; min-height: 53px; padding: 4px 8px; }
+.row-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
+.row-more-of { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-more-of > .cut, .shots-chapter > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.shots-chapter { flex-wrap: nowrap; white-space: nowrap; margin-top: 8px; cursor: default; }
+.row.shots-chapter .swatch.round, .chapter-dots .swatch.round { flex: none; width: 8px; height: 8px; }
+.shots-chapter > .row-count { flex: none; margin-left: auto; font-size: 11px; }
+.chapter-dots { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 3px; background: var(--panel2); }
-.shot-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.shot-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot-row-map, .shot-row-exported { font-size: 11px; }
 .shot-clip { container-type: inline-size; }
 @container (max-width: 100px) { .shot-clip-number ~ .shot-clip-title { display: none; } }
 .shot-clip { min-width: 72px; height: 38px; }
@@ -2491,8 +2525,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
 /* (D530) Map Studio's Maps and Layers rows: one line each, cut with … (mapstudio-46); a ⋯ on the row under the pointer
    and the chosen one (mapstudio-37); renamed in place; a map dragged above, below or onto another (mapstudio-41, -42). */
-.map-row, .layer-row { flex-wrap: nowrap; }
-.map-row-name, .layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-row { flex-wrap: nowrap; }
+.layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-more { visibility: hidden; border: none; background: none; padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; color: var(--muted); }
 .row:hover .row-more, .row.sel .row-more, .row .row-more:focus-visible { visibility: visible; }
 .row-rename { flex: 1 1 auto; min-width: 0; padding: 2px 4px; }

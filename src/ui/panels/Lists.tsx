@@ -26,6 +26,10 @@ import { FeatureRows, featureLayers, featuresListed } from '../components/Featur
 import { CountryRows, countriesByDate, EntityRows, landAtNow, landSpan, outlinerLists, PinnedRows } from './CastRows.tsx';
 import { landUnit, useLand } from '../land.ts';
 import { chapterNow } from '../chapter.ts';
+import { chapterTree, homeChapter } from '../../domain/chapters.ts';
+import { canBeInView, useInView } from '../in-view.ts';
+import { MapAsSeen } from '../map-pictures.tsx';
+import type { World } from '../../world-model/world.ts';
 import { pins } from '../../domain/pins.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { nameMatches } from '../name-match.ts';
@@ -40,19 +44,23 @@ import { keyWords } from '../keys.ts';
  * (D674) `fold`: one of several in a list: folded by a click on its name (kept under this key), with how many it has (`found`: of
  * them, those the filter finds). (D675) `folds`: this one is folded until it is opened; `unit`: what its numbers are in.
  */
-function Section({ title, onAdd, addLabel, addHint, addOff, addTestId, quiet, menu, menuTestId, fold, folds, count, found, unit, children }: { title: string; onAdd?: () => void; addLabel?: string; addHint?: string; addOff?: string; addTestId?: string; quiet?: boolean; menu?: () => MenuItem[]; menuTestId?: string; fold?: string; folds?: boolean; count?: number; found?: number; unit?: string; children: React.ReactNode }) {
+export function Section({ title, onAdd, addLabel, addHint, addOff, addTestId, quiet, menu, menuTestId, fold, folds, count, found, unit, children }: { title: string; onAdd?: () => void; addLabel?: string; addHint?: string; addOff?: string; addTestId?: string; quiet?: boolean; menu?: () => MenuItem[]; menuTestId?: string; fold?: string; folds?: boolean; count?: number; found?: number; unit?: string; children: React.ReactNode }) {
   const shut = !!fold && store.collapsed.includes(fold) !== !!folds, add = onAdd && (() => { if (shut) store.toggleCollapsed(fold!); onAdd(); });
   return (
     <section className="section">
       {/* (D538, history-98) The heading on one line, cut with … where it must be (whole on hover). */}
       <div className={`section-head list-head${quiet ? ' quiet' : ''}`}>{fold
-        ? <button className="list-title folds" data-looks="" title={shut ? 'Open it' : 'Fold it'} aria-expanded={!shut} onClick={() => store.toggleCollapsed(fold)} data-testid={`list-fold-${fold}`}><Fold open={!shut} /><span className="cut">{title}</span>{!!count && <span className="muted">{found === undefined ? '' : `${found.toLocaleString()} of `}{count.toLocaleString()}{unit && !shut && <span className="list-unit">{` · ${unit}`}</span>}</span>}</button>
+        ? <button className="list-title folds" data-looks="" title={shut ? 'Open it' : 'Fold it'} aria-expanded={!shut} onClick={() => store.toggleCollapsed(fold)} data-testid={`list-fold-${fold}`}><Fold open={!shut} /><span className="cut">{title}</span>{!!count && <span className="muted">{found === undefined || found === count ? '' : `${found.toLocaleString()} of `}{count.toLocaleString()}{unit && !shut && <span className="list-unit">{` · ${unit}`}</span>}</span>}</button>
         : <span className="list-title" title={title}>{quiet ? '' : title}</span>}{add && <button className="small" onClick={add} disabled={!!addOff} title={addOff ?? addHint} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {signed(addLabel ?? 'New')}</button>}
         {menu && <button className="small list-more icon-only" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, menu(), title); }} aria-haspopup="menu" title="More for this list" data-testid={menuTestId}><Icon name="down" size={12} /></button>}</div>
       {!shut && <div className="section-body">{children}</div>}
     </section>
   );
 }
+
+/** (D676) The lists narrowed to what is on the map in view: the tick for it in their menus, and what says so with its way back. */
+export const inViewItem = (): MenuItem => ({ label: 'Only what is in view on the map', checked: store.listInView, testId: 'list-in-view', run: () => store.set({ listInView: !store.listInView }) });
+export const OnlyInView = () => <div className="story-only" data-testid="list-only-in-view"><span className="muted cut">Only what is in view</span><button className="small" onClick={() => store.set({ listInView: false })} data-looks="">show all</button></div>;
 
 export type ListKind = 'cast' | 'maps' | 'layers' | 'countries' | 'places' | 'areas';
 /** (D674) What two of the five lists are made of. */
@@ -131,11 +139,16 @@ export function ListPanel({ list }: { list: ListKind }) {
   }, [chosenKey]);
   const filtered = cast || list === 'countries' || list === 'places' || list === 'areas';
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, [list]: v } });
+  // (D676) Only what is on the map in view, where that is asked.
+  const near = cast && s.listInView && canBeInView(), seen = useInView(near), only = seen?.countries;
+  const mine = (m: ReturnType<typeof listed>) => (m && seen ? { ...m, ids: m.ids.filter((id) => seen.countries.has(id) || seen.entities.has(id) || seen.features.has(id)) } : m);
   // (D7005) Ctrl+A in the list, or in its filter with something typed: all it shows, the one chosen staying first.
-  const all = filtered && filter.trim() ? listed(s, list, filter) : null;
+  const all = filtered && filter.trim() ? mine(listed(s, list, filter)) : null;
   // (In the Cast, a part with nothing the filter finds is left out while it is looked for.)
-  const looked = cast && !!filter.trim(), foundOf = (things: Array<{ id: string; name: string }>) => (looked ? things.filter(namedIn(s, filter)).length : undefined);
-  const chooseListed = (m = listed(s, list, filter)) => {
+  const looked = cast && !!filter.trim();
+  const foundOf = (things: Array<{ id: string; name: string }>) => (looked || seen ? things.filter((e) => namedIn(s, filter)(e) && (!seen || seen.countries.has(e.id) || seen.entities.has(e.id))).length : undefined);
+  const areas = seen ? featuresListed(s, filter).filter((id) => seen.features.has(id)).length : looked ? featuresListed(s, filter).length : undefined;
+  const chooseListed = (m = mine(listed(s, list, filter))) => {
     if (!m?.ids.length) return;
     const now = s.selection?.kind === m.kind && m.ids.includes(s.selection.id) ? s.selection.id : m.ids[0];
     s.set({ selection: { kind: m.kind, id: now }, multi: m.ids.length > 1 ? m : null, designAll: null });
@@ -145,8 +158,9 @@ export function ListPanel({ list }: { list: ListKind }) {
     { label: 'All of them, by name', checked: !byDate, testId: 'cast-by-name', run: () => s.set({ castBy: 'name' }) },
     'divider',
     { label: 'The largest first', checked: s.castLargest, disabled: !byDate, why: 'Only when listed by the date', testId: 'cast-largest', run: () => s.set({ castLargest: !s.castLargest }) },
+    ...(canBeInView() ? ['divider', inViewItem()] satisfies MenuItem[] : []),
   ];
-  const pinned = cast && !looked ? pins(w).length : 0, chapter = byDate && !!chapterNow();
+  const pinned = cast && !looked && !seen ? pins(w).length : 0, chapter = byDate && !!chapterNow(), sig = seen ? `${entitySig}|${seen.key}` : entitySig;
   return (
     <div className="list-panel" data-list={list} ref={listBox} onKeyDown={(e) => {
       if (!filtered || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'a') return;
@@ -157,9 +171,10 @@ export function ListPanel({ list }: { list: ListKind }) {
         <div className="list-filter" data-looks="">
           <input type="search" placeholder={cast ? 'Filter the cast' : 'Filter by name'} value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Escape') return; if (filter) setFilter(''); else { e.stopPropagation(); e.currentTarget.blur(); } }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
           {all && all.ids.length > 1 && <button className="small" onClick={() => chooseListed(all)} title={keyWords('All the filter shows (Ctrl+A)')} data-testid={`choose-listed-${list}`}>Choose all {all.ids.length}</button>}
-          {cast && land && <button className="small icon-only" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: b.left, clientY: b.bottom + 2, preventDefault: () => {} }, order(), 'The countries'); }} aria-haspopup="menu" title="How the countries are listed" aria-label="How the countries are listed" data-testid="cast-order"><Icon name="down" size={12} /></button>}
+          {cast && (land || canBeInView()) && <button className="small icon-only" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: b.left, clientY: b.bottom + 2, preventDefault: () => {} }, order(), 'The countries'); }} aria-haspopup="menu" title="How the countries are listed" aria-label="How the countries are listed" data-testid="cast-order"><Icon name="down" size={12} /></button>}
         </div>
       )}
+      {near && <OnlyInView />}
       <div className={`lists${byDate ? '' : ' by-name'}`} style={{ '--land-at': landAtNow(span, s.time) } as React.CSSProperties}>
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" addHint="Choose a kind of map in the New map window" quiet>
         {/* (D441) Linked maps stand under the map they are on. */}
@@ -175,7 +190,7 @@ export function ListPanel({ list }: { list: ListKind }) {
       </Section>}
       {/* (D675) What the user pinned, whatever the date. */}
       {pinned > 0 && <Section title="Pinned" fold={fold('pinned')} count={pinned}><PinnedRows sig={entitySig} land={land} span={span} /></Section>}
-      {on('countries') && foundOf(political) !== 0 && (() => {
+      {on('countries') && !(looked && !foundOf(political)) && (() => {
         // (D538, history-77, -98, -99) One word for the list and its button: countries; powers on maps of space;
         // districts on flat and city maps. (D537, history-45) Its rarer actions in a ▾ beside "+ Country".
         // (D533) On the Looks page nothing is made here: only the label style of them all.
@@ -193,38 +208,39 @@ export function ListPanel({ list }: { list: ListKind }) {
         const making = { onAdd: looksPage ? undefined : add, addLabel: word, addHint: `A new ${word.toLowerCase()}; then draw its land`, addTestId: 'new-country', menu: looksPage && !political.length ? undefined : more, menuTestId: 'countries-more' };
         const many = plane ? 'districts and owners' : space ? 'powers' : 'countries', unit = land ? landUnit(land).name : undefined;
         if (when && !looked) return <>
-          <Section title="On the map" fold={fold('now')} count={when.now.length} unit={unit} {...making}>
+          <Section title={seen ? 'In view' : 'On the map'} fold={fold('now')} count={when.now.length} found={only && when.now.filter((e) => only.has(e.id)).length} unit={unit} {...making}>
             {newEntityForm('countries')}
-            <CountryRows sig={entitySig} list={when.now} land={land!} span={span} />
-            {!when.now.length && !newEntity && <div className="muted pad" data-testid="cast-none-now">Nobody holds land on {fmt(s.time)}.</div>}
+            <CountryRows sig={sig} list={only ? when.now.filter((e) => only.has(e.id)) : when.now} land={land!} span={span} />
+            {only && !when.now.some((e) => only.has(e.id)) && !newEntity && <div className="muted pad" data-testid="list-none-in-view">None in view.</div>}
+            {!only && !when.now.length && !newEntity && <div className="muted pad" data-testid="cast-none-now">Nobody holds land on {fmt(s.time)}.</div>}
           </Section>
-          {when.none.length > 0 && <Section title="No land yet" fold={fold('none')} count={when.none.length}><CountryRows sig={entitySig} list={when.none} land={land!} span={span} /></Section>}
-          {when.gone.length > 0 && <Section title="Gone before this date" fold={fold('gone')} count={when.gone.length}><CountryRows sig={entitySig} list={when.gone} land={land!} span={span} /></Section>}
-          {when.later.length > 0 && <Section title={chapter ? 'Coming later in this chapter' : 'Coming later'} fold={fold('later')} count={when.later.length}><CountryRows sig={entitySig} list={when.later} land={land!} span={span} /></Section>}
-          {chapter && when.now.length + when.none.length + when.gone.length + when.later.length < political.length && <Section title={`Every ${plane ? 'district and owner' : 'country'}`} fold={fold('every')} folds count={political.length}><EntityRows sig={entitySig} section="countries" filter="" land={land} span={span} /></Section>}
+          {!seen && when.none.length > 0 && <Section title="No land yet" fold={fold('none')} count={when.none.length}><CountryRows sig={entitySig} list={when.none} land={land!} span={span} /></Section>}
+          {!seen && when.gone.length > 0 && <Section title="Gone before this date" fold={fold('gone')} count={when.gone.length}><CountryRows sig={entitySig} list={when.gone} land={land!} span={span} /></Section>}
+          {!seen && when.later.length > 0 && <Section title={chapter ? 'Coming later in this chapter' : 'Coming later'} fold={fold('later')} count={when.later.length}><CountryRows sig={entitySig} list={when.later} land={land!} span={span} /></Section>}
+          {!seen && chapter && when.now.length + when.none.length + when.gone.length + when.later.length < political.length && <Section title={`Every ${plane ? 'district and owner' : 'country'}`} fold={fold('every')} folds count={political.length}><EntityRows sig={entitySig} section="countries" filter="" land={land} span={span} /></Section>}
         </>;
         return <Section title={`${many[0].toUpperCase()}${many.slice(1)}`} fold={fold('countries')} count={political.length} found={foundOf(political)} unit={unit} {...making}>
         {newEntityForm('countries')}
         {/* (D538, history-79) Empty: "None yet" and one clear button first. */}
-        {!political.length && !newEntity && <div className="muted pad list-empty" data-testid="countries-empty">No {plane ? 'districts' : space ? 'powers' : 'countries'} yet{looksPage ? ': they are made in History.' : <>: <button className="small primary" onClick={add} data-testid="new-country-first">+ {word}</button> makes one.</>}</div>}
-        <EntityRows sig={entitySig} section="countries" filter={filter} land={land} span={span} />
+        {!political.length && !newEntity && !seen && <div className="muted pad list-empty" data-testid="countries-empty">No {plane ? 'districts' : space ? 'powers' : 'countries'} yet{looksPage ? ': they are made in History.' : <>: <button className="small primary" onClick={add} data-testid="new-country-first">+ {word}</button> makes one.</>}</div>}
+        <EntityRows sig={sig} section="countries" filter={filter} land={land} span={span} only={only} />
       </Section>;
       })()}
       {/* (space-107, D583) A map of space draws no characters or cities: they are the project's, shown on its land maps. */}
       {on('places') && isSpaceMap(currentSpace) && <div className="muted pad" data-testid="places-space-note">Characters and cities are not drawn on a map of space: they belong to the whole project and show on its land maps.</div>}
-      {on('places') && foundOf(characters) !== 0 && <Section title="Characters" fold={fold('characters')} count={characters.length} found={foundOf(characters)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character" addHint="A new character, put on the map with a click">
+      {on('places') && !(looked && !foundOf(characters)) && <Section title="Characters" fold={fold('characters')} count={characters.length} found={foundOf(characters)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character" addHint="A new character, put on the map with a click">
         {newEntityForm('characters')}
-        <EntityRows sig={entitySig} section="characters" filter={filter} land={null} span={null} byDate={byDate} />
-        {!characters.length && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Characters are points on the map that move over time.'}</div>}
+        <EntityRows sig={sig} section="characters" filter={filter} land={null} span={null} byDate={byDate} only={seen?.entities} />
+        {!characters.length && !seen && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Characters are points on the map that move over time.'}</div>}
       </Section>}
       {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
-      {on('places') && foundOf(others) !== 0 && <Section title="Cities and others" fold={fold('cities')} count={others.length} found={foundOf(others)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'} addHint="Put on the map with a click" menu={!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' ? () => [{ label: 'Add today\'s cities…', testId: 'open-add-cities', run: () => s.set({ dialog: 'add-cities' }) }] : undefined} menuTestId="cities-more">
+      {on('places') && !(looked && !foundOf(others)) && <Section title="Cities and others" fold={fold('cities')} count={others.length} found={foundOf(others)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'} addHint="Put on the map with a click" menu={!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' ? () => [{ label: 'Add today\'s cities…', testId: 'open-add-cities', run: () => s.set({ dialog: 'add-cities' }) }] : undefined} menuTestId="cities-more">
         {newEntityForm('cities')}
-        <EntityRows sig={entitySig} section="cities" filter={filter} land={null} span={null} byDate={byDate} />
-        {!others.length && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
+        <EntityRows sig={sig} section="cities" filter={filter} land={null} span={null} byDate={byDate} only={seen?.entities} />
+        {!others.length && !seen && newEntity?.type !== 'settlement' && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Cities are points on the map, founded and abandoned at dates.'}</div>}
       </Section>}
-      {on('areas') && (!cast || !filter.trim() || featuresListed(s, filter).length > 0) && <Section title="Areas, lines and points" fold={fold('areas')} count={cast ? featuresListed(s, '').length : undefined} found={looked ? featuresListed(s, filter).length : undefined} onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={!featureLayers(s).length ? 'Area…' : s.pageNow() === 'history' ? 'Area' : 'Area in History ↗'} addHint={!featureLayers(s).length ? 'First a layer to hold areas, lines and points (New layer), then draw' : 'Takes the Areas, lines and points tool'}>
-        <FeatureRows filter={filter} />
+      {on('areas') && (!looked || areas! > 0) && <Section title="Areas, lines and points" fold={fold('areas')} count={cast ? featuresListed(s, '').length : undefined} found={areas} onAdd={looksPage ? undefined : () => { if (!featureLayers(s).length) { s.set({ dialog: 'new-layer', newLayerKind: 'line' }); return; } if (s.pageNow() !== 'history') s.jumpTo('history'); s.set({ tool: 'feature' }); }} addLabel={!featureLayers(s).length ? 'Area…' : s.pageNow() === 'history' ? 'Area' : 'Area in History ↗'} addHint={!featureLayers(s).length ? 'First a layer to hold areas, lines and points (New layer), then draw' : 'Takes the Areas, lines and points tool'}>
+        {seen && !areas ? <div className="muted pad">None in view.</div> : <FeatureRows filter={filter} only={seen?.features} />}
       </Section>}
       {cast && !!filter.trim() && !all?.ids.length && !(on('areas') && featuresListed(s, filter).length) && <div className="muted pad" data-testid="cast-nothing">Nobody and nothing here has “{filter.trim()}” in its name.</div>}
       </div>
@@ -252,14 +268,15 @@ function mapKindNote(sp: MapSpaceRow): { short: string; long: string } {
 /**
  * The Maps list's rows (D530): a click views a map; a double-click renames it in place (mapstudio-28, dialogs-119); a
  * small ⋯ on the row under the pointer and on the chosen one opens its menu (mapstudio-37); a row dragged above or
- * below another puts the maps in that order (mapstudio-41), onto its middle links it there (mapstudio-42).
+ * below another puts the maps in that order (mapstudio-41), onto its middle links it there (mapstudio-42). (D676) Each
+ * with a small picture of it as it was last seen; where there are several, the chapters that change something on it.
  */
 function MapRows() {
   const s = useStore();
   const w = s.world!;
   const [editing, setEditing] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; over: string | null; where: 'above' | 'below' | 'on' } | null>(null);
-  const rows = mapTree(w);
+  const rows = mapTree(w), chapters = rows.length > 1 ? chaptersOfMaps(w) : null;
   const view = (id: string) => { const before = s.spaceId; s.set({ selection: null, spaceId: id, layerId: w.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? '' }); s.mapChanged(before); s.showMap(); };
   const drop = () => {
     if (!drag?.over || drag.over === drag.id) { setDrag(null); return; }
@@ -273,24 +290,46 @@ function MapRows() {
   };
   return <>{rows.map(({ space: sp, depth }) => {
     const note = linkOf(w, sp) ? { short: LINK_KIND_NAMES[linkOf(w, sp)!.link.kind], long: `${sp.name} is ${linkText(w, sp)}` } : mapKindNote(sp);
-    const over = drag && drag.over === sp.id && drag.id !== sp.id ? ` drop-${drag.where}` : '';
+    const over = drag && drag.over === sp.id && drag.id !== sp.id ? ` drop-${drag.where}` : '', told = chapters?.get(sp.id);
     return (
-      <div {...asRow} data-looks="" key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
+      <div {...asRow} data-looks="" key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 8 + 12 * (depth - 1) } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
         onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={`${note.long}. A click views it; a double-click renames it; drag it to put it in order, onto another map to link it there, or onto a city, country or area on the map to link it as that place`}
         onClick={() => { if (editing !== sp.id) view(sp.id); }} onDoubleClick={() => setEditing(sp.id)}
         draggable={editing !== sp.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', sp.name); e.dataTransfer.setData(MAP_DRAG_TYPE, sp.id); setDrag({ id: sp.id, over: null, where: 'on' }); }}
         onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), f = (e.clientY - r.top) / r.height; const where = f < 0.3 ? 'above' : f > 0.7 ? 'below' : 'on'; if (drag.over !== sp.id || drag.where !== where) setDrag({ ...drag, over: sp.id, where }); }}
         onDrop={(e) => { e.preventDefault(); drop(); }} onDragEnd={() => setDrag(null)}>
-        {depth > 0 && <span className="map-under-mark" aria-hidden="true">└ </span>}
-        {editing === sp.id
+        {depth > 0 && <span className="map-under-mark" aria-hidden="true">└</span>}
+        <MapAsSeen id={sp.id} className="row-pic" />
+        <span className="row-words">{editing === sp.id
           ? <input className="row-rename" autoFocus defaultValue={sp.name} onClick={(e) => e.stopPropagation()} data-testid="map-rename-input"
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = sp.name; (e.target as HTMLInputElement).blur(); } }}
               onBlur={(e) => { const v = e.target.value.trim(); setEditing(null); if (v && v !== sp.name) s.execute((wd) => renameMap(wd, sp.id, v)); }} />
-          : <span className="map-row-name">{sp.name}{note.short && <span className="muted"> · {note.short}</span>}</span>}
+          : <span className="row-title map-row-name">{sp.name}</span>}
+          {(note.short || told) && <span className="muted row-more-of"><span className="cut">{note.short}</span>{told && <ChapterDots ids={told} />}</span>}</span>
         <button className="row-more icon-only" data-looks="no" onClick={(e) => { e.stopPropagation(); openMenu(e, mapMenuItems(sp.id), sp.name); }} title="This map's menu: rename, copy, link, delete…" aria-label={`Menu of ${sp.name}`} data-testid={`map-more-${sp.name}`}><Icon name="more" /></button>
       </div>
     );
   })}</>;
+}
+
+/** The chapters told on each map: those whose events change something there. */
+const maps = new WeakMap<World, { key: string; of: Map<string, string[]> }>();
+function chaptersOfMaps(w: World): Map<string, string[]> {
+  const key = `${w.tableRevision('effect')}|${w.tableRevision('event')}|${w.tableRevision('event_group')}|${w.tableRevision('event_group_member')}`, was = maps.get(w);
+  if (was?.key === key) return was.of;
+  const sets = new Map<string, Set<string>>();
+  for (const f of w.rows('effect')) {
+    const c = f.space_id && homeChapter(w, f.event_id);
+    if (c) { const l = sets.get(f.space_id!); if (l) l.add(c); else sets.set(f.space_id!, new Set([c])); }
+  }
+  const order = chapterTree(w).map((n) => n.id), of = new Map([...sets].map(([id, l]) => [id, order.filter((c) => l.has(c))]));
+  maps.set(w, { key, of });
+  return of;
+}
+/** Them, as dots in their colours: the first few, and how many more. */
+function ChapterDots({ ids }: { ids: string[] }) {
+  const rows = ids.map((id) => store.world!.get('event_group', id)).filter((g) => !!g), few = rows.length > 6 ? rows.slice(0, 5) : rows;
+  return <span className="chapter-dots" title={`Chapters told here: ${rows.map((g) => g.name).join(', ')}`}>{few.map((g) => <span key={g.id} className="swatch round" style={{ background: g.color }} />)}{rows.length > few.length && <span>+{rows.length - few.length}</span>}</span>;
 }
 
 /** Field layers' own kinds (D530, mapstudio-101): 'radiation', 'floods', 'heatmap'. */

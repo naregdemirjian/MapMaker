@@ -501,6 +501,8 @@ export class AppStore {
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
   castLargest = false;
+  /** (D676) The lists narrowed to what is on the map in view, for this visit. */
+  listInView = false;
   storyUndrawn = false;
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
@@ -764,6 +766,8 @@ export class AppStore {
   recordEventId: string | null = null;
   /** A change whose expansion is given another starting point by the next click on the map (D91). */
   pickOrigin: string | null = null;
+  /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
+  borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number] } | null } = { hover: null, box: null };
   /** The change whose border shifts are being generated (D195: the dialog is open on it). */
   shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
@@ -1396,7 +1400,7 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false;
+    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false;
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
@@ -2011,6 +2015,16 @@ export class AppStore {
       return cameraOn(defaultCamera(), box, this.mapSize[0], this.mapSize[1], 0.85);
     } catch { return null; }
   }
+  /** (D676) A map as it was last seen here; the whole of it where it was never open. */
+  seenCamera(id: string): Camera {
+    const sp = this.world?.get('map_space', id), picture = !!this.galaxyPicture(id), star = starMapSettings(sp), flat = picture || sp?.kind === 'plane', [w, h] = this.mapSize;
+    const kept = this.cameras.get(picture ? `${id}#picture` : id), shape = star ? 'starPlane' : flat ? 'flat' : null;
+    if (kept && (shape ? kept.projection === shape : kept.projection !== 'flat' && kept.projection !== 'starPlane')) return kept;
+    if (picture) return pictureCamera();
+    if (star) return fitStarCamera(star.radiusLy, w, h);
+    const f = flat ? flatOf(sp) : null;
+    return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
+  }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
   mapSize: [number, number] = [1260, 810];
@@ -2416,35 +2430,37 @@ export class AppStore {
     return [...base, ...more].sort(compare);
   }
 
-  shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
-    const w = this.world;
+  /** (`chapter`, D676: from its first event to its last, framed on what its events change.) */
+  shotOfWholeHistory(openIt = false, format?: ShotSettings['format'], chapter?: { id: string; from: Instant; to: Instant; events: string[] }): string | null {
+    const w = this.world, name = (chapter && w?.get('event_group', chapter.id)?.name) || 'Whole history';
     const times = this.changeTimes().filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
-    const first = times[0], last = times[times.length - 1];
+    if (!w || (!times.length && !chapter)) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
+    const first = chapter?.from ?? times[0], last = chapter?.to ?? times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
     const seconds = Math.max(10, Math.min(120, years / 8));
     // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
     let cam = this.camera;
-    const box = this.engine ? eventsBox(w, this.engine, [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
+    const box = this.engine ? eventsBox(w, this.engine, chapter?.events ?? [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
     const settings = defaultShot(this.spaceId, cam, start, end, 24, seconds);
+    if (chapter) settings.chapter = chapter.id;
     if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
     settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
     const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
     if (format) settings.format = format;
-    const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
+    const oldRow = w.all('sequence').find((q) => { const st = q.name === name ? parseJSON<ShotSettings | null>(q.settings, null) : null; return !!st && st.spaceId === this.spaceId && st.chapter === chapter?.id; });
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
     const id = old
-      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
-      : this.execute((wd) => createSequence(wd, 'Whole history', settings));
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: `${name}: brought up to date` })), old.id)
+      : this.execute((wd) => createSequence(wd, name, settings));
     if (!id) return null;
     if (openIt) this.jumpTo('shots');
     this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
-    if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+    if (old) this.result(`The “${name}” shot now runs from the first ${chapter ? 'event' : 'change'} to the last`);
     return id;
   }
 

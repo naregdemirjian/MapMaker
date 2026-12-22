@@ -19,6 +19,8 @@ import { eventMenu, openMenu } from '../components/ContextMenu.tsx';
 import { eventsHere } from '../events-here.ts';
 import { showOnMap } from '../go-there.ts';
 import { momentInView, showInShot } from '../shot-actions.ts';
+import { canBeInView, useInView } from '../in-view.ts';
+import { inViewItem, OnlyInView } from './Lists.tsx';
 import { planning } from '../plan/turn.ts';
 import { fmt } from '../inputs.tsx';
 import { Fold, Icon } from '../components/Icon.tsx';
@@ -223,9 +225,11 @@ export function StoryPanel() {
   const everyOne = () => { const ids = [...tree.map((n) => n.id), UNSORTED]; keepOpen(ids); setShut({ why: '', ids: [] }); };
   const none = () => { setShut({ why, ids: [...self] }); s.set({ collapsed: s.collapsed.filter((k) => !k.startsWith('open:ch:')) }); };
 
+  // (D676) Only the events that change something on the map in view.
+  const near = s.listInView && canBeInView(), around = useInView(near);
   // The rows: worked out again only when the story, or what is asked of it, changes.
   const drawnKey = `${w.tableRevision('effect')}|${w.tableRevision('feature')}|${w.tableRevision('relation')}`;
-  const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), calendarNow().name].join('|');
+  const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', around?.key ?? '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), calendarNow().name].join('|');
   const kept = useRef<{ key: string; n: number; r: StoryRows; tops: number[]; dateOf: (e: EventRow) => string }>(null as never);
   if (kept.current?.key !== key) {
     const facts = s.storyUndrawn ? eventFacts(w) : null, year = (e: EventRow) => fmt(fromStore(e.start_day, e.start_ms), 'year');
@@ -240,7 +244,7 @@ export function StoryPanel() {
       const full = fmt(t, 'day');
       return full.endsWith(y) ? full.slice(0, -y.length).replace(/[\s,]+$/, '') : full;
     };
-    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: facts ? (id) => !facts.get(id)?.drawn : null, shows: (id) => eventVisible(w, id), headOf });
+    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: facts || around ? (id) => (!facts || !facts.get(id)?.drawn) && (!around || around.event(id)) : null, shows: (id) => eventVisible(w, id), headOf });
     const tops = [0];
     for (const x of r.rows) tops.push(tops[tops.length - 1] + heightOf(x));
     kept.current = { key, n: (kept.current?.n ?? 0) + 1, r, tops, dateOf };
@@ -311,11 +315,12 @@ export function StoryPanel() {
   const hidden = s.eventFilter ? events.reduce((n, e) => n + (hiddenByHand(w, e.id) ? 1 : 0), 0) : 0;
   // How many, from when to when: of the whole story, or by date of the chapter gone into.
   const mine = by === 'date' && now ? events.filter((e) => eventVisible(w, e.id)) : events, ends = mine.length ? [fromStore(mine[0].start_day, mine[0].start_ms), fromStore(mine[mine.length - 1].start_day, mine[mine.length - 1].start_ms)] as const : null;
-  const many = `${find || s.storyUndrawn ? `${r.order.length.toLocaleString()} of ` : ''}${mine.length.toLocaleString()} ${mine.length === 1 ? 'event' : 'events'}`, years = ends ? sayYears(ends[0], ends[1], calendarNow()) : '';
+  const many = `${find || s.storyUndrawn || around ? `${r.found.toLocaleString()} of ` : ''}${mine.length.toLocaleString()} ${mine.length === 1 ? 'event' : 'events'}`, years = ends ? sayYears(ends[0], ends[1], calendarNow()) : '';
   const newEvent = () => s.set({ dialog: 'new-event' });
   const menu = (): MenuItem[] => [
     ...(tree.length ? [{ label: 'By chapter', checked: by === 'chapter', testId: 'story-by-chapter', run: () => s.set({ storyBy: 'chapter' }) }, { label: 'By date', checked: by === 'date', testId: 'story-by-date', run: () => s.set({ storyBy: 'date' }) }, 'divider'] satisfies MenuItem[] : []),
     { label: 'Only events with nothing drawn', checked: s.storyUndrawn, testId: 'story-undrawn', run: () => s.set({ storyUndrawn: !s.storyUndrawn }) },
+    ...(canBeInView() ? [inViewItem()] : []),
     ...(tree.length ? ['divider',
       ...(by === 'chapter' ? [{ label: 'Open every chapter', testId: 'story-open-all', run: everyOne }, { label: 'Fold every chapter', testId: 'story-fold-all', run: none }] : []),
       { label: 'Show every chapter', disabled: !s.eventFilter, why: 'None is hidden', testId: 'events-groups-all', run: () => s.set({ eventFilter: null }) },
@@ -337,7 +342,7 @@ export function StoryPanel() {
         <button className="small icon-only" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: b.left, clientY: b.bottom + 2, preventDefault: () => {} }, menu(), 'The story'); }} aria-haspopup="menu" title="How the story is listed, and more" aria-label="How the story is listed, and more" data-testid="events-more"><Icon name="down" size={12} /></button>
       </div>
       <div className="story-head">
-        <span className="muted cut story-count" title={ends ? `${many}, ${sayWhen(ends[0], ends[1], calendarNow())}` : undefined} data-testid="story-count">{mine.length > 0 && <><span>{many}</span>{!find && !s.storyUndrawn && <span>{` · ${years}`}</span>}</>}</span>
+        <span className="muted cut story-count" title={ends ? `${many}, ${sayWhen(ends[0], ends[1], calendarNow())}` : undefined} data-testid="story-count">{mine.length > 0 && <><span>{many}</span>{!find && !s.storyUndrawn && !around && <span>{` · ${years}`}</span>}</>}</span>
         {make && <button className="small plan-hide" onClick={() => void newChapterAsked()} title={now && now !== UNSORTED ? `A new chapter inside “${chapterName(now)}”` : 'A new chapter: a war, a reign, a century'} data-testid="gp-new-create">+ Chapter</button>}
         {/* (D538, history-123) In History the Time bar has "+ Event". */}
         {make && !timeBar && <button className="small plan-hide" onClick={newEvent} title={keyWords('A new event at the date being viewed (Ctrl+E)')} data-testid="add-events">+ Event</button>}
@@ -345,6 +350,7 @@ export function StoryPanel() {
       {/* What narrows the list, each said once with its way back. */}
       {by === 'date' && now && <div className="story-only" data-testid="story-in-chapter"><span className="muted cut">Only “{chapterName(now)}”</span><button className="small" onClick={() => enterChapter(null)} data-looks="">whole story</button></div>}
       {hidden > 0 && <div className="story-only" data-testid="events-hidden"><span className="muted cut">{hidden} hidden by the choice of chapters</span><button className="small" onClick={() => s.set({ eventFilter: null })} data-looks="">show all</button></div>}
+      {near && <OnlyInView />}
       {s.storyUndrawn && <div className="story-only" data-testid="story-only-undrawn"><span className="muted cut">Only events with nothing drawn</span><button className="small" onClick={() => s.set({ storyUndrawn: false })} data-looks="">show all</button></div>}
       <div className="lists story-rows" ref={box} data-looks="" onScroll={() => measure()}
         onDragOver={(e) => { if (!carried) return; const o = overAt(e); if (o) { e.preventDefault(); e.dataTransfer.dropEffect = 'events' in carried && (e.ctrlKey || e.metaKey) ? 'copy' : 'move'; } if (o?.key !== over?.key || o?.where !== over?.where) setOver(o); }}

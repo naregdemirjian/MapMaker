@@ -60,3 +60,36 @@ sheet with a strong law (orange lace); a steep birth law (white plates); pink as
 the middle; quality levels give different galaxies (no trusted draft); ragged weak; starburst, dwarf, Sombrero
 not tried; the feature table not checked again against the code; nothing run on a graphics card.
 
+## D3002 (22 December 2026): the new look, round 3: threads in place of beads, light from points; a fresh critic still says no; nothing built
+
+**Why**: round 2 was plainly better than today's but not beside the user's reference: the picture was carried by
+chains of black lumps on airbrushed bands (the parent session's verdict on `trials/R2-06-…`).
+
+**What** (study only, `docs/research/galaxy-look/kit3/`; the Milky Way from above alone; nothing in `src/`):
+
+- The history's laws in solar masses per square parsec and parsecs; the level is the softening alone.
+- A cloud's life: gas in a newborn cluster's reach is torn for 25 Myr (no star birth, little pull, ragged kicks
+  its neighbours share). Gas colder where denser (pressure as density to the 0.6), stirring down to 50 pc.
+- Every cluster's stars are free bodies in the history (8 million) and drift, shear and come apart there; all
+  light under 300 Myr is drawn from them as points; the generations before as groups of very unequal size grown
+  from the history's oldest members.
+- Dust by real strength (doubled), richer inward; each parcel's children laid along the line of its neighbours.
+- Pink by cluster (power as mass to the 1.3, size with power, 10 Myr, the gas's own shape). A tone curve with a
+  long shoulder; the bar's pillar mended; dark bays beside the bar; Scutum–Centaurus and Perseus 1.45, the rest
+  0.3 to 0.5.
+
+**Seen**: a coarse run (h 80 pc, 2 minutes) is a blurred copy of a fine one (h 40 pc, 18 minutes): the same lanes
+in the same places. The beads are gone at both levels; with the colder gas the whole disc is a web of threads.
+Ring colours 234/209/201, 158/132/136, 86/78/91 against the reference's 221/194/176, 134/118/123, 76/75/93; no
+white pixel. **A fresh critic (before the last mend): no**: "the core, the bead-string nebulae and the ring-like
+arms give it away at a glance"; equal or better: crisp stars, a sharp surface, one convincing star-forming ridge.
+Pictures: `r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`, `trials/R3-*`.
+
+**Tried and not kept**: tearing with one reach for every cluster (two thirds of the gas torn, no clouds); the
+older light as a smooth share of the old disc (haze) or as even points (airbrushed); real dust strength undoubled
+(hardly seen); round pink glows (balls); the bar's dust lanes kept inside 2.5 kpc (squiggles on a bright oval).
+
+**Open** (the round stopped for want of room, not finished): the middle as a long bar; arms as rings; pink only
+on the lanes; dust without body; tubes at the rim; the level of 20 pc; a critic on the last mend; the blind test;
+the close view beside M51 and M83; the other kinds with the new laws. Details: `LOG.md` section 7.
+

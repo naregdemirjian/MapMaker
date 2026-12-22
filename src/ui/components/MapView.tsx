@@ -10,12 +10,13 @@ async function newThingHere(type: 'settlement' | 'character', ll: [number, numbe
   store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: id, lon: ll[0], lat: ll[1], mode: placementMode() }));
   store.set({ selection: { kind: 'entity', id }, multi: null, placeValue: id });
 }
-import { ownersInRect, ownersAlong, ownerAtScreen, type MapAt } from '../map-select.ts';
+import { ownersInRect, ownersAlong, ownerAtScreen, wholePieces, type MapAt } from '../map-select.ts';
+import { canDropOnMap, dropOnMap, giveItems, placeHere } from '../list-drag.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
 import { WorkYearBadge } from './FlatBuild.tsx';
-import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
+import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
@@ -56,7 +57,6 @@ import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
 import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
-import { scheduleShotPicture } from '../shot-actions.ts';
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
@@ -88,6 +88,8 @@ import { jobFor, secondsLeft, leftWords, stopJob, useJobs } from '../jobs.ts';
 import { closeUpStack, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
 import { defaultWorkers } from '../planet-engine.ts';
 import { recordTransition } from '../record-length.ts';
+import { hoverBorder, clickBorder, drawBorderMoves, sawMoveNotes, bordersClickable } from '../border-move-ui.ts';
+import { BorderMoveBox, MovingStrip } from './BorderMoveBox.tsx';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
 import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '../../render-engine/smart-brush.ts';
 import { smartInputFor } from '../smart-input.ts';
@@ -109,7 +111,7 @@ import type { AdjustState, MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { flatten, hitTest, splitPiece, moveAnchor, moveHandle, mirror, type Anchor, type Hit } from '../bezier-path.ts';
 import { wheelPixels, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
-import { openMenu, entityMenu } from './ContextMenu.tsx';
+import { openMenu, openHere, entityMenu } from './ContextMenu.tsx';
 import { vertexAnswered } from './Dialogs.tsx';
 import { keptAnswer } from '../answers.ts';
 import { cornerKeepOut } from '../corner-keep-out.ts';
@@ -360,21 +362,10 @@ function eraseBorders(stroke: Pt[], view: View): void {
   if (!take.size) { s.toast(crossed ? 'Nothing to erase there.' : 'Drag across a border to erase it.'); return; }
   // The whole touching piece across each border goes (a country drawn in several parcels is still one
   // piece), so no border reappears further on.
-  const sameOwner = new Map<number, number[]>();
-  for (const sg of arr.segments.values()) {
-    const l = sg.left_face, r = sg.right_face;
-    if (l === r || (ownerOf(l) ?? '') !== (ownerOf(r) ?? '')) continue;
-    (sameOwner.get(l) ?? sameOwner.set(l, []).get(l)!).push(r);
-    (sameOwner.get(r) ?? sameOwner.set(r, []).get(r)!).push(l);
-  }
-  const stack = [...take];
-  while (stack.length) {
-    const f = stack.pop()!;
-    for (const g of sameOwner.get(f) ?? []) if (!take.has(g) && ownerOf(g) !== null) { take.add(g); stack.push(g); }
-  }
+  const whole = wholePieces(arr, ownerOf, take);
   const who = start ? w.get('entity', start)?.name ?? 'the country' : 'nobody';
   const rev = w.revision;
-  s.execute((wd, en) => cmd.assignFaces(wd, en, { spaceId: s.spaceId, layerId: s.layerId, leaves: [...take], value: start, mode: placementMode() }));
+  s.execute((wd, en) => cmd.assignFaces(wd, en, { spaceId: s.spaceId, layerId: s.layerId, leaves: [...whole], value: start, mode: placementMode() }));
   if (w.revision !== rev) s.result(`Erased: the land across went to ${who}.`);
 }
 
@@ -791,6 +782,7 @@ export function MapView() {
       const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts }) } : null, canvasRef);
+      if (!shot && !plan && !lookOnly && !side) sawMoveNotes(s.renderer.lastMoveNotes);
     } catch (e) {
       console.error(e);
     }
@@ -840,8 +832,6 @@ export function MapView() {
         if (s.shotGuides.safe) ctx.strokeRect(frame.x + frame.w * 0.1, frame.y + frame.h * 0.1, frame.w * 0.8, frame.h * 0.8);
         ctx.restore();
       }
-      // (present-63, D529) A small picture of the shot for its clip and its row, once the preview rests on it.
-      if (s.shotId && !s.playing && !moving && !s.presentOverlay) scheduleShotPicture(s.shotId, c, { x: frame.x * dpr, y: frame.y * dpr, w: frame.w * dpr, h: frame.h * dpr });
       return;
     }
     // Comparing two dates or two timelines (D150): the other drawn by its own renderer, laid on the right of the
@@ -1276,6 +1266,8 @@ export function MapView() {
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8; ctx.stroke(shape);
       ctx.restore();
     }
+    // (D9005) Border moves: the border under the pointer lit; with an event chosen, the land of each of its changes outlined.
+    if (!shot && !plan && !lookOnly && !side) drawBorderMoves(ctx, v, s);
     // The zones a country's land would be divided into (D223), while the dialog asks: each in a colour of its own, cut
     // to the country's land, with its edges.
     const zd = s.dialog === 'zones' ? s.zonesDraft : null;
@@ -1779,10 +1771,7 @@ export function MapView() {
       // (D537, history-41) Nothing chosen to place: the click offers a new city or a new character there.
       if (!s.placeValue) { openMenu(e, [{ label: 'New city here…', testId: 'place-new-city', run: () => void newThingHere('settlement', ll) }, { label: 'New character here…', testId: 'place-new-character', run: () => void newThingHere('character', ll) }], 'Nothing chosen to place'); return; }
       const who = s.placeValue;
-      const made = store.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: who, lon: ll[0], lat: ll[1], mode: placementMode() }));
-      // (D519, session-10) A city that stood long before: placed from the beginning in one go.
-      const ef = made && s.placeFromStart && s.world!.get('entity', who)?.type_id === 'settlement' ? s.world!.get('effect', made) : undefined;
-      if (ef && isBaseEvent(ef.event_id)) store.execute((wd) => cmd.placementFromBeginning(wd, made!));
+      placeHere(who, ll);
       store.set({ selection: { kind: 'entity', id: who } });
       return;
     }
@@ -1890,6 +1879,8 @@ export function MapView() {
     const thing = [...store.renderer.lastCharacters, ...store.renderer.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 11; });
     const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
     const feature = thing ? null : store.renderer.featureAt(ux, uy);
+    // (The country in hand before this one is chosen by the press.)
+    const hand = store.paintValue;
     let who: string | null = null;
     if (!thing && !feature && store.layerId) { try { const o = ownerAtScreen(mapAt(), p[0], p[1]); who = o && isCountry(o) ? o : null; } catch { who = null; } }
     // (D7005) One of several chosen together: the menu of them all.
@@ -1905,6 +1896,9 @@ export function MapView() {
     }
     if (ll) {
       if (items.length) items.push('divider');
+      // (D676) The land here given to the country in hand, as when its row is dropped here.
+      const into = who && hand && hand !== who ? w.get('entity', hand) : undefined, give = into ? giveItems(into.id, ll) : [];
+      if (give.length) items.push({ label: `Give land here to ${into!.name}…`, testId: 'map-menu-give', run: () => openHere(() => give, `${into!.name} takes`) });
       items.push({ label: 'Put a city here…', testId: 'map-menu-city', run: () => void newThingHere('settlement', ll) });
       items.push({ label: 'Start an event here…', testId: 'map-menu-event', run: () => store.set({ dialog: 'new-event' }) });
     }
@@ -2003,6 +1997,8 @@ export function MapView() {
     // (citybuild-10) With Select over a chosen thing of a flat map: a move pointer where a drag moves it, a cross where
     // it pulls a corner; elsewhere the hand that moves the map.
     if (!plan && !presentation && !side && d.kind === 'none' && s.tool === 'select' && flatTakes()) { const c = flatHoverCursor(view, p); e.currentTarget.style.cursor = c ?? 'grab'; }
+    // (D9005) Over a border that can be clicked (it moves, or was made on the day shown): the pointing hand, and the border lit.
+    if (!plan && !presentation && !side && !lookOnly && d.kind === 'none' && !flatTakes() && (bordersClickable() || store.borderMove.hover)) e.currentTarget.style.cursor = hoverBorder(view, p) ?? (s.tool === 'select' ? 'grab' : '');
     if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, (p[0] - around.left) / fw)) } }); return; }
     if (d.kind === 'overlay') {
       store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } });
@@ -2311,6 +2307,9 @@ export function MapView() {
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
       if (hitRiver) { store.set({ selection: { kind: 'river', id: hitRiver, spaceId: store.spaceId } }); return; }
+      // (D9005) A border that is moving, or that a change made on the day shown: its box opens at the pointer. A click
+      // anywhere else does what it did.
+      if (!lookOnly && !side && clickBorder(view, [d.startX, d.startY], e)) return;
       // (citybuild-16) Empty ground of a flat or city map in Map Studio: what was chosen is let go, and Properties shows
       // the map's own settings (not the Earth's place card, in degrees; History still shows who holds a place).
       if (s.tool === 'select' && flatTakes()) { store.set({ selection: null, multi: null }); return; }
@@ -2731,13 +2730,14 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onDragOver={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
-        onDrop={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
+        onDragOver={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && canDropOnMap(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
+        onDrop={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && canDropOnMap(e)) { e.preventDefault(); dropOnMap(e, view, local(e)); return; } if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         onPointerLeave={() => { if (plan) handLeaves(); }}
         onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }}
         data-testid="map-canvas"
       />
+      {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}

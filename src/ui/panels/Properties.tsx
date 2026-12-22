@@ -25,6 +25,7 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
 import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
+import { ArrivalSelect } from '../components/ArrivalChoice.tsx';
 import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';
 import { eventScreenSeconds } from '../../presentation/sequence.ts';
 import { ChangeLookSelect } from './look/OwnLooks.tsx';
@@ -360,6 +361,8 @@ function ManyChosen() {
           : 'colours' in it ? null
           : <button key={i} className={`small ${it.danger ? 'danger' : ''}`} disabled={it.disabled} onClick={() => it.run()} data-testid={it.testId ? `many-${it.testId.replace(/^menu-/, '')}` : undefined}>{it.label}</button>)}
       </div>
+      {/* (D9005, border moves) Several changes chosen: one arrival for all of them. */}
+      {m.kind === 'change' && <ArrivalSelect ids={ids} />}
       <p className="muted small-text">For all {ids.length} at once (as the right-click menu). Below: the last one clicked, {last}, alone.</p>
     </div>
   );
