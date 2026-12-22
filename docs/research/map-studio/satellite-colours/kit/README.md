@@ -57,3 +57,20 @@ python3 -I $K/step1_sheets.py $W docs/research/map-studio/satellite-colours/pict
   view's fields in `$W/cache` between tries: delete that folder after changing anything but the palettes.
 - `step1_sheets.py`: the six sheets and four full-size pictures, each under 1 MB.
 - Needs Python with numpy, Pillow and scipy.
+
+## Step 1, round two: the improved look (`pictures/step1b/`, D4002)
+
+After round one's commands (the grids must be made by today's `step1_layer1.py`: it now keeps the land cover's kinds):
+
+```sh
+for v in world africa-europe asia north-america south-america alps nile alps-close brooks amazon iowa hoggar andes everest; do
+  python3 -I $K/step1b_paint.py $W $K/step1-views.json $v $W/paint2 DE; done
+python3 -I $K/step1b_refs.py $W $K/step1-views.json $W/refs2 africa-europe asia alps nile      # Blue Marble and Natural Earth II, same box
+python3 -I $K/step1b_sheets.py $W docs/research/map-studio/satellite-colours/pictures/step1b
+```
+
+- `step1b_paint.py`: **the improved rule and its two palettes** (`PALETTES`: D Clear, E Rich): a colour for each kind
+  of land, half a data cell of smoothing, the bare ground's variety kept, snow only near the data's ice. It keeps a
+  view's fields in `$W/cache2`: delete that folder after changing anything but the palettes.
+- `step1b_refs.py`: the two reference maps cut to a view's box, to judge ours beside them.
+- `step1b_sheets.py`: eight full-size pictures (under 600 KB) and three sheets.

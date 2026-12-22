@@ -3,6 +3,41 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4002. Satellite colours, step 1, round two: an improved look (22 December 2026)
+
+**Why.** The user on round one's sheets: "I feel like it could be a little bit better"; then "Make better samples".
+The parent session's eye named the faults: muddy greens, a soft and hazy picture, even deserts, too much snow, pale
+smears along the Amazon, flat land one plain colour.
+
+**What.** Still on paper, nothing in the app. `pictures/step1b/`: eight full-size pictures (the world, Africa and
+Europe, Asia, the Americas, the Alps twice, the Nile) and three sheets. The rule (`kit/step1b_paint.py`):
+- **A colour for each kind of land**: the land cover's kinds give the hue (rainforest deep green, broadleaf and mixed
+  forest mid green, needle forest dark blue-green, savanna olive-gold, steppe from straw to green, scrub, farmland,
+  wet ground, tundra where it is cold), the plants' density says how much of it shows over the bare ground.
+- **Half a data cell of smoothing** in place of two or more: the data's own fineness (2 km from afar, 1 km at middle
+  distance, 500 m close in) is kept; only farmland's plants are smoothed wider.
+- **The bare ground's variety kept**: Blue Marble's tone mapped straight into the band of lightness (40 to 67), not
+  flattened; its strength of colour nearly whole.
+- **Snow, cautiously**: by height only where the land cover has lasting ice within 12 km; the snow line never more
+  than 200 m below the latitude's, 250 m above it where the data is silent.
+- **Wet ground, water and their banks** no longer count as "few plants": filled in from the land around.
+- Two versions: **D Clear** and **E Rich** (fuller greens and sands).
+
+**Looked at** beside Blue Marble (July) and Natural Earth II cut to the same box (`kit/step1b_refs.py`), at full size.
+Two tries of three used: the first had open land too light and lime; the second deepened it.
+
+**Honestly, against a published atlas map.** From afar and at middle distance D stands beside Natural Earth II and is
+crisper than round one. Short of it still: farmland is one flat mid green over India, northern China and the Po
+plain; the Nile's desert is softer than Blue Marble's (its 1.9 km is the limit there); cleared land in the Amazon
+shows as pale patches (real, but man-made); a few white specks remain on salt pans in Central Asia; Alaska now has
+rather too little snow; close in, flat farmland is still nearly plain (a river's woods show, no more).
+
+**Round one's check.** One of 1,623 tests failed once and passed on a second whole run with no change (no program
+file was touched; the failing test was not named, the first run's output was cut). Round one was joined after that.
+
+**Recommended.** D Clear, the Earth as it is today. **Waits for the user**: whether this look is good enough to
+build (step 2), and D or E.
+
 ### D4001. Satellite colours, step 1: the look on paper: three palettes on sample sheets (22 December 2026)
 
 **Why.** The user's go for step 1 ("Ok begin."): the look is theirs to pick, from pictures, before anything is built.
