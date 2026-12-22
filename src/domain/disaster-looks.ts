@@ -203,6 +203,17 @@ export function appearanceChecked(o: Record<string, unknown>, kind: DisasterId =
   return { appearance: kind === 'nuclear' ? o.appearance : 'symbol', ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
 }
 
+/**
+ * (D13006) The words under a sign: its size where that is shown, and where its name is shown, its name and day. One
+ * with no name of its own is named by its size, which is then said once, with its day ("1 Mt · 14 March 2031").
+ */
+export function signWords(o: { size: string; sizeShown: boolean; nameShown: boolean; ownName: string | null; day: string | null }): string[] {
+  const dated = (s: string) => (o.day ? `${s} · ${o.day}` : s);
+  if (!o.nameShown) return o.sizeShown ? [o.size] : [];
+  if (o.ownName === null) return [dated(o.size)];
+  return [...(o.sizeShown ? [o.size] : []), dated(o.ownName)];
+}
+
 /** A yield in words ("1 Mt", "150 kt"). */
 export function yieldText(kt: number): string {
   if (kt >= 1000) return `${+(kt / 1000).toFixed(kt >= 10000 ? 0 : 1)} Mt`;
