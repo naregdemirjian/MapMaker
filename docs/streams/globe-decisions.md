@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
+
+**Why.** Left open in D1012: with D9006 a change glides over the flat map while History plays; on the globe it jumped.
+
+**What** (`playMoment`, `globe-map.ts`; `globe-state.ts`; tested). Each picture of the map for the globe is drawn at the
+flat map's own moment of Play, from the Borders area's one routine (`borderPlay`, D9006), asked once a picture as it wants
+to be: the same maps move (those made from now on), the same pace, the move under way finishes after the stop, "Play this
+move" too, none in Plan. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
+map's, to see there what is still on its way. A picture asked for by itself (another look) is of its own moment, and what
+changed while it was drawn follows at once (before, only at the next change).
+
+**Measured** in the test browser. The same moments on both: 5, 18, 35, 55, 74, 90, 99 % of the way at the same dates. A
+map picture for the globe 40 ms with a border on its way, 33 without (software); nothing more is drawn than D1012 does but
+for the seconds after a stop. In the app: played by the player, stopped inside a move, a look chosen inside one, a colour
+changed. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
+
+**Known.** Where a picture comes later than half a second after the last (this test browser at the whole window's size), a
+move begins anew at each and is not seen: it jumps, as before. How many a second a real card gives: not measured.
+
 ### D1015. A world without air is grey rock on the globe, not olive (22 December 2026)
 
 **Why.** Left open in D1009, and D1013 made it matter: an airless planet now opens in "Photo", where it was olive; under
@@ -85,8 +104,8 @@ area's work (D445); own planets alike.
 255 on the globe). In the app: a date set, history played, a colour changed and undone, another map view and back; an own
 planet's date. Picture: `docs/research/globe/overhaul/mends/D1012-date.jpg`.
 
-**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date. How many pictures a
-second a real card gives: not measured.
+**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date (done: D1016). How many
+pictures a second a real card gives: not measured.
 
 ### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
 

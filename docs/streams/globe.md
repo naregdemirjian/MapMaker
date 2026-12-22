@@ -47,7 +47,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   ("prepared by the card", D1010). **Next: step 3 (clouds and air).**
 - 22 December 2026: an own planet's globe opens where its flat map stood, or at a saved view, as the Earth's (D1011).
 - 22 December 2026: **the map on the globe follows the date** and every change made on it (D1012; the fault the Borders
-  area found). Open there: borders on their way (D9006) jump on the globe at their date.
+  area found). While History plays, borders move on the globe as on the flat map, by the Borders area's own routine
+  (D1016).
 - 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo"**, hot or not, and "Shown as" is kept by
   map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
   user's planet, seen by Map Studio, was the card's first seconds with a new kind of world). To be read at the next Windows
