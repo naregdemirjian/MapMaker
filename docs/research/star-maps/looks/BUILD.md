@@ -207,6 +207,16 @@ tried and not kept: `design-far-not-kept.jpg`):
 - Exposure as built in round 2. The trial's numbers: `clamp((0.030 / m)^0.6, 0.35, 1)`, `m` = e to the mean of
   log(light + 0.004) over the picture, space without the stars' images.
 
+**Round 3, as built (D6008).** As the recipe above, with these the build taught: the generations are drawn by the
+dust program itself, run again with multiplying blending over the dust map and the glow, so regions need nothing of
+their own; a size "on the picture" is counted in the design's points (the map's width over 1,274), so every window
+gives the same clouds; settings `dust.again`, `.againStep`, `.againFloor`, `.againMost`, `.againFrom`, `.againTo`.
+**The zoom needs more than the recipe says**: a dust map is stretched while the zoom moves, and a generation that
+switches in when the view rests is a hard jump (24 of 255). The generations whose weight can change within the
+stretch (2.4 times too fine to 0.45 of what is wanted) are kept apart, one a channel of `dustGens`, and the putting
+together multiplies dust, slopes and glow by the ratio of the zoom's weights to the made ones (1 at rest). Each
+generation costs as much as the first: the farthest zoom needs five. Pictures: `L2c-*.jpg`.
+
 **Posters and tiles.** Dust and light are of the map, so tiles agree. Glow needs neighbours: draw each tile with a
 margin of three times the widest blur. Corners and grain from the whole picture's coordinates. Give a star's light an
 end (about 25 light-years) so that a tile's margin for shadows is bounded.

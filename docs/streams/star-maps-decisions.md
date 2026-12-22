@@ -247,3 +247,42 @@ a ragged edge: black rings. A smaller clear space round the star close in: the p
 a generation still small on the picture: kept, though hardly seen (it keeps grain finer than two points out).
 **Not known.** How the rule looks on the map of real stars (many bright stars close together), on nebulae and rifts
 far in, and what it costs on a real graphics card: the builder's pictures of round 3 must show the first two.
+
+## D6008: Deep space, round 3: far in, the same clouds again; no hollow round a star (22 December)
+
+**Why.** Round 2's dust far in was a ripple of scales (D6007 says why and gives the recipe); a star sat in a black hole.
+**What a user sees.** Zoomed in, a Deep space map shows clouds with dark gaps, soft heaps and combed threads at every
+zoom, in nebulae and rifts too; stars sit before a lit cloud or before clear space. The whole-map views are as before.
+**Built.** The dust program runs once for the map's own dust and once more for each smaller generation (an eighth
+the size each time, own place and lots, the design's banks, the look's bend, threads and knots, layers by its size on
+the picture); each multiplies all dust and glow drawn before it: the look's, the rifts', the nebulae's. The relief is
+taken from the whole dust. `dust.clumps` and `dust.clumpSize` are gone (a kept look that names them opens: unknown
+settings are dropped on reading; tested). `light.hollow` is 0 in the template; its three settings stay.
+**Settings** (page Dust, group "Closer in"; the dust map is remade when one changes): clouds within the clouds 1, how
+much smaller each time 8, dust left in the gaps 0.12, thickest heaps 5, begin at 53 points and full at 170.
+**The zoom.** First build: when the view came to rest a generation switched in at once (mean jump 24 of 255; round
+2: 5.7). So the generations whose weight can change while a dust map is stretched (up to four) are kept apart in a
+picture of their own and counted in at the weights of the zoom as it is; a view at rest is the recipe exactly.
+Jump now 2.5 to 4.6 (round 2: 3.2 to 6.9, the same five zooms).
+**Measured** (1,916 by 1,118, fine; pictures `looks/L2c-*.jpg`, the design's from `trial/far.py`).
+- Grain (mean difference between the lightness and the same blurred by two points, no film grain, no far sky, of
+  255): the design 0.90 and 1.11 (Khasia 8 and 64 times closer), 0.63 and 1.04 (Gleisralon); the app 1.01 and 0.52,
+  0.84 and 0.70; real stars round Sirius 1.02 and 0.53, round the Sun 1.08 and 0.37; round 2 gave 1.90 and 1.92. The
+  worst against the design: a third coarser (Gleisralon 8 times closer, where the app has more lit cloud in view).
+- Held by the tests (medium quality): grain under 1.2 and 1.48 (the design's and a third), dark space, contrast, no
+  hole round the star (lightness within 30 points against 60 to 120: Khasia 37 against 65, Sirius 45 against 72, the
+  Sun 26 against 46), dust slid 90 points far in (0.8 against 25 not moved), the zoom's jump (3.4, limit 8).
+- The real stars without hollows are not grey-white: the whole view is as round 2's; the light's balance is unchanged.
+- Classic looks before and after (13 pictures): largest difference 0. Layers stacked: largest 3 of 255, as before.
+- Time in the test browser (it imitates the graphics card), before and after. Dust remade, fine: 6.2 to 8.2 s (8
+  times closer, 2 generations), 6.7 to 9.8 s (64 times, 3), 6.6 to 11.8 s (the farthest zoom, some 2,900 times closer:
+  5 generations). A resting fine frame with the dust in hand: 1.3 to 1.6 s, unchanged. "Automatic" (it settles on
+  half size): dust 1.5 to 2.1 s, 1.6 to 2.7 s, 1.7 to 2.8 s; a resting frame 0.5 to 0.6 s. **On a real graphics card:
+  not measured, cannot be here.**
+**Where it falls short of the design.** The app's lot differs, so a star stands in clear space more often than in its
+own bright cloud; the warm banks 8 times closer have darker, crisper creases than the design's paler billows; a
+generation that is counted in while the zoom moves has its relief only roughly until the view rests.
+**Tried and not kept.** Multiplying each generation straight into the dust map alone (the first build): the jump above.
+**Faults found.** `test/star-space.test.ts` and `e2e/star-space.e2e.ts` counted one template and failed once the
+Atlas (D6009) came in: they now ask only that Deep space is the first. This session's first push after taking in the
+branch went out with that test failing (mended two commits later).
