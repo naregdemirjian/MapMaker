@@ -151,12 +151,14 @@ Order of how convincing, all three judges alike: the photographs, the reference,
   itself. One saw the working folder's name. The second run turns and mirrors the photographs and hides the folder.
 - The frame, the sky and the grain are worth some 4 points of sureness, not the half that round 5 guessed. One judge
   of the framed picture: "passes at first glance"; another: "its colours and outer arms nearly pass".
-- **What they name, all six alike**: (1) the bar "a smooth cream lozenge with no bright nucleus"; (2) stars "soft round
-  blobs of nearly one size" in place of "star grain"; (3) pink "round, alike, sprinkled evenly"; (4) dust "like short
-  combed hairs". In the photographs they praise dust that is "torn", "woolly", "in irregular flecks".
+- **What they name** (counted from their reports): the bar, "a smooth cream lozenge with no bright nucleus" (all three of
+  set 2); stars as "soft round blobs of nearly one size" and dust "like short combed hairs" (all three of set 1); pink
+  "round, alike and sprinkled everywhere" (four of the six). In the photographs they praise dust that is "torn",
+  "woolly", "broken into irregular flecks".
 
 **Second run** (galaxy g9, after mends for those four: star grain, woolly dust, long lanes, ragged pink), every picture
-mirrored or turned by lot, the folder's name hidden. No photograph miscalled; all seven were still known by name.
+mirrored or turned by lot, the folder's name hidden. No photograph miscalled; all seven were still
+known (one judge gave one of them a wrong name).
 
 | | the three judges | mean |
 |---|---|---|
@@ -175,8 +177,9 @@ mirrored or turned by lot, the folder's name hidden. No photograph miscalled; al
 - For ours against today's: "the arms are built of unresolved starlight, with grain, dust and pink nebulae all sitting in
   one disc"; "passes for a telescope photograph at first glance". Against today's: "confetti on fog", "stamped dots",
   dust "like thin brown pen strokes". For today's: "the better core, with a bright point nucleus and a soft falloff".
-- For the reference against ours: dust in "long, branching filaments that wind with the arms and cross them", "a hot core
-  fading through warm inner arms", pink "of many sizes and brightnesses". Against the reference: smeared, blotchy outskirts.
-- **What is named in ours now, most first**: the bar ("a flat, sharp-edged slab with blunt ends and almost no nucleus",
-  10 of 16 judges); pink "near-identical, strung like beads", "flakes of one tint" (11 of 16); dust "crumbs rather than
-  lanes"; the inner disc "a flat brown plate"; "evenly speckled".
+- For the reference against ours: "long, branching filaments that wind with the arms", "a hot core fading through warm
+  inner arms", pink "of many sizes and brightnesses". Against the reference: smeared outskirts, dark blotches in the sky.
+- **What is named in ours** (counted from the sixteen reports): **the bar, 13 of 16** ("a flat, sharp-edged slab with blunt
+  ends and almost no nucleus"); **the pink, 12 of 16** ("near-identical red knots strung like beads", "hard-edged flakes
+  of one tint"; two others praise it); **the dust, all five who saw it beside the reference and nobody else** ("short
+  crumbs", "scattered flecks instead of lanes"); the inner disc ("a flat, evenly mottled brown plate"); "evenly speckled".

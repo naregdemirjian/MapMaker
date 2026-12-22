@@ -17,13 +17,13 @@ F7 = dict(
     # the gas before any flow: the arms' swell only
     kappa=0.19,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.3, pk_steep=1.2, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.5, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.165, pk_steep=1.2, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.5, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
     lane_in=0.15, lane_share=0.35, lane2=0.6, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.0, 1.1, 1.0, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0),
+    lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.35, 1.45, 1.15, 1.04, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0), rim_round=0.9,
     grain=50000, grain_far=0.003, grain_old=0.13, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=40.0, heart_wide=30.0, heart_r=0.12, mid_bay=0.6, mid_bay_w=0.35, mid_bar=1.8, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=2.0, mid_glow_r=0.6, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
 
 
@@ -247,7 +247,11 @@ def relight(G, K):
     """The smooth lights by rings."""
     L = G['light']; m = (np.interp(L['Rw'], K['lit_r'], K['lit_m']) * sm((22.0 - L['Rw']) / 10.0)).astype(np.float32)
     n = m.shape[0]; ax = (np.arange(n, dtype=np.float32) + 0.5) / n * 2 * EXT - EXT; m = m * sm((19.8 - np.hypot(*np.meshgrid(ax, ax))) / 4.0).astype(np.float32)          # gone before the map ends: no round edge
-    G['old2d'] = middle7(G, K, L['old'], ax) * m; G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
+    o = middle7(G, K, L['old'], ax) * m
+    if K['rim_round'] > 0:                    # old stars lie in a smooth round disc: the gas's wavy rim bit a notch out of their light
+        R = np.hypot(*np.meshgrid(ax, ax)); b = np.minimum((R * 20).astype(np.int32), 599); p = np.bincount(b.ravel(), o.ravel(), 600) / np.maximum(np.bincount(b.ravel(), minlength=600), 1)
+        k = K['rim_round'] * sm((R - 9.0) / 5.0); o = o * (1 - k) + k * np.interp(R, (np.arange(600) + 0.5) / 20, ndi.gaussian_filter1d(p, 6))
+    G['old2d'] = o.astype(np.float32); G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
 
 
 def stream7(G, K):
