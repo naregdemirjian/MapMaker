@@ -14,7 +14,7 @@ meanwhile and start the next hard steps (the globe's clouds and air, deep space)
 in: their sub-sessions report to it too, it looks at their pictures (noted below), and nobody starts a next step.
 A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
 Another (23:25 UTC): push every half hour, and call `ReadNotifications` before it. Three messages of the control room to Map
-Studio's sub-session (19:37 to 21:55) were read at 23:04, when its turn ended; Star maps' worked four hours without a push.
+Studio's sub-session (19:37 to 21:55) were read at 23:04, when its turn ended; Star maps' worked three and a half hours without a push.
 
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
@@ -44,6 +44,9 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   bare rock keeps its own colours) and D4018 (no green tints on a dead or frozen world as it opens): good. For the main session,
   four points on the area's page (the frozen sea's straight end, smooth tubes on high dry land, a dry world's land in steps
   and flat greys in detail, a lava world's wavy edge), and the app's own look has the same brown pole (D261, a planet's stage).
+- **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
+  flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
+  softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
 - **Disasters, step 5, part B** (22 December, 22:20 UTC; `claude/disasters` at `c7372d68`, not joined yet; the drought at 3,000 and
   500 km, days 30 to year 55, and six other kinds in Realistic). Good, the best of this area so far; the drought sent back
   after step 4 is one area with one outline. Sent back, small: a loose loop beside the outline now and then; Realistic shows
