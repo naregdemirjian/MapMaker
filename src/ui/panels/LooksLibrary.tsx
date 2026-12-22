@@ -61,7 +61,7 @@ function PictureOf({ t }: { t: LibraryThing }) {
   if (t.on === 'disaster') return <StrikePicture look={strikeShown(w, { strike: t.id }).look} row />;
   const e = t.on === 'entity' ? w.get('entity', t.id) : undefined, drawn = e && lookedEntity(w, e);
   if (t.kind === 'other') return drawn ? <FillSwatch entity={drawn} /> : null;
-  return <LookPicture kind={t.kind as LookedKind} look={pictured(w, { on: t.on, id: t.id }, drawn?.color)} />;
+  return <LookPicture kind={t.kind as LookedKind} look={pictured(w, { on: t.on, id: t.id }, drawn?.color)} thing />;
 }
 
 export function LooksLibrary() {
