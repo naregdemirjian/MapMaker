@@ -172,6 +172,8 @@ export interface ShotSettings {
   eventsBox?: Partial<import('./events-box.ts').EventsBox>;
   /** (journeys-19, D527) The event the shot was made from: named at the top of its panel, a link back to it. */
   fromEvent?: string;
+  /** (D676) The chapter it tells, where one was given to it (''. none, whatever it was made of); absent: that of the event it was made from. */
+  chapter?: string;
   /** The map's look in this shot (D108; absent: classic, the colours of the working view). See looks.ts. */
   look?: import('./looks.ts').ShotLook;
   /** The files written (D109): PNG (absent), or TIFF uncompressed or ZIP-compressed; or one video file (D121). */

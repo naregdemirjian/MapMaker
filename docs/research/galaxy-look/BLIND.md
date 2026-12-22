@@ -44,3 +44,43 @@ for more unevenness in the foundation.
 The way of making passes the first glance and fails the second look. No picture of ours has yet been taken for a
 photograph by a fresh judge. Both rounds used one judge each; the judges were told only that some pictures were
 computer-made.
+
+## The study's round 2 (23 December 2026)
+
+**Judge 1, blind.** 14 pictures of one size, 7 ours (new views, none from the proof sheets: Milky Way at 30°,
+two-armed at 50° and at 87°, barred from above, fleecy at 20°, lens-shaped at 60°, Milky Way close) and 7
+photographs (M101, M63, NGC 2841, NGC 1300, NGC 4565, NGC 7049, M83 close). Told only that some are
+computer-made. Made by `kit2/blind2.py`.
+
+**Result: 7 of 7 of ours named, no photograph miscalled.** Sure of ours: 95, 95, 95, 95, 85, 75, 75 %. The two
+hardest: the lens-shaped galaxy ("a smooth galaxy with one dusty ring really exists… had the bulge faded smoothly
+instead of being a flat white oval with an edge, and had the dust been fine threads instead of smoky smears, I
+would have called it a photograph") and the fleecy one ("would have fooled me if the dashes and pink knots varied
+in size and the disc edge were ragged and lopsided").
+
+The judge's three marks, worst first, in the judge's words:
+
+1. "Beaded dust lanes with red rims: dark blobs of one width strung along a line, each with a pink or red edge.
+   Real dust is thin branching threads of every width, and the pink sits in ragged separate clumps."
+2. "The bulge as a flat cream patch with a hard edge and painted grey swirls. Real cores brighten smoothly to a
+   point and have no outline."
+3. "Everything one size and evenly spread: pink knots, white dots, grain and the disc's fuzzy rim are too
+   regular… Real galaxies are lopsided and their clumps range from tiny to huge."
+
+**Judge 2, the critic** (given `r2-1-milky-way.jpg`, `r2-2-close.jpg` and the three whole pictures; told which is
+which; asked where ours is worse than the reference).
+
+- Against today's: "NEW is plainly better. The blue confetti blobs and airbrushed glow are gone. The dust has
+  body and feathers instead of hairlines, and there is grain. It brings new tells of its own: record-groove
+  rings, bead chains and a blown-out centre." A customer who calls today's "generated" "would see progress but
+  would not be satisfied; NEW still looks generated, only in a different way."
+- Against the reference, worst first: the centre (a burnt-out white oval, no readable bar); "the arms are rings,
+  not arms… five or six thin, evenly spaced, almost circular bands"; dust as a chain of black beads; pink strung
+  like a necklace; cold grey colour; gaps not dark; a cut-out outer rim; little range of light.
+- Equal or better: the grain; the outer arm that frays and fades; the feathers by the middle; the sky.
+- Tilted: 55° adds nothing new; 84° "gives it away most" (a thin plate, no bulge standing above).
+- Close: worse than M51 and M83 (blank middle, soft muddy dust, cold colour, thin pink streaks, an even salt of
+  stars); better than today's close view but blurrier.
+- Verdict: "No… it cannot stand beside the reference without excuse."
+
+One mend round followed (LOG R17); the judges did not see it.

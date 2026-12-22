@@ -43,6 +43,16 @@ export function Percent({ value, onCommit, max = 1, min = 0, step = 5, def, test
   return <Num value={Math.round(value * 100)} min={Math.round(min * 100)} max={Math.round(max * 100)} step={step} def={def === undefined ? undefined : Math.round(def * 100)} onCommit={(n) => onCommit(n / 100)} testId={testId} />;
 }
 
+/** A colour of its own, or the one it follows. */
+export function Colour({ set, label, value, follows, first, onChange, testId }: { set: PathStep[]; label: string; value: string | undefined; follows: string; first: string; onChange: (c: string | undefined) => void; testId: string }) {
+  return (
+    <Line label={label} set={set}>
+      <select value={value ? 'own' : ''} aria-label={label} onChange={(e) => onChange(e.target.value ? first : undefined)} data-testid={testId}><option value="">{follows}</option><option value="own">Its own</option></select>
+      {value && <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: its own`} data-testid={`${testId}-pick`} />}
+    </Line>
+  );
+}
+
 const opened = new Set<string>();
 /** The rare settings, folded; kept open from one thing to the next. */
 export function More({ id, words, children }: { id: string; words: string; children: ReactNode }) {
@@ -59,13 +69,13 @@ export function More({ id, words, children }: { id: string; words: string; child
 export const Head = ({ children }: { children: ReactNode }) => <div className="lk-head">{children}</div>;
 
 /** A ready-made look: its name, its picture, and what it does (`edit`, shown on the map before it is pressed; or `run`); `drag`: it can be dragged onto a thing. */
-export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string; show?: { item: EffectItem; ids: string[] }; drag?: (ev: PointerEvent<HTMLElement>) => void; menu?: (ev: MouseEvent) => void }
+export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string; show?: { item: EffectItem; ids: string[] }; /** (D7006) Shown on the map before it is pressed, where `run` gives it. */ pre?: LookChange; drag?: (ev: PointerEvent<HTMLElement>) => void; menu?: (ev: MouseEvent) => void }
 
 export function ReadyRow({ items, testId, across = 4 }: { items: Ready[]; testId: string; across?: 4 | 5 }) {
   const timer = useRef(0);
   const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
   useEffect(() => leave, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.show) timer.current = window.setTimeout(() => store.set({ fxPreview: it.show! }), 220); else if (it.edit && !it.on) timer.current = window.setTimeout(() => { const over = wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
+  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.show) timer.current = window.setTimeout(() => store.set({ fxPreview: it.show! }), 220); else if ((it.edit || it.pre) && !it.on) timer.current = window.setTimeout(() => { const over = it.pre ? wouldBe(it.pre, true) : wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
   return (
     <div className={`lk-ready ${across === 5 ? 'five' : ''}`} data-testid={testId}>
       {items.map((it) => (

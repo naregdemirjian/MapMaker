@@ -4,6 +4,8 @@
 import { useMany } from '../../components/Many.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { useStore, store } from '../../store.ts';
+import { holds, seenWorld, staged } from '../../look-itself.ts';
+import { NotHeld, Yours } from './Yours.tsx';
 import * as cmd from '../../../domain/commands.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { groupStyle } from '../../../domain/group-looks.ts';
@@ -19,7 +21,7 @@ import { CityAlwaysShown } from '../../components/Characters.tsx';
 import { Row, Line, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
 import { DrawingLooks, drawingNow } from '../DrawingLooks.tsx';
 import { EffectCards } from './CountryParts.tsx';
-import { editAll, editLook, giveLook } from '../../look-edit.ts';
+import { editAll, editLook, editUsual, giveLook } from '../../look-edit.ts';
 
 // ---- A city, a person, another thing
 
@@ -29,19 +31,20 @@ import { editAll, editLook, giveLook } from '../../look-edit.ts';
  */
 export function EntityColour({ id }: { id: string }) {
   const s = useStore(), mixed = (useMany()?.kinds.size ?? 1) > 1;
-  const w = s.lookWorld!, e = w.get('entity', id);
+  const w = seenWorld(s)!, e = w.get('entity', id);
   if (!e) return null;
   const g = e.group_id ? w.get('entity_group', e.group_id) : undefined;
   // (D534, session-2) A city's colour chosen here is drawn on its dot; cities left alone keep all cities' look.
   const city = e.type_id === 'settlement', st = cmd.entityStyle(e);
   const set = (color: string) => editLook((wd) => (city ? cmd.run(wd, `Colour of ${e.name}`, (tx) => { const now = cmd.entityStyle(wd.get('entity', id)); tx.patch('entity', id, { color, style: JSON.stringify({ ...now, cityLook: { ...(now.cityLook ?? {}), colored: true } }) }); }) : cmd.setEntityColor(wd, id, color)));
   const groups = !!g && !!groupStyle(g).colorMembers, own = st.ownColor === true;
+  if (!holds(s, 'colour')) return staged(s)?.page ? null : <NotHeld words="Colour" />;
   return (
     <Row label="Colour" set={['color']}>
       <Keyed path={['color']} value={groups && !own ? g!.color : e.color} label="Colour" testId="entity-color"><input type="color" value={groups && !own ? g!.color : e.color} onChange={(ev) => set(ev.target.value)} data-testid="entity-color" /></Keyed>
       {groups && (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setEntityColor(wd, id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again (its own is kept for when it leaves)`} data-testid="entity-group-color">The group's colour</button>
         : <span className="muted" title={`The group "${g!.name}" draws its members in its colour; choosing one here gives it a colour of its own`}>the group's</span>)}
-      {city && !mixed && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
+      {city && !mixed && !staged(s) && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
     </Row>
   );
 }
@@ -57,42 +60,44 @@ const AllCitiesLink = () => <div className="lk-foot"><button className="small li
 
 export function CityPart({ id, part }: { id: string; part: string }) {
   const s = useStore();
-  const e = s.lookWorld!.get('entity', id);
+  const e = seenWorld(s)!.get('entity', id);
   if (!e) return null;
   const cl = cmd.entityStyle(e).cityLook ?? {};
   const change = (patch: Partial<cmd.CityLook>) => (wd: Parameters<typeof cmd.setCityLook>[0]) => cmd.setCityLook(wd, id, patch);
   if (part === 'symbol') return <CharacterIconSection id={id} city />;
   return (
     <div className="lk-fields" data-testid="city-marker">
-      {part === 'dot' ? <>
+      {part === 'dot' && !holds(s, 'dot') ? <><EntityColour id={id} /><Yours /><NotHeld words="The rest" /></> : part === 'dot' ? <>
         <ReadyRow testId="city-own-dot" across={5} items={DOTS.map((d) => ({ id: d.id, name: d.name, picture: d.picture, on: cl.dot === d.dot, edit: change({ dot: d.dot }) }))} />
+        <Yours />
         <EntityColour id={id} />
         <Row label="Dot size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'dotSize']}><Percent value={cl.dotSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ dotSize: v === 1 ? undefined : v }))} testId="city-own-dot-size" /></Row>
         <Line label="From afar" set={['style', 'alwaysShown']}><CityAlwaysShown id={id} /></Line>
-      </> : <Row label="Name size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'nameSize']}><Percent value={cl.nameSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ nameSize: v === 1 ? undefined : v }))} testId="city-own-name-size" /></Row>}
-      <AllCitiesLink />
+      </> : <><Yours /><Row label="Name size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'nameSize']}><Percent value={cl.nameSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ nameSize: v === 1 ? undefined : v }))} testId="city-own-name-size" /></Row></>}
+      {!staged(s) && <AllCitiesLink />}
     </div>
   );
 }
 
 /** A person as a unit (D90): the country it belongs to (it is drawn in its colour), and how its route shows. */
 export function RoutePart({ id }: { id: string }) {
-  const s = useStore(), w = s.world!, e = w.get('entity', id);
+  const s = useStore(), w = seenWorld(s)!, e = w.get('entity', id);
   if (!e) return null;
   const st = cmd.entityStyle(e);
   const sides = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="lk-fields" data-testid="character-unit">
       <Row label="Its route" title="Trail: where it has been. Arrow: journey's start to now. Shots can show all trails." set={['style', 'route']}>
-        <select value={st.route ?? ''} onChange={(ev) => editAll((wd) => cmd.setEntityStyle(wd, id, { route: (ev.target.value || null) as 'trail' | 'arrow' | null }))} data-testid="character-route">
+        <select value={st.route ?? ''} onChange={(ev) => editUsual((wd) => cmd.setEntityStyle(wd, id, { route: (ev.target.value || null) as 'trail' | 'arrow' | null }))} data-testid="character-route">
           <option value="">Not shown (a shot can show every trail)</option><option value="trail">A trail of where it has been</option><option value="arrow">An arrow of advance while it travels</option>
         </select>
       </Row>
-      <Row label="Belongs to" title="A unit belonging to a country or faction is drawn in its colour" set={['style', 'side']}>
+      <Yours />
+      {!staged(s) && <Row label="Belongs to" title="A unit belonging to a country or faction is drawn in its colour" set={['style', 'side']}>
         <select value={st.side ?? ''} onChange={(ev) => editAll((wd) => cmd.setEntityStyle(wd, id, { side: ev.target.value || null }))} data-testid="character-side">
           <option value="">Nobody (its own colour)</option>{sides.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
-      </Row>
+      </Row>}
     </div>
   );
 }
@@ -109,7 +114,7 @@ const EMPTY: LayerLook = { elevation: 0, opacity: 1, effects: [], blend: 'normal
 
 export function LayerPart({ id, part }: { id: string; part: string }) {
   const s = useStore();
-  const l = s.lookWorld!.get('layer', id);
+  const l = seenWorld(s)!.get('layer', id);
   if (!l) return null;
   const st = parseJSON<{ fill?: string; fillOpacity?: number; borderWidth?: number; fronts?: 'second' | 'first' | 'plain'; frontColor?: string; look?: unknown }>(l.style, {});
   const partition = l.kind === 'partition', look = layerLookOf(st.look);
@@ -120,17 +125,17 @@ export function LayerPart({ id, part }: { id: string; part: string }) {
       {partition && <Row label="Strength (%)" title="How strongly country colours cover the map, also in shots and exports"><Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.78} label="Strength" testId="layer-opacity"><Percent value={st.fillOpacity ?? 0.78} def={l.export_pass === 'political' ? 0.78 : 0.6} onCommit={(v) => editLook((wd) => cmd.setLayerLook(wd, id, { fillOpacity: v }))} testId="layer-opacity" /></Keyed></Row>}
     </div></KeyThing>
   );
-  if (part === 'coast') return <LayerBorder layerId={id} which="coast" />;
+  if (part === 'coast') return <LayerBorder layerId={id} which="coast" yours={<Yours />} />;
   if (part === 'effects') return (
     <KeyThing table="layer" id={id}>
-      <Line label="On it"><span className="muted">for every country without its own</span>{look && <button className="small link lk-end" onClick={() => editLook((wd) => cmd.setLayerEffects(wd, id, null))} data-testid="layer-look-reset">None</button>}</Line>
+      <Line label="On it"><span className="muted">for every country without its own</span>{look && !staged(s) && <button className="small link lk-end" onClick={() => editLook((wd) => cmd.setLayerEffects(wd, id, null))} data-testid="layer-look-reset">None</button>}</Line>
       <LookEditor value={look ?? EMPTY} blend onChange={(next) => editLook((wd) => cmd.setLayerEffects(wd, id, next as LayerLook))} idPrefix="layer" keyPath={look ? ['style', 'look'] : undefined}
-        ready={<EffectCards wearer="layer" give={(kind) => (wd) => { const now = layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', id)?.style ?? '{}', {}).look) ?? EMPTY; return { ...cmd.setLayerEffects(wd, id, { ...now, ...withEffect(now, kind) }), label: EFFECTS[kind].name }; }} />} extra={<MapLightField idPrefix="layer" />} />
+        ready={<EffectCards wearer="layer" give={(kind) => (wd) => { const now = layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', id)?.style ?? '{}', {}).look) ?? EMPTY; return { ...cmd.setLayerEffects(wd, id, { ...now, ...withEffect(now, kind) }), label: EFFECTS[kind].name }; }} after={<Yours />} />} extra={<MapLightField idPrefix="layer" />} />
     </KeyThing>
   );
   return (
     <>
-      <LayerBorder layerId={id} which="between" />
+      <LayerBorder layerId={id} which="between" yours={<Yours />} />
       <KeyThing table="layer" id={id}><div className="lk-fields lk-apart">
         <Row label="Width of every line" title="The width of every border and coast of this layer without a width of its own (pixels at 1920 wide)"><Keyed path={['style', 'borderWidth']} value={st.borderWidth ?? 1.3} label="Border width" testId="layer-border-width"><Num min={0} max={20} step={0.25} top={8} value={st.borderWidth ?? 1.3} def={l.export_pass === 'political' ? 1.4 : 1} onCommit={(n) => editLook((wd) => cmd.setLayerLook(wd, id, { borderWidth: n }))} testId="layer-border-width" /></Keyed></Row>
         <Row label="Front lines" title="The border between two countries at war (see Relationships) becomes a front line">
@@ -150,7 +155,7 @@ export function LayerPart({ id, part }: { id: string; part: string }) {
 /** (D578, history-70) A conditions layer's strength: how the whole layer is drawn. */
 export function FieldLayerPart({ id }: { id: string }) {
   const s = useStore();
-  const l = s.lookWorld!.get('layer', id);
+  const l = seenWorld(s)!.get('layer', id);
   if (!l) return null;
   return <div className="lk-fields">
     <Row label="Strength (%)"><Percent value={fieldLayerStyleOf(l.style).opacity} min={0.1} onCommit={(v) => editAll((wd) => cmd.setFieldLayerStyle(wd, id, { opacity: v }))} testId="field-opacity" /></Row>
@@ -164,7 +169,7 @@ export function FieldLayerPart({ id }: { id: string }) {
  */
 export function FeatureLayerPart({ id, part }: { id: string; part: string }) {
   const s = useStore();
-  const l = s.lookWorld!.get('layer', id);
+  const l = seenWorld(s)!.get('layer', id);
   if (!l) return null;
   const st = parseJSON<Record<string, unknown>>(l.style, {}), kind = l.kind;
   const set = (patch: Record<string, unknown>) => editLook((wd) => cmd.updateLayer(wd, id, { style: JSON.stringify(Object.fromEntries(Object.entries({ ...parseJSON<Record<string, unknown>>(wd.get('layer', id)?.style ?? '{}', {}), ...patch }).filter(([, v]) => v !== undefined && v !== null))) }));
@@ -174,6 +179,7 @@ export function FeatureLayerPart({ id, part }: { id: string; part: string }) {
         {typeof st.color === 'string' ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); set({ color: undefined }); }}>Each its own</button> : <span className="muted">each its own</span>}</Row>
       {part === 'line' && <Row label="Width"><Num value={typeof st.width === 'number' ? st.width : 3} min={0.5} max={20} step={0.5} def={3} onCommit={(v) => set({ width: v })} testId="feature-layer-width" /></Row>}
       {part === 'line' && <Row label="Line"><select value={typeof st.dash === 'string' ? st.dash : 'solid'} onChange={(ev) => set({ dash: ev.target.value })} data-testid="feature-layer-dash"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></Row>}
+      <Yours />
       {part === 'fill' && kind === 'area' && <Row label="Strength (%)" title="0: the outline only"><Percent value={typeof st.fillOpacity === 'number' ? st.fillOpacity : 0.25} def={0.25} onCommit={(v) => set({ fillOpacity: v })} testId="feature-layer-fill" /></Row>}
       <p className="muted small-text">For all its {kind === 'area' ? 'areas' : kind === 'line' ? 'lines' : 'points'}; one given a look of its own keeps it.</p>
     </div>
@@ -200,7 +206,7 @@ export function BodyPart({ id }: { id: number }) {
 /** The drawings of a country or a layer, the uppermost first, each with an eye; one chosen: its settings, and the way back. */
 export function DrawingsPart({ owner }: { owner: string }) {
   const s = useStore();
-  const w = s.lookWorld!, now = drawingNow(s);
+  const w = seenWorld(s)!, now = drawingNow(s);
   if (now && now.owner === owner) return <DrawingLooks owner={owner} drawing={now.drawing} />;
   const list = cmd.drawingsOfOwner(w, owner).slice().reverse();
   // (looks-81) A new drawing begins with the design tool used last.

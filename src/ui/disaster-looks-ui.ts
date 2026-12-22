@@ -8,20 +8,25 @@ import { playLooks, playSetLooks, looksPlaying, previewLooks } from '../render-e
 import { setStrikes } from '../domain/disaster-sets.ts';
 import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
 import { daysBetween } from '../domain/fields.ts';
-import type { LookChange } from '../domain/disasters.ts';
+import type { DisasterId, LookChange } from '../domain/disasters.ts';
 import type { World } from '../world-model/world.ts';
-import type { Appearance, LookExtras, LookStyle } from '../domain/disaster-looks.ts';
+import { playLength, type Appearance, type LookExtras, type LookStyle } from '../domain/disaster-looks.ts';
 
 export type LookScope = 'one' | 'all' | 'chosen';
-export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle }; scope: LookScope; chosen: Set<string> } = {
+export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle; wears?: string }; placeOther: 'symbol' | 'conditions'; scope: LookScope; chosen: Set<string>; more: boolean } = {
   // (A new disaster's usual look is Symbol: the user's choice of 22 December 2026.)
   place: { appearance: 'symbol', extras: {}, style: {} },
+  // (D13004: every other kind's too; or its conditions as colours, where chosen in the tool.)
+  placeOther: 'symbol',
   scope: 'one',
   chosen: new Set(),
+  // (D13003: whether the settings of how a look plays are open in the panel.)
+  more: false,
 };
 
 /** What the Disasters tool places a strike with, changed. */
 export function setPlaceLook(patch: Partial<typeof looksUi.place>): void { looksUi.place = { ...looksUi.place, ...patch }; store.notify(); }
+export function setPlaceOther(v: 'symbol' | 'conditions'): void { looksUi.placeOther = v; store.notify(); }
 export function setLookScope(scope: LookScope): void { looksUi.scope = scope; store.notify(); }
 
 /**
@@ -37,11 +42,11 @@ export function toggleChosen(id: string): void {
 }
 export function clearChosen(): void { if (!looksUi.chosen.size && looksUi.scope === 'one') return; looksUi.chosen.clear(); looksUi.scope = 'one'; store.notify(); }
 /** The strikes chosen together that are still on the map. */
-export function chosenStrikes(): DisasterThing[] {
+export function chosenStrikes(kind: DisasterId = 'nuclear'): DisasterThing[] {
   const w = store.world;
   if (!w || !looksUi.chosen.size) return [];
   const all = disasterThings(w);
-  return [...looksUi.chosen].map((id) => all.get(id)).filter((th): th is DisasterThing => !!th && th.kind === 'nuclear' && th.spaceId === store.spaceId);
+  return [...looksUi.chosen].map((id) => all.get(id)).filter((th): th is DisasterThing => !!th && th.kind === kind && th.spaceId === store.spaceId);
 }
 
 /** The strikes a change in the panel of strike `id` goes to. */
@@ -50,8 +55,8 @@ export function strikesInScope(id: string): DisasterThing[] {
   if (!w) return [];
   const th = disasterThings(w).get(id);
   if (!th) return [];
-  if (looksUi.scope === 'all') return strikesOn(w, th.spaceId);
-  if (looksUi.scope === 'chosen') { const c = chosenStrikes(); return c.length ? c : [th]; }
+  if (looksUi.scope === 'all') return strikesOn(w, th.spaceId, th.kind);
+  if (looksUi.scope === 'chosen') { const c = chosenStrikes(th.kind); return c.length ? c : [th]; }
   return [th];
 }
 
@@ -64,7 +69,9 @@ export function ctrlClickStrike(at: [number, number] | null, nearRad: number): b
   if (!w || !at || !sp || sp.kind !== 'sphere') return false;
   const R = (sp.radius_m ?? 6371008.8) / 1000, id = disasterAt(w, store.spaceId, store.time, at[0], at[1], nearRad * R, R, compare);
   const th = id ? disasterThings(w).get(id) : null;
-  if (!th || th.kind !== 'nuclear') return false;
+  // (D13004: any kind with a ready-made look; those chosen together are of one kind, that of the one whose settings are open.)
+  const sel = store.selection?.kind === 'disaster' ? disasterThings(w).get(store.selection.id) : null;
+  if (!th || th.look?.flat || (th.kind !== 'nuclear' && !th.look?.appearance) || (sel && sel.kind !== th.kind)) return false;
   toggleChosen(th.id);
   return true;
 }
@@ -105,9 +112,10 @@ export function playStrikes(ids: Iterable<string>): void {
     if (!th?.set || !th.t) { singles.push(id); continue; }
     // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment, those yet to strike by the date viewed left out.
     const s = setStrikes(th.set), age = daysBetween(th.t, store.time), over = s.span > 0 ? Math.min(7, 2.5 + s.n / 150) : 0;
-    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN));
+    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
   }
-  playLooks(singles);
+  // (D13003: a look made longer plays longer.)
+  playLooks(singles, undefined, (id) => playLength(all?.get(id)?.look?.style));
   if (running || typeof requestAnimationFrame === 'undefined') return;
   running = true;
   const step = () => {
@@ -134,7 +142,7 @@ function watch(): void {
   if (!known || known.world !== w || known.revision !== w.revision) {
     const ids = new Set<string>(), fresh: string[] = [];
     for (const th of disasterThings(w).values()) {
-      if (th.kind !== 'nuclear' || !th.look?.appearance) continue;
+      if (!th.look?.appearance) continue;
       ids.add(th.id);
       if (known && known.world === w && !known.ids.has(th.id) && th.spaceId === store.spaceId && th.t && compare(th.t, t) <= 0 && daysBetween(th.t, t) <= 2) fresh.push(th.id);
     }
@@ -148,13 +156,13 @@ function watch(): void {
   const ids: string[] = [];
   let sets = false;
   for (const th of disasterThings(w).values()) {
-    if (th.kind !== 'nuclear' || th.spaceId !== store.spaceId || !th.t || !th.look?.appearance) continue;
+    if (th.spaceId !== store.spaceId || !th.t || !th.look?.appearance) continue;
     if (th.set) {
       // (D13002) Each strike of a set as the date passes its own moment; after a jump over the whole of it, played over as it fell.
       const s = setStrikes(th.set), a0 = daysBetween(th.t, was.t), a1 = daysBetween(th.t, t);
       if (a1 < 0 || a0 >= s.span || !(flowing || a1 - s.span <= 2)) continue;
       if (!flowing && a0 < 0 && a1 >= s.span) { ids.push(th.id); continue; }
-      playSetLooks(th.id, s.n, (j) => (s.delay[j] > a0 && s.delay[j] <= a1 ? 0 : NaN));
+      playSetLooks(th.id, s.n, (j) => (s.delay[j] > a0 && s.delay[j] <= a1 ? 0 : NaN), undefined, playLength(th.look.style));
       sets = true;
     } else if (compare(th.t, was.t) > 0 && compare(th.t, t) <= 0 && (flowing || daysBetween(th.t, t) <= 2)) ids.push(th.id);
   }

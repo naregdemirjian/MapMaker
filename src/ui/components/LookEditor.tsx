@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
+import { looksOf } from '../../domain/looks-store.ts';
+import { PART_LOOKS } from '../../domain/part-looks.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { mapLightOf, statisticsOf } from '../../world-model/world-settings.ts';
 import { NumberField, DateField } from '../inputs.tsx';
@@ -209,7 +211,10 @@ export function pickLooksFile() {
     let json: unknown = null;
     try { json = JSON.parse(await file.text()); } catch { store.toast('That file is not a file of looks.', 'error'); return; }
     if (!lookPresetsOf(json).length) { store.toast('There are no looks in that file.', 'error'); return; }
-    const n = store.execute((w) => cmd.importLookPresets(w, json));
+    // (D7006: one of the name of a look that things may wear by now is another look, "… 2"; that one stays as it is.)
+    const had = looksOf(store.world!, PART_LOOKS.country), old = new Set(cmd.lookPresets(store.world!).map((p) => p.id)), taken = (n: string) => had.some((l) => !old.has(l.id) && l.name.toLowerCase() === n.toLowerCase());
+    const own = lookPresetsOf(json).map((p) => { let name = p.name; for (let i = 2; taken(name); i++) name = `${p.name} ${i}`; return { ...p, name }; });
+    const n = store.execute((w) => cmd.importLookPresets(w, { kind: PRESET_FILE_KIND, presets: own }));
     if (n) store.result(n === 1 ? 'One look added, under Saved looks.' : `${n} looks added, under Saved looks.`);
   };
   document.body.appendChild(input);

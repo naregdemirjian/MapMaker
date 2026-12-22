@@ -23,8 +23,12 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
   (`src/ui/plan/turn.ts`), so that it stands still at the turn.
 - **The workflow is being built**: chapters are in (D673: the groups of events are chapters now, one inside another, gone into with the
-  crumb at the top; read them with `src/domain/chapters.ts`, narrow to them with `src/ui/chapter.ts`). Next: the Story list and
-  the same five lists in every room (D674), then the countries' land over time, History's timeline, pages, finding.
+  crumb at the top; read them with `src/domain/chapters.ts`, narrow to them with `src/ui/chapter.ts`). The same
+  five lists stand at the left of every room (D674: Story, Cast, Maps, Shots, Notes; `ORGANISER` in `src/ui/shell/studios.ts`): a list of
+  your area belongs in one of them, or opens beside them. The Cast goes by the date viewed, with every country's land over time (D675:
+  `src/domain/land-ledger.ts`, `src/ui/land.ts`). Maps and shots stand there with small pictures (D676: `MapPicture` in
+  `src/ui/map-pictures.tsx`, for any map, date and view), the Cast and the Story can show only what is in view, and rows are dragged onto the map. Next: History's
+  timeline, pages, finding.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

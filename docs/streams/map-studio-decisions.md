@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4008. Satellite colours: the Earth's last small round (22 December 2026)
+
+**Why.** The parent's second review, and the second build's exact lines: the far north's olive, Tibet's white
+patches, blurred lowlands beside sharp mountains, the woods' two greens in Europe, the Karakoram all white. Two
+tries each at most.
+
+**Kept.**
+- **The far north** (`openColour`): where it is cold, what the land cover calls savanna is drawn as thin needle
+  woods on tundra (40 % of the way from tundra to a grey-green, `taiga`), wooded savanna as that grey-green, wet
+  ground as bog; they stay open kinds, never added to the woods. First try by the second build's warmth (1 to 12 °C)
+  greyed France and Britain; second try (−2 to 5 °C) keeps it to the north. Hudson Bay's olive block is a soft
+  grey-green now.
+- **Ice counts only near mapped glaciers** (within some 25 km of Natural Earth's, or beyond 78 to 84°; `glnear.u8`):
+  far-off specks go (east Siberia).
+- **Tibet's soft white patches were not lake ice but the snow line**: the table by latitude lay too low inland at
+  30 to 46° (the plateau itself stood above it). Raised (40°: 3,900 → 4,600 m; 46°: 2,950 → 3,150); the data's ice
+  may lift the line up to 900 m over the table (the Karakoram: more rock between the snow); glacier white reaches
+  350 to 600 m under the line, not 900. Tibet keeps snow on its ranges only. The raise is the north's alone: the south's table stays (the Andes and New
+  Zealand as in D4007; the Alps' line 160 m higher, still white close in).
+- **The woods one family of green**: needle woods lean 30 to 65 % to the leaf woods' green by warmth (before: 0 to
+  50 %, so Poland's pines were blue-green beside Germany's mid green).
+- **Firm edges close in**: where the grid's cells are much finer than the woods' data, the share is steepened
+  (`firm`), so that the Amazon at 10 km shows shapes with an edge, not a blur.
+
+**Not better after two tries, left.** Alaska's lowlands at 50 km: the firm edges (from a ratio of 1.5, then of 1)
+hardly change it; the blur there is the open land's own colour at 4.9 km (wet ground, scrub, thin woods mixing), not
+the woods' share. It needs the open kinds at 2.4 km too (some 6 MB more): for a later task.
+
+**Checked.** `pictures/finish-earth-2/`: Hudson Bay, east Siberia, Canada, Scandinavia, Europe and the world in the
+far picture before and after; in the app Tibet before and after, the Tian Shan, Colorado (no snow, rightly), the
+Karakoram, the Amazon, Europe at 100 km, Alaska, the Alps close in, Patagonia. `npm test` 1,854 of 1,854, type check, build. Data: the far picture and the 32 colour tiles made again (same sizes).
+
 ### D4007. Satellite colours: the Earth's finishing round (22 December 2026)
 
 **Why.** The parent's review of steps 3 to 7: close in on mountains very good; the middle distance bland (central

@@ -2,6 +2,10 @@
 // layer, a city or a person, an area, a line or a point, an event), at a date it is there when it is not there at the
 // date viewed; the framing kept inside the map; the things designed last; a look copied and pasted; an effect shown
 // on the map before it is given. Pure but for the store it reads and the camera it sets.
+import { strikeOf } from '../domain/strike-look-commands.ts';
+import { nuclearRings } from '../domain/disasters.ts';
+import type { DisasterThing } from '../domain/disaster-things.ts';
+import { strikesOfThing } from '../render-engine/disaster-draw.ts';
 import { store } from './store.ts';
 import { makeView, type Camera } from '../render-engine/camera.ts';
 import { territoryPolygons } from '../domain/data-export.ts';
@@ -101,6 +105,13 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     const box = eventsBox(w, engine, [ev.id], s.spaceId);
     return box ? { box } : null;
   }
+  // (D7007) A nuclear strike: as far round it as it reaches, on the day it strikes if the date viewed is before.
+  if (sel.kind === 'disaster') {
+    const th = strikeOf(w, sel.id);
+    if (!th?.t || th.spaceId !== s.spaceId) return null;
+    if (compare(s.time, th.t) < 0) s.setTime(th.t);
+    return strikePoints(th);
+  }
   // (D7005) Several chosen: all of them that are there.
   const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: sel.kind, id } as Sel, s.time) ?? []) : pointsAt(sel, s.time);
   if (here?.length) return here;
@@ -183,6 +194,21 @@ export function frameThing(which: Framing, quiet = false): boolean {
   return true;
 }
 
+/** (D7007) What a strike reaches, as points of the map to frame. */
+function strikePoints(th: DisasterThing): Array<[number, number]> {
+  const st = strikesOfThing(th), out: Array<[number, number]> = [], symbol = !th.look?.appearance || th.look.appearance === 'symbol';
+  for (let j = 0; j < st.n; j += Math.max(1, Math.ceil(st.n / 200))) {
+    const km = symbol ? 400 : 1.6 * nuclearRings(st.kt[j], th.look?.burst ?? 'air').reduce((a, r) => Math.max(a, r.km), 1), dy = km / 111.2, dx = dy / Math.max(0.1, Math.cos((st.lat[j] * Math.PI) / 180));
+    out.push([st.lon[j] - dx, st.lat[j] - dy], [st.lon[j] + dx, st.lat[j] + dy]);
+  }
+  return out;
+}
+/** A strike brought into view. */
+export function frameStrike(id: string): void {
+  const th = store.world && strikeOf(store.world, id), [width, height] = mapPixels();
+  if (th) store.setCamera(withinMap(cameraOnPoints(strikePoints(th), 'middle', width, height), width, height));
+}
+
 /** (looks-3) The page opened on the project's own land at the date viewed, not on the whole world small. */
 export function frameProject(): boolean {
   const s = store, w = s.world, engine = s.engine;
@@ -201,6 +227,7 @@ export function framable(w: World, sel: Sel): boolean {
   if (sel.kind === 'entity') return !!w.get('entity', sel.id);
   if (sel.kind === 'group') return w.all('entity').some((e) => e.group_id === sel.id);
   if (sel.kind === 'layer') { const l = w.get('layer', sel.id); return !!l && l.space_id === store.spaceId && l.kind !== 'field'; }
+  if (sel.kind === 'disaster') return !!strikeOf(w, sel.id);
   return sel.kind === 'feature' || sel.kind === 'event';
 }
 

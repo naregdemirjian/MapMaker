@@ -2,7 +2,7 @@
 // kept of the layouts on this computer made valid again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUDIOS, PAGES, PANELS, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
+import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
 import { panelsOf, sameShape, stack, split, openPanel, removePanel, holderOf, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
 import { toolsFor, toolForKey, toolOnPage } from '../src/ui/tools.ts';
 import { World } from '../src/world-model/world.ts';
@@ -32,22 +32,23 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
   // (D439) The globe has no panels of its own in the dock: it stands in the viewer, its options with it.
   assert.ok(PANELS.every((p) => !p.id.startsWith('globe')));
   assert.ok(panelOn('countries', 'history') && panelOn('countries', 'looks') && !panelOn('countries', 'shots'));
-  assert.ok(panelOn('shots', 'export') && !panelOn('shots', 'history'));
+  assert.ok(ORGANISER.every((p) => PAGES.every((g) => panelOn(p, g.id))) && !panelOn('shot', 'history'), 'the five lists stand in every room (D674)');
   assert.ok(panelOn('tools', 'map') && panelOn('tools', 'history') && panelOn('tools', 'looks') && !panelOn('tools', 'timeline'), 'the tools only where there is drawing, and designing by hand (D251)');
   assert.ok(!panelOn('nonsense', 'history'));
-  assert.ok(['groups', 'types', 'branches', 'statistics', 'calendar'].every((p) => panelOn(p, 'timeline') && !panelOn(p, 'history')), 'the Timeline studio\'s own panels (D241, D246)');
+  assert.ok(['types', 'branches', 'statistics', 'calendar'].every((p) => panelOn(p, 'timeline') && !panelOn(p, 'history')), 'the Timeline studio\'s own panels (D241, D246)');
 });
 
 test('each page opens with its own layout, holding only panels it can hold, the viewer among them', () => {
   const want: Record<Page, string> = {
-    map: '(([tools]@44 | ([maps]@190 / [layers])@230 | [viewer] | [properties]@350) / [timebar]@84)',
-    history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
-    // (shell-10, D553) the small map a share of the column's height.
-    timeline: '(([viewer] / [groups*,types])@320 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [library,countries*,layers,places,areas,events]@230 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
+    // (D674) The same five lists at the left of every room, the one the room is for in front.
+    map: '(([tools]@44 | [story,cast,maps*,shots,notes]@300 | [viewer] | [properties]@350) / [timebar]@84)',
+    history: '(([tools]@44 | [story,cast*,maps,shots,notes]@300 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
+    // (D656) a very small map in the corner, over the lists.
+    timeline: '(([viewer]@196 / [story*,cast,maps,shots,notes])@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
+    looks: '([tools]@44 | [library,story,cast*,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
-    shots: '(([shots]@250 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
-    export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',
+    shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
+    export: '(([story,cast,maps,shots*,notes]@300 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {
     const l = defaultDock(id);
@@ -66,13 +67,13 @@ test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the timeli
   // Not in History's first layout: placed where homeDock puts it, not floating.
   const first = defaultDock('history');
   const opened = openPanel(first, 'timeline', homeDock('history'));
-  assert.equal(sig(opened.root), '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timeline]@190 / [timebar]@84)');
+  assert.equal(sig(opened.root), '(([tools]@44 | [story,cast*,maps,shots,notes]@300 | [viewer] | [properties*,looks]@310) / [timeline]@190 / [timebar]@84)');
   assert.deepEqual(opened.floats, []);
   // The time bar closed and opened again: back under the map.
   const closed = removePanel(first, 'timebar');
   assert.equal(sig(openPanel(closed, 'timebar', first).root), sig(first.root));
-  // The other pages: their first layouts (the Timeline's home also places the three lists it starts without, D501).
-  for (const p of ['looks', 'shots', 'export'] as Page[]) assert.ok(sameShape(homeDock(p), defaultDock(p)), p);
+  // The other pages: their first layouts (the Timeline's home, and the Looks page's, also place the lists they start without, D501, D674).
+  for (const p of ['shots', 'export'] as Page[]) assert.ok(sameShape(homeDock(p), defaultDock(p)), p);
   // (D530) Map Studio's home also places the full Timeline over its line of time, and the gallery beside the map.
   assert.ok(holderOf(homeDock('map'), 'timeline') && holderOf(homeDock('map'), 'gallery') && !holderOf(defaultDock('map'), 'gallery'));
 });
@@ -85,38 +86,55 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   }
   const junk = cleanDocks('nonsense');
   for (const { id } of PAGES) assert.ok(sameShape(junk[id].live, defaultDock(id)) && junk[id].saved === null, `not a layout at all: the first ones (${id})`);
-  // History kept with the Shots panel (which belongs to Presentation) and the viewer: the Shots panel goes.
-  const kept = { history: { live: { root: split('row', [stack(['shots', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } };
-  assert.equal(sig(cleanDocks(kept).history.live.root), '([countries] | [viewer])');
+  // History kept with Shot settings (which belong to Presentation) and the viewer: they go. (Since D674: `organiser`.)
+  const kept = { history: { live: { root: split('row', [stack(['shot', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } };
+  assert.equal(sig(cleanDocks({ ...kept, organiser: 1 }).history.live.root), '([countries] | [viewer])');
   // A saved layout without the viewer is not one: Reset then returns to the first layout.
   const noViewer = { looks: { live: null, saved: { root: stack(['countries']), floats: [] } } };
-  const c = cleanDocks(noViewer);
+  const c = cleanDocks({ ...noViewer, organiser: 1 });
   assert.ok(sameShape(c.looks.saved!, defaultDock('looks')));
   // (D7001) The Looks page as it was at first before (Parts over Looks over Effects), never arranged by hand: the new one; one arranged by hand stays.
   const oldLooks = (parts: number, folded: boolean) => ({ root: split('row', [stack(['tools'], 44), { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(folded ? { folded: true } : {}) }, stack([VIEWER]), split('col', [stack(['parts'], parts), stack(['looks']), stack(['effects'])], 380)]), floats: [] });
   for (const folded of [false, true]) assert.ok(sameShape(cleanDocks({ looks: { live: oldLooks(210, folded), saved: null } }).looks.live, defaultDock('looks')));
   const byHand = { root: split('row', [stack([VIEWER]), stack(['looks', 'effects'], 380)]), floats: [] };
-  assert.ok(sameShape(cleanDocks({ looks: { live: byHand, saved: null } }).looks.live, byHand));
+  assert.ok(sameShape(cleanDocks({ looks: { live: byHand, saved: null }, organiser: 1 }).looks.live, byHand));
   // (D7004) The Library: D7001's first layout becomes the new one; one arranged by hand gets the tab once, first of its lists, the one in front staying; closed since, it stays closed.
   const before = (folded: boolean) => ({ root: split('row', [stack(['tools'], 44), { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(folded ? { folded: true } : {}) }, stack([VIEWER]), stack(['looks'], 380)]), floats: [] });
   for (const folded of [false, true]) assert.ok(sameShape(cleanDocks({ looks: { live: before(folded), saved: null } }).looks.live, defaultDock('looks')));
   const moved = { root: split('row', [stack([VIEWER]), stack(['events', 'countries', 'looks'], 380, 'looks')]), floats: [] };
-  assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null } }).looks.live.root), '([viewer] | [library,events,countries,looks*]@380)');
-  assert.ok(sameShape(cleanDocks({ looks: { live: moved, saved: null }, library: 1 }).looks.live, moved));
+  assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null }, organiser: 1 }).looks.live.root), '([viewer] | [library,story,countries,looks*]@380)');
+  assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null }, library: 1, organiser: 1 }).looks.live.root), '([viewer] | [story,countries,looks*]@380)');
   // (D439) A layout kept from the Globe studio, and its panels kept in another page, are let go.
-  const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } });
+  const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null }, organiser: 1 });
   assert.ok(!('globe' in g));
   assert.equal(sig(g.history.live.root), '([countries] | [viewer])');
   // The layout worked in, unreadable: the one saved stands in for it.
   const saved = { root: split('col', [stack([VIEWER]), stack(['timeline'], 200)]), floats: [] };
-  const d = cleanDocks({ timeline: { live: { root: 42 }, saved } });
+  const d = cleanDocks({ timeline: { live: { root: 42 }, saved }, organiser: 1 });
   // ((D607, timeline-136) Kept from before the story line had a tab of its own: its tab beside Timeline, behind it.)
   assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline*,story-line]@200)');
   assert.equal(sig(d.timeline.saved!.root), '([viewer] / [timeline*,story-line]@200)');
   // (Where it is already, nothing is added; on another page too its tab comes beside an unfolded Timeline, whose switch it was.)
   const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'event-table'], 0, 'event-table'), stack(['timeline'])]), floats: [] };
-  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null } }).timeline.live.root), '([viewer] | [story-line,event-table*] | [timeline])');
-  assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null } }).history.live.root), '([viewer] / [timeline*,story-line])');
+  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null }, organiser: 1 }).timeline.live.root), '([viewer] | [story-line,event-table*] | [timeline])');
+  assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null }, organiser: 1 }).history.live.root), '([viewer] / [timeline*,story-line])');
+});
+
+test('the layouts kept from before the five lists (D674): an untouched one becomes the new one; one arranged by hand gets them once, where its lists are', () => {
+  // As History, Map Studio, the Timeline and Presentation opened before, sizes changed by hand or not.
+  const dock = (root: DockNode) => ({ live: { root, floats: [] }, saved: null });
+  const old: Record<string, DockNode> = {
+    history: split('col', [split('row', [stack(['tools'], 44), stack(['countries', 'places', 'events', 'areas'], 312), stack([VIEWER]), stack(['properties', 'looks'], 310)]), stack(['timebar'], 84)]),
+    map: split('col', [split('row', [stack(['tools'], 44), split('col', [stack(['maps'], 190), stack(['layers'])], 230), stack([VIEWER]), stack(['properties'], 350)]), stack(['timebar'], 84)]),
+    timeline: split('row', [split('col', [stack([VIEWER]), stack(['groups', 'types'])], 320), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320)]),
+  };
+  for (const [page, root] of Object.entries(old)) assert.ok(sameShape(cleanDocks({ [page]: dock(root) })[page as Page].live, defaultDock(page as Page)), page);
+  // By hand: Events and Chapters are the Story list now; the others join them, what was in front stays there.
+  const mine = split('row', [stack([VIEWER]), stack(['groups', 'types', 'events'], 0, 'types'), stack(['timeline', 'story-line'])]);
+  assert.equal(sig(cleanDocks({ timeline: dock(mine) }).timeline.live.root), '([viewer] | [story,cast,maps,shots,notes,types*] | [timeline*,story-line])');
+  assert.equal(sig(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types'])])) }).timeline.live.root), '([viewer] | [story*,cast,maps,shots,notes,types])', 'the one in front, under its new name');
+  // Put in once: closed since, they stay closed.
+  assert.equal(sig(cleanDocks({ history: dock(split('row', [stack(['countries', 'story']), stack([VIEWER])])), organiser: 1 }).history.live.root), '([countries*,story] | [viewer])');
 });
 
 test('a session opens on the page last worked in, never in Presentation; with nothing kept, History', () => {

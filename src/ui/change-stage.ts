@@ -6,6 +6,11 @@ import { store, type AppStore, type MenuItem } from './store.ts';
 import * as cl from '../domain/change-look-commands.ts';
 import { CHANGE_LOOK } from '../domain/change-look-commands.ts';
 import { changeNamedLook, copyNamedLook, deleteNamedLook, lookNamed, looksOf, makeLook, ownWay, wearLook, wearersOf, type NamedLook } from '../domain/looks-store.ts';
+import { isPartLook } from '../domain/part-looks.ts';
+import { isStrikeLook } from '../domain/strike-look-commands.ts';
+import { BACKGROUNDS, type BackgroundId } from './stage-grounds.ts';
+import { strikeOnMap, strikeKind, strikeSubject, strikeWorld } from './strike-stage.ts';
+import { takeInHand } from './look-hand.ts';
 import { setEventScreenSeconds } from '../domain/commands.ts';
 import { fullLook, projectChangeLook, type ChangeLook, type ChangeSet } from '../presentation/change-look.ts';
 import { isSpaceMap } from '../world-model/world-settings.ts';
@@ -29,7 +34,7 @@ export interface ChangeSubject { event: string | null; look?: string }
 export function changeSubject(s: AppStore): ChangeSubject | null {
   if (!s.world || !s.engine || s.pageNow() !== 'looks' || isSpaceMap(s.world.get('map_space', s.spaceId))) return null;
   if (s.selection) { const [event] = eventsChosen(s); return event ? { event } : null; }
-  if (s.designAll?.startsWith('look:')) { const look = s.designAll.slice(5); return lookNamed(s.world, look) ? { event: null, look } : { event: null }; }
+  if (s.designAll?.startsWith('look:')) { const look = s.designAll.slice(5); const l = lookNamed(s.world, look); return isPartLook(l) || isStrikeLook(l) ? null : l ? { event: null, look } : { event: null }; }
   return s.designAll === 'changes' ? { event: null } : null;
 }
 /** (D7005) The events chosen that change a border of this map: the one shown first. Those that change none are left out. */
@@ -49,16 +54,9 @@ function onEach(event: string, one: (w: World, id: string) => CommandResult): vo
 }
 
 /** Whether the stage shows them alone, the map out of sight and not drawn. */
-export const stageShown = (s: AppStore): boolean => !s.changeOnMap && !!changeSubject(s);
+export const stageShown = (s: AppStore): boolean => !s.changeOnMap && !!(changeSubject(s) || strikeSubject(s));
 /** Escape's: the stage left for the map. */
 export function leaveStage(): boolean { if (!stageShown(store)) return false; store.set({ changeOnMap: true }); return true; }
-
-/** The stage's backgrounds; `map`: a pale sea, with the real land under an event's change. */
-export const BACKGROUNDS = [
-  { id: 'dark', name: 'Near-black', color: '#17181b' }, { id: 'black', name: 'Black', color: '#000000' }, { id: 'grey', name: 'Grey', color: '#6f7277' }, { id: 'white', name: 'White', color: '#ffffff' }, { id: 'map', name: 'Pale map', color: '#c9d8df' },
-] as const;
-export const PALE_LAND = '#ece8dc';
-export type BackgroundId = (typeof BACKGROUNDS)[number]['id'];
 
 interface StageSettings { sample: SampleId; colours: [string, string]; background: BackgroundId }
 const KEY = 'mapmaker.changeStage';
@@ -186,13 +184,17 @@ export function shotLooks(shotId: string): { looks: Array<{ id: string; name: st
 
 /** A look designed: the stage plays it, its settings at the right. */
 export function openLook(id: string): void {
-  store.set({ selection: null, multi: null, drawingId: null, designAll: `look:${id}`, lookPart: partOpen('changes', store.lookPart), changeOnMap: false });
+  const l = lookNamed(store.world!, id);
+  if (isPartLook(l)) { store.set({ selection: null, multi: null, drawingId: null, designAll: `look:${id}`, lookPart: l.value.parts[store.lookPart] ? store.lookPart : Object.keys(l.value.parts)[0] }); store.openPanel('looks'); return; }
+  store.set({ selection: null, multi: null, drawingId: null, designAll: `look:${id}`, lookPart: partOpen(isStrikeLook(l) ? strikeKind(l.value) : 'changes', store.lookPart), changeOnMap: false });
   store.openPanel('looks');
 }
 /** The look whose name is being written in the head of the Looks panel. */
 export const naming: { id: string | null } = { id: null };
 export function lookMenu(id: string): MenuItem[] {
+  const l = lookNamed(store.world!, id), part = isPartLook(l) || isStrikeLook(l);
   return [
+    ...(part ? [{ label: 'Give it to…', testId: 'look-give', disabled: !!store.looksShot() || store.pageNow() !== 'looks', why: 'On the Looks page', run: () => takeInHand(id) }, { label: 'Open it', testId: 'look-open', run: () => openLook(id) }, 'divider' as const] : []),
     { label: 'Rename', testId: 'look-rename', run: () => { naming.id = id; openLook(id); store.notify(); } },
     { label: 'Copy as a new look', testId: 'look-copy-new', run: () => { const to = editAll((w) => copyNamedLook(w, id)); if (to) openLook(to); } },
     'divider',
@@ -200,9 +202,9 @@ export function lookMenu(id: string): MenuItem[] {
   ];
 }
 export function dropLook(id: string): void {
-  const name = lookNamed(store.world!, id)?.name, n = editAll((w) => deleteNamedLook(w, id));
+  const l = lookNamed(store.world!, id), part = isPartLook(l), name = l?.name, n = editAll((w) => deleteNamedLook(w, id));
   if (n === undefined) return;
-  if (store.designAll === `look:${id}`) store.set({ designAll: 'changes' });
+  if (store.designAll === `look:${id}`) store.set({ designAll: part ? null : isStrikeLook(l) ? 'strikes' : 'changes' });
   store.result(`"${name}" is deleted. ${n ? `${n === 1 ? 'The one that wore it looks' : `The ${n} that wore it look`} the same as before.` : 'Nothing wore it.'}`, { label: 'Undo', run: () => store.undo() });
 }
 
@@ -211,9 +213,10 @@ export function dropLook(id: string): void {
 let ahead: { key: string; list: Array<{ id: string; t: Instant }> } = { key: '', list: [] };
 /** The events that say something of this map's land, by their dates. */
 export function landEvents(s: AppStore): Array<{ id: string; t: Instant }> {
-  const w = s.world!, key = `${w.serial}|${w.tableRevision('effect')}|${w.tableRevision('event')}|${s.spaceId}|${w.branch}`;
+  const w = s.world!, key = `${w.serial}|${w.tableRevision('effect')}|${w.tableRevision('event')}|${w.tableRevision('layer')}|${s.spaceId}|${w.branch}`;
   if (ahead.key !== key) {
-    const with_ = new Set(w.all('effect').filter((f) => f.space_id === s.spaceId && f.layer_id).map((f) => f.event_id));
+    // (Of land alone: a road, a battle or a detonation on the map moves no border.)
+    const land = new Set(w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition').map((l) => l.id)), with_ = new Set(w.all('effect').filter((f) => f.space_id === s.spaceId && f.layer_id && land.has(f.layer_id)).map((f) => f.event_id));
     ahead = { key, list: w.all('event').filter((e) => with_.has(e.id) && !isBaseEvent(e.id) && Number.isFinite(e.start_day)).map((e) => ({ id: e.id, t: fromStore(e.start_day, e.start_ms) })).sort((a, b) => compare(a.t, b.t)) };
   }
   return ahead.list;
@@ -246,15 +249,17 @@ export function frameChange(id: string, onlyIfOut = false): void {
 /** While an event's change plays on the map: the moment, the way it is drawn at, and how far it has played, by which the
  *  renderer tells one picture of the same date from the next (else null: the date viewed, as recorded). */
 export function playedOnMap(s: AppStore): { t: Instant; transitions: ShotTransitionOptions; seconds: number } | null {
+  if (s.changeOnMap && strikeSubject(s)) return strikeOnMap(s);
   const id = eventPlayed(s), ch = id ? eventChange(s.world!, s.engine!, s.spaceId, id) : null;
   if (!ch) return null;
   const seconds = lookedAt.look?.set.seconds ?? lookShown(s.world!, changeSubject(s)!).seconds;
-  stageClock.setLength(scenePace(ch as unknown as Scene, seconds).total);
+  stageClock.setLength(scenePace(ch as unknown as Scene, seconds).total); stageClock.says = null;
   return { ...sceneAt(ch as unknown as Scene, projectChangeLook(s.world!), seconds, stageClock.shown), seconds: stageClock.shown };
 }
 let shown: { key: string; world: World } | null = null;
 /** The map's world while a look is pointed at for the event playing on it, or a look of all changes is designed on one of them. */
 export function worldPlayed(s: AppStore, w: World): World {
+  if (s.changeOnMap && strikeSubject(s)) return strikeWorld(s, w) ?? w;
   const id = eventPlayed(s), sub = changeSubject(s), look = lookedAt.look ?? (sub && !sub.event ? lookShown(s.world!, sub).look ?? { look: 'clean', set: {} } : null);
   if (!look || !id) return w;
   const key = `${w.revision}|${id}|${JSON.stringify(look)}`;

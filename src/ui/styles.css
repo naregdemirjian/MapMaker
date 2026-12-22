@@ -173,6 +173,7 @@ summary:hover { color: var(--text); }
 .dock-tab-strip { flex: 0 1 auto; align-self: stretch; min-width: 0; display: flex; position: relative; overflow: auto hidden; scrollbar-width: none; }
 .dock-tab-strip::-webkit-scrollbar { display: none; }
 .dock-tab { position: relative; flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; }
+.dock-tabs.tight .dock-tab { padding: 0 8px; }
 .dock-tab:hover { color: var(--text); }
 .dock-tab.on { color: var(--text); background: var(--panel); }
 .dock-tab.cut { opacity: 0; }
@@ -454,9 +455,6 @@ a { color: var(--accent-text); cursor: pointer; }
 .link-own-size { display: flex; gap: 12px; }
 .link-own-size label { flex: 1; }
 .row.map-under .map-under-mark { color: var(--muted); }
-/* (D450) A map's row stays one line: its name whole, its note cut short where the list is narrow. */
-.row[data-depth] { flex-wrap: nowrap; white-space: nowrap; }
-.row[data-depth] > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The timeline: its head, the tracks' heads, the tracks (D201). */
 .timeline { display: flex; flex-direction: column; }
 /* (In a narrow column, as the Timeline studio's middle one, D241: its controls go on two lines.) */
@@ -1223,6 +1221,35 @@ img.icon-own { width: 30px; height: 30px; object-fit: contain; }
 .record-length select, .change-length select { padding: 2px 4px; }
 input.count { width: 56px; padding: 2px 4px; }
 .change-length { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+/* (D9005) Border moves: the box at a border clicked, the notes, the strip "Moving on this date". */
+.border-move-box { min-width: 300px; max-width: 380px; }
+.border-move-box .move-row { display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 3px; cursor: pointer; min-height: 26px; }
+.border-move-box .move-row:hover { background: var(--sel-over); }
+.border-move-box .move-row.on { background: var(--sel); }
+.border-move-box .move-row.tick { cursor: default; color: var(--text); }
+.border-move-box .move-row.tick input { margin: 0 4px 0 0; }
+.border-move-box .move-what { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.border-move-box .move-row input.count { width: 52px; padding: 2px 4px; }
+.border-move-box .move-row select { padding: 2px 4px; }
+.border-move-box .move-row .date-field, .border-move-box .move-row input[type=text] { width: 150px; }
+.border-move-box .menu-title { white-space: normal; }
+.move-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
+.move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
+.move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 4px 8px; white-space: normal; }
+.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
+.moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moving-rows { display: grid; grid-template-columns: 210px 1fr 300px; column-gap: 12px; row-gap: 4px; align-items: center; }
+.moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
+.moving-tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.moving-tick.end { transform: translateX(-100%); }
+.moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.moving-name.on { color: var(--accent-text); }
+.moving-track { position: relative; height: 14px; }
+.moving-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.moving-bar.on { background: var(--accent-text); }
+.moving-now { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--now); pointer-events: none; }
+.moving-end { position: absolute; top: 0; width: 9px; height: 14px; transform: translateX(-50%); border-radius: 3px; background: var(--text); border: 1px solid var(--black); cursor: ew-resize; touch-action: none; }
+.moving-says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .effect-tools label.inline > select { max-width: 160px; }
 .change-length .date-field, .change-length input[type=text] { width: 150px; }
 /* Locked countries (D87) */
@@ -1663,6 +1690,12 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .disaster-looks .dlook-also { margin-top: 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .disaster-looks .dlook-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
 .disaster-looks .dlook-kept { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.disaster-looks .dlook-more { display: inline-flex; align-items: center; gap: 4px; }
+.disaster-looks .dlook-more-body { display: flex; flex-direction: column; gap: 8px; padding-left: 8px; border-left: 1px solid var(--line); }
+.disaster-looks .dlook-more-body .dlook-label:empty { display: none; }
+.disaster-looks .dlook-part { flex: none; width: 104px; font-size: 12px; }
+.disaster-looks .dlook-part.wide { width: 120px; }
+.disaster-looks .dlook-own { width: 22px; height: 22px; object-fit: contain; border: 1px solid var(--line); border-radius: 3px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
 .story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
@@ -2412,6 +2445,18 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 8px; font-size: 13px; line-height: 1.35; border: 2px solid var(--accent2); border-radius: 3px; background: var(--over); color: var(--text); resize: none; }
 /* (D519, scale-7) A country with no land on the date viewed. */
 .row.no-land .row-name { opacity: 0.5; }
+/* (D675) A country's land over time at the end of its row, in its own colour, the date viewed a line in it; then how much. */
+.land-of, .land-mini, .land-mini > svg { display: block; flex: none; }
+.land-mini { position: relative; overflow: hidden; }
+.land-mini path { fill: none; stroke: color-mix(in srgb, currentColor 80%, var(--text)); stroke-width: 1; }
+.land-mini path.held { fill: currentColor; fill-opacity: 0.35; stroke: none; }
+.land-mini > i { position: absolute; top: 0; bottom: 0; left: var(--land-at, -9px); width: 1px; background: var(--now); }
+.row.no-land > .land-of { opacity: 0.6; }
+.row.one-line .land-size { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.by-name .row.one-line .land-size { min-width: 56px; }
+/* (In a narrow column the names come first.) */
+.list-panel[data-list="cast"] { container: cast / inline-size; }
+@container cast (max-width: 259px) { .land-of, .list-unit { display: none; } }
 /* (D520, timeline-77) A group's buttons only under the pointer, over the row's end: the names have the room. */
 .gp-row { position: relative; }
 .gp-row .row-tools { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: 0; background: var(--panel); padding-left: 4px; }
@@ -2433,7 +2478,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
-.shot-no { display: inline-block; min-width: 1.6em; margin-right: 8px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shot-no { margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* (D527 to D529) Presentation: Shots and Export */
 .two.aligned { align-items: end; }
@@ -2443,12 +2488,20 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D570) Several shots exported at once: the list scrolls when long. */
 .several-shots { display: flex; flex-direction: column; gap: 8px; }
 .several-shots .several-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
-.shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+/* (D676) A row with a picture of what it is: the shots', the maps'. Its name on two lines at most, and below it what more there is
+   to say, each on one. (The room of a picture not drawn yet is there already, so that nothing moves when it comes.) */
+.map-picture { display: block; object-fit: contain; }
+.row-pic { flex: none; width: 80px; height: 45px; border-radius: 3px; background: var(--input-bg); }
+.shot-row, .map-row { flex-wrap: nowrap; min-height: 53px; padding: 4px 8px; }
+.row-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
+.row-more-of { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-more-of > .cut, .shots-chapter > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.shots-chapter { flex-wrap: nowrap; white-space: nowrap; margin-top: 8px; cursor: default; }
+.row.shots-chapter .swatch.round, .chapter-dots .swatch.round { flex: none; width: 8px; height: 8px; }
+.shots-chapter > .row-count { flex: none; margin-left: auto; font-size: 11px; }
+.chapter-dots { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 3px; background: var(--panel2); }
-.shot-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.shot-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot-row-map, .shot-row-exported { font-size: 11px; }
 .shot-clip { container-type: inline-size; }
 @container (max-width: 100px) { .shot-clip-number ~ .shot-clip-title { display: none; } }
 .shot-clip { min-width: 72px; height: 38px; }
@@ -2472,8 +2525,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
 /* (D530) Map Studio's Maps and Layers rows: one line each, cut with … (mapstudio-46); a ⋯ on the row under the pointer
    and the chosen one (mapstudio-37); renamed in place; a map dragged above, below or onto another (mapstudio-41, -42). */
-.map-row, .layer-row { flex-wrap: nowrap; }
-.map-row-name, .layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-row { flex-wrap: nowrap; }
+.layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-more { visibility: hidden; border: none; background: none; padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; color: var(--muted); }
 .row:hover .row-more, .row.sel .row-more, .row .row-more:focus-visible { visibility: visible; }
 .row-rename { flex: 1 1 auto; min-width: 0; padding: 2px 4px; }
@@ -2523,8 +2576,9 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .modal.flag-picker-side .flag-grid { flex: 1; overflow: auto; grid-template-columns: repeat(3, 1fr); }
 .modal-back.see-through.at-left { justify-content: flex-start; }
 /* The Looks screen (D533 to D536): the stage's date and frames, the effects' small pictures and notes, the parts' eyes. */
-.stage-date { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.stage-date input[type=range] { width: 120px; margin: 0; }
+.stage-date { display: inline-flex; align-items: center; gap: 4px; flex: 0 9 auto; min-width: 230px; }
+.stage-date input[type=range] { width: 120px; margin: 0; flex: 0 1 auto; min-width: 40px; }
+.stage-date > :not(input, button) { flex: 0 1 206px; width: 206px; min-width: 118px; }
 .stage-frames { display: inline-flex; gap: 4px; }
 .looks-studio-link { margin: 4px 0 8px; }
 .looks-hint { margin: 2px 0 8px; }
@@ -2567,7 +2621,9 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .looks-panel > .panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 /* (D7003) The stage: an example alone on a plain background, over the map under its bar; and the bar that plays it. */
 .viewer-panel { position: relative; }
+/* (D7006) At its right the map panel's own tab and menu, seen when pointed at: nothing of the bar lies under them. */
 .stage-bar { position: relative; z-index: 3; min-height: 34px; }
+.stage-bar::after { content: ''; flex: none; width: 64px; }
 .sample-stage { position: absolute; inset: 34px 0 0; z-index: 5; overflow: hidden; background: var(--input-bg); }
 html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-corner) { visibility: hidden; }
 .sample-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
@@ -2588,6 +2644,23 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-yours button { margin: 0; white-space: nowrap; }
 .lk-yours button.lk-end { margin-left: auto; }
 .lk-yours .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
+.lk-yours .lk-family { flex: none; }
+.lk-maker { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; outline: none; }
+.lk-yours .lk-maker .lk-name-here { flex: none; width: 100%; }
+.lk-yours:has(.lk-maker) { align-items: flex-start; margin-bottom: 12px; }
+.lk-ready.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.strike-signs { display: flex; gap: 4px; }
+.strike-signs button { width: 32px; height: 32px; min-height: 32px; padding: 2px; margin: 0; }
+.strike-signs button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.strike-sign { display: block; width: 100%; height: 100%; }
+.strike-own { width: 24px; height: 24px; object-fit: contain; }
+.look-alone { position: absolute; inset: 34px 0 0; display: grid; place-items: center; background: var(--bg); z-index: 3; }
+.look-alone .part-pic { width: 58px; height: 34px; display: grid; place-items: center; transform: scale(8); }
+.hand-bar { gap: 8px; }
+.hand-bar .part-pic { flex: none; width: 40px; height: 24px; border-radius: 3px; overflow: hidden; background: var(--input-bg); }
+.hand-bar .hand-words { white-space: nowrap; }
+.lk-holds { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.lk-holds label.check { margin: 0; white-space: nowrap; }
 .lk-title .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
 .stage-plays { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .library { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
@@ -2702,7 +2775,42 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .list-head .list-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .list-more { flex: none; padding: 0 8px; margin-left: 4px; }
 .event-row .date { flex: none; width: 92px; overflow: hidden; text-overflow: ellipsis; }
-.events-now-line { height: 0; border-top: 2px solid var(--now); margin: 2px 8px; }
+/* (D674) The Story list, at the left of every room: every row 24 high, the themes' heading 36 (Story.tsx draws only the
+   rows in sight, and counts on it); a chapter's tools over its end under the mouse; the date viewed a line over the rows. */
+.story-head, .story-only { flex: none; display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px 4px 12px; font-size: 11px; }
+.story-head > .cut, .story-only > .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (The years beside the count only where they fit whole.) */
+.story-count { display: flex; flex-wrap: wrap; height: 16px; line-height: 16px; }
+.story-count > span { white-space: pre; }
+.story-head > button, .story-only > button { flex: none; white-space: nowrap; }
+.story-all { position: relative; }
+.story-row { position: relative; height: 24px; }
+.story-row.row { min-height: 24px; padding-top: 0; padding-bottom: 0; }
+.story-none { display: flex; align-items: center; font-size: 11px; }
+.story-rows .events-year { display: flex; align-items: center; height: 24px; padding: 0 8px; }
+.story-rows .story-themes { height: 36px; padding: 0 8px 0 12px; border-top: 1px solid var(--line); }
+.chapter-row .row-name { font-weight: 600; }
+.chapter-row.off > .row-name, .chapter-row.off > .swatch { opacity: 0.5; }
+.chapter-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
+.chapter-row .row-count.at-now { color: var(--now); }
+.chapter-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
+.chapter-row.sel .row-tools { background: var(--sel); }
+.chapter-row:hover .row-tools, .chapter-row .row-tools:focus-within { opacity: 1; }
+.chapter-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
+.chapter-row .row-tools button:hover { background: none; color: var(--text); }
+.chapter-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.chapter-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+.chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
+.swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
+.swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
+.events-now-line { position: absolute; right: 8px; height: 2px; transform: translateY(-1px); background: var(--now); pointer-events: none; }
+/* (D674) A part of the Cast or the Maps list folds by its name. */
+.list-head button.list-title { display: flex; align-items: center; gap: 4px; min-height: 24px; margin: 0 0 0 -8px; padding: 0 4px; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
+.list-head button.list-title > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.list-head button.list-title > .muted { font-weight: 400; font-size: 11px; }
+.chapter-go { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chapter-years-own { padding-left: 16px; }
 .list-empty { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .layer-draw { margin-left: auto; padding: 0 8px; height: 18px; }
 

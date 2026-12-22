@@ -5,6 +5,7 @@
 // field puts a key at the frame shown (store.executeLooks). Each keyed setting is a track of the shot's timeline (ShotKeys).
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
+import { seenWorld } from '../look-itself.ts';
 import { isKeyValue, tracksOf, trackIdOf, withKey, withoutKey, writeRow, type PathStep, type RestyleTable, type TrackAt } from '../../presentation/shot-looks.ts';
 import { Icon } from './Icon.tsx';
 
@@ -41,7 +42,7 @@ export function Keyed({ path, value, label, testId, children }: { path: PathStep
   const sh = place && !several ? s.looksShot() : null;
   if (!place || !sh || !isKeyValue(value)) return <>{children}</>;
   const full = [...place.base, ...path];
-  const row = s.lookWorld?.get(place.table, place.id);
+  const row = seenWorld(s)?.get(place.table, place.id);
   // (Only a setting the thing has, or can have here: no key for a look it does not have of its own.)
   if (!row || !writeRow(row, full, value, !!place.make)) return <>{children}</>;
   const tracks = tracksOf(sh.settings.keys);

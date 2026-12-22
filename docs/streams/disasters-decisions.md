@@ -3,6 +3,83 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13004: The Symbol look for every other kind: a sign each, an area's outline kept to the land (22 December 2026)
+
+**Why.** Step 3 of the plan (D13000): every disaster says plainly what it is, in one family with the strike's sign.
+- **A sign for each kind**, drawn as the strike's (dark disc, one colour, a soft glow, its size in words under it):
+  earthquake (waves, white), eruption (cone, orange), flood (water, blue), wildfire (flame, orange), impact (falling
+  stone, white), drought (sun over cracked ground, sand), nuclear accident (warning triangle, yellow), bombardment.
+  The table is `KIND_LOOKS` in `disaster-looks.ts`; a kind's own sign and colour are the usual, so not stored.
+- **A kind that covers ground** (flood, wildfire, drought) shows its true extent as a thin line with a faint hatched
+  tint, in the sign's colour, **kept to the land**, following the days. It is the kind's own condition (burnt land,
+  flood, drought) drawn another way: `FieldSource.outline` (a colour); `fields-gl.ts` sums outlined sources apart,
+  colour by colour, and lays the line over the layer's colours (overlapping ones of a colour join). A spread's cells
+  are read smoothly for it, so the line is rounded; a pond inside gets no line. "Its area outlined" switches it off.
+- Every other condition of the kind is hidden (`asSymbol` in `disasters.ts`), the danger zone too unless chosen.
+- **A new one's usual look** on a round map, from the tool, the brush and the famous ones. The tool offers
+  "Symbol | Conditions"; the panel the same row of pictures, "This one / All (of its kind) / Chosen", the sign,
+  size, "Larger for a larger one", colour, how long it stays, its size under it, its name, and "More". "Conditions"
+  gives it its colours as before (`appearance: null`). **Kept ones** are drawn as before, with the one button.
+- **Many at once** go the strike's way: a size is taken as a yield (`sizeAsYield`), so signs keep clear room, shrink
+  and pass into points of light, here in the kind's colour; a brushed set is one thing; its outlines join.
+- **The Conditions tool**: "Shown as: its colours | an outline" for a new condition; its colours stay the usual.
+  Shared files touched: `commands.ts` (the look by kind in the disaster commands), `map-renderer.ts` (three lines).
+
+**Checked** (test browser, Earth, 1,916 × 1,118; pictures `docs/research/disasters/overhaul/step-3/b-*.jpg`).
+- By eye: every kind once, six of a kind, 300 of a kind and every kind together at three and four distances (told
+  apart by sign and colour far out and close in), the map view, through time, the globe.
+- By hand (`hand.mjs`): each kind placed with the tool; pressed on its sign; **clicks to change a look: 2 for one
+  (its sign, then a picture or sign), 3 for all of its kind**; a kept one given its sign; one undo each.
+- **Unchanged**: 19 photographs of every kind without a look (`same-kinds.mjs`), the 20 of strikes (`same.mjs`) and
+  step 1's 13 kept scenes, on the build before and after: all the same to the pixel.
+- **Frame times** (software drawing; whole frame / our part): 300 of a kind 50 to 84 ms / 21 to 64; every kind
+  together 50 to 100 / 23 to 57. Tests: the kinds' table, the plan as a Symbol, one undo, conditions again, sets.
+
+**Faults and not done.** A brush puts signs of land kinds on the sea too. A flood's outline shows the round limit
+of how far its water is followed, and brushed floods are one very large area (as their colours were). A drought has
+no outline in its first weeks (it grows). On the globe close in the outline is coarse. The line is plain, not
+dashed as designed. A placed condition has no name label. Re-measured, not mended: 1,000 strikes with smoke and
+fallout take 98 to 158 ms (our part) from Europe's size inwards: large soft stamps in software drawing.
+
+## D13003: The settings of how a strike plays, for our panel's "More" and for the Looks page (22 December 2026)
+
+**Why.** Agreed with the Looks area: their page gets a stage and a panel for how a strike plays (their plan's step
+3) and waits for the settings from us. The user wants the looks "easily editable"; the main settings stay few.
+
+**What.** All in the strike's `style` (`LookStyle`, `src/domain/disaster-looks.ts`); **all absent = as before**. Each
+is checked and clamped by `appearanceChecked`, stored only where it differs from the usual.
+- **Symbol**: `arrive` ('once', 'drop', 'fade', 'flash'; absent grows) in `arriveSeconds` (0.1 to 5; usual 0.32);
+  `shake` (0 to 1); `waves` (0 to 5; usual 1), `waveReach` (0.5 to 8 sign widths; usual 1.6), `waveColour`; `flash`
+  (0 to 1); `glow` (0 to 2; usual 1); `disc: false` (the mark alone); `faint` (0.15 to 1, once it has come); `image`
+  (a picture of the project as the sign; the film's export loads it first: `disasterImages`).
+- **Realistic**: `playSeconds` (4 to 90; usual 20); `parts` { `flash`, `fireball`, `shock`, `cloud`, `ground`,
+  `fires` } each 0 (off) to 2 (usual 1); `fireColour`, `cloudColour`; `larger` (1 to 20 times; the pressing too).
+- **Rings**: `ringsShown` { `light`, `burns`, `houses`, `heavy`, `fireball` }: false hides one; `ringColours` by the
+  same names; `ringWidth` (0.5 to 5; usual 1.5); `ringTint` (0 to 3; usual 1); `ringSeconds` (0 to 10; usual 0.5).
+- **`wears`** (a text: the id of a named look, the Looks area's) is let through beside `appearance`, `extras` and
+  `style`, kept by `updateDisaster`, and handed on by `setDisasterLooks` (`LookChange.wears`; `null` takes it off).
+- A change names only what changes; lists (`parts`, `ringsShown`, `ringColours`) are changed name by name
+  (`styleAfter`). Helpers for a stage: `signArrival(sec, style, phase)`, `strikeMoment(sec, lot, style)`,
+  `playLength`, `arrivalSeconds`, `partOf`; lists `SIGN_ARRIVES`, `REAL_PARTS`, `RINGS`, and each range by name.
+- **In our panel** behind one button, "More", under the few settings (closed: nothing new is seen); "Back to the
+  usual" clears the open look's. For one strike, all on the map, the chosen, or an attack, in one undo step.
+- **For thousands**: the same rows on the graphics card. Rings with own colours, width or tint are summed and laid
+  on as a batch of their own per style, so two attacks with different rings do not mix.
+
+**Checked** (test browser, Earth, terrain, 1,916 × 1,118; pictures `docs/research/disasters/overhaul/step-3/a-*.jpg`).
+- **Absent = as before**: a test repeats the arithmetic of before for 604 seconds, three styles and three lots and
+  finds it equal; 20 photographs (one strike and a brushed 1,000, three looks, through their seconds) on the build
+  before and after are the same to the pixel (`step-3/same.mjs`, `same.py`). A film's frames made three times: same.
+- Each setting seen on one strike (`step-3/play.mjs`) and on a brushed 1,000 (`--many`); worked by hand in the panel,
+  an own picture uploaded as the sign, one undo (`step-3/more.mjs`).
+- **Speed** (a brushed 1,000 over France and Germany, software graphics, our drawing a frame): the same on the
+  build before and after (Symbol 60 to 100 ms, Realistic 60 to 100, Rings 60 to 125). With the settings: Symbol
+  with three waves 70 to 92; own rings 63 to 99; Realistic three times larger over 40 s 135 to 265 (it fills more).
+- Type check; build; `npm test` 1,879 pass (the joined copy taken in).
+
+**Not done, known.** An own picture is laid flat on the globe's ground like the signs. The fireball's colour tints
+the fireball, not the fires that stay. A fault of step 2 seen here: this dense brushed thousand misses the 60 ms mark.
+
 ## D13002: Many at once: a brushed attack as one thing with a look; thousands drawn on the graphics card (22 December 2026)
 
 **Why.** The user: "See how it would look if there were thousands going off at the same time ... Do this with all the

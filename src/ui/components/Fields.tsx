@@ -33,6 +33,12 @@ export function lengthText(days: number): string {
   return `${Math.round(days / 365.25)} years`;
 }
 
+/** (D13004) The colour of a condition's outline: its type's colour at middling strength. */
+function outlineColour(type: FieldType): string {
+  const ramp = FIELD_TYPES[type].ramp, stop = ramp[Math.floor(ramp.length / 2)];
+  return `#${[stop[1], stop[2], stop[3]].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function FieldToolOptions() {
   const s = useStore();
   const w = s.world!;
@@ -108,6 +114,12 @@ export function FieldToolOptions() {
             </select>
           </label>
         )}
+        {/* (D13004) A new condition as a quiet outline of where it lies, in place of its colours. */}
+        <label className="inline" title="Its colours: strong where it is strong. An outline: a thin line round where it lies, with a faint tint.">Shown as
+          <select value={src.outline ? 'outline' : 'colours'} onChange={(e) => set({ outline: e.target.value === 'outline' ? outlineColour(type) : undefined })} data-testid="field-shown-as">
+            <option value="colours">its colours</option><option value="outline">an outline</option>
+          </select>
+        </label>
         {src.shape === 'plume' && (
           <label className="inline" title="Steady: one way. Changing: a natural drift that wavers and bends.">Wind
             <select value={(src.bend ?? 0) > 0 ? 'changing' : 'steady'} onChange={(e) => set({ bend: e.target.value === 'changing' ? CHANGING_BEND : 0 })} data-testid="field-wind-kind">
@@ -152,8 +164,13 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).
   if (d.id === 'nuclear' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
     const p = looksUi.place;
-    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style }) };
-    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style);
+    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style, wears: p.wears }) };
+    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style, p.wears);
+  }
+  // (D13004) Every other kind on a round map: its Symbol (a sign, and an outline where it covers ground) unless its
+  // conditions are chosen in the tool; its danger zone and name as chosen there.
+  if (d.id !== 'nuclear' && looksUi.placeOther === 'symbol' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
+    return strikeLook(base, 'symbol', base.zones ? { zone: true } : {}, undefined, undefined, d.id);
   }
   return base;
 }
@@ -271,6 +288,7 @@ export function DisasterToolOptions() {
           </select>
         </label> : <PlaceLooks />}
       </>}
+      {!flat && d.id !== 'nuclear' && <PlaceLooks kind={d.id} />}
       {!flat && d.id === 'nuclear' && (
         <label className="check inline" title="A faint streak of fallout on the land downwind, fading over weeks. Off unless chosen.">
           <input type="checkbox" checked={!!looksUi.place.extras.fallout} onChange={(e) => setPlaceLook({ extras: e.target.checked ? { ...looksUi.place.extras, fallout: true } : (({ fallout: _f, ...rest }) => rest)(looksUi.place.extras) })} data-testid="disaster-place-fallout" /> Fallout

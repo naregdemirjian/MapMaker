@@ -32,6 +32,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 4 built** (D7005; pictures: `docs/research/looks/step-4/`): cities, people, countries, areas, lines, points and
   events chosen together and changed at once; the sets in *Change*, *they differ*, *Make all alike*. Next: step 4b (looks with
   names for everything), and step 3 once area 12 says so.
+- 22 December 2026: step 4 checked in the app by the parent session: it holds (three small things are written at the head of
+  step 4b in the plan). **Step 4b is being built** (looks with names for everything, given by pressing). Step 3 still waits
+  for area 12.
+- 22 December 2026: **step 4b built** (D7006; pictures: `docs/research/looks/step-4b/`): looks with names for every kind and part, given by
+  pictures, drags and presses, changed for all at once; their pages and the Library. Next: step 4c (names of cities, people,
+  areas, lines, points: `label` in the thing's style, through `TAKES` and `partPaths`; the looks take it in by themselves), then
+  step 5 (the Library whole). A new part or kind: `src/domain/part-looks.ts` and its table in the test.
+- 22 December 2026: step 4b checked in the app by the parent session: it holds (three small things mended: D7006). Area 12 has
+  joined the settings of how a strike plays (D13003): **step 3 is being built** (the detonation on the stage), then 4c, 5, 6.
+- 22 December 2026: **step 3 built** (D7007; pictures: `docs/research/looks/step-3/`): a nuclear detonation alone on the stage, looped,
+  its three looks set part by part; a strike pressed on the map; looks with names; what every new strike gets. Next: step 4c.
 
 ## What the user asked for
 

@@ -7,7 +7,7 @@ import { MAIN_BRANCH, isBaseEvent, type EffectRow, type EventRow } from '../worl
 import { branchCuts, seenAt, eventSeen } from './branches.ts';
 import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { inTurn, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
+import { inTurn, keepsLength, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -32,6 +32,18 @@ export interface TransitionSpec {
    * sets off, at the latest when its event ends. Absent: as before the planner (until its event ends).
    */
   inTurn?: boolean;
+  /**
+   * (D9004) With a length set by hand, new work: whether a later change may not cut it short. Absent: as the project
+   * says (on, unless switched off: domain/border-moves.ts `keepsLength`).
+   */
+  keep?: boolean;
+  /**
+   * (D9005) "Later by": it arrives this much later than it would by itself (Automatic). Kept as said, so it stays
+   * right when dates are moved; a length set by hand like `for`. Without `until` or `for`.
+   */
+  later?: { n: number; unit: 'day' | 'month' | 'year' };
+  /** (D9005) With the style 'instant': at once, and it never moves, also in a film that animates every change. */
+  never?: boolean;
 }
 export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
@@ -210,6 +222,8 @@ function startingPoints(spec: TransitionSpec): { origins?: Vec3[] } {
 export function transitionEnd(spec: TransitionSpec | null, t: Instant, ev: EventRow): Instant | null {
   if (spec?.until && Number.isFinite(spec.until[0])) return fromStore(spec.until[0], spec.until[1] ?? 0);
   if (spec?.for && spec.for.n > 0 && Number.isFinite(t.day)) return stepDate(t, spec.for.unit, spec.for.n);
+  // (D9005) "Later by": the latest it can be; the engine's `arrivalOf` knows the changes that follow on.
+  if (spec?.later && spec.later.n > 0 && spec.style !== 'instant' && Number.isFinite(t.day)) return stepDate(eventEnd(ev) ?? t, spec.later.unit, spec.later.n);
   return eventEnd(ev);
 }
 export function effectTime(ef: EffectRow, ev: EventRow): Instant {
@@ -505,6 +519,9 @@ export class Engine {
     this.timeIndex = [];
     this.broken.clear();
     this.staged.clear();
+    this.cutEnds.clear();
+    this.laterBy.clear();
+    this.nevers.clear();
     this.conflictList = null;
     const events = new Map(w.all('event').map((e) => [e.id, e]));
     const effects = w.all('effect').sort((a, b) => a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1));
@@ -560,17 +577,27 @@ export class Engine {
     if (!layer || !arr) { problems.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'This change refers to a layer or map that no longer exists.' }); return done(); }
     const t = effectTime(ef, ev);
     const spec = parseJSON<TransitionSpec | null>(ef.transition, null);
+    // (D9005) "Later by": so much later than it would arrive by itself. Its arrival is worked out with the stages'
+    // (planStages); until then the latest it can be.
+    const laterBy = !!spec && spec.style !== 'instant' && !spec.until && !spec.for && !!spec.later && spec.later.n > 0 && Number.isFinite(t.day) ? spec.later : null;
     const end = transitionEnd(spec, t, ev);
     // (D9002, border moves) A length set by hand is kept as it is. A stage with none, timed in turn: its arrival is
     // worked out from the changes around it once all are in (planStages). (In an event without an end: at once, as before.)
-    const byHand = !!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day)));
-    const staged = !!spec && spec.style !== 'instant' && !byHand && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
+    const set = !!laterBy || (!!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day))));
+    // (D9004) New work with the switch "a length I set is never cut short" off: sped up to be done when the change that
+    // follows on from it sets off (planStages), as a stage is; its own end is the latest it arrives.
+    const cut = set && inTurn(spec!.inTurn) && !!end && compare(end, t) > 0 && spec!.style !== 'instant' && !keepsLength(spec!.keep, this.keepsLengths(ef.space_id));
+    const byHand = set && !cut;
+    const staged = !!spec && spec.style !== 'instant' && !set && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
     const lasts = !!end && compare(end, t) > 0;
     const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
       ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}), ...(inTurn(spec.inTurn) ? { inTurn: true } : {}) }
       : null;
-    if (compiled && staged) this.staged.add(ef.id);
+    if (compiled && (staged || cut || laterBy)) this.staged.add(ef.id);
+    if (compiled && laterBy) this.laterBy.set(ef.id, laterBy);
+    if (spec?.never && spec.style === 'instant') this.nevers.add(ef.id);
+    if (compiled && cut) this.cutEnds.set(ef.id, end!);
     const res = resolutionOf(ef);
     const list: Assignment[] = [];
     // (A layer's timelines exist while some parcel of it has a change: made with its first, dropped with its last.)
@@ -623,6 +650,9 @@ export class Engine {
   private removeAssign(id: string): void {
     this.broken.delete(id);
     this.staged.delete(id);
+    this.cutEnds.delete(id);
+    this.laterBy.delete(id);
+    this.nevers.delete(id);
     const list = this.effectAssignments.get(id);
     if (!list) return;
     const layerId = this.effectLayer.get(id)!;
@@ -1154,6 +1184,74 @@ export class Engine {
 
   /** The changes recorded as moving with no length of their own that are timed in turn (see addAssign). */
   private staged = new Set<string>();
+  /** (D9004) Of those, the ones with a length set by hand that a later change may cut short, with that length's end. */
+  private cutEnds = new Map<string, Instant>();
+  /** (D9005) The changes told to arrive "later by" so much than they would by themselves. */
+  private laterBy = new Map<string, { n: number; unit: 'day' | 'month' | 'year' }>();
+  /** (D9005) The changes told never to move ("at once"), also in a film that animates every change. */
+  private nevers = new Set<string>();
+  /** (D9005) Whether a change was told never to move. */
+  neverMoves(effectId: string): boolean { this.ensure(); return this.nevers.has(effectId); }
+  /**
+   * (D9005) When a change of land sets off and arrives as history stands, and when it would arrive by itself
+   * (Automatic: a stage when the change that follows on from it sets off, at the latest its event's end; a plain
+   * change on its date). The latest of its gainers. Null: no such change in the history.
+   */
+  arrivalOf(effectId: string, withAutomatic = true): { t: Instant; end: Instant; automatic: Instant } | null {
+    this.ensure();
+    const list = this.effectAssignments.get(effectId), ef = this.world.get('effect', effectId), layerId = this.effectLayer.get(effectId);
+    const ev = ef ? this.world.get('event', ef.event_id) : undefined;
+    if (!list || !list.length || !ef || !ev || !ef.space_id || !layerId) return null;
+    const t = list[0].t;
+    let end = t, automatic = t;
+    const seen = new Set<string>();
+    for (const a of list) {
+      if (compare(a.end, end) > 0) end = a.end;
+      if (!withAutomatic) continue;
+      const k = a.value ?? '';
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const auto = this.automaticOf(ef.space_id, layerId, a, ev, parseJSON<TransitionSpec | null>(ef.transition, null));
+      if (compare(auto, automatic) > 0) automatic = auto;
+    }
+    return { t, end, automatic };
+  }
+  /** (D9005) The land each gainer of a change takes (see landOf), for the interface: where its border is. */
+  landsOf(effectId: string): Array<{ value: string | null; faces: number[] }> {
+    this.ensure();
+    const list = this.effectAssignments.get(effectId), ef = this.world.get('effect', effectId), layerId = this.effectLayer.get(effectId);
+    if (!list || !ef || !ef.space_id || !layerId) return [];
+    const out: Array<{ value: string | null; faces: number[] }> = [], seen = new Set<string>();
+    for (const a of list) {
+      const k = a.value ?? '';
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ value: a.value, faces: this.landOf(ef.space_id, layerId, a) });
+    }
+    return out;
+  }
+  /** (D9005) When one gainer's move of a change would arrive by itself. */
+  private automaticOf(spaceId: string, layerId: string, a: Assignment, ev: EventRow, spec: TransitionSpec | null): Instant {
+    const t = a.t, evEnd = eventEnd(ev);
+    if (!Number.isFinite(t.day) || !spec || spec.style === 'instant') return t;
+    const auto = inTurn(spec.inTurn) ? stageArrival(evEnd, this.followerOf(spaceId, layerId, a)) ?? t : evEnd ?? t;
+    return compare(auto, t) < 0 ? t : auto;
+  }
+  /** (D9004) Each map's word on lengths set by hand, read once for a state of history. */
+  private keeps = new Map<string, boolean | undefined>();
+  private keepsFor = -1;
+  private keepsLengths(spaceId: string | null): boolean | undefined {
+    if (!spaceId) return undefined;
+    if (this.keepsFor !== this.world.historyRevision) { this.keeps.clear(); this.keepsFor = this.world.historyRevision; }
+    if (!this.keeps.has(spaceId)) {
+      let v: boolean | undefined;
+      const row = this.world.get('map_space', spaceId);
+      // (Looked for before it is read whole: a map's settings can be long.)
+      if (row && row.settings.includes('"borderMoves"')) { try { v = (JSON.parse(row.settings) as { borderMoves?: { keepLengths?: boolean } } | null)?.borderMoves?.keepLengths; } catch { v = undefined; } }
+      this.keeps.set(spaceId, v);
+    }
+    return this.keeps.get(spaceId);
+  }
   /** For each gainer of each change asked about: when the change that follows on from it sets off. Kept for one state of history. */
   private followers = new Map<string, Instant | null>();
   private followersFor = -1;
@@ -1235,7 +1333,9 @@ export class Engine {
       if (arr) {
         const roots = (this.effectAssignments.get(a.effectId) ?? [a]).filter((x) => (x.value ?? '') === (a.value ?? ''));
         for (const leaf of leafDescendants(arr, roots.map((x) => x.face))) {
-          const now = this.latest(spaceId, layerId, leaf, a.t);
+          let now = this.latest(spaceId, layerId, leaf, a.t);
+          // (D9004) Recorded again for the same owner at the same moment by a later change: the land of the first of them.
+          for (let guard = 0; now && now.effectId !== a.effectId && guard < 8 && (now.value ?? '') === (a.value ?? '') && compare(now.t, a.t) === 0; guard++) now = this.latest(spaceId, layerId, leaf, a.t, now);
           if (!now || now.effectId !== a.effectId) continue;
           if ((this.latest(spaceId, layerId, leaf, a.t, now)?.value ?? '') !== (a.value ?? '')) faces.push(leaf);
         }
@@ -1244,6 +1344,37 @@ export class Engine {
       this.lands.set(key, faces);
     }
     return faces;
+  }
+
+  /** (D9004) The changes of each layer whose length was set by hand and is kept: their first parcels' records, in time order. Kept for one state of history. */
+  private hands = new Map<string, Assignment[]>();
+  private handsFor = -1;
+
+  /**
+   * (D9004, border moves that overlap) The changes of a layer that move for a length set by hand, kept exactly: the
+   * only ones a later change can find still under way on their land. One record for each gainer of each, in time order.
+   */
+  handMoves(layerId: string): readonly Assignment[] {
+    this.ensure();
+    if (this.handsFor !== this.compiledRevision) { this.hands.clear(); this.handsFor = this.compiledRevision; }
+    let list = this.hands.get(layerId);
+    if (!list) {
+      list = [];
+      for (const [id, as] of this.effectAssignments) {
+        if (!as.length || !as[0].transition?.byHand || this.effectLayer.get(id) !== layerId) continue;
+        const seen = new Set<string>();
+        for (const a of as) { const k = a.value ?? ''; if (!seen.has(k)) { seen.add(k); list.push(a); } }
+      }
+      list.sort(orderCmp);
+      this.hands.set(layerId, list);
+    }
+    return list;
+  }
+
+  /** (D9004) The changes of a parcel (its own, and those of the parcels it was cut from) later than a moment, earliest first. */
+  laterOn(spaceId: string, layerId: string, face: number, after: Instant): Assignment[] {
+    this.ensure();
+    return [...this.moveRecord(spaceId, layerId).laterOn(face, after)];
   }
 
   /**
@@ -1258,11 +1389,19 @@ export class Engine {
       const list = this.effectAssignments.get(id), ef = w.get('effect', id), layerId = this.effectLayer.get(id);
       const ev = ef ? w.get('event', ef.event_id) : undefined;
       if (!list || !list.length || !ef || !ev || !ef.space_id || !layerId) continue;
-      const t = list[0].t, until = eventEnd(ev);
+      const t = list[0].t, until = this.cutEnds.get(id) ?? eventEnd(ev);
+      const later = this.laterBy.get(id);
       const arrivals = new Map<string, Instant>();
       for (const a of list) {
         const k = a.value ?? '';
         let end = arrivals.get(k);
+        if (!end && later) {
+          // (D9005) So much later than by itself; with the keeping off, done when the change that follows on sets off.
+          end = stepDate(this.automaticOf(ef.space_id, layerId, a, ev, { style: a.transition?.style ?? 'border', inTurn: a.transition?.inTurn }), later.unit, later.n);
+          const next = this.cutEnds.has(id) ? this.followerOf(ef.space_id, layerId, a) : null;
+          if (next && compare(next, end) < 0) end = next;
+          arrivals.set(k, end);
+        }
         if (!end) {
           end = stageArrival(until, this.followerOf(ef.space_id, layerId, a)) ?? t;
           if (compare(end, t) < 0) end = t;

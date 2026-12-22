@@ -24,6 +24,8 @@ export interface GroupStyle {
   label?: CountryLabel;
   /** (D7001) Its members' borders with others, and their coasts, where they have none of their own. */
   border?: OwnBorder; coast?: OwnBorder;
+  /** (D7006) The looks with names it wears, by part. */
+  wears?: Record<string, string>;
 }
 
 /** A group's looks as stored, checked (unknown parts dropped). */
@@ -36,6 +38,7 @@ export function groupStyle(g: { style?: string } | null | undefined): GroupStyle
   const look = raw.look ? countryLookOf(raw.look) : null;
   if (look) out.look = look;
   for (const k of ['border', 'coast'] as const) { const b = ownBorderOf(raw[k]); if (b) out[k] = b; }
+  if (raw.wears && typeof raw.wears === 'object') out.wears = raw.wears as Record<string, string>;
   if (raw.label && typeof raw.label === 'object') {
     const label = Object.fromEntries(Object.entries(raw.label as Record<string, unknown>).filter(([k, v]) => k !== 'text' && k !== 'at' && k !== 'angle' && v !== undefined && v !== null && v !== '')) as CountryLabel;
     if (Object.keys(label).length) out.label = label;

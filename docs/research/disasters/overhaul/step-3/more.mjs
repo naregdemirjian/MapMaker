@@ -1,0 +1,41 @@
+// Step 3, part A (D13003): the settings behind "More" in the strike's own panel, worked by hand in the test browser:
+// one strike chosen, More opened in each look, a few settings changed there, the user's own picture given as the sign.
+//   OUT_DIR=<folder> node more.mjs <port> <a picture file>
+import { open } from '../lib.mjs';
+const a = await open(process.argv[2]), p = a.p, file = process.argv[3];
+const out = process.env.OUT_DIR ?? 'overhaul-out';
+const page = async (name) => { await p.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+const panel = async (name) => { await p.getByTestId('disaster-panel').screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+const style = () => a.run((m, s) => { const t = window.__disasterLooks.things(s.world)[0]; return { look: t.look?.appearance, style: t.look?.style ?? null }; });
+const at = [4.9, 45.2];
+await a.terrain(true);
+await a.run((m, s, at) => { s.execute((w) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: 'nuclear', size: 1000, windDeg: 60, at, t: { day: s.t0.day, ms: s.t0.ms }, seed: 4321, look: { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false, appearance: 'symbol' } })); const t = window.__disasterLooks.things(s.world)[0]; s.set({ tool: 'select', selection: { kind: 'disaster', id: t.id } }); }, at);
+await a.view(at[0], at[1], 110, 0.5, 3000);
+await panel('more-0-closed');
+await p.getByTestId('disaster-look-more').click(); await p.waitForTimeout(400);
+await panel('more-1-symbol');
+await p.getByTestId('disaster-more-arrive').selectOption('drop');
+await p.getByTestId('disaster-more-waves-3').click();
+await p.getByTestId('disaster-more-disc').uncheck(); await p.waitForTimeout(300);
+console.log('symbol', JSON.stringify(await style()));
+await p.getByTestId('disaster-more-symbol').locator('input[type=file]').setInputFiles(file); await p.waitForTimeout(2500);
+console.log('own picture', JSON.stringify(await style()));
+await a.view(at[0], at[1], 60, 0.5, 2500);
+await page('more-2-own-picture');
+await panel('more-2-symbol-changed');
+await p.getByTestId('disaster-look-usual').click(); await p.waitForTimeout(400);
+console.log('back to the usual', JSON.stringify(await style()));
+await p.getByTestId('disaster-look-realistic').click(); await p.waitForTimeout(600);
+await panel('more-3-realistic');
+await p.getByTestId('disaster-more-part-cloud').uncheck(); await p.waitForTimeout(300);
+console.log('realistic', JSON.stringify(await style()));
+await p.getByTestId('disaster-look-rings').click(); await p.waitForTimeout(600);
+await p.getByTestId('disaster-more-ring-burns').uncheck(); await p.waitForTimeout(300);
+await panel('more-4-rings');
+console.log('rings', JSON.stringify(await style()));
+await a.view(at[0], at[1], 110, 0.5, 2500);
+await page('more-5-rings-page');
+await a.run((m, s) => { s.undo(); }); await p.waitForTimeout(300);
+console.log('one undo', JSON.stringify(await style()));
+console.log([...new Set(a.errs)].join('\n').slice(0, 1200));
+await a.b.close();

@@ -10,7 +10,7 @@ import { planOf, radiusOf, flatOf, formatLength, unitOf } from '../../domain/fla
 import { useState } from 'react';
 import { disasterThings, disasterStages, disasterTemplate, spanText } from '../../domain/disaster-things.ts';
 import { setWords, setStrikes } from '../../domain/disaster-sets.ts';
-import { yieldText } from '../../domain/disaster-looks.ts';
+import { KIND_LOOKS, sizeText } from '../../domain/disaster-looks.ts';
 import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -61,16 +61,17 @@ export function DisasterPanel({ id }: { id: string }) {
   const stages = th.t ? disasterStages(th) : [];
   const age = th.t ? (s.time.day - th.t.day) + (s.time.ms - th.t.ms) / DAY_MS : NaN;
   // (D13001) A strike on a round map has ready-made looks: their row first; one with a look named keeps its older settings under "More settings".
-  const looks = th.kind === 'nuclear' && !flat, named = looks && !!th.look?.appearance;
+  // (D13004: every kind on a round map has the row of looks.)
+  const looks = !flat, named = looks && !!th.look?.appearance;
   const More = named ? MoreSettings : Plain;
   // (D13002) Many strikes brushed at once are one thing: an attack, with one row of looks; pressed as one, changed as one.
   const set = th.set;
   const over = set ? setStrikes(set).span : 0;
   return (
     <div className="panel disaster-panel" data-testid="disaster-panel">
-      <h3>{set ? setWords(set.count) : th.name}</h3>
+      <h3>{set ? (th.kind === 'nuclear' ? setWords(set.count) : `${set.count.toLocaleString('en')} ${set.count === 1 ? KIND_LOOKS[th.kind].one : KIND_LOOKS[th.kind].many} brushed at once`) : th.name}</h3>
       {set
-        ? <p className="muted" data-testid="disaster-where">{set.least === set.most ? yieldText(set.least) : `${yieldText(set.least)} to ${yieldText(set.most)}`}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
+        ? <p className="muted" data-testid="disaster-where">{set.least === set.most ? sizeText(th.kind, set.least) : `${sizeText(th.kind, set.least)} to ${sizeText(th.kind, set.most)}`}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
         : <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>}
       {!th.look && !looks && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       {looks && <DisasterLooks th={th} />}

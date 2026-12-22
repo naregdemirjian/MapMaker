@@ -3,6 +3,87 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7007: a nuclear detonation on the stage (step 3, built, 22 December 2026)
+
+**Why.** The user's wish: customise what a detonation looks like, seen all the while, looped, "or even just the symbol animation". Step 3 of
+`docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-3/`.
+
+**What.**
+- **Nuclear strikes** in the Library, under *The whole map*, also where a map has none: one detonation alone on dark ground, again and again.
+  *Symbol*, *Realistic*, *Rings* as pictures (pointed at: tried on), then one part at a time: sign, coming, waves; play, fireball, shock wave, cloud,
+  ground; rings, line, coming; *What stays* runs through the days after, the day written on the bar.
+- **Examples**: one, several one after another, many; 15 kt to 10 Mt; large or as on the map; dark grey for Realistic.
+- **Pressed on the stage**, a sign, wave, cloud, ground or ring lights up and opens its part (`src/ui/strike-under.ts`).
+- **A strike pressed on the map** plays alone in its look and size, or at its place; a brushed attack over its span. *Change*: this one, its attack,
+  all with the look, all on the map, the look itself. Several by Ctrl or a box.
+- **Looks with names**: one more kind of the store of D7004 (`src/domain/strike-look-commands.ts`), given in all the ways of D7006.
+- **What new strikes get** is kept in the project; the Disasters tool places with it. *Give it to all 12 on this map* beside it.
+- A strike from before the looks says so; one press gives it one. Nothing changes by itself.
+- Another kind of disaster pressed on this page says its look is set in its Properties, with a button there.
+- **No second drawing**: the stage is a small world with real strikes, drawn by the map's own renderer. Area 12's files untouched.
+
+**Measured** (no graphics card). Symbol 23 to 25 pictures/s, Rings 24, Realistic 30 to 32, Many 21 to 30; the drawing takes 10 to 18 ms, the rest is
+the test browser's own. So **30/s is not reached here for Symbol and Rings**; not measured on a graphics card. A look worn by 300 strikes changed on
+all: 135 ms. The film's frame 7 s after the strike and the map held at 7 s show the same cloud (looked at side by side).
+
+**Chosen, the plainer way.** A look chosen in the Disasters tool becomes the project's look for new strikes: one place, not two. The loop holds still
+1.2 s at the end of Symbol and Rings. Slow soft pictures are drawn in fewer points while playing, whole when held. On this page a strike is
+not dragged: a press plays it. The yield and size of a strike stay in Properties.
+
+**Left out.** Other kinds of disaster (D13004 has their Symbol now): a `LookKind` beside this one when wanted. Looks of flat maps' strikes. A
+shot's own look for a strike.
+
+**Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
+
+**For area 12.** A Symbol with its name switched on says the yield twice ("1 Mt", under it "1 Mt · 1 January 2000"). Realistic on the full map without a
+graphics card is slow: the card's picture is read back. *Its look taken off* (D13004) leaves the old look on two
+conditions of a strike placed since D13001 (thin smoke, fallout on the ground: not in the plan without a look), so it still counts as having one, here and
+in Properties. Five steps of the long test expect what was before D13001 to D13004 and fail without
+this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
+many*, *Event types*, *A shot framed*, *Current events*; and this area's *The Effects panel (D238)*, which looks for folders not shown now.
+
+## D7006: looks with names for everything (step 4b, built, 22 December 2026)
+
+**Why.** The user keeps a look once and changes it in one place. Until now only border changes had looks that stay linked (D7004); a
+country's were copies. Step 4b of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-4b/`.
+
+**What.**
+- **A look holds parts** (`src/domain/part-looks.ts`, pure): a country's border, a city's dot and effects, a line... What wears it is marked
+  part by part (`wears` in its style) and keeps a full copy, so the map draws as ever and old builds read it. One store with
+  D7004's (`looks-store.ts`). Held by a table of every kind and part (`test/part-looks.test.ts`).
+- **The same on every part**: *Yours*, one row of pictures, *All 41* for the rest; *+ New look*, named in place, worn at once by all
+  chosen; the list in the head. **Change**: only this one first, *The look itself: all 6 that wear it* on the same page.
+- **Given** by its picture, the list, a drag onto the map or a list's row, or *Give it to...*: press, press again to take off (as it was before),
+  Shift and a drag for many, Escape.
+- **By hand stays**: "changed", *As the look again*, *Change the look to this*. A look changed leaves such settings alone.
+- **The Library**: every kind under its heading; a look's own page (parts added, taken out), its wearers lit until it is changed,
+  *Where it is used*; rename, copy, delete (what wore it looks the same). Border changes as in D7004.
+- **Whole layers, all names, all cities** wear looks too. **The saved looks of before** are listed as looks from the start and
+  become one when first used; no map changes by itself. A design saved from the Effects window is such a look now.
+
+**Chosen, the plainer way each time.** What a look does not say stays as each thing has it (a flag stays under a 40 % look). Pictures, the
+letters of a country's name and lists of effects are replaced whole. Whether a name shows is each one's own. A colour is not
+ticked beforehand for countries and people. In "This shot only" a look can be given or made, not changed itself; making one there is
+two undo steps. A look changed everywhere does not reach a shot's own copy. No looks for one pair's border, drawings or mixed kinds.
+A part added to a look goes to those that wore all of it.
+
+**Measured** (1,916 x 1,118, no graphics card). A look worn by 300 changed until seen: countries 0.20 to 0.25 s, cities 0.27, areas 0.05; a slider on it
+0.14 s a move for countries and for cities, 0.05 for areas (with 300 chosen, D7005: countries 0.12, areas 0.04). The Mongols
+example without looks: nine views, the same to the pixel as the build before.
+
+**Found by looking, mended.** In *Change* the look's name pushed "all 6 that wear it" out of sight: the name now stands in the row below only.
+The outline of the lit wearers hid the border being judged: a wash alone. "Changed" was said of a look just made from all cities. With the wider
+lists of D674 the stage's *Near* lay under the map's hidden tab at 1,600: that corner is kept free, date and slider give way.
+By the parent session, trying it: the ring round one city or person chosen on this page was too faint to be seen (now drawn whole, a
+little farther off the dot); *It holds* said "Colour" beside "Border" (now "The country's colour", "The city's colour"); the undo step of a look
+taken off by pressing again had its quotation marks twice; the number beside *Border changes* counted battles, roads and strikes too (the
+Mongols example: 80, now the 48 that change land). A person's and a line's look, one shot only, and the project closed
+and opened again were tried there too: they hold.
+
+**The long test.** A step of its own (D7006). "Looks of countries", "A design saved as an effect" and one line of "The Effects panel" follow the
+new page. Three out-of-date checks of D7001 and D7002 brought up to date in the first, "The Looks panel" and "The Effects panel" (found by the
+parent session: no fault of the app). All steps of the Looks pass, with the steps before that they need ("Working with many" makes the group).
+
 ## D7005: many at once (step 4, built, 22 December 2026)
 
 **Why.** "Ease of access for changing the looks for a lot of stuff at once." Until now only countries could be designed together, and a

@@ -2,6 +2,7 @@
 // Countries and groups: hide or show labels, pictures off or on, move to a group, delete. Events:
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
+import { isPinned, setPinned, type Pin } from '../../domain/pins.ts';
 import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -62,6 +63,12 @@ export function openMenu(e: { clientX: number; clientY: number; preventDefault: 
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
+/** (D675) To the top of the Cast, or from it. */
+const pinItem = (w: World, kind: Pin['kind'], ids: string[]): MenuItem => {
+  const on = ids.every((id) => isPinned(w, kind, id));
+  return { label: on ? 'Unpin from the top of the Cast' : 'Pin to the top of the Cast', testId: 'menu-pin', run: () => store.execute((wd) => setPinned(wd, kind, ids, !on)) };
+};
+
 /** Actions for countries, factions, cities or characters (one or many). */
 export function entityMenu(w: World, ids: string[]): MenuItem[] {
   const ents = ids.map((id) => w.get('entity', id)).filter((e): e is NonNullable<typeof e> => !!e);
@@ -90,8 +97,8 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
       setTimeout(() => (document.querySelector('input[type=color][data-testid=entity-color]') as HTMLInputElement | null)?.click(), 80);
     } });
     items.push({ label: 'Show on the map', testId: 'menu-show-on-map', run: () => showOnMap('entity', e.id) });
-    items.push('divider');
   }
+  items.push(pinItem(w, 'entity', ents.map((e) => e.id)), 'divider');
   if (political.length) {
     const hidden = political.filter((e) => cmd.entityStyle(e).label?.hidden).length;
     const pids = political.map((e) => e.id);
@@ -202,10 +209,12 @@ export function groupItems(w: World, ids: string[], all = false): MenuItem[] {
     } });
   }
   // (It opens where this one is.)
-  if (few) items.push({ label: 'Another chapter…', testId: 'menu-other-chapter', run: () => { const at = lastMenu; setTimeout(() => store.set({ menu: { ...at, items: groupItems(store.world!, ids, true), title: 'Chapters' } }), 0); } });
+  if (few) items.push({ label: 'Another chapter…', testId: 'menu-other-chapter', run: () => openHere(() => groupItems(store.world!, ids, true), 'Chapters') });
   return items;
 }
 let lastMenu = { x: 0, y: 0 };
+/** (D676) Another menu where the one just used stood (what one of its lines asks). */
+export function openHere(items: () => MenuItem[], title: string): void { const at = lastMenu; setTimeout(() => store.set({ menu: { ...at, items: items(), title } }), 0); }
 
 export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);
@@ -278,6 +287,7 @@ export function featureMenu(w: World, ids: string[]): MenuItem[] {
       const name = await store.askText('Rename', `New name of ${f.name}`, f.name, 'Rename');
       if (name?.trim() && name.trim() !== f.name) store.execute((wd) => cmd.updateFeature(wd, id, { name: name.trim() }));
     } },
+    pinItem(w, 'feature', [id]),
     'divider',
     { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked([id]) },
   ];

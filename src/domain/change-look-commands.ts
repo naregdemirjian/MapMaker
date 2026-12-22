@@ -84,6 +84,7 @@ export const CHANGE_LOOK = lookKind<ChangeLook>({
       tx.patch('sequence', at.id, { settings: JSON.stringify({ ...shot, transitions: next }) });
     }
   },
+  words: (n) => (n === 1 ? 'event' : 'events'),
   nameOf: (w, at) => (at.on === 'event' ? `"${w.get('event', at.id)?.name ?? ''}"` : at.on === 'shot' ? `the shot "${w.get('sequence', at.id)?.name ?? ''}"` : 'the whole map\'s changes'),
 });
 /** A shot's changes without what only some looks have. */

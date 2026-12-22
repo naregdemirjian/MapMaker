@@ -17,14 +17,14 @@ import {
   mapLook, themeLibrary, themeList, galleryGroups, findTheme, shownValue, withValues, ownValues, countOwn, scopeFields, themeFileText, readThemeFile,
   FROM_WORDS, THEME_FILE_EXTENSION, type MapLook, type LookScope, type Theme, type StarKind,
 } from '../../star-look/look.ts';
-import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, fieldOffered, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
+import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, fieldOffered, categoryShown, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { PALETTES, paletteColours, alikePairs, SIGHT_WORDS } from '../../star-look/colour.ts';
 import { routeScene, routeTypesOf, routeTypeName, routeTitle } from '../../world-model/routes.ts';
 import { placeTitle, regionTitle } from './Routes.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 
-const CAT_ICONS: Record<CategoryId, IconName> = { background: 'picture', grid: 'grid', stars: 'stars', names: 'text', territory: 'half', routes: 'curve', places: 'key', legend: 'list', depth: 'depth', motion: 'arrow-right' };
+const CAT_ICONS: Record<CategoryId, IconName> = { dust: 'cloud', light: 'sun', lens: 'eye', background: 'picture', grid: 'grid', stars: 'stars', names: 'text', territory: 'half', routes: 'curve', places: 'key', legend: 'list', depth: 'depth', motion: 'arrow-right' };
 
 /** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
 const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
@@ -350,7 +350,9 @@ function OwnLooks() {
 }
 
 export function StyleLists() {
-  const { s, saved } = useLook();
+  const { s, saved, look, theme } = useLook();
+  // (D6005) Deep space's categories are listed only while the look draws it.
+  const shownGet = (key: string) => look.set[key] ?? theme.values[key];
   const picked = !s.selection || !['stars', 'starGroup', 'entity', 'route', 'place', 'region'].includes(s.selection.kind);
   const changedIn = (cat: CategoryId) => FIELDS.filter((f) => f.cat === cat && (saved.set[f.key] !== undefined || saved.kinds.major[f.key] !== undefined || saved.kinds.capital[f.key] !== undefined
     || Object.values(saved.routeKinds).some((v) => v[f.key] !== undefined))).length;
@@ -360,7 +362,7 @@ export function StyleLists() {
       <section className="section">
         <div className="section-head"><span>Settings</span></div>
         <div className="section-body" data-testid="style-categories">
-          {CATEGORIES.map((c) => {
+          {CATEGORIES.filter((c) => categoryShown(c.id, shownGet)).map((c) => {
             const n = changedIn(c.id);
             return (
               <div key={c.id} className={`row cat${picked && s.styleCat === c.id ? ' sel' : ''}`} onClick={() => s.set({ styleCat: c.id, selection: null })} title={c.note} data-testid={`style-cat-${c.id}`}>

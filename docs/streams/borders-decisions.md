@@ -3,6 +3,149 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9005. Working with border moves: click the border, say when it arrives (22 December 2026)
+
+**Why.** The plan's step 4 (D9000, section 6); the user: "just click on the border that takes a bit longer, and then
+tell it how much longer it takes", and of the kept length "These should also be toggleable". Steps 1 to 3 worked in
+the record and the picture, but nothing of them could be reached by hand.
+
+**What.**
+- **Click the border** (History, the Select tool). A border that is moving (its front, as drawn), or the outline of
+  land a change gave on the day shown, lights up under the pointer, the hand points, a line says what it is. A click
+  opens a box there: *Arrives*: Automatic · Later by [2] [months] · After · On a date · At once (it never moves), each
+  with the day it gives; the tick *A later change may not cut it short* (D9004's `keep`); *Play this move*; *How it
+  moves, where it starts…* (the change's panel). One click on "Later by" is the user's example done. Every setting is
+  one step for Undo. With an event chosen, the land of each of its changes has a faint dashed outline and can be
+  clicked anywhere.
+- **What a click did before stays**: beyond 6 pixels of such a border nothing changed (the place is chosen); the box
+  itself offers "Choose the place clicked instead"; what is chosen stays chosen while the box is open.
+- **"Later by" is kept as said**: `TransitionSpec.later` (so much later than Automatic). The engine works it out with
+  the stages' arrivals, from history as it stands, so it stays right when dates or neighbours move. **"At once, it
+  never moves"**: `never` beside the style 'instant'; a film that animates every change leaves it alone. Both
+  optional fields: the file's format is unchanged. A plain change told to take longer becomes an advancing front
+  from the border, as new work; an older moving change keeps its way of moving and its routine.
+- **The same choices** in the change's panel (one list in place of "Takes"; its old values kept) and in the recording
+  bar ("arrives by itself (Automatic)" first; new: "arrives later by…", "happens at once (it never moves)").
+- **Notes in place of glitches**, in the change's panel and the box: those of the picture shown (the renderer's
+  `lastMoveNotes`, in words), and one that holds on any date: a length set by hand still under way when a change
+  that follows on from it sets off. The latter also in History health, under "Border moves: notes (nothing to mend)".
+- **The strip "Moving on <date>"** at the foot of History's map, only while something is under way: a bar for each
+  move from setting off to arrival, the date shown as a line; the end of a bar dragged sets the day it arrives.
+- **Several changes chosen**: one arrival for all, in "N chosen" (one step for Undo).
+- **An older change recorded as moving**: a tick "Moves the new way" in its panel switches the marker on, and off
+  again exactly. Nothing made before changes by itself.
+
+**Files.** The area's own, new: `domain/border-arrival.ts` (the choices, pure), `ui/border-move-ui.ts` (what is under
+the pointer, the notes, what is drawn over the map), `ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`.
+**Shared, exactly**: `engine.ts`: the two fields; `addAssign` and `planStages` for `later`; reads `arrivalOf`,
+`landsOf`, `neverMoves`; `transitionEnd` knows `later`. `map-renderer.ts`: `lastMoves` (the fronts of the last
+picture, 4 lines); one line in `shotStates` for `never`. `commands.ts`: `setEffectTransitions`. `store.ts`: one field,
+`borderMove`. `MapView.tsx`: 6 lines (hover, click, the drawing over the map, the notes, the box and the strip).
+`Dialogs.tsx`, `Properties.tsx`: one line each. `styles.css`: a block beside `.change-length`.
+
+**Checked.** `e2e/border-moves-ui.e2e.ts` (kept; the real window at 1,916 x 1,118, the real pointer, 14 steps): the
+user's example by the record and by the picture, the other change untouched, the keeping, Undo, the moving front
+clicked, the strip dragged, the panel, the older change's switch, several at once, the recording bar, a note.
+`test/border-arrival.test.ts` (9 tests, the engine's own cross-check on). On the result joined
+(the joined copy taken in, `dab8bb80`): type check, build, all 1,954 tests, the yardstick (rule 1: 9, rule 2: 1,
+rule 3: 5, rule 4: 1, rules 5 and 6: 0, rule 7: 182; any rule: 185 of 385: the recorded numbers), `--old` and
+`--new` (both pass: no picture of what was recorded changed).
+
+**Limits and faults, known.** "Play this move" needs a length in the history: for a change that arrives on its date
+it is greyed, with the reason. A bar's end dragged turns "later by" into "on a date". The notes of the picture show
+only while that move is on screen; the list holds only the note of kept lengths. The line above a lit border can
+cover a country's name. Not looked at on the globe or in the terrain view (on the globe a moving front cannot be
+clicked, its outline should: a guess). Not timed on a large history. The Timeline's small map takes no such clicks.
+
+**Not as planned.** The plan's box had no "After" default of a year (it is what the panel had); "Later by" for a
+plain change in an event without an end counts from its date, since by itself it arrives on its date in History.
+
+**Pictures** (the real window): `docs/research/borders/step4-workflow.png` (four frames), `step4-1-the-box-at-the-border.png`,
+`step4-1-the-box-close.png`, `step4-2-the-strip.png`, `step4-3-a-note.png`, `step4-4-the-change-panel.png`,
+`step4-5-an-older-change.png`, `step4-6-event-chosen.png`, `step4-7-notes-in-the-list.png`, `step4-8-several-changes.png`,
+`step4-9-the-recording-bar.png`.
+
+### D9004. No jumps: moves on the same land in layers; a length set is kept; the next step waits (22 December 2026)
+
+**Why.** The plan's step 3 (D9000, section 4 points 4 and 5); the user: "preventing that longer transition being
+overruled by a transition that actually comes sooner than when that initial transition was to be completed. These
+should also be toggleable". New work only (`inTurn`). **First, a pin of new work** (its own commit, `f80ce6ad`):
+`e2e/border-moves.e2e.ts --new` draws every scenario the new way and compares each point's owner with what step 2
+drew (`border-moves.new-work.json.gz`). A scenario may differ only when one of its pictures carries a note of this
+step (below). It passed on step 2's code and passes now (42 scenarios differ by a note, 276 are the same).
+
+**What.**
+- **Layers** (`src/render-engine/front-layers.ts`, new). A parcel can have several moves under way: the latest on
+  top, the earlier ones beneath, each drawn by its own front and clock. A later owner's change is drawn over the
+  slow move as its own front passes; the slow move goes on beneath until its recorded end (pictures 1, 2, three
+  deep in picture 5). The same owner recording land it is already taking adds nothing: the move under way goes on
+  (picture 3). A change overruled at the same instant by another never shows.
+- **The next step waits.** A move that can only go on from a slow move's land waits for that front however long
+  (before: beyond three quarters of its own time it set off by itself). Having waited, it takes its own time again,
+  at most twice it, and is under way past its recorded end (note 'waits long'; picture 4).
+- **The switch** "A length I set is never cut short": `TransitionSpec.keep` on the change (step 4's box), the
+  project's `borderMoves.keepLengths` in the map's settings (step 6's switch); `keepsLength` in
+  `domain/border-moves.ts` decides, on by default. Off: the length is cut where the next sets off (the planner's
+  own rule for stages), so the move is sped up and done in time; no jump either way (picture 6). No interface yet.
+- **Notes for step 4** in the renderer's `lastMoveNotes`: 'over' (drawn over, with `by`), 'again', 'waits long',
+  'overrules', 'once', 'last land', beside step 2's.
+- **Two faults mended on the way** (both seen in pictures, both noted so the pin can tell): a film that animates
+  every change moved a change recorded as moving a second time after its own move ('once': land turned back and was
+  taken again); a country that gains land while a move takes all it has set off from a dot in the middle (lot 96:
+  now from the coast nearest to the land it still shows, 'last land').
+
+**Shared files, exactly.** `temporal-engine/engine.ts`: `TransitionSpec.keep`; in `addAssign` the cut (`cutEnds`,
+reusing the stages' planning); reads beside `faceState`, which is untouched: `handMoves(layerId)`,
+`laterOn(...)`; `landOf` gives land recorded twice for one owner at one instant to the first record.
+`world-model/world-settings.ts`: one field, `borderMoves?: { keepLengths?: boolean }`.
+`render-engine/map-renderer.ts`: the call to the layers after the film clock; groups per layer in `snapWhole` and
+`transitionGroups`; border lines and the lit front clipped by the moves above; the clocks no longer stop at 1 for
+a move that waits; the flag `layering` (off: step 2's drawing, for pictures and tests).
+
+**Measured** (385 scenarios; "before" is step 2's code by the same amended measure).
+
+| Rule | Before | After |
+|---|---|---|
+| 1 no jump | 40 | 9 |
+| 2 starts at the border | 6 | 1 or 2 |
+| 3 arrived | 5 | 5 |
+| 4 only forward | 8 | 1 |
+| 5, 6 | 0, 0 | 0, 0 |
+| 7 clicked is seen (step 7) | 183 | 183 |
+| set off by themselves | 7 | 2 |
+
+Old work: `--old` passes (the same points). Speed at 1,916 x 1,118: a move under way 12 to 13 ms a picture, layers
+off and on alike; the first picture of a scene with layers 150 ms against 50 (one field more per layer, once). The
+yardstick's whole-history film: 27 ms a frame (42 on step 2's code in the same hour). Unit tests: `test/border-layers.test.ts`.
+
+**The measure amended** (and "before" scored by it). Rule 3: a length by hand that is still under way when the next
+sets off is kept by the plan, so it is judged at its own recorded end (arrived on the land the record still gives
+it); that the next does not jump is rules 1, 2 and 4. By the old measure step 2 broke rule 3 in 40 scenarios and
+this step would in as many: it counted the kept length itself. Not judged: a waiting move its owner records again.
+Rule 5: a picture with a move that waits long is not at rest; standing on dates "after everything" waits for it.
+Rule 1: **a stage of an event without an end, standing on dates, jumping is the measure's fault, not the
+picture's**: it has no length in the history, and a length for showing shows when playing (plan 4.6).
+
+**What is left, known.**
+- Rule 1's nine: seven are small (0.4 to 0.8 square degrees: land given to nobody, slivers at a meeting of fronts);
+  lot 23 is a change recorded twice for one owner at one instant, which shows at once (so in step 2).
+- Rule 4's one (lot 135): a fade going on beneath another move shows until the upper front passes.
+- Two moves still set off by themselves (lots 127, 295): behind a slow move of their own day, without a length by
+  hand. The layers are found from kept lengths alone, so a long wait there could not be ended rightly.
+- Rule 2 wavers between 1 and 2: lot 300 is drawn the same by both builds; a dissolve's patches are by lot.
+- A move wholly covered at its own instant by its owner's other record is not found. Labels and clicks follow the
+  top move only (step 7). More than six moves on one parcel's edge: the lines of the lowest are not clipped.
+- **For step 6**: the project's switch is read when the history is compiled; flipping it must make the history
+  compile anew (not built, not checked). A move that waits long can run past a film's last frame (not checked).
+- In picture 4 the waiting front is slanted: it sets off where the slow front arrives first. Real, not pretty.
+
+**Not done.** Step 2's leftovers (the stepped front of a landing, the hairline of a counter-attack): not cheap.
+
+**Pictures.** `docs/research/borders/step3-1-your-example.png` (the user's own case), `step3-2-cut-into.png`,
+`step3-3-overlapping-step.png`, `step3-4-next-step-waits.png`, `step3-5-three-deep.png`, `step3-6-switch-off.png`;
+`step3-score-before.md`, `step3-score-after.md`, `step3-worst-before.png`, `step3-worst-after.png`. Made by
+`photos-step3.e2e.ts` ("before" is the same build with `layering` off).
+
 ### D9003. Where a border move starts (22 December 2026)
 
 **Why.** The plan's step 2 (D9000, section 5); the user: "sometimes the border transitions starts not even where the

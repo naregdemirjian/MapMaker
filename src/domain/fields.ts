@@ -96,6 +96,11 @@ export interface FieldSource {
   bend?: number;
   /** Not shown (D363: a condition of a disaster switched off); it stays kept, and can be shown again. */
   hidden?: true;
+  /**
+   * (D13004) Drawn as a quiet outline of where it lies, with a faint tint, in this colour ('#rrggbb'), in place of its
+   * colours: the area of a disaster with the Symbol look, or a condition shown as an outline.
+   */
+  outline?: string;
   /** Where it lies off its place (D364: a cloud's shadow), km east and north. */
   shift?: [number, number];
   /** Carried by the wind as a whole (D364: a mushroom cloud drifting), km a day towards `windDeg`. */
@@ -161,6 +166,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(r.ground === 'land' || r.ground === 'sea' ? { ground: r.ground } : {}),
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
     ...(r.hidden === true ? { hidden: true as const } : {}),
+    ...(typeof r.outline === 'string' && /^#[0-9a-f]{6}$/i.test(r.outline) ? { outline: r.outline.toLowerCase() } : {}),
     ...(Array.isArray(r.shift) && r.shift.length === 2 && r.shift.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4) ? { shift: [r.shift[0], r.shift[1]] as [number, number] } : {}),
     ...(typeof r.drift === 'number' && r.drift > 0 && r.drift < 1e5 ? { drift: r.drift } : {}),
     ...(typeof r.patchy === 'number' && r.patchy > 0 ? { patchy: Math.min(1, r.patchy) } : {}),

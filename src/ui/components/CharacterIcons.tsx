@@ -3,6 +3,8 @@
 // its colour; its size; and whether it faces where it travels.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
+import { holds, seenWorld } from '../look-itself.ts';
+import { NotHeld, Yours } from '../panels/look/Yours.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { Api } from '../api.ts';
 import { ICONS, ICON_GROUPS, iconById, drawIcon, type IconDef } from '../../render-engine/icons.ts';
@@ -33,12 +35,13 @@ export function IconPicture({ icon, color, look = 'plain', size = 32 }: { icon: 
 
 export function CharacterIconSection({ id, city }: { id: string; city?: boolean }) {
   const s = useStore();
-  const e = s.lookWorld!.get('entity', id);
+  const e = seenWorld(s)!.get('entity', id);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   // The size while its slider is dragged; saved (one change to undo) on release.
   const [sizeDrag, setSizeDrag] = useState<number | null>(null);
   if (!e) return null;
+  if (!holds(s, city ? 'symbol' : 'marker')) return <><NotHeld words="The rest" /><Yours /></>;
   const icon = cmd.entityStyle(e).icon ?? null;
   const def = iconById(icon?.set);
   const save = (next: cmd.CharacterIcon | null) => editLook((wd) => cmd.setEntityStyle(wd, id, { icon: next }));
@@ -95,6 +98,7 @@ export function CharacterIconSection({ id, city }: { id: string; city?: boolean 
           </label>
         </div>
       )}
+      <Yours />
       {/* (looks-124) The round marker has a size too. */}
       {!icon && !city && <Row label="Size (%)" set={['style', 'markerSize']}><Percent value={markerSize} min={0.3} max={4} def={1} onCommit={(v) => editLook((wd) => cmd.setEntityStyle(wd, id, { markerSize: v }))} testId="marker-size" /></Row>}
       {icon && <>

@@ -57,6 +57,17 @@ export function withTabAfter(l: DockLayout, after: PanelId, tab: PanelId): DockL
   const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(after) ? { ...x, panels: [...x.panels.slice(0, x.panels.indexOf(after) + 1), tab, ...x.panels.slice(x.panels.indexOf(after) + 1)] } : x);
   return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
 }
+/** (D674) A layout with those of `tabs` it lacks put after the last of them there is, in the group that has most of `among`; one without such a group is left as it is. */
+export function withTabs(l: DockLayout, tabs: PanelId[], among: PanelId[]): DockLayout {
+  const missing = tabs.filter((t) => !holderOf(l, t));
+  if (!missing.length) return l;
+  const groups: Array<DockStack | DockFloat> = [...stacks(l.root), ...l.floats], many = (g: { panels: PanelId[] }) => g.panels.filter((p) => among.includes(p)).length;
+  const best = groups.reduce<DockStack | DockFloat | null>((a, g) => (many(g) > (a ? many(a) : 0) ? g : a), null);
+  if (!best) return l;
+  const at = Math.max(-1, ...best.panels.map((p, i) => (tabs.includes(p) ? i : -1))), panels = at < 0 ? [...best.panels, ...missing] : [...best.panels.slice(0, at + 1), ...missing, ...best.panels.slice(at + 1)];
+  const put = <T extends { id: string; panels: PanelId[] }>(x: T): T => (x.id === best.id ? { ...x, panels } : x);
+  return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
+}
 /** (D7004) A layout with a tab put first in the group that holds another, if it is nowhere and that one is somewhere. */
 export function withTabFirst(l: DockLayout, beside: PanelId, tab: PanelId): DockLayout {
   if (holderOf(l, tab) || !holderOf(l, beside)) return l;
@@ -346,6 +357,10 @@ export function openPanel(l: DockLayout, panel: PanelId, original: DockLayout): 
   return { ...l, floats: [...l.floats, { id: newId('f'), panels: [panel], active: panel, x: 120 + 24 * n, y: 60 + 24 * n, w: 320, h: 420 }] };
 }
 
+/** (D674) Panels that have another's name now: the Events list and the chapters' are the Story list. */
+const NOW_CALLED: Record<string, PanelId> = { events: 'story', groups: 'story' };
+export const nowCalled = (p: PanelId): PanelId => NOW_CALLED[p] ?? p;
+
 /**
  * Whatever was kept, made valid: unknown panels and second copies taken away, sizes made sensible, the tree put in
  * order. Without a required panel (the viewer), or not a layout at all: `fallback`.
@@ -353,7 +368,8 @@ export function openPanel(l: DockLayout, panel: PanelId, original: DockLayout): 
 export function cleanLayout(raw: unknown, known: (p: PanelId) => boolean, fallback: DockLayout, required: PanelId[] = [VIEWER]): DockLayout {
   const seen = new Set<PanelId>();
   const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-  const panelsFrom = (v: unknown): PanelId[] => (Array.isArray(v) ? v : []).filter((p): p is string => typeof p === 'string' && known(p) && !seen.has(p) && !!seen.add(p));
+  const panelsFrom = (v: unknown): PanelId[] => (Array.isArray(v) ? v : []).filter((p): p is string => typeof p === 'string').map(nowCalled).filter((p) => known(p) && !seen.has(p) && !!seen.add(p));
+  const front = (v: unknown, panels: PanelId[]): PanelId => { const p = typeof v === 'string' ? nowCalled(v) : ''; return panels.includes(p) ? p : panels[0]; };
   const id = (v: unknown, p: string) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : newId(p));
   const node = (v: unknown, depth: number): DockNode | null => {
     if (!v || typeof v !== 'object' || depth > 12) return null;
@@ -361,7 +377,7 @@ export function cleanLayout(raw: unknown, known: (p: PanelId) => boolean, fallba
     const size = Math.max(0, Math.min(4000, Math.round(num(r.size, 0))));
     if (r.kind === 'stack') {
       const panels = panelsFrom(r.panels);
-      return panels.length ? { kind: 'stack', id: id(r.id, 's'), panels, active: panels.includes(r.active as string) ? (r.active as string) : panels[0], size, ...(r.folded === true ? { folded: true } : {}) } : null;
+      return panels.length ? { kind: 'stack', id: id(r.id, 's'), panels, active: front(r.active, panels), size, ...(r.folded === true ? { folded: true } : {}) } : null;
     }
     if (r.kind === 'split' && (r.dir === 'row' || r.dir === 'col') && Array.isArray(r.children)) {
       return { kind: 'split', id: id(r.id, 'd'), dir: r.dir, children: r.children.map((c) => node(c, depth + 1)).filter((c): c is DockNode => !!c), size, ...(r.folded === true ? { folded: true } : {}) };
@@ -377,7 +393,7 @@ export function cleanLayout(raw: unknown, known: (p: PanelId) => boolean, fallba
     const v = f as Record<string, unknown>;
     const panels = panelsFrom(v.panels);
     if (!panels.length) continue;
-    floats.push({ id: id(v.id, 'f'), panels, active: panels.includes(v.active as string) ? (v.active as string) : panels[0],
+    floats.push({ id: id(v.id, 'f'), panels, active: front(v.active, panels),
       x: Math.round(num(v.x, 80)), y: Math.round(num(v.y, 60)), w: Math.max(MIN_W, Math.round(num(v.w, 320))), h: Math.max(MIN_H, Math.round(num(v.h, 400))) });
   }
   const tidy = root ? normalize(root) : null;

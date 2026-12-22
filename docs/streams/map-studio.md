@@ -61,6 +61,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Everest, New Zealand's line lower. Pictures: `pictures/finish-earth/`. Three mends to the far picture tried and
   not kept (D4006). **Next, by the parent's plan**: one fresh session for the invented planets' detailed land and the
   globe. Left on the Earth: no fade as the colours arrive; soft blotches in Alaska's lowlands and the Amazon close in.
+- 22 December 2026: **the Earth's last small round done (D4008)**: the far north a soft grey-green in place of
+  olive; Tibet's plateau no longer white (the inland snow line raised); the woods one family of green; firm edges
+  close in (the Amazon). Pictures: `pictures/finish-earth-2/`. Left: Alaska's lowlands at 50 km still soft (needs the
+  open land at 2.4 km), the fade. **This sub-session has stopped; the planets' detailed land, the globe and the fade
+  go to a fresh session.**
 
 ## What the user asked for
 

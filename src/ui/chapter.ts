@@ -100,10 +100,10 @@ export function chapterToShow(eventId: string): void {
 
 store.newEventsIn = newEventChapters;
 
-/** A chapter deleted: out of it, into the one it was in; its events go there too. */
+/** A chapter deleted: out of it, into the one it was in; its events go there too. (Chosen, it is let go of.) */
 export function leaveDeleted(id: string): void {
   const s = store, w = s.world, up = w ? chapterNode(w, id)?.parent ?? null : null;
   s.execute((wd) => cmd.deleteEventGroup(wd, id));
   if (w?.get('event_group', id)) return;
-  s.set({ ...(s.eventFilter ? { eventFilter: s.eventFilter.filter((g) => g !== id) } : {}), ...(s.chapter === id ? { chapter: up } : {}) });
+  s.set({ ...(s.selection?.kind === 'chapter' && s.selection.id === id ? { selection: null } : {}), ...(s.eventFilter ? { eventFilter: s.eventFilter.filter((g) => g !== id) } : {}), ...(s.chapter === id ? { chapter: up } : {}) });
 }

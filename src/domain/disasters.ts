@@ -4,7 +4,7 @@
 // recorded), undone in one step. Temporary conditions and permanent changes stay apart: the conditions
 // fade by themselves, the crater stays. The sizes are rough rules for a map, not physics.
 import type { FieldSource, FieldType } from './fields.ts';
-import { appearanceChecked, type Appearance, type ExtraId, type LookExtras, type LookStyle } from './disaster-looks.ts';
+import { appearanceChecked, KIND_LOOKS, type Appearance, type ExtraId, type LookExtras, type LookStyle } from './disaster-looks.ts';
 
 export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident' | 'bombardment';
 
@@ -69,9 +69,13 @@ export interface DisasterLook {
    * drawn as before.
    */
   appearance?: Appearance; extras?: LookExtras; style?: LookStyle;
+  /** (D13003) The named look it wears: its id in the Looks page's store, which keeps such looks. Nothing here reads it; it is kept and handed on. */
+  wears?: string;
 }
 /** A change to a strike's ready-made look (D13001): the look named, what is shown with it, its settings (undefined: back to the usual value). */
-export interface LookChange { appearance?: Appearance; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: LookStyle[K] | undefined } }
+/** (D13003: a setting that is a small list by name, `parts`, `ringsShown`, `ringColours`, is changed name by name; `wears`: the named look it wears from now on, null: none.) */
+/** (D13004: `appearance` null takes the look off again: drawn by its conditions, as one kept from before.) */
+export interface LookChange { appearance?: Appearance | null; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: (NonNullable<LookStyle[K]> extends object ? { [P in keyof NonNullable<LookStyle[K]>]?: NonNullable<LookStyle[K]>[P] | undefined } : LookStyle[K]) | undefined }; wears?: string | null }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
 /**
@@ -86,7 +90,7 @@ export function defaultLook(id: DisasterId): DisasterLook {
   };
 }
 /** A look checked (null: not one): its wind and ground known; a strike's burst and rings kept when valid. */
-export function lookChecked(v: unknown): DisasterLook | null {
+export function lookChecked(v: unknown, kind: DisasterId = 'nuclear'): DisasterLook | null {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   if (!o || !isDisasterWind(o.wind) || !isDisasterGround(o.ground)) return null;
   return {
@@ -95,17 +99,25 @@ export function lookChecked(v: unknown): DisasterLook | null {
     ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
     ...(o.flat === true ? { flat: true as const } : {}),
     // (D13001: a look named, on round maps; flat maps keep theirs.)
-    ...(o.flat === true ? {} : appearanceChecked(o)),
+    ...(o.flat === true ? {} : appearanceChecked(o, kind)),
   };
 }
 /**
  * The look a strike placed with the Disasters tool gets (D13001): the staged strike of D364 with a ready-made look
  * named, a Symbol unless another is chosen; nothing shown with it unless chosen.
  */
-export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle): DisasterLook {
+export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle, wears?: string, kind: DisasterId = 'nuclear'): DisasterLook {
   // (What the look before named is left behind: a setting back at its usual value is not stored.)
-  const { appearance: _a, extras: _e, style: _s, ...rest } = base;
-  return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style }) };
+  const { appearance: _a, extras: _e, style: _s, wears: _w, ...rest } = base;
+  // (D13004) Another kind: its Symbol; its danger zones of before (an accident's) are the look's to show, when chosen.
+  if (kind !== 'nuclear') return { ...rest, ...(rest.zones !== undefined ? { zones: false } : {}), ...appearanceChecked({ appearance, extras, style, wears }, kind) };
+  return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style, wears }) };
+}
+/** A look's settings after a change to them: each named setting replaced (undefined: back to its usual value); a small list by name changed name by name. */
+export function styleAfter(style: LookStyle | undefined, change: LookChange['style']): LookStyle {
+  const out: Record<string, unknown> = { ...style };
+  for (const [k, v] of Object.entries(change ?? {})) out[k] = v && typeof v === 'object' ? { ...(out[k] as object | undefined), ...v } : v;
+  return out as LookStyle;
 }
 
 /**
@@ -116,8 +128,13 @@ export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol'
 export function strikeLookAfter(th: { kind: DisasterId; look: DisasterLook | null }, change: LookChange): DisasterLook {
   const base = th.look ?? oldLook(th.kind), named = !!th.look?.appearance;
   const extras: Record<string, boolean | undefined> = { ...(named ? th.look!.extras : base.zones ? { zone: true } : {}), ...change.extras };
-  const style: Record<string, unknown> = { ...(named ? th.look!.style : {}), ...change.style };
-  return strikeLook(base, change.appearance ?? th.look?.appearance ?? (base.rings ? 'rings' : 'symbol'), extras as LookExtras, style as LookStyle);
+  const style = styleAfter(named ? th.look!.style : undefined, change.style);
+  // (D13004) The look taken off: drawn by its conditions again, as one kept; a danger zone shown stays shown.
+  if (change.appearance === null) {
+    const { appearance: _a, extras: _e, style: _s, wears: _w, ...rest } = base;
+    return { ...rest, ...(rest.zones !== undefined && extras.zone ? { zones: true } : {}) };
+  }
+  return strikeLook(base, change.appearance ?? th.look?.appearance ?? (base.rings ? 'rings' : 'symbol'), extras as LookExtras, style, change.wears === undefined ? th.look?.wears : change.wears ?? undefined, th.kind);
 }
 
 /**
@@ -355,6 +372,34 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
   if (look?.flat) return planFlat(id, size, windDeg, look);
+  // (D13004) Another kind with a look named: its Symbol.
+  if (id !== 'nuclear' && look?.appearance) return asSymbol(id, planned(id, size, windDeg, look), look);
+  return planned(id, size, windDeg, look);
+}
+
+/**
+ * (D13004) A plan as the Symbol look shows it: the map draws its sign and words itself
+ * (`render-engine/disaster-draw.ts`), so its conditions are kept but not shown (each can be switched on, as ever).
+ * A kind that covers ground keeps the one condition that says where it lies (a drought's dry land, a flood's water,
+ * a wildfire's burnt land), drawn as a quiet outline in the sign's colour and kept to the land, unless its settings
+ * say no. A wave at sea and radiation in the air stay as chosen.
+ */
+function asSymbol(id: DisasterId, plan: DisasterPlan, look: DisasterLook): DisasterPlan {
+  const k = KIND_LOOKS[id], colour = look.style?.colour ?? k.colour, area = k.area && look.style?.area !== false ? areaPart(plan) : -1;
+  return {
+    ...plan, sources: plan.sources.map((p, i) => {
+      if (i === area) { const { hidden: _h, ...src } = p.source; return { ...p, source: { ...src, outline: colour, ground: 'land' as const } }; }
+      return p.type === 'wave' || p.type === 'airborne' ? p : { ...p, source: { ...p.source, hidden: true as const } };
+    }),
+  };
+}
+/** Which condition of a plan says where the disaster lies on the ground: what stays longest of burnt land, dry land or water. */
+export function areaPart(plan: DisasterPlan): number {
+  const named = plan.sources.findIndex((p) => p.name === 'Burnt land');
+  return named >= 0 ? named : plan.sources.findIndex((p) => p.type === 'drought' || p.type === 'flood' || p.type === 'fire');
+}
+
+function planned(id: DisasterId, size: number, windDeg: number, look?: DisasterLook): DisasterPlan {
   if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
