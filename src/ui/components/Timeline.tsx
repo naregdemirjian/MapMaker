@@ -11,7 +11,9 @@ import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack, type TLBar } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
-import { planning } from '../plan/turn.ts';
+import { planning, useSides } from '../plan/turn.ts';
+import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
+import { fitPlans, timeDown, timeHover, timeLeaves, timelineThere, timeMenu, timeMove, timeStops, timeUp } from '../plan/time-hand.ts';
 import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
@@ -27,18 +29,8 @@ import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
 import { uiFont } from '../ui-font.ts';
+import { fitName, nameWidth } from '../label-width.ts';
 import { Icon, Fold } from './Icon.tsx';
-
-/** Widths of event names on the timeline (one font), measured once each. */
-const labelWidths = new Map<string, number>();
-function labelWidth(ctx: CanvasRenderingContext2D, label: string): number {
-  let w = labelWidths.get(label);
-  if (w === undefined) {
-    if (labelWidths.size > 20000) labelWidths.clear();
-    labelWidths.set(label, (w = ctx.measureText(label).width));
-  }
-  return w;
-}
 
 const RULER = 22;
 
@@ -217,21 +209,6 @@ function stripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   ctx.stroke();
 }
 const FONT = uiFont();
-let measurer: CanvasRenderingContext2D | null = null;
-/** The width of a name on the timeline. */
-function nameWidth(label: string): number {
-  if (!measurer) { measurer = new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D; measurer.font = FONT; }
-  return labelWidth(measurer, label);
-}
-
-/** (D576, timeline-63) A name shortened with "…" to fit a room (nothing where not even a letter and "…" fit). */
-function fitName(label: string, room: number): string {
-  if (nameWidth(label) <= room) return label;
-  if (room < nameWidth('W…')) return '';
-  let lo = 1, hi = label.length - 1;
-  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (nameWidth(`${label.slice(0, m).trimEnd()}…`) <= room) lo = m; else hi = m - 1; }
-  return `${label.slice(0, lo).trimEnd()}…`;
-}
 
 /** An event's dates in years, as dragged (D245). */
 interface Span { id: string; ys: number; ye: number | null }
@@ -302,7 +279,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   const [dropTrack, setDropTrack] = useState<string | null>(null);
   const [headDrag, setHeadDrag] = useState<null | { id: string; y0: number; dy: number; moved: boolean }>(null);
   const justDragged = useRef(false);
-  type Drag = { kind: 'scrub' } | { kind: 'pan'; x: number; y: number; start: number; end: number; scroll: number }
+  type Drag = { kind: 'scrub' } | { kind: 'plan' } | { kind: 'pan'; x: number; y: number; start: number; end: number; scroll: number; menu?: boolean }
     | { kind: 'bar'; id: string; mode: 'move' | 'start' | 'end'; x: number; y: number; ys: number; ye: number | null; moved: boolean; track: string; across: boolean; group: Span[]; after: Span[] }
     | { kind: 'box'; x0: number; y0: number; base: string[]; of: 'event' | 'change' }
     | { kind: 'stretch'; side: 'start' | 'end'; x: number; a: number; b: number; to: number; items: Span[]; after: Span[]; moved: boolean };
@@ -435,8 +412,14 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }, [marksKey]);
   const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
   if (!story) store.timelineChanges = marks;
-  const maxScroll = Math.max(0, lay.height - tracksH);
+  // (D669) In Plan the planned events have the room under the tracks, and rows at its foot where the tracks fill it.
+  const { on: plan } = useSides();
+  const { frame: planned, least } = usePlanRows({ w, start, end, ruler: RULER, room: tracksH, tall: lay.height, scroll });
+  const maxScroll = Math.max(0, lay.height - tracksH + (plan ? least : 0));
   const scrolled = Math.min(scroll, maxScroll);
+  /** The tracks' own room, and whether they are cut off at its foot. */
+  const shownH = plan ? planned.top - RULER : tracksH, cut = plan && lay.height - scrolled > shownH + 0.5;
+  useEffect(() => (story ? undefined : timelineThere()), [story]);
 
   // (Where the bars lie, for whoever asks from outside: the tests, and lists that scroll the timeline to an event.)
   const chosenIds = s.chosen('event'), chosenSet = new Set(chosenIds);
@@ -481,7 +464,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? '', litWho ?? '', s.timelineBarsBy, hasBranches].join('|');
+    const key = [layKey, world.tableRevision('event_type'), world.tableRevision('map_space'), h, scrolled, cut ? shownH : '', otherOpen, find, s.selection?.kind === 'event' || s.selection?.kind === 'change' ? s.selection.id : '', chosenIds.join(','), chosenChanges.join(','), marksKey, world.tableRevision('effect'), s.recordEventId ?? '', litWho ?? '', s.timelineBarsBy, hasBranches].join('|');
     if (!still.current || still.current.key !== key) {
       const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
       const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
@@ -523,7 +506,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       }
       // The events, track by track, in the room between the ruler and the strip below.
       ctx.save();
-      ctx.beginPath(); ctx.rect(0, RULER, w, tracksH); ctx.clip();
+      ctx.beginPath(); ctx.rect(0, RULER, w, cut ? shownH : tracksH); ctx.clip();
       ctx.translate(0, RULER - scrolled);
       const groupColor = new Map(world.all('event_group').map((g) => [g.id, g.color]));
       const byGroup = s.timelineBarsBy === 'group';
@@ -790,13 +773,32 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     return out;
   }
 
-  /** (D666) In Plan the timeline is looked at: its years and tracks dragged along, closer in on a block, the date; the project's events stay where they are. */
+  /** (D666, D669) In Plan the project's events stay where they are: the ruler is the date, and the left button plans on the tracks and under them (time-hand.ts); the others move the years. */
   function planDown(e: React.PointerEvent<HTMLCanvasElement>, x: number, y: number) {
     if (e.button === 0 && y < RULER) { drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
-    const hit = e.button === 0 && y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
-    if (hit && hit.bar.ids.length === 1) { const ev = store.world!.get('event', hit.bar.ids[0]); if (ev) store.setTime(fromStore(ev.start_day, ev.start_ms)); return; }
-    if (hit) { const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01); store.set({ timeline: { start: a - pad, end: b + pad } }); return; }
-    drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled };
+    const hand = e.button === 0 && spaceHeld();
+    if (hand) spaceUsed();
+    // (The right button asks for the menu as it is let go, if it did not move: some systems ask as it is pressed.)
+    const other = e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform)), on = y >= RULER && y < h - otherH;
+    if (e.button !== 0 || other || hand || e.shiftKey || !on) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled, menu: other && on }; return; }
+    drag.current = { kind: 'plan' };
+    timeDown(planned, x, y, underPlan(x, y)?.click ?? null);
+  }
+  /** What of the project is at a place in Plan: what it says, and what a click does (an event: its date; a block: closer in). */
+  function underPlan(x: number, y: number): { id: string | null; says: string; click: () => void } | null {
+    const bar = y >= RULER && y < planned.top ? barAt(lay.tracks, x, y - RULER + scrolled)?.bar : null;
+    if (!bar) return null;
+    const ev = bar.ids.length === 1 ? store.world!.get('event', bar.ids[0]) : undefined;
+    if (ev) return { id: ev.id, says: `${ev.name} · Click: to its date`, click: () => store.setTime(fromStore(ev.start_day, ev.start_ms)) };
+    const a = yearAt(bar.x0), b = yearAt(bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01);
+    return { id: null, says: `${bar.ids.length} events · Click: closer in`, click: () => store.set({ timeline: { start: a - pad, end: b + pad } }) };
+  }
+  function planOver(el: HTMLCanvasElement, x: number, y: number) {
+    const on = y >= RULER && y < h - otherH, of = on ? underPlan(x, y) : null;
+    if (!on && !drag.current) timeLeaves();
+    el.style.cursor = on || drag.current ? timeHover(planned, x, y, of?.says ?? null) : 'default';
+    if (el.title) el.title = '';
+    if (studio && store.timelineHover !== (of?.id ?? null)) store.set({ timelineHover: of?.id ?? null });
   }
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -921,6 +923,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
 
   function onMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
+    if (d?.kind === 'plan' || (!d && planning())) { if (d) timeMove(planned, localX(e), localY(e)); planOver(e.currentTarget, localX(e), localY(e)); return; }
     if (!d) {
       const x = localX(e), y = localY(e), c = pointerOver(x, y);
       if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c;
@@ -985,6 +988,13 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   function onUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     drag.current = null;
+    if (planning()) {
+      const x = localX(e), y = localY(e);
+      if (d?.kind === 'plan') timeUp(planned, x, y);
+      planOver(e.currentTarget, x, y);
+      if (d?.kind === 'pan' && d.menu && Math.hypot(x - d.x, y - d.y) < 4) timeMenu(e, planned, x, y);
+      return;
+    }
     e.currentTarget.style.cursor = pointerOver(localX(e), localY(e));
     if (d?.kind === 'box') {
       setBox(null);
@@ -1265,7 +1275,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
         <button className="small icon-only" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
         <button className="small icon-only" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
-        <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
+        <button className="small" onClick={() => { if (story) storyFit(); else { (planning() ? fitPlans : () => store.fitTimeline())(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
         {!story && s.chosen('event').length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
         {!story && <span className="tl-wide-only plan-hide"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
@@ -1303,7 +1313,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); }} />
           {/* (D524, timeline-106) No count above the names: the tracks show it. */}
           <div className="tl-heads-ruler" style={{ height: RULER }} />
-          <div className="tl-heads-tracks" style={{ height: tracksH }}>
+          <div className="tl-heads-tracks" style={{ height: shownH }}>
             {lay.tracks.map((t) => {
               const info = lay.info.get(t.id)!;
               return (
@@ -1321,6 +1331,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               );
             })}
           </div>
+          {plan && <div className={cut ? 'tl-heads-cut' : ''} style={{ flex: 1 }} />}
           <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other" data-looks="">
             <span className="twisty" aria-hidden="true"><Fold open={otherOpen} /></span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
@@ -1332,8 +1343,9 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
-            onPointerCancel={() => { drag.current = null; setPreview(null); }}
-            onPointerLeave={() => { if (store.timelineHover) store.set({ timelineHover: null }); }}
+            onMouseDown={(e) => { if (planning()) e.preventDefault(); /* (The cursor stays in the note.) */ }}
+            onPointerCancel={() => { drag.current = null; setPreview(null); timeStops(); }}
+            onPointerLeave={() => { if (store.timelineHover) store.set({ timelineHover: null }); if (planning()) timeLeaves(); }}
             onDoubleClick={(e) => {
               if (planning()) return;
               // Empty time on the tracks: a new event there (D243); the ruler, a bar or the strip below: the whole history.
@@ -1390,6 +1402,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
           {/* (D518, timeline-17) An empty timeline says how to begin. */}
           {!lay.tracks.length && !naming && <div className="tl-empty plan-away" data-testid="timeline-empty">No events yet: double-click a date to add one, or <button className="small" onClick={() => store.set({ dialog: 'new-event' })} data-testid="timeline-empty-new">+ Event</button></div>}
           {naming && <div className="on-map plan-away"><NewEventHere at={naming} onDone={() => setNaming(null)} /></div>}
+          {!story && <PlanOnTimeline frame={planned} />}
         </div>
       </div>
     </div>
