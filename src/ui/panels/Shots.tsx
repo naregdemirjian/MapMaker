@@ -15,6 +15,8 @@ import { chapterName, chapterNow, enterChapter } from '../chapter.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { eventsHere } from '../events-here.ts';
 import { ShotPicture } from '../map-pictures.tsx';
+import { StatusMark } from '../status.tsx';
+import { statusOf } from '../../domain/status.ts';
 import { asRow } from '../rows.ts';
 import { askMp4, chooseShot, createShot, exportedAt, goToShot, moveShotTo, openShot, renameShot, settingsOf, shotChapter, shotIn, shotMenu, shotsInOrder, wholeHistoryShot } from '../shot-actions.ts';
 import { Section } from './Lists.tsx';
@@ -83,7 +85,7 @@ export function ShotsPanel() {
           {/* (D522, scale-27) Numbered by their place, apart from their names (where a name does not begin with it already). */}
           {renaming === x.id
             ? <InlineName value={x.name} onDone={(n) => { setRenaming(null); if (n !== null) renameShot(x.id, n); }} />
-            : <span className="row-title shot-row-name">{!said && <span className="shot-no">{x.no}</span>}{x.name}</span>}
+            : <span className="row-title shot-row-name">{!said && <span className="shot-no">{x.no}</span>}{x.name} <StatusMark at={statusOf(w, 'shot', x.id)} /></span>}
           <span className="muted row-more-of" data-testid="shot-row-when">{x.st ? `${sayYears(timeAt(x.st, 0), timeAt(x.st, x.st.frames - 1), cal)} · ${lasts(secondsOf(x))}` : ''}</span>
           {many && <span className="muted row-more-of" data-testid="shot-row-map">{w.get('map_space', x.st?.spaceId ?? '')?.name ?? ''}</span>}
           {/* (present-80) On the Export page, what each was exported. */}

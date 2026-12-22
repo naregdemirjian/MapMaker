@@ -191,6 +191,12 @@
 .star-screen .theme-name { margin-top: 8px; }
 .star-screen .theme-note { font-size: 12px; min-height: 30px; }
 .star-screen .theme-actions { display: flex; gap: 12px; margin-top: 2px; }
+/* (D6012) The moods of Deep space: small pictures of this map, plain cards as the gallery's. */
+.star-screen .mood-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 4px 0 8px; }
+.star-screen .mood-card { display: block; padding: 0 0 4px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); overflow: hidden; cursor: pointer; text-align: center; font-size: 11px; }
+.star-screen .mood-card:hover { border-color: var(--accent); }
+.star-screen .mood-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.star-screen .mood-picture { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--black); margin-bottom: 4px; }
 
 /* Shots: the shot panel (keys, cues, look for one shot, export, stills) and the shot timeline's tracks. */
 .star-screen .shot-panel .fold { border-top: 1px solid var(--line); margin-top: 8px; }

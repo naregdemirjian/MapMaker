@@ -1,0 +1,44 @@
+// (D6012) The pictures of L3: the six moods; a nebula, a rift and one star set by themselves; the dust at nothing, at
+// most and arranged otherwise; the look's panel. Copy to e2e/_l3shots.e2e.ts (never committed), build the app, and run
+//   MAPMAKER_E2E_VIEWPORT=1916x1118 MAP=plan|real OUT=<folder> node --disable-warning=ExperimentalWarning e2e/_l3shots.e2e.ts
+// The sheets are put together from the files it writes (any contact-sheet maker).
+import { Harness } from './harness.ts';
+import { spaceTools, planMap, realMap } from './star-space-tools.ts';
+import { SPACE_MOODS, moodValues } from '../src/star-look/space-moods.ts';
+const OUT = process.env.OUT!, MAP = process.env.MAP ?? 'plan';
+(await import('node:fs')).mkdirSync(OUT, { recursive: true });
+const h = new Harness('l3shots', MAP === 'plan' ? 4496 : 4497);
+try {
+  await h.open();
+  const p = h.page;
+  p.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 400)));
+  await (MAP === 'plan' ? planMap(p) : realMap(p));
+  const t = spaceTools(p);
+  const shot = async (name: string) => { await t.draw('m'); await t.save('m', `${OUT}/${MAP}-${name}.png`); console.log(name, JSON.stringify(await t.sound('m'))); };
+  const none = Object.fromEntries(Object.keys(moodValues(SPACE_MOODS[0])).map((k) => [k, undefined]));
+  for (const m of SPACE_MOODS) { await t.set(moodValues(m)); await shot(`mood-${m.id}`); }
+  await t.set(none);
+  // The dust at nothing, at most, arranged otherwise, and its clouds half and twice the size.
+  for (const [name, v] of [['dust-none', { 'dust.amount': 0 }], ['dust-most', { 'dust.amount': 3 }], ['dust-arranged', { 'dust.seed': 5 }], ['dust-small', { 'dust.size': 10 }], ['dust-large', { 'dust.size': 60 }]] as const) {
+    await t.set(v); await shot(name); await t.set(Object.fromEntries(Object.keys(v).map((k) => [k, undefined])));
+  }
+  const regions = await p.evaluate(() => { const s = (window as any).__mapmaker.store; return s.world.all('star_region').filter((r: any) => r.space_id === s.spaceId).map((r: any) => ({ id: r.id, kind: r.kind })) as Array<{ id: string; kind: string }>; });
+  await shot('own-before');
+  for (const r of regions) await t.set(r.kind === 'nebula' ? { 'region.strength': 2.2, 'region.glow': 2.5, 'region.ragged': 1.8, 'region.colour': '#e0564a', 'region.seed': 7 } : { 'region.strength': 2, 'region.hides': 3, 'region.ragged': 1.8, 'region.seed': 4 }, { level: 'region', id: r.id });
+  const star = await p.evaluate((name) => { const s = (window as any).__mapmaker.store; const q = s.scene.stars.find((x: any) => x.name === name) ?? s.scene.stars[0]; return q.id as string; }, MAP === 'plan' ? 'Khasia' : 'Sun');
+  await t.set({ 'star.dustLight': 4, 'star.colour': '#ff5a3c', 'star.scale': 2.5, 'star.glow': 3, 'star.spikes': 'on' }, { level: 'star', id: star });
+  await shot('own-after');
+  if (MAP === 'plan') {
+    await p.evaluate(() => { const s = (window as any).__mapmaker.store; for (let i = 0; i < 3; i++) s.undo(); });
+    await p.waitForTimeout(1500);
+    await p.getByTestId('mode-style').click(); await p.waitForTimeout(9000);
+    await p.screenshot({ path: `${OUT}/panel-short.png` });
+    await p.getByTestId('space-page-dust').click(); await p.waitForTimeout(1500);
+    if (await p.getByTestId('style-more').isVisible().catch(() => false)) await p.getByTestId('style-more').click();
+    await p.waitForTimeout(2500);
+    await p.screenshot({ path: `${OUT}/panel-all.png` });
+    const panel = p.locator('.look-group').first().locator('xpath=ancestor::*[contains(@class,"panel") or contains(@class,"side")][1]');
+    console.log('panel', await panel.count());
+  }
+  await h.finish();
+} catch (e) { await h.screenshot('FAILED'); await h.finish(e); }

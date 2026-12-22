@@ -3,7 +3,6 @@
 import { keyWords, useFocusRequest } from '../keys.ts';
 import { ChapterPage } from './ChapterPage.tsx';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
-import { settled } from '../keep-typed.ts';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
@@ -15,15 +14,14 @@ import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { isBaseEvent, MAIN_BRANCH, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
-import { seaLevelPoints, sculptOf, basemapSourceOf, worldSettings, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, statisticsOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
+import { basemapSourceOf, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
 import { SolarScale } from '../components/SpaceView.tsx';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import type { World } from '../../world-model/world.ts';
-import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { GroupChecks } from '../components/EventGroups.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
-import { CharacterSection, placementMode } from '../components/Characters.tsx';
+import { CharacterSection } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
 import { ArrivalSelect } from '../components/ArrivalChoice.tsx';
 import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';
@@ -45,17 +43,13 @@ import { DisasterPanel } from '../components/Disasters.tsx';
 import { disasterThings } from '../../domain/disaster-things.ts';
 import { coastBorderOf, overSeaOf, COAST_BORDERS, type CoastBorder } from '../../render-engine/border-look.ts';
 import { PropGroup } from '../shell/Group.tsx';
-import { sculpted } from '../../terrain/sculpt-cache.ts';
-import { stampsAt } from '../../terrain/sculpt.ts';
-import { heightAt } from '../../terrain/grid.ts';
-import { seaLevelAt } from '../../terrain/sea-level.ts';
-import { Modal, PlanetChooser, newSeed } from '../components/Dialogs.tsx';
+import { PlanetChooser, newSeed } from '../components/Dialogs.tsx';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { globeScope } from '../map-views.ts';
-import { NameInPlace, ColourSquare, MoreSettings, GrowText } from './PropParts.tsx';
+import { NameInPlace, ColourSquare, MoreSettings } from './PropParts.tsx';
+import { NamedIn, OwnText } from './NamedParts.tsx';
 import { renameMap } from '../../domain/links.ts';
 import { HelpNote, Help } from '../components/Help.tsx';
-import { countryChangeTimes } from '../country-changes.ts';
 import { showOnMap } from '../go-there.ts';
 import { DesignButton } from './Looks.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
@@ -63,11 +57,21 @@ import { ShowDialog } from '../components/ShowDialog.tsx';
 import { SeaLevelDialog } from '../components/SeaLevelDialog.tsx';
 import { CalendarDialog } from '../components/CalendarDialog.tsx';
 import { StatisticsDialog } from '../components/StatisticsDialog.tsx';
-import { SettingsDialog } from '../components/Settings.tsx';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
-import { eventFacts } from '../../domain/event-table.ts';
-import { listedHere } from '../events-here.ts';
+import { eventFacts, shotsAcross } from '../../domain/event-table.ts';
+import { drawnTest } from '../../domain/status.ts';
+import { StatusButton } from '../status.tsx';
+import { eventsHere, listedHere } from '../events-here.ts';
+import { flowsOf, eventsWith, whoIsIn } from '../../domain/thing-history.ts';
+import { landAt, spellsOf, type LandChange, type LandLedger, type LandLine } from '../../domain/land-ledger.ts';
+import { landUnit, useLand } from '../land.ts';
+import { sayShort, sayWhen } from '../../domain/plan-time.ts';
+import { movesOf } from '../lit-change.ts';
+import { settingsOf, shotsInOrder } from '../shot-actions.ts';
+import { nameOfThing } from '../things.ts';
+import { PlacePage } from './PlacePage.tsx';
+import { BeforeAfter, EventsByChapter, Flows, HeldBy, KeyMaps, LandChanged, LandGraph, lightOf, Line, NearHere, plusMinus, ShotLines, shotsSeeing, WhoIsIn } from './PageParts.tsx';
 import { endAfter } from '../../domain/event-types.ts';
 import { Icon } from '../components/Icon.tsx';
 import { asRow } from '../rows.ts';
@@ -272,16 +276,19 @@ export function Inspector() {
   const box = useRef<HTMLDivElement>(null);
   // (D508, properties-7) Another kind of thing chosen: the panel starts at its top, its name and dates in sight.
   const kind = sel?.kind ?? (s.flatMany.length ? 'many' : 'map');
+  // (D547, properties-9; D678) Opened by a link on another thing's page: the way back to it.
+  const from = s.linkedFrom();
   useEffect(() => { for (let el = box.current?.parentElement ?? null; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0; }, [kind]);
   return (
     <div className="properties-panel" ref={box}>
+      {from?.selection && <button className="link back-link page-back" data-looks="" onClick={() => s.walk(-1)} title={keyWords('Back to it, with the date and the view it was left with (Alt+←)')} data-testid="prop-back"><Icon name="arrow-left" size={12} /> {nameOfThing(from.selection)}</button>}
       <ManyChosen />
       {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
       {/* (D530, mapstudio-85) On Map Studio a country, city or event chosen is a short summary; its editors are History's. */}
       {(sel?.kind === 'entity' || sel?.kind === 'event') && s.pageNow() === 'map' && <StudioSummary kind={sel.kind} id={sel.id} />}
       {sel?.kind === 'entity' && s.pageNow() !== 'map' && <EntityPanel id={sel.id} />}
       {sel?.kind === 'event' && s.pageNow() !== 'map' && <EventPanel id={sel.id} />}
-      {sel?.kind === 'point' && <PointPanel lon={sel.lon} lat={sel.lat} />}
+      {sel?.kind === 'point' && <PlacePage lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'feature' && <FeaturePanel id={sel.id} />}
       {sel?.kind === 'disaster' && <DisasterPanel id={sel.id} />}
       {sel?.kind === 'layer' && <LayerPanel id={sel.id} />}
@@ -463,7 +470,7 @@ function MapPanel() {
   </>;
   return (
     <div className="panel" data-testid="map-panel">
-      <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /></h3>
+      <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /><StatusButton kind="map" id={sp.id} /></h3>
       {brief ? <>
         {/* (shell-4) On the Timeline page, nothing chosen: one quiet line, the story's numbers and + New event only. */}
         <p className="muted" data-testid="map-panel-hint">{page === 'timeline' ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
@@ -661,45 +668,17 @@ function LastsField({ start, onEnd }: { start: Instant; onEnd: (t: Instant) => v
   );
 }
 
-/** (D520, timeline-82) The events a country, city or person takes part in, in order of time; a click chooses one. */
-function EntityEvents({ id }: { id: string }) {
-  const s = useStore(), w = s.world!;
-  const facts = eventFacts(w);
-  const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev) && facts.get(ev.id)?.involves.includes(id)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
-  if (!evs.length) return <div className="muted">None yet.</div>;
-  return <>{evs.map((ev) => (
-    <div {...asRow} key={ev.id} className="row" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null, time: fromStore(ev.start_day, ev.start_ms), propBack: { to: ev.id, from: id, name: w.get('entity', id)?.name ?? '' } })} data-testid={`entity-event-${ev.name}`}>
-      <span className="date">{fmt(fromStore(ev.start_day, ev.start_ms))}</span> {ev.name}
-    </div>
-  ))}</>;
+/** (D539, history-58; D678) A country with no land on the date viewed: when it does hold land, and a way there ("Holds land from 1206 to 1368 · go there"). */
+function HeldLand({ id, line }: { id: string; line: LandLine | undefined }) {
+  const years = landYears(line);
+  return years ? <div className="muted" data-testid="held-land">Holds land {years} · <button className="link" data-looks="" onClick={() => showOnMap('entity', id)} data-testid="held-land-go">go there</button></div> : null;
 }
-
-/**
- * (D539, history-58) A country with no land on the date viewed: when it does hold land, and a way there
- * ("Holds land from 1206 to 1368 · go there").
- */
-let heldMemo: { key: string; text: string | null } | null = null;
-function HeldLand({ id }: { id: string }) {
-  const s = useStore();
-  const w = s.world!, e = s.engine!;
-  const key = `${w.serial}|${w.tableRevision('effect')}|${s.branch}|${s.spaceId}|${s.layerId}|${id}`;
-  if (heldMemo?.key !== key) {
-    let text: string | null = null;
-    try {
-      const own = countryChangeTimes(w, id), holds = (t: Instant) => { for (const st of e.partitionState(s.spaceId, s.layerId, t).values()) if (st.value === id) return true; return false; };
-      const first = own.find((t) => holds(t));
-      if (first) {
-        // (Its land's end: the first change after its last own one at which it holds none, looked for among the next few.)
-        const last = own[own.length - 1];
-        const later = e.changeInstants().filter((t) => compare(t, last) > 0).slice(0, 60);
-        const end = later.find((t) => !holds(t));
-        text = `Holds land from ${fmt(first, 'year')}${end ? ` to ${fmt(end, 'year')}` : ' on'}`;
-      }
-    } catch { text = null; }
-    heldMemo = { key, text };
-  }
-  if (!heldMemo.text) return null;
-  return <div className="muted" data-testid="held-land">{heldMemo.text} · <button className="link" onClick={() => showOnMap('entity', id)} data-testid="held-land-go">go there</button></div>;
+/** The years a country holds land in, from first to last: "from 1206 to 1368", "from 1206 on", "until 1240", "in every year". */
+function landYears(line: LandLine | undefined): string {
+  const all = line ? spellsOf(line) : [];
+  if (!all.length) return '';
+  const { from } = all[0], { to } = all[all.length - 1];
+  return from && to ? (fmt(from, 'year') === fmt(to, 'year') ? `in ${fmt(from, 'year')}` : `from ${fmt(from, 'year')} to ${fmt(to, 'year')}`) : from ? `from ${fmt(from, 'year')} on` : to ? `until ${fmt(to, 'year')}` : 'in every year';
 }
 
 /** (D547, properties-31) The kinds a thing can be on this map: planets and neutral zones only where they belong. */
@@ -712,37 +691,33 @@ function typesHere(w: World, spaceId: string, now: string) {
 const NEAREST = 5;
 
 function EntityPanel({ id }: { id: string }) {
-  const onTimeline = useStore().pageNow() === 'timeline';
-  const s = useStore();
-  const w = s.world!;
-  const e = w.get('entity', id);
+  const s = useStore(), w = s.world!, e = w.get('entity', id), onTimeline = s.pageNow() === 'timeline', history = s.pageNow() === 'history', land = useLand();
   const [notes, setNotes] = useState(e?.notes ?? '');
   const [allChanges, setAllChanges] = useState(false);
   useEffect(() => { setNotes(e?.notes ?? ''); }, [id, e?.notes]);
   // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
   const focusKey = useFocusRequest(s.focusName);
   if (!e) return null;
-  const radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
-  let areaSr = 0, parcels = 0;
-  if (s.layerId) {
-    const arr = w.arrangement(s.spaceId);
-    for (const [f, st] of s.engine!.partitionState(s.spaceId, s.layerId, s.time)) if (st.value === id) { areaSr += arr.faceArea(f); parcels++; }
-  }
-  const changes = w.rows('effect').filter((f) => resolutionOf(f).set.some(([, v]) => v === id) && inTimelineHere(w, f));
-  const political = e.type_id === 'polity' || e.type_id === 'faction';
-  const history = s.pageNow() === 'history';
-  const placeLike = e.type_id === 'character' || e.type_id === 'settlement';
-  const rows = changeRows(w, changes);
+  const political = e.type_id === 'polity' || e.type_id === 'faction', placeLike = e.type_id === 'character' || e.type_id === 'settlement';
+  // (Read from the map's own state where its land over time is not read, or not yet.)
+  const line = land?.lines.get(id), radius = w.get('map_space', s.spaceId)?.radius_m ?? 6371000;
+  let area = 0;
+  if (land) area = landAt(line, s.time);
+  else if (s.layerId && political) { const arr = w.arrangement(s.spaceId); for (const [f, st] of s.engine!.partitionState(s.spaceId, s.layerId, s.time)) if (st.value === id) area += arr.faceArea(f) * radius ** 2; }
+  const rows = political ? changeRows(w, id, land) : [];
   // (D547, properties-34) The few changes nearest the date viewed, in order; all of them one click away.
   const t0 = s.time.day + s.time.ms / 864e5;
   const near = new Set(rows.map((r, i) => ({ i, d: r.time ? Math.abs(r.time.day + r.time.ms / 864e5 - t0) : Infinity })).sort((a, b) => a.d - b.d).slice(0, NEAREST).map((x) => x.i));
   const shown = allChanges || rows.length <= NEAREST + 1 ? rows : rows.filter((_, i) => near.has(i));
   const timed = rows.filter((r) => r.time).map((r) => r.time!);
-  const openEvent = (eventId: string, time: Instant | null) => s.set({ selection: { kind: 'event', id: eventId }, time: time ?? s.time, propBack: { to: eventId, from: id, name: e.name } });
   const kindName = political ? (e.type_id === 'faction' ? 'faction' : 'country') : e.type_id === 'settlement' ? 'city' : e.type_id === 'character' ? 'character' : e.type_id === 'unit' ? 'unit' : 'one';
+  // (D678) What it is and when, then its events by chapter, and who else is in them.
+  const years = area || !line ? landYears(line) : '', events = eventsWith(w, land, eventsHere(), id), others = whoIsIn(w, land, events, id), flows = line ? flowsOf(line) : null;
+  const itsEvents = (events.length > 0 || onTimeline) && <PropGroup id="entity:events" title={`Its events${events.length ? ` (${events.length})` : ''}`}><EventsByChapter key={id} events={events} id={id} /></PropGroup>;
+  const at = placeLike ? s.engine!.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) ?? s.engine!.characterTrack(s.spaceId, id)[0] : undefined;
   return (
     <div className="panel" data-testid="entity-panel">
-      <h3 className="name-top"><ColourSquare color={e.color} onPick={(c) => s.execute((wd) => cmd.updateEntity(wd, id, { color: c }))} testId="entity-colour" /><NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEntity(wd, id, { name: n }))} testId="entity-name" />{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}{e.type_id !== 'body' && <button className="icon-btn small icon-only" onClick={() => void renameFromAsked(id)} title="Rename from a date: a new name from then on, the old one kept before" data-testid="entity-rename-from-top"><Icon name="edit" size={12} /></button>}<DesignButton />
+      <h3 className="name-top"><ColourSquare color={e.color} onPick={(c) => s.execute((wd) => cmd.updateEntity(wd, id, { color: c }))} testId="entity-colour" /><NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEntity(wd, id, { name: n }))} testId="entity-name" />{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}{e.type_id !== 'body' && <button className="icon-btn small icon-only" onClick={() => void renameFromAsked(id)} title="Rename from a date: a new name from then on, the old one kept before" data-testid="entity-rename-from-top"><Icon name="edit" size={12} /></button>}
         {/* (D547, properties-43) Its rarely used settings in one ☰: its type, locked, deleting (also on the right-click menu, and Delete). */}
         <MoreSettings>
           <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))} data-testid="entity-type">{typesHere(w, s.spaceId, e.type_id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -757,35 +732,35 @@ function EntityPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
         </MoreSettings>
       </h3>
+      <div className="page-kind"><span className="muted" data-testid="entity-line">{w.get('entity_type', e.type_id)?.name ?? ''}{years && ` · holds land ${years}`}</span>{e.type_id !== 'body' && <StatusButton kind="entity" id={id} />}<DesignButton /></div>
       {/* (D537, history-53) Its main group straight under its name: a country's Territory, a city's or a person's place;
           its notes after (folded in History), its maps at the end (D547, properties-30). (D539, history-88) Territory only
           for countries and factions: a planet, a moon or a habitat has none. */}
       {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
-      {onTimeline && <PropGroup id="entity:events" title="Its events"><EntityEvents id={id} /></PropGroup>}
+      {onTimeline && itsEvents}
       {political && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
-      <div className="stat" data-testid="entity-area" title={parcels ? `${Math.round(areaSr * (radius / 1000) ** 2).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {parcels ? aboutKm2(areaSr * (radius / 1000) ** 2) : 'no territory'}</div>
-      {!parcels && <HeldLand id={id} />}
+      <div className="stat" data-testid="entity-area" title={area ? `${Math.round(area / 1e6).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {area ? aboutKm2(area / 1e6) : 'no territory'}</div>
+      {!area && <HeldLand id={id} line={line} />}
       {/* (D547, properties-33) No land on the date viewed: the way to its time. */}
-      {!parcels && timed.length > 0 && <div className="buttons" data-testid="entity-go-time">
-        <button className="small" onClick={() => s.setTime(timed[0])}>Go to {fmt(timed[0])}</button>
-        {timed.length > 1 && compare(timed[timed.length - 1], timed[0]) !== 0 && <button className="small" onClick={() => s.setTime(timed[timed.length - 1])}>Go to {fmt(timed[timed.length - 1])}</button>}
+      {!area && timed.length > 0 && <div className="buttons" data-testid="entity-go-time">
+        <button className="small" data-looks="" onClick={() => s.setTime(timed[0])}>Go to {fmt(timed[0])}</button>
+        {timed.length > 1 && compare(timed[timed.length - 1], timed[0]) !== 0 && <button className="small" data-looks="" onClick={() => s.setTime(timed[timed.length - 1])}>Go to {fmt(timed[timed.length - 1])}</button>}
       </div>}
+      {/* (D678) Its land over the story, and the few moments that tell it. */}
+      {land && line && <><LandGraph land={land} line={line} color={e.color} /><KeyMaps land={land} line={line} /></>}
       <div className="buttons">
-        <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={s.pageNow() === 'history' ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{s.pageNow() !== 'history' && <> <Icon name="open" size={12} /></>}</button>
+        <button onClick={() => s.takeTool({ paintValue: id, tool: 'lasso' })} title={history ? undefined : 'History, with the Territory brush in hand'} data-testid="draw-territory-for">Draw territory for {e.name}{!history && <> <Icon name="open" size={12} /></>}</button>
         {/* (D548, properties-91) The drawing guide beside the brush (also in View › Guides). */}
-        {s.pageNow() === 'history' && basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check" title="Today's country borders as a drawing aid. Never exported. Also in View › Guides.">
+        {history && basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check" title="Today's country borders as a drawing aid. Never exported. Also in View › Guides.">
           <input type="checkbox" checked={s.referenceBorders} onChange={(ev) => s.set({ referenceBorders: ev.target.checked })} data-testid="entity-borders-guide" /> Present-day borders (guide)
         </label>}
       </div>
-      <h4>Territorial changes</h4>
-      {shown.map((r) => (
-        <div {...asRow} key={r.key} className="row one-line" onClick={() => openEvent(r.eventId, r.time)} title={r.label}>
-          {r.time ? <><span className="date">{fmt(r.time)}</span><span className="cut">{r.label}</span></> : <span className="cut">{r.label}</span>}
-        </div>
-      ))}
-      {shown.length < rows.length && <button className="small" onClick={() => setAllChanges(true)} data-testid="entity-changes-all">Show all ({rows.length})</button>}
-      {allChanges && rows.length > NEAREST + 1 && <button className="small" onClick={() => setAllChanges(false)}>Only the nearest</button>}
-      {!changes.length && <div className="muted">None yet.</div>}
+      <h4>Territorial changes{land && rows.length > 0 ? `, in ${landUnit(land).name}` : ''}</h4>
+      {shown.map((r) => <Line key={r.key} swatch={r.time ? <span className="date">{sayShort(r.time, calendarNow())}</span> : undefined} name={r.label} end={land ? plusMinus(r.gained, r.lost, landUnit(land)) : ''} title={r.time ? `${fmt(r.time)}: ${r.label}` : r.label}
+        go={() => s.follow({ kind: 'event', id: r.eventId }, r.time)} lit={r.time ? () => lightOf(movesOf(r.changes).filter((m) => m.from === id || m.to === id), fmt(r.time!)) : undefined} testId="entity-change" />)}
+      {shown.length < rows.length && <button className="small" data-looks="" onClick={() => setAllChanges(true)} data-testid="entity-changes-all">Show all ({rows.length})</button>}
+      {allChanges && rows.length > NEAREST + 1 && <button className="small" data-looks="" onClick={() => setAllChanges(false)}>Only the nearest</button>}
+      {!rows.length && <div className="muted">None yet.</div>}
       {/* (D549, properties-62) The two rarer parts folded under "More". */}
       <details className="more-fold" data-testid="entity-territory-more"><summary>More</summary>
         <CountryHistorySection id={id} />
@@ -793,13 +768,22 @@ function EntityPanel({ id }: { id: string }) {
       </details>
       </PropGroup>}
       {placeLike && <PropGroup id={onTimeline ? 'entity:onmap-folded' : 'entity:onmap'} title="Where it is" folded={onTimeline}><CharacterSection id={id} /></PropGroup>}
+      {/* (D678) Who has held a city, as for any place. */}
+      {e.type_id === 'settlement' && land && at && <PropGroup id="entity:held" title="Who held it"><HeldBy lon={at.lon} lat={at.lat} /></PropGroup>}
+      {!onTimeline && itsEvents}
+      {e.type_id === 'settlement' && at && <NearHere lon={at.lon} lat={at.lat} self={id} />}
+      {land && flows && flows.came.length > 0 && <PropGroup id="entity:came" title="Where its land came from"><Flows land={land} line={line!} which="came" /></PropGroup>}
+      {land && flows && flows.went.length > 0 && <PropGroup id="entity:went" title="Where its land went"><Flows land={land} line={line!} which="went" /></PropGroup>}
+      {others.length > 0 && <PropGroup id="entity:others" title={`Others in its events (${others.length})`} folded><WhoIsIn list={others} /></PropGroup>}
+      {e.type_id !== 'body' && <NamedIn key={id} id={id} />}
       <PropGroup id={history ? 'entity:notes-history' : 'entity:notes'} title="Notes and pictures" folded={history}>
       {/* (D547, properties-32) As tall as its text; one line while empty. */}
-      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
+      <OwnText self={id} title={e.name} value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
       {e.type_id !== 'body' && <PropGroup id="entity:names" title="Names over time"><NamesSection id={id} /></PropGroup>}
+      {political && w.all('sequence').length > 0 && <PropGroup id="entity:shots" title="Shots it is seen in" folded><ShotLines list={shotsSeeing(id)} /></PropGroup>}
       {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. (D547, properties-30,
           views-105) At the end, and one short line while it has none. */}
       <ThingMaps thing={{ entity: id }} />
@@ -813,24 +797,26 @@ function inTimelineHere(w: World, f: EffectRow): boolean {
   return !!ev && (!store.engine || store.engine.inTimeline(f, ev));
 }
 
+/** One of a country's territorial changes: when, by what, and what it gained and lost in it on the map viewed. */
+interface ChangeLine { key: string; eventId: string; time: Instant | null; label: string; changes: LandChange[]; gained: number; lost: number }
 /**
- * A country's territorial changes in date order: the starting map, each event once, and each change
- * made without an event on its own date.
+ * A country's territorial changes in date order: the starting map, each event once, and each change made without an event on
+ * its own date; those that gave it land on any map, and (D678) those that took some of it on the map viewed.
  */
-function changeRows(w: World, changes: EffectRow[]): Array<{ key: string; eventId: string; time: Instant | null; label: string }> {
-  const rows: Array<{ key: string; eventId: string; time: Instant | null; label: string }> = [];
-  const seen = new Set<string>();
-  for (const f of changes) {
-    if (isUntracked(f)) { rows.push({ key: f.id, eventId: f.event_id, time: fromStore(f.at_day!, f.at_ms ?? 0), label: 'Without an event (kept with the starting map)' }); continue; }
-    if (seen.has(f.event_id)) continue;
-    seen.add(f.event_id);
-    const ev = w.get('event', f.event_id);
-    if (!ev) continue;
-    rows.push(isBaseEvent(ev.id)
-      ? { key: ev.id, eventId: ev.id, time: null, label: 'The starting map' }
-      : { key: ev.id, eventId: ev.id, time: fromStore(ev.start_day, ev.start_ms), label: ev.name });
+function changeRows(w: World, id: string, land: LandLedger | null): ChangeLine[] {
+  const rows = new Map<string, ChangeLine>();
+  const add = (key: string, eventId: string, time: Instant | null, label: string) => { let r = rows.get(key); if (!r) rows.set(key, (r = { key, eventId, time, label, changes: [], gained: 0, lost: 0 })); return r; };
+  const ofEvent = (eventId: string) => { const ev = w.get('event', eventId); return !ev ? null : isBaseEvent(eventId) ? add(eventId, eventId, null, 'The starting map') : add(eventId, eventId, fromStore(ev.start_day, ev.start_ms), ev.name); };
+  const alone = (key: string, eventId: string, t: Instant) => add(key, eventId, t, 'Without an event (kept with the starting map)');
+  for (const f of w.rows('effect')) {
+    if (!resolutionOf(f).set.some(([, v]) => v === id) || !inTimelineHere(w, f)) continue;
+    if (isUntracked(f)) alone(f.id, f.event_id, fromStore(f.at_day!, f.at_ms ?? 0)); else ofEvent(f.event_id);
   }
-  return rows.sort((a, b) => (a.time ? (b.time ? compare(a.time, b.time) : 1) : b.time ? -1 : 0));
+  for (const m of land?.lines.get(id)?.marks ?? []) {
+    const c = m.change, r = isBaseEvent(c.eventId) && Number.isFinite(c.t.day) ? alone(c.effects.find((k) => rows.has(k)) ?? c.effects[0] ?? `${c.t.day}:${c.t.ms}`, c.eventId, c.t) : ofEvent(c.eventId);
+    if (r) { r.changes.push(c); r.gained += m.gained; r.lost += m.lost; }
+  }
+  return [...rows.values()].sort((a, b) => (a.time ? (b.time ? compare(a.time, b.time) : 1) : b.time ? -1 : 0));
 }
 
 /** (D550, properties-75) How a change will be seen, in words that do not contradict themselves. */
@@ -891,8 +877,8 @@ function EventPanel({ id }: { id: string }) {
   const makeShot = <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot <Icon name="open" size={12} /></button>;
   // (D547, properties-45) Recording starts with the clock inside the event: at its start if the clock is outside it.
   const inside = compare(s.time, start) >= 0 && compare(s.time, end ?? start) <= 0;
-  // (D547, properties-9) Opened from a country's Territory: the way back to it.
-  const back = s.propBack?.to === id && w.get('entity', s.propBack.from) ? s.propBack : null;
+  // (D678) What it did: the map before it and after it, and what each country gained and lost.
+  const land = useLand(), drawn = !base && !!eventFacts(w).get(id)?.drawn, shots = base ? [] : shotsAcross(w, e);
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away; open while it has none, so
   // + Renaming and + Annexation are in view (D592).
   const changesGroup = (
@@ -947,16 +933,15 @@ function EventPanel({ id }: { id: string }) {
   );
   return (
     <div className="panel" data-testid="event-panel">
-      {back && <button className="link back-link" onClick={() => s.set({ selection: { kind: 'entity', id: back.from }, propBack: null })} data-testid="prop-back"><Icon name="arrow-left" size={12} /> {w.get('entity', back.from)!.name}</button>}
       <h3 className="name-top">{base ? <>The starting map<Help text="The map before any event; changes made without an event are kept with it." /></> : <>
         {/* (D550, properties-78) The event type's colour beside its name, as a country's. */}
         <TypeDot typeId={e.type_id} />
         <NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEvent(wd, id, { name: n }))} testId="event-panel-name" />
-        <DesignButton />
         <MoreSettings>
           <button className="danger" onClick={() => { deleteEventsAsked([id]); if (!store.world?.get('event', id)) s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); }} data-testid="event-delete">Delete this event</button>
         </MoreSettings>
       </>}</h3>
+      {!base && <div className="page-kind"><span className="muted" data-testid="event-line">{w.get('event_type', e.type_id)?.name ?? 'Event'} · {sayWhen(start, end, calendarNow())}</span><StatusButton kind="event" id={id} /><DesignButton /></div>}
       {/* (D580, feedback-21) A History Health problem said where the event is: what it clashes with, the way to it. */}
       {(() => { const clash = s.problemEvents().get(id); return clash ? <div className="problem-line" data-testid="event-problem"><span className="problem-mark">!</span> {clash.length ? <>Clashes with {clash.slice(0, 3).map((n) => `“${n}”`).join(', ')}{clash.length > 3 ? ` and ${clash.length - 3} more` : ''}.</> : 'Has a problem in its history.'} <button className="small link" onClick={() => s.set({ dialog: 'health' })} data-testid="event-problem-show">History Health</button></div> : null; })()}
       {w.all('branch').length > 0 && (() => {
@@ -974,6 +959,7 @@ function EventPanel({ id }: { id: string }) {
           <span className="muted">Disaster</span> {th.name} ›
         </div>
       ))}
+      {drawn && <div className="page-top"><BeforeAfter id={id} />{land && <LandChanged land={land} events={[e]} />}</div>}
       {!base && <>
         <PropGroup id="event:event" title="Event">
         <label>Type<span className="row-inline"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
@@ -984,7 +970,7 @@ function EventPanel({ id }: { id: string }) {
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
-        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
+        {!drawnTest(w)(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
         <div className="buttons">
           {s.recordEventId === id
             // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
@@ -1009,9 +995,10 @@ function EventPanel({ id }: { id: string }) {
         <TakesPartGroup key={id} eventId={id} />
         <PropGroup id="event:description" title="Notes and pictures">
         {/* (D547, properties-32, properties-97) As tall as its text; the same name as a country's notes. */}
-        <GrowText value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />
+        <OwnText self={id} title={e.name} value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
+        <NamedIn key={`named-${id}`} id={id} />
         {recording && changesGroup}
         {/* (D520, history-84) On History and the Timeline, folded, with Make a shot inside. */}
         <PropGroup id={presentFolded ? 'event:presentations-folded' : 'event:presentations'} title="In presentations" folded={presentFolded}>
@@ -1035,6 +1022,8 @@ function EventPanel({ id }: { id: string }) {
         {s.pageNow() === 'timeline' && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
           <ChangeLookSelect event={id} none="As the shot's look" testId="event-look-here" />
         </label>}
+        {/* (D678) The shots that show its time. */}
+        {shots.length > 0 && <><h4>Shots that show its time</h4><ShotLines list={shotsInOrder(w).filter((x) => shots.includes(x.id)).map((x) => ({ id: x.id, name: x.name, st: settingsOf(x) }))} /></>}
         </PropGroup>
         {!w.all('event_group').length && <PropGroup id="event:groups" title="Chapters">
         <GroupChecks eventId={id} />
@@ -1083,60 +1072,3 @@ function RenameInEvent({ eventId, owners }: { eventId: string; owners: Array<{ i
   );
 }
 
-/**
- * (D530, mapstudio-59) On Map Studio a click on a place shows its ground: land or sea, its height or depth (the map's
- * terrain with its strokes, at the sea level of the date viewed).
- */
-function GroundHere({ lon, lat }: { lon: number; lat: number }) {
-  const s = useStore();
-  const space = s.world!.get('map_space', s.spaceId);
-  const ground = terrainSourceOf(space) ? s.terrainOf(space, s.time) : null;
-  if (!ground) return terrainSourceOf(space) ? <div className="muted" data-testid="point-ground">Reading the ground…</div> : null;
-  const carved = sculpted(ground.grid, ground.key, stampsAt(sculptOf(space), s.time), (space?.radius_m ?? 6371008.8) / 1000);
-  const h = heightAt((carved ?? ground).grid, lon, lat), sea = seaLevelAt(seaLevelPoints(space), s.time), above = h - sea;
-  const m = (v: number) => `${Math.round(Math.abs(v)).toLocaleString()} m`;
-  return (
-    <div className="stat" data-testid="point-ground">
-      {above >= 0 ? <><b>Land</b>, {m(above)} above the sea</> : <><b>Sea</b>, {m(above)} deep</>}
-      {Math.abs(sea) > 0.5 && <span className="muted"> (the sea {m(sea)} {sea > 0 ? 'above' : 'below'} today's)</span>}
-    </div>
-  );
-}
-
-function PointPanel({ lon, lat }: { lon: number; lat: number }) {
-  const s = useStore();
-  const w = s.world!;
-  if (!s.layerId) return null;
-  const p = lonLatToVec(lon, lat);
-  const value = s.engine!.valueAtPoint(s.spaceId, s.layerId, p, s.time);
-  const face = w.arrangement(s.spaceId).locate(p);
-  const a = s.engine!.latest(s.spaceId, s.layerId, face, s.time);
-  const ev = a ? w.get('event', a.eventId) : null;
-  const next = s.engine!.nextChange(s.spaceId, s.layerId, [face], s.time);
-  const owner = value ? w.get('entity', value) : null;
-  return (
-    <div className="panel" data-testid="point-panel">
-      <h3>Place</h3>
-      {/* (D549, properties-74) As the rest of the app writes a position. */}
-      <div className="muted" data-testid="point-where">{Math.abs(lat).toFixed(2)}°{lat >= 0 ? 'N' : 'S'}, {Math.abs(lon).toFixed(2)}°{lon >= 0 ? 'E' : 'W'}</div>
-      {s.pageNow() === 'map' && <GroundHere lon={lon} lat={lat} />}
-      <div className="stat" data-testid="point-owner">
-        On {momentText(s.time)}: {owner ? <><span className="swatch" style={{ background: owner.color }} /> <b>{owner.name}</b></> : <b>nobody</b>}
-      </div>
-      {ev && <div>Since {isBaseEvent(ev.id)
-        ? (a!.t.day === -Infinity ? 'the starting map' : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>a change without an event</a>)</>)
-        : <>{fmt(a!.t, 'day')} (<a onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })}>{ev.name}</a>)</>}</div>}
-      <div>{next ? <>Until {fmt(next, 'day')}</> : 'No later change recorded'}</div>
-      <div className="buttons">
-        {owner && <button onClick={() => s.set({ selection: { kind: 'entity', id: owner.id } })}>Open {owner.name}</button>}
-        {/* (D549, properties-85) A city founded where the click was, on the date viewed. */}
-        <button onClick={async () => {
-          const name = await s.askText('Put a city here', 'Name of the city', '', 'Put it here');
-          if (!name?.trim()) return;
-          const cid = s.execute((wd) => cmd.createEntity(wd, { type_id: 'settlement', name: name.trim() }));
-          if (cid) { s.execute((wd) => cmd.placeCharacter(wd, { spaceId: s.spaceId, entity: cid, lon, lat, mode: placementMode() })); s.set({ selection: { kind: 'entity', id: cid } }); }
-        }} data-testid="point-put-city">Put a city here…</button>
-      </div>
-    </div>
-  );
-}

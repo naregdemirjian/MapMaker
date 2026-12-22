@@ -115,3 +115,22 @@ python3 -I $K/planet_sheets.py $W/now $W/before docs/research/map-studio/satelli
 - `planet_sheets.py`: nine full-size pictures (under 1 MB) and three sheets of three columns.
 - The second planet (`sheet-4`): `SEED=23`, the places
   `[["world",0,0,0],["range",-34,39.5,5.3],["equator",-8.4,-9,5.3],["east",27,3,5.3]]`.
+
+## The globe and the fade (D4010, D4011)
+
+```sh
+cp $K/globe-look.e2e.ts e2e/_globe-look.e2e.ts           # (never committed there)
+KEEP=$W/kept11 OUT=$W/globe node --disable-warning=ExperimentalWarning e2e/_globe-look.e2e.ts
+SEED=11 KEEP=$W/kept11 OUT=$W/fade LOOKS=mapcolour FADE='[-79,-23,7]' node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts
+```
+
+- `globe-look.e2e.ts` opens the project `planet-close.e2e.ts` kept, and photographs the globe of its Earth map and
+  of its planet's map, far and near (`PLACES`), in the present satellite colours and in the satellite colours
+  (`LOOKS`), shown as "Your map" and as "Photo" (`SHOWN`). Ten minutes: the globe is drawn by the processor here.
+  It opens the globe once on each map before photographing: at its first opening on a map the globe shows the map it
+  showed before for a while. `WAIT=40000` waits longer before each picture (the present colours' finer picture
+  is laid late).
+- `FADE='[lon, lat, zoom]'` in `planet-close.e2e.ts` slows the colours' coming in from 0.45 s to a minute and
+  photographs the map on the way (`fade-NN.png`, NN of 64 in). `FADE_WORLD=earth` does it on the project's Earth map
+  (with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1`): very slow here, a drawing of the Earth close in takes
+  the processor many seconds.

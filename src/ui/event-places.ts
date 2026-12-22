@@ -94,6 +94,10 @@ export function landBox(world: World, engine: Engine, spaceId: string, layerId: 
     if (!ids) { const ty = world.get('entity', st.value)?.type_id; if (ty !== 'polity' && ty !== 'faction') continue; }
     faces.push(f);
   }
+  return facesBox(world, spaceId, faces);
+}
+/** Where some parcels lie (some 3,000 of them looked at). */
+export function facesBox(world: World, spaceId: string, faces: readonly number[]): PlaceBox | null {
   if (!faces.length) return null;
   const arr = world.arrangement(spaceId), pts: Array<[number, number]> = [];
   const step = Math.max(1, Math.ceil(faces.length / 3000));

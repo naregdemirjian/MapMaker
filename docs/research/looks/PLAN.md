@@ -435,6 +435,9 @@ and its looks with names. Tried first: `step-3/trial.jpg`)
 - **Pressed**: a thing is chosen (and flown to by a double press, as in the lists); a look opens its page; a group chooses everything in it: lit on
   the map, and at the right the group's own page: name, colour, note, what is in it by kind (*Countries 4 · Cities 1 · Lines 3*: a press
   goes to those), under it the parts of the kind open, *Change* saying *All 4 countries in it* or *laid over each in it*.
+- **Anything chosen with anything** on this page (left over from step 4c, needed here): a road or a sea with a city or a country, by Ctrl on the map, by
+  *Choose all 14*, by *All 9 in it* of a group. What they share is changed at once, *Colour · Effects · Name*, in one undo step. The rest of the app
+  goes on with a choice of one kind of table.
 - **Put in order** by dragging rows, one or many chosen (Ctrl, Shift), onto a group; by a right click on a row or on the map (*Move to …*, *New group
   from these 5 …*), which today serves countries, cities and people and then every kind; from the panel's head. A look dropped on a group asks
   with two words what is meant: *Put it in here · Give it to the 14 in it*. Everything one undo step.
@@ -444,7 +447,7 @@ and its looks with names. Tried first: `step-3/trial.jpg`)
   chosen in 0.2 s, 300 things moved in 0.3 s.
 
 **Step 6: tried with hundreds of things**
-- A project made by a script as a user's would be: 200 countries, 500 cities, 100 people, 300 areas, lines and points, 60 strikes, 150 events, 40 looks,
+- A project made by a script (`big-project.ts`, there since step 4c) as a user's would be: 200 countries, 500 cities, 100 people, 300 areas, lines and points, 60 strikes, 150 events, 40 looks,
   25 groups. Ten tasks done by real presses, with their clicks and seconds, before (the build of D660) and now. What is slow or hard is mended.
 - The long test's steps on Looks run one after another and each alone; the open points gathered on the way (this section's entries and the
   decisions' last lines) are done or put down as not wanted.
@@ -470,6 +473,6 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 3 | done, 22 December (D7007), checked in the app | `step-3/`; the stage: `StrikeStage.tsx`, `strike-stage.ts`, its examples `strike-samples.ts`, what lies under the pointer `strike-under.ts`; the looks: `strike-look-commands.ts`; the row of pictures and the foot shared with border changes: `look/LookCards.tsx`. Left: other kinds of disaster, a shot's own look |
 | 4 | done, 22 December (D7005), checked in the app | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
 | 4b | done, 22 December (D7006), checked in the app | `step-4b/`; looks by parts: `src/domain/part-looks.ts`; the look itself or this one: `look-itself.ts` behind `look-edit.ts`; the look in hand: `look-hand.ts`; the row *Yours*: `look/Yours.tsx`; pictures: `LookPicture.tsx`. A look worn by 300 changed: under 0.3 s |
-| 4c | built, 22 December (D7008) | `step-4c/`; the page for every kind: `NamePart` in `look/CountryParts.tsx`; what each has and starts from: `src/domain/name-looks.ts`, `src/render-engine/own-name.ts`; names pressed: `lastNames` in `look-press.ts` |
-| 5 | – | |
-| 6 | – | |
+| 4c | done, 22 December (D7008), checked in the app | `step-4c/`; the page for every kind: `NamePart` in `look/CountryParts.tsx`; what each has and starts from: `src/domain/name-looks.ts`, `src/render-engine/own-name.ts`; names pressed: `lastNames` in `look-press.ts` |
+| 5 | being built | |
+| 6 | – | the large project is there: `big-project.ts` |

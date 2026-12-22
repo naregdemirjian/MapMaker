@@ -51,6 +51,8 @@ const DRAWN = {
   square: `<path d="M4.5 4.5h7v7h-7z" ${FILL}/>`, triangle: `<path d="M8 3.6l5 8.8H3z" ${FILL}/>`, ring: '<circle cx="8" cy="8" r="4.8"/>', burst: '<path d="M8 2.5v11M2.5 8h11M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>',
   cloud: '<path d="M4.6 12.4a2.7 2.7 0 01-.3-5.4 3.8 3.8 0 017.4-.6 3 3 0 01-.4 6z"/>', half: `<circle cx="8" cy="8" r="5"/><path d="M8 3a5 5 0 010 10z" ${FILL}/>`, frame: '<path d="M2.5 4.5h11v7h-11z"/>',
   text: '<path d="M3.5 4h9M8 4v8.5"/>', at: '<circle cx="8" cy="8" r="2.4"/><path d="M10.4 5.6v3.2a1.6 1.6 0 003.1-.8A5.5 5.5 0 108 13.5a5.4 5.4 0 003-.9"/>', line: '<path d="M3 13L13 3"/>', curve: '<path d="M2.5 11.5c1.5-8 9.5-8 11 0"/>', handle: `<circle cx="8" cy="8" r="5.2"/><circle cx="8" cy="8" r="1.4" ${FILL}/>`,
+  // How far a thing is (a half: to be checked; the plain ring: nothing said)
+  draft: '<circle cx="8" cy="8" r="5" stroke-dasharray="2.1 1.8"/>', done: '<circle cx="8" cy="8" r="5.6"/><path d="M5.4 8.3l1.8 1.8 3.4-3.9"/>', none: '<circle cx="8" cy="8" r="5"/><path d="M5.6 8h4.8"/>',
   dashed: '<path d="M2 8h3M6.8 8h2.6M11.2 8H14"/>', shift: '<path d="M2.5 8h7M7 5l3 3-3 3M13 4v8"/>', hidden: '<circle cx="8" cy="8" r="4.8" stroke-dasharray="2 2"/>',
 } as const;
 
