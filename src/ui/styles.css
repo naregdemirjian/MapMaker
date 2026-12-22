@@ -600,6 +600,12 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .view-hour { margin-left: auto; flex: none; white-space: nowrap; color: var(--muted); }
 .view-hour select { margin-left: 4px; }
 .view-mark { font-size: 11px; padding: 0 4px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
+/* (D682) The views saved last, a line each. */
+.view-saved { display: flex; flex-direction: column; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.studio-bar .view-menu button.view-line { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 8px; font-size: 12px; text-align: left; background: none; border: 1px solid transparent; border-radius: 3px; }
+.studio-bar .view-menu button.view-line:hover { background: var(--panel2); filter: none; }
+.view-line > .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-line > .muted { flex: none; font-size: 11px; }
 .view-note { color: var(--muted); font-size: 11px; padding: 4px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 /* The docking panels (D234): groups of tabbed panels in rows and columns, edges between them dragged to resize,
    floating windows over them. */

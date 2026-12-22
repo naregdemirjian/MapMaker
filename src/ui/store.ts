@@ -389,13 +389,14 @@ export class AppStore {
   /** (In Plan nothing is opened: its notes keep their own places.) */
   private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
   private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
-  private goTo(to: Step, anew = false): void {
+  private goTo(to: Step, anew = false, there?: () => void): void {
     const { page, space, branch, shot, selection, multi, time, camera } = to;
     this.walking = true;
     try {
       if (page !== this.pageNow()) this.setPage(page);
       if (space && space !== this.spaceId) this.openMap(space);
       if (branch !== this.branch) this.setBranch(branch);
+      there?.();
       this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
       if (camera) this.setCamera(camera);
     } finally { this.walking = false; }
@@ -409,6 +410,8 @@ export class AppStore {
   }
   /** (D681) One of the things opened before, opened again as it was left. */
   revisit(to: Step): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true); }
+  /** (D682) To a place kept (a saved view), as something opened; `there`: what else is put as it was, once its map is open. */
+  visit(to: Step, there?: () => void): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true, there); }
   canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
   /** The page whose link opened the one shown now. */
   linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }
@@ -1037,7 +1040,7 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string {
+  cameraKey(): string {
     if (this.galaxyPicture()) return `${this.spaceId}#picture`;
     // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
     const row = this.seesRow() ? 'row' : '';

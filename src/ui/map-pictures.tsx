@@ -21,11 +21,12 @@ import { MapRenderer, type PassName } from '../render-engine/map-renderer.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { isStarMap } from '../world-model/star-map.ts';
 import { isPaleoEarth, planetOf, simOf } from '../world-model/world-settings.ts';
+import { DEFAULT_SKY } from '../space/sky-look.ts';
 import { settingsOf } from './shot-actions.ts';
 import { store } from './store.ts';
 
 /** What a small picture shows. */
-export type PictureOf = { shot: string } | { space: string; t: Instant; branch: string; camera: Camera; /** The camera is made for the picture's own shape, not for the map's in the window (D678). */ fit?: boolean; plain?: Plain };
+export type PictureOf = { shot: string } | { space: string; t: Instant; branch: string; camera: Camera; /** The camera is made for the picture's own shape, not for the map's in the window (D678). */ fit?: boolean; plain?: Plain; /** (D682) Seen as the Map or the Terrain, whatever is on now; and the size of the map its camera was for. */ seen?: string; size?: [number, number] };
 /** (D678) Drawn as a diagram of the land, on the plain ground: with the others than `who` grey, or the land an event changed outlined. */
 export interface Plain { who?: string; changed?: string }
 
@@ -44,7 +45,7 @@ function stampOf(of: PictureOf): string {
   const head = store.journal.head;
   if ('shot' in of) return `${head}`;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
-  return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
+  return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, of.seen ?? store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
 }
 const scale = (): number => Math.min(2, window.devicePixelRatio || 1);
 
@@ -156,7 +157,7 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
     r.render(g, v, looked, engine, id, f.t, f.opts);
     return pic;
   }
-  const plain = !!diagram || (!set && store.flatView(id, false) === 'map'), { view, options, t, ls } = frameSetup(looked, shot, frame, plain ? { ...def, passes: def.passes.filter((x) => x !== 'terrain' && !(diagram?.who && x === 'features')) } : def, sw, sh, basemap, ground, null, engine);
+  const plain = !!diagram || (!set && (('seen' in of && of.seen) || store.flatView(id, false)) === 'map'), { view, options, t, ls } = frameSetup(looked, shot, frame, plain ? { ...def, passes: def.passes.filter((x) => x !== 'terrain' && !(diagram?.who && x === 'features')) } : def, sw, sh, basemap, ground, null, engine);
   view.unit = LINES; view.key += '|small';
   if (plain && options.terrain) options.terrain = { ...options.terrain, look: null };
   r.render(g, view, looked, engine, id, t, { ...options, transparent: false, moving: false, holdNames: false, fillAround: false });
@@ -183,7 +184,8 @@ function othersGrey(world: World, who: string): World {
 const OTHERS = '#6e7177';
 /** A map through a camera, filling a picture `w` by `h`. */
 function mapShot(of: Exclude<PictureOf, { shot: string }>, space: MapSpaceRow, w: number, h: number): ShotSettings {
-  const [ws, hs] = store.mapSize, seen = store.seenSpace(space), { meridian: _held, ...cam } = of.camera;
+  const [ws, hs] = of.size ?? store.mapSize, now = store.seenSpace(space), { meridian: _held, ...cam } = of.camera;
+  const seen = now && of.seen && space.kind === 'space' ? { ...now, layout: of.seen === 'row' ? 'side-by-side' as const : 'orbits' as const, look: { ...(now.look ?? DEFAULT_SKY), chart: of.seen === 'chart' } } : now;
   const camera = of.fit ? cam : cam.projection === 'globe' ? posterCamera(cam, [ws, hs], [w, h]) : { ...cam, zoom: cam.zoom + (seen?.layout === 'side-by-side' ? 0 : Math.log2(Math.max(1, (h * ws) / (w * hs)))) };
   return { ...defaultShot(of.space, camera, of.t, of.t, 24, 0), width: w, height: h, overlays: [], branch: of.branch, labels: false, cities: false, characters: false, graticule: false, ...(space.kind === 'space' && seen ? { spaceSeen: seen } : {}) };
 }

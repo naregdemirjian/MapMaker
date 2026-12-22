@@ -81,7 +81,7 @@ export function touchedBy(diffs: readonly RowDiff[], get: Get): StepWork {
       // (Settings of the project by name.)
       case 'meta': {
         const [k, kind, of] = String(r.key).split(':');
-        if (k === 'status' && of) touch(kind as WorkKind, of, '.'); else if (LOOKS.test(k)) works.add('l');
+        if (k === 'status' && of) touch(kind as WorkKind, of, '.'); else if (k === 'view') works.add('m'); else if (LOOKS.test(k)) works.add('l');
         break;
       }
       // (What a map is drawn of: its land, its stars, its streets.)

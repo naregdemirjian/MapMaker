@@ -8644,6 +8644,41 @@ try {
     await page.evaluate((ids) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.deleteEvents(w, ids)); m.store.set({ selection: null }); return m.store.flush(); }, ids);
   });
 
+  await h.step('Saved views (D682): the place, the date and the layers kept under a name; back to them from another room; renamed; found; a shot of one; deleted and brought back', async () => {
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const state = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return { page: s.pageNow(), day: s.time.day, lon: s.camera.lon, zoom: s.camera.zoom, layers: s.world.rows('layer').filter((l: any) => l.space_id === s.spaceId).map((l: any) => `${l.id}:${l.visible}`).sort().join() }; });
+    const put = (day: number, lon: number, zoom: number) => page.evaluate(([day, lon, zoom]) => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setTime({ day, ms: 0 }); s.setCamera({ ...s.camera, lon, zoom }); }, [day, lon, zoom]);
+    await put(320_000, 23.5, 3.25);
+    const was = await state();
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('maps'));
+    await page.getByTestId('save-view').click(); await page.getByTestId('ask-input').fill('The Aegean'); await page.getByTestId('ask-ok').click();
+    const row = page.getByTestId('view-row-The Aegean'); await row.waitFor();
+    // Elsewhere: another room, date and place, a layer hidden.
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, l = s.world.rows('layer').find((x: any) => x.space_id === s.spaceId && x.visible); s.execute((w: any) => m.bench.commands.updateLayer(w, l.id, { visible: 0 })); });
+    await put(300_000, -60, 1); await page.getByTestId('studio-timeline').click(); await page.waitForFunction(() => (window as any).__mapmaker.store.pageNow() === 'timeline');
+    // Back from the View menu.
+    await page.getByTestId('menu-view').click(); await page.getByTestId('saved-view-The Aegean').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.pageNow() === 'history');
+    await page.waitForFunction((zoom) => Math.abs((window as any).__mapmaker.store.camera.zoom - zoom) < 0.01, was.zoom);
+    const now = await state();
+    assert.deepEqual([now.page, now.day, now.lon, now.layers], ['history', was.day, was.lon, was.layers]);
+    // Renamed in its row; found by its name; a shot of it.
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('maps'));
+    await row.dblclick(); await page.getByTestId('shot-rename').fill('Aegean Sea'); await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+k'); await page.getByTestId('find').waitFor(); await page.keyboard.type('aegean sea');
+    await page.locator('[data-testid="search-result"][data-kind="view"]').waitFor(); await page.keyboard.press('Escape'); await page.getByTestId('find').waitFor({ state: 'detached' });
+    const named = page.getByTestId('view-row-Aegean Sea');
+    await named.click({ button: 'right' }); await page.getByTestId('view-shot').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.mode === 'present' && s.world.get('sequence', s.shotId)?.name === 'Aegean Sea'; });
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, id = s.shotId; s.setPage('history'); s.set({ shotId: null }); s.execute((w: any) => m.bench.commands.deleteSequence(w, id)); s.openList('maps'); });
+    await h.screenshot('saved-views');
+    // Deleted, brought back, and away again.
+    await named.click({ button: 'right' }); await page.getByTestId('view-delete').click(); await named.waitFor({ state: 'detached' });
+    await page.keyboard.press('Control+z'); await named.waitFor();
+    await named.click({ button: 'right' }); await page.getByTestId('view-delete').click(); await named.waitFor({ state: 'detached' });
+  });
+
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;

@@ -7,6 +7,7 @@ import { asks as isAsked, find, foundOf, narrows, plainAsk, type Ask, type Found
 import { looseEnds, openEnds, type LooseEnd } from '../../domain/loose.ts';
 import type { LandLedger } from '../../domain/land-ledger.ts';
 import { eventSpots, eventsNear } from '../../domain/thing-history.ts';
+import { savedView } from '../../domain/views.ts';
 import { lonLatToVec, angle } from '../../geo-kernel/vec.ts';
 import type { World } from '../../world-model/world.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -19,6 +20,7 @@ import type { InView } from '../in-view.ts';
 import { landNow } from '../land.ts';
 import { chapterEvents, eventsFrame, goToMoment, nearAngle } from '../page-facts.ts';
 import { planning } from '../plan/turn.ts';
+import { openView } from '../saved-views.ts';
 import { openShot } from '../shot-actions.ts';
 import { store, type Selection } from '../store.ts';
 import { openThing } from '../things.ts';
@@ -55,6 +57,7 @@ export function endRun(): void { run = null; tell(); }
 
 /** Whether a thing is still there. */
 export function isThere(w: World, x: At): boolean {
+  if (x.kind === 'view') return !!savedView(w, x.id);
   return !!w.get(x.kind === 'chapter' ? 'event_group' : x.kind === 'shot' ? 'sequence' : x.kind === 'map' ? 'map_space' : x.kind, x.id);
 }
 /** What is asked under "When", as two moments (null: not understood). */
@@ -104,7 +107,7 @@ export function findNow(a: Ask, land: LandLedger | null, view: InView | null): F
   const open = a.loose ? new Set(looseOpen(a.loose).map((l) => `${l.on}:${l.id}`)) : null;
   return find({
     world: w, engine: store.engine, events: eventsHere(), land, when: whenRead(a.when), where, now: Date.now(),
-    changed: (kind, id) => (kind === 'relation' || kind === 'layer' ? null : timesOf(kind, id)?.changed.at ?? null),
+    changed: (kind, id) => (kind === 'view' ? savedView(w, id)?.made ?? null : kind === 'relation' || kind === 'layer' ? null : timesOf(kind, id)?.changed.at ?? null),
     loose: open ? (kind, id) => open.has(`${kind}:${id}`) : undefined,
   }, a);
 }
@@ -126,6 +129,7 @@ export const answersKey = (land: LandLedger | null, view: InView | null): string
 export function goThere(x: At): void {
   const s = store, w = s.world!, e = s.engine;
   if (x.kind === 'shot') { openShot(x.id); return; }
+  if (x.kind === 'view') { openView(x.id); return; }
   // (In Presentation what is found stays there: the shot's frame goes to it, or it is chosen.)
   if (s.mode === 'present' && x.kind !== 'map') { if (x.kind === 'chapter') s.set({ selection: { kind: 'chapter', id: x.id }, multi: null }); else goToResult({ kind: x.kind, id: x.id }); return; }
   if (x.kind === 'chapter') {
