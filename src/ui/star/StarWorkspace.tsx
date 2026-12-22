@@ -16,6 +16,7 @@ import { ShotsPanel, ShotEditor, ShotTimeline, ShotToolBar } from './StarShots.t
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { STAR_CLASSES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, starDistance, type Star, type StarClass } from '../../world-model/stars.ts';
 import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
+import { in3D } from '../../render-engine/camera.ts';
 import { STAR_TOOLS, filterStars, filterIsOn, newGroup } from './tools.ts';
 import { StarInspector } from './StarInspector.tsx';
 import { StyleLists, StyleInspector, StyleOptions } from './Style.tsx';
@@ -248,12 +249,14 @@ function HintBar() {
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Drag to move the map, wheel to zoom; click empty space for the map’s own settings.';
+  // (D6000) In 3D the mouse has more to do: said beside what the tool does.
+  const deep = s.mode === 'world' && in3D(s.camera) ? 'Drag turns · Right-drag moves · Scroll zooms · Middle-drag flies' : '';
   const quiet = !useHelp().on;
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
-      <span className="hint plan-away" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
+      <span className="hint plan-away" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help>{deep && <> {deep}</>}</> : deep ? (s.starMode === 'style' ? deep : `${deep} · ${keyWords(hint)}`) : keyWords(hint)}</span>
       <PlanHint />
       <span className="plan-away status-now"><LastChange /></span>
       <JobsPlace />

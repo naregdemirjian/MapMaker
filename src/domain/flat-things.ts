@@ -107,13 +107,16 @@ export function densify(g: number[], step: number): number[] {
 }
 const riverCache = new WeakMap<Thing, number[]>();
 /** A river's water between its banks: from `source` metres wide at its first point to `mouth` at its last. */
-export function riverOutline(t: Thing): number[] {
-  let r = riverCache.get(t);
+export function riverOutline(t: Thing, geom: number[] = t.geom, least: [number, number] | null = null): number[] {
+  // (D8004) `geom`: a part of it (to the shore); `least`: widths it is drawn at least, at its source and its mouth
+  // (far out a river is under a pixel wide: it is then drawn as a line that widens, not kept).
+  const whole = geom === t.geom && !least;
+  let r = whole ? riverCache.get(t) : undefined;
   if (r) return r;
-  const c = chaikin(t.geom, 2), total = lineLength(c) || 1;
+  const c = chaikin(geom, 2), total = lineLength(c) || 1;
   // (Points no further apart than a fortieth of its length, so that it widens smoothly along long straight stretches.)
   const g = densify(c, total / 40), n = g.length / 2;
-  const w0 = Number(t.props.source ?? 2), w1 = Number(t.props.mouth ?? 12);
+  const w0 = Math.max(Number(t.props.source ?? 2), least?.[0] ?? 0), w1 = Math.max(Number(t.props.mouth ?? 12), least?.[1] ?? 0);
   const left: number[] = [], right: number[] = [];
   let along = 0;
   for (let i = 0; i < n; i++) {
@@ -128,7 +131,7 @@ export function riverOutline(t: Thing): number[] {
   }
   r = [...left];
   for (let i = n - 1; i >= 0; i--) r.push(right[i * 2], right[i * 2 + 1]);
-  riverCache.set(t, r);
+  if (whole) riverCache.set(t, r);
   return r;
 }
 

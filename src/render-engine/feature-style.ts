@@ -2,6 +2,8 @@
 // layer's style, then the feature's own. Read by the renderer and the interface; kept apart from the
 // data, so that changing a look never touches history.
 
+import type { Effect } from './country-look.ts';
+
 /** The kinds of feature layer: what each holds. */
 export type FeatureKind = 'area' | 'line' | 'point';
 export const FEATURE_KINDS: FeatureKind[] = ['area', 'line', 'point'];
@@ -40,6 +42,8 @@ export interface FeatureStyle {
   size?: number;
   /** Whether the name is written on the map. */
   showName?: boolean;
+  /** (D7002) Shadows, glows, outlines and, on an area, all that a country can wear (read by `effectListOf`). */
+  effects?: Effect[];
 }
 
 export const DEFAULT_FEATURE_STYLE: Record<FeatureKind, FeatureStyle> = {
@@ -54,7 +58,7 @@ export function featureStyle(kind: FeatureKind, layerStyle: string | undefined, 
     let o: Record<string, unknown> = {};
     try { o = text ? (JSON.parse(text) as Record<string, unknown>) ?? {} : {}; } catch { o = {}; }
     const out: Record<string, unknown> = {};
-    for (const k of Object.keys(DEFAULT_FEATURE_STYLE.area).concat(Object.keys(DEFAULT_FEATURE_STYLE.line), Object.keys(DEFAULT_FEATURE_STYLE.point))) if (o[k] !== undefined && o[k] !== null) out[k] = o[k];
+    for (const k of Object.keys(DEFAULT_FEATURE_STYLE.area).concat(Object.keys(DEFAULT_FEATURE_STYLE.line), Object.keys(DEFAULT_FEATURE_STYLE.point), 'effects')) if (o[k] !== undefined && o[k] !== null) out[k] = o[k];
     return out as FeatureStyle;
   };
   return { ...DEFAULT_FEATURE_STYLE[kind], ...pick(layerStyle), ...pick(own) };

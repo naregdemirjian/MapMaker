@@ -292,6 +292,7 @@ function MapPanel() {
           <li><b>Click</b> a star to select it; its name, rank, groups and notes open here.</li>
           <li><b>Shift+drag</b> across the map, or use the list's search and filters, to select many and change them together.</li>
           <li><b>Right-click</b> a star for the quick menu.</li>
+          <li><b>3D</b>, at the bottom left of the map, shows the stars where they stand in space: drag turns, right-drag moves, scroll zooms, middle-drag flies in and out.</li>
           <li>Press <span className="kbd">{keyWords('Ctrl+F')}</span> to find any star, group, power, tool or command by name.</li>
         </ol>
         <p className="muted">Stars are the same on every date. Who holds them, and how that changes, is drawn in <b>Territory</b> mode.</p>

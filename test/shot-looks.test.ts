@@ -195,3 +195,11 @@ test('keys added, replaced, moved, eased and removed; a setting with none no lon
   assert.deepEqual(withoutRowKeys(t, 'entity', ['x']), []);
   assert.equal(withoutRowKeys(t, 'entity', ['y']).length, 1);
 });
+
+test('(D7002) a world shown with other looks is told from the one it is a view of: its revision has a fraction', () => {
+  const world = new World();
+  const id = cmd.createEntity(world, { name: 'A', type_id: 'polity' }).result;
+  const seen = shotWorld(world, { entity: { [id]: { color: '#000000' } } }), other = shotWorld(world, { entity: { [id]: { color: '#ffffff' } } });
+  assert.equal(world.revision % 1, 0);
+  assert.ok(seen.revision % 1 > 0 && other.revision % 1 > 0 && seen.revision % 1 !== other.revision % 1);
+});

@@ -91,11 +91,9 @@ export function ReframeDialog() {
   const apply = () => {
     if (!plan.rf) return;
     const label = centreStar && facing === 'keep' ? `Put ${centreStar.name} at the centre of "${space.name}"` : centreStar ? `Re-centre and turn "${space.name}"` : `Turn "${space.name}"`;
-    const tilt = s.camera.tilt;
     const out = s.execute((w) => cmd.reframeStarMap(w, s.spaceId, plan.rf!, { beyond: mode, label }));
     if (!out) return;
-    s.goHome();
-    if (tilt) s.setCamera({ ...s.camera, tilt });
+    s.goHome(); // (In 3D it stays in 3D.)
     close();
     s.result(out.removed ? `${out.removed.toLocaleString()} ${out.removed === 1 ? 'star' : 'stars'} beyond the edge ${out.removed === 1 ? 'was' : 'were'} deleted. Undo brings ${out.removed === 1 ? 'it' : 'them'} back.` : out.radiusLy !== radius ? `The map now reaches ${out.radiusLy} light-years.` : 'Done.');
   };

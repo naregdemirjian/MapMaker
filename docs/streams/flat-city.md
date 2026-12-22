@@ -6,13 +6,33 @@ Branch `claude/flat-city` · decisions in `docs/streams/flat-city-decisions.md`,
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: set up. The branch starts from the joined copy at D660.
+- **22 December 2026, D8000: the overhaul of flat landscape maps is planned, not built; it awaits the user's go.**
+  The plan, six sheets for the user and the study: `docs/research/flat-maps/landscape-quality/` (`PLAN.md` first).
+  Five decisions are the user's (the plan's part 5). Next, on the go: the plan's steps 1 to 3 (colours and lines
+  tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
+
+- **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
+  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012). **Open: step 9, finer ground** (measured, D8009: needs a
+  session of its own); textures of woods, rock and water; valleys carved by water in a built range; city maps'
+  own overhaul. The user has not yet seen the result in their own app.
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "Flat maps and city maps."
+- 22 December 2026 (D8000): "Creating a flat map, for both city and landscape ones, it's just extremely bad and feels
+  very inconvenient. From small tools like a lake only being able to be drawn with a straight tool. And then
+  everything feels extremely manual. And whenever I change some parts of the land, the quality of the actual map
+  drops down severely. So this needs a good overhaul for the actual quality of the map. The terrain, and also just
+  basic flat views of the maps. So plan how we can extremely improve the quality of these flat maps. For now
+  especially focus on landscapes. And how we adjust the landscapes themselves. So maybe first focus on the quality of
+  just the maps alone, how good they look, and the different views of them (especially a terrain view of the a flat
+  map). This is a big improvement I'm hoping you understand. So plan how we will do this, analyse other flat maps,
+  and also just overall maps of landscapes and stuff like that, including terrain maps and the lot. And the inbetween
+  of a decently looking terrain but also very minimalistic. Everything all the sort. The colours, the mild textures
+  and everything like that"
 
 ## What is yours
 
@@ -41,4 +61,14 @@ New files of the area are yours too: name them so that it shows.
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **Looking at a flat map in the test browser**: `docs/research/flat-maps/landscape-quality/kit/lib.mjs` opens a
+  new Region at 1,916 × 1,118 and gives the user's hands (clicks, strokes, the wheel) at places in kilometres;
+  `tour2.mjs` to `tour5.mjs` use it (build first; each needs a free port). Heights can be given whole through
+  `__mapmaker.bench.flat.heightsFromPicture` (`tour5.mjs`).
+- **Where each fault of D8000 sits in the code**: `landscape-quality/CAUSES.md`.
+- A Region of 500 × 350 km has heights every 500 m (about a million cells for any map); the brush's first size is
+  150 m on every map.
+- The sheets are remade with `kit/sheets.py <scratch> sheets` from the tours' pictures in a scratch folder (`t2` to
+  `t5`, `mock`, `refs`); the sketches with `land.py` then `looks.py`.
