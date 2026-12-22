@@ -3,6 +3,17 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12001. The user's answers on the areas; the old branches stay until the user deletes them (22 December 2026)
+
+Asked after D12000, the user said: "maps of the solar system and solar system map are the same thing" (area 5
+stays one area); the map making studio is "the map studio, and also just map making in terms of actual terrain and
+stuff in general" (area 4's page says so now, with where it meets the Earth area); and to delete the eight older
+`claude/` branches (blissful-ride, epic-hawking, gallant-thompson, nifty-pascal, side-17968754092507,
+upbeat-ptolemy, youthful-lovelace, youthful-ride), each 0 commits ahead of `main` by GitHub's count. Deleting was
+refused from a session, both by `git push --delete` and by GitHub's interface for programs (403: writes of that
+kind are not let through): the user deletes them on GitHub's branches page. Not tried again. The main line's
+session took the joined copy in by the new rules on its own (D661), the first join made under them.
+
 ### D12000. Many areas at once: a branch, a page and a session for each, the joined copy between them (22 December 2026)
 
 **Why.** The user is about to work on ten areas of the software at the same time, each a major task of many

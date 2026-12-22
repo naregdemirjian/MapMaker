@@ -13,6 +13,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "The map making studio for fictional maps."
+- 22 December 2026, asked what that covers: "yep the map studio, and also just map making in terms of actual terrain
+  and stuff in general."
+
+So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
+maker, whatever map it is for.
 
 ## What is yours
 
@@ -27,8 +32,11 @@ New files of the area are yours too: name them so that it shows.
 
 ## Neighbours
 
-- **The Earth** shares `src/terrain/` and the terrain's drawing: see its page.
-- **Flat maps and city maps** are another area, though made in the same studio.
+- **The Earth**: making terrain is yours; the Earth's own ground (its heights, photographs and detail as shipped)
+  and how terrain is drawn (`terrain-gl.ts`, `look.ts`) are the Earth area's. The two meet there: take in the joined
+  copy before touching the drawing, and keep the change small.
+- **Flat maps and city maps** are another area, though made in the same studio; a region map's ground
+  (`flat-ground.ts`) is theirs.
 - The gallery of new maps (`MapGallery.tsx`) and the studio's page (`shell/`) are shared.
 - **Globe**: shows invented planets on the sphere.
 

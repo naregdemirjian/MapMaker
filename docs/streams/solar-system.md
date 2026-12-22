@@ -13,6 +13,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "Maps of the solar system. Solar system map (and its views and stuff like that)."
+- 22 December 2026, asked whether those are two things: "maps of the solar system and solar system map are the same
+  thing". One area.
 
 ## What is yours
 

@@ -12,7 +12,7 @@ older line of `CLAUDE.md` differ on branches or records, this page holds.
 | 1 | Globe view | `claude/globe` | `globe.md` | D1000 to D1999 |
 | 2 | The Earth map and the Earth's terrain | `claude/earth` | `earth.md` | D2000 to D2999 |
 | 3 | Galaxy maps and the Galaxy Studio | `claude/galaxy` | `galaxy.md` | D3000 to D3999 |
-| 4 | Map Studio: making invented maps | `claude/map-studio` | `map-studio.md` | D4000 to D4999 |
+| 4 | Map Studio: making maps and their terrain | `claude/map-studio` | `map-studio.md` | D4000 to D4999 |
 | 5 | The solar system: its maps and views | `claude/solar-system` | `solar-system.md` | D5000 to D5999 |
 | 6 | Star maps | `claude/star-maps` | `star-maps.md` | D6000 to D6999 |
 | 7 | Looks | `claude/looks` | `looks.md` | D7000 to D7999 |
