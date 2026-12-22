@@ -137,7 +137,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The plan of the overhaul** is `docs/research/disasters/OVERHAUL_PLAN.md` (D13000): its steps table and its
   progress table say what is next. Build one step a sub-session.
 - **Photographing the app**: `docs/research/disasters/overhaul/README.md`; `lib.mjs` there opens an Earth map at the
-  user's size (the window must be 2,552 × 1,308 for a map of 1,916 × 1,118) and holds the helpers. A photograph in
+  user's size (the window must be 2,582 × 1,308 for a map of 1,916 × 1,118; 2,552 before the join of 22 December) and holds the helpers. A photograph in
   software drawing takes 10 to 90 seconds; a thousand strikes placed one by one take 3 seconds, by the brush 10 ms.
 - **Where things lie on the sea today**: only drought, earthquake, wildfire and bombardment are placed with "land
   only" (`defaultLook` in `disasters.ts`); a thing without a look (kept from before D362, or made by the Conditions
