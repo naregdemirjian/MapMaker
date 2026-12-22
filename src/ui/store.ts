@@ -32,6 +32,7 @@ import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.t
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
+import { ownRock } from './mapcolour-source.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -1756,6 +1757,7 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      if (def && ownRock(def)) own = false; // (Map Studio, D4015: an airless or molten world keeps its own rock's colours)
       // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
       // (D4009: today's land in detail by the close-in rule from its own heights, once made; the climate's picture meanwhile.)
       if (own && def && ground.key.includes(':relief:')) { const whole = simWholeCover(def, ground.grid, ground.key, () => this.notify()); if (whole) return whole; }

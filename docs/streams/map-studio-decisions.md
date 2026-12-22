@@ -3,6 +3,23 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4016. Satellite colours: a world of bare rock keeps its own (22 December 2026)
+
+**Why.** The Globe area's note: in these colours a lava world was "a pale desert with nothing molten". So were the
+airless, the scorched and the hothouse world: four of the fifteen kinds the app offers, coloured as if a climate had made
+soil on them.
+
+**What** (`ownRock`, `src/ui/mapcolour-source.ts`). Where there is too little air for liquid water (D261) or the rock is
+baked dry (from 100 °C, D259) the planet keeps its own rock's colours in this choice too, as a quick planet without life
+does: on the map, close in, on the globe, in films and posters. Read from the planet's settings; a test names the four.
+Other areas' files, a line beside the related ones each: `src/ui/store.ts` (`coverOf`), `src/ui/components/MapView.tsx`,
+`src/presentation/export-driver.ts`.
+
+**Seen** in the app, the four from afar, before and now: `pictures/planets-2/sheet-bare-rock.jpg`.
+
+**Left.** The cold world with hardly any air (Mars's) lies just above the line and has the climate's grey ground. A
+planet baked on one side only has sand there, where the app's own look has dark rock.
+
 ### D4015. Satellite colours on a planet: its snow and deserts beside the Earth's (22 December 2026)
 
 **Why.** Beside the Earth's pictures a planet still showed (the main session's look): snow on smooth high deserts as

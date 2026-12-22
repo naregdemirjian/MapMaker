@@ -83,6 +83,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   basins pale, the deserts' edges redder; a wider belt between desert and forest. Pictures: `pictures/planets-2/`. Left: Australia's
   strong reds have no cause on a planet; the engine rains too little on high ranges, so a dry planet's have less snow
   than the Himalaya. The satellite colours are done: nothing more is planned for them.
+- 22 December 2026: **a world of bare rock keeps its own rock's colours in the satellite colours too (D4016)**: lava,
+  airless, scorched and hothouse worlds were Earth-like deserts. `pictures/planets-2/sheet-bare-rock.jpg`.
 
 ## What the user asked for
 
