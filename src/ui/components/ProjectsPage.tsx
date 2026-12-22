@@ -15,6 +15,7 @@ import { openMenu } from './ContextMenu.tsx';
 import { Modal, VersionsDialog } from './Dialogs.tsx';
 import { carryKept } from '../drafts.ts';
 import { startJob, jobFor, useJobs } from '../jobs.ts';
+import { Icon } from './Icon.tsx';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -308,7 +309,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
       <header className="pp-head">
         {/* (start-41) The version number is in Help › About Map Maker. */}
         <Globe /><span className="pp-title">{over ? 'Projects' : 'Map Maker'}</span>
-        {over && <button className="pp-close" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close">×</button>}
+        {over && <button className="pp-close icon-only" aria-label="Close" title="Close (Esc)" onClick={close} data-testid="pp-close"><Icon name="close" /></button>}
       </header>
       <div className="pp-body">
         <nav className="pp-nav">
@@ -341,8 +342,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
               {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
               {/* (start-1, D552) The very first start: two big choices, not one line in an empty box. */}
               {!s.projects.length && !s.appUnreachable && <div className="pp-welcome" data-testid="pp-welcome">
-                <button className="pp-big" onClick={() => setAsking('new')} data-testid="pp-welcome-new"><span className="pp-big-icon">+</span><b>Start a new project</b><small>Choose its first map: the Earth, a planet of your own, a city, the stars…</small></button>
-                <button className="pp-big" onClick={() => setView('examples')} data-testid="pp-welcome-examples"><span className="pp-big-icon"><Globe size={30} /></span><b>Open an example</b><small>A finished project to look through and change</small></button>
+                <button className="pp-big" onClick={() => setAsking('new')} data-testid="pp-welcome-new"><span className="pp-big-icon"><Icon name="plus" size={24} /></span><b>Start a new project</b><small>Choose its first map: the Earth, a planet of your own, a city, the stars…</small></button>
+                <button className="pp-big" onClick={() => setView('examples')} data-testid="pp-welcome-examples"><span className="pp-big-icon"><Globe size={24} /></span><b>Open an example</b><small>A finished project to look through and change</small></button>
               </div>}
               {/* (start-2) The project chosen opens with one click or Enter. */}
               {current && !filter.trim() && <div className="pp-carry-row"><button className="primary pp-carry" onClick={() => open(current)} data-testid="pp-carry-on" title={current.name}>{current.id === openId ? 'Go back to' : 'Carry on with'} “{current.name}” <span className="key">Enter</span></button></div>}
@@ -384,7 +385,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                       </div>
                       <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
                         onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p)); }}
-                        onDoubleClick={(e) => e.stopPropagation()}>⋯</button>
+                        onDoubleClick={(e) => e.stopPropagation()}><Icon name="more" /></button>
                     </div>
                   </div>
                   );
@@ -393,7 +394,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             </>}
             {view === 'examples' && (
               <div className="pp-rows">
-                <p className="muted pp-note"><Help text="Finished projects to explore and change; Build and open makes your own copy." /></p>
+                <p className="muted pp-note"><Help said label="About the examples" text="Finished projects to explore and change; Build and open makes your own copy." /></p>
                 {examples.filter((x) => match(x.name)).map((x) => (
                   <div key={x.id} className="pp-row example-row">
                     <div><b>{x.name}</b><div className="muted">{x.about}</div></div>
@@ -419,12 +420,12 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
               </div>
             )}
           </div>
-          <footer className="pp-foot">
+          {view === 'home' && current && <footer className="pp-foot">
             {/* (starmap-124) One New project (at the top), one close (×, Esc); a project's place is under Information. */}
             {/* (dialogs-67, D555) No folder path here (Projects folder… shows it on hover); (start-16) Open only when it can open. */}
             <span className="pp-where" />
-            {view === 'home' && current && <button className="pp-open" onClick={() => open(current)} data-testid="pp-open">{current.id === openId ? 'Go back to it' : 'Open'}</button>}
-          </footer>
+            <button className="pp-open" onClick={() => open(current)} data-testid="pp-open">{current.id === openId ? 'Go back to it' : 'Open'}</button>
+          </footer>}
         </main>
         {infoOn && view === 'home' && (
           <aside className="pp-info" aria-label="Information" data-testid="pp-info">

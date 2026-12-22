@@ -9,6 +9,7 @@ import { NumberField } from '../inputs.tsx';
 import { Keyed, KeyPart, KeyThing } from './Keyed.tsx';
 import { EFFECT_DEFAULTS, countryLookOf, type Effect } from '../../render-engine/country-look.ts';
 import { DASHES, DASH_NAMES, DEFAULT_BORDER, layerBordersOf, pairKey, type BorderStyle, type DashKind, type LayerBorders } from '../../render-engine/border-look.ts';
+import { Icon } from './Icon.tsx';
 
 /** An editor of one border style. */
 export function BorderStyleEditor({ value, onChange, idPrefix }: { value: BorderStyle; onChange: (next: BorderStyle) => void; idPrefix: string }) {
@@ -104,7 +105,7 @@ export function CountryBordersSection({ id }: { id: string }) {
         return (
           <div key={pairKey(p.a, p.b)} className="effect" data-testid="pair-border">
             <div className="effect-head"><strong>With {o?.name ?? '?'}</strong>
-              <button className="small danger" onClick={() => save(b.pairs.filter((q) => pairKey(q.a, q.b) !== pairKey(p.a, p.b)))} title="An ordinary border again">✕</button>
+              <button className="small danger icon-only" onClick={() => save(b.pairs.filter((q) => pairKey(q.a, q.b) !== pairKey(p.a, p.b)))} title="An ordinary border again"><Icon name="close" size={12} /></button>
             </div>
             <KeyThing table="layer" id={layer.id} base={['style', 'borders', 'pairs', { where: { a: p.a, b: p.b }, nth: 0 }, 'style']} label={`Border of ${w.get('entity', p.a)?.name ?? '?'} and ${w.get('entity', p.b)?.name ?? '?'}`}>
               <BorderStyleEditor value={p.style} onChange={(v) => save(b.pairs.map((q) => (pairKey(q.a, q.b) === pairKey(p.a, p.b) ? { ...q, style: v } : q)))} idPrefix="pair" />

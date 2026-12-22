@@ -61,6 +61,56 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D665. The tidy-up, stages 3 to 5: the window, the panels, the windows and the start, screen by screen (22 December 2026)
+
+**Shared files reshaped, for every area:** the frame (`src/ui/shell/`), both style sheets, and small parts of most screens.
+Take in the joined copy before starting.
+
+**Why**: D654's points 3, 5, 6, 11 to 18 and 20: text on lines, panels each with their own edges and headings, tabs in two
+rows, the same button in nine looks, the map with an empty band when a project opens.
+
+**The window**: the top bar in one row (menus | studios | the map | find, undo, view | the project; two rows only when the
+window is small), one row of options, tabs always in one row (those that do not fit wait behind a »), the panel's own ≡ and
+fold seen under the pointer, one line at the foot. The Time bar needs no tab row: its handle, × and ≡ stand in the bar, and
+its years have their room. The map's + − ⌂ joined at its lower right. **A map fills its room when a project opens** (the
+first view was worked out before the window's size was known) and cannot be moved off its own room.
+
+**The panels**: everything starts 20 px in (`--edge`), folds hang before it; a section is a line and a 13 px heading; a
+field is a grey label and its box under it across the panel; ticks before their words; rows 24 px; a value that repeats the
+usual one says nothing. The star maps' screen, the flat maps' tools and layers, the gallery of maps, the Planet Studio, every
+window and the start window on the same rules. A "?" stays on the line of its words; alone on a line it says what it is about.
+
+**Measured** (`docs/research/ui-tidy/audit.mjs`, 15 screens): for each screen, before → now: text sizes 6 to 11 → 3 or 4 (14 → 5 in
+all); text within 2 px of a line 11 to 50 → 0 (up to 6 in Presentation, Export and New event: names cut with an …, no
+faults); words off their button's middle up to 17 → 0 or 1; things to click under 20 px 4 to 27 → 0 to 3; clicks on plain
+boxes 36 to 41 → 0 (3 on Looks); left edges in a panel 15 to 42 → 12 to 19 (Looks 26, Presentation 32, Export 49: their
+forms stand in columns); button looks 21 to 38 → 6 to 22.
+
+**Not reached, knowingly**: D654's marks of 6 button looks a screen and 6 left edges a panel. The measure counts tabs, list
+rows, the map's buttons and the "?" as looks of their own, and every column of a list as an edge; the buttons proper are the
+4 kinds.
+
+**Checked**: type check, every test (1,620: one failed, `star-bar`, which looked for the star screen's bar by its old class
+name; the bar was right, the test's search mended and run again), build; every room and window looked at beside the pictures before,
+six screens at 1,000 × 640 too. Not run: the browser tests (the user's rule); two of them brought in line with the new parts.
+
+### D664. The tidy-up, stage 2: one set of parts, and drawn icons (22 December 2026)
+
+**Shared files reshaped, for every area:** `src/ui/styles.css` (the block "The parts"), `src/ui/components/Icon.tsx` (new),
+and one line or more in 95 screens' files.
+
+**Why**: D654's points 7 to 10: 76 looks of buttons, symbols typed from fonts (▾ × ✎ ☰ 🔒 …) that each computer draws in its
+own way, and clicks on plain boxes that neither Tab nor a screen reader finds.
+
+**What**: a button is 24 px high (32 at a window's foot), 12 px words, corners of 3; four kinds: plain, blue (the one main
+thing), chosen (dark blue with a blue line), quiet (no box until the pointer is on it). A button of one icon is 24 by 24.
+Fields, menus, chips and sliders match them side by side. **Every icon is drawn** by one part, `<Icon name="…">`: 40 of them, on
+one 16 px grid with one line. Rows of lists are reached with Tab and chosen with Enter (`src/ui/rows.ts`). Names of keys, the
+arrow some names end in and the symbols drawn on the timeline stay letters.
+
+**Held from now on** by `test/ui-style.test.ts`: a typed icon in a screen's file fails there. The browser tests that read a typed
+symbol now read the state it stood for.
+
 ### D663. The tidy-up, stage 1: one font, five text sizes, one spacing ruler, one small colour set (22 December 2026)
 
 **Shared files reshaped, for every area:** `src/ui/styles.css` and `src/ui/star/star.css`. Take in the joined copy before

@@ -35,6 +35,7 @@ import { readStudioDraft, writeStudioDraft, applyPlanet } from '../studio-drafts
 import { emptyUndo, record, sealed, type UndoState } from '../undo.ts';
 import { UndoButtons, useUndoScope } from './UndoButtons.tsx';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 type StepId = 'star' | 'planet' | 'interior' | 'air' | 'life' | 'history' | 'explore' | 'edit';
 const STEPS: Array<[StepId, string]> = [['star', '1 Star and orbit'], ['planet', '2 Planet'], ['interior', '3 Interior and plates'], ['air', '4 Air and water'], ['life', '5 Life and biomes'], ['history', '6 History'], ['explore', '7 Explore and use'], ['edit', '8 Edit']];
@@ -193,7 +194,7 @@ function SetByHand({ id, label, natural, value, unit, digits, min, max, onSet }:
 /** The mark of a setting the land is made from (D258): changing it makes the land again; all the others keep it. */
 function NewLand() {
   // (planets-76, -77, D544) A small dot; what it means in its hint.
-  return <span className="studio-land" aria-label="new land" title="New land: changing this makes the planet's land again, which takes a few seconds. Settings without this dot keep the land as it is.">●</span>;
+  return <span className="studio-land" aria-label="new land" title="New land: changing this makes the planet's land again, which takes a few seconds. Settings without this dot keep the land as it is."><Icon name="record" size={12} /></span>;
 }
 
 /** A labelled slider, linear or logarithmic, with its value. */
@@ -896,7 +897,7 @@ export function PlanetStudio() {
             const at = def.preset !== 'custom' ? def.preset as PresetId : fromKind as PresetId | null;
             const label = (id: PresetId) => (second ? PRESETS[id].kind ?? PRESETS[id].name : PRESETS[id].name);
             return <button className={`small ${kindsOpen ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={kindsOpen} onClick={() => setKindsOpen(!kindsOpen)} data-testid="studio-start-from"
-              title="Start from a ready-made kind of world: it replaces the settings (Undo takes it back)">Start from{at && PRESETS[at] ? `: ${label(at)}${def.preset === 'custom' ? ' (changed)' : ''}` : ''} ▾</button>;
+              title="Start from a ready-made kind of world: it replaces the settings (Undo takes it back)">Start from{at && PRESETS[at] ? `: ${label(at)}${def.preset === 'custom' ? ' (changed)' : ''}` : ''} <Icon name="down" size={12} /></button>;
           })()}
           {kindsOpen && <div className="studio-kinds" role="menu" aria-label="Kinds of world" data-testid="studio-kinds">
             {(second ? WORLD_KINDS : (Object.keys(PRESETS) as PresetId[]).filter((id) => !PRESETS[id].second)).map((id) => (
@@ -914,7 +915,7 @@ export function PlanetStudio() {
         {leftOff && <div className="studio-resumed" data-testid="studio-resumed">
           <span><b>Where you left off</b> ({editing ? (leftOff.count ? `${leftOff.count === 1 ? 'one change' : `${leftOff.count} changes`} not applied` : 'nothing left to apply') : 'not made into a map yet'}){leftOff.meanwhile > 0 ? ` · the map's planet changed meanwhile (${leftOff.meanwhile === 1 ? 'one setting' : `${leftOff.meanwhile} settings`})` : ''}</span>
           <button className="link" onClick={() => { setDef(base); if (editing) setName(editing.name); setLeftOff(null); }} data-testid="studio-start-again">{editing ? 'Start from the map as it is' : 'Start a new planet'}</button>
-          <button className="link" onClick={() => setLeftOff(null)} aria-label="Put this away" data-testid="studio-resumed-hide">×</button>
+          <button className="link icon-only" onClick={() => setLeftOff(null)} aria-label="Put this away" data-testid="studio-resumed-hide"><Icon name="close" size={12} /></button>
         </div>}
         {/* (planets-7, D541) The name and the button that makes the map, in one place seen from every step. */}
         <span className="studio-use-row">
@@ -924,7 +925,7 @@ export function PlanetStudio() {
         </span>
         {/* (D498) The app's own Undo and Redo, acting on the studio's steps while it is open. */}
         <span className="studio-undo"><UndoButtons ids={['studio-undo', 'studio-redo']} className="small" arrows /></span>
-        <button className="close" onClick={close} aria-label="Close" data-testid="studio-close">×</button>
+        <button className="close icon-only" onClick={close} aria-label="Close" data-testid="studio-close"><Icon name="close" /></button>
       </header>
       <nav className="studio-steps">
         {STEPS.map(([id, label]) => <button key={id} className={step === id ? 'on' : ''} onClick={() => { setStep(id); setCard(null); }} data-testid={`studio-step-${id}`}>{label}</button>)}
@@ -990,8 +991,8 @@ export function PlanetStudio() {
                   <input type="color" value={`#${b.color.map((v) => v.toString(16).padStart(2, '0')).join('')}`} onChange={(e) => patch((d) => { const h = e.target.value; d.life.customBiomes[i].color = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as [number, number, number]; })} title="Its colour from space" />
                   <label title="The biome grows where the year's mean temperature is between these">Warmth over the year (°C) <input type="number" value={b.tempC?.[0] ?? -50} onChange={(e) => patch((d) => { d.life.customBiomes[i].tempC = [Number(e.target.value) || 0, d.life.customBiomes[i].tempC?.[1] ?? 60]; })} /> to <input type="number" value={b.tempC?.[1] ?? 60} onChange={(e) => patch((d) => { d.life.customBiomes[i].tempC = [d.life.customBiomes[i].tempC?.[0] ?? -50, Number(e.target.value) || 0]; })} /></label>
                   <label title="The biome grows where the year's rain and snow is between these">Rain a year (mm) <input type="number" value={b.precipMm?.[0] ?? 0} onChange={(e) => patch((d) => { d.life.customBiomes[i].precipMm = [Number(e.target.value) || 0, d.life.customBiomes[i].precipMm?.[1] ?? 10_000]; })} /> to <input type="number" value={b.precipMm?.[1] ?? 10_000} onChange={(e) => patch((d) => { d.life.customBiomes[i].precipMm = [d.life.customBiomes[i].precipMm?.[0] ?? 0, Number(e.target.value) || 0]; })} /></label>
-                  {i > 0 && <button className="small" onClick={() => patch((d) => { const l = d.life.customBiomes; [l[i - 1], l[i]] = [l[i], l[i - 1]]; l.forEach((x, k) => { x.priority = k; }); })} title="Move it up: it wins over the one above where both fit" data-testid={`studio-biome-up-${i}`}>↑</button>}
-                  <button className="small studio-event-remove" onClick={() => patch((d) => { d.life.customBiomes.splice(i, 1); d.life.customBiomes.forEach((x, k) => { x.priority = k; }); })} title="Remove this biome">×</button>
+                  {i > 0 && <button className="small icon-only" onClick={() => patch((d) => { const l = d.life.customBiomes; [l[i - 1], l[i]] = [l[i], l[i - 1]]; l.forEach((x, k) => { x.priority = k; }); })} title="Move it up: it wins over the one above where both fit" data-testid={`studio-biome-up-${i}`}><Icon name="arrow-up" size={12} /></button>}
+                  <button className="small studio-event-remove icon-only" onClick={() => patch((d) => { d.life.customBiomes.splice(i, 1); d.life.customBiomes.forEach((x, k) => { x.priority = k; }); })} title="Remove this biome"><Icon name="close" size={12} /></button>
                 </div>
               ))}
               <button className="small" data-testid="studio-add-biome" onClick={() => patch((d) => { d.life.customBiomes.push({ id: `biome-${Date.now().toString(36)}`, name: 'New biome', color: [180, 90, 160], tempC: [10, 30], precipMm: [500, 2000], priority: d.life.customBiomes.length }); })}>+ Biome</button>
@@ -1012,13 +1013,13 @@ export function PlanetStudio() {
                 {/* (planets-48, D541) One sentence: when, how long, how strong; × at its end takes the whole event away. */}
                 <span className="studio-event-line">from <input type="number" value={e.startMa} min={0} onChange={(ev) => patch((d) => { d.history.events[i].startMa = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Starts, million years ago" /> million years ago, for <input type="number" value={e.durationMyr} min={0} onChange={(ev) => patch((d) => { d.history.events[i].durationMyr = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Lasts, million years" /> million years, strength <input type="number" step={0.1} value={e.strength} min={0} max={10} onChange={(ev) => patch((d) => { d.history.events[i].strength = Math.max(0, Number(ev.target.value) || 0); })} aria-label="Strength" /> <span className="muted">(1 = usual)</span></span>
                 {pending.added.includes(e) || pending.changed.includes(e) ? <span className="muted small" data-testid="studio-event-waiting" title="Worked out with the other edits waiting (8 Edit)">waiting</span> : null}
-                <button className="small studio-event-remove" onClick={() => patch((d) => { d.history.events.splice(i, 1); })} title="Remove this event">×</button>
+                <button className="small studio-event-remove icon-only" onClick={() => patch((d) => { d.history.events.splice(i, 1); })} title="Remove this event"><Icon name="close" size={12} /></button>
               </div>
             ))}
             <button className="small" data-testid="studio-add-event" onClick={() => patch((d) => { d.history.events.push({ id: `event-${Date.now().toString(36)}`, kind: 'rift', startMa: Math.min(200, (d.simulation.spanMyr ?? 500) / 2), durationMyr: 50, strength: 1 }); })}>+ Geological event</button>
           </>}
           {step === 'edit' && <>
-            <HelpNote id="planet-edit-intro" times={1}>Click the planet to choose a place, then pick what happened. <Help text="Click a place, pick what happened, add edits, then re-run once." /></HelpNote>
+            <HelpNote id="planet-edit-intro" times={1}>Click the planet to choose a place, then pick what happened.{'\u00a0'}<Help text="Click a place, pick what happened, add edits, then re-run once." /></HelpNote>
             <div data-testid="studio-edit-place">{place ? `Place: ${fmt(Math.abs(place.at[1]), 1)}° ${place.at[1] >= 0 ? 'N' : 'S'}, ${fmt(Math.abs(place.at[0]), 1)}° ${place.at[0] >= 0 ? 'E' : 'W'}, on the map of ${place.ma > 0 ? `${fmt(place.ma)} million years ago` : 'today'}` : 'No place chosen yet.'}</div>
             <label className="studio-slider"><span>What happened</span>
               <select value={editKind} onChange={(e) => setEditKind(e.target.value as EditKind)} data-testid="studio-edit-kind">
@@ -1036,7 +1037,7 @@ export function PlanetStudio() {
                   return <li key={e.id} data-testid="studio-pending-edit">
                     <details className="studio-pending-more"><summary><b>{e.note ?? eventName(e.kind)}</b></summary>{e.at ? ` at ${fmt(Math.abs((e.clicked ?? e).at![1]), 1)}° ${(e.clicked ?? e).at![1] >= 0 ? 'N' : 'S'}, ${fmt(Math.abs((e.clicked ?? e).at![0]), 1)}° ${(e.clicked ?? e).at![0] >= 0 ? 'E' : 'W'}` : ''}, from {fmt(e.startMa)} million years ago. {k?.follows}
                     {e.at && e.clicked && distanceKm(e.at, e.clicked.at, def.body.radiusKm) >= 50 && <span className="muted" data-testid="studio-edit-moved"> Made where the crust clicked on the map of {e.clicked.ma > 0 ? `${fmt(e.clicked.ma)} million years ago` : 'today'} was {fmt(e.startMa)} million years ago: {fmt(Math.abs(e.at[1]), 1)}° {e.at[1] >= 0 ? 'N' : 'S'}, {fmt(Math.abs(e.at[0]), 1)}° {e.at[0] >= 0 ? 'E' : 'W'}, {fmt(Math.round(distanceKm(e.at, e.clicked.at, def.body.radiusKm) / 10) * 10)} km from there (its plate has moved since).</span>}
-                    {' '}<button className="small" onClick={() => patch((d) => { d.history.events = d.history.events.filter((x) => x.id !== e.id); })} title="Take this edit away">×</button>
+                    {' '}<button className="small icon-only" onClick={() => patch((d) => { d.history.events = d.history.events.filter((x) => x.id !== e.id); })} title="Take this edit away"><Icon name="close" size={12} /></button>
                     {est && <Figures rows={est.figures} testid="studio-estimate" />}
                     </details>
                   </li>;
@@ -1044,7 +1045,7 @@ export function PlanetStudio() {
                 {pending.changed.map((e) => <li key={e.id}>Changed: {e.note ?? eventName(e.kind)}, now from {fmt(e.startMa)} million years ago.{estimates.get(e.id) && <Figures rows={estimates.get(e.id)!.figures} testid="studio-estimate" />}</li>)}
                 {pending.removed.map((e) => <li key={e.id}>Taken away: {e.note ?? eventName(e.kind)}, from {fmt(e.startMa)} million years ago.</li>)}
               </ul>
-              <details className="studio-help"><summary title="More about re-running">?</summary><p className="muted">Estimates only; the re-run measures them. History before the earliest edit is kept.</p></details>
+              <details className="studio-help"><summary>About these estimates</summary><p className="muted">Estimates only; the re-run measures them. History before the earliest edit is kept.</p></details>
               <button className="primary" onClick={() => simulate()} disabled={progress !== null} data-testid="studio-rerun">Re-run the history ({pending.count === 1 ? 'one edit' : `${pending.count} edits`})</button>
               <span className="muted"> Edits wait for this, since each changes the whole history and that takes a while; other settings re-run by themselves.</span>
             </div>}
@@ -1061,22 +1062,22 @@ export function PlanetStudio() {
             </div>}
           </>}
           {step === 'explore' && <>
-            <HelpNote id="planet-explore-intro" times={1}>Pick a layer above the picture; drag or play time below. <Help text="Choose a layer above the picture; drag or play the history below it." /></HelpNote>
+            <HelpNote id="planet-explore-intro" times={1}>Pick a layer above the picture; drag or play time below.{'\u00a0'}<Help text="Choose a layer above the picture; drag or play the history below it." /></HelpNote>
             {/* (planets-45, D541) How the layers are worked out, and what is kept: behind a small ?. */}
-            <details className="studio-help"><summary title="How these are worked out">?</summary>
+            <details className="studio-help"><summary>How these are worked out</summary>
             {['temperature', 'temperatureMonth', 'precipitation', 'precipitationMonth', 'currents', 'ice'].includes(layer) && <p className="muted">The climate of today over today's land and sea: a seasonal energy balance, winds from the circulation cells, rain carried by them and raised by mountains, the sea's currents.</p>}
             {['koppen', 'biome', 'satellite'].includes(layer) && <p className="muted">Today's biomes: Köppen-Geiger climates by Peel and others' rules; biomes by warmth and dryness (rain over the evaporation the warmth and sunlight allow), with wetlands, ice and mountains from the water and the heights; the planet's own biomes where they fit. Changing plants or biomes in step 5 redraws them at once.</p>}
             {second
               ? <p className="muted" data-testid="studio-past-note">At an earlier moment, the sea, the climate, the water and the life are that moment's own: the planet's water over the land as it stood then, and the same air and sunlight worked out over that land and sea. The crust's age, thickness and making are today's.</p>
               : ['temperature', 'precipitation', 'biome', 'satellite'].includes(layer) && <p className="muted" data-testid="studio-past-note">At an earlier moment, the temperature, rain and biomes are that moment's own: the same climate worked out over its own land and sea, starting from the climate the history had then (no lakes or wetlands, which need today's water). The other climate, water and life layers are today's.</p>}
             {['water', 'rivers', 'runoff', 'iceThickness'].includes(layer) && <p className="muted">Today's water: what the rain leaves after evaporation runs off; hollows fill until they spill or their lakes evaporate all they get (salt lakes); rivers by how much water they carry; ice sheets grown in today's climate.</p>}
-            <p className="muted">The map follows the history <Help text="The map follows this history: today at the present, earlier dates further back." /></p>
+            <p className="muted">The map follows the history{'\u00a0'}<Help text="The map follows this history: today at the present, earlier dates further back." /></p>
             {/* (D269) What is worked out for the planet at every point is kept with the project. */}
             {second && (() => {
               const state = editing ? foundationState(editing) : null;
               return <p className="muted" data-testid="studio-kept-note">{state === 'kept'
-                ? <>Kept with the project. <Help text="Read from the project as it was made; nothing recomputed." /> </>
-                : state === 'made' ? <>Made now. <Help text="Worked out now and saved; it opens the same next time." /> </> : ''}
+                ? <>Kept with the project.{'\u00a0'}<Help text="Read from the project as it was made; nothing recomputed." /> </>
+                : state === 'made' ? <>Made now.{'\u00a0'}<Help text="Worked out now and saved; it opens the same next time." /> </> : ''}
                 What is worked out for a planet at every point (its land through its history, where its sea stands, its temperatures and rain by month, its winds, ice, rivers and lakes, its kinds of surface) is kept in the project's folder once the planet is used for a map. The planet then stays as it is whatever is improved in Map Maker later, until its settings are changed here.</p>;
             })()}
             </details>
@@ -1115,7 +1116,7 @@ export function PlanetStudio() {
             {card && (
               // (planets-47, D585) Beside the place, at the picture's right edge, not over it; its months as a small chart.
               <div className="studio-card" style={{ right: 8, top: 8 }} data-testid="studio-card">
-                <button className="close small" onClick={() => setCard(null)} aria-label="Close">×</button>
+                <button className="close small icon-only" onClick={() => setCard(null)} aria-label="Close"><Icon name="close" size={12} /></button>
                 <h4>{card.text.title}</h4>
                 {card.text.sections.map((sec) => <div key={sec.heading}><b>{sec.heading}</b>{sec.lines.map((l) => (l.startsWith('By month') ? <MonthsChart key={l} line={l} /> : <p key={l}>{l}</p>))}</div>)}
               </div>
@@ -1128,8 +1129,8 @@ export function PlanetStudio() {
           <div key={st.key} className={`studio-fate ${st.tone}`} data-testid={st.key === 'air' ? 'studio-air-fate' : 'studio-fate'}>
             <b>{st.headline}</b>
             <span>{' '}{st.detail}</span>
-            {st.keep === 'water' && <label className="check"><input type="checkbox" checked={!!def.water.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.water.keep = true; else delete d.water.keep; })} data-testid="studio-keep-water" /> Keep the seas anyway <Help text="For fiction: keeps seas the physics would remove." /></label>}
-            {st.keep === 'air' && <label className="check"><input type="checkbox" checked={!!def.atmosphere.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.atmosphere.keep = true; else delete d.atmosphere.keep; })} data-testid="studio-keep-air" /> Keep the air anyway <Help text="For fiction: keeps air the physics would lose." /></label>}
+            {st.keep === 'water' && <label className="check"><input type="checkbox" checked={!!def.water.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.water.keep = true; else delete d.water.keep; })} data-testid="studio-keep-water" /> Keep the seas anyway{'\u00a0'}<Help text="For fiction: keeps seas the physics would remove." /></label>}
+            {st.keep === 'air' && <label className="check"><input type="checkbox" checked={!!def.atmosphere.keep} onChange={(e) => patch((d) => { if (e.target.checked) d.atmosphere.keep = true; else delete d.atmosphere.keep; })} data-testid="studio-keep-air" /> Keep the air anyway{'\u00a0'}<Help text="For fiction: keeps air the physics would lose." /></label>}
           </div>
         ))}
         <div className="studio-legend muted" data-testid="studio-legend">{legendMarks(legend, layer)}{run && step !== 'edit' ? ' · click a place to ask why' : ''}</div>
@@ -1147,7 +1148,7 @@ export function PlanetStudio() {
           {/* The history is made by itself (D257); asked for by hand only for edits waiting, or after a run was stopped. */}
           {progress === null && (pending.count > 0 || (remake && halted)) && <button className="primary" onClick={() => simulate()} disabled={problems.length > 0} data-testid="studio-simulate">{run ? 'Re-run the history' : 'Simulate the history'}</button>}
           {!second && !stale && run && historyClimateDiffers(def) && progress === null && <span className="muted" data-testid="studio-climate-note">Today's climate, water and life follow the new settings; the history's erosion and ice still follow those it was simulated with. <button className="small" onClick={() => simulate({ ...def, history: { ...def.history, climate: undefined } })} data-testid="studio-rerun-climate">Re-run the history with this climate</button></span>}
-          <details className="studio-help"><summary title="How the planet is simulated">?</summary><span className="muted">Simplified models: plates, erosion, sediment, ice on land, sea level.</span></details>
+          <details className="studio-help"><summary>How the planet is simulated</summary><span className="muted">Simplified models: plates, erosion, sediment, ice on land, sea level.</span></details>
         </div>
       </main>
       <aside className="studio-side">
@@ -1202,7 +1203,7 @@ export function PlanetStudio() {
               return `${inner !== undefined ? `from ${settingInWords('distance', inner)} (inside it ${boil !== undefined ? 'they boil away' : 'the air is lost'})` : 'from close to the star'}${typeof outer === 'number' ? ` to ${settingInWords('distance', outer)} (beyond it they freeze over)` : outer === null ? 'and beyond' : '(outer edge: found in step 1)'}, with this air and water.`;
             })() : null;
             return seas
-              ? <><dt>Open seas <span className="muted studio-zone-hint" title={zone} data-testid="studio-readout-zone">ⓘ</span></dt><dd data-testid="studio-readout-seas" title={zone}>{seas}</dd></>
+              ? <><dt>Open seas <span className="muted studio-zone-hint" title={zone} data-testid="studio-readout-zone"><Icon name="info" size={12} /></span></dt><dd data-testid="studio-readout-seas" title={zone}>{seas}</dd></>
               : <><dt>Habitable zone</dt><dd data-testid="studio-readout-zone" title={zone}>{`${fmt(x.habitableZone.inner, 2)} to ${fmt(x.habitableZone.outer, 2)} times the Earth's distance from the Sun: ${x.zone === 'inside' ? 'the planet is in it' : x.zone === 'too-close' ? 'the planet is too close' : 'the planet is too far'}`}</dd></>;
           })()}
           <dt>Winds</dt><dd data-testid="studio-readout-winds" title={second && sea && run && sea.pressureBar <= 0 ? undefined : `${x.cellsPerHemisphere} circulation cell${x.cellsPerHemisphere > 1 ? 's' : ''} a hemisphere; the tropics' cells reach ${fmt(x.hadleyEdgeDeg)}°`}>{second && sea && run && sea.pressureBar <= 0 ? 'None (no air)' : `${x.cellsPerHemisphere === 1 ? 'One belt' : `${x.cellsPerHemisphere} belts`} of winds from the equator to each pole; the tropics' trade winds reach ${fmt(x.hadleyEdgeDeg)}°`}</dd>
@@ -1211,7 +1212,7 @@ export function PlanetStudio() {
         {x.notes.map((n) => <p key={n} className="studio-note" data-testid="studio-note">{n}</p>)}
         {problems.map((p) => <p key={p} className="studio-problem" data-testid="studio-problem">{p}</p>)}
         {!explainedHere.has(focus) && <div className="studio-explain" data-testid="studio-explain">
-          {focus.startsWith('preset:') ? PRESETS[focus.slice(7) as PresetId].about : EXPLAIN[focus] ?? <>Move a control to see what it changes. <Help text="Move any control: this box explains what it changes, and why." /></>}
+          {focus.startsWith('preset:') ? PRESETS[focus.slice(7) as PresetId].about : EXPLAIN[focus] ?? <>Move a control to see what it changes.{'\u00a0'}<Help text="Move any control: this box explains what it changes, and why." /></>}
         </div>}
       </aside>
     </div>

@@ -12,6 +12,7 @@ import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { keptKind, writeDraft } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 interface Chosen { name: string; file: ImportedFile; t: Instant | null }
 
@@ -161,7 +162,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
       <div className={`modal wide${over ? ' drop-over' : ''}`} role="dialog" aria-label="Import borders from files" data-testid="import-borders"
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
         onDrop={(e) => { e.preventDefault(); setOver(false); void read(e.dataTransfer.files); }}>
-        <div className="modal-head"><h2>Import borders from files</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Import borders from files</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <LeftOff draft={form} />
         <HelpNote id="import-borders"><p className="muted">Map files of borders (GeoJSON files: country shapes on longitude and latitude), one for each date: historical border collections, or maps made in other map-making programs. Each map's countries get their land from its date; a country goes on from one map to the next by its name, and land a map does not show becomes nobody's at its date, so the maps play as the history between them.</p></HelpNote>
         <label className="file-button" title="Or drop the files on this window">Choose files… <span className="muted">or drop them here</span><input type="file" accept=".geojson,.json,application/geo+json,application/json" multiple onChange={(e) => { void read(e.target.files); e.target.value = ''; }} data-testid="import-borders-files" /></label>
@@ -172,7 +173,7 @@ export function ImportBordersDialog({ onClose }: { onClose: () => void }) {
               <tr key={`${f.name}-${i}`} data-testid="import-borders-file">
                 <td>{f.name}<div className="muted">{f.file.features.length} shapes{f.file.skipped ? `, ${f.file.skipped} without an area left out` : ''}</div></td>
                 <td>{dated && fromKey ? <span className="muted">dates of its own shapes</span> : i === 0 && firstAsStart ? <span className="muted">the starting map</span> : <DateField value={f.t} onChange={(t) => setFiles(files.map((x, k) => (k === i ? { ...x, t } : x)).sort((a, b) => (a.t?.day ?? Infinity) - (b.t?.day ?? Infinity)))} placeholder="Its date" testId={`import-borders-date-${i}`} />}</td>
-                <td><button className="small danger" onClick={() => setFiles(files.filter((_, k) => k !== i))} title="Leave this file out">×</button></td>
+                <td><button className="small danger icon-only" onClick={() => setFiles(files.filter((_, k) => k !== i))} title="Leave this file out"><Icon name="close" size={12} /></button></td>
               </tr>))}
           </tbody></table>
           <div className="two">

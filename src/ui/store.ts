@@ -19,7 +19,7 @@ import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind,
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
 import { landBox } from './event-places.ts';
-import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, PROJECTIONS } from '../render-engine/camera.ts';
+import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, keptOnMap, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
 import { loadRecordLength, type RecordLength } from './record-length.ts';
@@ -1915,12 +1915,17 @@ export class AppStore {
         const land = !picture && !flat ? this.landCamera() : null;
         c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : isSpaceMap(here) ? spaceCamera() /* (D622) a space map seen from above at an angle, on the Timeline's small map too */ : land ?? defaultCamera();
         if (land !== undefined) this.cameras.set(key, c);
+        if (land) this.opening.set(key, { c, w: this.mapSize[0], h: this.mapSize[1] });
       }
+      const first = this.opening.get(key), [w, h] = this.mapSize;
+      if (first?.c === c && (first.w !== w || first.h !== h)) { c = keptOnMap(c, w, h); this.cameras.set(key, c); this.opening.set(key, { c, w, h }); }
       // (timeline-94) The Timeline's small map of a round map filled from top to bottom: no dark bands over the Earth.
       if (this.previewing() && !flat && here?.kind === 'sphere' && !isSpaceMap(here)) c = fillingCamera(c, this.mapSize[0], this.mapSize[1]);
     }
     return c;
   }
+  /** (D665) A round map's first view while nobody has moved it, and the size of the map it was made for: kept off the poles as that size changes. */
+  private opening = new Map<string, { c: Camera; w: number; h: number }>();
   /** (D537) A camera framing the land held at the date viewed; null for none held; undefined while the history is not read yet. */
   landCamera(): Camera | null | undefined {
     const w = this.world, e = this.engine, sp = w?.get('map_space', this.spaceId);

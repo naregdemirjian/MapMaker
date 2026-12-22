@@ -6,13 +6,26 @@ Branch `claude/looks` · decisions in `docs/streams/looks-decisions.md`, D7000 t
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: set up. The branch starts from the joined copy at D660.
+- 22 December 2026: **the Looks page is being made anew** (D7000; the plan, its pictures, its steps and its progress:
+  `docs/research/looks/PLAN.md`). Six steps, one sub-session after another, no question to the user on the way.
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "The looks menu."
+- 22 December 2026, the first task: "Like I want to be able to select how the border changes look like, and all it shows is
+  just an example of a border shift like there is a black/grey background, and we see a straight line (or an example border
+  shift), and then the ability to loop an example border shift. While we have all the effect controls and looks and menus
+  to customise it. And also do that with something like customise what a nuclear detonation looks like. Customise if it is
+  an animation, or even just the symbol animation.
+  It shouldn't be you select something and in the looks menu it just has a massive scroll down thing with absolutely all
+  its properties. The reason for the looks menu is so you could select something, like a country, and the "looks studio" is
+  meant for you to allow to select things on the actual country, like pressing on the border and then you can customise the
+  border. You must severely improve the looks menu so it's an efficient and organised system especially with a project with
+  hundreds of different things. And ease of access for changing the looks for a lot of stuff at once. And allow for the
+  user themselves to organise it all so they have a great and remember able understanding of their own project."
 
 ## What is yours
 
@@ -44,4 +57,6 @@ The tests above; a look at the Looks page in the test browser.
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- The code places, the data and the traps of the Looks page are in `docs/research/looks/PLAN.md`, section 5.

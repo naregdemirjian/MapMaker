@@ -39,6 +39,7 @@ import { dropDraft, targetOf } from '../drafts.ts';
 import { GalaxyFilmSheet } from './GalaxyFilm.tsx';
 import { FILM_JOB_KEY } from '../galaxy-film-job.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
+import { Icon, Fold } from './Icon.tsx';
 
 /** The badge's explanation, as on the New map page (D489). */
 export const GALAXY_BETA = 'In beta: the Galaxy Studio is being built, step by step (the plan of 16 December 2026). What it makes works and is kept; more settings, kinds of galaxy and finished pictures come as it grows.';
@@ -98,7 +99,7 @@ function Dial({ id, name, value, min, max, step = 1, at, from, left, right, line
 }) {
   return (
     <div className={`gs-dial ${locked ? 'locked' : ''}`} data-testid={`gs-dial-${id}`} title={locked}>
-      <div className="gs-dial-name"><b>{name}</b> · <span data-testid={`gs-value-${id}`}>{value}</span>{locked && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
+      <div className="gs-dial-name"><b>{name}</b> · <span data-testid={`gs-value-${id}`}>{value}</span>{locked && <span className="gs-lock" aria-label="fixed"><Icon name="lock" size={12} /></span>}</div>
       <input type="range" min={min} max={max} step={step} value={at} disabled={!!locked} onChange={(e) => onChange(from ? from(Number(e.target.value)) : Number(e.target.value))} data-testid={`gs-control-${id}`} aria-label={name} />
       <div className="gs-dial-ends"><span>{left}</span><span>{right}</span></div>
       {line && <div className="gs-dial-line">{line}</div>}
@@ -404,7 +405,7 @@ export function GalaxyStudio() {
         {/* (D498) The app's own Undo and Redo, where the app's are: at the right of the bar. */}
         <UndoButtons ids={['gs-undo', 'gs-redo']} className="gs-undo" arrows />
         <button className="primary" onClick={finish} disabled={busy || (kept ? changes === 0 : false)} title={kept && changes === 0 ? 'The map already has this galaxy' : finishLine} data-testid="gs-finish">{kept ? 'Apply to this map' : 'Use this galaxy for a new map'}</button>
-        <button className="close" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close">×</button>
+        <button className="close icon-only" onClick={close} aria-label="Close" title="Close the studio" data-testid="gs-close"><Icon name="close" /></button>
       </header>
 
       <nav className="gs-left" aria-label="Steps">
@@ -415,7 +416,7 @@ export function GalaxyStudio() {
           <span>Bring back your own changes: {replaced.names.join(', ')}</span>
           <span className="gs-resumed-do">
             <button className="link" onClick={bring} data-testid="gs-bring-back">Bring back</button>
-            <button className="link" onClick={() => setReplaced(null)} aria-label="Put this away" title="Put this away" data-testid="gs-bring-hide">×</button>
+            <button className="link icon-only" onClick={() => setReplaced(null)} aria-label="Put this away" title="Put this away" data-testid="gs-bring-hide"><Icon name="close" size={12} /></button>
           </span>
         </div>}
         {resumed && <div className="gs-resumed" data-testid="gs-resumed">
@@ -423,7 +424,7 @@ export function GalaxyStudio() {
           {resumed.meanwhile.length > 0 && <div className="gs-meanwhile" data-testid="gs-meanwhile">The map changed meanwhile: {resumed.meanwhile.join('; ')}.</div>}
           <div className="gs-resumed-do">
             <button className="link" onClick={startAgain} data-testid="gs-start-again">{kept ? 'Start from the map as it is' : 'Start a new galaxy'}</button>
-            <button className="link" onClick={() => setResumed(null)} aria-label="Put this away" title="Put this away" data-testid="gs-resumed-hide">×</button>
+            <button className="link icon-only" onClick={() => setResumed(null)} aria-label="Put this away" title="Put this away" data-testid="gs-resumed-hide"><Icon name="close" size={12} /></button>
           </div>
         </div>}
         <div className="gs-panel" data-testid={`gs-panel-${step}`}>
@@ -445,7 +446,7 @@ export function GalaxyStudio() {
               </div>
               </div>)}
               <p className="gs-note">Each but the last group is like a real galaxy: point at one to see it big. It replaces the Shape and Arms settings{lockedKept ? `, keeping ${lockedKept} locked` : ' (a locked dial stays)'}; the Map step, the name and the view stay.</p>
-              <h4>My galaxies <Help text="Galaxies you keep here are offered in every project, on this computer. Only their shape is kept: no star systems held, no names of a project's own." className="gs-q" /></h4>
+              <h4>My galaxies{'\u00a0'}<Help text="Galaxies you keep here are offered in every project, on this computer. Only their shape is kept: no star systems held, no names of a project's own." className="gs-q" /></h4>
               {mine.length > 0 && <div className="gs-starts" role="list" aria-label="My galaxies" data-testid="gs-mine">
                 {mine.map((m) => <span key={m.id} className="gs-start-wrap" role="listitem">
                   <button className="gs-start" onClick={() => takeYours(m.name, m.g)} data-testid="gs-mine-item" title={`${m.name}: kept ${m.at.slice(0, 10)}. Replaces the Shape and Arms settings (locked ones stay)`}
@@ -453,7 +454,7 @@ export function GalaxyStudio() {
                     <GalaxyThumb g={{ ...m.g, appearance: g.appearance }} w={66} h={50} />
                     <span>{m.name}</span>
                   </button>
-                  <button className="gs-start-drop" onClick={() => { dropMyGalaxy(m.id); setMine(readMyGalaxies()); }} aria-label={`Remove ${m.name} from My galaxies`} title="Remove from My galaxies (the maps made from it stay)" data-testid="gs-mine-drop">×</button>
+                  <button className="gs-start-drop icon-only" onClick={() => { dropMyGalaxy(m.id); setMine(readMyGalaxies()); }} aria-label={`Remove ${m.name} from My galaxies`} title="Remove from My galaxies (the maps made from it stay)" data-testid="gs-mine-drop"><Icon name="close" size={12} /></button>
                 </span>)}
               </div>}
               <div className="gs-more-row"><span>{keptMine ? `Kept: “${keptMine}”` : keptMine === '' ? 'This computer would not keep it' : mine.length ? `${mine.length} kept` : 'None kept yet'}</span><button className="small" onClick={keepMine} data-testid="gs-keep-mine" title="Keep this galaxy's shape in My galaxies, offered in every project">Keep this one</button></div>
@@ -509,7 +510,7 @@ export function GalaxyStudio() {
           </>}
           {step === 'arms' && <>
             <h4>Its arms</h4>
-            {fixed && <p className="gs-fixed" data-testid="gs-fixed">🔒 {fixed}</p>}
+            {fixed && <p className="gs-fixed" data-testid="gs-fixed"><Icon name="lock" size={12} /> {fixed}</p>}
             {armless && <p className="gs-fixed" data-testid="gs-armless">This kind of galaxy has no arms: move Kind of galaxy (step 2) towards the spirals and they come back as they are set here.</p>}
             {d ? dial('arms', String(g.arms), { fixed, tip: 'How many arms: most spirals have two to four (the pale band)' })
               : <Dial id="arms" name="Arms" value={String(g.arms)} min={1} max={8} at={g.arms} left="one" right="eight" locked={fixed} line="Most spirals have two to four." onChange={(v) => set('arms')({ arms: v })} />}
@@ -518,7 +519,7 @@ export function GalaxyStudio() {
             {/* (Step 9a, D915) Tidy or fleecy: the galaxy's own arms, or many short pieces of arm about where they ran. */}
             {d1 && dial('fleece', dialWord('fleece', dialState(d1, opt('fleece')).value), { step: 0.01 })}
             <div className={`gs-dial ${fixed ? 'locked' : ''}`} data-testid="gs-dial-seed" title={fixed}>
-              <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed">🔒</span>}</div>
+              <div className="gs-dial-name"><b>Pattern number</b> · <span data-testid="gs-value-seed">{g.seed}</span>{fixed && <span className="gs-lock" aria-label="fixed"><Icon name="lock" size={12} /></span>}</div>
               <div className="gs-seed">
                 <input type="number" min={1} value={g.seed} disabled={!!fixed} onChange={(e) => set('seed')({ seed: Math.max(1, Math.round(Number(e.target.value) || 1)) })} data-testid="gs-control-seed" aria-label="Pattern number" />
                 <button disabled={!!fixed} onClick={() => set('seed-another')({ seed: newSeed() })} data-testid="gs-seed-another">Another</button>
@@ -546,7 +547,7 @@ export function GalaxyStudio() {
           {step === 'map' && <>
             <h4>On the map</h4>
             <Dial id="systems" name="Star systems" value={num(g.systems)} min={0} max={5000} step={10} at={g.systems} left="none" right="5,000" line="Along the arms and in the disc, to give to countries and factions and join with lanes; each stands for a region of stars." onChange={(v) => set('systems')({ systems: Math.max(least, v) })} />
-            {why && <p className="gs-fixed" data-testid="gs-least">🔒 {why}</p>}
+            {why && <p className="gs-fixed" data-testid="gs-least"><Icon name="lock" size={12} /> {why}</p>}
             {d1 && d1.gen.systems >= 1 && <MoreSettings open={more} onOpen={setMore} count={4}>
               {dial('lie', dialWord('lie', dialState(d1, opt('lie')).value), { step: 0.01 })}
               {dial('clear', dialWord('clear', dialState(d1, opt('clear')).value), { step: 0.01 })}
@@ -581,8 +582,8 @@ export function GalaxyStudio() {
               {rings.map((p) => { const w = ringWhere(p), on = openRing === p.id; return (
                 <div key={p.id} className={`gs-card ${on ? 'on' : ''}`} data-testid="gs-ring-card">
                   <div className="gs-card-head">
-                    <button className="link gs-card-open" aria-expanded={on} onClick={() => setOpenRing(on ? null : p.id)} data-testid="gs-ring-open" title={on ? 'Fold this card' : 'Change this ring'}><b>{ringName(w)}</b> <span className="muted">{ringPlace(w)}</span> {on ? '▾' : '▸'}</button>
-                    <button className="close small" onClick={() => { putDesign('ring-remove', removeRing(d1, p.id)); if (on) setOpenRing(null); }} aria-label={`Take the ${ringName(w).toLowerCase()} away`} title="Take this ring away (Undo brings it back)" data-testid="gs-ring-remove">×</button>
+                    <button className="link gs-card-open" aria-expanded={on} onClick={() => setOpenRing(on ? null : p.id)} data-testid="gs-ring-open" title={on ? 'Fold this card' : 'Change this ring'}><b>{ringName(w)}</b> <span className="muted">{ringPlace(w)}</span> <Fold open={on} /></button>
+                    <button className="close small icon-only" onClick={() => { putDesign('ring-remove', removeRing(d1, p.id)); if (on) setOpenRing(null); }} aria-label={`Take the ${ringName(w).toLowerCase()} away`} title="Take this ring away (Undo brings it back)" data-testid="gs-ring-remove"><Icon name="close" size={12} /></button>
                   </div>
                   {on && <div className="gs-card-body">
                     {ringDial(p.id, 'ringWhere')}
@@ -599,8 +600,8 @@ export function GalaxyStudio() {
                 </div>); })}
               {little && <div className={`gs-card ${openLittle ? 'on' : ''}`} data-testid="gs-little-card">
                 <div className="gs-card-head">
-                  <button className="link gs-card-open" aria-expanded={openLittle} onClick={() => setOpenLittle(!openLittle)} data-testid="gs-little-open" title={openLittle ? 'Fold this card' : 'Change the little galaxies'}><b>Little galaxies</b> <span className="muted">{Math.round(littleValue(little, littleOption('littleCount')!))} round it</span> {openLittle ? '▾' : '▸'}</button>
-                  <button className="close small" onClick={() => { putDesign('little-remove', removeLittle(d1)); setOpenLittle(false); }} aria-label="Take the little galaxies away" title="Take the little galaxies away (Undo brings them back)" data-testid="gs-little-remove">×</button>
+                  <button className="link gs-card-open" aria-expanded={openLittle} onClick={() => setOpenLittle(!openLittle)} data-testid="gs-little-open" title={openLittle ? 'Fold this card' : 'Change the little galaxies'}><b>Little galaxies</b> <span className="muted">{Math.round(littleValue(little, littleOption('littleCount')!))} round it</span> <Fold open={openLittle} /></button>
+                  <button className="close small icon-only" onClick={() => { putDesign('little-remove', removeLittle(d1)); setOpenLittle(false); }} aria-label="Take the little galaxies away" title="Take the little galaxies away (Undo brings them back)" data-testid="gs-little-remove"><Icon name="close" size={12} /></button>
                 </div>
                 {openLittle && <div className="gs-card-body">
                   {littleDial('littleCount')}
@@ -614,8 +615,8 @@ export function GalaxyStudio() {
               </div>}
               {(touches.length > 0 || openTouch) && <div className={`gs-card ${openTouch ? 'on' : ''}`} data-testid="gs-touch-card">
                 <div className="gs-card-head">
-                  <button className="link gs-card-open" aria-expanded={openTouch} onClick={() => { if (openTouch) setPainting(false); setOpenTouch(!openTouch); }} data-testid="gs-touch-open" title={openTouch ? 'Fold this card' : 'Paint more, or change the brush'}><b>Your own touches</b> <span className="muted" data-testid="gs-touch-count">{touches.length ? `${touches.length} ${touches.length === 1 ? 'stroke' : 'strokes'}` : 'none yet'}</span> {openTouch ? '▾' : '▸'}</button>
-                  {touches.length > 0 && <button className="close small" onClick={() => putDesign('touch-clear', clearTouches(d1), 'Your own touches taken away')} aria-label="Take every stroke away" title="Take every stroke away (Undo brings them back)" data-testid="gs-touch-clear">×</button>}
+                  <button className="link gs-card-open" aria-expanded={openTouch} onClick={() => { if (openTouch) setPainting(false); setOpenTouch(!openTouch); }} data-testid="gs-touch-open" title={openTouch ? 'Fold this card' : 'Paint more, or change the brush'}><b>Your own touches</b> <span className="muted" data-testid="gs-touch-count">{touches.length ? `${touches.length} ${touches.length === 1 ? 'stroke' : 'strokes'}` : 'none yet'}</span> <Fold open={openTouch} /></button>
+                  {touches.length > 0 && <button className="close small icon-only" onClick={() => putDesign('touch-clear', clearTouches(d1), 'Your own touches taken away')} aria-label="Take every stroke away" title="Take every stroke away (Undo brings them back)" data-testid="gs-touch-clear"><Icon name="close" size={12} /></button>}
                 </div>
                 {openTouch && <div className="gs-card-body">
                   <button className={`gs-paint ${painting ? 'primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)} data-testid="gs-paint"
@@ -639,8 +640,8 @@ export function GalaxyStudio() {
             </>}
           </>}
           {d && step !== 'map' && step !== 'start' && step !== 'extras' && <div className="gs-step-do">
-            <button className="small link" onClick={lockStep} data-testid="gs-lock-step" title={stepLocked ? 'Unlock every dial of this step' : 'Lock every dial of this step: Surprise me, variations, starting points and the kind leave them alone'}>{stepLocked ? '🔒 Unlock this step' : '🔓 Lock this step'}</button>
-            {d1 && <button className="small link" onClick={backStep} disabled={!stepWorkedOut} data-testid="gs-back-worked" title="The dials of this step the kind sets, set by it again (locked ones stay)">↺ Back to worked out</button>}
+            <button className="small link" onClick={lockStep} data-testid="gs-lock-step" title={stepLocked ? 'Unlock every dial of this step' : 'Lock every dial of this step: Surprise me, variations, starting points and the kind leave them alone'}><Icon name={stepLocked ? 'lock' : 'unlock'} size={12} /> {stepLocked ? 'Unlock this step' : 'Lock this step'}</button>
+            {d1 && <button className="small link" onClick={backStep} disabled={!stepWorkedOut} data-testid="gs-back-worked" title="The dials of this step the kind sets, set by it again (locked ones stay)"><Icon name="reset" size={12} /> Back to worked out</button>}
           </div>}
         </div>
       </nav>
@@ -654,13 +655,13 @@ export function GalaxyStudio() {
             <button className={before ? 'on' : ''} data-testid="gs-before" title={`Hold to see the galaxy ${beforeOf === 'map' ? 'as the map has it' : beforeOf === 'opened' ? 'as it was when the studio opened' : 'before your last change'} (or hold B)`}
               onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); setBefore(true); }} onPointerUp={() => setBefore(false)} onPointerCancel={() => setBefore(false)}
               onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') setBefore(true); }} onKeyUp={() => setBefore(false)} onBlur={() => setBefore(false)}>Before</button>
-            <button className="gs-before-more" aria-haspopup="menu" aria-expanded={beforeMenu} onClick={() => setBeforeMenu(!beforeMenu)} data-testid="gs-before-menu" title="Before what">▾</button>
+            <button className="gs-before-more icon-only" aria-haspopup="menu" aria-expanded={beforeMenu} onClick={() => setBeforeMenu(!beforeMenu)} data-testid="gs-before-menu" title="Before what"><Icon name="down" /></button>
             {beforeMenu && <span className="gs-menu" role="menu" data-testid="gs-before-choices">
               {([['last', 'Before your last change', !!lastBefore], ['opened', 'As opened', true], ['map', 'As the map is', !!kept]] as Array<['last' | 'opened' | 'map', string, boolean]>).filter((x) => x[2]).map(([id, words]) =>
                 <button key={id} role="menuitemradio" aria-checked={beforeOf === id} className={beforeOf === id ? 'on' : ''} onClick={() => { setBeforeOf(id); setBeforeMenu(false); }} data-testid={`gs-before-${id}`}>{words}</button>)}
             </span>}
           </span>}
-          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)">{whole ? '← Back' : '⛶ Full screen'}</button>
+          <button className={whole ? 'on' : ''} onClick={() => setWhole(!whole)} data-testid="gs-whole-screen" title="The picture over the whole window (the header stays)"><Icon name={whole ? 'arrow-left' : 'full'} size={12} /> {whole ? 'Back' : 'Full screen'}</button>
         </div>
         {vol ? <Picture g={shown} camera={preview?.side && !before ? { ...sideCamera, lat: preview.sideLat ?? sideCamera.lat } : preview?.far && !before ? { ...camera, zoom: camera.zoom - 1.3 } : camera} onCamera={(c) => { setView(null); setCamera(c); }} radius={model.radiusLy} label={shownLabel}
           brush={painting && d1 ? { size: brush.size, onWet: setWet, onStroke: strokeDone } : undefined} />
@@ -673,7 +674,7 @@ export function GalaxyStudio() {
         {vol && d1 && !whole && <div className="gs-strip" data-testid="gs-strip">
           <span className="gs-surprise">
             <button onClick={doSurprise} data-testid="gs-surprise" title={`A spiral at random, as real spirals go: kind, bar, arms, size and pattern${lockedKept ? `; keeps ${lockedKept} locked` : ''}. Undo takes it back`}>Surprise me</button>
-            <button className="gs-surprise-more" aria-haspopup="menu" aria-expanded={surpriseMenu} onClick={() => setSurpriseMenu(!surpriseMenu)} data-testid="gs-surprise-menu" title="Beyond real galaxies too">▾</button>
+            <button className="gs-surprise-more icon-only" aria-haspopup="menu" aria-expanded={surpriseMenu} onClick={() => setSurpriseMenu(!surpriseMenu)} data-testid="gs-surprise-menu" title="Beyond real galaxies too"><Icon name="down" /></button>
             {surpriseMenu && <span className="gs-menu up" role="menu">
               <label className="gs-menu-check"><input type="checkbox" checked={beyond} onChange={(e) => setBeyond(e.target.checked)} data-testid="gs-surprise-beyond" /> Beyond real galaxies too</label>
             </span>}
@@ -731,7 +732,7 @@ export function GalaxyStudio() {
 function MoreSettings({ open, onOpen, count, children }: { open: boolean; onOpen: (v: boolean) => void; count: number; children: React.ReactNode }) {
   return (
     <div className="gs-more" data-testid="gs-more">
-      <button className="small link gs-more-button" aria-expanded={open} onClick={() => onOpen(!open)} data-testid="gs-more-button">More settings: {count} {open ? '▾' : '▸'}</button>
+      <button className="small link gs-more-button" aria-expanded={open} onClick={() => onOpen(!open)} data-testid="gs-more-button">More settings: {count} <Fold open={open} /></button>
       {open && <div className="gs-more-body">{children}</div>}
     </div>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeCloses } from '../keys.ts';
+import { Icon } from './Icon.tsx';
 
 export function FoldOut({ label, title, children, testId, className, up }: { label: ReactNode; title?: string; children: ReactNode; testId?: string; className?: string; up?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -31,9 +32,9 @@ export function FoldOut({ label, title, children, testId, className, up }: { lab
   });
   return (
     <>
-      <button ref={btn} type="button" className={`small fold-out-button ${open ? 'on' : ''} ${className ?? ''}`} aria-haspopup="dialog" aria-expanded={open} title={title} onClick={() => setOpen(!open)} data-testid={testId}>{label}</button>
+      <button ref={btn} type="button" className={`small fold-out-button ${open ? 'on' : ''} ${className ?? ''}`} aria-haspopup="dialog" aria-expanded={open} aria-label={label ? undefined : title} title={title} onClick={() => setOpen(!open)} data-testid={testId}>{label}{label ? ' ' : ''}<Icon name="down" size={12} /></button>
       {open && createPortal(
-        <div ref={pop} className="fold-out" role="dialog" aria-label={typeof label === 'string' ? label : title} style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }} data-testid={testId ? `${testId}-pop` : undefined}>{children}</div>,
+        <div ref={pop} className="fold-out" role="dialog" aria-label={(typeof label === 'string' && label) || title} style={{ left: at?.left ?? -9999, top: at?.top ?? -9999 }} data-testid={testId ? `${testId}-pop` : undefined}>{children}</div>,
         document.body)}
     </>
   );

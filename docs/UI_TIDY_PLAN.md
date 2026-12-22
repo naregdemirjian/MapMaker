@@ -1,6 +1,6 @@
 # The tidy-up: the plan (21 December 2026, D654)
 
-**Being built since 22 December** (stage 1: D663). The user (21 December): "the UI just looks absolutely horrible … it looks untidy. It
+**Built on 22 December** (stage 1: D663; stage 2: D664; stages 3 to 5: D665). The user (21 December): "the UI just looks absolutely horrible … it looks untidy. It
 almost looks sloppy with stuff like the text not looking right … not being even, or being too close to lines,
 sometimes looking like the text is just placed there and some buttons aren't even real buttons … Give me 20 [major
 points that each affect the entire software]. And don't build anything yet, this is just planning." Not more things:

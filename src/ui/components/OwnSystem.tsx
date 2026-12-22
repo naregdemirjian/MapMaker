@@ -15,6 +15,8 @@ import {
 } from '../../space/own-system.ts';
 import { AU_KM } from '../../space/solar.ts';
 import { bringSpaceViewTo } from './SpaceView.tsx';
+import { Icon } from './Icon.tsx';
+import { asRow } from '../rows.ts';
 
 
 const KIND_WORD: Record<OwnKind, string> = { star: 'star', planet: 'planet', moon: 'moon' };
@@ -183,7 +185,7 @@ function BodyForm({ ask, sys, close }: { ask: OwnBodyAsk; sys: OwnSystem; close:
           <label className="check" title="Makes an Earth-like map for this size and orbit.">
             <input type="checkbox" checked={map && !noMap} disabled={!!noMap} onChange={(e) => setMap(e.target.checked)} data-testid="own-body-map" /> Make its map too
           </label>
-          {(noMap || map) && <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : <>Without one for now. <Help text="Or later, from its panel." /></>)}</p>}
+          {(noMap || map) && <p className="muted small-note own-year" data-testid="own-body-map-note">{noMap ?? (map ? `A planet map called “${name.trim() || `New ${word}`}” is made with it by the planet maker, for this orbit, star and size, and linked to it.` : <>Without one for now.{'\u00a0'}<Help text="Or later, from its panel." /></>)}</p>}
         </>}
         {problem && <p className="muted small-note" data-testid="own-body-problem">{problem}</p>}
         <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" disabled={!!problem} onClick={go} data-testid="own-body-ok">{was ? 'Change' : `Add a ${word}`}</button></div>
@@ -245,7 +247,7 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
   const planets = sys.bodies.some((b) => b.kind === 'planet');
   // (D550, views-62) Stars, planets and moons are added in Map Studio; elsewhere the empty system says where.
   const studio = s.pageNow() === 'map';
-  const buttons = (big: boolean) => !studio ? (big ? <button className="primary" onClick={() => s.jumpTo('map')} data-testid="own-to-studio">Add them in Map Studio ↗</button> : null) : <>
+  const buttons = (big: boolean) => !studio ? (big ? <button className="primary" onClick={() => s.jumpTo('map')} data-testid="own-to-studio">Add them in Map Studio <Icon name="open" size={12} /></button> : null) : <>
     <button className={big ? 'primary' : 'galaxy-render-button'} onClick={() => s.askBody({ spaceId, kind: 'star' })} data-testid={big ? 'own-first-star' : 'own-add-star'} title="A star: in the middle of the system, or going round it">+ Star</button>
     <button className={big ? '' : 'galaxy-render-button'} onClick={() => s.askBody({ spaceId, kind: 'planet' })} data-testid={big ? 'own-first-planet' : 'own-add-planet'} title="A planet on the Earth's orbit, or on one of your own">+ Planet</button>
     {!big && <button className="galaxy-render-button" disabled={!planets} onClick={() => s.askBody({ spaceId, kind: 'moon', ...(s.selection?.kind === 'star' && sys.bodies.find((b) => b.id === (s.selection as { id: number }).id)?.kind === 'planet' ? { around: (s.selection as { id: number }).id } : {}) })} data-testid="own-add-moon" title={planets ? 'A moon round one of the planets (the planet chosen, if one is)' : 'A moon goes round a planet: add a planet first'}>+ Moon</button>}
@@ -304,7 +306,7 @@ export function OwnBodiesGroup() {
     <PropGroup id="map:own-system" title="Stars, planets and moons">
       {!rows.length && <div className="muted">Nothing yet.</div>}
       {rows.map(({ b, depth }) => (
-        <div key={b.id} className="row own-row" style={{ paddingLeft: 6 + 14 * depth }} onClick={() => s.set({ selection: { kind: 'star', id: b.id } })} data-testid={`own-row-${b.name}`}>
+        <div {...asRow} key={b.id} className="row own-row" style={{ paddingLeft: 6 + 14 * depth }} onClick={() => s.set({ selection: { kind: 'star', id: b.id } })} data-testid={`own-row-${b.name}`}>
           <span className="swatch" style={{ background: b.color }} />{b.name}<span className="muted"> · {b.kind === 'star' ? starClassOf(b.star).name.toLowerCase() : b.kind}{b.orbit.au > 0 ? `, ${b.kind === 'moon' ? `${Math.round(b.orbit.au * AU_KM).toLocaleString('en-GB')} km` : `${Number(b.orbit.au.toPrecision(3))} au`}` : ''}</span>
         </div>
       ))}
@@ -314,7 +316,7 @@ export function OwnBodiesGroup() {
         {/* (D549, properties-86) Greyed with its reason. */}
         <button className="small" disabled={!sys.bodies.some((b) => b.kind === 'planet')} title={sys.bodies.some((b) => b.kind === 'planet') ? undefined : 'A moon goes round a planet: add a planet first'} onClick={() => s.askBody({ spaceId: sp.id, kind: 'moon' })} data-testid="own-list-add-moon">+ Moon</button>
         {!sys.bodies.some((b) => b.kind === 'planet') && <span className="muted small-note">(add a planet first)</span>}
-      </div> : <button className="link" onClick={() => s.jumpTo('map')} data-testid="own-list-to-studio">Add stars, planets and moons in Map Studio ↗</button>}
+      </div> : <button className="link" onClick={() => s.jumpTo('map')} data-testid="own-list-to-studio">Add stars, planets and moons in Map Studio <Icon name="open" size={12} /></button>}
     </PropGroup>
   );
 }

@@ -7,6 +7,7 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { placementMode } from './Characters.tsx';
 import { fmt } from '../inputs.tsx';
 import { isBaseEvent } from '../../world-model/schema.ts';
+import { Icon } from './Icon.tsx';
 
 /** (D549, properties-67) Asked for a new name from the date viewed on. */
 export async function renameFromAsked(id: string): Promise<void> {
@@ -38,7 +39,7 @@ export function NamesSection({ id }: { id: string }) {
         <div key={r.f.id} className="effect" data-testid="rename-row">
           <div className="change-line"><span className="change-row"><span className="date">{r.t ? fmt(r.t) : 'From the beginning'}</span> · {r.name}{r.ev && !isBaseEvent(r.ev.id) ? <span className="muted"> · {r.ev.name}</span> : null}</span>
             {r.t && <button className="small" onClick={() => s.setTime(r.t!)}>Go to</button>}
-            <button className="remove-x" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, r.f.id))} title="Remove this name" aria-label="Remove this name">×</button>
+            <button className="remove-x icon-only" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, r.f.id))} title="Remove this name" aria-label="Remove this name"><Icon name="close" size={12} /></button>
           </div>
         </div>
       ))}

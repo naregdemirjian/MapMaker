@@ -7,6 +7,7 @@ import { groundYears } from '../../domain/flat-ground.ts';
 import { flatOf, thingsOf, setFlat, addLevel, changeLevel, deleteLevel, updateThing, GROUND_LEVEL, type FlatSettings, type Thing } from '../../domain/flat.ts';
 import { kindOfThing, levelOf } from '../../domain/flat-kinds.ts';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 /** A number typed, or nothing (an empty box means "not set"). */
 const typed = (v: string): number | undefined => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) ? n : undefined; };
@@ -21,7 +22,7 @@ export function LevelsSection({ f, spaceId }: { f: FlatSettings; spaceId: string
   const front = (id: string) => s.execute((w) => setFlat(w, spaceId, { front: id }, 'Bring a level to the front'));
   return (
     <div className="flat-levels" data-testid="flat-levels">
-      <div className="flat-group-head"><span className="flat-group-name">LEVELS</span><button className="small link" onClick={() => void add()} title="A level of your own: under ground, in the air, on the water, anything. Everything lies on the ground until a level is added, for what lies under it or over it" data-testid="level-new">+ Level</button></div>
+      <div className="flat-group-head"><span className="flat-group-name">Levels</span><button className="small link" onClick={() => void add()} title="A level of your own: under ground, in the air, on the water, anything. Everything lies on the ground until a level is added, for what lies under it or over it" data-testid="level-new">+ Level</button></div>
       {f.levels.length === 0 ? null : <>
         {[...f.levels].sort((a, b) => b.z - a.z).filter((l) => l.z >= 0).map((l) => <LevelRow key={l.id} f={f} spaceId={spaceId} id={l.id} />)}
         <label className="flat-level-row" data-testid="level-ground"><input type="radio" name="flat-level-front" checked={f.front === GROUND_LEVEL} onChange={() => front(GROUND_LEVEL)} /> <span className="flat-layer-name">Ground</span></label>
@@ -40,7 +41,7 @@ function LevelRow({ f, spaceId, id }: { f: FlatSettings; spaceId: string; id: st
       <input type="radio" name="flat-level-front" checked={f.front === l.id} onChange={() => s.execute((w) => setFlat(w, spaceId, { front: l.id }, 'Bring a level to the front'))} title="In front: drawn in full, and what you draw goes here" />
       <span className="flat-layer-name" title="Double-click to rename" onDoubleClick={async () => { const n = await s.askText('Rename level', 'Name of the level', l.name, 'Rename'); if (n?.trim()) s.execute((w) => changeLevel(w, spaceId, l.id, { name: n })); }}>{l.name}</span>
       <label className="inline" title="Metres above ground (minus: below); for side view, 3D"><LenInput value={l.z} onValue={(z) => s.execute((w) => changeLevel(w, spaceId, l.id, { z }))} onBlank={() => undefined} testId="level-z" /></label>
-      <button className="small link" onClick={() => s.execute((w) => deleteLevel(w, spaceId, l.id))} title="Take the level away: what lay on it lies on the ground then">×</button>
+      <button className="small link icon-only" onClick={() => s.execute((w) => deleteLevel(w, spaceId, l.id))} title="Take the level away: what lay on it lies on the ground then"><Icon name="close" size={12} /></button>
     </div>
   );
 }
@@ -68,7 +69,7 @@ export function ThingStanding({ thing, level = true }: { thing: Thing; level?: b
         {f.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select></label>}
       {/* (flatcity-71) Built and Gone wait under "Years" until the map uses time (or the thing has a year). */}
-      {!years && !open ? <button className="small link fold-line" onClick={() => setOpen(true)} data-testid="thing-years-open">▸ Years</button> : <div className="two">
+      {!years && !open ? <button className="small link fold-line" onClick={() => setOpen(true)} data-testid="thing-years-open"><Icon name="right" size={12} /> Years</button> : <div className="two">
         <label title="Not on the map before this year. Empty: always there">Built (year)<input type="number" value={numOrBlank(p.built)} onChange={(e) => up({ built: typed(e.target.value), spr: undefined }, 'Change the year built')} data-testid="thing-built" /></label>
         <label title="Off the map from this year. Empty: still stands">Gone (year)<input type="number" value={numOrBlank(p.gone)} onChange={(e) => up({ gone: typed(e.target.value) }, 'Change the year gone')} data-testid="thing-gone" /></label>
       </div>}

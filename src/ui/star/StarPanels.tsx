@@ -20,6 +20,7 @@ import { Help } from '../components/Help.tsx';
 import { WhenSwitch } from './Territory.tsx';
 import { MenuBar } from '../shell/MenuBar.tsx';
 import { STAR_MENUS } from '../commands.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /**
  * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
@@ -73,40 +74,43 @@ export function TopBar() {
   const changes = s.engine!.changeInstants();
   const hasChange = (dir: 1 | -1) => (dir > 0 ? changes.some((x) => compare(x, s.time) > 0) : changes.some((x) => compare(x, s.time) < 0));
   return (
-    <header className="topbar">
+    <header className="topbar one-row">
       {/* (D609, words-153) Arranged as the main screen's bar: the menus at the left (Versions, History Health, Projects,
           Settings and help in them, as there), the project's name at the right; no "Map Maker" word. */}
       <MenuBar menus={STAR_MENUS} />
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
-        <div className="seg modes" data-testid="star-modes">
+        <nav className="studios" data-testid="star-modes">
           {STAR_MODES.map((m, i) => (
-            <button key={m.id} className={s.mode === 'world' && s.starMode === m.id ? 'on' : ''} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+            <button key={m.id} className={`studio-tab ${s.mode === 'world' && s.starMode === m.id ? 'on' : ''}`} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
           ))}
-          <button className={s.mode === 'present' ? 'on' : ''} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
-        </div>
+          <button className={`studio-tab ${s.mode === 'present' ? 'on' : ''}`} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+        </nav>
       ) : (
         <div className="seg">
           <button className={s.mode === 'world' ? 'on' : ''} onClick={() => s.set({ mode: 'world', presentCamera: null, playing: false })} data-testid="mode-world">World-building</button>
           <button className={s.mode === 'present' ? 'on' : ''} onClick={() => s.set({ mode: 'present' })} data-testid="mode-present">Presentation</button>
         </div>
       )}
+      <span className="map-chooser">
+      <span className="map-sign" title="A star map"><Icon name="stars" size={14} /></span>
       <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
       {star && <button title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
+      </span>
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
         <div className={`datebar${s.mode !== 'world' ? ' off' : ''}`} title={s.mode !== 'world' ? "A shot shows the dates of its own history keys; the map's date is set in Stars, Territory and Looks" : undefined}>
           {/* (starmap-121) Grey when there is no earlier or later change. */}
-          <button onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}>|◀</button>
+          <button className="icon-only" onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}><Icon name="to-start" /></button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
-          <button onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}>▶|</button>
+          <button className="icon-only" onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}><Icon name="to-end" /></button>
           {star && s.starMode === 'territory' && <WhenSwitch />}
         </div>
       )}
       <div className="spacer" />
-      {star && <button title={keyWords('Find any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} onClick={() => s.set({ palette: true })} data-testid="open-palette">{keyWords('Search… (Ctrl+F)')}</button>}
+      {star && <button className="icon-only" title={keyWords('Search: any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} aria-label="Search" onClick={() => s.set({ palette: true })} data-testid="open-palette"><Icon name="search" /></button>}
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
@@ -122,11 +126,11 @@ export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
 ];
 
 /** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
-export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string; icon: string }> = [
-  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
-  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw round an area; it goes to the one chosen in “Give to”.' },
-  { id: 'polygon', name: 'Precise shape', key: 'P', icon: '⬠', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
-  { id: 'vertex', name: 'Border points', key: 'E', icon: '◇', hint: 'Drag a point to reshape a border (all dates); double-click adds, Delete removes.' },
+export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string }> = [
+  { id: 'select', name: 'Select', key: 'V', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
+  { id: 'lasso', name: 'Territory brush', key: 'B', hint: 'Draw round an area; it goes to the one chosen in “Give to”.' },
+  { id: 'polygon', name: 'Precise shape', key: 'P', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
+  { id: 'vertex', name: 'Border points', key: 'E', hint: 'Drag a point to reshape a border (all dates); double-click adds, Delete removes.' },
 ];
 
 /** The countries and factions that can hold territory, in the order they are listed (and numbered) everywhere. */
@@ -179,7 +183,7 @@ export function BrushSettings() {
   const s = useStore();
   return (
     <details className="brush-settings">
-      <summary title="How freehand outlines are cleaned up">Brush settings ▾</summary>
+      <summary title="How freehand outlines are cleaned up">Brush settings <Icon name="down" size={12} /></summary>
       <div className="popover">
         <label title="Rounds the corners of your outline">Smoothing <input type="range" min={0} max={4} step={1} value={s.stroke.smoothness} onChange={(e) => s.set({ stroke: { ...s.stroke, smoothness: Number(e.target.value) } })} /><output className="slider-num">{s.stroke.smoothness}</output></label>
         <label title="Adds natural-looking irregularity. It is fixed once drawn and never changes afterwards.">Irregularity <input type="range" min={0} max={20} step={1} value={s.stroke.irregularity} onChange={(e) => s.set({ stroke: { ...s.stroke, irregularity: Number(e.target.value), seed: (s.stroke.seed % 9973) + 1 } })} /><output className="slider-num">{s.stroke.irregularity}</output></label>
@@ -195,7 +199,7 @@ export function RecordBanner() {
   if (!rec) return null;
   return (
     <div className="record-banner" data-testid="recording">
-      <span className="rec-text">● Recording into “{rec.name}”</span>
+      <span className="rec-text"><Icon name="record" size={12} /> Recording into “{rec.name}”</span>
       <span className="muted-red">Everything you draw is added to this event{compare(s.time, fromStore(rec.start_day, rec.start_ms)) > 0 ? `, as a change on ${fmt(s.time)}` : ''}.</span>
       <button onClick={() => s.set({ recordEventId: null })}>Stop</button>
     </div>
@@ -206,7 +210,7 @@ export function Section({ title, onAdd, addLabel, addTestId, help, children, tes
   // (starmap-25) A section's explanation is on hover over its heading and its + button, and behind its ?.
   return (
     <section className="section" data-testid={testId}>
-      <div className="section-head"><span title={help}>{title}{help && <Help label={`About ${title}`}>{help}</Help>}</span>{extra}{onAdd && <button className="small" onClick={onAdd} title={help ? `${addLabel}: ${help}` : addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
+      <div className={`section-head${extra ? ' two-lines' : ''}`}><span title={help}>{title}{help && <Help label={`About ${title}`}>{help}</Help>}</span>{extra}{onAdd && <button className="small" onClick={onAdd} title={help ? `${addLabel}: ${help}` : addLabel} data-testid={addTestId}>+ {addLabel ?? 'New'}</button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );

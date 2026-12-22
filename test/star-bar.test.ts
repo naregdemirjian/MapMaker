@@ -13,7 +13,7 @@ test('star screen bar (D609): its menus are the main commands; no brand word; th
   assert.ok(ids.includes('versions') && ids.includes('health') && ids.includes('projects') && ids.includes('settings'), `the bar's old ☰ lines are in its menus: ${ids}`);
   for (const id of ids) assert.match(cmds, new RegExp(`\\{ id: '${id}', name:`), `${id} is a command of the main menus`);
   const bar = read('src/ui/star/StarPanels.tsx');
-  const header = /<header className="topbar">([\s\S]*?)<\/header>/.exec(bar)?.[1] ?? '';
+  const header = /<header className="topbar[^"]*">([\s\S]*?)<\/header>/.exec(bar)?.[1] ?? '';
   assert.ok(header.includes('<MenuBar menus={STAR_MENUS} />'), 'the menus');
   assert.ok(!header.includes('className="brand"'), 'no "Map Maker" word');
   assert.ok(!header.includes('top-menu'), 'no ☰ of its own');

@@ -11,6 +11,7 @@ import { nearestStar, type Star } from '../../world-model/stars.ts';
 import { shownStars } from '../../render-engine/stars.ts';
 import { isPower } from '../../star-borders/settings.ts';
 import { uiFont } from '../ui-font.ts';
+import { Icon } from '../components/Icon.tsx';
 
 const RULER = 26;
 const LANE = 20;
@@ -446,13 +447,13 @@ function TimeTools() {
   return (
     <div className="time-tools" data-testid="time-tools">
       <div className="line">
-        <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Plays history forward to watch borders change; click the timeline or press Esc to stop." data-testid="time-play">{s.timePlaying ? '■ Stop' : '▶ Play'}</button>
+        <button className={s.timePlaying ? 'on' : ''} onClick={() => s.togglePlay()} title="Plays history forward to watch borders change; click the timeline or press Esc to stop." data-testid="time-play"><Icon name={s.timePlaying ? 'stop' : 'play'} size={12} /> {s.timePlaying ? 'Stop' : 'Play'}</button>
         <select value={s.playRate} onChange={(e) => s.set({ playRate: Number(e.target.value) })} title="How fast the date runs: years of story for each second" data-testid="time-rate">
           {PLAY_RATES.map((v) => <option key={v} value={v}>{v} {v === 1 ? 'year' : 'years'} a second</option>)}
         </select>
         {/* (starmap-55) As on the studios' timeline: every change in view. */}
         <button onClick={() => { s.fitTimeline(); s.notify(); }} title="Show every change on the timeline (a double-click on it does the same)" data-testid="time-fit">Fit</button>
-        <button className="fold-tl" onClick={() => s.set({ starTimelineOpen: !s.starTimelineOpen })} title={starTimelineSlim(s) ? 'Open the timeline in full, with its events' : 'Fold the timeline to a slim strip'} data-testid="time-open">{starTimelineSlim(s) ? '▴' : '▾'}</button>
+        <button className="fold-tl icon-only" onClick={() => s.set({ starTimelineOpen: !s.starTimelineOpen })} title={starTimelineSlim(s) ? 'Open the timeline in full, with its events' : 'Fold the timeline to a slim strip'} data-testid="time-open"><Icon name={starTimelineSlim(s) ? 'up' : 'down'} size={12} /></button>
       </div>
       {/* (starmap-42) Plain names, under one "Compare" as on History's time bar; (starmap-15) only where borders change. */}
       {s.starMode === 'territory' && <div className="line compare">

@@ -13,6 +13,7 @@ import { makeView, lonLatToScreen, screenToLonLat } from '../../render-engine/ca
 import { territoryPolygons } from '../../domain/data-export.ts';
 import { boxOf, middleOf } from '../stage.ts';
 import { toPattern, toLand, DRAWING_EFFECTS, type Drawing, type DrawStroke, type TextShape, type Pt } from '../../domain/drawings.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** The drawing designed: of the country chosen, the one chosen in its parts (null: none, or no longer there). */
 export function drawingNow(s = store): { owner: string; drawing: Drawing } | null {
@@ -113,7 +114,7 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
         <div key={k} className="drawing-effect" data-testid={`drawing-effect-${k}`}>
           <div className="drawing-effect-head">
             <label className="check"><input type="checkbox" checked={e.on} onChange={(ev) => setAt(k, { on: ev.target.checked })} data-testid={`drawing-effect-${k}-on`} /> {EFFECTS[e.kind].name}</label>
-            <button className="small danger" onClick={() => put(d.effects.filter((_, j) => j !== k))} title="Take this effect away" data-testid={`drawing-effect-${k}-remove`}>×</button>
+            <button className="small danger icon-only" onClick={() => put(d.effects.filter((_, j) => j !== k))} title="Take this effect away" data-testid={`drawing-effect-${k}-remove`}><Icon name="close" size={12} /></button>
           </div>
           <div className="two">
             {EFFECTS[e.kind].fields.filter((f) => f.key !== 'light' && f.key !== 'spread').map((f) => {
@@ -170,7 +171,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
           {d.shapes.map((sh, k) => sh.kind !== 'text' ? null : (
             <div key={k} className="drawing-text" data-testid={`drawing-text-${k}`}>
               <TextFields t={sh} prefix={`drawing-text-${k}`} set={(patch) => s.executeLooks((wd) => cmd.updateDrawingShape(wd, owner, d.id, k, { ...sh, ...patch }))} />
-              <button className="small danger" onClick={() => s.executeLooks((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}>×</button>
+              <button className="small danger icon-only" onClick={() => s.executeLooks((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}><Icon name="close" size={12} /></button>
             </div>
           ))}
           <Help text="Fill colour, outlined by the line. With Select: drag to move, double-click to edit." />

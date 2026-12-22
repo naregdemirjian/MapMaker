@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useJobs, stopJob, holdJob, dropNote, progressWords, secondsLeft, leftWords, type Job } from '../jobs.ts';
 import { useEscapeCloses, useWindowKeys } from '../keys.ts';
+import { Icon } from './Icon.tsx';
 
 /** Drawn again every second while `on` (the time left moves on by itself). */
 export function useTick(on: boolean, ms = 1000): number {
@@ -57,7 +58,7 @@ export function JobLine({ job, testId, stopTestId, stopTitle }: { job: Job; test
 export function JobStops({ j, prefix }: { j: Job; prefix: string }) {
   if (j.hold && j.paused) return <>
     <button className={`small primary ${prefix}-resume`} onClick={() => holdJob(j.id, false)} title={`Carry on with ${j.name.replace(/^./, (c) => c.toLowerCase())} from where it stopped`} data-testid={`${prefix}-resume`}>Resume</button>
-    {j.stop && <button className={`toast-close ${prefix}-throw`} onClick={() => void stopJob(j.id)} aria-label={`Throw away ${j.name}`} title={`Throw away ${j.name.replace(/^./, (c) => c.toLowerCase())} (nothing of it is kept)`} data-testid={`${prefix}-throw`}>×</button>}
+    {j.stop && <button className={`icon-only toast-close ${prefix}-throw`} onClick={() => void stopJob(j.id)} aria-label={`Throw away ${j.name}`} title={`Throw away ${j.name.replace(/^./, (c) => c.toLowerCase())} (nothing of it is kept)`} data-testid={`${prefix}-throw`}><Icon name="close" size={12} /></button>}
   </>;
   if (j.hold) return <button className={`small ${prefix}-stop`} onClick={() => holdJob(j.id, true)} title={`Stop ${j.name.replace(/^./, (c) => c.toLowerCase())}: what is done is kept, and Resume carries on`} data-testid={`${prefix}-stop`}>Stop</button>;
   return j.stop ? <button className={`small ${prefix}-stop`} onClick={() => void stopJob(j.id)} title={`Stop ${j.name}`} data-testid={`${prefix}-stop`}>Stop</button> : null;
@@ -99,10 +100,10 @@ export function JobsPlace({ corner = false }: { corner?: boolean }) {
     <span className={`jobs-place${corner ? ' corner' : ''}`} ref={ref} data-testid="jobs-place">
       {note && (
         <span className={`jobs-note ${note.how}`} data-testid="jobs-note" data-how={note.how}>
-          <span className="jobs-note-mark" aria-hidden="true">{note.how === 'done' ? '✓' : '!'}</span>
+          <span className="jobs-note-mark" aria-hidden="true"><Icon name={note.how === 'done' ? 'check' : 'warning'} size={14} /></span>
           <span className="jobs-note-text">{note.text}</span>
           {note.action && <button className="link" onClick={() => { dropNote(note.id); note.action!.run(); }} data-testid="jobs-note-do">{note.action.label}</button>}
-          <button className="toast-close" onClick={() => dropNote(note.id)} aria-label="Put this note away" title="Put this note away (it stays in the list of messages)" data-testid="jobs-note-close">×</button>
+          <button className="toast-close icon-only" onClick={() => dropNote(note.id)} aria-label="Put this note away" title="Put this note away (it stays in the list of messages)" data-testid="jobs-note-close"><Icon name="close" size={12} /></button>
           {notes.length > 1 && <span className="muted"> +{notes.length - 1}</span>}
         </span>
       )}
@@ -128,7 +129,7 @@ export function JobQuestionWindow() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && q.answer(false)}>
       <div className="modal job-question" role="alertdialog" aria-label={q.title} data-testid="job-question">
-        <div className="modal-head"><h2>{q.title}</h2><button className="close" onClick={() => q.answer(false)} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{q.title}</h2><button className="close icon-only" onClick={() => q.answer(false)} aria-label="Close"><Icon name="close" /></button></div>
         <p data-testid="job-question-text">{q.text}</p>
         <div className="modal-actions">
           <button onClick={() => q.answer(true)} data-testid="job-question-go">{q.go}</button>

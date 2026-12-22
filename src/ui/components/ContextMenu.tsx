@@ -10,6 +10,7 @@ import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { World } from '../../world-model/world.ts';
+import { Icon, signed } from './Icon.tsx';
 
 export function ContextMenu() {
   const s = useStore();
@@ -40,8 +41,8 @@ export function ContextMenu() {
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
-        : <button key={i} role="menuitem" className={`${it.danger ? 'danger' : ''}${it.indent ? ' indent' : ''}`} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
-            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked ? '✓' : ''}</span>}{it.label}{it.note && <span className="menu-key menu-note">{it.note}</span>}{it.shortcut && <span className={`menu-key${it.note ? ' after' : ''}`}>{keyWords(it.shortcut)}</span>}
+        : <button key={i} role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'} aria-checked={it.checked} className={`${it.danger ? 'danger' : ''}${it.indent ? ' indent' : ''}`} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
+            {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked && <Icon name="check" size={12} />}</span>}{signed(it.label)}{it.note && <span className="menu-key menu-note">{it.note}</span>}{it.shortcut && <span className={`menu-key${it.note ? ' after' : ''}`}>{keyWords(it.shortcut)}</span>}
             {/* (D551, views-76) A greyed item says why. */}
             {it.disabled && it.why && <small className="menu-why">{it.why}</small>}
           </button>)}

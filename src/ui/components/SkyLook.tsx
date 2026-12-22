@@ -17,6 +17,7 @@ import { Slider } from './LabelStyles.tsx';
 import { NumberField } from '../inputs.tsx';
 import { GalaxyLookDialog } from './GalaxyLook.tsx';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 /** A small patch of sky for the presets' pictures: stars of every kind, and two realms meeting. */
 const SAMPLE = (() => {
@@ -123,9 +124,9 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
   return (
     <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
       <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label={solarHere ? 'How the solar system looks' : 'How the stars look'} data-testid={inPanel ? 'sky-look-panel' : 'sky-look-dialog'}>
-        {!inPanel && <div className="modal-head"><h2>{solarHere ? 'How the solar system looks' : 'How the stars look'}</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
-        {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy">← How the galaxy looks</button></div>}
-        <HelpNote id="sky-look-intro" times={1}>Pick a look, then change any part of it. <Help text="Pick a look, then change any part; shots and exports draw it the same." /></HelpNote>
+        {!inPanel && <div className="modal-head"><h2>{solarHere ? 'How the solar system looks' : 'How the stars look'}</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>}
+        {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy"><Icon name="arrow-left" size={12} /> How the galaxy looks</button></div>}
+        <HelpNote id="sky-look-intro" times={1}>Pick a look, then change any part of it.{'\u00a0'}<Help text="Pick a look, then change any part; shots and exports draw it the same." /></HelpNote>
         {/* (space-57, D541) The planets' look first: the choice that matters most on our solar system. */}
         {settings.catalogue === 'solar' && !settings.own && <>
           <h4 data-sky-part="planets">Planets</h4>

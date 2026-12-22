@@ -44,6 +44,7 @@ import { withEffect } from '../../render-engine/effects-catalogue.ts';
 import { copyLook, pasteLook, lookCopied, LOOK_PARTS, type LookPart } from '../looks-stage.ts';
 import { fromJSONValue, compare, fromStore } from '../../core-time/index.ts';
 import { useState } from 'react';
+import { Icon, signed } from '../components/Icon.tsx';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
 export function DesignButton() {
@@ -52,7 +53,7 @@ export function DesignButton() {
   // where it goes to the Looks page, it says so.
   const page = s.pageNow();
   if (page !== 'map' && s.mode === 'world' && visiblePanels(s.dockNow()).includes('looks')) return null;
-  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Looks ↗' : 'Looks…'}</button>;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{signed(page === 'map' ? 'Looks ↗' : 'Looks…')}</button>;
 }
 
 /** (D533, looks-82, -74, -121) Nothing chosen: one short line, said here only. */
@@ -72,7 +73,7 @@ function Hint() {
 function StudioLink() {
   const s = useStore();
   if (s.pageNow() === 'looks') return null;
-  return <div className="looks-studio-link"><button className="small link" onClick={() => s.jumpTo('looks')} title="Every setting of its looks, its effects and drawings, in the Looks studio" data-testid="looks-open-studio">Open in the Looks studio ↗</button></div>;
+  return <div className="looks-studio-link"><button className="small link" onClick={() => s.jumpTo('looks')} title="Every setting of its looks, its effects and drawings, in the Looks studio" data-testid="looks-open-studio">Open in the Looks studio <Icon name="open" size={12} /></button></div>;
 }
 
 /** Whether the Looks panel shows only the quick looks (History, Timeline: D533, looks-18). */
@@ -430,7 +431,7 @@ function EventLooks({ id }: { id: string }) {
         </label>
         <TransitionPreview tr={own ? withTransitionLook(base, own) : base} />
         <p className="muted small-text" data-testid="event-look-note">{note}</p>
-        <button className="small" onClick={() => playEvent(id)} title="Its changes played on the map, then back to the date viewed" data-testid="event-play">▶ Play it on the map</button>
+        <button className="small" onClick={() => playEvent(id)} title="Its changes played on the map, then back to the date viewed" data-testid="event-play"><Icon name="play" size={12} /> Play it on the map</button>
       </PropGroup>
     </div>
   );

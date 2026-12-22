@@ -11,6 +11,7 @@ import { generateStarField, DEFAULT_STAR_FIELD, STAR_FIELD_MAX, type StarFieldOp
 import { FieldPreview, PreviewSize } from './FieldPreview.tsx';
 import { ListChoices, useListReader } from './ImportStars.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { Icon } from '../components/Icon.tsx';
 
 export type StarSource = 'empty' | 'generated' | 'real' | 'list';
 
@@ -109,7 +110,7 @@ function RealChoices({ file, centre, setCentre, reach, setReach }: { file: StarF
             {short ? ` The catalogue reaches ${CATALOGUE_REACH_LY} light-years from the Sun, so the side of the map away from the Sun is complete only to ${Math.max(0, CATALOGUE_REACH_LY - cut.fromSun).toFixed(0)} light-years.` : ''}
           </p>
         ) : <p className="error" data-testid="real-summary">{cut.problem}</p>}
-        <p className="muted"><Help text="Real stars start locked (any can be unlocked). The galaxy's centre is at the top." label="About real stars" /></p>
+        <p className="muted"><Help said text="Real stars start locked (any can be unlocked). The galaxy's centre is at the top." label="About real stars" /></p>
       </div>
       <div className="generator-preview"><FieldPreview seeds={cut.seeds} radiusLy={cut.reach} /></div>
     </div>
@@ -249,7 +250,7 @@ export function AddStarsDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide" role="dialog" aria-label="Add stars" data-testid="add-stars-dialog">
-        <div className="modal-head"><h2>Add stars</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Add stars</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <div className="seg">
           <button className={source === 'generated' ? 'on' : ''} onClick={() => setSource('generated')} data-testid="add-generated">Generated stars</button>
           <button className={source === 'real' ? 'on' : ''} onClick={() => setSource('real')} data-testid="add-real">The real stars</button>

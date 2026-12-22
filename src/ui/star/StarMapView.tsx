@@ -37,6 +37,7 @@ import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 import { uiFont } from '../ui-font.ts';
+import { Icon } from '../components/Icon.tsx';
 
 type Drag =
   | { kind: 'none' }
@@ -1390,9 +1391,9 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
     <div className="map-hud" style={lift || raise ? { bottom: `${10 + lift + raise}px` } : undefined}>
       <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
-        <button title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
-        <button title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-        <button title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view">⌂</button>
+        <button className="icon-only" title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
+        <button className="icon-only" title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>
+        <button className="icon-only" title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view"><Icon name="home" /></button>
       </div>
       {star && (
         <div className="hud-depth" data-testid="hud-depth">

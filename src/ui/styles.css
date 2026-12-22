@@ -11,7 +11,9 @@
    text 11 (counts, hints), 12 (controls), 13 (names, reading text), 15 (a title), 20 (a large title), of weight 400 or 600;
    room 2 (inside small parts), 4, 8, 12, 16, 24, 32; corners 3, and 6 for windows and cards; colours by the names below. */
 :root {
+  color-scheme: dark;
   /* Backgrounds: behind everything; panels and bars; what is raised (buttons, cards, menus); fields and canvases. */
+  --edge: 20px; /* (D665) where a panel's content starts; its folds hang in the 16 px before it */
   --bg: #1d1d1d; --panel: #232323; --panel2: #2b2b2b; --input-bg: #1a1a1a; --black: #000000; --white: #ffffff;
   /* Under the pointer; chosen; the same two over a picture or another colour. */
   --hover-bg: #333333; --sel: #24384f; --tint: rgba(255, 255, 255, 0.06); --sel-over: rgba(76, 138, 220, 0.2);
@@ -34,6 +36,9 @@
   --guide: #ff5ad1; --paper: rgba(244, 240, 228, 0.88); --paper-ink: #2b2620; --sea: #14324a;
   --zone-hot: #d9623a; --zone-cold: #7da9e2; --zone-air: #8f8f8f; --zone-thin: #b08ad8; --zone-sea: #2c69b8;
   --kind-blue: #3e8fc9; --kind-green: #6fae6a; --kind-purple: #b46fc2; --kind-orange: #e07a5f; --kind-yellow: #c99a2e;
+  /* The marks drawn by the sheet itself: a folded thing, a list that opens. */
+  --fold-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E");
+  --open-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23a0a0a0' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 6.5l3 3 3-3'/%3E%3C/svg%3E");
   font-family: "App Inter", Inter, "Helvetica Neue", Arial, sans-serif; font-size: 13px; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; color: var(--text); background: var(--bg);
 }
 * { box-sizing: border-box; }
@@ -43,56 +48,380 @@
 :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=range]:focus-visible { outline-offset: 1px; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
-button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 4px 12px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--line-strong); background: var(--hover-bg); }
+/* (D664) The parts every screen is made of, here once.
+   Buttons: one height (24; 32 at a window's foot and on the start window), one corner, four kinds. No class, or `small`:
+   the ordinary one. `primary`: the main one, blue, one in a place at most. `link`: the quiet one, blue words with a ground
+   only under the pointer. `icon-only`: a square holding one icon (components/Icon.tsx). `on`: switched on, in every kind. */
+button, label.file-button, .brush-settings > summary, summary.button-like { font: inherit; font-size: 12px; font-weight: 400; line-height: 16px; min-height: 24px; padding: 2px 8px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+button:hover:not(:disabled), label.file-button:hover, .brush-settings > summary:hover, summary.button-like:hover { background: var(--hover-bg); border-color: var(--line-strong); }
+button:active:not(:disabled) { background: var(--input-bg); }
 button:disabled { opacity: 0.4; cursor: default; }
-button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-button.on:hover:not(:disabled), button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); filter: brightness(1.1); }
+button.on, .brush-settings[open] > summary { background: var(--sel); border-color: var(--accent); color: var(--on-accent); }
+button.on:hover:not(:disabled) { background: var(--sel); border-color: var(--accent-text); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent-text); filter: brightness(1.1); }
 /* (dialogs-48, D552) A main button that cannot be pressed yet is plainly grey, not a dim blue that looks clickable. */
 button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: var(--danger-line); margin-top: 8px; }
 /* (D579, history-108) In a row of buttons the red one sits level with the others. */
 .buttons > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
-button.small { padding: 2px 8px; font-size: 12px; }
-input, select, textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 3px; padding: 4px 8px; }
+button.link:hover:not(:disabled) { background: var(--hover-bg); border-color: transparent; }
+button.link.danger { color: var(--danger-text); margin-top: 0; }
+/* In a line of reading text the quiet button is a word of it. */
+p button.link { min-height: 0; padding: 0; border: none; font-size: inherit; line-height: inherit; }
+p button.link:hover:not(:disabled) { background: none; border: none; text-decoration: underline; }
+:where(button.icon-only) { display: inline-flex; align-items: center; justify-content: center; }
+.icon-only { flex: none; width: 24px; padding: 0; background: none; border-color: transparent; color: var(--muted); }
+.icon-only:hover:not(:disabled) { border-color: transparent; color: var(--text); }
+.icon-only.on { background: var(--sel); border-color: var(--accent); color: var(--on-accent); }
+.icon { flex: none; display: inline-block; vertical-align: middle; }
+.modal-actions > button, .modal-actions > label.file-button { min-height: 32px; padding: 4px 16px; font-size: 13px; }
+/* Buttons joined into one control, one of them on. */
+.seg > button { border-radius: 0; }
+.seg > button + button { margin-left: -1px; }
+.seg > button:first-child { border-radius: 3px 0 0 3px; }
+.seg > button:last-child { border-radius: 0 3px 3px 0; }
+.seg > button:only-child { border-radius: 3px; }
+.seg > button.on { position: relative; z-index: 1; }
+/* A chip: a chosen thing in a row of them, with its × to take it out. */
+.chip, .group-tag { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; max-width: 100%; padding: 0 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); color: var(--text); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.chip > .icon-only, .group-tag > .icon-only { width: 16px; min-height: 16px; margin: 0 -4px 0 0; }
+/* Fields: as high as the buttons beside them. */
+input, select, textarea { font: inherit; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; }
+input, select { height: 24px; }
+input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: var(--line-strong); }
+select:not([multiple]):not([size]) { appearance: none; padding-right: 24px; background-image: var(--open-mark); background-repeat: no-repeat; background-position: right 4px center; text-overflow: ellipsis; }
 /* (D505, history-3) An opened list keeps the app's dark colours, also where its box is see-through (the time bar's recording chooser). */
 select option, select optgroup { background: var(--input-bg); color: var(--text); }
 /* (D503, comfort-19) The hint words in an empty box a little lighter (4.5 to 1 and more). */
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
-input[type=checkbox], input[type=radio] { width: auto; }
-input[type=range] { padding: 0; vertical-align: middle; width: 80px; }
-input[type=color] { padding: 2px; height: 28px; width: 60px; }
-textarea { width: 100%; resize: vertical; }
-label { display: block; margin: 8px 0; color: var(--muted); }
-label > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), label > select, label > textarea { display: block; width: 100%; margin-top: 4px; color: var(--text); }
-label.inline { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px; }
-label.inline > select { width: auto; display: inline-block; margin: 0; }
-label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+input[type=checkbox], input[type=radio] { flex: none; width: 14px; height: 14px; margin: 0; padding: 0; accent-color: var(--accent); vertical-align: middle; }
+/* A slider: a thin line and a round knob, the same in every browser. */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 16px; margin: 0; padding: 0; vertical-align: middle; width: 80px; border: none; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 3px; background: var(--line-strong); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 3px; background: var(--line-strong); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: var(--text); }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { background: var(--on-accent); }
+input[type=range]:disabled { opacity: 0.4; cursor: default; }
+input[type=color] { flex: none; padding: 2px; width: 40px; vertical-align: middle; }
+textarea { width: 100%; resize: vertical; padding: 4px 8px; font-size: 13px; line-height: 20px; }
+/* What can be opened under a heading: one mark, pointing right when folded and down when open. */
+summary { cursor: pointer; list-style: none; min-height: 24px; padding: 4px 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; background: currentColor; -webkit-mask: var(--fold-mark) center / 12px no-repeat; mask: var(--fold-mark) center / 12px no-repeat; }
+details[open] > summary::before { transform: rotate(90deg); }
+summary:hover { color: var(--text); }
+.brush-settings > summary::before, summary.button-like::before { display: none; }
+/* (D665) The window's frame, here once: the bar along the top, the tool's bar, the panels' tops, the tool strip, the bar
+   along the bottom. Names are centred in their rows; a line stands only between areas; what is seldom used (a panel's ≡,
+   its fold, a tab's ×) shows while the pointer is there. */
+.topbar { flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--line); min-width: 0; }
+.topbar.one-row { height: 40px; }
+.menubar-menus { display: flex; align-items: center; }
+.menubar-menu { border: none; background: none; }
+.menubar-menu.open, .menubar-menu:hover:not(:disabled) { background: var(--hover-bg); }
+.studio-bar { flex: none; height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--line); min-width: 0; }
+.topbar.one-row .studio-bar { flex: 1; height: 100%; border-bottom: none; padding: 0; }
+.studios { display: flex; align-self: stretch; }
+.studios .studio-tab { min-height: 0; border: none; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; font-weight: 600; white-space: nowrap; }
+.studios .studio-tab:hover:not(:disabled) { color: var(--text); }
+.studios .studio-tab.on, .studios .studio-tab.on:hover:not(:disabled) { color: var(--on-accent); box-shadow: inset 0 -2px 0 var(--accent); }
+/* Between the groups of the bar: menus, studios, the map, what is done, how it is seen, the project. */
+.topbar.one-row .studios::before, .map-chooser::before, .view-box::before, .topbar.one-row > .project-name::before { content: ''; align-self: center; flex: none; width: 1px; height: 16px; margin: 0 12px; background: var(--line); }
+.map-chooser { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.map-chooser .map-sign { color: var(--muted); cursor: default; line-height: 0; }
+.map-chooser .map-only { padding: 0 4px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.map-chooser select { max-width: 320px; }
+/* (journeys-25, D497) The way back after a jump to another page. */
+.studio-bar button.back-jump { margin-left: 12px; white-space: nowrap; border-color: var(--accent); }
+/* (D439) The View button, at the right end of the studios bar, and its few choices. */
+.view-box { position: relative; flex: none; display: flex; align-items: center; }
+.studio-bar button.view-button { display: inline-flex; align-items: center; gap: 8px; min-width: 168px; white-space: nowrap; }
+.studio-bar button.view-button .view-caret { margin-left: auto; }
+.project-name { flex: 0 1 auto; display: inline-flex; align-items: center; max-width: 40vw; min-width: 0; padding: 2px 8px; border: none; background: none; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-name:hover:not(:disabled) { background: none; color: var(--text); }
+.topbar.one-row > .project-name::before { margin-left: 0; }
+/* The tool in hand: its name, how it is used, its choices. Choices that need a second line lie over the top of the map
+   (which keeps its size and place), and what the panels either side hold moves down below them, so that nothing of theirs
+   is covered. */
+.options-bar { flex: none; height: 36px; box-sizing: border-box; position: relative; z-index: 6; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
+.tool-options-anchor { position: relative; height: 0; z-index: 6; }
+.tool-options { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: flex-start; min-height: 35px; background: var(--panel); }
+.tool-options .tool-name, .tool-options > .tool-hint { flex: none; line-height: 35px; white-space: nowrap; }
+.tool-options .tool-name { padding: 0 4px 0 12px; font-weight: 600; }
+.tool-options > .tool-hint { flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.options-bar .toolbar.sub { flex: 1 1 0; min-width: 0; min-height: 35px; border-bottom: none; padding: 4px 8px; }
+.options-bar .record-banner { flex: 0 1 auto; min-width: 0; border-bottom: none; border-radius: 3px; margin: 4px 8px 4px auto; padding: 2px 12px; }
+/* A panel's top: its tabs in one row, the one in front as one piece with the panel under it. Tabs that do not fit wait
+   in the group's menu, a » then. */
+.dock-tabs { flex: none; display: flex; align-items: center; height: 28px; padding-right: 2px; background: var(--bg); overflow: hidden; }
+.dock-tab-strip { flex: 0 1 auto; align-self: stretch; min-width: 0; display: flex; position: relative; overflow: auto hidden; scrollbar-width: none; }
+.dock-tab-strip::-webkit-scrollbar { display: none; }
+.dock-tab { position: relative; flex: none; display: flex; align-items: center; height: 28px; padding: 0 12px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; }
+.dock-tab:hover { color: var(--text); }
+.dock-tab.on { color: var(--text); background: var(--panel); }
+.dock-tab.cut { opacity: 0; }
+.dock-tab-close { position: absolute; right: 0; top: 4px; width: 16px; min-height: 20px; padding: 0; display: grid; place-items: center; border: none; background: var(--bg); color: var(--muted); opacity: 0; }
+.dock-tab.on > .dock-tab-close { background: var(--panel); }
+.dock-tab:hover > .dock-tab-close, .dock-tab-close:focus-visible { opacity: 1; }
+.dock-tab-close:hover:not(:disabled) { color: var(--text); background: var(--hover-bg); }
+.dock-shut-button, .dock-menu-button { opacity: 0; }
+.dock-shut-button { margin-left: auto; }
+.dock-tab-strip + .dock-menu-button { margin-left: auto; }
+.dock-menu-button.more { opacity: 1; }
+.dock-stack:hover > .dock-tabs > button, .dock-float > .dock-tabs > button, .dock-tabs:focus-within > button, .dock-stack.shut > .dock-tabs > button { opacity: 1; }
+.dock-tabs.lone { height: 12px; padding: 0; }
+.dock-tabs.lone .dock-tab-strip { flex: 1; overflow: hidden; }
+.dock-tabs.lone .dock-tab { flex: 1; height: 12px; justify-content: center; padding: 0; cursor: grab; background: var(--panel); }
+.dock-tabs.lone .dock-tab .icon { transform: rotate(90deg); opacity: 0; }
+.dock-stack:hover > .dock-tabs.lone .icon { opacity: 0.7; }
+/* (shell-30, D553) A map alone in its group: its row stands over its top right corner, while the pointer is there. */
+.dock-stack.single > .dock-tabs { position: absolute; top: 0; right: 0; z-index: 40; max-width: 60%; border-radius: 0 0 0 3px; opacity: 0; transition: opacity 0.12s; }
+.dock-stack.single > .dock-tabs:hover, .dock-stack.single > .dock-tabs:focus-within, body.dock-dragging .dock-stack.single > .dock-tabs { opacity: 1; }
+.dock-stack.in-bar { position: relative; }
+.dock-stack.in-bar > .dock-tabs { position: absolute; inset: 6px 4px auto 0; z-index: 3; height: 24px; padding: 0; background: none; pointer-events: none; }
+.dock-stack.in-bar > .dock-tabs > *, .dock-stack.in-bar > .dock-tabs .dock-tab, .dock-stack.in-bar > .dock-tabs .dock-tab-close { pointer-events: auto; }
+.dock-stack.in-bar > .dock-tabs .dock-tab { position: static; height: 24px; padding: 0 4px; background: none; color: var(--muted); opacity: 0.6; cursor: grab; }
+.dock-stack.in-bar > .dock-tabs .dock-tab:hover { color: var(--text); opacity: 1; }
+.dock-stack.in-bar > .dock-tabs .dock-tab-close { top: 0; right: 24px; width: 24px; height: 24px; background: none; opacity: 0; }
+.dock-stack.in-bar:hover > .dock-tabs .dock-tab-close, .dock-stack.in-bar .dock-tab:focus-within .dock-tab-close { opacity: 1; }
+.dock-stack.in-bar > .dock-tabs .dock-menu-button { opacity: 1; }
+.dock-stack.in-bar .tb-row { padding: 0 calc(24px * 2 + 4px) 0 var(--edge); }
+/* (D501) On a side column's edge, the button that folds it: seen near the edge. */
+.dock-fold { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 12px; min-height: 40px; padding: 0; z-index: 3; color: var(--text); background: var(--panel2); opacity: 0; }
+.dock-fold::after { content: ''; position: absolute; inset: -8px -4px; }
+.dock-edge:hover .dock-fold, .dock-fold:hover, .dock-fold:focus-visible { opacity: 1; }
+/* The tools: each with its key beside its picture; short names under them when turned on. */
+.tool-strip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 8px; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
+.tool-strip .tool { position: relative; flex: none; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; width: 36px; min-height: 28px; padding: 0 4px; border-color: transparent; background: none; }
+.tool-strip .tool:hover:not(:disabled) { background: var(--hover-bg); }
+.tool-strip .tool.on, .tool-strip .tool.on:hover:not(:disabled) { background: var(--sel); border-color: var(--accent); }
+.tool-strip .tool .tool-key { width: 8px; font-size: 11px; line-height: 12px; text-align: center; color: var(--muted); pointer-events: none; }
+.tool-strip .tool .tool-short { display: none; }
+.tool-strip.named { padding-left: 2px; padding-right: 2px; }
+.tool-strip.named .tool { flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px 4px; width: 40px; min-height: 40px; padding: 2px 0; }
+.tool-strip.named .tool .tool-short { order: 1; display: block; flex: 0 0 100%; font-size: 11px; line-height: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tool-strip .tool-names-switch { margin-top: auto; width: 36px; border-color: transparent; background: none; color: var(--muted); font-size: 11px; padding: 0; }
+.tool-sep { width: 28px; height: 1px; background: var(--line); margin: 4px 0; flex: none; }
+.tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 12px; min-height: 12px; padding: 0; border: none; background: none; z-index: 2; }
+.tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 2px solid transparent; border-right-color: var(--muted); border-bottom-color: var(--muted); }
+.tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--text); border-bottom-color: var(--text); }
+/* A map's own controls: + − ⌂ joined in its corner, its menu in the other. */
+.hud-buttons { display: flex; flex-direction: column; pointer-events: auto; }
+.hud-buttons button { width: 32px; min-height: 32px; padding: 0; border-radius: 0; background: var(--over); border-color: var(--line-strong); color: var(--text); }
+.hud-buttons button + button { margin-top: -1px; }
+.hud-buttons button:first-child { border-radius: 3px 3px 0 0; }
+.hud-buttons button:last-child { border-radius: 0 0 3px 3px; }
+.quiet-toggle { width: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; background: var(--over); border-color: var(--line-strong); }
+/* Along the bottom: the keys of the tool in hand, what was done last, whether it is saved. */
+.status-bar { flex: none; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; min-width: 0; }
+.status-hint { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-hint b { color: var(--text); font-weight: 600; }
+.status-bar .last { flex: none; max-width: 40%; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.status-bar .saved-mark { font-size: 12px; margin: 0 8px; }
+.status-bar button:not(.warn):not(.on) { border-color: transparent; background: none; color: var(--muted); }
+.status-bar button:not(.warn):not(.on):hover:not(:disabled) { background: var(--hover-bg); color: var(--text); }
+/* (D665) What a panel is made of, here once. One left edge: names, words, fields and buttons start 20 pixels in, and the
+   mark of what folds hangs in the room left of it. One heading for a section, a line over it; a grey label over a field;
+   help in grey under it. A row of a list is 24 pixels high, its counts and buttons at its right end. */
+h1, h2, h3, b, strong, th { font-weight: 600; }
 h1 { font-size: 20px; margin: 0 0 4px; }
 h2 { font-size: 15px; margin: 0; }
-h3 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
-h4 { font-size: 12px; letter-spacing: 0.01em; color: var(--muted); margin: 16px 0 4px; }
+h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--muted); }
+.small-note, .small-text { font-size: 12px; line-height: 16px; }
+.small-note { margin-top: 4px; }
+.panel { padding: 8px 12px 16px var(--edge); }
+.panel > h3 { min-height: 32px; margin: 0 0 8px; }
+h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
+.name-in-place { flex: 1 1 8em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
+.name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
+.prop-group { border-top: 1px solid var(--line); }
+.prop-head { position: relative; display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-height: 36px; margin-left: -16px; padding: 8px 0 8px 16px; border: none; background: none; font-size: 13px; font-weight: 600; text-align: left; }
+.prop-head:hover:not(:disabled) { background: none; color: var(--on-accent); }
+.prop-head > .twisty { position: absolute; left: 0; top: 10px; }
+.prop-body { padding: 0 0 16px; }
+.prop-body > :first-child, .prop-body > :first-child > :first-child { margin-top: 0; }
+.prop-body > :last-child { margin-bottom: 0; }
+.panel summary:not(.button-like), .look-parts summary:not(.button-like) { margin-left: -16px; }
+.twisty { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--muted); cursor: pointer; }
+.twisty::after, .ol-twisty::after { content: ''; position: absolute; inset: -4px; }
+.ol-twisty { position: relative; }
+.twisty.blank { cursor: default; }
+/* Something said of the thing chosen, in one line. */
+.stat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.link-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.link-line > .muted:first-child { flex-basis: 100%; }
+.none-yet + button { margin-top: 4px; }
+.more-fold { margin: 8px 0; }
+.dataset { margin: 8px 0 12px; }
+.pad-link { display: block; margin: 8px 0; }
+/* Lists. */
+.section + .section { border-top: 1px solid var(--line); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 36px; padding: 4px 8px 4px 12px; font-size: 13px; font-weight: 600; }
+.section-head.quiet { min-height: 24px; }
+.section-head button { flex: none; white-space: nowrap; }
+.section-body { padding: 0 4px 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; padding: 2px 8px; border-radius: 3px; cursor: pointer; }
+.row:hover { background: var(--hover-bg); }
+.row.sel { background: var(--sel); }
+.row.dim { opacity: 0.5; }
+.row.drawing { box-shadow: inset 2px 0 0 var(--accent); }
+.row .date { color: var(--muted); }
+/* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
+.row .row-name { flex: 1 1 0; min-width: 6em; overflow-wrap: anywhere; }
+.row button { margin-left: auto; }
+.row.one-line { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.row.one-line .row-name, .row.one-line .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.one-line .row-count { flex: none; font-size: 11px; }
+.row.one-line > .swatch, .row.one-line > .twisty, .row.one-line .date { flex: none; }
+.row.one-line > .twisty { margin: 0 -4px 0 -4px; }
+.panel .row { margin: 0 -8px; }
+.list-filter { flex: none; padding: 4px 8px; }
+.list-filter input { width: 100%; }
+/* Tabs inside a panel (a shot's settings, a star map's lists). */
+.list-tabs { display: flex; flex-wrap: wrap; flex: none; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.list-tab { min-height: 28px; padding: 4px 8px; border: none; border-radius: 0; background: none; color: var(--muted); white-space: nowrap; }
+.list-tab:hover:not(:disabled) { background: none; color: var(--text); }
+.list-tab.on, .list-tab.on:hover:not(:disabled) { background: none; color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+/* (D665) Forms: a grey label, its field under it across the panel, help in grey under that; a tick stands before its
+   words. A value that is not its default has ↺ at its end. */
+p { margin: 8px 0; }
+label { display: block; margin: 8px 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+label > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), label > select, label > textarea { display: block; width: 100%; margin-top: 4px; }
+label > input[type=color], label > .with-reset, label > .slider { margin-top: 4px; }
+label > input[type=color] { display: block; }
+label.inline { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+label.inline > select, label.inline > input, label.inline > .with-reset, label.inline > .slider, label.inline > .date-field { margin: 0 !important; }
+label.inline > select { width: auto; }
+.toolbar label.inline { margin: 0 8px; }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.two, .from-to { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
+.checks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.with-reset { display: flex; align-items: center; gap: 4px; }
+.with-reset > input, .with-reset > select { flex: 1; min-width: 0; margin: 0; }
+.reset-default { flex: none; }
+.reset-default:disabled { visibility: hidden; }
+.slider { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.slider input[type=range] { flex: 1; min-width: 0; }
+.slider-value { flex: none; min-width: 40px; text-align: right; color: var(--text); }
+.under-box { margin: -4px 0 8px; font-size: 12px; line-height: 16px; }
+.date-field .date-input { flex: 1; min-width: 0; padding-right: 24px; }
+.date-calendar-button { position: absolute; right: 0; top: 0; border: none; }
+.steady-date { position: absolute; left: 9px; right: 24px; top: 0; bottom: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--text); }
+/* Settings that fold (a shot's, an export's): as the sections of Properties. */
+.settings-group { border-top: 1px solid var(--line); }
+.settings-group:first-child { border-top: none; }
+.settings-group > summary { min-height: 36px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.settings-group .settings-body { padding: 0 0 12px; }
+.settings-group .settings-body > :first-child { margin-top: 0; }
+.shot-head { padding: 8px 12px 8px var(--edge); }
+.shot-head > label { margin: 0; }
+.shot-head .name-box { resize: none; font-weight: 600; overflow: hidden; }
+.shot-tabs { padding: 0 12px; }
+.shot-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.shot-foot > button { margin: 0; }
+/* The Looks panel: a colour, a fill, a label as it looks. */
+.fill-now { display: flex; align-items: center; gap: 8px; }
+.fill-now button { margin-left: auto; }
+.fill-now .swatch { flex: none; width: 32px; height: 16px; }
+.label-preview { margin: 8px 0; padding: 12px; border-radius: 3px; background: var(--sea); text-align: center; white-space: nowrap; overflow: hidden; }
+.label-place > .muted { display: block; margin-top: 4px; }
+.look-editor .effects { list-style: none; margin: 4px 0; padding: 0; }
+.look-editor .effect { padding: 4px 0; border-top: 1px solid var(--line); }
+.look-editor .effect.off { opacity: 0.6; }
+.look-editor .effect-head { display: flex; align-items: center; gap: 8px; }
+.look-editor .effect-head .buttons { display: flex; gap: 2px; margin: 0 0 0 auto; }
+.look-editor .effect-head label.check { margin: 0; }
+.look-editor .effect-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; padding: 0 0 8px 24px; }
+.look-editor .effect-fields > label input[type=color] { width: 100%; }
+/* The Parts panel: the thing designed, its parts top to bottom (what each holds at its right), something else to design. */
+.look-parts { padding: 8px 12px 16px var(--edge); overflow-y: auto; }
+.parts-title { min-height: 32px; margin: 0 0 4px; font-size: 15px; line-height: 32px; }
+.parts-title .muted { margin-left: 4px; font-size: 12px; }
+.parts-head, .parts-sub { margin: 12px 0 4px; font-size: 12px; }
+.parts-list { list-style: none; margin: 0 0 0 -8px; padding: 0; }
+.part-li { position: relative; }
+.part-row { display: flex; align-items: center; gap: 12px; width: 100%; border-color: transparent; background: none; text-align: left; }
+.part-row .part-name { flex: none; }
+.part-row .part-holds { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-row.on, .part-row.on:hover:not(:disabled) { background: var(--sel); border-color: transparent; }
+.part-eye { position: absolute; left: -12px; top: 0; width: 16px; padding: 0; border: none; background: none; color: var(--muted); }
+.part-eye.on { background: none; color: var(--text); }
+.part-eye.none { display: none; }
+.part-li:has(> .part-eye:not(.none)) { margin-left: 0; }
+.part-chip { width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.parts-add { margin: 8px 8px 0 0; }
+/* The Effects panel: every effect in folders, dragged or double-clicked onto things. */
+.effects-find { padding: 4px 8px; }
+.effects-find input { width: 100%; }
+.effects-folder-head { display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; cursor: pointer; user-select: none; font-size: 12px; }
+.effect-item { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 8px 0 calc(var(--edge) + 8px); cursor: grab; user-select: none; font-size: 12px; touch-action: none; }
+.effects-folder-head:hover, .effect-item:hover, .effect-item:focus { background: var(--hover-bg); }
+.effect-item .fx-sign { flex: none; width: 24px; color: var(--muted); line-height: 0; }
+.effects-panel .small-text { margin: 0; padding: 0 8px 4px calc(var(--edge) + 8px); }
+.effects-foot { margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 16px; }
+/* (D665) A flat map's tools: their names in a column, each with its picture; the choices of the one in hand beside them, a
+   grey label over each box as in every panel. A green dot: the map has some of these. */
+.build-tools { display: flex; min-width: 0; background: var(--panel); }
+.build-col { flex: none; width: 108px; display: flex; flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; scrollbar-width: thin; border-right: 1px solid var(--line); }
+.build-col .build-title { margin: 12px 0 4px 8px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.build-col .build-step { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-color: transparent; background: none; text-align: left; }
+.build-col .build-step:hover:not(:disabled) { background: var(--hover-bg); }
+.build-col .build-step.on, .build-col .build-step.on:hover:not(:disabled) { background: var(--sel); border-color: var(--accent); }
+.build-col .build-step svg { flex: none; width: 16px; height: 16px; pointer-events: none; }
+.build-col .build-step .build-name { flex: 1 1 0; min-width: 0; line-height: 14px; }
+.build-col .build-step.build-more { padding: 0 4px; color: var(--muted); }
+.build-col .build-step.build-library { margin-top: auto; }
+.build-dot { position: absolute; right: 8px; top: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--ok); }
+.build-dot.sym { background: var(--danger); }
+.build-legend { display: flex; align-items: center; gap: 4px; padding: 4px; font-size: 11px; white-space: nowrap; }
+.build-legend .build-dot { position: static; }
+.build-pinrow { display: flex; align-items: center; }
+.build-pinrow .build-step, .build-pinrow > .build-name { flex: 1; min-width: 0; }
+.build-pinrow > .build-name { padding: 4px 8px; font-size: 12px; }
+.build-side { flex: 1 1 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.flat-options .flat-step-name { white-space: nowrap; }
+.flat-options.side { position: relative; display: flex; flex-flow: row wrap; align-items: center; gap: 8px; padding: 8px 12px 16px; }
+.flat-options.side > * { flex: 1 1 100%; min-width: 0; margin: 0; }
+.flat-options.side .flat-step-name { font-size: 13px; line-height: 24px; }
+.flat-options.side label.inline:not(.check) { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.flat-options.side label.inline:not(.check) > select, .flat-options.side label.inline:not(.check) > input:not([type=checkbox]):not([type=number]) { flex: 1 1 100%; width: 100%; min-width: 0; }
+.flat-options.side label.inline:not(.check) > input[type=number] { flex: 1 1 calc(100% - 32px); width: 0; }
+.flat-options.side label.inline > .num-unit { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+.flat-options.side label.inline > .num-unit > input { flex: 1; min-width: 0; width: 0; margin: 0; }
+.flat-options.side label.check.inline { display: flex; }
+.flat-options.side .seg { display: flex; flex-wrap: wrap; }
+.flat-options.side .seg > button { flex: 1 1 40%; margin: 0 -1px -1px 0; padding: 2px 4px; border-radius: 0; }
+.flat-options.side > .muted, .flat-options.side .small-text { font-size: 12px; line-height: 16px; }
+.flat-options.side .symbol-picker > button { width: 100%; text-align: left; }
+.flat-options .step-ways { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.flat-options .step-ways-label { margin-top: 4px; font-size: 12px; line-height: 16px; }
+/* Its layers, in groups that fold. */
+.flat-layers { margin-bottom: 4px; }
+.flat-group-head { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; }
+.flat-group-head > .twisty { min-height: 16px; padding: 0; border: none; background: none; }
+.flat-group-head .flat-group-name { flex: 1; font-size: 13px; font-weight: 600; }
+.flat-sublayers { padding: 0 0 4px 24px; }
+.flat-layer-row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 8px; }
+.flat-layer-row .flat-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.flat-map-props, .flat-thing { display: flex; flex-direction: column; gap: 8px; }
+.flat-map-props > *, .flat-thing > * { margin: 0; }
 a { color: var(--accent-text); cursor: pointer; }
 .muted { color: var(--muted); }
 .pad { padding: 4px 8px; }
-.small-note { font-size: 12px; margin-top: 8px; }
 .date-input.bad { border-color: var(--danger); }
 
 /* (Clipped, not scrollable: a crowded top bar wider than the window must never let the whole page slide sideways.) */
 .app { overflow: clip; display: flex; flex-direction: column; height: 100vh; }
-.topbar { flex: none; height: 24px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
 /* In the desktop app the top bar is the window's title bar (D214): it moves the window (double-click: maximise), and
    leaves room at its ends for the window's own buttons (the env() values exist only there; in a browser, 8px). */
 .topbar { -webkit-app-region: drag; padding-left: max(8px, env(titlebar-area-x, 0px)); padding-right: calc(8px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
 .topbar button, .topbar select, .topbar input, .topbar a, .topbar [role=menubar], .topbar [role=menuitem] { -webkit-app-region: no-drag; }
-.topbar .brand { font-size: 13px; margin-right: 2px; }
-.topbar .project-name { font-size: 12px; }
-.map-chooser { display: inline-flex; align-items: center; gap: 4px; margin-left: 12px; }
 /* (journeys-25, D497) The way back after a jump to another page. */
-.studio-bar button.back-jump { margin-left: 12px; white-space: nowrap; border-color: var(--accent); }
-.map-chooser select { height: 24px; padding: 2px 8px; max-width: 320px; text-overflow: ellipsis; }
 /* (D441) Links between maps: the crumb beside the map's name, and what Properties say of them. */
 .map-crumb { height: 24px; padding: 0 8px; border: none; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .map-crumb b { color: var(--accent-text); font-weight: 600; }
@@ -115,21 +444,21 @@ a { color: var(--accent-text); cursor: pointer; }
 .timeline { display: flex; flex-direction: column; }
 /* (In a narrow column, as the Timeline studio's middle one, D241: its controls go on two lines.) */
 .tl-head { flex: none; min-height: 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 4px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; box-sizing: border-box; }
-.tl-head button { height: 22px; padding: 0 8px; white-space: nowrap; }
-.tl-head select { width: auto; padding: 2px 4px; font-size: 12px; height: 22px; }
+.tl-head button { white-space: nowrap; }
+.tl-head select { width: auto; }
 .tl-head .datebar .date-field { width: 220px; }
-.tl-head .datebar input { width: 100%; height: 22px; }
+.tl-head .datebar input { width: 100%; }
 .tl-head .tl-find { width: 150px; height: 22px; padding: 2px 8px; }
 .tl-head .group-filter { position: relative; top: auto; right: auto; }
 /* History's compact time bar (D244): a row of controls over a strip of the changes near the date. */
 .timebar { display: flex; flex-direction: column; background: var(--panel); min-width: 0; }
 .dock-panel-host > .timebar { flex: 1 1 0; min-height: 0; }
-.tb-row { flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line); }
-.tb-row button { height: 22px; padding: 0 8px; white-space: nowrap; flex: none; }
-.tb-row select { width: auto; padding: 2px 4px; font-size: 12px; height: 22px; }
+.tb-row { flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line); }
+.tb-row button { white-space: nowrap; flex: none; }
+.tb-row select { width: auto; }
 .tb-row .datebar { flex: none; }
 .tb-row .datebar .date-field { width: 200px; }
-.tb-row .datebar input { width: 100%; height: 22px; }
+.tb-row .datebar input { width: 100%; }
 .tb-row .vsep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .tb-record { display: inline-flex; align-items: center; gap: 4px; margin: 0; height: 22px; padding: 0 2px 0 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); color: var(--muted); font-size: 12px; min-width: 0; flex: 0 1 auto; }
 .tb-record > select { display: inline-block; width: auto; min-width: 0; max-width: 240px; margin: 0; border: none; background: transparent; height: 20px; color: var(--text); }
@@ -138,7 +467,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .tb-record.on .tb-rec-dot { color: var(--now); }
 .tb-rec-label { white-space: nowrap; }
 /* (input-17, D497) A plain arrow: a click or a drag here moves the date; nothing on the strip is stretched. */
-.tb-strip { display: block; width: 100%; flex: none; cursor: default; touch-action: none; }
+.tb-strip { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 .tl-body { flex: 1; min-height: 0; display: flex; }
 .tl-heads { flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
 .tl-heads-ruler { flex: none; display: flex; align-items: center; padding: 0 8px; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -150,21 +479,15 @@ a { color: var(--accent-text); cursor: pointer; }
 .tl-track-head.dragging { z-index: 2; background: var(--panel2); box-shadow: var(--shadow); cursor: grabbing; }
 .tl-track-head.folded { padding-top: 0; font-size: 11px; line-height: 12px; align-items: center; color: var(--muted); }
 .tl-track-head.folded .swatch { width: 7px; height: 7px; margin-top: 0; }
-.tl-other-head { flex: none; display: flex; align-items: flex-start; gap: 4px; padding: 0 8px; border: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--muted); font-size: 11px; line-height: 12px; text-align: left; overflow: hidden; }
-.tl-other-head[aria-expanded=true] { font-size: 11px; line-height: 20px; }
+.tl-other-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; border: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--muted); font-size: 11px; line-height: 16px; text-align: left; overflow: hidden; }
+.tl-other-head[aria-expanded=true] { align-items: flex-start; line-height: 20px; }
 .tl-other-names { display: flex; flex-direction: column; }
 .tl-canvas { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
 .tl-canvas canvas { position: absolute; left: 0; top: 0; }
 /* Properties in groups that fold (D200). */
-.prop-group { border: 1px solid var(--line); border-radius: 3px; margin: 0 0 8px; background: var(--panel2); }
-.prop-head { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: none; border-radius: 3px; padding: 8px 12px; font-weight: 600; letter-spacing: 0.01em; font-size: 11px; color: var(--muted); }
-.prop-head:hover:not(:disabled) { background: none; color: var(--text); }
-.prop-body { padding: 0 12px 8px; }
-.prop-body > :first-child { margin-top: 0; }
 /* (A section that names itself under a group of the same name need not say it twice.) */
 /* (D508, properties-11) Not the boxes that come after a list and need their title: renaming, annexation, changes over time. */
 .prop-body > div:not(.rename-in-event):not(.annex):not(.history-section) > h4:first-child, .prop-body > h4:first-child { display: none; }
-.panel > h3 { margin-bottom: 8px; }
 /* (D508) Several chosen: their names, then the actions for all of them. */
 .many-chosen { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
 .many-names { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 8px; }
@@ -176,10 +499,6 @@ a { color: var(--accent-text); cursor: pointer; }
    group filter" line above them no longer take all of it, and the panel scrolls instead. */
 .list-panel { overflow-y: auto; }
 .list-panel .lists { flex: 1; min-height: 64px; overflow-y: auto; }
-.list-tabs { display: flex; flex-wrap: wrap; flex: none; border-bottom: 1px solid var(--line); background: var(--bg); }
-.list-tab { border: none; border-radius: 0; background: none; color: var(--muted); padding: 4px 8px; font-size: 12px; font-weight: 600; border-bottom: 2px solid transparent; }
-.list-tab:hover:not(:disabled) { background: var(--panel); color: var(--text); }
-.list-tab.on, .list-tab.on:hover:not(:disabled) { background: var(--panel); color: var(--text); border-bottom-color: var(--accent); filter: none; }
 /* The shots as clips (D212). */
 .shot-clips { display: flex; gap: 2px; padding: 4px 8px; flex: none; }
 .shot-clip { position: relative; flex-basis: 0; min-width: 48px; height: 30px; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; overflow: hidden; border-radius: 3px; background: var(--hover-bg); border: 1px solid var(--line-strong); cursor: pointer; user-select: none; }
@@ -190,45 +509,22 @@ a { color: var(--accent-text); cursor: pointer; }
 .shot-clip-len { font-size: 11px; line-height: 13px; color: var(--text); }
 .shot-clip.on .shot-clip-len { color: var(--text); }
 .shot-clip-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--now); pointer-events: none; }
-.shot-tabs { border-bottom: 1px solid var(--line); }
-.list-filter { flex: none; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.list-filter input { width: 100%; }
 /* A settings window in place in Properties (D209). */
 .inline-dialog .modal-actions.close-only { display: none; }
 .inline-dialog .modal-actions { justify-content: flex-start; flex-wrap: wrap; }
 .inline-dialog table { width: 100%; }
 .inline-dialog h4:first-child { margin-top: 4px; }
 /* Back to the default (D207). */
-.with-reset { display: flex; align-items: center; gap: 4px; }
-.with-reset > input { flex: 1; min-width: 0; }
-.reset-default { flex: none; padding: 2px 4px; line-height: 0; border: none; background: none; color: var(--text); opacity: 0.8; border-radius: 3px; }
-.reset-default:hover:not(:disabled) { opacity: 1; }
-.reset-default:hover:not(:disabled) { color: var(--accent2); background: var(--panel2); border: none; }
-.reset-default:disabled { opacity: 0.3; }
-.reset-default:disabled { opacity: 0.45; } /* (dialogs-151, D556) seen, if quiet, at its default too */
-.reset-default:not(:disabled) { color: var(--text); opacity: 1; } /* (space-66, D583) plainly seen once moved */
+ 
+ 
 /* The tool strip and the tool's options (D198). */
-.tool-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; background: var(--panel); overflow-y: auto; scrollbar-width: none; }
 .tool-slot { display: contents; }
-.tool-strip .tool { width: 32px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--text); flex: none; }
-.tool-strip .tool:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
-.tool-strip .tool.on, .tool-strip .tool.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tool-strip .tool svg { pointer-events: none; }
-/* (words-10) Each tool's key in a corner; short names under the icons when turned on. */
-.tool-strip .tool { position: relative; }
-.tool-strip .tool .tool-key { position: absolute; left: 2px; top: 1px; font-size: 11px; line-height: 1; opacity: 0.55; pointer-events: none; }
-.tool-strip .tool .tool-short { display: none; }
-.tool-strip.named .tool { height: 38px; flex-direction: column; gap: 2px; width: 40px; }
-.tool-strip.named .tool .tool-short { display: block; font-size: 11px; line-height: 1; max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.tool-strip .tool-names-switch { margin-top: auto; width: 28px; height: 18px; padding: 0; font-size: 11px; border-color: transparent; background: none; color: var(--text); flex: none; }
-.tool-strip .tool-names-switch:hover { border-color: var(--line); }
 .tool-name-tip { position: fixed; z-index: 60; transform: translateY(-50%); pointer-events: none; white-space: nowrap; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; font-size: 12px; box-shadow: var(--shadow); }
 /* Stacked tools (D205): a mark at the corner; the others slide out beside it. */
 .tool-stack { position: relative; display: block; }
-.tool-strip .tool.stacked, .tool-strip .tool.waiting { position: relative; }
 /* (D496) A border draft is waiting for the Border pen. */
 .tool-strip .tool .tool-waiting { position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); pointer-events: none; }
-.tool-strip .tool.stacked::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.75; }
 .tool-flyout { position: fixed; z-index: 1000; min-width: 200px; background: var(--panel2); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: var(--shadow); padding: 4px; animation: tool-flyout-in 0.12s ease-out; }
 @keyframes tool-flyout-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 .tool-flyout-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: none; padding: 4px 8px; border-radius: 3px; }
@@ -237,36 +533,18 @@ a { color: var(--accent-text); cursor: pointer; }
 .tool-flyout-mark { width: 10px; font-size: 11px; color: var(--accent-text); flex: none; }
 .tool-flyout-name { flex: 1; }
 .tool-flyout-key { color: var(--muted); font-size: 12px; }
-.tool-sep { width: 22px; height: 1px; background: var(--line); margin: 4px 0; flex: none; }
-.options-bar { flex: none; height: 36px; box-sizing: border-box; position: relative; z-index: 6; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
-.options-bar .tool-options { display: flex; flex-wrap: wrap; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 36px; }
-.options-bar .tool-name { font-weight: 600; padding: 0 4px 0 12px; white-space: nowrap; }
-.options-bar .toolbar.sub { border-bottom: none; background: none; padding: 4px 8px; }
-.options-bar .record-banner { border-bottom: none; border-radius: 3px; margin: 4px 8px 4px auto; padding: 2px 12px; }
 /* The menu bar (D197). */
-.menubar-menus { display: flex; align-self: stretch; align-items: center; margin: 0 8px 0 8px; }
-.menubar-menu { border: none; background: none; border-radius: 3px; padding: 2px 8px; line-height: 18px; color: var(--text); }
-.menubar-menu.open, .menubar-menu:hover:not(:disabled) { background: var(--sel); }
 .context-menu button { display: flex; align-items: center; gap: 8px; }
 .context-menu button:disabled { opacity: 0.4; cursor: default; background: none; }
 .context-menu .menu-key { margin-left: auto; padding-left: 16px; color: var(--muted); font-size: 12px; }
 .context-menu .menu-check { width: 12px; flex: none; color: var(--accent-text); }
-table.shortcuts { border-collapse: collapse; width: 100%; }
+table.shortcuts { border-collapse: collapse; width: 100%; table-layout: fixed; }
+table.shortcuts td:first-child { width: 288px; }
 table.shortcuts td { padding: 4px 12px 4px 0; vertical-align: top; }
 table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; white-space: nowrap; }
 /* The frame (D196, D234): the studios, Presentation's pages, the page's layout; the status bar. */
-.studio-bar { flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--line); min-width: 0; }
-.studio-bar button { padding: 4px 8px; }
-.studios, .studio-pages { display: flex; align-self: stretch; gap: 2px; }
-.studios .studio-tab { border: none; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; border-bottom: 2px solid transparent; font-weight: 600; white-space: nowrap; }
-.studios .studio-tab:hover:not(:disabled) { background: var(--panel); color: var(--text); }
-.studios .studio-tab.on, .studios .studio-tab.on:hover:not(:disabled) { background: var(--panel); color: var(--text); border-bottom-color: var(--accent); filter: none; }
-.studio-pages { margin-left: 2px; padding-left: 8px; border-left: 1px solid var(--line); }
-.studio-pages .studio-page { border: none; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; border-bottom: 2px solid transparent; font-size: 12px; }
-.studio-pages .studio-page:hover:not(:disabled) { background: var(--panel); color: var(--text); }
-.studio-pages .studio-page.on, .studio-pages .studio-page.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent2); filter: none; }
 .workspace-buttons { display: inline-flex; gap: 4px; margin-left: 8px; }
-.workspace-buttons button.small { padding: 2px 8px; background: var(--panel2); border-color: var(--line); font-weight: 400; white-space: nowrap; }
+.workspace-buttons button.small { white-space: nowrap; }
 /* (D482) In a narrow window (a laptop's half screen) the View button stays in reach at the right end: Save and Reset
    workspace, also in the Window menu, give way. */
 @media (max-width: 1320px) { .studio-bar .workspace-buttons { display: none; } }
@@ -274,32 +552,14 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
    layout buttons give way sooner (they are in the Window menu too) and the tabs stand closer, so Undo, Redo and View stay in reach. */
 @media (max-width: 1720px) { .studio-bar.has-flat .workspace-buttons { display: none; } }
 @media (max-width: 1500px) { .studio-bar.has-flat .studios .studio-tab { padding: 0 8px; } }
-@media (max-width: 1120px) { .studios .studio-tab { padding: 0 8px; } .studio-bar .search { min-width: 70px; } }
+@media (max-width: 1120px) {  .studio-bar .search { min-width: 70px; } }
 /* (D439) The View button, at the right end of the studios bar, and its few choices. */
-.view-box { position: relative; flex: none; margin-left: 8px; }
-.studio-bar button.view-button { display: inline-flex; align-items: center; gap: 8px; padding: 2px 8px 2px 4px; white-space: nowrap; }
-/* (shell-64, shell-65) As quiet as the buttons beside it; open, a light tint, never bold (nothing beside it moves). */
-.studio-bar button.view-button.on { background: var(--panel2); border-color: var(--line); }
-.studio-bar button.view-button.on { font-weight: 400; color: var(--text); }
 .studio-tab .alt-key { display: none; margin-left: 4px; font-size: 11px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); }
 .alt-held .studio-tab .alt-key { display: inline; }
-button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 8px; min-width: 28px; }
-.map-chooser .map-sign { color: var(--muted); margin-right: 4px; cursor: default; }
-.map-chooser .map-only { padding: 0 8px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-.view-caret { color: var(--muted); font-size: 11px; }
-.view-icon { display: inline-block; flex: none; width: 26px; height: 18px; border-radius: 3px; border: 1px solid var(--line-strong); background: linear-gradient(90deg, #27425e 52%, #5c7550 52%); }
-.view-icon-terrain { background: linear-gradient(120deg, #1d3a5c 0 30%, #4f7a4a 30% 55%, #a08a5c 55% 80%, #f0f0f0 80%); }
-.view-icon-globe { background: radial-gradient(circle at 42% 40%, #4d8fc4 0, #1d4a78 38%, #05080d 40%); }
-.view-icon-orbits { background: radial-gradient(circle, #ffd166 0 10%, transparent 11% 34%, #8aa 35% 38%, transparent 39% 58%, #8aa 59% 62%, #05080d 63%); background-color: var(--input-bg); }
-.view-icon-row { background: radial-gradient(circle at 18% 50%, #ffd166 0 18%, transparent 19%), radial-gradient(circle at 52% 50%, #6fa3d8 0 11%, transparent 12%), radial-gradient(circle at 80% 50%, #c98f5a 0 14%, transparent 15%), #05080d; }
-.view-icon-3d { background: radial-gradient(circle at 30% 40%, #fff 0 5%, transparent 6%), radial-gradient(circle at 65% 30%, #9cc 0 4%, transparent 5%), radial-gradient(circle at 55% 70%, #fd9 0 6%, transparent 7%), #05080d; }
-.view-icon-chart { background: linear-gradient(#0000 47%, #456 47% 53%, #0000 53%), linear-gradient(90deg, #0000 47%, #456 47% 53%, #0000 53%), #0b1520; }
-.view-icon-picture { background: radial-gradient(ellipse at 50% 50%, #ffe9b0 0 12%, #6a5a8a 30%, #05080d 70%); }
 .view-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; width: 320px; display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
 .studio-bar .view-menu button.view-choice { display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; background: none; border: 1px solid transparent; border-radius: 3px; }
 .studio-bar .view-menu button.view-choice:hover:not(:disabled) { background: var(--panel2); filter: none; }
 .studio-bar .view-menu button.view-choice.on { background: var(--sel-over); border-color: var(--accent); }
-.view-choice .view-icon { width: 40px; height: 28px; }
 .view-text { display: flex; flex-direction: column; min-width: 0; white-space: normal; }
 .view-text small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.35; }
 /* (D498) A flat or city map's ticks under Map (Close-up, Heights, Tilted), and the mark on the button while any is on. */
@@ -330,58 +590,25 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 8px; min-width:
 .dock-edge.across::before { top: 0; bottom: 0; left: -3px; right: -3px; }
 .dock-edge.down::before { left: 0; right: 0; top: -3px; bottom: -3px; }
 .dock-stack { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
-.dock-tabs { flex: none; display: flex; align-items: stretch; height: 24px; background: var(--bg); border-bottom: 1px solid var(--line); overflow: hidden; }
-.dock-tab-strip { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; position: relative; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.dock-tab-strip::-webkit-scrollbar { display: none; }
-.dock-tab { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px; font-size: 12px; color: var(--muted); cursor: default; user-select: none; white-space: nowrap; border-right: 1px solid var(--line); }
-.dock-tab.on { padding-right: 4px; }
-.dock-tab:hover { color: var(--text); background: var(--panel2); }
-.dock-tab.on { color: var(--text); background: var(--panel); box-shadow: inset 0 2px 0 var(--accent); }
-.dock-tab-name { overflow: hidden; text-overflow: ellipsis; }
-.dock-tab-close { border: none; background: none; padding: 0 4px; line-height: 16px; color: var(--muted); border-radius: 3px; }
-.dock-tab-close:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
-/* (shell-59) The × of a tab behind shows while the pointer is on it. */
-.dock-tab-close.hover-only { visibility: hidden; }
-.dock-tab:hover .dock-tab-close.hover-only, .dock-tab:focus-within .dock-tab-close.hover-only { visibility: visible; }
-.dock-tab-more { flex: none; border: none; border-radius: 0; background: var(--bg); color: var(--accent-text); padding: 0 8px; font-size: 13px; line-height: 1; box-shadow: var(--shadow); position: relative; z-index: 1; }
-.dock-tab-more:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
-/* (shell-58) Each group's ≡ right after its own tabs; the rest of the row empty, with a line between groups' rows. */
-.dock-menu-button { margin-left: 0; margin-right: auto; flex: none; border: none; background: none; color: var(--muted); padding: 0 8px; border-radius: 0; }
-.dock-menu-button:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
-.dock-tabs.lone .dock-tab { flex: 1; justify-content: center; padding: 0; border-right: none; letter-spacing: -2px; cursor: grab; box-shadow: none; }
-.dock-tabs.lone .dock-tab-strip { overflow: hidden; flex: 1; }
 .dock-body { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
 .dock-panel-host { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; }
 .dock-panel-host > * { flex: 1 0 auto; }
 .dock-panel-host > .viewer-panel, .dock-panel-host > .timeline, .dock-panel-host > .list-panel, .dock-panel-host > .tool-strip, .dock-panel-host > .build-tools { flex: 1 1 0; min-height: 0; }
 .viewer-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* The Looks panel (D236), and the Design button in Properties' headings that brings it to the front. */
-.design-button { margin-left: auto; float: right; font-size: 12px; font-weight: 400; }
-.looks-panel .panel > h3 { margin-bottom: 8px; }
+.design-button { margin-left: auto; float: right; }
 /* The Effects panel (D238): every effect in folders, dragged onto things. */
 .effects-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.effects-find { padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.effects-find input { width: 100%; box-sizing: border-box; }
 .effects-folders { flex: 1; overflow: auto; padding: 4px 0; }
-.effects-folder-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px; cursor: pointer; user-select: none; font-size: 12px; }
-.effects-folder-head:hover { background: var(--tint); }
-.effect-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 24px; cursor: grab; user-select: none; font-size: 12px; touch-action: none; }
-.effect-item:hover, .effect-item:focus { background: var(--sel-over); }
 /* (comfort-16: an effect reached with Tab shows the ring, as everything does; one clicked shows none.) */
 .effect-item:focus:not(:focus-visible) { outline: none; }
 .effect-item:active { cursor: grabbing; }
-.effect-item .fx-sign { width: 18px; text-align: center; color: var(--accent-text); font-size: 11px; }
 .effect-item.fx-saved .fx-sign { color: var(--accent2); }
-.effects-panel .small-text { padding: 2px 8px 4px 24px; margin: 0; }
-.effects-foot { margin: 0; padding: 4px 8px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.4; }
 .effect-ghost { position: fixed; z-index: 3000; pointer-events: none; padding: 4px 8px; border-radius: 3px; background: var(--sel); border: 1px solid var(--focus); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); }
 .effect-ghost.none { border-color: var(--line-strong); background: var(--panel2); color: var(--text); }
 .drop-here { outline: 2px solid var(--focus) !important; outline-offset: -2px; background: var(--sel-over) !important; }
 /* In Presentation (D239): where a change of looks goes, everywhere or this shot only. */
 .looks-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--tint); }
-.looks-scope .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
-.looks-scope .seg button { border: 0; border-radius: 0; margin: 0; }
-.looks-scope .seg button.on { background: var(--accent); color: var(--on-accent); }
 .looks-scope p { flex-basis: 100%; margin: 2px 0 0; }
 /* A member of a group with looks (D237): those looks are laid over its own. */
 .group-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 4px 8px; border-radius: 3px; background: var(--note-bg); border: 1px solid var(--note-line); font-size: 12px; line-height: 1.4; }
@@ -390,47 +617,40 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 8px; min-width:
 .viewer-empty h3 { margin: 0; font-size: 20px; }
 .viewer-empty p { max-width: 460px; margin: 0; }
 /* The gallery of maps (D235): cards by family, the chosen one's settings under them. */
-.map-gallery { padding: 12px 16px 24px; }
-.map-gallery-head h3 { margin: 0 0 4px; font-size: 15px; }
+.map-gallery { container-type: inline-size; padding: 16px var(--edge) 24px; }
+.map-gallery-head h3 { margin: 0 0 8px; }
 .map-gallery-head p { margin: 0 0 8px; }
-.map-gallery-section h4 { margin: 12px 0 4px; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); }
-.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
-.map-gallery-section h4 { font-weight: 600; margin: 12px 0 4px; font-size: 11px; color: var(--muted); }
-.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); cursor: pointer; min-height: 66px; }
-.map-gallery-section h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
-.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
-.map-card { position: relative; display: grid; grid-template-columns: 34px 1fr; align-content: start; column-gap: 8px; row-gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); cursor: pointer; min-height: 66px; }
-.map-card:hover { border-color: var(--line-strong); }
-.map-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--sel-over); }
+.map-gallery-project { max-width: 360px; }
+/* The cards at the left, the chosen kind's settings and Create beside them, always in view; under them, fixed at the
+   panel's foot, where the panel is narrow. */
+.map-gallery-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+.map-gallery-section h4 { margin: 16px 0 8px; }
+.map-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; }
+.map-card { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-content: start; gap: 0 12px; min-height: 64px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--text); cursor: pointer; }
+.map-card:hover { background: var(--hover-bg); }
+.map-card.on { border-color: var(--accent); background: var(--sel); }
 /* (Its radio covers the whole card, unseen: a click anywhere chooses it.) */
-.map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-/* (start-50) The picture at the top, beside the first line of the text. */
-.map-card-icon { grid-row: 1 / 5; align-self: start; color: var(--accent2, var(--accent)); }
-.map-card-icon { grid-row: 1 / 3; align-self: start; margin-top: 2px; /* (dialogs-141, D556) level with the name */ color: var(--accent2, var(--accent)); }
-.map-card-name { font-weight: 600; font-size: 13px; }
-.map-card-blurb { font-size: 11px; color: var(--muted); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-card { min-height: 52px; }
-.map-card .map-card-more { color: var(--muted); }
-.map-card .beta { position: relative; z-index: 1; white-space: nowrap; display: inline-block; margin-left: 8px; padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--on-yellow); background: var(--accent2); cursor: help; }
-.map-card .beta-q { display: inline-block; width: 11px; height: 11px; line-height: 11px; border-radius: 50%; text-align: center; background: var(--over-soft); color: var(--on-accent); font-size: 11px; }
-.map-subgroup { margin: 8px 0 0 12px; padding-left: 12px; border-left: 2px solid var(--accent); }
-.map-subgroup h5 { margin: 4px 0 4px; font-size: 12px; font-weight: 600; color: var(--text); }
-.map-gallery-form { margin-top: 16px; padding: 12px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); max-width: 640px; }
-.map-gallery-form h4 { margin: 0 0 8px; font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--text); }
-/* (start-45, mapstudio-78, dialogs-27, D552) The chosen kind's settings beside the cards, always in view; under them,
-   fixed at the panel's foot, where the panel is narrow. (start-48) The cards fill the width. */
-.map-gallery { container-type: inline-size; }
-.map-gallery-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
-.map-gallery-form { margin-top: 16px; padding: 12px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); position: sticky; top: 8px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.map-card input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.map-card-icon { grid-row: 1 / 4; width: 24px; height: 24px; margin-top: 4px; color: var(--muted); }
+.map-card.on .map-card-icon { color: var(--text); }
+.map-card-name { font-size: 13px; font-weight: 600; line-height: 20px; }
+.map-card-more { color: var(--muted); }
+.map-card-blurb, .map-card-beta-note { grid-column: 2 / 4; font-size: 12px; line-height: 16px; color: var(--muted); }
+.map-card .beta { position: relative; z-index: 1; align-self: center; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; font-size: 11px; line-height: 14px; color: var(--muted); cursor: help; }
+.map-card .beta:hover { color: var(--text); }
+.map-subgroup { margin: 8px 0 0; padding: 0 0 0 16px; border-left: 2px solid var(--accent); }
+.map-subgroup h5 { margin: 0 0 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.map-gallery-form { position: sticky; top: 8px; margin-top: 24px; padding: 12px 16px 16px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); max-height: calc(100vh - 150px); overflow-y: auto; }
+.map-gallery-form label.inline.story-year { display: block; margin: 8px 0; }
+.map-gallery-form label.inline.story-year > input { display: block; width: 100%; margin-top: 4px !important; }
+.map-gallery-form h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 24px; color: var(--text); }
+.map-gallery .kind-more { margin-left: 8px; font-weight: 400; }
+.map-gallery-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.map-gallery-actions > button.primary { min-height: 32px; padding: 4px 16px; font-size: 13px; }
 @container (max-width: 760px) {
   .map-gallery-grid { grid-template-columns: minmax(0, 1fr); }
   .map-gallery-form { top: auto; bottom: 0; max-height: 55vh; box-shadow: var(--shadow); }
 }
-.map-gallery-project { display: block; max-width: 360px; margin: 0 0 4px; }
-.map-gallery-form h4 { margin: 0 0 8px; font-size: 13px; }
-.map-gallery-form label { display: block; margin-bottom: 8px; }
-.map-gallery-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
 /* Options of the tool that need a second line lie over the top of what is below the bar: the groups along the top
    edge move what they hold down by as much (the map keeps its size and place). */
 .dock-stack.top:not(.viewer-stack) { padding-top: var(--options-over, 0px); }
@@ -440,39 +660,14 @@ button.undo-icon { font-size: 15px; line-height: 1; padding: 2px 8px; min-width:
 .dock-drop-mark { position: fixed; z-index: 2000; pointer-events: none; background: var(--sel-over); border: 2px solid var(--accent); border-radius: 3px; box-sizing: border-box; }
 .dock-drag-ghost { position: fixed; z-index: 2001; pointer-events: none; padding: 4px 8px; background: var(--panel2); border: 1px solid var(--line-strong); border-radius: 3px; font-size: 12px; box-shadow: var(--shadow); white-space: nowrap; }
 body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-select: none; }
-.status-bar { flex: none; height: 24px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; min-width: 0; }
-.status-hint { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status-hint b { color: var(--text); font-weight: 600; }
-.status-bar button.small { padding: 0 8px; line-height: 18px; }
 .map-setup .world-options { padding: 4px 0 8px; }
 .prop-body > .panel { padding: 0; }
 .prop-body > .panel > h3 { display: none; }
-.map-setup button.link.pad-link { padding: 4px 0 8px; display: block; }
-.brand { font-weight: 600; letter-spacing: 0.02em; }
-.project-name { color: var(--muted); max-width: 50vw; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar button.project-name { height: 22px; padding: 0 8px; border: none; background: none; flex: 0 1 auto; }
-.topbar button.project-name:hover { color: var(--text); background: var(--tint); }
-.seg { display: inline-flex; }
-.seg button { border-radius: 0; }
-.seg button:first-child { border-radius: 3px 0 0 3px; }
-.seg button:last-child { border-radius: 0 3px 3px 0; }
 .datebar { display: inline-flex; align-items: center; gap: 4px; }
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
 .spacer { flex: 1; }
-.section { border-bottom: 1px solid var(--line); }
-.section-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 4px; font-size: 12px; letter-spacing: 0.01em; font-weight: 600; color: var(--muted); }
-.section-head button { white-space: nowrap; flex: none; }
-.section-body { padding: 0 4px 8px; }
-.row { padding: 4px 8px; border-radius: 3px; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.row:hover { background: var(--panel2); }
 /* (D503, comfort-22) The chosen row: a light blue bar at its left edge as well as its tint. */
-.row.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent-text); }
-.row.dim { opacity: 0.5; }
-.row.drawing { box-shadow: inset 3px 0 0 var(--accent); }
-.row .date { color: var(--muted); font-variant-numeric: tabular-nums; }
 /* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
-.row .row-name { flex: 1 1 0; min-width: 6em; overflow-wrap: anywhere; }
-.row button { margin-left: auto; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line-strong); flex: none; }
 .swatch.big { width: 18px; height: 18px; }
 .new-entity { display: grid; gap: 8px; padding: 4px 8px; }
@@ -482,12 +677,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* Options that need a second line lie over the top of the map (which keeps its size and place), and what the panels
    either side hold moves down below them, so that nothing of theirs is covered; the words of explanation keep to what
    is left of one line, the whole of them on hovering. */
-.tool-options-anchor { position: relative; height: 0; z-index: 6; }
-.tool-options { position: absolute; left: 0; right: 0; top: 0; }
-.options-bar .tool-options { flex-wrap: nowrap; align-items: flex-start; }
-.options-bar .tool-name { line-height: 36px; flex: none; }
-.options-bar .toolbar.sub { flex: 1 1 0; min-width: 0; }
-.options-bar .record-banner { flex: 0 1 auto; min-width: 0; }
 .options-bar .toolbar.sub > .muted { flex: 1 1 14em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tool-options .toolbar.sub { background: var(--over); }
 .record-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 12px; background: var(--danger-bg); border-bottom: 1px solid var(--danger-line); color: var(--danger-text); }
@@ -495,16 +684,13 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tl-recording { display: inline-flex; align-items: center; gap: 8px; color: var(--danger-text); font-size: 12px; max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .record-banner .rec-early { display: flex; align-items: center; gap: 8px; color: var(--danger-text); }
 .record-banner .muted-red { color: var(--danger-text); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.record-banner button { padding: 2px 12px; }
 .toolbar select { max-width: 170px; }
 /* Numbers in a tool's options are short: they keep the row to one line where they can. (As specific
    as the rule above that makes inputs in labels full width.) */
 .toolbar.sub label.inline > input[type=number]:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]) { width: 72px; display: inline-block; margin-top: 0; }
 .field-options .muted { flex-basis: 100%; }
 .brush-settings { position: relative; }
-.brush-settings summary { cursor: pointer; list-style: none; padding: 4px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); white-space: nowrap; }
-.brush-settings summary::-webkit-details-marker { display: none; }
-.brush-settings[open] summary { border-color: var(--accent); }
+.brush-settings summary { white-space: nowrap; }
 .brush-settings .popover { position: absolute; top: 34px; left: 0; z-index: 20; width: 270px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 4px 12px; box-shadow: var(--shadow); }
 .brush-settings .popover label { display: flex; justify-content: space-between; align-items: center; color: var(--text); }
 .brush-settings .popover input[type=range] { width: 130px; }
@@ -513,13 +699,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .map-canvas { display: block; touch-action: none; }
 .map-hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 12px; align-items: flex-end; pointer-events: none; max-width: calc(100% - 20px); flex-wrap: wrap; }
 .map-hud .space-scale { white-space: nowrap; }
-.hud-buttons { display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
 /* (planets-19, space-25) + − ⌂ in one fixed corner of every map, whatever the notes beside them say. */
 .hud-corner { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; gap: 8px; align-items: flex-end; }
-/* (D578, history-63) Small and faint until the pointer comes to them. */
-.hud-corner > .hud-buttons { opacity: 0.4; transition: opacity 0.15s; }
-.hud-corner > .hud-buttons:hover, .hud-corner > .hud-buttons:focus-within { opacity: 1; }
-.hud-corner > .hud-buttons button { width: 26px; padding: 2px 0; font-size: 12px; }
 .quiet-panel .terrain-section { max-width: 380px; }
 /* (shell-103) The zoom buttons only while the pointer is over the map (the wheel zooms at any time). */
 .map-hud > .hud-buttons { transition: opacity 0.15s; }
@@ -534,7 +715,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tip-panel { position: fixed; z-index: 60; width: 430px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); padding: 12px; }
 .tip-presets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px; }
 .tip-presets button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; font-size: 11px; background: var(--panel2); line-height: 1.15; }
-.tip-presets button.on { border-color: var(--accent); }
 .tip-edit { display: flex; gap: 12px; align-items: flex-start; }
 .tip-sliders { flex: 1; min-width: 0; }
 .tip-sliders .range-row { margin: 4px 0; }
@@ -552,7 +732,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .space-find-results { width: max-content; min-width: 100%; max-width: 440px; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); overflow: hidden; }
 .space-find-results button { display: block; width: 100%; text-align: left; border: none; border-radius: 0; background: none; padding: 4px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .space-find-results button.on { background: var(--sel); }
-.hud-buttons button { width: 30px; padding: 4px 0; }
 .scalebar { color: var(--text); font-size: 11px; text-shadow: var(--text-over); }
 .scalebar div { height: 5px; border: 2px solid var(--text); border-top: none; margin-bottom: 2px; }
 /* (D381) On a flat map's paper: dark ink on a pale chip, readable over the paper and the desk alike. */
@@ -560,11 +739,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .scalebar.on-paper div { border-color: var(--paper-ink); }
 /* (mapstudio-95) The scale bar drawn alike on every map: a chip, dark over the globe, pale on a flat map's paper. */
 .scalebar:has(> div):not(.on-paper) { background: var(--over-soft); padding: 4px 8px 2px; border-radius: 3px; text-shadow: none; }
-.panel { padding: 12px 12px; }
-.panel .row { padding: 4px 8px; }
 .steps { padding-left: 16px; line-height: 1.6; }
-.stat { margin: 8px 0; padding: 8px; background: var(--panel2); border-radius: 3px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .effect { background: var(--panel2); border-radius: 3px; padding: 8px 8px; margin: 4px 0; }
 .effect-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
 .effect-tools label.inline { margin: 0; }
@@ -599,7 +774,7 @@ button.link.back { display: block; margin-bottom: 4px; }
 .keyed { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex; margin-top: 0; }
 .keyed > input:not([type=color]):not([type=checkbox]), .keyed > .with-reset, .keyed > .slider { flex: 1; min-width: 0; }
-.key-button { flex: none; padding: 0 4px; line-height: 18px; font-size: 13px; color: var(--muted); background: transparent; border-color: transparent; }
+.key-button { flex: none; color: var(--muted); background: transparent; border-color: transparent; }
 .key-button.animated { color: var(--accent-text); }
 .key-button.here { color: var(--accent-text); }
 .shot-controls { display: flex; align-items: center; gap: 8px; padding: 0 12px; width: 100%; }
@@ -619,11 +794,10 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
    The title row moves the window. */
 .modal > .modal-head { user-select: none; position: sticky; top: -16px; z-index: 3; margin: -16px -16px 8px; padding: 12px 16px 8px; background: var(--panel); cursor: move; }
 .modal > .modal-head button, .modal > .modal-head h2 * { cursor: default; }
-.modal > .modal-actions { position: sticky; bottom: -16px; z-index: 3; margin: 16px -16px -16px; padding: 8px 16px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+.modal > .modal-actions { position: sticky; bottom: -16px; z-index: 3; margin: 16px -16px -16px; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--line); }
 .inline-dialog .show-parts { display: none; }
 .show-parts { display: flex; gap: 12px; margin: -2px 0 4px; font-size: 12px; }
 .show-parts + h3 { margin: 4px 0 4px; font-size: 13px; }
-.modal-head .close { border: none; background: none; font-size: 20px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* (dialogs-58) Prepare the Earth's heights: each part's button under it, the two alike; Close alone at the foot. */
 .modal-actions.prepare-part { justify-content: flex-start; margin-top: 8px; }
@@ -650,7 +824,6 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 .progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .progress .bar { flex: 1; min-width: 120px; height: 8px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
 .progress .bar div { height: 100%; background: var(--accent); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* (D499) The app's messages: one piece (components/Messages.tsx). The pointer goes through them to the panels under
    them (D238), but for their ×, their one button and "+2 more". Grey for a hint or a refusal, blue for a result, red for
    a real failure (it stays until closed). Above the bottom line, so its buttons stay in reach. */
@@ -669,8 +842,7 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 /* (D498) A message with one thing to do about it ("Show" after an Undo elsewhere). */
 .toast .toast-do { pointer-events: auto; flex: none; padding: 2px 8px; }
 .toast .toast-link { pointer-events: auto; flex: none; font-size: 12px; align-self: center; }
-.toast-close { pointer-events: auto; flex: none; border: none; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 0 4px; cursor: pointer; }
-.toast-close:hover { color: var(--text); }
+.toast-close { pointer-events: auto; flex: none; }
 .toast-more, .messages-open.corner { pointer-events: auto; opacity: 0.85; }
 .status-bar .messages-open, .hintbar .messages-open { margin-left: auto; color: var(--muted); }
 .status-bar .messages-open + button { margin-left: 0; }
@@ -698,13 +870,8 @@ label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex;
 
 /* World options under the worlds list; data sources dialog */
 .world-options { padding: 4px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
-button.link { background: none; border: none; padding: 0; color: var(--accent-text); text-align: left; cursor: pointer; font-size: 12px; }
-button.link:hover { text-decoration: underline; }
 /* (D608, words-155) Actions are buttons, links only jumps: an action of Properties that stood alone as a link, a small button on its own line. */
 button.small.prop-act { display: block; margin: 4px 0 8px; }
-.link-line button.small { margin: 0 4px; }
-.dataset { margin: 8px 0 12px; }
-.dataset h4 { margin: 0 0 4px; }
 table.kv { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.kv th { text-align: left; font-weight: 400; color: var(--muted); padding: 4px 12px 4px 0; vertical-align: top; white-space: nowrap; }
 table.kv td { padding: 4px 0; overflow-wrap: anywhere; }
@@ -715,15 +882,12 @@ p.error { color: var(--danger-text); white-space: pre-line; }
 .group-filter { position: absolute; top: 4px; right: 8px; z-index: 5; }
 /* Playing history (world-building): over the timeline's ruler, at its left. */
 .history-play { position: absolute; top: 2px; left: 6px; z-index: 5; display: flex; gap: 4px; align-items: center; background: var(--over); padding: 2px 4px; border-radius: 3px; }
-.history-play select { width: auto; padding: 2px 4px; font-size: 12px; height: 22px; }
-.history-play button { height: 22px; }
-.group-filter > button { opacity: 0.9; }
+.history-play select { width: auto; }
 .group-popover { position: absolute; top: auto; bottom: 28px; right: 0; width: 380px; max-height: 340px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); }
 .group-actions { display: flex; gap: 8px; margin-bottom: 4px; }
 .group-actions .close { margin-left: auto; }
 .group-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .group-row label.check { flex: 1; min-width: 0; }
-.group-row input[type=color] { width: 22px; height: 20px; padding: 0; border: none; background: none; }
 .group-new { display: flex; gap: 8px; margin-top: 8px; }
 .group-new input { flex: 1; min-width: 0; }
 .group-new button { white-space: nowrap; }
@@ -734,34 +898,16 @@ p.error { color: var(--danger-text); white-space: pre-line; }
 button.primary .key { font-size: 11px; opacity: 1; }
 
 /* Grouped settings (shot and export panel) */
-.settings-group { border: 1px solid var(--line); border-radius: 3px; margin: 0 0 8px; background: var(--panel2); }
-.settings-group > summary { cursor: pointer; padding: 8px 12px; font-weight: 600; letter-spacing: 0.01em; font-size: 11px; color: var(--muted); list-style: none; }
-.settings-group > summary::before { content: '▸ '; }
-.settings-group[open] > summary::before { content: '▾ '; }
-.settings-group .settings-body { padding: 2px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
 .folder-field { display: flex; gap: 8px; }
 .folder-field input { flex: 1; min-width: 0; }
 
 /* Label styles */
-.label-editor { display: flex; flex-direction: column; gap: 8px; }
-.label-editor .checks { display: flex; gap: 16px; }
-.slider { display: flex; align-items: center; gap: 8px; }
-.slider input[type=range] { flex: 1; }
-.slider-value { min-width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-.label-preview { background: var(--sea); border-radius: 3px; padding: 12px 12px; text-align: center; margin: 4px 0 8px; overflow: hidden; white-space: nowrap; }
-.country-label { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-.own-look > summary { cursor: pointer; color: var(--muted); margin: 4px 0; }
-button.link.pad-link { padding: 4px 12px 8px; }
-label.file-button { display: inline-flex; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 4px 12px; cursor: pointer; color: var(--text); }
+label.file-button { display: inline-flex; align-items: center; }
 label.file-button input[type=file] { display: none !important; }
 
 /* Country fills */
 .swatch.picture { background-size: cover; background-position: center; }
 .swatch.video { color: var(--on-accent); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
-.country-fill { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
-.fill-now { display: flex; align-items: center; gap: 8px; }
-.fill-now button { margin-left: auto; }
-label.file-button.small { padding: 4px 8px; font-size: 12px; }
 .flag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 56vh; overflow-y: auto; margin: 8px 0; }
 .flag-grid .flag { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; font-size: 11px; }
 .flag-grid .flag img { width: 64px; height: 48px; object-fit: cover; border: 1px solid var(--line); }
@@ -780,7 +926,8 @@ label.file-button.small { padding: 4px 8px; font-size: 12px; }
 .country-row .muted { margin-left: auto; font-size: 11px; }
 
 /* Export: the separately exported layers, set apart under "All". */
-.pass-box { margin: 4px 0 8px 8px; padding: 4px 0 4px 12px; border-left: 2px solid var(--line-strong); }
+.pass-box { margin: 4px 0 8px; }
+.pass-box > :not(summary) { margin-left: 16px; }
 .pass-box p { margin: 0 0 4px; }
 
 /* Changes over time */
@@ -802,11 +949,9 @@ label.file-button.small { padding: 4px 8px; font-size: 12px; }
 .context-menu .menu-heading { font-weight: 600; font-size: 11px; opacity: 0.55; padding: 4px 12px 2px; }
 /* Groups in the lists */
 .row.group-head { font-size: 12px; }
-.twisty { display: inline-block; width: 14px; text-align: center; opacity: 0.7; cursor: pointer; }
 .small-hint { font-size: 11px; padding: 2px 8px 4px; }
 
 /* Settings */
-.small-text { font-size: 12px; }
 .preset-row { display: flex; gap: 8px; margin: 8px 0 4px; }
 .preset { flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px 12px; white-space: normal; line-height: 1.35; }
 .preset.on { background: var(--panel2); color: var(--text); font-weight: 400; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -831,20 +976,17 @@ label.file-button.small { padding: 4px 8px; font-size: 12px; }
 .relation-form { padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; margin: 4px 0; }
 
 /* Search (Search.tsx) */
-.search { position: relative; margin-right: 8px; flex: 0 1 220px; min-width: 90px; }
-.search input { width: 100%; }
-/* (D530, mapstudio-17) Map Studio's search: a magnifier until opened. */
-.search.small { flex: 0 0 auto; min-width: 0; }
-.search.small input { position: absolute; width: 1px; opacity: 0; pointer-events: none; }
-.search-glass { border: none; background: none; font-size: 15px; padding: 0 8px; color: var(--muted); }
+.search { position: relative; margin-right: 4px; flex: 0 1 220px; min-width: 90px; transition: flex-basis 0.12s; }
+.search > .icon { position: absolute; left: 5px; top: 5px; color: var(--muted); pointer-events: none; }
+.search input { width: 100%; padding-left: 24px; }
+/* (shell-95) A small magnifier until clicked (or Ctrl+F): then the box. */
+.search:not(.wide) { flex: 0 0 24px; min-width: 24px; }
+.search:not(.wide) input { padding: 0; border-color: transparent; background: none; cursor: pointer; }
+.search:not(.wide):hover input { background: var(--hover-bg); }
 .search-results { position: absolute; top: 100%; right: 0; width: 360px; max-height: 60vh; overflow: auto; z-index: 50; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: var(--shadow); padding: 4px 0; }
 .search-result { padding: 4px 12px; cursor: pointer; }
 /* (shell-93) The result in hand clearly marked. */
 .search-result.on { background: var(--sel-over); box-shadow: inset 3px 0 0 var(--accent); }
-/* (shell-95) A small magnifier until clicked (or Ctrl+F): then the box. */
-.search { transition: flex-basis 0.12s; }
-.search:not(.wide) { flex: 0 0 32px; min-width: 32px; }
-.search:not(.wide) input { text-align: center; padding-left: 0; padding-right: 0; cursor: pointer; font-size: 15px; }
 /* (shell-92) The × that clears it. */
 .search-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); height: 20px; width: 20px; padding: 0; border: none; background: none; color: var(--muted); }
 .search-clear:hover:not(:disabled) { color: var(--text); background: none; border: none; }
@@ -857,7 +999,7 @@ label.indent { margin-left: 24px; }
 .picture-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
 .picture { position: relative; }
 .picture img { width: 100%; height: 64px; object-fit: cover; border-radius: 3px; cursor: zoom-in; display: block; }
-.picture button { position: absolute; top: 2px; right: 2px; padding: 0 4px; }
+.picture button { position: absolute; top: 2px; right: 2px; }
 .picture-large { max-width: 90vw; max-height: 90vh; margin: auto; display: block; border-radius: 3px; box-shadow: var(--shadow); }
 
 /* Event types (D75) */
@@ -867,7 +1009,6 @@ label.indent { margin-left: 24px; }
 .modal.types { width: min(940px, 96vw); max-width: 96vw; }
 .type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 150px 44px 118px; gap: 8px; align-items: center; }
 .type-row.head { font-weight: 600; font-size: 11px; color: var(--muted, var(--muted)); }
-.type-row input[type=color] { width: 32px; height: 24px; padding: 0; border: none; background: none; }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
 .type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread spread" "length length length" "actions actions actions"; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -908,7 +1049,6 @@ label.indent { margin-left: 24px; }
 .calendar-week .inline select { flex: 1; min-width: 0; }
 .calendar-panel .calendar-months td, .inline-dialog.calendar-dialog .calendar-months td { padding: 2px 2px; }
 .calendar-panel .calendar-months input, .inline-dialog.calendar-dialog .calendar-months input, .calendar-panel .calendar-months input.short, .inline-dialog.calendar-dialog .calendar-months input.short, .calendar-panel .calendar-months input[type=number], .inline-dialog.calendar-dialog .calendar-months input[type=number] { width: 100%; min-width: 0; }
-.calendar-panel .calendar-months .link, .inline-dialog.calendar-dialog .calendar-months .link { padding: 0 2px; }
 .calendar-panel .two, .inline-dialog.calendar-dialog .two { display: flex; flex-direction: column; gap: 0; }
 .calendar-panel .modal-actions, .inline-dialog.calendar-dialog .modal-actions { flex-wrap: wrap; justify-content: flex-start; }
 .gp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11px; }
@@ -916,14 +1056,12 @@ label.indent { margin-left: 24px; }
 .gp-row { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 2px; border-radius: 3px; }
 .gp-row:hover { background: var(--hover-bg); }
 .gp-row.off .gp-name { color: var(--muted); text-decoration: line-through; }
-.gp-row input[type=color] { width: 22px; height: 18px; padding: 0; border: none; background: none; flex: none; }
+.gp-row input[type=color] { flex: none; }
 .gp-row .gp-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: default; }
 .gp-row .gp-rename { flex: 1; min-width: 0; padding: 2px 4px; }
 .gp-row .gp-count { flex: none; min-width: 18px; text-align: right; font-size: 11px; }
 .gp-row .row-tools { display: inline-flex; gap: 2px; opacity: 0.35; }
 .gp-row:hover .row-tools, .gp-row:focus-within .row-tools { opacity: 1; }
-.gp-row .row-tools button { padding: 2px 4px; font-size: 11px; }
-.row-tools > button.danger { margin-top: 0; }
 .branches-panel .branch-line { flex-wrap: nowrap; align-items: flex-start; }
 .branch-line > .muted { flex: 1; min-width: 0; }
 .branch-line .swatch-main { border-radius: 50%; border: 0; }
@@ -938,11 +1076,9 @@ label.indent { margin-left: 24px; }
 .et-shift input[type=number] { width: 70px; }
 .et-scroll { flex: 1; min-height: 0; overflow: auto; }
 /* Drawings by hand (D251): a drawing chosen among the parts, its line and fill as fields. */
-.part-row.on { background: var(--sel); border-color: var(--accent2); box-shadow: inset 3px 0 0 var(--accent2); color: var(--text); font-weight: 400; }
-.parts-add { margin-top: 8px; margin-right: 8px; }
 .draw-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
 .draw-field label.check { margin: 0; white-space: nowrap; }
-.draw-field input[type="color"] { width: 30px; height: 24px; padding: 2px; margin: 0; }
+.draw-field input[type="color"] { margin: 0; }
 .draw-field .with-reset { display: inline-flex; align-items: center; }
 .draw-field input[type="number"] { width: 56px; margin: 0; flex: none; }
 .looks-panel .draw-field { display: flex; margin: 8px 0; }
@@ -959,19 +1095,8 @@ label.indent { margin-left: 24px; }
 /* The Looks studio's stage (D249): the thing designed over the map, alone or on it, far, middle or near. */
 .stage-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
 .stage-bar .stage-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.stage-bar .seg { display: inline-flex; gap: 0; }
-.stage-bar .seg button { border-radius: 0; margin-left: -2px; }
-.stage-bar .seg button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
-.stage-bar .seg button:last-child { border-radius: 0 3px 3px 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
-.look-parts { padding: 8px; overflow-y: auto; }
-.parts-head { font-weight: 600; font-size: 11px; color: var(--muted); }
-.parts-title { font-size: 15px; margin: 2px 0 8px; }
-.parts-sub { font-size: 12px; margin: 8px 0 4px; }
-.parts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.part-row { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 8px; text-align: left; background: var(--panel2); }
 .parts-save { margin-top: 8px; }
-.part-row .part-holds { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 /* A part's settings lit for a moment when it is chosen in the Parts panel. */
 @keyframes part-lit { from { box-shadow: 0 0 0 2px var(--accent2); } to { box-shadow: 0 0 0 2px transparent; } }
 .part-lit { animation: part-lit 1.4s ease-out; border-radius: 3px; }
@@ -1027,10 +1152,8 @@ table.et .et-shots { text-align: right; }
 
 /* Date fields: a calendar to choose from (D80) */
 .date-field { position: relative; display: inline-flex; align-items: center; width: 100%; }
-.date-field .date-input { flex: 1; min-width: 0; padding-right: 24px; }
 /* A date that stays still as it changes (SteadyDate): the field's own text hidden under it until it is typed in. */
 .date-field .date-input.steady-under { color: transparent; }
-.steady-date { position: absolute; left: 8px; right: 26px; overflow: hidden; top: 0; bottom: 0; display: flex; align-items: center; gap: 0.25em; pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
 .steady-date .sd-cell { display: inline-grid; }
 .steady-date .sd-cell > span { grid-area: 1 / 1; }
 .steady-date .sd-size { visibility: hidden; }
@@ -1039,11 +1162,9 @@ table.et .et-shots { text-align: right; }
 .steady-date .sd-year .sd-text { justify-self: start; }
 /* (words-157) The month against its day ("11 April"), not centred in its cell: one gap, before the year, not two. */
 .steady-date .sd-month .sd-text { justify-self: start; }
-.date-calendar-button { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: var(--muted, var(--muted)); padding: 2px 4px; cursor: pointer; line-height: 0; }
-.date-calendar-button:hover { color: var(--accent2); }
 .date-popover { position: absolute; top: calc(100% + 4px); right: 0; z-index: 80; width: 268px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px; box-shadow: var(--shadow); outline: none; }
 .date-popover-head { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-.date-popover-head > button { flex: none; padding: 2px 8px; min-width: 0; }
+.date-popover-head > button { flex: none; }
 .date-popover-title { flex: 1; min-width: 0; display: flex; gap: 4px; }
 .date-popover-title select { flex: 1; min-width: 0; }
 .date-popover-title input { width: 52px; min-width: 0; box-sizing: border-box; }
@@ -1061,7 +1182,7 @@ table.et .et-shots { text-align: right; }
 .show-table td:not(:first-child) { text-align: center; width: 120px; }
 .range-row { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .range-row input[type=range] { width: 100%; }
-/* (space-66, D583) A slider's reset ring beside it, not alone on a line under it. */
+
 .range-row:has(> .reset-default) { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 .range-row:has(> .reset-default) > .range-head { flex-basis: 100%; }
 .range-row:has(> .reset-default) > input[type=range] { flex: 1; width: auto; min-width: 0; }
@@ -1100,14 +1221,13 @@ input.count { width: 56px; padding: 2px 4px; }
 .sea-level-table input[type=number] { width: 90px; }
 .sea-level-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .planet-chooser { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.planet-chooser .presets button.on { border-color: var(--accent); background: var(--sel); }
 .planet-preview { width: 360px; height: 180px; border-radius: 3px; border: 1px solid var(--line); align-self: center; background: var(--input-bg); }
 .planet-seed { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .planet-seed input { width: 110px; }
 .planet-slider { margin-top: 2px; }
 
 /* How the stars look (D130): docked at the side, the map in view and still usable behind it. */
-.modal-back.see-through { background: transparent; pointer-events: none; justify-content: flex-end; align-items: stretch; }
+.modal-back.see-through { background: transparent; pointer-events: none; justify-content: flex-end; align-items: flex-start; }
 .modal-back.see-through > .modal { pointer-events: auto; margin: calc(72px + 24px) 12px 32px; max-height: calc(100vh - 130px); }
 .modal.sky-look { width: 392px; }
 .sky-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1125,7 +1245,7 @@ label.sky-row > input[type=color] { width: 58px; height: 24px; padding: 2px 2px;
 label.sky-row-check { justify-content: flex-start; }
 label.sky-row-check input[type=color] { margin-left: auto; width: 58px; height: 24px; padding: 2px 2px; }
 .map-hud .space-look-buttons { flex-direction: row; }
-.map-hud .space-look-buttons button { width: auto; padding: 4px 8px; }
+.map-hud .space-look-buttons button { width: auto; }
 .space-note { background: var(--over); padding: 2px 8px; border-radius: 3px; }
 p.small { font-size: 11px; }
 /* How changes look in a shot (D137): the live preview and the amounts. */
@@ -1149,7 +1269,6 @@ p.small { font-size: 11px; }
 /* Branches (D150) */
 .branch-switch { display: inline-flex; gap: 4px; align-items: center; }
 .branch-switch select { max-width: 150px; }
-.topbar .icon-button { padding-left: 8px; padding-right: 8px; font-size: 15px; }
 .topbar button, .topbar select { white-space: nowrap; }
 .branch-list { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 12px; max-height: 40vh; overflow: auto; }
 .branch-row { padding: 4px 8px; border-radius: 3px; }
@@ -1161,7 +1280,6 @@ p.small { font-size: 11px; }
 .compare-branch { max-width: 170px; }
 .compare-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap;
   background: var(--over); border: 1px solid var(--line, var(--line)); border-radius: 3px; padding: 4px 8px; box-shadow: var(--shadow); }
-.compare-bar .close { background: none; border: none; font-size: 20px; padding: 0 4px; }
 .calendar-months { border-collapse: collapse; }
 .calendar-months td, .calendar-months th { padding: 2px 4px; text-align: left; font-weight: 400; }
 .calendar-months input { width: 140px; }
@@ -1175,7 +1293,7 @@ p.small { font-size: 11px; }
 .inline-dialog .calendar-actions { bottom: 0; }
 /* (D530) What is shown: the terrain's and the history's folds. */
 .show-fold { margin: 4px 0; border-top: 1px solid var(--line); padding-top: 4px; }
-.show-fold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.show-fold > summary { font-weight: 600; }
 .show-fold .terrain-section { margin-top: 4px; padding-top: 0; border-top: none; }
 /* (D530, mapstudio-61) The sea level's curve. */
 .sea-curve { width: 100%; max-width: 360px; height: 96px; display: block; margin: 4px 0; background: var(--panel2); border-radius: 3px; touch-action: none; }
@@ -1193,7 +1311,7 @@ p.small { font-size: 11px; }
 .studio { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: grid; grid-template-columns: 300px 1fr 330px; grid-template-rows: auto 1fr; gap: 0; }
 .studio-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .studio-head h2 { margin: 0; font-size: 15px; white-space: nowrap; }
-.studio-head .close { margin-left: auto; border: none; background: none; font-size: 20px; }
+.studio-head .close { margin-left: auto; }
 /* (D498) The app's Undo and Redo in the studio's head, at the right as in the bar at the top. */
 .studio-undo { margin-left: auto; display: flex; gap: 8px; flex: none; }
 .studio-head .studio-undo + .close { margin-left: 0; }
@@ -1209,9 +1327,13 @@ p.small { font-size: 11px; }
 .studio-kind-about { font-size: 11px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .studio-steps { border-right: 1px solid var(--line); background: var(--panel); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .studio-steps > button { text-align: left; }
-.studio-controls { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.studio-controls { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.studio-controls > .studio-slider { margin: 0; }
+.studio-controls > .studio-override { margin: 4px 0; }
+.studio-controls > .studio-override .check { margin: 0 0 4px; }
+.studio-controls > .studio-override > .muted { margin-left: 24px; font-size: 12px; }
 .studio-controls h4 { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
-.studio-slider { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.studio-slider { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .studio-slider > span { color: var(--muted); font-size: 12px; }
 .studio-slider input[type=range] { width: 100%; }
 .studio-slider > b { font-weight: 600; font-size: 12px; }
@@ -1261,14 +1383,13 @@ p.small { font-size: 11px; }
 .studio-use-row { display: flex; align-items: center; gap: 8px; }
 .studio-use-row input { width: 170px; }
 .studio-steps { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
-.studio-steps > button { flex: 1 1 calc(50% - 4px); padding: 4px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.studio-steps > button { flex: 1 1 calc(50% - 4px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .studio-steps > .studio-controls { flex: 1 1 100%; min-width: 0; max-width: 100%; }
 .studio-steps { overflow-x: hidden; }
 .studio-event > select { flex: 1 1 100%; min-width: 0; }
 .studio-event label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.studio-slider-head { display: flex; align-items: baseline; gap: 8px; }
-.studio-slider-head .studio-value { margin-left: auto; font-weight: 600; font-size: 12px; color: var(--text); padding: 0; text-decoration: none; }
-.studio-slider-head .studio-value:hover { text-decoration: underline; }
+.studio-slider-head { display: flex; align-items: center; gap: 8px; }
+.studio-slider-head .studio-value { margin-left: auto; padding: 2px 8px; color: var(--text); }
 .studio-value-type { margin-left: auto; width: 90px; }
 .studio-explain-here { margin-top: -2px; }
 .studio-seed-row { display: flex; gap: 8px; align-items: center; }
@@ -1276,11 +1397,7 @@ p.small { font-size: 11px; }
 .studio-event-line { flex: 1 1 auto; line-height: 1.9; }
 .studio-event-line input[type=number] { width: 58px; }
 .studio-event-remove { margin-left: auto; }
-.studio-help > summary { display: inline-block; cursor: pointer; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; color: var(--muted); list-style: none; }
-.studio-help > summary::-webkit-details-marker { display: none; }
-.studio-help[open] > summary { margin-bottom: 4px; }
-.studio-pending-more > summary { cursor: pointer; }
-.studio-readouts-more > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.studio-help > summary { font-size: 12px; color: var(--muted); }
 .studio-working { position: absolute; z-index: 4; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 80%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 12px; background: var(--over); border: 1px solid var(--line); border-radius: 3px; font-size: 12px; text-align: center; }
 .studio-key { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .studio-key-item { display: inline-flex; align-items: center; gap: 4px; }
@@ -1315,24 +1432,14 @@ p.small { font-size: 11px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; }
 
 /* Looks of countries (D181): the stack of effects. */
-.look-editor .effects { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.look-editor .effect { border: 1px solid var(--line, var(--line)); border-radius: 3px; padding: 8px; }
-.look-editor .effect.off { opacity: 0.6; }
-.look-editor .effect-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.look-editor .effect-head .buttons { display: flex; gap: 2px; }
-.look-editor .effect-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin-top: 4px; }
-.look-editor .effect-fields input[type=number], .look-editor .effect-fields select { width: 100%; }
-.country-look, .layer-look { margin: 8px 0; }
 
 /* The solar system side by side (D192): moons chosen by planet. */
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
 /* A galaxy's render (D434): its progress, and the panel that starts it. */
 .galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
-.galaxy-bar .seg button, .galaxy-render-button { background: var(--over); white-space: nowrap; }
-.galaxy-bar .seg button.on { background: var(--accent); color: var(--on-accent); }
+.galaxy-bar .seg button:not(.on), .galaxy-render-button:not(.on) { background: var(--over); white-space: nowrap; }
 /* (space-88) Drawn like the other buttons: no standing blue border that looks chosen. */
-.galaxy-render-button.on { background: var(--accent); color: var(--on-accent); }
 .galaxy-rendering { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--accent); padding: 4px 8px; border-radius: 3px; color: var(--text); font-size: 12px; white-space: nowrap; }
 .galaxy-progress { display: inline-block; width: 120px; height: 5px; background: var(--tint); border-radius: 3px; overflow: hidden; }
 .galaxy-progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
@@ -1406,9 +1513,8 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-back.over::before { display: none; }
 .pp { position: relative; width: min(1180px, 100vw - 72px); height: min(760px, 100vh - 72px); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); overflow: hidden; }
 .pp-back .pp-head { -webkit-app-region: no-drag; padding-right: 12px; }
-.pp-close { margin-left: auto; width: 28px; height: 28px; padding: 0; border: none; background: none; color: var(--text); font-size: 20px; line-height: 1; }
-.pp-close:hover:not(:disabled) { background: var(--hover-bg); color: var(--on-accent); border: none; }
-.pp-card-open { margin-left: auto; flex: none; color: var(--accent-text); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.pp-close { margin-left: auto; }
+.pp-card-open { margin-left: auto; flex: none; color: var(--accent-text); font-weight: 600; }
 .pp-tile.open-now { border-color: var(--accent); }
 @media (max-width: 1260px), (max-height: 820px) {
   .pp-back:not(.over) .pp { width: 100vw; height: 100vh; border: none; border-radius: 0; box-shadow: none; }
@@ -1420,13 +1526,12 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-version { color: var(--muted); font-size: 12px; }
 .pp-body { flex: 1; min-height: 0; display: flex; }
 .pp-nav { width: 220px; flex: none; padding: 24px 16px 24px; display: flex; flex-direction: column; }
-.pp-nav > .primary { height: 30px; }
 .pp-sep { height: 1px; background: var(--hover-bg); margin: 16px 0; flex: none; }
-.pp-navlink { display: flex; align-items: center; text-align: left; padding: 8px 12px; border: none; border-left: 2px solid transparent; border-radius: 0; background: none; color: var(--text); }
-.pp-navlink:hover:not(:disabled) { background: none; border-color: transparent; border-left-color: var(--line-strong); color: var(--text); }
-.pp-navlink.on, .pp-navlink.on:hover:not(:disabled) { background: none; border-color: transparent; border-left-color: var(--on-accent); color: var(--on-accent); font-weight: 600; }
+.pp-navlink { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; text-align: left; border: none; border-radius: 3px; background: none; color: var(--text); }
+.pp-navlink:hover:not(:disabled) { background: var(--hover-bg); }
+.pp-navlink.on, .pp-navlink.on:hover:not(:disabled) { background: var(--sel); color: var(--on-accent); font-weight: 400; }
 .pp-count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; }
-.pp-folder { margin-top: auto; align-self: flex-start; padding: 0; border: none; background: none; color: var(--muted); font-size: 12px; }
+.pp-folder { margin-top: auto; align-self: flex-start; padding: 4px 12px; border: none; background: none; color: var(--muted); font-size: 12px; }
 .pp-folder:hover:not(:disabled) { background: none; color: var(--text); }
 .pp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pp-bar { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px 24px; flex: none; }
@@ -1434,8 +1539,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-filter { margin: 0 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 12px; color: var(--muted); }
 .pp-filter input { width: 180px; height: 26px; padding: 0 2px; background: none; border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0; }
 .pp-filter input:focus { outline: none; border-bottom-color: var(--accent); }
-.pp-icon { width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 0; background: none; color: var(--muted); }
-.pp-icon.on, .pp-icon.on:hover:not(:disabled) { background: var(--hover-bg); color: var(--on-accent); border: none; }
+.pp-icon { display: flex; align-items: center; justify-content: center; }
 .pp-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 24px 24px; }
 .pp-tile.drop .pp-thumb { outline: 2px dashed var(--accent-text); }
 .pp-thumb-none { color: var(--line-strong); display: flex; }
@@ -1450,8 +1554,7 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 /* (start-39) Delete for good set apart from Restore, in red. */
 .pp-row-tools .pp-purge { margin-left: 16px; color: var(--danger-text); }
 .pp-foot { height: 52px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 24px 0 24px; border-top: 1px solid var(--line); }
-.pp-foot button { height: 28px; padding: 0 24px; background: none; border-color: var(--line-strong); }
-.pp-foot .pp-open:not(:disabled) { background: var(--hover-bg); color: var(--on-accent); padding: 0 32px; }
+.pp-foot button { min-height: 32px; padding: 4px 16px; font-size: 13px; }
 .pp-where { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 /* (start-33) Information opens over the right edge; the tiles keep their room. */
 .pp-body { position: relative; }
@@ -1476,13 +1579,13 @@ button.pp-danger:hover:not(:disabled) { background: var(--danger); border-color:
 .pp-big:hover { border-color: var(--accent); }
 .pp-big b { font-size: 15px; color: var(--text); }
 .pp-big small { font-size: 12px; color: var(--muted); line-height: 1.4; }
-.pp-big-icon { font-size: 20px; line-height: 32px; color: var(--accent-text); }
+.pp-big-icon { display: flex; height: 24px; margin-bottom: 8px; color: var(--muted); }
 .pp-carry-row { margin: 0 0 16px; }
-.pp-carry { height: 34px; padding: 0 24px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-carry { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 24px; }
 /* (dialogs-68, start-24) One or two projects: two across, larger. */
 .pp-grid.few { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 820px; }
-.pp-tile { display: flex; flex-direction: column; min-width: 0; background: var(--panel2); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: default; user-select: none; }
+.pp-tile { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; cursor: default; user-select: none; }
 .pp-tile:hover { border-color: var(--line-strong); }
 .pp-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
 .pp-card-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; min-width: 0; }
@@ -1497,8 +1600,7 @@ button.pp-danger:hover:not(:disabled) { background: var(--danger); border-color:
 .pp-name { font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
 .pp-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-rename { height: 22px; padding: 0 8px; background: var(--input-bg); border: 1px solid var(--accent); border-radius: 0; color: var(--on-accent); font-size: 13px; font-weight: 600; }
-button.pp-more { flex: none; width: 28px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); font-size: 20px; letter-spacing: 1px; line-height: 1; }
-button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--on-accent); border: none; }
+button.pp-more { flex: none; }
 /* A disaster as one thing (D363): what of it is shown (its legend) and its stages in time. */
 .disaster-part { display: flex; align-items: center; gap: 8px; }
 .disaster-ramp { width: 44px; height: 10px; border-radius: 3px; border: 1px solid var(--line-strong); flex: none; background-color: var(--sel); }
@@ -1508,8 +1610,6 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
-.tl-views button:first-child { border-radius: 3px 0 0 3px; }
-.tl-views button:last-child { border-radius: 0 3px 3px 0; margin-left: -2px; }
 .story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
 .story-line.tool-note, .story-line.tool-text, .story-line.tool-link { cursor: crosshair; }
 .sl-path { fill: none; stroke-linejoin: round; }
@@ -1536,7 +1636,6 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .sl-box { fill: var(--sel-over); stroke: var(--accent); pointer-events: none; }
 .sl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
 .sl-tools { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--over); border: 1px solid var(--line); border-radius: 6px; z-index: 2; }
-.sl-tools button { width: 30px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; }
 .sl-tools hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 .sl-tools .sl-switch { border-style: dashed; opacity: 0.65; }
 .sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
@@ -1596,7 +1695,6 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .build-bar .build-title { font-weight: 600; color: var(--muted); margin-right: 8px; font-size: 11px; }
 .build-bar .build-step { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border-color: transparent; background: none; white-space: nowrap; }
 .build-bar .build-step:hover:not(:disabled) { background: var(--hover-bg); }
-.build-bar .build-step.on { background: var(--accent); border-color: var(--accent); }
 .build-bar .build-num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .build-bar .build-step.done .build-num { background: var(--ok); border-color: var(--ok); color: var(--on-accent); }
 .build-bar .build-step.on .build-num { background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
@@ -1604,33 +1702,9 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .build-bar label.inline { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); margin-right: 8px; }
 .build-bar select { margin: 0; }
 /* (D390) A flat map's building tools at the left: the column of tools, and beside it the chosen tool's choices. */
-.build-tools { display: flex; min-width: 0; background: var(--panel); }
-.build-col { flex: none; width: 100px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 4px 4px; overflow-y: auto; scrollbar-width: none; border-right: 1px solid var(--line); }
-.build-col .build-title { font-weight: 600; color: var(--muted); font-size: 11px; margin: 8px 0 4px 8px; }
-.build-col .build-step { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px; position: relative; border-color: transparent; background: none; color: var(--text); font-size: 12px; text-align: left; white-space: nowrap; }
-.build-col .build-step svg { flex: none; pointer-events: none; }
-.build-col .build-step .build-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.build-col .build-step:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
-.build-col .build-step.on, .build-col .build-step.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.build-col .build-dot { position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 3px; background: var(--ok); }
-.build-col .build-step.on .build-dot { background: var(--on-accent); }
-.build-side { flex: 1 1 0; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
-.flat-options.side { display: flex; flex-flow: row wrap; align-items: center; gap: 8px 4px; padding: 8px 8px 12px; }
-.flat-options.side > * { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
-.flat-options.side > label.seed { flex: 1 1 0; }
-.flat-options.side > button.seed-again { flex: none; }
-.flat-options.side .flat-step-name { font-size: 13px; margin: 0 0 2px; }
-.flat-options.side .seg { display: flex; flex-wrap: wrap; }
-.flat-options.side .seg button { flex: 1 1 auto; border-radius: 0; margin: 0 -2px -2px 0; }
-.flat-options.side label.inline { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); white-space: nowrap; }
-.flat-options.side label.inline > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0; }
-.flat-options.side label.inline > input:not([type=checkbox]):not([type=range]) { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; display: block; }
-.flat-options.side label.inline > input[type=number] { flex: 0 0 76px; }
-.flat-options.side label.inline.site-num > input[type=number] { flex: 0 0 62px; }
 /* A number with its unit (the Roads width, D530): the box and its "m" stay together; the words may wrap before them. */
 .num-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none; margin-left: auto; }
 .num-unit > input[type=number] { width: 76px; min-width: 76px; margin: 0; display: inline-block; }
-.flat-options.side label.inline:has(> .num-unit) { white-space: normal; }
 /* The side view (D420): a strip over the top of the map. */
 .flat-side { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
 .flat-side-head { flex: 0 0 26px; display: flex; align-items: center; gap: 12px; padding: 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; }
@@ -1641,25 +1715,15 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .flat-side-head input[type=number] { width: 64px; min-width: 64px; }
 .flat-side canvas { display: block; touch-action: none; }
 /* Skyline (D419): a long label may take two lines beside its number. */
-.flat-options.side label.inline.sky-num { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.flat-options.side label.inline.sky-num > span { flex: 1 1 auto; min-width: 0; white-space: normal; }
-.flat-options.side label.inline.sky-num > input[type=number] { flex: 0 0 66px; min-width: 0; width: 66px; }
-.flat-options.side label.inline > input[type=range] { flex: 1 1 0; min-width: 0; }
-.flat-options.side label.check.inline { color: var(--text); }
-.flat-options.side > button, .flat-options.side > label.file-button { text-align: center; margin: 0; }
-.flat-options.side > .muted { font-size: 11px; line-height: 1.45; white-space: normal; }
-.flat-options.side .symbol-picker > button { width: 100%; text-align: left; }
 /* Your library (D393). */
-.build-col .build-library { margin-top: auto; }
 .flat-library .library-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 8px 0 12px; max-height: 52vh; overflow: auto; }
-.flat-library .library-block h4 { font-weight: 600; margin: 0 0 4px; font-size: 12px; color: var(--text); }
+.flat-library .library-block h4, .flat-library .library-shared h4 { margin: 0 0 4px; padding: 0; border: none; font-size: 12px; line-height: 16px; }
 .flat-library .library-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 2px 0; }
 .flat-library .library-name, .flat-library .library-kind .muted { white-space: nowrap; }
 .flat-library .library-kind.gone .library-name { text-decoration: line-through; color: var(--muted); }
 /* (D646) Pictures in the library, starts, and the shared library. */
 .flat-library .library-thumb { width: 22px; height: 16px; object-fit: cover; vertical-align: middle; margin-right: 4px; border-radius: 3px; }
 .flat-library .library-shared { border-top: 1px solid var(--line); padding-top: 8px; margin-bottom: 8px; }
-.flat-library .library-shared h4 { font-weight: 600; margin: 0 0 4px; font-size: 12px; color: var(--text); }
 .flat-library .library-shared .library-kind { align-items: center; }
 /* Levels (D393), in the Layers panel; a thing's height, level and years in its settings. */
 .flat-levels { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
@@ -1673,8 +1737,6 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 /* Kinds of your own (D392): the kind chosen, made new and changed in the tool's panel. */
 .kind-chooser { display: flex; flex-direction: column; gap: 4px; }
 .kind-buttons { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.kind-buttons button.link { padding: 2px 0; }
-.kind-buttons button.link.on { font-weight: 600; }
 .kind-editor { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 4px; margin: 2px 0 4px; border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 3px; background: var(--panel2); }
 .kind-editor > label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); white-space: nowrap; font-size: 12px; }
 .kind-editor > label > input:not([type=checkbox]), .kind-editor > label > select { flex: 1 1 0; min-width: 0; width: auto; margin: 0 0 0 auto; }
@@ -1689,9 +1751,6 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .studio-bar .flat-top label.inline { color: var(--muted); margin: 0; }
 .studio-bar .flat-top select { margin: 0; width: auto; }
 .studio-bar .flat-top button, .studio-bar .flat-top label.inline { white-space: nowrap; flex: 0 0 auto; }
-.flat-options .flat-step-name { white-space: nowrap; margin-right: 4px; }
-.flat-options .seg { display: inline-flex; }
-.flat-options .seg button { border-radius: 0; margin: 0 -2px 0 0; }
 .flat-options label.file-button { margin: 0; }
 .flat-thumb { height: 24px; max-width: 48px; object-fit: cover; border: 1px solid var(--line); vertical-align: middle; }
 .flat-thumb.big { height: auto; max-width: 100%; max-height: 160px; display: block; margin: 4px 0; }
@@ -1703,18 +1762,7 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .symbol-grid .symbol-cells { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
 .symbol-grid .symbol-cell { padding: 4px; display: flex; align-items: center; justify-content: center; background: var(--panel2); }
 .symbol-grid .symbol-cell.on { background: var(--accent); }
-.flat-layers { margin-bottom: 4px; }
-.flat-group-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-top: 1px solid var(--line); }
-.flat-group-head .twisty { width: 14px; padding: 0; border: none; background: none; color: var(--muted); }
-.flat-group-head .flat-group-name { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; flex: 1; color: var(--text); }
-.flat-owners-head { margin-top: 4px; padding-left: 24px; }
-.flat-sublayers { padding: 0 0 4px 24px; }
-.flat-layer-row { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 0; }
-.flat-layer-row .flat-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
-.flat-layer-row button.link, .flat-group-head button.link { padding: 0 4px; border: none; background: none; }
-.flat-map-props, .flat-thing { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
-.flat-thing h3 { margin: 0 0 4px; }
-.flat-thing > label.check { margin: 2px 0; } /* (flatcity-129, D584) ticks spaced like the boxes, not twice as far apart */
+ /* (flatcity-129, D584) ticks spaced like the boxes, not twice as far apart */
 .own-unit { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .new-flat { display: flex; flex-direction: column; gap: 8px; }
 
@@ -1763,12 +1811,11 @@ button.pp-more:hover:not(:disabled) { background: var(--hover-bg); color: var(--
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 260px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
-.globe-presets button { background: var(--over); border-color: var(--line-strong); text-shadow: none; }
+.globe-presets button:not(.on) { background: var(--over); border-color: var(--line-strong); text-shadow: none; }
 .globe-ecl-name { align-self: center; margin: 0 2px 0 4px; }
 .globe-ecl-name:first-child { margin-left: 0; }
 .globe-eclipse { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text); }
 .globe-ecl-from { display: inline-flex; gap: 4px; }
-.globe-ecl-from button.on { border-color: var(--accent); }
 .globe-hint, .globe-meter { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-hint { color: var(--text); }
 .globe-top-right { right: 10px; top: 10px; font-variant-numeric: tabular-nums; }
@@ -1791,7 +1838,7 @@ label.globe-row, div.globe-row { display: flex; align-items: center; gap: 8px; m
 input[type=color].globe-colour { flex: none; width: 34px; height: 20px; padding: 0 2px; border: 1px solid var(--line); background: none; cursor: pointer; }
 .globe-colour-fill { flex: 1; }
 .globe-kept { display: inline-flex; }
-.globe-kept button + button { margin-left: -2px; padding: 0 8px; }
+.globe-kept button + button { margin-left: -2px; }
 .globe-keep { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
 .globe-keep input { flex: 1; min-width: 0; }
 .globe-row-name { flex: 0 0 96px; color: var(--muted); }
@@ -1829,10 +1876,8 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 /* (D911) A big picture under way, in the studio's header: plain, small, its Stop beside it. */
 .gs-big { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 0; }
 .gs-big-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-.gs-big .toast-close { font-size: 15px; padding: 0 4px; }
 .galaxy-render-held { display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
 .poster-held-bar { display: flex; align-items: center; gap: 8px; } .poster-held-bar .job-bar { flex: 1; }
-.gs-head .close { border: none; background: none; font-size: 20px; padding: 0 8px; }
 /* (D922, step 17b) The header's Film… and its sheet under it, at the right. */
 .gs-film-at { position: relative; display: inline-flex; }
 .gs-menu.gs-film { left: auto; right: 0; width: 300px; padding: 8px 12px; }
@@ -1845,7 +1890,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-left { border-right: 1px solid var(--line); background: var(--panel); padding: 12px; overflow-y: auto; min-height: 0; }
 .gs-steps { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .gs-steps button { width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; }
-.gs-steps button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .gs-step-no { width: 12px; color: var(--muted); }
 .gs-steps button.on .gs-step-no { color: var(--on-accent); }
 .gs-panel h4 { margin: 12px 0 8px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
@@ -1875,14 +1919,13 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-handback { padding: 0 4px; font-size: 13px; }
 .gs-q { margin-left: 4px; }
 .gs-more { margin-top: 4px; }
-.gs-more-button { padding: 4px 0; color: var(--muted); }
+.gs-more-button { color: var(--muted); }
 .gs-more-body { border-left: 2px solid var(--line); padding-left: 8px; }
 .gs-more-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .gs-more-title { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
 .gs-arm-names { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
 .gs-arm-names input { width: 100%; padding: 4px 8px; font-size: 12px; }
 .gs-step-do { display: flex; justify-content: space-between; margin-top: 8px; }
-.gs-step-do .link { padding: 4px 0; }
 .gs-twin { margin: 0 0 8px; }
 .gs-twin img { display: block; width: 100%; height: 150px; object-fit: cover; border: 1px solid var(--line); background: var(--black); }
 .gs-twin figcaption { margin-top: 4px; font-size: 12px; line-height: 1.35; }
@@ -1890,12 +1933,10 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-credit { font-size: 11px; color: var(--muted); }
 .gs-choice { display: flex; gap: 4px; }
 .gs-choice button { flex: 1; }
-.gs-choice button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .gs-seed { display: flex; gap: 8px; }
 .gs-seed input { width: 120px; }
 .gs-middle { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; min-width: 0; min-height: 0; }
 .gs-viewbar { display: flex; gap: 4px; align-items: center; flex: none; }
-.gs-viewbar button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .gs-sep { width: 1px; align-self: stretch; margin: 0 8px; background: var(--line); }
 .gs-picture { position: relative; flex: 1; min-height: 0; background: var(--black); border: 1px solid var(--line); overflow: hidden; }
 .gs-picture canvas { display: block; touch-action: none; }
@@ -1915,21 +1956,19 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-resumed { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: var(--sel-over); }
 .gs-meanwhile { margin-top: 4px; color: var(--accent2); }
 .gs-resumed-do { display: flex; justify-content: space-between; margin-top: 4px; }
-.gs-resumed-do .link { padding: 0; }
 .gs-right p.gs-finish-line { margin-bottom: 4px; }
 .gs-right p.gs-kept-line { font-size: 11px; }
 /* (D496) A window that went on from kept work says so, in the studio's own way (D490); a brief note is quiet. */
 .left-off { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; margin: 0 0 8px; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; line-height: 1.4; background: var(--sel-over); }
-.left-off .link { padding: 0; white-space: nowrap; }
+.left-off .link { white-space: nowrap; }
 .studio-resumed { margin-left: auto; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
-.studio-resumed .link { padding: 0; }
 /* The whole-screen view: the picture over the window under the header. */
 /* (D913) Step 7b: the steps as numbered tabs in one row (galaxystudio-19); headings in normal letters (galaxystudio-25);
    the starting points four a row, each a small picture and its name; Surprise me and the six variations under the
    picture; Before in the view bar; a label over the picture whenever it is not your design. */
 .gs-steps { flex-direction: row; gap: 4px; }
 .gs-steps li { flex: 1; min-width: 0; }
-.gs-steps button { gap: 4px; padding: 4px 8px; font-size: 12px; justify-content: center; white-space: nowrap; }
+.gs-steps button { gap: 4px; justify-content: center; white-space: nowrap; }
 .gs-step-no { width: auto; }
 .gs-panel h4 { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--text); font-weight: 600; }
 .gs-starts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -1965,7 +2004,7 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .gs-variation:hover:not(:disabled) { background: var(--panel2); border-color: var(--line); }
 .gs-variation > span { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-how { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: none; }
-.gs-how .gs-choice button { flex: none; padding: 2px 8px; }
+.gs-how .gs-choice button { flex: none; }
 .gs-before { position: relative; display: inline-flex; gap: 2px; margin-right: 8px; }
 .gs-before > button:first-child { user-select: none; }
 .gs-menu { position: absolute; z-index: 5; left: 0; top: calc(100% + 3px); display: flex; flex-direction: column; min-width: 190px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
@@ -2015,14 +2054,12 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .guide-row { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; gap: 4px; }
 .guide-row.on { border-color: var(--guide); }
 .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-.guide-head button { margin: 0; padding: 0 8px; line-height: 18px; }
+.guide-head button { margin: 0; }
 .guide-set { display: flex; flex-flow: row wrap; align-items: center; gap: 4px 8px; }
 .guide-set > * { flex: 1 1 100%; min-width: 0; }
 .guide-set button { margin: 0; }
 .sym-note { font-size: 11px; line-height: 1.45; white-space: normal; border-left: 3px solid var(--guide); padding: 2px 0 2px 8px; display: block; }
 .sym-note button { display: block; margin: 4px 0 0; }
-.build-dot.sym { background: var(--danger); }
-.build-title.build-gap { min-height: 6px; }
 /* Many chosen, and stamps (D396). */
 .many-row { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
 .many-row label.inline { flex: none; display: flex; align-items: center; gap: 4px; margin: 0; white-space: nowrap; }
@@ -2087,15 +2124,10 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .flat-options.side label.inline.sea-year { display: flex; align-items: center; gap: 4px; }
 .flat-options.side label.inline.sea-year > input[type=number] { flex: 1 1 60px; min-width: 56px; padding-left: 4px; padding-right: 4px; appearance: textfield; -moz-appearance: textfield; }
 .sea-year input::-webkit-outer-spin-button, .sea-year input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.sea-year button { padding: 0 8px; }
 .ground-year { display: flex; align-items: center; gap: 4px; justify-content: space-between; font-size: 12px; }
-.ground-year button { padding: 0 8px; }
 /* (D495) A quiet map: the picture alone, and its own choices behind one faint ☰ in its top-left corner, shown clearly
    only under the pointer; what it holds opens over the page, so a small map does not cut it off. */
 .quiet-menu { position: absolute; top: 8px; left: 8px; z-index: 6; }
-.quiet-toggle { width: 24px; height: 22px; padding: 0; font-size: 13px; line-height: 20px; color: var(--text); background: var(--over-soft); border-color: var(--line-strong); opacity: 0.4; transition: opacity 0.15s; }
-.map-wrap:hover .quiet-toggle, .globe-panel:hover .quiet-toggle { opacity: 0.7; }
-.quiet-toggle:hover, .quiet-toggle:focus-visible, .quiet-toggle.on { opacity: 1; background: var(--over); }
 .quiet-menu ~ .galaxy-bar { left: 40px; }
 /* (shell-44, space-18) A map of space's find, folded to a magnifier beside the ☰ (clear of the drawers on the right),
    opening to its box when clicked or typed in. */
@@ -2108,7 +2140,8 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .space-find-clear { position: absolute; right: 2px; top: 1px; padding: 0 8px; border: none; background: none; color: var(--muted); }
 .quiet-panel .space-find { position: relative; }
 .quiet-menu ~ .space-find ~ .galaxy-bar { left: 74px; }
-.solar-scale .seg-name { padding: 0 8px 0 2px; color: var(--text); font-size: 11px; align-self: center; }
+.solar-scale { align-items: center; }
+.solar-scale .seg-name { margin-right: 8px; font-size: 12px; color: var(--muted); }
 .map-hud .galaxy-rendering { white-space: nowrap; }
 .planet-land { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; }
 .quiet-panel { position: fixed; z-index: 65; min-width: 230px; max-width: 420px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); font-size: 12px; }
@@ -2118,14 +2151,16 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .quiet-panel .quiet-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .quiet-panel .quiet-row:empty { display: none; }
 .quiet-panel .hud-buttons { flex-direction: row; }
-.quiet-panel .hud-buttons button { width: 30px; }
-.quiet-panel .space-look-buttons button { width: auto; padding: 4px 8px; }
+.quiet-panel .space-look-buttons button { width: auto; }
 .quiet-panel .compare-bar { position: static; transform: none; flex-wrap: wrap; white-space: normal; }
 .quiet-panel .globe-hud { position: static; max-width: none; text-shadow: none; align-items: flex-start; }
 .quiet-panel .globe-time { width: 100%; }
 
 /* (D500) The small ?: faint until pointed at; its words over everything beside it. Long help folds to one line. */
 .help-q { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin: 0 4px; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; font-weight: 600; line-height: 1; color: var(--muted); opacity: 0.6; cursor: help; vertical-align: 1px; flex: none; user-select: none; position: relative; }
+.help-said { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; color: var(--muted); cursor: help; }
+.help-said:hover { color: var(--text); }
+.help-said .help-q { margin: 0 4px 0 0; }
 .help-q::before { content: '?'; }
 .help-q::after { content: ''; position: absolute; inset: -5px; }
 .help-q:hover, .help-q:focus-visible, .help-q.on { opacity: 1; color: var(--text); border-color: var(--line-strong); }
@@ -2150,9 +2185,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .dock-edge { position: relative; }
 .dock-edge.fixed { cursor: default; }
 .dock-edge.fixed:hover { background: var(--bg); opacity: 1; }
-.dock-fold { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 13px; height: 38px; padding: 0; z-index: 3; font-size: 12px; line-height: 1; color: var(--muted); background: var(--panel2); border-color: var(--line); opacity: 0.5; cursor: pointer; }
-.dock-fold::after { content: ''; position: absolute; inset: -6px -5px; }
-.dock-edge:hover .dock-fold, .dock-fold:hover, .dock-fold:focus-visible { opacity: 1; color: var(--text); }
 .dock-cell.folded > .dock-folded { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; border: none; border-radius: 0; background: var(--panel); color: var(--muted); overflow: hidden; }
 .dock-cell.folded > .dock-folded:hover { color: var(--text); background: var(--panel2); }
 .dock-folded-names { writing-mode: vertical-rl; font-size: 11px; white-space: nowrap; }
@@ -2161,11 +2193,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .bare-back { position: absolute; top: 8px; right: 10px; z-index: 20; opacity: 0.7; }
 .bare-back:hover { opacity: 1; }
 /* (D501, comfort-23) The smallest buttons easier to hit: a larger clickable area, not a wider tab. */
-.dock-tab-close { position: relative; }
-.dock-tab-close::after { content: ''; position: absolute; inset: -4px -3px; }
-.dock-tab-more::after { content: ''; position: absolute; inset: 0 -3px; }
-.twisty, .ol-twisty { position: relative; }
-.twisty::after, .ol-twisty::after { content: ''; position: absolute; inset: -4px -4px; }
 /* (D501, scale-24) A group's heading in the Table and the Outline folds its events with a click. */
 .ol-chapter, table.et .et-chapter { cursor: pointer; }
 .ol-chapter:hover, table.et .et-chapter:hover td { color: var(--text); background: var(--panel2); }
@@ -2192,7 +2219,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .jobs-note-text { overflow: hidden; text-overflow: ellipsis; }
 .jobs-note-mark { color: var(--accent-text); font-weight: 600; }
 .jobs-note.failed .jobs-note-mark { color: var(--danger-text); }
-.jobs-note .toast-close { font-size: 15px; }
 .jobs-list { position: absolute; right: 0; bottom: 24px; z-index: 62; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
 .modal.job-question { max-width: 460px; }
 /* (longwork-14) While a poster is drawn, what was chosen still reads as chosen. */
@@ -2215,7 +2241,6 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 
 /* (D505, history-55) A change's countries, folded under it. */
 .change-owners { margin: 2px 0 4px; font-size: 12px; }
-.change-owners summary { cursor: pointer; color: var(--muted); }
 .change-owners table { width: 100%; border-collapse: collapse; }
 .change-owners td { padding: 2px 4px; overflow-wrap: anywhere; }
 .change-owners td.num { text-align: right; white-space: nowrap; color: var(--muted); }
@@ -2238,7 +2263,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (flatcity-42, D574) The small bar beside what is chosen on a flat map. */
 .flat-chosen-bar { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; height: 30px; padding: 2px 4px; border-radius: 3px; background: var(--over); border: 1px solid var(--line-strong); box-shadow: var(--shadow); z-index: 4; white-space: nowrap; }
 .flat-chosen-bar select { max-width: 150px; height: 24px; padding: 0 4px; line-height: 20px; }
-.flat-chosen-bar button { height: 24px; min-width: 26px; padding: 0 8px; line-height: 20px; margin: 0; }
+.flat-chosen-bar button { min-width: 26px; margin: 0; }
 .flat-chosen-bar .chosen-bar-count { font-size: 12px; padding: 0 4px; }
 .own-drag-note { position: absolute; padding: 4px 12px; border-radius: 3px; background: var(--over); color: var(--on-accent); font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); z-index: 5; }
 
@@ -2255,22 +2280,13 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .maker-foot kbd { font: inherit; font-size: 11px; opacity: .65; margin-left: 4px; }
 .flat-options:not(.side) .maker-foot { position: static; border: 0; padding: 0; background: none; }
 /* (flatcity-30) A tool's rarer actions behind a ☰ at its panel's corner. */
-.flat-options.side { position: relative; }
 .flat-options.side .corner-menu { position: absolute; top: 6px; right: 8px; width: auto; z-index: 3; }
-.corner-menu > button { font-size: 13px; padding: 0 4px; }
 .corner-menu-list { position: absolute; right: 0; top: 22px; width: 200px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; box-shadow: var(--shadow); }
 /* (flatcity-87) The tool column scrolls with a thin bar at laptop size; (flatcity-22) a long name takes two lines. */
-.build-col { scrollbar-width: thin; }
-.build-col .build-step .build-name { white-space: normal; line-height: 1.1; }
 /* (flatcity-80) Rows of choice buttons break evenly: two to a row in the narrow panel. */
-.flat-options.side .seg > button { flex: 1 1 40%; }
 /* (flatcity-11, D573) A step's ways at its top: its own, then the makers that make what it makes. */
-.flat-options .step-ways { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
-.flat-options .step-ways-label { font-size: 11px; margin-top: 2px; }
 .flat-options:not(.side) .step-ways { flex-direction: row; align-items: center; gap: 8px; }
 /* (flatcity-48) Words and boxes are not cut at the panel's right edge: a label's words wrap. */
-.flat-options.side label.inline { white-space: normal; flex-wrap: wrap; }
-.flat-options.side label.inline > select { min-width: 120px; }
 .flat-options.side .sea-add { flex: none; align-self: flex-start; }
 /* (flatcity-96) The line on an empty flat map. */
 .empty-sheet-line { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 4px 12px; border-radius: 3px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; white-space: nowrap; }
@@ -2278,24 +2294,18 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sheet-parts { display: flex; flex-direction: column; gap: 8px; }
 .sheet-parts.off { opacity: .5; }
 /* (flatcity-45) "More makers" on a large region. */
-.build-col .build-more { color: var(--muted); }
 /* (flatcity-74) A layer row's buttons show while the pointer is on the row (a locked layer's lock stays in view). */
 .flat-layer-row .row-hover { visibility: hidden; }
 .flat-layer-row:hover .row-hover, .flat-layer-row:focus-within .row-hover, .flat-layer-row .row-hover.on { visibility: visible; }
 /* (flatcity-102) The Districts and owners heading lines up with Layers and Levels. */
-.flat-owners-head { padding-left: 8px; }
 /* (flatcity-130) Delete set apart from Copy and Lock. */
 .many-buttons .danger, .flat-thing > .danger { margin-top: 8px; }
 /* (flatcity-69) "Variant" and its number on one line, "Another one" under them: side by side the number had no room. */
-.flat-options.side > label.seed { flex: 1 1 100%; }
-.flat-options.side > button.seed-again { flex: 1 1 100%; }
-.flat-options.side label.inline.sky-num > span.unit { flex: none; }
 /* (flatcity-53) A maker with nothing to work on yet: dim, still opens. */
 .build-col .build-step.idle:not(.on) { opacity: 0.5; }
-.status-bar .last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
-.pp-icon[data-testid="pp-info-toggle"] { width: auto; gap: 4px; padding: 0 8px; font-size: 12px; }
+.pp-icon[data-testid="pp-info-toggle"] { width: auto; gap: 4px; width: auto; padding: 0 8px; }
 /* (The Information panel opens over the right of the page: its button stays above it, to close it again.) */
-.pp-icon[data-testid="pp-info-toggle"] { position: relative; z-index: 3; }
+.pp-icon[data-testid="pp-info-toggle"] { position: relative; z-index: 3; width: auto; padding: 0 8px; }
 /* (flatcity-35, D525) A name typed right on the map where it was clicked. */
 .flat-type-here { position: fixed; z-index: 60; width: 220px; padding: 4px 8px; font-size: 13px; border: 1px solid var(--accent); border-radius: 3px; box-shadow: var(--shadow); }
 /* (flatcity-72) A chosen thing's ☰ of rarer actions, in its settings: at the right of its own row. */
@@ -2305,19 +2315,13 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .range-value { min-width: 3.2em; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .when-to-use { font-style: italic; }
 /* (flatcity-54, -126) Rare tools under More, each with its pin; the line that says what a tool's dot means. */
-.build-pinrow { display: flex; align-items: center; gap: 2px; }
-.build-pinrow .build-step { flex: 1; }
-.build-pinrow > .build-name { flex: 1; padding: 4px 8px; font-size: 12px; }
-.build-pin { opacity: 0.35; font-size: 11px; padding: 0 4px; }
-.build-pin.on, .build-pin:hover { opacity: 1; }
-.build-legend { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 8px 0 4px 8px; }
-.build-legend .build-dot { position: static; display: inline-block; }
 /* (flatcity-56) The Library beside the tools. */
 .flat-library-side { position: relative; }
-.flat-library-side .library-close { position: absolute; top: 4px; right: 6px; font-size: 15px; }
 .flat-library-side .flat-library .library-blocks { display: block; max-height: none; }
 .flat-library-side .flat-library .library-block { margin-bottom: 8px; }
 .flat-library-side .flat-library .library-name { white-space: normal; text-align: left; }
+.flat-library .modal-actions { flex-wrap: wrap; }
+.flat-library .modal-actions > button { white-space: nowrap; }
 .flat-library-side .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* (flatcity-39) Strip's and Site's templates: a compact grid of small pictures, as Layout's and Fill's. */
 .template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
@@ -2373,17 +2377,9 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .shot-no { display: inline-block; min-width: 1.6em; margin-right: 8px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* (D527 to D529) Presentation: Shots and Export */
-.settings-group > summary { text-transform: none; letter-spacing: 0; font-size: 12px; }
-.settings-group h4 { text-transform: none; letter-spacing: 0; }
 .two.aligned { align-items: end; }
-.shot-head { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.shot-head .name-box { width: 100%; resize: none; font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; overflow: hidden; }
 .shot-from-event { align-self: flex-start; font-size: 11px; }
-.from-to { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-.from-to > * { flex: 1 1 150px; min-width: 0; }
-.under-box { font-size: 11px; margin-top: -2px; }
-.shot-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
-.export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+.export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; margin: 0 -12px 0 calc(-1 * var(--edge)); padding: 12px 12px 12px var(--edge); background: var(--panel); border-top: 1px solid var(--line); }
 .frame-picture { display: flex; flex-direction: column; gap: 8px; }
 /* (D570) Several shots exported at once: the list scrolls when long. */
 .several-shots { display: flex; flex-direction: column; gap: 8px; }
@@ -2404,8 +2400,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .shot-clip .frame-slider { position: absolute; inset: 0; width: 100% !important; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .clip-add { flex: none; align-self: stretch; }
 .present-pages { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; }
-.present-pages .studio-page { border: none; border-radius: 0; background: none; color: var(--muted); padding: 4px 12px; border-bottom: 2px solid transparent; font-size: 12px; }
-.present-pages .studio-page.on { color: var(--text); border-bottom-color: var(--accent2); }
+.present-pages .studio-page { height: 28px; border: none; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; font-size: 12px; }
+.present-pages .studio-page.on { color: var(--on-accent); background: var(--sel); box-shadow: inset 0 0 0 1px var(--accent); }
 .make-first-shot { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 6; padding: 8px 16px; }
 .preview-guides { position: absolute; top: 8px; right: 8px; z-index: 6; }
 .preview-guides-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; white-space: nowrap; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; }
@@ -2415,10 +2411,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .looks-scope.everywhere { background: var(--note-bg); }
 /* (D529, scale-29) A long name shows whole: the Name box grows to two lines. */
 textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
-.full-path > summary { cursor: pointer; font-size: 11px; color: var(--muted); }
 /* (D530) Map Studio's Maps and Layers rows: one line each, cut with … (mapstudio-46); a ⋯ on the row under the pointer
    and the chosen one (mapstudio-37); renamed in place; a map dragged above, below or onto another (mapstudio-41, -42). */
-.section-head.quiet { padding: 4px 8px 2px; min-height: 0; }
 .map-row, .layer-row { flex-wrap: nowrap; }
 .map-row-name, .layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-more { visibility: hidden; border: none; background: none; padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; color: var(--muted); }
@@ -2428,17 +2422,16 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .map-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .map-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .view-key { margin-left: auto; font-size: 11px; color: var(--muted); font-family: inherit; padding-left: 8px; align-self: center; }
-.view-sub { display: block; padding: 2px 12px 4px calc(12px + 32px); font-size: 12px; text-align: left; }
+.view-sub { display: flex; align-items: center; width: 100%; min-height: 28px; padding: 0 12px 0 calc(32px + 12px); font-size: 12px; text-align: left; }
 .modal-back.see-through.beside > .modal { box-shadow: var(--shadow); }
 /* (D530) Map Studio's Properties: a ⧉ on a fold's title opens it in its own window (dialogs-25); even spacing in This map
    (mapstudio-33); a faint Credits link at the foot (mapstudio-29); a blank planet's way to land (mapstudio-6). */
-.prop-group { position: relative; }
 .prop-action { position: absolute; right: 6px; top: 4px; }
 .prop-action .prop-window { font-size: 13px; padding: 0 4px; color: var(--muted); text-decoration: none; }
 .prop-action .prop-window:hover { color: var(--text); }
-.map-setup .world-options { padding: 2px 0 4px; gap: 4px; }
-.map-setup button.link.pad-link { padding: 2px 0 4px; }
-.faint-credits { display: block; margin: 4px 12px 8px; font-size: 11px; opacity: 0.6; }
+.map-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.map-setup .world-options { flex: 1 1 100%; padding: 0; gap: 4px; }
+.faint-credits { display: block; margin: 0 0 0 -8px; font-size: 11px; color: var(--muted); }
 .blank-land { margin: 4px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .blank-land p { margin: 0; }
 .studio-summary .primary { margin-top: 8px; }
@@ -2446,7 +2439,6 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .ground-only.on { color: var(--text); }
 /* The Terrain bar (D531): the common brushes as a row of buttons, a small slider beside Size and Strength. */
 .sculpt-options .sculpt-brushes { display: inline-flex; flex-wrap: wrap; }
-.sculpt-options .sculpt-brushes button { border-radius: 0; margin: 0 -2px 0 0; }
 .sculpt-options select.on { border-color: var(--accent); }
 .toolbar.sub label.inline > input.brush-slider { width: 70px; display: inline-block; margin: 0; padding: 0; }
 .city-rule { display: block; line-height: 1.9; }
@@ -2456,7 +2448,6 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 /* (mapstudio-82) After the first visit: the gallery's sentence hidden, each kind's explanation two lines. */
 .map-gallery.brief .map-gallery-head > p.muted { display: none; }
 .map-gallery.brief .map-gallery-form p.muted { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.map-gallery .kind-more { font-size: 12px; font-weight: 400; margin-left: 12px; }
 .story-year > input[type=number] { width: 90px; display: inline-block; margin: 0 0 0 8px; }
 .sculpt-options select[data-testid=sculpt-brush] { width: auto; }
 /* (mapstudio-105) Back to the map from a layer's Properties. */
@@ -2475,47 +2466,24 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 /* The Looks screen (D533 to D536): the stage's date and frames, the effects' small pictures and notes, the parts' eyes. */
 .stage-date { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .stage-date input[type=range] { width: 120px; margin: 0; }
-.stage-date button { padding: 2px 8px; }
 .stage-frames { display: inline-flex; gap: 4px; }
 .fx-pic { flex: none; width: 22px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
 .effect-item .fx-name { white-space: nowrap; }
 .effect-item .fx-note { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .effect-item.cannot { opacity: 0.45; cursor: not-allowed; }
-.part-li { display: flex; align-items: center; gap: 4px; }
-.part-li > .part-row { flex: 1; min-width: 0; }
-.part-eye { flex: none; width: 22px; padding: 0; border: none; background: none; color: var(--muted); cursor: pointer; }
-.part-eye.on { color: var(--text); }
-.part-eye.none { display: inline-block; width: 22px; }
-.part-chip { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
 .looks-studio-link { margin: 4px 0 8px; }
 .looks-hint { margin: 2px 0 8px; }
-.colour-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-.colour-row input[type=color] { margin: 0; }
 .looks-fields { display: flex; flex-direction: column; gap: 4px; }
 .sky-look.in-panel { position: static; width: auto; max-height: none; box-shadow: none; border: none; padding: 0; }
 .paste-parts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
 .copy-look { display: flex; gap: 8px; margin: 8px 0; }
 /* looks-120, -143, -144, -145: group heads in plain case, quieter reset signs, swatches in line, list heads whole. */
-.looks-panel .prop-head, .look-parts .prop-head { text-transform: none; letter-spacing: 0; }
-.reset-default { color: var(--text); }
-.reset-default:disabled { opacity: 0.4; }
 .looks-panel .swatch { vertical-align: middle; }
 .list-head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 8px; }
-.twisty.blank { cursor: default; }
 /* looks-115: every field of an effect its name above its control, in an even grid. */
-.look-editor .effect-fields > label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
-.look-editor .effect-fields > label input[type=color] { width: 100%; height: 24px; }
 .country-label h4.with-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.label-preview { overflow-wrap: anywhere; }
 /* looks-102, -65: the fill shown as a sample, not a tick box; the fill's buttons one size. */
-.fill-now { display: flex; align-items: center; gap: 8px; }
-.fill-now .swatch { width: 30px; height: 18px; border-radius: 3px; flex: none; }
-.country-fill .buttons { display: flex; gap: 8px; }
-.country-fill .buttons > * { flex: 1 1 0; text-align: center; justify-content: center; }
 /* looks-39, -40: an effect one line, dragged by its grip. */
-.look-editor .effect-head { justify-content: flex-start; }
-.look-editor .effect-head .buttons { margin-left: auto; }
-.look-editor .effect-head label.check { margin: 0; }
 .effect-open { border: none; background: none; padding: 2px 2px; color: var(--text); font-weight: 600; text-align: left; }
 .effect-grip { cursor: grab; color: var(--muted); font-size: 11px; letter-spacing: -2px; }
 .effect-strength { font-size: 11px; }
@@ -2526,11 +2494,7 @@ input[type=color] { outline: 1px solid var(--line-strong); outline-offset: -1px;
 .drop-while-dragging { display: none; }
 body.effect-dragging .drop-while-dragging { display: block; }
 /* looks-35: the foot of a country's look in one column, its buttons in line. */
-.country-look > .inline, .country-look > button, .country-look > .look-presets { display: flex; margin: 4px 0 0; }
-.country-look > .inline { align-items: center; gap: 8px; white-space: nowrap; }
-.look-more > summary { cursor: pointer; margin: 4px 0; }
 /* looks-127: a layer's fields from the same left edge as a country's. */
-.looks-panel .layer-option { margin-left: 0; padding-left: 0; }
 /* looks-128: an area's, line's or point's look in an even grid of name above control. */
 .looks-panel .look-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
 .looks-panel .look-grid > label.inline { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; }
@@ -2540,21 +2504,16 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .look-chips { display: inline-flex; gap: 2px; margin-left: 8px; vertical-align: middle; }
 .look-chips .swatch { width: 10px; height: 10px; }
 .modal-back[style] > .modal.flat-look { max-height: var(--modal-max, 90vh); overflow-y: auto; }
-button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; border: none; box-shadow: none; }
 /* ---- History page, stage 3b (D537 to D539) ---- */
 .fold-out { position: fixed; z-index: 400; min-width: 220px; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
 .fold-out label { display: flex; align-items: center; gap: 8px; justify-content: space-between; color: var(--text); }
 .fold-out .record-length { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .fold-out-button { flex: none; }
 .tb-record > select { width: 190px; max-width: 190px; }
-.tb-record .fold-out-button, .tb-record .tb-rec-stop { height: 18px; padding: 0 8px; }
-.tb-strip-box { position: relative; flex: none; }
-.tb-whole { position: absolute; right: 2px; bottom: 1px; height: 13px; padding: 0 4px; font-size: 11px; line-height: 12px; border: none; background: var(--over); color: var(--muted); border-radius: 3px; }
+.tb-strip-box { position: relative; flex: 1 1 0; min-height: 36px; }
+.tb-whole { position: absolute; right: 4px; bottom: 0; min-height: 20px; padding: 0 8px; font-size: 11px; line-height: 16px; border-color: transparent; background: none; color: var(--muted); }
 .tb-whole:hover { color: var(--text); background: var(--panel2); }
 .tb-play-more { min-width: 0; padding: 0 4px !important; }
-.more-fold { margin: 4px 0 2px; }
-.more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 4px 0; }
-.more-fold[open] > summary { margin-bottom: 4px; }
 .choice-body.room-only { display: none; }
 .keep-answer { margin: 4px 0 2px; font-size: 12px; }
 .dock-panel-host.flash { animation: looks-flash 0.9s ease-out; }
@@ -2562,10 +2521,6 @@ button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; b
 .start-line { padding: 4px 2px; display: flex; align-items: center; gap: 4px; }
 .list-head .list-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .list-more { flex: none; padding: 0 8px; margin-left: 4px; }
-.row.one-line { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
-.row.one-line .row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row.one-line .row-count { flex: none; margin-left: 8px; font-size: 11px; }
-.row.one-line > .swatch, .row.one-line > .twisty { flex: none; }
 .event-row .date { flex: none; width: 92px; overflow: hidden; text-overflow: ellipsis; }
 .events-now-line { height: 0; border-top: 2px solid var(--now); margin: 2px 8px; }
 .list-empty { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2576,16 +2531,11 @@ button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; b
 .toolbar.sub .tool-hint:hover { white-space: normal; overflow: visible; }
 /* ---- Stage 3i (D547 to D551): views, the globe, Properties ---- */
 /* (properties-50) The pages are dark: tick boxes, scroll bars and opened lists drawn dark too. */
-:root { color-scheme: dark; }
 /* (properties-27) The name at the top, typed in place; (looks-20) its colour square picks a colour; (properties-43) ☰. */
-h3.name-top { gap: 8px; flex-wrap: wrap; }
-.name-in-place { flex: 1 1 8em; min-width: 0; font: inherit; font-weight: 600; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; margin-left: -4px; }
-.name-in-place:hover { border-color: var(--line); }
-.name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
 .swatch-pick { position: relative; cursor: pointer; overflow: hidden; }
 .swatch-pick input[type="color"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: none; }
 .more-settings { position: relative; flex: none; }
-.more-button { padding: 2px 8px; color: var(--muted); }
+.more-button { color: var(--muted); }
 .more-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 260px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--panel2); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: var(--shadow); font-size: 13px; font-weight: 400; }
 .more-pop label { margin: 0; }
 .more-pop button.danger { align-self: flex-start; }
@@ -2594,25 +2544,13 @@ h3.name-top { gap: 8px; flex-wrap: wrap; }
 /* (properties-32) Note boxes as tall as their text. */
 textarea.grow-text { width: 100%; resize: vertical; min-height: 28px; overflow: hidden; }
 /* (properties-88, views-86) Groups parted by a thin line; plain headings, not spaced capitals. */
-.prop-group { border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; margin: 0; }
-.prop-head { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); padding: 8px 2px; }
-.prop-body { padding: 0 2px 12px; }
 .menu-heading, .context-menu .menu-heading { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600; }
 /* (properties-101) The ↺ only once a value differs from its default. */
-.reset-default:disabled { visibility: hidden; }
 /* (properties-61, -34) One line a change; long names cut short. */
-.row.one-line { flex-wrap: nowrap; white-space: nowrap; }
-.row.one-line .date { flex: none; }
-.row.one-line .cut { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.more-fold { margin-top: 8px; }
-.more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
-.more-fold[open] > summary { margin-bottom: 4px; }
 /* (properties-98, -54) Fact lines and links start where the rest does. */
-.stat { padding: 4px 0; background: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; }
-.pad-link { padding-left: 0 !important; margin-left: 0 !important; }
 /* (properties-49, -76) Every remove: one small × at the end of its row. */
-button.remove-x { flex: none; border: none; background: none; color: var(--muted); padding: 0 4px; line-height: 18px; font-size: 15px; border-radius: 3px; }
-button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: var(--danger-bg); border: none; }
+button.remove-x { flex: none; }
+button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: var(--danger-bg); }
 .change-line { display: flex; align-items: flex-start; gap: 4px; }
 .change-line .change-row { flex: 1; min-width: 0; }
 .change-adds { margin-top: 8px; }
@@ -2620,10 +2558,7 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .rename-in-event select, .rename-in-event input { width: 100%; margin: 4px 0; }
 .rename-in-event button:disabled, .annex button:disabled { opacity: 0.5; border-color: var(--line); }
 .group-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.group-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
 .back-link { display: inline-block; margin: 0 0 4px; }
-.link-line { padding: 8px 2px; border-top: 1px solid var(--line); }
-.link-line button.link { margin: 0 4px; }
 .story-summary { margin: 4px 0 8px; display: flex; flex-direction: column; gap: 2px; }
 .map-brief { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
 .link-kind-one { display: block; padding: 4px 0; color: var(--text); }
@@ -2633,43 +2568,32 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .context-menu .menu-why { flex-basis: 100%; padding-left: 16px; color: var(--muted); font-size: 11px; white-space: normal; }
 .context-menu button:disabled:has(.menu-why) { opacity: 0.7; }
 /* (views-78, views-79) The View button drawn as the others, lit only while open; one width whatever the view's name. */
-.studio-bar button.view-button { border-color: var(--line); background: none; min-width: 168px; justify-content: flex-start; }
-.studio-bar button.view-button.on { background: var(--sel-over); border-color: var(--accent); }
-.studio-bar button.view-button:hover:not(.on) { background: var(--panel2); }
-.studio-bar button.view-button .view-caret { margin-left: auto; }
-.view-button.lone { display: inline-flex; align-items: center; gap: 8px; padding: 2px 8px 2px 4px; min-width: 168px; color: var(--text); white-space: nowrap; }
-.view-key { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.view-button.lone { display: inline-flex; align-items: center; gap: 8px; min-width: 168px; color: var(--text); white-space: nowrap; }
+.view-key { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; min-width: 20px; padding: 2px 4px; line-height: 14px; text-align: center; }
 .view-keys { border-top: none; margin-top: 0; padding-top: 0; }
 /* (views-77) 3D: stars round tilted rings; Chart: stars on a flat grid. */
-.view-icon-3d { background: radial-gradient(circle at 50% 50%, #ffd166 0 7%, transparent 8%), radial-gradient(ellipse 46% 22% at 50% 50%, transparent 88%, #8ab 90% 100%, transparent 101%), radial-gradient(ellipse 30% 13% at 50% 50%, transparent 85%, #8ab 88% 100%, transparent 101%), radial-gradient(circle at 18% 28%, #fff 0 4%, transparent 5%), radial-gradient(circle at 84% 72%, #9cf 0 4%, transparent 5%), #05080d; }
-.view-icon-chart { background: radial-gradient(circle at 30% 35%, #fff 0 6%, transparent 7%), radial-gradient(circle at 68% 62%, #fd9 0 6%, transparent 7%), radial-gradient(circle at 58% 25%, #9cf 0 5%, transparent 6%), repeating-linear-gradient(0deg, #0000 0 5px, #2a3a4c 5px 6px), repeating-linear-gradient(90deg, #0000 0 6px, #2a3a4c 6px 7px), #0b1520; }
 /* (planets-15) The globe's two menus; (planets-64) its readout while the pointer is over it or it moves. */
 .globe-menu-button { white-space: nowrap; }
 .globe-panel .globe-where { opacity: 0; transition: opacity 0.2s; }
 .globe-panel:hover .globe-where, .globe-panel .globe-where.moving { opacity: 1; }
 .globe-help { background: var(--over-soft); border-radius: 3px; padding: 0 4px; align-self: flex-start; }
-.globe-technical > summary { cursor: pointer; padding: 4px 0; color: var(--muted); }
-.none-yet + button, .none-yet + .small { margin-top: 4px; }
 /* (D548, properties-19, properties-93) Settings opened in place in Properties: boxes keep inside the panel, and the
    headings inside are no bigger than the group's own. */
 .prop-body .prop-body table { width: 100%; table-layout: fixed; }
 .prop-body .prop-body input, .prop-body .prop-body select { max-width: 100%; min-width: 0; box-sizing: border-box; }
-.prop-body .prop-body h3, .prop-body .prop-body h4 { font-size: inherit; font-weight: 600; margin: 8px 0 4px; }
 .prop-body .muted { overflow-wrap: anywhere; }
 .pictures.drop-over { outline: 2px dashed var(--accent); outline-offset: 2px; }
 /* (D543, stage 3f.4) Room for the Planet Studio's marks (planets-85); a gallery form's long text folded (planets-70). */
 .studio-marks-room { background: transparent; }
 .gallery-more { display: inline; }
-.gallery-more > summary { display: inline; cursor: pointer; color: var(--accent-text); margin-left: 4px; }
+.gallery-more > summary { display: inline; color: var(--accent-text); margin-left: 4px; }
 .gallery-more[open] { display: block; margin-top: 4px; }
 /* (D544, planets-97, space-65) Small headings in normal letters on the space maps' and planets' screens: the Planet
    Studio, the looks of stars and galaxies, the globe's sheet. */
-.studio h4, .sky-look h4, .globe-sheet h4, .globe-sheet .section-head { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
 .studio-status-rest { display: none; }
 .studio-land { padding: 0 2px; background: none; font-size: 11px; line-height: 12px; vertical-align: 1px; }
 .studio-readouts dd { overflow-wrap: anywhere; }
 /* (D545, stage 3f.6) The map's own way, folded in the stars' look (space-21); Sizes and moons' amounts on their label's line (space-80). */
-.sky-seen-more > summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
 .range-row .range-head { display: flex; justify-content: space-between; gap: 8px; }
 /* (start-72) A new flat map's size: width × height and the unit, in one row. */
 .flat-starts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -2684,15 +2608,12 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 /* (dialogs-138, dialogs-139) The New map window wide enough for a family's cards in one row. */
 .modal.gallery { width: min(1010px, 94vw); }
 /* (start-54) A map card's Beta badge on a line of its own, its note opened by a click. */
-.map-card .beta { justify-self: start; margin-left: 0; white-space: nowrap; cursor: pointer; }
-.map-card-beta-note { grid-column: 2; font-size: 12px; color: var(--muted); }
 /* (dialogs-20, dialogs-21, D552) The poster's window at the side, its sheet's picture larger. */
 .modal.poster-dialog { width: min(760px, 62vw); }
 .poster-preview-side { flex: 0 1 390px; min-width: 200px; text-align: center; }
 .modal-actions .spacer { flex: 1; }
 /* (dialogs-39, D552) The keyboard shortcuts by group, with a search box. */
 .shortcuts-find { width: 100%; margin: 0 0 4px; }
-.shortcuts-group { font-weight: 600; margin: 12px 0 4px; font-size: 11px; color: var(--muted); }
 
 .modal.drop-over { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* (dialogs-49, dialogs-53, D552) Add today's countries: its filters wrap; its list takes the room left, so the window
@@ -2710,8 +2631,6 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .country-map canvas { display: block; border: 1px solid var(--line); border-radius: 3px; touch-action: none; }
 .country-map-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px; }
 .country-map-foot .small { margin-left: auto; }
-.more-fold { margin: 8px 0; }
-.more-fold > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
 .dock-area.first-map .dock-root > .dock-stack { flex: 1; }
 .dock-area.first-map .dock-tabs { display: none; }
@@ -2719,19 +2638,8 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 /* (D553, step 3j.2) Panels: tabs wrap onto a second row rather than being cut (shell-25, views-88); a group folds down
    to its tabs (shell-20); a panel alone in its group shows its row only under the pointer (shell-30, history-62); a
    tab's × shows on hover or in front; one panel across the window (shell-21). */
-.dock-tabs { height: auto; min-height: 24px; }
-.dock-tab-strip { flex-wrap: wrap; overflow: hidden; }
-.dock-tab { height: 24px; }
-.dock-tabs.lone .dock-tab-strip { flex-wrap: nowrap; }
-.dock-tab:not(:hover):not(:focus-within) .dock-tab-close { opacity: 0; }
-.dock-shut-button { flex: none; border: none; background: none; color: var(--muted); padding: 0 4px; border-radius: 0; font-size: 11px; }
-.dock-shut-button:hover:not(:disabled) { color: var(--text); background: var(--panel2); border: none; }
 .dock-stack.shut { flex: none; }
-.dock-stack.shut > .dock-tabs { border-bottom: none; }
 .dock-stack.single { position: relative; }
-.dock-stack.single > .dock-tabs { position: absolute; top: 0; right: 0; z-index: 40; max-width: 60%; border: 1px solid var(--line); border-top: none; border-right: none; border-radius: 0 0 0 3px; opacity: 0; transition: opacity 0.12s; }
-.dock-stack.single:hover > .dock-tabs, .dock-stack.single > .dock-tabs:focus-within, body.dock-dragging .dock-stack.single > .dock-tabs { opacity: 1; }
-.dock-stack.single > .dock-tabs .dock-tab-close { opacity: 1; }
 /* (After the merge of D553 with the side view, D409) The hovering tab row would cover the side view's own bar (its Close). */
 .dock-stack.single:has(.flat-side) > .dock-tabs { display: none; }
 .dock-area.big-panel .dock-root > .dock-stack { flex: 1; }
@@ -2743,8 +2651,6 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .search-group { font-weight: 600; padding: 4px 12px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); }
 .search-group:first-child { border-top: none; }
 /* (shell-19, D553) One row on a wide window: the studios' bar inside the menu bar's row. */
-.topbar.one-row { height: 34px; }
-.topbar.one-row .studio-bar { flex: 1; height: 100%; border-bottom: none; background: none; padding: 0 0 0 12px; }
 .date-chip { display: inline-flex; align-items: center; margin-left: 8px; } .date-chip input { height: 22px; font-size: 12px; }
 .stat-keys-row { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; } .stat-spark { flex: none; margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
 /* (views-59, D553) A side window open at the right: the map's own finder moves out from under it. */
@@ -2756,7 +2662,6 @@ body:has(.modal-back.see-through) .space-find { right: 420px; }
 }
 .dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
-.map-card:not(.on) .map-card-blurb { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* (start-70) A kind's note: one line, the rest under More…. */
 .kind-note > p { margin: 4px 0 0; }
 .kind-note .more-fold { margin: 2px 0 4px; }
@@ -2764,19 +2669,13 @@ body:has(.modal-back.see-through) .space-find { right: 420px; }
 .pp-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .pp-meta { white-space: normal; }
 /* (flatcity-19, flatcity-49, D553) */
-.studio-bar button.layout-button { padding: 2px 8px; font-size: 13px; line-height: 1; }
-.status-bar .health-ok { color: var(--muted); padding: 2px 8px; }
-.status-bar .saved-mark { font-size: 12px; margin: 0 8px; }
 .undo-list { padding-left: 4px !important; padding-right: 4px !important; margin-left: -4px; }
 /* (planets-68, D553) The kind of planet first; the picture large beside the sliders where there is room. */
 .planet-type-label { font-size: 12px; color: var(--muted); }
 .planet-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .planet-body .planet-preview { flex: 1 1 360px; width: auto; max-width: 100%; height: auto; aspect-ratio: 2 / 1; align-self: flex-start; }
 .planet-sliders { flex: 1 1 220px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.map-card { grid-template-columns: 34px minmax(0, 1fr); }
 /* (start-43, D555) The project's name in the top bar: plain, a button opening the projects. */
-.topbar button.project-name { font-size: 12px; color: var(--text); background: none; border: 1px solid transparent; padding: 2px 8px; max-width: 320px; }
-.topbar button.project-name:hover { border-color: var(--line); background: var(--panel2); }
 /* (start-22, D555) The tile under the pointer shows Open. */
 .pp-tile { position: relative; }
 .pp-tile-open { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; transition: opacity 0.1s; background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 4px 16px; }
@@ -2814,10 +2713,10 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .studio-months { margin: 4px 0 4px; } .studio-months figcaption { font-size: 11px; }
 .events-year { padding: 4px 8px 2px; font-size: 11px; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); } /* (scale-25, D587) */
 .list-filter:has(> button) { display: flex; gap: 8px; align-items: center; } .list-filter:has(> button) > input { flex: 1; min-width: 0; } /* (scale-26, D587) */
-/* (dialogs-124) Headings inside windows in one look: small capitals, quiet (the window's title stays large). */
-.modal h3, .modal h4, .modal thead th, .modal .type-row.head { font-size: 11px; font-weight: 600; color: var(--muted); }
-.modal h3, .modal h4 { margin: 12px 0 4px; }
-.modal .prop-body h3, .modal .prop-body h4, .modal .dataset h4 { text-transform: none; letter-spacing: 0; font-size: inherit; color: inherit; }
+/* (D665) Headings inside windows as a panel's sections: a line above, 13 semibold; a table's heads small and grey. */
+.modal h3, .modal h4 { margin: 16px 0 8px; padding-top: 12px; border: none; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; line-height: 20px; color: var(--text); }
+.modal > h3:first-child, .modal > h4:first-child, .modal > .modal-head + h3, .modal > .modal-head + h4, .modal .map-gallery-form > h3:first-child, .modal .map-gallery-form h3 { margin-top: 0; padding-top: 0; border-top: none; }
+.modal thead th, .modal .type-row.head { font-size: 11px; font-weight: 400; color: var(--muted); }
 /* (dialogs-44) What a restore takes back, asked under its row. */
 .version-row, .modal .list .row:has(.restore-ask) { flex-wrap: wrap; }
 .restore-ask { flex-basis: 100%; margin: 4px 0 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel2); display: flex; flex-direction: column; gap: 4px; }
@@ -2866,9 +2765,6 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 /* (D577, storyline-68) Guide lines while a placed thing is dragged. */
 .sl-guides line { stroke: var(--guide); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 /* (D578, history-67) The stacked tools' corner mark: a small button of its own that slides out the others. */
-.tool-strip .tool.stacked::after { display: none; }
-.tool-stack .tool-stack-more { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; padding: 0; min-width: 0; border: none; background: transparent; cursor: pointer; z-index: 2; }
-.tool-stack .tool-stack-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border: 4px solid transparent; border-right-color: var(--text); border-bottom-color: var(--text); }
 .tool-stack .tool-stack-more:hover::after, .tool-stack .tool-stack-more[aria-expanded=true]::after { border-right-color: var(--accent); border-bottom-color: var(--accent); }
 /* (words-110) An event type with no colour of its own: an empty box until one is picked. */
 .swatch.unset { border: 1px dashed var(--muted); }
@@ -2903,9 +2799,6 @@ input[type=color].unset { opacity: 0.35; }
 /* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Story line design"; "All, Camera, Map look,
    Text, Sound") fit on one line: a little less room between tabs. */
 @media (max-width: 1500px) {
-  .dock-tab { padding: 0 4px; }
-  .dock-tab.on { padding-right: 2px; }
-  .list-tab { padding: 4px 4px; }
 }
 /* (D624) Who takes part in an event, in its Properties. */
 .takes-part .group-tags { margin-bottom: 4px; }
@@ -2924,7 +2817,6 @@ input[type=color].unset { opacity: 0.35; }
 /* (D921) The Galaxy Studio's brushes: what it paints, Tint's swatches, the brush's outline over the picture. */
 .gs-paint { width: 100%; margin: 4px 0 4px; }
 .gs-paints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 4px; }
-.gs-paints button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .gs-swatches { display: flex; gap: 4px; margin: 0 0 4px; }
 .gs-swatch { width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid transparent; }
 .gs-swatch.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--panel2); }

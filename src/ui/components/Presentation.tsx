@@ -37,6 +37,8 @@ import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
 import { PAGES, presents } from '../shell/studios.ts';
 import { shotsInOrder, settingsOf, chooseShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, askMp4, exportedAt, noteExported, useShotPictures, shotToOpen } from '../shot-actions.ts';
+import { Icon } from './Icon.tsx';
+import { asRow } from '../rows.ts';
 
 /**
  * The shot editor's tabs on Presentation's Shots page (D212; D527: shorter names, opened on Camera; the file settings
@@ -103,12 +105,12 @@ export function ShotsPanel() {
           <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
           <button className="small" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="list-new-shot">+ Shot</button>
           {/* (words-35) A shot of the date viewed or of an event chosen by name, without choosing it elsewhere first. */}
-          <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from">▾</button>
+          <button className="small list-more icon-only" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from"><Icon name="down" size={12} /></button>
         </span></div>}
         <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
           {/* (D522, scale-27) Numbered by their place, apart from their names. */}
           {shots.map((sh, i) => (
-            <div key={sh.id} className={`row shot-row ${s.shotId === sh.id ? 'sel' : ''} ${over === sh.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={sh.id}
+            <div {...asRow} key={sh.id} className={`row shot-row ${s.shotId === sh.id ? 'sel' : ''} ${over === sh.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={sh.id}
               draggable={renaming !== sh.id}
               onDragStart={(e) => { setDragged(sh.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sh.name); }}
               onDragOver={(e) => { if (!dragged || dragged === sh.id) return; e.preventDefault(); e.stopPropagation(); setOver(sh.id); }}
@@ -348,7 +350,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       <SizeEstimate shot={shot} passes={passes} estimateKey={estimateKey} onEstimate={setEstimate} />
       {/* (present-45, D528) The shot's name and the history it shows above the tabs, always in view. */}
       <div className="shot-head" data-testid="shot-head">
-        {fromEvent && <button className="link shot-from-event" onClick={goToEvent} title="The event this shot was made from, in the Timeline" data-testid="shot-from-event">From the event {fromEvent.name} ↗</button>}
+        {fromEvent && <button className="link shot-from-event" onClick={goToEvent} title="The event this shot was made from, in the Timeline" data-testid="shot-from-event">From the event {fromEvent.name} <Icon name="open" size={12} /></button>}
         {/* (present-52) The name changes as it is typed; (scale-29) a long name takes two lines. */}
         <label>Name<textarea className="name-box" rows={name.length > 34 ? 2 : 1} value={name} onChange={(e) => { const v = e.target.value.replace(/\n/g, ' '); setName(v); if (v.trim()) renameShot(row.id, v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} onBlur={() => setName(row.name)} data-testid="shot-name" data-keep="" /></label>
         {(w.all('branch').length > 0 || (shot.branch && shot.branch !== MAIN_BRANCH)) && (
@@ -583,7 +585,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
         {/* (present-96) What matters first: the sound is not put into exported videos. */}
         <Group title="Sound" open={!!shot.audio} help="Not put into exported videos: a copy goes beside each export, to line up in your editor. Music or a narration to time the shot to, heard while the shot plays here, its waveform under the frames.">
           {shot.audio ? <>
-            <div className="row-inline"><span data-testid="shot-audio-name">♪ {shot.audio.name}</span>
+            <div className="row-inline"><span data-testid="shot-audio-name"><Icon name="sound" size={12} /> {shot.audio.name}</span>
               <button className="small" onClick={() => update({ audio: undefined })} data-testid="shot-audio-remove">Remove</button></div>
             <label title="The second of the track heard at the shot's first frame">Play the track from (s)<NumberField min={0} max={36000} step={0.1} value={shot.audio.offset} onCommit={(n) => update({ audio: { ...shot.audio!, offset: Math.max(0, n) } })} testId="shot-audio-offset" /></label>
             <label>Volume (%)<span className="row-inline amount"><input type="range" min={0} max={100} step={5} value={Math.round(shot.audio.volume * 100)} onChange={(e) => update({ audio: { ...shot.audio!, volume: Number(e.target.value) / 100 } })} data-testid="shot-audio-volume" /><RangeReset def={100} value={Math.round(shot.audio.volume * 100)} /><span className="muted amount-value">{Math.round(shot.audio.volume * 100)}</span></span></label>
@@ -818,7 +820,7 @@ export function PreviewExtras({ frame }: { frame: { x: number; y: number; w: num
     </div>
     {none && page === 'shots' && <button className="primary make-first-shot" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="make-first-shot">Make a shot of this view</button>}
     {!none && s.shotId && <div className="preview-guides">
-      <button className="small ghost" onClick={() => setGuides(!guides)} aria-haspopup="menu" title="Guides on the preview: the thirds, the safe margin for titles" data-testid="preview-guides">☰</button>
+      <button className="small ghost icon-only" onClick={() => setGuides(!guides)} aria-haspopup="menu" title="Guides on the preview: the thirds, the safe margin for titles" data-testid="preview-guides"><Icon name="menu" /></button>
       {guides && <div className="preview-guides-menu" role="menu">
         <label className="check"><input type="checkbox" checked={s.shotGuides.thirds} onChange={(e) => s.set({ shotGuides: { ...s.shotGuides, thirds: e.target.checked } })} data-testid="guide-thirds" /> Thirds</label>
         <label className="check"><input type="checkbox" checked={s.shotGuides.safe} onChange={(e) => s.set({ shotGuides: { ...s.shotGuides, safe: e.target.checked } })} data-testid="guide-safe" /> Safe margin for titles</label>
@@ -1082,8 +1084,8 @@ export function ShotTimeline() {
         <button onClick={() => s.set({ playing: !s.playing, playAll: false })} title={keyWords('Play or pause this shot (Space)')} data-testid="play">{s.playing && !s.playAll ? 'Pause' : 'Play'}</button>
         {/* (present-33) The shots one after another, as the film will play. */}
         <button onClick={() => { if (s.playing && s.playAll) { s.set({ playing: false, playAll: false }); return; } const first = s.world ? shotsInOrder(s.world)[0]?.id : null; if (first && first !== s.shotId) chooseShot(first); s.set({ playAll: true, playing: true, shotFrame: first && first !== s.shotId ? 0 : s.shotFrame }); }} title="Play every shot, one after another, from the first" data-testid="play-all">{s.playing && s.playAll ? 'Pause' : 'Play all'}</button>
-        <button onClick={() => s.set({ shotFrame: 0, presentCamera: null, playing: false })} title={keyWords('To the first frame (Home)')} data-testid="to-first-frame">⏮</button>
-        <button onClick={() => s.set({ shotFrame: shot.frames - 1, presentCamera: null, playing: false })} title={keyWords('To the last frame (End)')} data-testid="to-last-frame">⏭</button>
+        <button className="icon-only" onClick={() => s.set({ shotFrame: 0, presentCamera: null, playing: false })} title={keyWords('To the first frame (Home)')} data-testid="to-first-frame"><Icon name="to-start" /></button>
+        <button className="icon-only" onClick={() => s.set({ shotFrame: shot.frames - 1, presentCamera: null, playing: false })} title={keyWords('To the last frame (End)')} data-testid="to-last-frame"><Icon name="to-end" /></button>
         {/* (present-72) Over and over, while its look is tuned. */}
         <label className="check loop-switch" title="Play this shot over and over"><input type="checkbox" checked={s.playLoop} onChange={(e) => s.set({ playLoop: e.target.checked })} data-testid="play-loop" /> Loop</label>
         <span className="frame-info" data-testid="frame-info">Frame {s.shotFrame + 1} / {shot.frames} · {(s.shotFrame / shot.fps).toFixed(2)} s · <b>{calendarOfSpace(s.world?.get('map_space', shot.spaceId)).format(t, precision)}</b></span>
@@ -1126,7 +1128,7 @@ function ShotClips() {
         // (The shot chosen never narrower than a fifth of the row, so it can be scrubbed.)
         const grow = on ? Math.max(secs, total / 4) : secs;
         return (
-          <div key={sh.id} className={`shot-clip ${on ? 'on' : ''} ${dragged && dragged !== sh.id ? 'drop' : ''}`} style={{ flexGrow: grow }} data-testid="shot-clip" data-shot={sh.id} title={on ? 'Click or drag to move through the shot; double-click to rename; right-click for more' : `Choose “${sh.name}” (drag to put it elsewhere)`}
+          <div key={sh.id} className={`shot-clip ${on ? 'on' : ''} ${dragged && dragged !== sh.id ? 'drop' : ''}`} style={{ flexGrow: grow }} role="option" aria-selected={on} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); chooseShot(sh.id); } }} data-testid="shot-clip" data-shot={sh.id} title={on ? 'Click or drag to move through the shot; double-click to rename; right-click for more' : `Choose “${sh.name}” (drag to put it elsewhere)`}
             draggable={!on && renaming !== sh.id}
             onDragStart={(e) => { setDragged(sh.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sh.name); }}
             onDragOver={(e) => { if (dragged && dragged !== sh.id) e.preventDefault(); }}

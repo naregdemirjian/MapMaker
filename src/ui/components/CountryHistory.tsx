@@ -9,6 +9,8 @@ import type { World } from '../../world-model/world.ts';
 import type { Engine } from '../../temporal-engine/engine.ts';
 import { fmt } from '../inputs.tsx';
 import { isBaseEvent } from '../../world-model/schema.ts';
+import { Icon } from './Icon.tsx';
+import { asRow } from '../rows.ts';
 
 export const GAINED_COLOR = '#5fe08a';
 export const LOST_COLOR = '#ff6b6b';
@@ -45,9 +47,9 @@ export function CountryHistorySection({ id }: { id: string }) {
         </div>
         {pc && <>
           <div className="period-nav">
-            <button className="small" onClick={() => s.setTime(stepPeriod(s.time, hv.period, -1, calendarNow()))} title="The period before" data-testid="history-prev">◀</button>
+            <button className="small icon-only" onClick={() => s.setTime(stepPeriod(s.time, hv.period, -1, calendarNow()))} title="The period before" data-testid="history-prev"><Icon name="back" /></button>
             <b data-testid="history-period">{periodLabel(pc.from, pc.to, hv.period, calendarNow())}</b>
-            <button className="small" onClick={() => s.setTime(stepPeriod(s.time, hv.period, 1, calendarNow()))} title="The period after" data-testid="history-next">▶</button>
+            <button className="small icon-only" onClick={() => s.setTime(stepPeriod(s.time, hv.period, 1, calendarNow()))} title="The period after" data-testid="history-next"><Icon name="play" /></button>
           </div>
           <div className="stat" data-testid="history-summary">
             <span className="swatch" style={{ background: GAINED_COLOR }} /> Gained {km2(pc.gainedArea)} · <span className="swatch" style={{ background: LOST_COLOR }} /> lost {km2(pc.lostArea)}
@@ -55,7 +57,7 @@ export function CountryHistorySection({ id }: { id: string }) {
           {pc.changes.map((c) => {
             const ev = w.get('event', c.eventId);
             return (
-              <div key={c.effectId} className="row" onClick={() => s.set({ time: c.t, selection: { kind: 'entity', id } })} data-testid="history-change">
+              <div {...asRow} key={c.effectId} className="row" onClick={() => s.set({ time: c.t, selection: { kind: 'entity', id } })} data-testid="history-change">
                 <span className="date">{fmt(c.t)}</span> {ev && !isBaseEvent(ev.id) ? ev.name : 'a change without an event'}
                 {c.gainedArea > 0 && <span className="gain"> +{km2(c.gainedArea)} from {c.from.map(name).join(', ')}</span>}
                 {c.lostArea > 0 && <span className="loss"> −{km2(c.lostArea)} to {c.to.map(name).join(', ')}</span>}

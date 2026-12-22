@@ -6,16 +6,16 @@ import { neighboursOf } from '../../world-model/stars.ts';
 import { inventName } from '../../world-model/star-generator.ts';
 import * as cmd from '../../domain/commands.ts';
 
-export const STAR_TOOLS: Array<{ id: StarTool; name: string; key: string; icon: string; hint: string }> = [
-  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click selects · Ctrl+click adds or removes · Shift+drag selects many · Right-click: more' },
-  { id: 'add', name: 'Add star', key: 'A', icon: '✦', hint: 'Click an empty place to add a star.' },
-  { id: 'move', name: 'Move', key: 'M', icon: '✥', hint: 'Drag stars to move them; real stars stay locked until you unlock them.' },
-  { id: 'group', name: 'Group brush', key: 'G', icon: '⬡', hint: 'Click or drag over stars to put them in or out · Alt: always out' },
-  { id: 'route', name: 'Route', key: 'L', icon: '⌒', hint: 'Lay a route through stars or empty places, stop by stop.' },
-  { id: 'place', name: 'Place', key: 'P', icon: '◆', hint: 'Put a station, battle, fleet, marker or range ring at a star or place.' },
-  { id: 'text', name: 'Text', key: 'T', icon: 'T', hint: 'Click to write words on the map; type, turn and curve them at right.' },
-  { id: 'region', name: 'Region', key: 'E', icon: '☁', hint: 'Draw a nebula, hazard, rift or zone point by point, or wrap it round stars.' },
-  { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them.' },
+export const STAR_TOOLS: Array<{ id: StarTool; name: string; key: string; hint: string }> = [
+  { id: 'select', name: 'Select', key: 'V', hint: 'Click selects · Ctrl+click adds or removes · Shift+drag selects many · Right-click: more' },
+  { id: 'add', name: 'Add star', key: 'A', hint: 'Click an empty place to add a star.' },
+  { id: 'move', name: 'Move', key: 'M', hint: 'Drag stars to move them; real stars stay locked until you unlock them.' },
+  { id: 'group', name: 'Group brush', key: 'G', hint: 'Click or drag over stars to put them in or out · Alt: always out' },
+  { id: 'route', name: 'Route', key: 'L', hint: 'Lay a route through stars or empty places, stop by stop.' },
+  { id: 'place', name: 'Place', key: 'P', hint: 'Put a station, battle, fleet, marker or range ring at a star or place.' },
+  { id: 'text', name: 'Text', key: 'T', hint: 'Click to write words on the map; type, turn and curve them at right.' },
+  { id: 'region', name: 'Region', key: 'E', hint: 'Draw a nebula, hazard, rift or zone point by point, or wrap it round stars.' },
+  { id: 'measure', name: 'Measure', key: 'R', hint: 'Click two stars or places to measure between them.' },
 ];
 
 /** The stars a filter lets through, in the scene's order (nearest the centre first). */

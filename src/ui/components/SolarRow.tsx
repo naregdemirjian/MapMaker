@@ -9,6 +9,7 @@ import * as cmd from '../../domain/commands.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { Help } from './Help.tsx';
 import { BODIES, MOONS, DEFAULT_SOLAR_ROW, ROW_SCALE, ROW_GAP, fitRowGap, fitRowScale, solarRowOf, type SolarRow, type RowSizes, type RowSpacing } from '../../space/solar.ts';
+import { Icon } from './Icon.tsx';
 
 /** The page and map a window was opened on (to close it when they change). */
 function useOpenedOn(page: string, spaceId: string): string {
@@ -38,8 +39,8 @@ export function SolarRowDialog() {
   return (
     <div className="modal-back see-through">
       <div className="modal" role="dialog" aria-label="The solar system side by side" data-testid="solar-row-dialog">
-        <div className="modal-head"><h2>Sizes and moons</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
-        <p className="muted">The row <Help text="Only how the row is drawn; who holds what, and lanes, stay as they are." /></p>
+        <div className="modal-head"><h2>Sizes and moons</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
+        <p className="muted">The row{'\u00a0'}<Help text="Only how the row is drawn; who holds what, and lanes, stay as they are." /></p>
         <label>Sizes<select value={row.sizes} onChange={(e) => set({ sizes: e.target.value as RowSizes })} data-testid="solar-row-sizes">
           <option value="poster" title="True sizes, the Sun at the edge, the dwarf planets below">As a poster</option>
           <option value="styled">As drawn to read well</option>

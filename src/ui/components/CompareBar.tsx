@@ -3,6 +3,7 @@
 import { useStore } from '../store.ts';
 import { branchTree, branchName } from '../../temporal-engine/branches.ts';
 import { DateField } from '../inputs.tsx';
+import { Icon } from './Icon.tsx';
 
 export function CompareBar() {
   const s = useStore();
@@ -23,10 +24,10 @@ export function CompareBar() {
       {c.same
         ? <button onClick={() => set({ same: false, time: s.time })} title="Follows the date viewed; click to pick another." data-testid="compare-same">Same date</button>
         : <DateField value={c.time} onChange={(t) => t && set({ time: t })} testId="compare-date" />}
-      {!c.same && <button onClick={() => { const a = s.time; s.setTime(c.time); set({ time: a }); }} title="Swap the two dates" data-testid="compare-swap">⇄</button>}
+      {!c.same && <button className="icon-only" onClick={() => { const a = s.time; s.setTime(c.time); set({ time: a }); }} title="Swap the two dates" data-testid="compare-swap"><Icon name="swap" /></button>}
       <button className={c.side ? 'on' : ''} onClick={() => set({ side: !c.side })} aria-label={c.side ? 'Side by side' : 'Across a line'}
-        title={c.side ? 'Click to compare across a line instead.' : 'Across a line you drag. Click to see the two side by side instead'} data-testid="compare-side">{c.side ? '◫ Side by side' : '⇹ Across a line'}</button>
-      <button className="close" onClick={() => set({ on: false })} aria-label="Stop comparing" title="Stop comparing">×</button>
+        title={c.side ? 'Click to compare across a line instead.' : 'Across a line you drag. Click to see the two side by side instead'} data-testid="compare-side"><Icon name={c.side ? 'split' : 'across'} size={14} /> {c.side ? 'Side by side' : 'Across a line'}</button>
+      <button className="close icon-only" onClick={() => set({ on: false })} aria-label="Stop comparing" title="Stop comparing"><Icon name="close" /></button>
     </div>
   );
 }

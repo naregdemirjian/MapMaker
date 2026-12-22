@@ -6,6 +6,7 @@ import { TERRITORY_TOOLS } from '../star/territory.ts';
 import { TOOLS } from '../tools.ts';
 import { MENUS, STAR_MENUS, COMMANDS, OTHER_SHORTCUTS, menuItems } from '../commands.ts';
 import { useEscapeCloses, keyWords, menuBar } from '../keys.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** Open a menu of the bar under its name. */
 function open(id: string, el: HTMLElement) {
@@ -91,7 +92,7 @@ export function ShortcutsDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide" role="dialog" aria-label="Keyboard shortcuts" data-testid="shortcuts-dialog">
-        <div className="modal-head"><h2>Keyboard shortcuts</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Keyboard shortcuts</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <input className="shortcuts-find" autoFocus value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a key or what it does" aria-label="Find" data-testid="shortcuts-find" />
         {shown.map((g) => (
           <section key={g.title}>

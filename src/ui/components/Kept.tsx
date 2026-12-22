@@ -7,6 +7,7 @@ import { useStore, store } from '../store.ts';
 import { readDraft, writeDraft, dropDraft, keptKindOf, sameWork, fieldOf, withField, type Draft, type FormWork } from '../drafts.ts';
 import { studioKindOf } from '../studio-drafts.ts';
 import { toJSONValue, fromJSONValue, type Instant } from '../../core-time/index.ts';
+import { Icon } from './Icon.tsx';
 
 export interface DraftHandle<T> {
   kind: string;
@@ -133,7 +134,7 @@ export function KeptNote() {
       <div className="toast-body"><span className="toast-text" data-testid="kept-note-text">{k.text(target, draft)}</span></div>
       {main}
       {second}
-      <button className="toast-close" onClick={hide} aria-label="Put this away" title="Put this away (your work stays kept: it is there when you open it again)" data-testid="kept-note-hide">×</button>
+      <button className="toast-close icon-only" onClick={hide} aria-label="Put this away" title="Put this away (your work stays kept: it is there when you open it again)" data-testid="kept-note-hide"><Icon name="close" size={12} /></button>
     </div>
   );
 }

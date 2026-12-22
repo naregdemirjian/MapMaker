@@ -7,6 +7,7 @@
 import type { GalaxyOption } from '../../space/galaxy-options.ts';
 import type { DialState } from '../../space/galaxy-links.ts';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 /** A value's place on a dial's track, 0 to 1 (in log where the setting grows by factors). */
 export function trackAt(o: Pick<GalaxyOption, 'min' | 'max' | 'log' | 'sqrt'>, v: number): number {
@@ -47,9 +48,9 @@ export function GalaxyDial({ o, state, value, worked, onChange, onHandBack, onLo
         <b>{name ?? o.name}</b> · <span data-testid={`gs-value-${o.key}`}>{value}</span>
         <Help text={tip ?? o.tip} className="gs-q" />
         <span className="gs-dial-gap" />
-        {fixed ? <span className="gs-lock" aria-label="fixed">🔒</span>
+        {fixed ? <span className="gs-lock" aria-label="fixed"><Icon name="lock" size={12} /></span>
           : onLock && <button type="button" className={`small link gs-padlock ${state.locked ? 'on' : ''}`} onClick={() => onLock(!state.locked)} data-testid={`gs-lock-${o.key}`}
-            aria-pressed={state.locked} title={state.locked ? 'Locked: Surprise me, variations, starting points and the kind leave it alone. Click to unlock' : 'Lock it: Surprise me, variations, starting points and the kind will leave it alone'}>{state.locked ? '🔒' : '🔓'}</button>}
+            aria-pressed={state.locked} title={state.locked ? 'Locked: Surprise me, variations, starting points and the kind leave it alone. Click to unlock' : 'Lock it: Surprise me, variations, starting points and the kind will leave it alone'}><Icon name={state.locked ? 'lock' : 'unlock'} size={12} /></button>}
       </div>
       <div className="gs-track">
         <div className="gs-track-bed" aria-hidden="true">
@@ -67,7 +68,7 @@ export function GalaxyDial({ o, state, value, worked, onChange, onHandBack, onLo
       <div className="gs-dial-ends"><span>{(ends ?? o.ends)[0]}</span><span>{(ends ?? o.ends)[1]}</span></div>
       {words && <div className="gs-dial-line" data-testid={`gs-line-${o.key}`}>{words}</div>}
       {!line && state.worked !== null && state.hand && <div className="gs-dial-line" data-testid={`gs-line-${o.key}`}>
-        set by hand · worked out it would be {worked}{onHandBack && !fixed && <> <button type="button" className="link gs-handback" onClick={onHandBack} data-testid={`gs-handback-${o.key}`} title="Let the kind set it again">↺</button></>}
+        set by hand · worked out it would be {worked}{onHandBack && !fixed && <> <button type="button" className="link gs-handback icon-only" onClick={onHandBack} data-testid={`gs-handback-${o.key}`} title="Let the kind set it again"><Icon name="reset" size={12} /></button></>}
       </div>}
     </div>
   );

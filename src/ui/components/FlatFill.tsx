@@ -12,6 +12,7 @@ import { Help } from './Help.tsx';
 import { KindChooser } from './FlatKinds.tsx';
 import { paintOf, clearPaint } from '../../domain/flat-paint.ts';
 import { MakerFoot, useKeptFold, FoldLine, CornerMenu } from './MakerFoot.tsx';
+import { Icon } from './Icon.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
@@ -53,7 +54,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
             <button className={`layout-item ${t.template === `my:${m.id}` && asIs ? 'on' : ''}`} title={`Yours: ${STANDS.find((x) => x.id === m.recipe.stand)?.name ?? ''}, with the numbers and kinds you saved`} onClick={() => choose(`my:${m.id}`, m.recipe)} {...peek(`my:${m.id}`)} data-testid={`fill-template-my-${m.id}`}>
               <svg width={30} height={30} viewBox="0 0 30 30" dangerouslySetInnerHTML={{ __html: PICTURES[STAND_PICTURE[m.recipe.stand]] ?? '' }} /><b>{m.name}</b>
             </button>
-            <button className="small link" aria-label={`Delete the template ${m.name}`} title="Delete this template of yours (what it filled stays)" onClick={() => s.execute((w) => deleteRecipe(w, m.id))} data-testid={`fill-delete-${m.id}`}>×</button>
+            <button className="small link icon-only" aria-label={`Delete the template ${m.name}`} title="Delete this template of yours (what it filled stays)" onClick={() => s.execute((w) => deleteRecipe(w, m.id))} data-testid={`fill-delete-${m.id}`}><Icon name="close" size={12} /></button>
           </span>
         ))}
         {FILL_TEMPLATES.map((x) => (
@@ -62,7 +63,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
           </button>
         ))}
       </div>
-      <span className="muted" data-testid="fill-from">{t.template === 'like' ? 'Measured from the place you chose.' : asIs && tpl ? (tpl.mine ? `${tpl.name}: a template of yours.` : `${tpl.name}, as measured. Every number below is yours to change.`) : tpl ? `Your own recipe (begun from ${tpl.name}).` : 'Your own recipe.'}{place ? <> Point at a template to preview it. <Help text="Point at a template to preview it on the map." /></> : ''}</span>
+      <span className="muted" data-testid="fill-from">{t.template === 'like' ? 'Measured from the place you chose.' : asIs && tpl ? (tpl.mine ? `${tpl.name}: a template of yours.` : `${tpl.name}, as measured. Every number below is yours to change.`) : tpl ? `Your own recipe (begun from ${tpl.name}).` : 'Your own recipe.'}{place ? <> Point at a template to preview it.{'\u00a0'}<Help text="Point at a template to preview it on the map." /></> : ''}</span>
       {t.like && <span className="muted" data-testid="fill-like-hint">{t.pick ? 'Click a block to measure it' : 'Click round the place to measure; double-click to finish'}. Its numbers become the recipe; nothing is made.</span>}
       <span className="seg" data-testid="fill-where">
         <button className={`small ${t.pick ? 'on' : ''}`} onClick={() => { s.set({ flatDraft: [] }); set({ pick: true }); }} data-testid="fill-pick" title="Click a block or an area of land to fill it">Click a block</button>
@@ -71,7 +72,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       {t.paint && <>
         <label className="inline" title="Share of lots built where you paint (100: all, 0: none)">Built <input type="number" min={0} max={100} step={5} value={t.dense} onChange={(e) => set({ dense: num(e.target.value, 0, 100, t.dense) })} data-testid="fill-dense" /> %</label>
         <label className="inline" title={`The brush's radius. The paint is in broad strokes: its cells are ${paint ? Math.round(paint.cell).toLocaleString('en') : '?'} m on this map`}>Brush <LenInput min={1} max={20000} step={10} value={t.brush} onValue={(v) => set({ brush: v })} testId="fill-brush" /></label>
-        <span className="muted" data-testid="fill-paint-hint">Drag on the map; 100 % clears the paint. <Help text="Drag on the map. Darker: fewer buildings. 100 % clears the paint." /></span>
+        <span className="muted" data-testid="fill-paint-hint">Drag on the map; 100 % clears the paint.{'\u00a0'}<Help text="Drag on the map. Darker: fewer buildings. 100 % clears the paint." /></span>
         <button className="small link" disabled={!paint?.any} onClick={() => s.execute((w) => clearPaint(w, s.spaceId))} data-testid="fill-paint-clear" title="Take all the paint off this map (what is built stays)">Clear the paint</button>
       </>}
       {made && <span className="muted" data-testid="fill-made">{made.streets.length.toLocaleString('en')} street{made.streets.length === 1 ? '' : 's'} · {made.buildings.length.toLocaleString('en')} building{made.buildings.length === 1 ? '' : 's'}{made.buildings.length && hectares > 0 ? <> · <span className="nowrap">{(made.buildings.length / hectares).toFixed(1)} buildings a hectare</span> · <span className="nowrap">built on {Math.round((made.covered / made.area) * 100)} %</span></> : ''}{made.walls?.length ? ` · a wall with ${(made.gates?.length ?? 0) / 2} gate${made.gates?.length === 2 ? '' : 's'}` : ''}{made.cut ? ' · only part filled: fill the rest next' : ''}</span>}
@@ -87,7 +88,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
       {!place && !n && !old && fillLast() && <button className="small" onClick={changeLastFill} data-testid="fill-change-last" title="Undoes the fill just kept and reopens it: change it, then Keep again">Undo and change the last fill</button>}
       {old ? null : !place ? (
         <span className="muted" data-testid="fill-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click finishes, Backspace takes one back, Esc gives up`
-          : t.pick ? '' : <>Click round the area; double-click to finish. <Help text="Click round the area to fill; double-click the last point." /></>}</span>
+          : t.pick ? '' : <>Click round the area; double-click to finish.{'\u00a0'}<Help text="Click round the area to fill; double-click the last point." /></>}</span>
       ) : <>
         <MakerFoot id="fill" onKeep={keepFill} keepOff={!made || (!made.streets.length && !made.buildings.length)} keepTitle="Put these streets and buildings on the map (Enter). One Undo takes them back." onAnother={() => set({ seed: t.seed + 1 })} anotherTitle="Same recipe, other random sizes and empty lots" onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={cancelFill} cancelTitle="Give this area up (Esc); nothing is made, nothing changed" />
         {place.again && <span className="muted" data-testid="fill-again">Keep replaces the earlier fill here; what you locked or changed stays.</span>}
@@ -112,7 +113,7 @@ export function FillOptions({ f: _f }: { f: FlatSettings }) {
         {r.gateAt?.length
           ? <span className="muted" data-testid="fill-gates-clicked">{made?.gates ? made.gates.length / 2 : r.gateAt.length} gate{(made?.gates ? made.gates.length / 2 : r.gateAt.length) === 1 ? '' : 's'}, where you clicked. <button className="small link" onClick={() => rec({ gateAt: undefined, gates: r.gates || 4 })} data-testid="fill-gates-number">By number again</button></span>
           : number('gates', 'Gates', 0, 200, '', 'Gates spread round the wall where streets meet it; or click the wall')}
-        <span className="muted" data-testid="fill-gates-hint">Click the wall to add or remove gates. <Help text="Click the wall to add a gate; click a gate to remove it." /></span>
+        <span className="muted" data-testid="fill-gates-hint">Click the wall to add or remove gates.{'\u00a0'}<Help text="Click the wall to add a gate; click a gate to remove it." /></span>
       </>}
       {r.streets && <label className="check inline" title="The middle block left open as a paved market square"><input type="checkbox" checked={!!r.square} onChange={(e) => rec({ square: e.target.checked || undefined })} data-testid="fill-square" /> A square in the middle</label>}
       <label className="check inline"><input type="checkbox" checked={r.buildings} onChange={(e) => rec({ buildings: e.target.checked })} data-testid="fill-buildings" /> Buildings</label>

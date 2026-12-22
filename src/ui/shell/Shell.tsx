@@ -23,8 +23,13 @@ import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.ts
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
 import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
+import { Icon, type IconName } from '../components/Icon.tsx';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
+/** The icon of each way to see a map (its View button and menu). */
+const VIEW_ICONS: Record<string, IconName> = { map: 'map', terrain: 'terrain', globe: 'globe', orbits: 'orbits', row: 'row', '3d': '3d', chart: 'chart', picture: 'picture' };
+const viewIcon = (id = 'map'): IconName => VIEW_ICONS[id] ?? 'map';
+
 /** (D578, history-18) The keys of a drawing tool, for the bottom line (how it is used is said above the map). */
 function toolKeys(id: string): string {
   switch (id) {
@@ -53,7 +58,7 @@ export function StudioBar() {
       {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
           and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
       {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
-        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}>← Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
+        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}><Icon name="arrow-left" size={12} /> Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
       {page !== 'map' && <MapChooser />}
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
@@ -76,7 +81,7 @@ export function StudioBar() {
           { label: 'Keep this panel layout', run: () => s.saveWorkspace(), testId: 'save-workspace' },
           { label: saved ? 'Back to my kept layout' : 'Back to the first layout', run: () => s.resetWorkspace(), testId: 'reset-workspace' },
           ...(saved ? [{ label: 'Back to the first layout (forgets the kept one)', run: () => s.resetWorkspace(true), testId: 'original-layout-bar' }] : []),
-        ], `${name}'s panels`)}>▦</button>}
+        ], `${name}'s panels`)}><Icon name="panels" /></button>}
       <ViewButton />
     </nav>
   );
@@ -131,7 +136,7 @@ function ViewButton() {
   if (lone) return (
     <div className="view-box">
       <span className="view-button lone" data-testid="view-button" data-view={now?.id ?? ''} title={presenting ? 'What the shots and exports show of this map (saved with the map)' : 'The one way to see this map'}>
-        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />{label} <b>{now?.name ?? 'Map'}</b>
+        <Icon name={viewIcon(now?.id)} className="view-icon" />{label} <b>{now?.name ?? 'Map'}</b>
       </span>
     </div>
   );
@@ -141,7 +146,7 @@ function ViewButton() {
         onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); seen(); setOpen(true); } }}
         title={(presenting ? 'How the shots show this map (saved with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
         {/* (present-29, D528) In Presentation it sets what this map's shots show, kept with the map. */}
-        <span className={`view-icon view-icon-${now?.id ?? 'map'}`} />{label} <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret">▾</span>
+        <Icon name={viewIcon(now?.id)} className="view-icon" />{label} <b>{now?.name ?? 'Map'}</b>{marked > 0 && <span className="view-mark" data-testid="view-mark">+{marked}</span>}<span className="view-caret"><Icon name="down" size={12} /></span>
       </button>
       {open && (
         <div className="view-menu" role="menu" aria-label="Views of this map" data-testid="view-menu" ref={menu}
@@ -156,7 +161,7 @@ function ViewButton() {
           {views.map((v, i) => (
             <button key={v.id} role="menuitemradio" aria-checked={v.on} className={`view-choice ${v.on ? 'on' : ''}`} disabled={!!v.disabled}
               onClick={() => { s.chooseView(v.id); setOpen(false); }} data-testid={`view-${v.id}`} title={v.disabled ? undefined : v.hint}>
-              <span className={`view-icon view-icon-${v.id}`} />
+              <Icon name={viewIcon(v.id)} className="view-icon" />
               {/* (D551, views-46) The grey line only for a choice that cannot be taken: the hint is on hover. */}
               <span className="view-text"><b>{v.name}</b>{v.disabled && <small>{v.disabled}</small>}</span>
               {/* (D548, shell-32) Its key. */}
@@ -256,7 +261,7 @@ export function StatusBar() {
       {/* (flatcity-49, D553) History Health named only when something needs mending; else a small ✓ (none on a map with
           no history yet, (looks-85) nor on the Looks page or in Presentation). Events › History Health… always opens it. */}
       {!first && (problems ? <button className="small warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">History Health ({problems})</button>
-        : s.mode === 'world' && !presents(page) && page !== 'looks' && ((s.world?.all('event').length ?? 0) > 1 || (s.world?.all('entity').length ?? 0) > 0) && <button className="small health-ok" onClick={() => s.set({ dialog: 'health' })} data-testid="health" aria-label="History Health: nothing to mend" title="History Health: nothing to mend">✓</button>)}
+        : s.mode === 'world' && !presents(page) && page !== 'looks' && ((s.world?.all('event').length ?? 0) > 1 || (s.world?.all('entity').length ?? 0) > 0) && <button className="small health-ok icon-only" onClick={() => s.set({ dialog: 'health' })} data-testid="health" aria-label="History Health: nothing to mend" title="History Health: nothing to mend"><Icon name="check" /></button>)}
     </div>
   );
 }

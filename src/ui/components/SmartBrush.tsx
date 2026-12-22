@@ -9,6 +9,7 @@ import { smartOffered } from '../smart-input.ts';
 import { SMART_FEATURES, SMART_MIN_RADIUS, SMART_MAX_RADIUS, DEFAULT_SMART, DEFAULT_WEIGHTS, type SmartSettings } from '../smart-settings.ts';
 import type { SmartWeights } from '../../render-engine/smart-brush.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
+import { Icon } from './Icon.tsx';
 
 /** The features a map offers the brush in its mode. */
 function featuresOn(space: MapSpaceRow | null | undefined, mode: SmartSettings['mode']) {
@@ -55,10 +56,10 @@ export function SmartBrushControls({ brush }: { brush?: ReactNode } = {}) {
   const s = useStore();
   const sm = s.smart;
   const set = (patch: Partial<SmartSettings>) => s.setSmart({ ...sm, ...patch });
-  const label = brush ? `Brush${sm.on ? ` · Smart: ${smartModeWord(sm.mode)}` : ''} ▾` : `Smart brush${sm.on ? `: ${smartModeWord(sm.mode)}` : ''} ▾`;
+  const label = brush ? `Brush${sm.on ? ` · Smart: ${smartModeWord(sm.mode)}` : ''}` : `Smart brush${sm.on ? `: ${smartModeWord(sm.mode)}` : ''}`;
   return (
     <details className="brush-settings smart-brush" data-testid="smart-brush">
-      <summary title={brush ? 'How freehand outlines are cleaned up, and the smart brush: lines pulled onto nearby rivers, coasts, ridges and borders' : 'Pulls lines you draw onto nearby rivers, coasts, ridges and borders; you approve first.'}>{label}</summary>
+      <summary title={brush ? 'How freehand outlines are cleaned up, and the smart brush: lines pulled onto nearby rivers, coasts, ridges and borders' : 'Pulls lines you draw onto nearby rivers, coasts, ridges and borders; you approve first.'}>{label} <Icon name="down" size={12} /></summary>
       <div className="popover">
         {brush && <>{brush}<h4 className="popover-head">Smart brush</h4></>}
         <label className="check" title="Each line is shown adjusted beside yours: use it, keep yours, or tune it."><input type="checkbox" checked={sm.on} onChange={(e) => set({ on: e.target.checked })} data-testid="smart-on" /> Adjust the lines I draw</label>

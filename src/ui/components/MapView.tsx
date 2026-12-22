@@ -100,6 +100,7 @@ import { keptAnswer } from '../answers.ts';
 import { cornerKeepOut } from '../corner-keep-out.ts';
 import { bringInFiles } from '../flat-bring-files.ts';
 import { uiFont } from '../ui-font.ts';
+import { Icon } from './Icon.tsx';
 
 type Drag =
   | { kind: 'none' }
@@ -2722,9 +2723,9 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
   const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
   const zoom = <div className="hud-buttons">
-    <button title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}>+</button>
-    <button title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}>−</button>
-    <button title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}>⌂</button>
+    <button className="icon-only" title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
+    <button className="icon-only" title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>
+    <button className="icon-only" title="Whole map" onClick={() => { const f = flatOf(space); s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, ...(f ? flatFit(f, radiusOf(space), s.mapSize[0], s.mapSize[1]) : {}), rotation: 0 }); }}><Icon name="home" /></button>
   </div>;
   // (D495) A quiet map: its notes, its views and its zoom behind the ☰; comparing two dates is set there too. The land
   // in detail is offered where the map is worked on, not here.
