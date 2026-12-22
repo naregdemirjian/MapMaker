@@ -127,3 +127,30 @@ stars, equal pin-points); no resolved star grain or sensor noise.
 Notes: three judges agree within a few points, so one judge was a fair measure before. Half of what they name is
 not the galaxy at all (framing, sky, grain): no mend of arms or dust moves those. Two of ours in one set tell on
 each other.
+
+## Round 6 (22 December 2026): the reference among the photographs
+
+Pictures by `kit5/blind7.py`, 800 pixels square, three fresh judges a set, three orders, told only that some may be
+computer-made. **Set 1**: ours (layout (b), dust by flow, pink as gas), today's app, **the user's reference** and the 7
+photographs. **Set 2**: ours alone among the 7, but framed as a photograph is: tilted 24°, off the middle, cut by the
+frame, an empty patch of a real photograph's sky and grain laid over it (for this test only; nothing of it is kept).
+
+First run (galaxy g7). No photograph miscalled; every picture that is not one was named:
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 90, 90 | **92 %** |
+| Ours | 98, 97, 95 | 97 % |
+| Today's app | 99, 99, 98 | 99 % |
+| Ours, framed as a photograph | 93, 92, 94 | 93 % |
+
+Order of how convincing, all three judges alike: the photographs, the reference, ours, today's app.
+- **The reference is named as surely as ours were in round 5.** "Named by a judge" is therefore no mark that a painted
+  Milky Way can pass: the mark is "no more surely than the reference".
+- All judges say that they **knew all seven photographs by name** (M83, M101, NGC 1300 ...), so an unknown galaxy tells on
+  itself. One saw the working folder's name. The second run turns and mirrors the photographs and hides the folder.
+- The frame, the sky and the grain are worth some 4 points of sureness, not the half that round 5 guessed. One judge
+  of the framed picture: "passes at first glance"; another: "its colours and outer arms nearly pass".
+- **What they name, all six alike**: (1) the bar "a smooth cream lozenge with no bright nucleus"; (2) stars "soft round
+  blobs of nearly one size" in place of "star grain"; (3) pink "round, alike, sprinkled evenly"; (4) dust "like short
+  combed hairs". In the photographs they praise dust that is "torn", "woolly", "in irregular flecks".
