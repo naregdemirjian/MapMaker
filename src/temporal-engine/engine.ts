@@ -7,6 +7,7 @@ import { MAIN_BRANCH, isBaseEvent, type EffectRow, type EventRow } from '../worl
 import { branchCuts, seenAt, eventSeen } from './branches.ts';
 import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
+import { inTurn, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -26,6 +27,11 @@ export interface TransitionSpec {
   for?: { n: number; unit: 'day' | 'month' | 'year' };
   /** Recorded to last until the next change recorded into its event: `until` is set when one is. */
   next?: boolean;
+  /**
+   * With no length of its own (D9002, domain/border-moves.ts): it arrives when the change that follows on from it
+   * sets off, at the latest when its event ends. Absent: as before the planner (until its event ends).
+   */
+  inTurn?: boolean;
 }
 export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
@@ -35,6 +41,8 @@ export interface CompiledTransition {
   /** Every starting point of an expansion, the first being `origin` (D91); absent when there is one. */
   origins?: Vec3[];
   /** Wipe direction in degrees (shot-level wipes). */ angle?: number; /** Made by a shot's transition settings, not recorded. */ shot?: boolean;
+  /** Its length was set by hand (until a date, for a while; D86): the planner of border moves leaves it alone (D9002). */
+  byHand?: boolean;
 }
 
 /** The distance (radians) from the nearest of an expansion's starting points. */
@@ -458,6 +466,7 @@ export class Engine {
     this.animEnds = [];
     this.timeIndex = [];
     this.broken.clear();
+    this.staged.clear();
     this.conflictList = null;
     const events = new Map(w.all('event').map((e) => [e.id, e]));
     const effects = w.all('effect').sort((a, b) => a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1));
@@ -473,6 +482,7 @@ export class Engine {
     this.stateLogFrom = this.compiledRevision;
     // (Without bringing the parcel maps' outlines up to date: maps not being looked at are left alone.)
     this.kernelMarks = new Map([...w.arrangements.values()].map((arr) => [arr, arr.touchMark(false)]));
+    this.planStages();
   }
 
   /** Count an instant at which something changes (or stop counting it), keeping the list of instants in order. */
@@ -513,10 +523,16 @@ export class Engine {
     const t = effectTime(ef, ev);
     const spec = parseJSON<TransitionSpec | null>(ef.transition, null);
     const end = transitionEnd(spec, t, ev);
-    const hasTransition = spec && spec.style !== 'instant' && end && compare(end, t) > 0;
+    // (D9002, border moves) A length set by hand is kept as it is. A stage with none, timed in turn: its arrival is
+    // worked out from the changes around it once all are in (planStages). (In an event without an end: at once, as before.)
+    const byHand = !!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day)));
+    const staged = !!spec && spec.style !== 'instant' && !byHand && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
+    const lasts = !!end && compare(end, t) > 0;
+    const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
-      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec) }
+      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}) }
       : null;
+    if (compiled && staged) this.staged.add(ef.id);
     const res = resolutionOf(ef);
     const list: Assignment[] = [];
     // (A layer's timelines exist while some parcel of it has a change: made with its first, dropped with its last.)
@@ -529,7 +545,7 @@ export class Engine {
       for (const face of faces) {
         if (!arr.faces.has(face)) { problems.push({ kind: 'broken', effectId: ef.id, eventId: ev.id, message: 'A piece of land it used is gone.' }); continue; }
         const a: Assignment = {
-          t, end: compiled ? end! : t, value, effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence,
+          t, end: compiled && lasts ? end! : t, value, effectId: ef.id, eventId: ev.id, precedence: isUntracked(ef) ? UNTRACKED_PRECEDENCE : ev.precedence,
           eventSeq: ev.created_seq, ordinal: ef.ordinal, entry, face, transition: compiled,
         };
         if (!lm) this.timelines.set(layer.id, (lm = new Map()));
@@ -547,7 +563,7 @@ export class Engine {
     this.effectAssignments.set(ef.id, list);
     this.effectLayer.set(ef.id, layer.id);
     if (compiled && compiled.origin) { compiled.maxDist = this.regionMaxDistance(arr, list.map((a) => a.face), compiled); this.originEffects.add(ef.id); }
-    const times = compiled && end ? [t, end] : [t];
+    const times = compiled && lasts ? [t, end!] : [t];
     this.effectTimes.set(ef.id, times);
     for (const x of times) {
       this.countTime(x, 1, ordered);
@@ -568,6 +584,7 @@ export class Engine {
   /** Take one territory change out of the timelines (it was changed or deleted). */
   private removeAssign(id: string): void {
     this.broken.delete(id);
+    this.staged.delete(id);
     const list = this.effectAssignments.get(id);
     if (!list) return;
     const layerId = this.effectLayer.get(id)!;
@@ -816,6 +833,7 @@ export class Engine {
     if (this.stateLog.length > 60_000) { this.stateLogFrom = this.stateLog[30_000].rev; this.stateLog.splice(0, 30_001); }
     this.conflictList = null;
     this.compiledRevision = w.historyRevision;
+    this.planStages();
     return true;
   }
 
@@ -1092,6 +1110,110 @@ export class Engine {
       }
     }
     return best;
+  }
+
+  // ---- border moves (D9002, domain/border-moves.ts): which change follows on from which, and when stages arrive
+
+  /** The changes recorded as moving with no length of their own that are timed in turn (see addAssign). */
+  private staged = new Set<string>();
+  /** For each gainer of each change asked about: when the change that follows on from it sets off. Kept for one state of history. */
+  private followers = new Map<string, Instant | null>();
+  private followersFor = -1;
+
+  /** The record of a layer as the planner of border moves reads it. */
+  private moveRecord(spaceId: string, layerId: string): MoveRecord<Assignment> {
+    const lm = this.timelines.get(layerId), arr = this.world.arrangements.get(spaceId);
+    return {
+      laterOn: (face, after) => {
+        const out: Assignment[] = [];
+        let chains = 0;
+        for (let f: number | null | undefined = face; f !== null && f !== undefined; f = arr?.faces.get(f)?.parent_id) {
+          const tl = lm?.get(f);
+          if (!tl || !tl.length) continue;
+          let lo = 0, hi = tl.length;
+          while (lo < hi) { const mid = (lo + hi) >> 1; if (compare(tl[mid].t, after) <= 0) lo = mid + 1; else hi = mid; }
+          if (lo < tl.length) { chains++; for (let i = lo; i < tl.length; i++) out.push(tl[i]); }
+        }
+        return chains > 1 ? out.sort(orderCmp) : out;
+      },
+      beside: (face) => {
+        const out: number[] = [];
+        if (!arr) return out;
+        const topo = arr.topology();
+        for (const c of topo.facesCycles.get(face) ?? []) for (const h of topo.cycles.get(c) ?? []) {
+          const sg = arr.segments.get(h >> 1);
+          if (sg) out.push(sg.left_face === face ? sg.right_face : sg.left_face);
+        }
+        return out;
+      },
+      heldBefore: (face, c) => this.latest(spaceId, layerId, face, c.t, c)?.value ?? null,
+    };
+  }
+
+  /**
+   * When the change that follows on from this one sets off (see border-moves.ts): another owner's later change on
+   * some of the land it takes, or the same owner's later change beside it. Null: none does. Told for the gainer of
+   * the assignment given, over all the land its change gives that gainer.
+   */
+  followerOf(spaceId: string, layerId: string, a: Assignment): Instant | null {
+    this.ensure();
+    if (this.followersFor !== this.compiledRevision) { this.followers.clear(); this.followersFor = this.compiledRevision; }
+    const key = `${a.effectId}|${a.value ?? ''}`;
+    let next = this.followers.get(key);
+    if (next === undefined) {
+      const arr = this.world.arrangements.get(spaceId);
+      const faces: number[] = [];
+      if (arr) {
+        const roots = (this.effectAssignments.get(a.effectId) ?? [a]).filter((x) => (x.value ?? '') === (a.value ?? ''));
+        // The land of its move: the parcels that are its from that moment, and were another's.
+        for (const leaf of leafDescendants(arr, roots.map((x) => x.face))) {
+          const now = this.latest(spaceId, layerId, leaf, a.t);
+          if (!now || now.effectId !== a.effectId) continue;
+          if ((this.latest(spaceId, layerId, leaf, a.t, now)?.value ?? '') !== (a.value ?? '')) faces.push(leaf);
+        }
+      }
+      next = faces.length ? nextFollowing(this.moveRecord(spaceId, layerId), faces, a.t, a.value) : null;
+      this.followers.set(key, next);
+    }
+    return next;
+  }
+
+  /**
+   * The arrival of every stage timed in turn, from history as it now stands: the moment the change that follows on
+   * from it sets off, at the latest its event's end. Run when history has been compiled or followed; a stage whose
+   * arrival differs from before is noted like an edited change, so states are worked out again for its land.
+   */
+  private planStages(): void {
+    if (!this.staged.size) return;
+    const w = this.world;
+    for (const id of this.staged) {
+      const list = this.effectAssignments.get(id), ef = w.get('effect', id), layerId = this.effectLayer.get(id);
+      const ev = ef ? w.get('event', ef.event_id) : undefined;
+      if (!list || !list.length || !ef || !ev || !ef.space_id || !layerId) continue;
+      const t = list[0].t, until = eventEnd(ev);
+      const arrivals = new Map<string, Instant>();
+      for (const a of list) {
+        const k = a.value ?? '';
+        let end = arrivals.get(k);
+        if (!end) {
+          end = stageArrival(until, this.followerOf(ef.space_id, layerId, a)) ?? t;
+          if (compare(end, t) < 0) end = t;
+          arrivals.set(k, end);
+        }
+        if (compare(end, a.end) !== 0) { a.end = end; this.stateLog.push({ rev: w.historyRevision, layer: layerId, face: a.face }); }
+      }
+      // Its moments among the instants at which something changes: when it sets off, and each arrival after that.
+      const times = [t];
+      for (const end of arrivals.values()) if (compare(end, t) > 0 && !times.some((x) => compare(x, end) === 0)) times.push(end);
+      const was = this.effectTimes.get(id) ?? [];
+      if (was.length === times.length && was.every((x, i) => compare(x, times[i]) === 0)) continue;
+      for (const x of was.slice(1)) {
+        this.countTime(x, -1, true);
+        for (let i = this.firstIndexAfter(x) - 1; i >= 0 && compare(this.timeIndex[i].t, x) === 0; i--) if (this.timeIndex[i].id === id) { this.timeIndex.splice(i, 1); break; }
+      }
+      for (const x of times.slice(1)) { this.countTime(x, 1, true); this.timeIndex.splice(this.firstIndexAfter(x), 0, { t: x, id }); }
+      this.effectTimes.set(id, times);
+    }
   }
 
   /** Latest assignment affecting a leaf face at or before t (optionally strictly earlier in order than `before`). */
