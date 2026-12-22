@@ -154,3 +154,29 @@ Order of how convincing, all three judges alike: the photographs, the reference,
 - **What they name, all six alike**: (1) the bar "a smooth cream lozenge with no bright nucleus"; (2) stars "soft round
   blobs of nearly one size" in place of "star grain"; (3) pink "round, alike, sprinkled evenly"; (4) dust "like short
   combed hairs". In the photographs they praise dust that is "torn", "woolly", "in irregular flecks".
+
+**Second run** (galaxy g9, after mends for those four: star grain, woolly dust, long lanes, ragged pink), every picture
+mirrored or turned by lot, the folder's name hidden. No photograph miscalled; all seven were still known by name.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 88, 88 | **90 %** |
+| Ours | 95, 95, 93 | 94 % |
+| Today's app | 99, 99, 99 | 99 % |
+| Ours, framed as a photograph | 94, 93, 93 | 93 % |
+
+**Pairs** ("which is the better picture of a galaxy: more real, finer?"), five fresh judges each, sides swapped:
+
+| | chosen | how clear |
+|---|---|---|
+| **Ours beside today's app** | **ours 5 of 5** | "plain" five times |
+| Ours beside the reference | the reference 5 of 5 | "plain" five times, "by far" never |
+
+- For ours against today's: "the arms are built of unresolved starlight, with grain, dust and pink nebulae all sitting in
+  one disc"; "passes for a telescope photograph at first glance". Against today's: "confetti on fog", "stamped dots",
+  dust "like thin brown pen strokes". For today's: "the better core, with a bright point nucleus and a soft falloff".
+- For the reference against ours: dust in "long, branching filaments that wind with the arms and cross them", "a hot core
+  fading through warm inner arms", pink "of many sizes and brightnesses". Against the reference: smeared, blotchy outskirts.
+- **What is named in ours now, most first**: the bar ("a flat, sharp-edged slab with blunt ends and almost no nucleus",
+  10 of 16 judges); pink "near-identical, strung like beads", "flakes of one tint" (11 of 16); dust "crumbs rather than
+  lanes"; the inner disc "a flat brown plate"; "evenly speckled".
