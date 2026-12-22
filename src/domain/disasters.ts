@@ -69,9 +69,12 @@ export interface DisasterLook {
    * drawn as before.
    */
   appearance?: Appearance; extras?: LookExtras; style?: LookStyle;
+  /** (D13003) The named look it wears: its id in the Looks page's store, which keeps such looks. Nothing here reads it; it is kept and handed on. */
+  wears?: string;
 }
 /** A change to a strike's ready-made look (D13001): the look named, what is shown with it, its settings (undefined: back to the usual value). */
-export interface LookChange { appearance?: Appearance; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: LookStyle[K] | undefined } }
+/** (D13003: a setting that is a small list by name, `parts`, `ringsShown`, `ringColours`, is changed name by name; `wears`: the named look it wears from now on, null: none.) */
+export interface LookChange { appearance?: Appearance; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: (NonNullable<LookStyle[K]> extends object ? { [P in keyof NonNullable<LookStyle[K]>]?: NonNullable<LookStyle[K]>[P] | undefined } : LookStyle[K]) | undefined }; wears?: string | null }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
 /**
@@ -102,10 +105,16 @@ export function lookChecked(v: unknown): DisasterLook | null {
  * The look a strike placed with the Disasters tool gets (D13001): the staged strike of D364 with a ready-made look
  * named, a Symbol unless another is chosen; nothing shown with it unless chosen.
  */
-export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle): DisasterLook {
+export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle, wears?: string): DisasterLook {
   // (What the look before named is left behind: a setting back at its usual value is not stored.)
-  const { appearance: _a, extras: _e, style: _s, ...rest } = base;
-  return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style }) };
+  const { appearance: _a, extras: _e, style: _s, wears: _w, ...rest } = base;
+  return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style, wears }) };
+}
+/** A look's settings after a change to them: each named setting replaced (undefined: back to its usual value); a small list by name changed name by name. */
+export function styleAfter(style: LookStyle | undefined, change: LookChange['style']): LookStyle {
+  const out: Record<string, unknown> = { ...style };
+  for (const [k, v] of Object.entries(change ?? {})) out[k] = v && typeof v === 'object' ? { ...(out[k] as object | undefined), ...v } : v;
+  return out as LookStyle;
 }
 
 /**
@@ -116,8 +125,8 @@ export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol'
 export function strikeLookAfter(th: { kind: DisasterId; look: DisasterLook | null }, change: LookChange): DisasterLook {
   const base = th.look ?? oldLook(th.kind), named = !!th.look?.appearance;
   const extras: Record<string, boolean | undefined> = { ...(named ? th.look!.extras : base.zones ? { zone: true } : {}), ...change.extras };
-  const style: Record<string, unknown> = { ...(named ? th.look!.style : {}), ...change.style };
-  return strikeLook(base, change.appearance ?? th.look?.appearance ?? (base.rings ? 'rings' : 'symbol'), extras as LookExtras, style as LookStyle);
+  const style = styleAfter(named ? th.look!.style : undefined, change.style);
+  return strikeLook(base, change.appearance ?? th.look?.appearance ?? (base.rings ? 'rings' : 'symbol'), extras as LookExtras, style, change.wears === undefined ? th.look?.wears : change.wears ?? undefined);
 }
 
 /**
