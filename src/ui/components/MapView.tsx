@@ -80,6 +80,7 @@ import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
+import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -701,6 +702,8 @@ export function MapView() {
     let waitsForRest = false;
     // (D357) Finer heights are fading into the picture: it is drawn again at the next frame.
     let fadingIn = false;
+    // (Map Studio, D4011) The satellite colours of a finer grid are coming in: drawn again at the next frame, as for those.
+    let coloursComing = false;
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
@@ -723,8 +726,10 @@ export function MapView() {
         let made = '';
         for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
         if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
+        // (D4011) Colours that arrive on a grid already in the picture come in over a moment, not at once.
+        if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
       }
-      fadingIn = !!st?.settling;
+      fadingIn = !!st?.settling || coloursComing;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -752,8 +757,10 @@ export function MapView() {
             let made = '';
             for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
             if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
+            // (D4011) And they come in over a moment, as the Earth's.
+            if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
           }
-          if (st?.settling) fadingIn = true;
+          if (st?.settling || coloursComing) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }

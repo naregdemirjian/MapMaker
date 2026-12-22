@@ -59,12 +59,15 @@ try {
       for (const [name, lon, lat, zoom] of VIEWS) {
         await page.evaluate(([lon, lat, zoom]) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 }); }, [lon, lat, zoom]);
         // (Wait until what the map drew, its finer heights and photographs, has stood still for a while.)
-        let last = '', still = 0;
+        let last = '', still = 0, rested = Date.now();
+        const t0 = Date.now();
         for (let t = 0; t < 120 && still < 6; t++) {
           await page.waitForTimeout(700);
           const now = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.stringify(s.renderer.lastTerrain); });
-          if (now === last) still++; else { still = 0; last = now; }
+          if (now === last) still++; else { still = 0; last = now; rested = Date.now(); }
         }
+        // (NOW_TIMES=1: how long the place took to stand still, to the last change seen.)
+        if (process.env.NOW_TIMES) console.log(`  ${look}-${name}: at rest after ${((rested - t0) / 1000).toFixed(1)} s`);
         await page.waitForTimeout(1200);
         await canvas.screenshot({ path: join(OUT, `${look}-${name}.png`) });
         meta[`${look}-${name}`] = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return { camera: s.camera, drawn: s.renderer.lastTerrain }; });
