@@ -110,7 +110,8 @@ a frame builds on them, it does not double them.
 
 Worked out on the graphics card into pictures that are then laid into the 2D canvas, as `star-depth.ts` lays its sheets.
 
-1. **A noise picture**, baked once (256 points square, four channels, repeating). All clouds come from lookups of it.
+1. **Noise** worked out in the program from whole-number hashes (built so in L2, D6005: no baked picture; a place is
+   split into whole cells and a fraction, so far-in zooms stay exact and every machine gives the same lots).
 2. **The dust map**, in the map's own light-years, kept until the look, the regions or the zoom change much:
    how much dust lies at each place (`ambient_dust`: banks, billows, threads, knots), plus the regions (below).
    Kept in map space so that sliding the map costs nothing.
@@ -166,6 +167,14 @@ qualities chosen from a measured frame, half-size space while the view moves and
 `moving` flag and `StarMapView`'s calm frame exist), and "off" = `space.kind: plain`. "Automatic" must keep the test
 browser usable too; tests and pictures set the quality by hand. Add a frame-time readout to the
 test hooks so that the user's computer can be measured.
+
+**As built (L2, D6005).** `render-engine/star-space.ts`; settings in `star-look/space-fields.ts` on the pages Dust,
+Light on the dust, Lens and film. Beyond the trial: star light is balanced to the map's own stars (`light.even`,
+`light.level`, `light.most`), because a map of bright real stars washed the dust out; a star's light ends at 40
+light-years, not 25; rifts are thicker and thick dust gives back less light. The far sky slides 0.3 as fast as the
+map (the classic dust's own number). Where Deep space is not asked for (`opts.deepSpace` missing: 3D, shots,
+exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L4 and L5 replace it.
+Open for L3: the dust far in (64 times closer) is a smooth haze; crisper threads; a rift that reads as a gap.
 
 **Posters and tiles.** Dust and light are of the map, so tiles agree. Glow needs neighbours: draw each tile with a
 margin of three times the widest blur. Corners and grain from the whole picture's coordinates. Give a star's light an
