@@ -7,8 +7,8 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 import { compare, type Calendar, type Instant, fromStore } from '../core-time/index.ts';
 import { timeAt, type ShotSettings } from '../presentation/sequence.ts';
 
-/** What an event holds: its changes (how many, by kind) and who they are about. */
-export interface EventFacts { drawn: number; involves: string[]; changes: Array<[string, number]> }
+/** What an event holds: its changes (how many, by kind), who they are about, and how many places of land change hands in it. */
+export interface EventFacts { drawn: number; involves: string[]; changes: Array<[string, number]>; land: number }
 
 const CHANGE_NAMES: Record<string, [string, string]> = {
   assign: ['change of land', 'changes of land'],
@@ -29,7 +29,7 @@ export function eventFacts(world: World): Map<string, EventFacts> {
   const kept = facts.get(world);
   if (kept && kept.key === key) return kept.map;
   const counts = new Map<string, Map<string, number>>();
-  const who = new Map<string, Set<string>>();
+  const who = new Map<string, Set<string>>(), land = new Map<string, Set<unknown>>();
   for (const ef of world.all('effect')) {
     const c = counts.get(ef.event_id) ?? new Map<string, number>();
     counts.set(ef.event_id, c);
@@ -38,7 +38,13 @@ export function eventFacts(world: World): Map<string, EventFacts> {
     who.set(ef.event_id, w);
     const add = (v: unknown) => { if (typeof v === 'string' && v) w.add(v); };
     // (Land changed hands: its new holders as resolved, whatever the tool that drew it.)
-    for (const pair of parseJSON<{ set?: unknown[] } | null>(ef.resolution, null)?.set ?? []) if (Array.isArray(pair)) add(pair[1]);
+    const set = parseJSON<{ set?: unknown[] } | null>(ef.resolution, null)?.set;
+    if (set?.length) {
+      // (A border that moves in steps passes over the same places more than once.)
+      const places = land.get(ef.event_id) ?? new Set();
+      land.set(ef.event_id, places);
+      for (const pair of set) if (Array.isArray(pair)) { places.add(pair[0]); add(pair[1]); }
+    }
     const it = parseJSON<Record<string, unknown> | null>(ef.intent, null);
     if (!it) continue;
     if (it.op === 'set' || it.op === 'paint') add(it.value);
@@ -49,7 +55,7 @@ export function eventFacts(world: World): Map<string, EventFacts> {
   }
   const map = new Map<string, EventFacts>();
   for (const [id, c] of counts) {
-    map.set(id, { drawn: [...c.values()].reduce((a, b) => a + b, 0), involves: [...(who.get(id) ?? [])], changes: [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) });
+    map.set(id, { drawn: [...c.values()].reduce((a, b) => a + b, 0), involves: [...(who.get(id) ?? [])], changes: [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), land: land.get(id)?.size ?? 0 });
   }
   facts.set(world, { key, map });
   return map;
