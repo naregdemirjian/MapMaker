@@ -141,6 +141,8 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       : style === 'border' ? { style: 'border', easing: 'smooth' }
       : style === 'advance' ? { style: 'advance', origin: p.origin, easing: 'smooth' }
       : style === 'dissolve' ? { style: 'dissolve', easing: 'smooth' } : { style: 'fade' };
+    // (D9002, border moves) Recorded now: timed in turn.
+    if (transition) transition.inTurn = true;
     const base = { spaceId: p.spaceId, layerId: p.layerId, rings, value: p.value, snap: p.snap };
     // Land worked out by the Advance and buffer zone tool (D222): given only from the owners it is taken from.
     const g = p.give;

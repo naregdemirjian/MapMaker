@@ -3,6 +3,48 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7003: border changes alone on a stage, played again and again (step 2, built, 22 December 2026)
+
+**Why.** The user: "it shows is just an example of a border shift like there is a black/grey background, and we see a straight
+line ... and then the ability to loop an example border shift. While we have all the effect controls and looks". Step 2 of
+`docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-2/`.
+
+**What.**
+- **The stage** (`SampleStage.tsx`): one press on the whole map's part *Border changes*: four examples (`look-samples.ts`, small
+  lands made with the app's own commands), five backgrounds, two colours, kept on the computer. Drawn by the map's own renderer.
+  Escape or *On the map* goes back. It plays any `Example`: step 3 gives it a detonation.
+- **The bar** (`LoopBar.tsx`, `stage-clock.ts`): play, loop, slider, time, speed; a short rest, the first picture fades back.
+- **Four parts** (`ChangeParts.tsx`), each with the ten looks as pictures of themselves (`ChangePicture.tsx`); a press on the
+  front, the land behind or ahead opens its part. New: dashes and dots, colours for the glow and the land behind, how long.
+- **Whose look** (`change-look.ts`): the project's (row `change_look` of `meta`), an event's (`look`, `lookSet`), a shot's. A shot
+  still in the plain look nobody chose follows the project's; one chosen there (`lookOwn`), Clean too, stays. A look given from
+  now on also moves changes recorded with a movement; the project's only those of the plain front. No new file format.
+- **One event**: its change between its own countries, alone or on the map. One that changes no border says so in one line, in
+  the Effects window too. An event's *Alone* is now this stage (it was the map, muted).
+- **A slow event** (over 24 ms a picture) is played from pictures kept (`kept-frames.ts`), every eighth first.
+- **Mended**: far out, the chosen country's outline was drawn again beside the map (`withFaces` keeps to the planet's edge).
+
+**Measured** (1,916 × 1,118, no graphics card). A picture of the straight line: 2 (Clean) to 13 ms (Dissolve); at twice the pixels
+3 to 46. Gaps between frames: 16.7 ms, 95 % within 16.7 to 33. *Bukhara and Samarkand* 67 ms a picture, *The empire divides* 812:
+from kept pictures both 16.7 ms throughout, whole after 7 and 46 s (it says so meanwhile). On the map (measured anew after the
+mend below): half the frames 16.7, 95 % within 67 (*Bukhara and Samarkand*), 50 (*The fall of the Jin*), 300 (*The empire
+divides*). Projects without the new settings: 150 pictures (5 events, 7 looks and the working view, events with looks of before),
+the build before beside this one: the same to the pixel.
+
+**Found by looking**: rings the wrong way round (land inside out); an event whose land a later border cut was told it changes
+nothing (the parcels are asked of the day's map now); a look pointed at on an event's stage stopped the page.
+
+**Mended by the parent session, who used it in the app**: on the map an event's change stood still while its time ran, then
+jumped to its end: the renderer keeps a picture by its date and its seconds on screen, and the map gave it none
+(`playedOnMap` does now; the long test's step asks for it). A front that runs across could hardly be pressed: still the one
+meant 0.35 s after it has passed (six presses of six). The part's name was cut to "Border ..." beside "Borders": names on the
+strip take two lines.
+
+**Left out**: *Direction* (nothing draws it any more); a double front line; the event's length in the head. **To know**: under a
+whole front line runs the country's own dark border, as in every film (not under dashes or dots). Where a country is split, each
+piece of land opens from its own middle: spots (area 9's movement). A look dragged onto an event's row in the lists is taken
+though the event changes no border.
+
 ## D7002: effects on everything, plainly seen (step 1b, built, 22 December 2026)
 
 **Why.** The user: "most effects don't work with what I've got selected so what's the point." And the parent session, in the

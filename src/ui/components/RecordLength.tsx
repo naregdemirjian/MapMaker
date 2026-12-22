@@ -8,6 +8,7 @@ import { useStore } from '../store.ts';
 import { saveRecordLength, type RecordLength, type RecordWhen, type LengthUnit } from '../record-length.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON, effectTime, eventEnd, transitionEnd, type TransitionSpec } from '../../temporal-engine/engine.ts';
+import { inTurn } from '../../domain/border-moves.ts';
 import { compare, stepDate, type Instant } from '../../core-time/index.ts';
 import type { EffectRow, EventRow } from '../../world-model/schema.ts';
 import { DateField, fmt } from '../inputs.tsx';
@@ -67,6 +68,8 @@ export function changeSpanText(f: EffectRow, ev: EventRow): string | null {
   const spec = parseJSON<TransitionSpec | null>(f.transition, null);
   if (!spec || spec.style === 'instant') return null;
   const start = effectTime(f, ev), end = transitionEnd(spec, start, ev);
+  // (D9002) Timed in turn, with no length of its own: it arrives when the change that follows on from it sets off.
+  if (!spec.until && !spec.for && inTurn(spec.inTurn) && end && compare(end, start) > 0) return `from ${fmt(start)}, until the change that follows on from it (at the latest ${fmt(end)})`;
   return `${end && compare(end, start) > 0 ? `${fmt(start)} to ${fmt(end)}` : `at once on ${fmt(start)}`}${spec.next ? ' (until the next change recorded)' : ''}`;
 }
 
@@ -90,7 +93,7 @@ export function ChangeLength({ f, ev }: { f: EffectRow; ev: EventRow }) {
     <span className="change-length">
       <label className="inline">Takes
         <select value={kind} onChange={(e) => choose(e.target.value)} data-testid="change-length">
-          <option value="event">until the event ends{evEnd ? '' : ' (it has none: at once)'}</option>
+          <option value="event">{inTurn(spec.inTurn) && evEnd ? 'until the change that follows on from it, at the latest the event\'s end' : `until the event ends${evEnd ? '' : ' (it has none: at once)'}`}</option>
           <option value="until">until a date</option>
           <option value="for">for a time</option>
         </select>

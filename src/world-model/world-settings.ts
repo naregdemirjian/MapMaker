@@ -9,7 +9,7 @@ import { planetParamsOf, type PlanetParams } from '../terrain/planet.ts';
 import { definitionOf, type PlanetDefinition } from '../planet/model/definition.ts';
 import { cleanStamps, type TerrainStamp } from '../terrain/sculpt.ts';
 import { skyLookOf, type SkyLook } from '../space/sky-look.ts';
-import { solarRowOf, type SolarRow } from '../space/solar.ts';
+import { solarRowOf, type SolarRow } from '../space/solar-row.ts';
 import { ownSystemOf, ownRadius, type OwnSystem } from '../space/own-system.ts';
 import { calendarOf, calendarProblems, gregorian, type Calendar, type CalendarDef } from '../core-time/index.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';

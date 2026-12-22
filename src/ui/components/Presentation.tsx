@@ -9,6 +9,7 @@ import { eventsHere } from '../events-here.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
+import { inTurn } from '../../domain/border-moves.ts';
 import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
 import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
@@ -29,6 +30,8 @@ import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchTree, branchName } from '../../temporal-engine/branches.ts';
 import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
+import { withTransitionLook } from '../../presentation/sequence.ts';
+import { followsProject, projectChangeLook, shotOwnLook, withProjectLook } from '../../presentation/change-look.ts';
 import type { ShotAudio } from '../../presentation/sequence.ts';
 import { Help, HelpNote } from './Help.tsx';
 import { jobFor } from '../jobs.ts';
@@ -310,11 +313,12 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
   const video = isVideoFormat(shot.format);
   const videoKey = videoKeyOf(shot);
   const videoBlocked = video && (videoPlan?.key !== videoKey || !!videoPlan.error);
-  const tr = shotTransitions(shot);
+  // (D7003) A shot without a look of its own shows the whole project's; chosen here, it is the shot's.
+  const ownTr = shotTransitions(shot), tr = s.world ? withProjectLook(s.world, ownTr) : ownTr;
   const spaceMap = isSpaceMap(space);
   const look = resolveLook(shot.look);
   const setLook = (patch: Partial<ShotLook>) => update({ look: { ...(shot.look ?? { id: look.id }), ...patch } });
-  const setTr = (patch: Partial<ShotTransitions>) => update({ transitions: { ...tr, ...patch } });
+  const setTr = (patch: Partial<ShotTransitions>) => update({ transitions: patch.look ? { ...tr, ...patch, lookOwn: true } : { ...ownTr, ...patch } });
   const chooseFolder = async () => {
     try {
       const r = await Api.chooseFolder(shot.exportDir ?? undefined);
@@ -444,8 +448,13 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </select></label>
           <p className="muted under-box">{tr.mode === 'recorded' ? 'Animated where you set an animation.' : tr.mode === 'all' ? 'Every change of borders is animated.' : 'Changes happen at once.'}</p>
           {tr.mode !== 'instant' && <>
-            <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: t })} />
+            <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: shotOwnLook(t) })} />
+            {!!s.world && !!projectChangeLook(s.world) && (followsProject(ownTr)
+              ? <p className="muted under-box" data-testid="transition-follows">As the whole project's border changes.</p>
+              : <button className="small link" onClick={() => { const { lookOwn: _o, ...t } = shotOwnLook(withTransitionLook(ownTr, 'clean')); update({ transitions: t }); }} data-testid="transition-follow">As the whole project's</button>)}
             <label className="check"><input type="checkbox" checked={tr.restyleRecorded} onChange={(e) => setTr({ restyleRecorded: e.target.checked })} data-testid="transition-restyle" /> Also restyle changes that have their own animation</label>
+            {/* (D9002, border moves) */}
+            <label className="check" title="A change this shot animates is done when the change that follows on from it starts, and by the shot's last frame."><input type="checkbox" checked={inTurn(tr.inTurn)} onChange={(e) => setTr({ inTurn: e.target.checked })} data-testid="transition-in-turn" /> Each change arrives before the next one sets off</label>
             {(tr.mode === 'all' || tr.restyleRecorded) && <>
               <label>Style<select value={tr.style} onChange={(e) => setTr({ style: e.target.value as ShotTransitions['style'], look: 'custom' })} data-testid="transition-style-shot">
                 <option value="border">Advancing front</option>

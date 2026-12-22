@@ -9,9 +9,10 @@ import { Api } from '../api.ts';
 import { store } from '../store.ts';
 import { compare, instant } from '../../core-time/index.ts';
 import {
-  NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
+  NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mapToGoOn, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
   type PlanBook, type PlanLine, type PlanNote, type PlanPlace,
 } from '../../domain/plan.ts';
+import { forgetGround } from './ground.ts';
 import { forgetPlanHand, onTurn, planning, turn } from './turn.ts';
 
 export interface PlanNow {
@@ -120,17 +121,23 @@ function changed(): void {
 /** The plan of the project opened (null: no project, the loose notes). */
 export function openPlan(key: string | null): void {
   if (key === now.key && files.has(key)) return;
+  finish();
   if (now.key !== key) void save(now.key);
   const known = plans.has(key);
   if (!known) plans.set(key, fresh(key));
   now = plans.get(key)!;
   for (const f of listeners) f();
   forgetPlanHand();
+  forgetGround();
   void read(key, !files.has(key) || !known);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Written, taken back, found.
+
+/** What is open on the map is finished in the note it was begun in, before another note comes to hand (map-hand.ts). */
+let finish = (): void => {};
+export function beforeNotes(f: () => void): void { finish = f; }
 
 /** What is seen now: where a note begun now belongs. */
 export function placeNow(): PlanPlace | undefined {
@@ -149,6 +156,7 @@ export const writeNote = (id: string, text: string): void => changePlan(id, 'typ
 
 /** The last thing taken back, whatever it was (or put forward again), the cursor at the end of what changed. */
 export function planBack(forward = false): void {
+  finish();
   const r = stepBack(now.line, now.book, now.at, forward);
   if (!r) return;
   const t = Date.now(), book = withLine(backTo(r.book, now.book, t), t), at = noteOf(book, r.at) ? r.at! : noteOf(book, now.at) ? now.at : book.notes[book.notes.length - 1].id;
@@ -159,25 +167,47 @@ export function planBack(forward = false): void {
 
 /** A note taken in hand. `go`: its map and its date with it; `end`: the cursor at its end. */
 export function pickNote(id: string, { go = false, end = false }: { go?: boolean; end?: boolean } = {}): void {
-  const n = noteOf(now.book, id);
+  if (id !== now.at || go) finish();
+  const n = noteOf(now.book, id), same = id === now.at;
   if (!n) return;
-  if (id !== now.at || now.says || end) put({ at: id, says: null, ...(end ? { hand: { id, end } } : {}) });
-  if (go && n.place) goTo(n.place);
+  if (!same || now.says || end) put({ at: id, says: null, ...(end ? { hand: { id, end } } : {}) });
+  if (go) goTo(n, same);
 }
-function goTo(p: PlanPlace): void {
-  const s = store, w = s.world;
-  if (!w?.get('map_space', p.space)) return;
+/** Its map and its date; the map moved only where what is planned on it is not in view (of the note in hand already: none of it is). */
+function goTo(n: PlanNote, same: boolean): void {
+  const s = store, w = s.world, p = n.map ? { ...n.place, ...n.map } : n.place;
+  if (!p || !w?.get('map_space', p.space)) return;
   if (p.space !== s.spaceId) s.openMap(p.space);
   if (p.branch && p.branch !== s.branch && w.get('branch', p.branch)) s.setBranch(p.branch);
   const t = instant(p.day, p.ms);
   if (compare(t, s.time)) { if (s.historyPlay.on) s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime(t); }
+  if (n.map) leadTo(n, same);
 }
+/** The map moved to where something is planned on a note's own (small.ts knows). */
+let leadTo: (n: PlanNote, same: boolean) => void = () => {};
+export function leadingTo(f: typeof leadTo): void { leadTo = f; }
+/** The line that waits at the end taken in hand, the cursor left where it is (something done on the map begins a note of its own): its id. */
+export function freshNote(): string { const id = now.book.notes[now.book.notes.length - 1].id; put({ at: id, says: null, find: '' }); return id; }
 /** The next note: the line that waits at the end. */
 export function nextNote(): void {
+  finish();
   const id = now.book.notes[now.book.notes.length - 1].id;
   put({ at: id, says: null, find: '', hand: { id, end: true } });
 }
+/** The next note, begun with the map of this one: what is planned goes on from there. (It has none: an empty one.) */
+export function nextFrom(id = now.at): void {
+  finish();
+  const n = noteOf(now.book, id), map = mapToGoOn(n);
+  if (!n || !map) { nextNote(); return; }
+  const next = now.book.notes[now.book.notes.length - 1].id;
+  goTo(n, id === now.at);
+  changePlan(next, 'next', (x) => ({ ...x, map, ...(n.place ? { place: n.place } : {}) }));
+  put({ find: '', hand: { id: next, end: true } });
+}
+/** Has a note a map to go on from? */
+export const goesOn = (id = now.at): boolean => !!mapToGoOn(noteOf(now.book, id));
 export function takeNoteAway(id: string): void {
+  finish();
   const t = Date.now(), i = now.book.notes.findIndex((n) => n.id === id);
   if (i < 0 || isBlank(now.book.notes[i])) return;
   const book = withLine(removeNote(now.book, id, t), t), at = book.notes[Math.min(i, book.notes.length - 1)].id;

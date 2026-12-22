@@ -30,10 +30,14 @@ export interface Star {
    * grows as it is closed in on; never smaller than a dot that can be found.
    */
   radius?: number;
-  /** Drawn with its disc to the left of its place, only its right edge reaching it (the Sun at the edge of a poster row, D208). */
+  /** Only its edge is in the picture (the Sun at the left end of a poster row, D208): no name of its own, and always a disc. */
   limb?: boolean;
   /** A dwarf planet (drawn in its own row below the planets, D208). */
   dwarf?: boolean;
+  /** What a realm holding it takes in: rounds of [across, up, radius] from it (map units, D5000: in the side-by-side row its disc, Saturn's rings too, and a little more); none: one round as wide as the map's realms reach. */
+  space?: Array<[number, number, number]>;
+  /** How near the view comes when it is brought to it (a share of the whole map's view, D5000: the side-by-side row's bodies fill a third of it at most). */
+  close?: number;
 }
 
 export interface StarCatalogue { radiusLy: number; stars: Star[]; byId: Map<number, Star> }

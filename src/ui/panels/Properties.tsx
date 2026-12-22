@@ -353,6 +353,7 @@ function ManyChosen() {
       <div className="many-actions">
         {items.map((it, i) => it === 'divider' ? <div key={i} className="many-heading" />
           : 'heading' in it ? <div key={i} className="many-heading">{it.heading}</div>
+          : 'colours' in it ? null
           : <button key={i} className={`small ${it.danger ? 'danger' : ''}`} disabled={it.disabled} onClick={() => it.run()} data-testid={it.testId ? `many-${it.testId.replace(/^menu-/, '')}` : undefined}>{it.label}</button>)}
       </div>
       <p className="muted small-text">For all {ids.length} at once (as the right-click menu). Below: the last one clicked, {last}, alone.</p>

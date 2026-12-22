@@ -30,7 +30,7 @@ export function ContextMenu() {
   if (!m) return null;
   // Kept inside the window.
   // (flatcity-100) Where some items have a tick, all keep its room, so their words line up.
-  const ticks = m.items.some((it) => it !== 'divider' && !('heading' in it) && it.checked !== undefined);
+  const ticks = m.items.some((it) => it !== 'divider' && 'label' in it && it.checked !== undefined);
   // (A menu of the menu bar stays under its name, never over the bar: one too long for the window scrolls.)
   const bar = !!m.bar;
   const x = Math.min(m.x, window.innerWidth - 260), y = bar ? m.y : Math.min(m.y, window.innerHeight - 30 - m.items.length * 28);
@@ -41,6 +41,8 @@ export function ContextMenu() {
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
+        : 'colours' in it ? <div key={i} className="menu-colours" role="group" aria-label="Colour" data-testid={it.testId}>
+            {it.colours.map((c) => <button key={c} role="menuitemradio" aria-checked={c === it.now} aria-label={`Colour ${c}`} style={{ background: c }} onClick={() => { store.set({ menu: null }); it.run(c); }} />)}</div>
         : <button key={i} role={it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'} aria-checked={it.checked} className={`${it.danger ? 'danger' : ''}${it.indent ? ' indent' : ''}`} disabled={it.disabled} data-testid={it.testId} onClick={() => { store.set({ menu: null }); it.run(); }}>
             {(ticks || it.checked !== undefined) && <span className="menu-check">{it.checked && <Icon name="check" size={12} />}</span>}{signed(it.label)}{it.note && <span className="menu-key menu-note">{it.note}</span>}{it.shortcut && <span className={`menu-key${it.note ? ' after' : ''}`}>{keyWords(it.shortcut)}</span>}
             {/* (D551, views-76) A greyed item says why. */}
@@ -163,8 +165,7 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
     // Everything the country menu offers, for the whole group.
     for (const it of entityMenu(w, memberIds)) {
       if (it !== 'divider' && 'label' in it && /^Delete|^New group|^Move to|^Take out/.test(it.label)) continue;
-      if (it !== 'divider' && 'heading' in it) continue;
-      if (it === 'divider') continue;
+      if (it === 'divider' || !('label' in it)) continue;
       items.push(it);
     }
   }

@@ -1,6 +1,6 @@
 // (D6000) The two ways a star map with borders is seen: the flat Map, and 3D, where the stars stand in the space
 // round it. Which one a map is seen in is kept on this computer, map by map, as every map's view is: it is no
-// step of Undo and changes nothing of the map.
+// step of Undo and changes nothing of the map. A map opens in 3D until the flat map is chosen for it (D6001).
 import { depthPart, eyeFor, in3D, interpolateCamera, tiltOf, nearnessOf, type Camera } from '../../render-engine/camera.ts';
 
 /** The angle a map opens at in 3D unless its look says otherwise, in degrees from straight above. */
@@ -28,18 +28,18 @@ export function leant(cam: Camera, radiusLy: number, tilt: number, rotation = ca
 }
 
 const KEY = 'mapmaker.starViews';
-function read(): Record<string, 1> {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, 1> : {}; } catch { return {}; }
+/** How each map was last seen here: 1 in 3D, 0 flat. */
+function read(): Record<string, number> {
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, number> : {}; } catch { return {}; }
 }
-/** Whether a map was last seen in 3D here. */
-export const seenIn3D = (spaceId: string): boolean => read()[spaceId] === 1;
+/** (D6001) Whether a map opens in 3D: as it was last seen here, and in 3D when nothing was chosen for it yet (the user's wish). */
+export const opensIn3D = (spaceId: string): boolean => read()[spaceId] !== 0;
 export function keepSeen(spaceId: string, deep: boolean): void {
   try {
-    const v = read();
-    if ((v[spaceId] === 1) === deep) return;
-    delete v[spaceId];
-    // (The last two hundred maps are remembered.)
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...Object.entries(v).slice(-199), ...(deep ? [[spaceId, 1]] : [])])));
+    const { [spaceId]: was, ...rest } = read(), now = deep ? 1 : 0;
+    if (was === now) return;
+    // (The last thousand maps are remembered.)
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...Object.entries(rest).slice(-999), [spaceId, now]])));
   } catch { /* storage may be unavailable */ }
 }
 

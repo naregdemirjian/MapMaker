@@ -3,7 +3,7 @@
 // same arithmetic the terrain shader does (src/render-engine/terrain-gl.ts).
 import type { ProjectionName } from '../render-engine/camera.ts';
 
-export type TerrainPalette = 'natural' | 'atlas' | 'satellite' | 'desert' | 'ice' | 'volcanic' | 'moon' | 'gas';
+export type TerrainPalette = 'natural' | 'atlas' | 'satellite' | 'mapcolour' | 'desert' | 'ice' | 'volcanic' | 'moon' | 'gas';
 
 export interface TerrainLook {
   /** Land coloured by height (lowlands to peaks) and the sea by depth. Off: the map's plain land and sea. */
@@ -66,7 +66,7 @@ export type Stop = [number, string];
  * (`cover`, D100: Earth's from Natural Earth I, a planet's from its biomes), its ramp standing in
  * until the cover is there.
  */
-export const PALETTES: Record<TerrainPalette, { name: string; sea: Stop[]; land: Stop[]; cover?: true }> = {
+export const PALETTES: Record<TerrainPalette, { name: string; sea: Stop[]; land: Stop[]; cover?: true; own?: true }> = {
   natural: {
     name: 'Natural (goes with the dark map)',
     sea: [[-11000, '#071624'], [-6000, '#0c2335'], [-3000, '#14324a'], [-1000, '#1a3f5b'], [-200, '#22506f'], [0, '#2d6283']],
@@ -82,6 +82,14 @@ export const PALETTES: Record<TerrainPalette, { name: string; sea: Stop[]; land:
     sea: [[-11000, '#050c1c'], [-6000, '#08142a'], [-3000, '#0b1b36'], [-1000, '#102846'], [-200, '#183b5e'], [0, '#245074']],
     land: [[0, '#5a6a3c'], [500, '#6c7146'], [1500, '#857a58'], [3000, '#76695e'], [4500, '#a9a39c'], [6000, '#e8eaec']],
     cover: true,
+  },
+  // (Map Studio, D4003) The land as a clear world map: the software's own colouring of what grows where
+  // (src/terrain/mapcolour.ts), never a photograph; the sea and the relief are the terrain view's own.
+  mapcolour: {
+    name: 'Satellite colours (the land as a clear world map)',
+    sea: [[-11000, '#071624'], [-6000, '#0c2335'], [-3000, '#14324a'], [-1000, '#1a3f5b'], [-200, '#22506f'], [0, '#2d6283']],
+    land: [[0, '#3c4d3a'], [300, '#4a5a3e'], [1000, '#5e6144'], [2000, '#6f664c'], [3000, '#7d7464'], [4500, '#968f86'], [6000, '#bdbab4'], [8000, '#e4e3e0']],
+    cover: true, own: true,
   },
   desert: {
     name: 'Desert (sand and rock, turquoise shallows)',

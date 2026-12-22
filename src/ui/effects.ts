@@ -1,6 +1,7 @@
 // Giving the Effects panel's effects to things (D238): to what is chosen (a double-click, Enter), or by dragging one
 // onto a country on the map, into the Looks panel, or onto a row of the lists. Each gift is one undo step, and says
 // what it did, or why it could not.
+import { shotOwnLook } from '../presentation/change-look.ts';
 import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
@@ -164,7 +165,7 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
       if (first.kind === 'event') { s.execute((wd) => cmd.setEventLook(wd, first.id, item.look)); return done(`${item.name}: the changes of ${where} as they animate.`); }
       const shot = first.kind === 'shot' ? parseJSON<ShotSettings | null>(w.get('sequence', first.id)?.settings ?? '', null) : null;
       if (shot && first.kind === 'shot') {
-        s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: withTransitionLook(shotTransitions(shot), item.look) } }));
+        s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: shotOwnLook(withTransitionLook(shotTransitions(shot), item.look)) } }));
         return done(`${item.name}: the changes in ${where} as they animate.`);
       }
       break;
