@@ -4805,7 +4805,7 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The solar system: the planets where they are on the date viewed, moving as the date changes; true or compressed distances; a planet\'s panel; side by side, a planet held and its holder over it; undone', async () => {
+  await h.step('The solar system: the planets where they are on the date viewed, moving as the date changes; true or compressed distances; a planet\'s panel; side by side, no body on another, turned about its middle, a planet held and its holder over it; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-solar').check();
@@ -4895,14 +4895,69 @@ try {
     assert.ok(psun[0] < pearth[0] - (await hook<number>('starRadius', 0)) * 0.5, 'the Sun\'s disc off to the left');
     assert.ok((await hook<number>('starRadius', 0)) > (await hook<number>('starRadius', 5)) * 6, 'the Sun far larger than Jupiter');
     await h.screenshot('solar-poster');
-    // As drawn to read well (D133): the Sun at the left, the planets in a row at even steps, the Moon below the Earth.
+    // (D5000) No body on another, Saturn with its rings; turned by a right-drag about the middle of the view, the row stays whole.
+    const body = async (id: number) => { const p = await hook<[number, number]>('starToPage', id); return { x: p[0], y: p[1], r: (await hook<number>('starRadius', id)) ?? 0 }; };
+    const inLine = () => Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(body));
+    type Body = Awaited<ReturnType<typeof body>>;
+    const gapsOf = (bodies: Body[]) => { const wide = (i: number) => bodies[i].r * (i === 6 ? 2.3 : 1); return bodies.slice(1).map((b, i) => b.x - wide(i + 1) - bodies[i].x - wide(i)); };
+    const posterGaps = gapsOf((await inLine()).slice(0, 9));
+    assert.ok(posterGaps.every((g) => g > 2 && Math.abs(g - posterGaps[1]) < 1.5), `the same gap between every two (${posterGaps.map((g) => g.toFixed(1)).join(', ')})`);
+    const canvas = (await page.getByTestId('map-canvas').boundingBox())!, mid = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
+    const turned = () => page.evaluate(() => (window as any).__mapmaker.store.camera.rotation as number);
+    await page.mouse.move(mid[0] + 300, mid[1] + 150);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(mid[0] - 100, mid[1] + 320, { steps: 12 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(200);
+    assert.ok(Math.abs(await turned()) > 45, `turned by the drag (${await turned()})`);
+    const upright = await Promise.all([1, 3, 5, 6, 8].map(body));
+    for (const b of upright) assert.ok(b.x - b.r >= canvas.x && b.x + b.r <= canvas.x + canvas.width && b.y - b.r >= canvas.y && b.y + b.r <= canvas.y + canvas.height, `in view however it is turned (${JSON.stringify(b)})`);
+    const cross = (upright[4].x - upright[0].x) * (mid[1] - upright[0].y) - (upright[4].y - upright[0].y) * (mid[0] - upright[0].x), long = Math.hypot(upright[4].x - upright[0].x, upright[4].y - upright[0].y);
+    assert.ok(Math.abs(cross / long) < 1, `the row still through the middle of the view (${(cross / long).toFixed(2)} pixels off)`);
+    await h.screenshot('solar-turned');
+    // Mars brought to the middle, closed in on and turned: it stays where it is.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
+    await page.waitForTimeout(200);
+    const marsHome = await body(4);
+    await page.mouse.dblclick(marsHome.x, marsHome.y);
+    await page.waitForTimeout(300);
+    const marsMid = await body(4);
+    assert.ok(Math.hypot(marsMid.x - mid[0], marsMid.y - mid[1]) < 2 && Math.abs(marsMid.r / marsHome.r - 1) < 0.01, `Mars brought to the middle (${JSON.stringify([marsMid, mid])})`);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 3 }); });
+    await page.waitForTimeout(300);
+    const marsNear = await body(4);
+    assert.ok(Math.hypot(marsNear.x - mid[0], marsNear.y - mid[1]) < 2 && Math.abs(marsNear.r / marsHome.r - 8) < 0.1, 'eight times as large, still in the middle');
+    await page.mouse.move(mid[0] + 300, mid[1] + 150);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(mid[0] + 60, mid[1] + 330, { steps: 12 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(200);
+    const marsTurned = await body(4);
+    assert.ok(Math.abs(await turned()) > 20 && Math.hypot(marsTurned.x - marsNear.x, marsTurned.y - marsNear.y) < 1 && Math.abs(marsTurned.r / marsNear.r - 1) < 0.01, `Mars where it was, as large (${JSON.stringify([marsNear, marsTurned])})`);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
+    // As drawn to read well (D133): the Sun at the left, the planets in a row, the same gap between every two, the Moon below the Earth.
     await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-sizes').selectOption('styled');
     await page.getByTestId('solar-row-moons').selectOption('all');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.sizes === 'styled'; });
     await page.waitForTimeout(300);
+    const gaps = gapsOf(await inLine());
+    assert.ok(gaps.every((g) => g > 5 && Math.abs(g - gaps[0]) < 1.5), `the same gap between every two (${gaps.map((g) => g.toFixed(1)).join(', ')})`);
+    const evenly = await body(3), itsMoon = await body(31);
+    assert.ok(Math.abs(itsMoon.x - evenly.x) < 1 && itsMoon.y - itsMoon.r > evenly.y + evenly.r, 'the Moon below the Earth, clear of it');
+    // No overlapping off (D5000): every body exactly at its place, a step on from the one before; on again, as it was.
+    await (await h.quiet('solar-row-open')).click();
+    assert.equal(await page.getByTestId('solar-row-apart').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('solar-row-apart').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.apart === false; });
+    await page.waitForTimeout(300);
     const row = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 31].map((id) => hook<[number, number]>('starToPage', id)));
+    await page.getByTestId('solar-row-apart').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.apart === true; });
+    await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs((await body(3)).x - evenly.x) < 1, 'on again: as it was');
     const step = row[2][0] - row[1][0];
     for (let i = 1; i <= 9; i++) {
       assert.ok(Math.abs(row[i][1] - row[0][1]) < 1, `body ${i} in the row`);
@@ -4938,26 +4993,35 @@ try {
     assert.ok(Math.abs(ratio - 30.07 / 9.537) < 0.08, `Neptune three times as far as Saturn (${ratio.toFixed(2)})`);
     const shownNames = await page.evaluate(() => (window as any).__mapmaker.spaceNames() as string[]);
     assert.ok(shownNames.includes('Titan') && !shownNames.includes('Io'), `only the moons chosen: ${shownNames.filter((n) => ['Io', 'Titan', 'Moon'].includes(n)).join(', ')}`);
-    // How large and how far apart (D216): every body twice as large; then Fit screen for the spacing (the row from the
-    // Sun to Pluto across the screen, the sizes kept) and for the sizes (as large as they can be without touching).
-    const body = async (id: number) => ({ x: (await hook<[number, number]>('starToPage', id))[0], r: (await hook<number>('starRadius', id)) ?? 0 });
+    const clear = (bodies: Body[], when: string) => gapsOf(bodies).forEach((g, i) => assert.ok(g > 0, `${when}: bodies ${i} and ${i + 1} apart (${g.toFixed(1)})`));
+    clear(await inLine(), 'true sizes and distances');
+    // How large and how far apart (D216, D5000): every body twice as large; then, closed in on, the spacing fitted (the
+    // row from the Sun to Pluto across the screen, the sizes kept) and the sizes (as large as fit without touching).
     const jupiter0 = (await body(5)).r;
     await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-size').fill(String(Math.round(Math.log10(2) * 100)));
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return Math.abs(JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row.scale - 2) < 0.01; });
     await page.waitForTimeout(200);
     assert.ok(Math.abs((await body(5)).r / jupiter0 - 2) < 0.05, 'twice as large');
+    clear(await inLine(), 'twice as large');
+    assert.ok(await page.getByTestId('solar-row-gap-fit').isDisabled(), 'seen whole, the row fits');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0.5 }); });
+    await page.waitForTimeout(200);
+    const jupiter1 = (await body(5)).r;
+    assert.ok(jupiter1 / jupiter0 > 2.5, 'closed in on, larger still');
     await page.getByTestId('solar-row-gap-fit').click();
     await page.waitForTimeout(300);
+    clear(await inLine(), 'the spacing fitted');
     const box = (await page.getByTestId('map-canvas').boundingBox())!;
     const sunB = await body(0), plutoB = await body(9);
     assert.ok(sunB.x - sunB.r >= box.x - 1 && plutoB.x + plutoB.r <= box.x + box.width + 1, `the row on the screen (${sunB.x - sunB.r} to ${plutoB.x + plutoB.r} in ${box.x} to ${box.x + box.width})`);
     assert.ok((plutoB.x + plutoB.r) - (sunB.x - sunB.r) > box.width * 0.85, 'across the screen');
-    assert.ok(Math.abs((await body(5)).r / jupiter0 - 2) < 0.05, 'the sizes kept');
+    assert.ok(Math.abs((await body(5)).r / jupiter1 - 1) < 0.05, 'the sizes kept');
     await page.getByTestId('solar-row-size-fit').click();
     await page.waitForTimeout(300);
-    const inRow = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(body));
-    for (let i = 1; i < inRow.length; i++) assert.ok(inRow[i - 1].x + inRow[i - 1].r <= inRow[i].x - inRow[i].r + 0.5, `bodies ${i - 1} and ${i} apart`);
+    const inRow = await inLine();
+    clear(inRow, 'the sizes fitted');
+    assert.ok(inRow[0].x - inRow[0].r >= box.x && inRow[9].x + inRow[9].r <= box.x + box.width && inRow[9].x + inRow[9].r - inRow[0].x + inRow[0].r > box.width * 0.85, 'the whole row across the screen');
     await h.screenshot('solar-row-fitted');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
     // The planets as photographed (D191): chosen in the look, credited.

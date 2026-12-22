@@ -1434,6 +1434,9 @@ p.small { font-size: 11px; }
 /* Looks of countries (D181): the stack of effects. */
 
 /* The solar system side by side (D192): moons chosen by planet. */
+/* (D5000) No wider than the panel at the right, so that it covers none of the row. */
+.modal.solar-row { width: 298px; }
+.solar-row-apart { width: 100%; margin-bottom: 4px; }
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
 /* A galaxy's render (D434): its progress, and the panel that starts it. */

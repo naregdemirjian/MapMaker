@@ -140,6 +140,8 @@ export type Cue = FocusCue | DrawCue | NamesCue | CalloutCue;
 
 export interface ShotSettings {
   spaceId: string;
+  /** (D5000) A solar system drawn as it is seen here, its orbits or its row, not as the map keeps it: in the project's small picture only, never stored. */
+  spaceSeen?: import('../world-model/world-settings.ts').SpaceSettings;
   /** Music or a narration the shot is timed to (D151): heard while it plays here, copied beside its exports. */
   audio?: ShotAudio;
   /** The timeline the shot shows (D150): a branch's id; absent (or a branch no longer there): the main timeline. */

@@ -946,7 +946,21 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string { return this.galaxyPicture() ? `${this.spaceId}#picture` : this.pageNow() === 'timeline' ? `${this.spaceId}#preview` : this.spaceId; }
+  private cameraKey(): string {
+    if (this.galaxyPicture()) return `${this.spaceId}#picture`;
+    // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
+    const row = this.seesRow() ? 'row' : '';
+    return this.pageNow() === 'timeline' ? `${this.spaceId}#${row}preview` : row ? `${this.spaceId}#${row}` : this.spaceId;
+  }
+  private rowSeen: { settings: string; kept: KeptSpaceView | undefined; present: boolean; row: boolean } = { settings: '', kept: undefined, present: false, row: false };
+  /** Whether the map open is seen as the solar system side by side (asked many times a frame: worked out once). */
+  private seesRow(): boolean {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (space?.kind !== 'space') return false;
+    const kept = this.keptSpaceViews[this.viewKey(space.id)], present = this.mode === 'present', was = this.rowSeen;
+    if (was.settings !== space.settings || was.kept !== kept || was.present !== present) this.rowSeen = { settings: space.settings, kept, present, row: this.seenSpace(space)?.layout === 'side-by-side' };
+    return this.rowSeen.row;
+  }
   /** Whether the map viewed has a place and zoom yet on this page (the Timeline's small map frames its story first, D518). */
   hasCamera(): boolean { return this.cameras.has(this.cameraKey()); }
   stroke: StrokeSettings = { ...DEFAULT_STROKE };
@@ -1360,7 +1374,7 @@ export class AppStore {
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview)$/, '')) : undefined;
+        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview|row|rowpreview)$/, '')) : undefined;
         // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
           && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));

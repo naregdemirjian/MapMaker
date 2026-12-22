@@ -25,7 +25,7 @@ import { buildFrontField, frontLines, reachedAt } from '../render-engine/front-f
 import { borderShiftSteps, shiftDates, MAX_SHIFT_STEPS, type ShiftStep } from './border-shifts.ts';
 import { definitionOf, definitionProblems, canonicalDefinition, type PlanetDefinition } from '../planet/model/definition.ts';
 import { skyLookOf, presetLook, type SkyLook } from '../space/sky-look.ts';
-import { solarRowOf, type SolarRow } from '../space/solar.ts';
+import { solarRowOf, NEW_SOLAR_ROW, type SolarRow } from '../space/solar-row.ts';
 import { FIRST_OWN_ID } from '../space/own-system.ts';
 import { terrainLookOf, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { cleanSeaLevel, type SeaLevelPoint } from '../terrain/sea-level.ts';
@@ -351,7 +351,7 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
     const sp = catalogue === 'solar' && own ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), own: { bodies: [], next: FIRST_OWN_ID } }
       // (space-84) A new solar system opens with its distances compressed, as one of one's own does: true to scale the
       // inner planets crowd round the Sun and their names pile up. (Kept maps keep theirs.)
-      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), row: { sizes: 'poster', spacing: 'even', moons: 'none', chosen: [] } }
+      : catalogue === 'solar' ? { catalogue: 'solar', radiusLy: 50, scale: 'compressed', look: presetLook('photographic'), row: NEW_SOLAR_ROW }
       : catalogue === 'invented' ? { catalogue: 'invented', radiusLy: invented!.radiusLy, invented: { ...invented, seed: Math.round(invented!.seed), count: Math.round(invented!.count) } }
       : catalogue === 'galaxy' ? { catalogue: 'galaxy', radiusLy: galaxy!.kind === 'milkyway' ? 60000 : Math.round(galaxy!.radiusLy * 1.2), galaxy: galaxyRecord(galaxy!) }
       : { catalogue: 'nearby', radiusLy: 50 };
