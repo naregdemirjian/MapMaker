@@ -633,6 +633,8 @@ export class AppStore {
   }
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
+  /** (D7010) Of several things chosen on the Looks page, those whose marks on the map are away: the pointer is in the Looks panel (look-marks.ts). */
+  marksOff: string | null = null;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
@@ -2090,6 +2092,9 @@ export class AppStore {
     return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
+  /** (D7010) The view put on something elsewhere, at once: where nothing of the picture before can be carried there, it is drawn finely straight away (MapView). */
+  viewJumped = false;
+  jumpCamera(c: Camera) { this.viewJumped = Math.abs(c.zoom - this.camera.zoom) > 0.7; this.setCamera(c); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
   mapSize: [number, number] = [1260, 810];
   /** The view that shows the whole of the current world. */

@@ -104,7 +104,8 @@ import { aloneWorld, keptBy } from '../stage.ts';
 import { previewWorld, litWorld, looksMenu, chosenLookMenu, groupHere, hereMenu } from '../looks-stage.ts';
 import { chosenThings } from '../choose-things.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
-import { boxInHand, lightGroup, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
+import { boxInHand, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
+import { chosenMarks, markStrikesMeant } from '../look-marks.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -697,7 +698,9 @@ export function MapView() {
     const sig = `${cameraKey(camera, fw, fh)}|${frame.x},${frame.y}|${c.width}x${c.height}`, turned = mo.plan !== plan;
     shownView = { view, preview: !!shot };
     // (D666: nor is the turn from Work to Plan: the map stands still, and shows more or less of itself.)
-    if (sig !== mo.sig) { if (!turned) mo.at = mo.sig ? started : -Infinity; mo.sig = sig; }
+    // (D7010: nor one put on something elsewhere at once: the picture before cannot be carried that far.)
+    if (sig !== mo.sig) { if (!turned) mo.at = mo.sig && !s.viewJumped ? started : -Infinity; mo.sig = sig; }
+    s.viewJumped = false;
     mo.plan = plan;
     const moving = started - mo.at < SETTLE_MS;
     // (Finer heights and photographs are fetched only once the view rests: after a jump with nothing else left to
@@ -990,18 +993,21 @@ export function MapView() {
         ctx.restore();
       }
     }
+    // (D7010) On the Looks page, of several things meant: marked while they are being chosen, not while their look is judged.
+    const meant = chosenMarks(s);
     // The chosen area, line or point is outlined (where the last frame drew it).
-    if (s.selection?.kind === 'feature' || s.also?.kind === 'feature') {
-      const ids = new Set(s.chosen('feature'));
+    if (meant ? meant.on : s.selection?.kind === 'feature' || s.also?.kind === 'feature') {
+      const ids = meant?.ids ?? new Set(s.chosen('feature'));
       const drawn = s.renderer.lastFeatures.filter((f) => ids.has(f.id));
       if (drawn.length) {
         ctx.save();
         if (v.rotation) { ctx.translate(v.cx, v.cy); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.cx, -v.cy); }
-        ctx.strokeStyle = (s.pageNow() === 'looks' || s.pageNow() === 'shots') ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        for (const f of drawn) {
-          if (f.kind === 'point') { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2); ctx.stroke(); continue; }
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = !meant && (s.pageNow() === 'looks' || s.pageNow() === 'shots') ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const under of meant ? [true, false] : [false]) for (const f of drawn) {
+          if (meant) ctx.strokeStyle = under ? 'rgba(0, 0, 0, 0.6)' : '#ffd166';
+          ctx.lineWidth = under ? 4 : 2;
+          if (f.kind === 'point') { ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2); ctx.stroke(); continue; }
+          if (!under) ctx.setLineDash([6, 4]);
           for (const l of f.lines) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); for (let i = 2; i + 1 < l.length; i += 2) ctx.lineTo(l[i], l[i + 1]); ctx.stroke(); }
           ctx.setLineDash([]);
         }
@@ -1028,16 +1034,16 @@ export function MapView() {
     // Selected owner: outline its territory at the current date (every one of several chosen, D189; every member of a
     // group chosen, D237).
     // (D7001: none over the very border, or the edge effects, being designed.)
-    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group' || s.also?.kind === 'entity') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
+    if (s.layerId && (meant ? meant.on : (s.selection?.kind === 'entity' || s.selection?.kind === 'group' || s.also?.kind === 'entity') && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects')))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
-      const sel = s.selection!;
-      const ids = new Set(sel.kind === 'group' ? heldWithin(w, sel.id).entities
+      const sel = s.selection;
+      const ids = meant?.ids ?? new Set(sel?.kind === 'group' ? heldWithin(w, sel.id).entities
         : s.chosen('entity'));
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
       // On the Looks page the outline is faint, so the look itself is seen (looks-5).
-      const faint = s.pageNow() === 'looks' || s.pageNow() === 'shots';
-      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
+      const faint = !meant && (s.pageNow() === 'looks' || s.pageNow() === 'shots');
+      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { if (meant) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)'; ctx.lineWidth = 4.5 * px; ctx.stroke(p); } ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
     }
     // An effect dragged from the Effects panel (D238): the country it would be given to, lit and outlined.
     if (s.effectHover && s.layerId) {
@@ -1048,8 +1054,8 @@ export function MapView() {
       ctx.restore();
     }
     ringChosen(ctx, v);
+    if (meant?.on) markStrikesMeant(ctx, v, meant.strikes);
     lightWearers(ctx, v);
-    lightGroup(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);

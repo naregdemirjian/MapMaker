@@ -206,7 +206,7 @@ export function frameThing(which: Framing, quiet = false): boolean {
   let pts: Array<[number, number]>;
   if (Array.isArray(place)) pts = place;
   else { const b = place.box!; pts = [[b.west, b.south], [b.east, b.north]]; }
-  s.setCamera(withinMap(cameraOnPoints(pts, which, width, height), width, height));
+  s.jumpCamera(withinMap(cameraOnPoints(pts, which, width, height), width, height));
   return true;
 }
 
@@ -222,7 +222,7 @@ function strikePoints(th: DisasterThing): Array<[number, number]> {
 /** A strike brought into view. */
 export function frameStrike(id: string): void {
   const th = store.world && strikeOf(store.world, id), [width, height] = mapPixels();
-  if (th) store.setCamera(withinMap(cameraOnPoints(strikePoints(th), 'middle', width, height), width, height));
+  if (th) store.jumpCamera(withinMap(cameraOnPoints(strikePoints(th), 'middle', width, height), width, height));
 }
 
 /** (looks-3) The page opened on the project's own land at the date viewed, not on the whole world small. */
@@ -233,7 +233,7 @@ export function frameProject(): boolean {
   for (const [, polys] of territoryPolygons(w, engine, s.spaceId, s.layerId, s.time)) for (const p of polys) for (const ring of p) for (let i = 0; i < ring.length; i += 4) pts.push([ring[i][0], ring[i][1]]);
   if (!pts.length) return false;
   const [width, height] = mapPixels();
-  s.setCamera(withinMap(cameraOnPoints(pts, 'middle', width, height), width, height));
+  s.jumpCamera(withinMap(cameraOnPoints(pts, 'middle', width, height), width, height));
   return true;
 }
 

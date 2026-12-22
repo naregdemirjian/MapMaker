@@ -21,6 +21,7 @@ import { editLook, manyChosen } from '../look-edit.ts';
 import { kindsOf, manyWords } from '../look-carry.ts';
 import { ManyThings } from '../components/Many.tsx';
 import { lookKindOf } from '../looks-parts.ts';
+import { marksAway } from '../look-marks.ts';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
 import { fromJSONValue, compare, fromStore } from '../../core-time/index.ts';
@@ -151,7 +152,7 @@ export function LooksPanel() {
   // (What has no quick looks of its own shows its parts there too.)
   const parts = !quick || (sel && sel.kind !== 'entity' && sel.kind !== 'group') ? lookPanel(s) : null;
   return (
-    <div className="looks-panel" data-testid="looks-panel" data-drop="looks">
+    <div className="looks-panel" data-testid="looks-panel" data-drop="looks" onPointerEnter={() => marksAway(true)} onPointerDownCapture={() => marksAway(true)} onPointerLeave={() => marksAway(false)}>
       <StudioLink />
       <ScopeSwitch />
       {/* (D533, looks-50) In Shots with no shot open: where changes go. */}
