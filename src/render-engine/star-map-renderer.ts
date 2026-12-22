@@ -14,7 +14,7 @@ import { sheetFor, sheetDoes, sheetView, laySheet, drawWritten, type Sheet, type
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, shownStars, starShines, type StarMarks, type NamePlace, type Box } from './stars.ts';
+import { drawStars, drawStarNames, shownStars, starShines, starLookOf, type StarMarks, type NamePlace, type Box } from './stars.ts';
 import { StarSpace, type SpaceLayers, type SpaceFrame, type SpaceStar, type SpaceRegion } from './star-space.ts';
 import { deepStandIn } from '../star-look/space-fields.ts';
 import { regionOutline, openAt } from '../world-model/routes.ts';
@@ -248,7 +248,8 @@ export class StarMapRenderer {
     if (stored && look && starCfg && scene && (look.kind('space') === 'deep' || look.kind('stars') === 'lights')) {
       if (opts.deepSpace && !view.deep && !this.onSheet && !opts.matte) {
         const dustOn = look.kind('space') === 'deep';
-        const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1 }));
+        const lookNow = look;
+        const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1, own: starLookOf(lookNow, scene, q) }));
         const dusty: SpaceRegion[] = [];
         if (dustOn) for (const r of things?.regions ?? []) {
           if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift')) continue;
@@ -495,7 +496,7 @@ export class StarMapRenderer {
       }
       // (D6005) Stars as lights: their halos and their cores are two layers of Deep space, laid under the classic marks.
       const lights = deepLayers && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))
-        ? this.deepSpace!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks) }))) : null;
+        ? this.deepSpace!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks), own: starLookOf(look, scene, q) }))) : null;
       if (opts.passes.has('starGlow')) {
         if (lights?.glow) laySpace(ctx, view, frame, lights, lights.glow);
         drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
