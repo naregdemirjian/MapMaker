@@ -236,11 +236,11 @@ export function ListPanel({ list }: { list: ListKind }) {
       </Section>;
       })()}
       {/* (space-107, D583) A map of space draws no characters or cities: they are the project's, shown on its land maps. */}
-      {on('places') && isSpaceMap(currentSpace) && <div className="muted pad" data-testid="places-space-note">Characters and cities are not drawn on a map of space: they belong to the whole project and show on its land maps.</div>}
-      {on('places') && !(looked && !foundOf(characters)) && <Section title="Characters" fold={fold('characters')} count={characters.length} found={foundOf(characters)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Character" addHint="A new character, put on the map with a click">
+      {on('places') && isSpaceMap(currentSpace) && <div className="muted pad" data-testid="places-space-note">People and cities are not drawn on a map of space: they belong to the whole project and show on its land maps.</div>}
+      {on('places') && !(looked && !foundOf(characters)) && <Section title="People" fold={fold('characters')} count={characters.length} found={foundOf(characters)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'character' })} addLabel="Person" addHint="A new person, put on the map with a click">
         {newEntityForm('characters')}
         <EntityRows sig={sig} section="characters" filter={filter} land={null} span={null} byDate={byDate} only={seen?.entities} />
-        {!characters.length && !seen && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' Characters are points on the map that move over time.'}</div>}
+        {!characters.length && !seen && !(newEntity?.type === 'character') && <div className="muted pad">None yet.{looksPage || isSpaceMap(currentSpace) ? '' : ' People are points on the map that move over time.'}</div>}
       </Section>}
       {/* (flatcity-77) On a flat or city map a place is "+ Place". */}
       {on('places') && !(looked && !foundOf(others)) && <Section title="Cities and others" fold={fold('cities')} count={others.length} found={foundOf(others)} onAdd={looksPage ? undefined : () => setNewEntity({ name: '', type: 'settlement' })} addLabel={currentSpace?.kind === 'plane' ? 'Place' : 'City'} addHint="Put on the map with a click" menu={!looksPage && currentSpace && basemapSourceOf(currentSpace) === 'natural-earth' ? () => [{ label: 'Add today\'s cities…', testId: 'open-add-cities', run: () => s.set({ dialog: 'add-cities' }) }] : undefined} menuTestId="cities-more">

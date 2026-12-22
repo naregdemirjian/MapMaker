@@ -14,8 +14,9 @@ import { flatGltf, UNKNOWN_HEIGHT } from '../../domain/flat-3d.ts';
 import { flatOsm } from '../../domain/flat-osm.ts';
 import { flatLayers } from '../../domain/flat-gpkg.ts';
 import { realPlace, lonLatText } from '../../domain/map-place.ts';
-import { useEscapeCloses } from '../shell/DialogFrame.tsx';
-import { Icon } from './Icon.tsx';
+import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { InOutTabs } from './InOut.tsx';
+import { wayTitle } from '../in-out.ts';
 
 /** (D643) x, y pairs of plan metres as longitude, latitude pairs. */
 const lonLatGeom = (g: number[], toLonLat: (x: number, y: number) => [number, number]): number[] => { const out: number[] = []; for (let i = 0; i + 1 < g.length; i += 2) { const [lo, la] = toLonLat(g[i], g[i + 1]); out.push(Math.round(lo * 1e8) / 1e8, Math.round(la * 1e8) / 1e8); } return out; };
@@ -88,17 +89,15 @@ export function DataExportDialog() {
   const box = (k: keyof typeof which, label: string, hint: string) => (
     <label className="check" title={hint}><input type="checkbox" checked={which[k]} onChange={(ev) => setWhich({ ...which, [k]: ev.target.checked })} data-testid={`data-${k}`} /> {label}<span className="muted small-note check-why">{hint}</span></label>
   );
-  useEscapeCloses(close);
   return (
-    <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
-      <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">
-        <div className="modal-head"><h2>Export data</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
+    <DialogFrame title={wayTitle('export', 'Export data')} label="Export data" testId="data-export-dialog" onClose={close} wide side>
+        <InOutTabs kind="export" on="data-export" />
         {/* (shell-109) The files named, with what they hold. */}
         <p className="muted">Files other programs open: the map as GeoJSON (for QGIS, ArcGIS and other map programs), and the events, countries and relationships as tables (CSV, for spreadsheets). The project itself stays the authoritative copy.</p>
-        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories by owner, areas, lines, points, cities and characters at that date.')}
+        {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories by owner, areas, lines, points, cities and people at that date.')}
         <label className="indent">Date<DateField value={t} onChange={(v) => v && setT(v)} testId="data-date" /></label>
         {box('events', 'Events (CSV)', 'Name, type, start, end, groups, alternatives, description')}
-        {box('entities', 'Countries, factions, characters and cities (CSV)', 'With their other names over time and notes')}
+        {box('entities', 'Countries, factions, people and cities (CSV)', 'With their other names over time and notes')}
         {box('relations', 'Relationships (CSV)', 'One row for each period a relationship holds')}
         {box('features', 'Areas, lines and points over time (CSV)', 'One row for each dated shape or ending; the shapes themselves are in the GeoJSON')}
         {flat && box('gltf', '3D model (glTF)', 'The map in the date\'s year, for Blender, Houdini, Unreal and Unity; in metres.')}
@@ -110,7 +109,6 @@ export function DataExportDialog() {
         {/* (dialogs-52, dialogs-80, D552) How the files write dates, in plain words, above the buttons. */}
         <p className="muted small-note" data-testid="data-export-dates">The files write dates the usual way, year-month-day: {fmt(t)} is written {isoDate(t)}{/^-|^0000/.test(isoDate(t)) ? ' (years before Christ count back from 0, which is 1 BCE)' : ''}.</p>
         <div className="modal-actions"><button onClick={close}>Close</button><button className="primary" disabled={busy} onClick={run} data-testid="data-export-run">{busy ? 'Exporting…' : 'Export'}</button></div>
-      </div>
-    </div>
+    </DialogFrame>
   );
 }

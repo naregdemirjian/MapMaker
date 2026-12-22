@@ -68,7 +68,7 @@ export function StudioBar() {
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
       {page === 'map' && s.world && <MapCrumb />}
       {/* (D530, mapstudio-58) One click hides countries, names, cities and characters while the ground is worked on. */}
-      {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and characters while working here (What the map shows is not changed)" data-testid="ground-only">
+      {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and people while working here (What the map shows is not changed)" data-testid="ground-only">
         <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}
       {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
       {/* (D622) Not where the Looks stage bar over the map already shows the date. */}
