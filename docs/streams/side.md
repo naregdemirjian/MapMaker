@@ -10,8 +10,8 @@ small fault, a question about the software.
 
 - 22 December 2026: **saving online built (D11000)**: the Projects window's "Save online…", through the user's
   cloud drive's folder. Checked with two copies of the app and a pretend drive; **not yet tried on the user's real
-  Mac, Windows computer and Google Drive**. Open: a fault found in "Save a copy elsewhere" (D614: pictures, kept
-  foundations and reliefs left out), told to the user.
+  Mac, Windows computer and Google Drive**.
+  "Save a copy elsewhere" and Duplicate now take pictures, kept planets and linked files too (D11001).
 
 ## How to work here
 

@@ -96,6 +96,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   115 ms in a profile); height lines 8 to 150 ms since D8014 (0.5 to 1.1 s before); from letting a stroke go to the
   picture 0.3 to 0.43 s; a piece of a live stroke about 20 ms. The next finer round cell (200 m for 500 m) is 6
   times the cells: none of memory, saving or kept projects is measured.
+- **Letting a stroke go** (the parent's mark: a dab's release under about 0.2 s): on an Island region a dab now
+  lands in 0.21 to 0.30 s, a short stroke in 0.23 to 0.30 s (1.0 to 1.4 s before D8014). What is left, by Chrome's
+  profile: the whole ground picture made anew about 100 ms, the height lines about 90 ms, spot heights 25 ms. Not
+  mended further here (it is the drawing step 9 reworks): to come under 0.2 s, hand the live stroke's picture on to
+  the kept ground and draw again only the stroke's box (8 cells wider for the hollows' shade, some 36 for the sea's
+  glow), and make the lines anew only there.
 - **A cheaper mend than finer ground** (named in `CAUSES.md`, not built): the relief worked out for the screen's
   pixels in view from smoothly interpolated heights, when a cell is wider than some two pixels. A guess of its cost:
   2.1 million pixels at the user's size, each with a 16-point interpolation, some 0.4 to 0.6 s a view if done whole:

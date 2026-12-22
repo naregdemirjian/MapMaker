@@ -1,0 +1,125 @@
+// The ready-made looks of disasters in the interface (D13001): what the Disasters tool places with, which strikes are
+// chosen together (Ctrl+click), what a change in the panel goes to (this one, all on the map, the chosen), and the
+// screen's clock on the working map: a strike's seconds are set going when it is placed, given the Realistic look, when
+// the date passes its moment going forward, or when "Play" is pressed. Kept here, not in the store: it is this area's.
+import { store } from './store.ts';
+import { compare, type Instant } from '../core-time/index.ts';
+import { playLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
+import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
+import { daysBetween } from '../domain/fields.ts';
+import type { LookChange } from '../domain/disasters.ts';
+import type { World } from '../world-model/world.ts';
+import type { Appearance, LookExtras, LookStyle } from '../domain/disaster-looks.ts';
+
+export type LookScope = 'one' | 'all' | 'chosen';
+export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle }; scope: LookScope; chosen: Set<string> } = {
+  // (A new disaster's usual look is Symbol: the user's choice of 22 December 2026.)
+  place: { appearance: 'symbol', extras: {}, style: {} },
+  scope: 'one',
+  chosen: new Set(),
+};
+
+/** What the Disasters tool places a strike with, changed. */
+export function setPlaceLook(patch: Partial<typeof looksUi.place>): void { looksUi.place = { ...looksUi.place, ...patch }; store.notify(); }
+export function setLookScope(scope: LookScope): void { looksUi.scope = scope; store.notify(); }
+
+/**
+ * A strike added to those chosen together, or taken out (Ctrl+click on it). The strike whose settings are open is one
+ * of them from the first; changes then go to the chosen.
+ */
+export function toggleChosen(id: string): void {
+  const sel = store.selection?.kind === 'disaster' ? store.selection.id : null;
+  if (!looksUi.chosen.size && sel && sel !== id) looksUi.chosen.add(sel);
+  if (looksUi.chosen.has(id)) looksUi.chosen.delete(id); else looksUi.chosen.add(id);
+  looksUi.scope = looksUi.chosen.size ? 'chosen' : 'one';
+  if (!sel && looksUi.chosen.size) store.set({ selection: { kind: 'disaster', id }, multi: null }); else store.notify();
+}
+export function clearChosen(): void { if (!looksUi.chosen.size && looksUi.scope === 'one') return; looksUi.chosen.clear(); looksUi.scope = 'one'; store.notify(); }
+/** The strikes chosen together that are still on the map. */
+export function chosenStrikes(): DisasterThing[] {
+  const w = store.world;
+  if (!w || !looksUi.chosen.size) return [];
+  const all = disasterThings(w);
+  return [...looksUi.chosen].map((id) => all.get(id)).filter((th): th is DisasterThing => !!th && th.kind === 'nuclear' && th.spaceId === store.spaceId);
+}
+
+/** The strikes a change in the panel of strike `id` goes to. */
+export function strikesInScope(id: string): DisasterThing[] {
+  const w = store.world;
+  if (!w) return [];
+  const th = disasterThings(w).get(id);
+  if (!th) return [];
+  if (looksUi.scope === 'all') return strikesOn(w, th.spaceId);
+  if (looksUi.scope === 'chosen') { const c = chosenStrikes(); return c.length ? c : [th]; }
+  return [th];
+}
+
+/**
+ * Ctrl+click on the map at a place: the nuclear strike seen there (within `nearRad` of an arc) is added to those chosen
+ * together or taken out. False where no strike is.
+ */
+export function ctrlClickStrike(at: [number, number] | null, nearRad: number): boolean {
+  const w = store.world, sp = w?.get('map_space', store.spaceId);
+  if (!w || !at || !sp || sp.kind !== 'sphere') return false;
+  const R = (sp.radius_m ?? 6371008.8) / 1000, id = disasterAt(w, store.spaceId, store.time, at[0], at[1], nearRad * R, R, compare);
+  const th = id ? disasterThings(w).get(id) : null;
+  if (!th || th.kind !== 'nuclear') return false;
+  toggleChosen(th.id);
+  return true;
+}
+/** The mark of a strike chosen together with others: a ring round it. */
+export function chosenMark(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 4], ['#7cc7ff', 2]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
+let running = false;
+/** Sets strikes' seconds going on the working map, and keeps the map drawn while they run. */
+export function playStrikes(ids: Iterable<string>): void {
+  playLooks(ids);
+  if (running || typeof requestAnimationFrame === 'undefined') return;
+  running = true;
+  const step = () => {
+    store.notifyLive();
+    if (looksPlaying()) requestAnimationFrame(step); else running = false;
+  };
+  requestAnimationFrame(step);
+}
+
+/** A look tried on the map while a picture is pointed at (null: no more). */
+export function tryLook(ids: string[] | null, change?: LookChange): void {
+  previewLooks(ids && change ? { ids, change } : null);
+  store.notifyLive();
+}
+
+// The date passing a strike's moment going forward sets it going: while history plays or the date is dragged, every
+// strike passed; after a jump, only one struck within the last two days (a jump of years shows what stays).
+let last: { t: Instant; spaceId: string } | null = null;
+let known: { world: World; revision: number; ids: Set<string> } | null = null;
+function watch(): void {
+  const w = store.world, t = store.time;
+  if (!w || !t) { last = null; known = null; return; }
+  // A strike that has just come onto the map with a look (placed, given one, brought back) arrives at once.
+  if (!known || known.world !== w || known.revision !== w.revision) {
+    const ids = new Set<string>(), fresh: string[] = [];
+    for (const th of disasterThings(w).values()) {
+      if (th.kind !== 'nuclear' || !th.look?.appearance) continue;
+      ids.add(th.id);
+      if (known && known.world === w && !known.ids.has(th.id) && th.spaceId === store.spaceId && th.t && compare(th.t, t) <= 0 && daysBetween(th.t, t) <= 2) fresh.push(th.id);
+    }
+    known = { world: w, revision: w.revision, ids };
+    if (fresh.length && !store.shotId) playStrikes(fresh);
+  }
+  const was = last;
+  last = { t, spaceId: store.spaceId };
+  if (!was || was.spaceId !== store.spaceId || compare(t, was.t) <= 0 || store.shotId) return;
+  const flowing = store.timePlaying || performance.now() - store.timeDraggedAt < 400;
+  const ids: string[] = [];
+  for (const th of disasterThings(w).values()) {
+    if (th.kind !== 'nuclear' || th.spaceId !== store.spaceId || !th.t || !th.look?.appearance) continue;
+    if (compare(th.t, was.t) > 0 && compare(th.t, t) <= 0 && (flowing || daysBetween(th.t, t) <= 2)) ids.push(th.id);
+  }
+  if (ids.length) playStrikes(ids);
+}
+if (typeof window !== 'undefined') { store.subscribeLive(watch); store.subscribe(watch); }

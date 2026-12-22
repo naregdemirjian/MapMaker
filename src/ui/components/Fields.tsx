@@ -11,6 +11,10 @@ import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespa
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
 import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, disastersOn, asOffered, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
 import type { CommandResult } from '../../domain/commands.ts';
+import { strikeLook } from '../../domain/disasters.ts';
+import { appearanceChecked } from '../../domain/disaster-looks.ts';
+import { looksUi, setPlaceLook } from '../disaster-looks-ui.ts';
+import { PlaceLooks } from './DisasterLooks.tsx';
 import { terrainSourceOf } from '../../world-model/world-settings.ts';
 import { fieldsDrawable } from '../../render-engine/fields-gl.ts';
 import { fmt } from '../inputs.tsx';
@@ -143,7 +147,15 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
   // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
   const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
-  return { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
+  const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
+  // (D13001) A nuclear strike on a round map gets a ready-made look (a Symbol unless another is chosen in the tool), its
+  // smoke and fallout off unless chosen; many with a brush stay conditions, their fallout off unless chosen.
+  if (d.id === 'nuclear' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
+    const p = looksUi.place;
+    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras }) };
+    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style);
+  }
+  return base;
 }
 
 /** (D647) The size a disaster is placed at: on a flat map its own (in metres), else the round maps'. */
@@ -253,12 +265,17 @@ export function DisasterToolOptions() {
             <option value="air">in the air</option><option value="ground">on the ground</option>
           </select>
         </label>
-        <label className="inline" title="Realistic: flash, fireball, cloud, fallout in turn. Map rings: each effect's reach, with a legend.">Look
+        {flat ? <label className="inline" title="Realistic: flash, fireball, cloud, fallout in turn. Map rings: each effect's reach, with a legend.">Look
           <select value={look.rings ? 'rings' : 'real'} onChange={(e) => set({ rings: e.target.value === 'rings' })} data-testid="disaster-style">
             <option value="real">realistic</option><option value="rings">map rings</option>
           </select>
-        </label>
+        </label> : <PlaceLooks />}
       </>}
+      {!flat && d.id === 'nuclear' && (
+        <label className="check inline" title="A faint streak of fallout on the land downwind, fading over weeks. Off unless chosen.">
+          <input type="checkbox" checked={!!looksUi.place.extras.fallout} onChange={(e) => setPlaceLook({ extras: e.target.checked ? { ...looksUi.place.extras, fallout: true } : (({ fallout: _f, ...rest }) => rest)(looksUi.place.extras) })} data-testid="disaster-place-fallout" /> Fallout
+        </label>
+      )}
       {!d.many && d.id === 'accident' && <span className="inline">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${d.size === v ? 'on' : ''}`} onClick={() => set({ size: v })} title={hint} data-testid={`disaster-release-${v}`}>{label}</button>)}</span>}
       {!d.many && d.id === 'earthquake' && (
         <label className="inline" title="Fault direction: 0 north-south, 90 east-west; shaking and ruins lie along it.">Fault runs
@@ -272,7 +289,7 @@ export function DisasterToolOptions() {
       )}
       {!d.many && (d.id === 'nuclear' || d.id === 'accident') && <>
         <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">
-          <input type="checkbox" checked={!!look.zones} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones
+          <input type="checkbox" checked={!!look.zones || !!look.extras?.zone} onChange={(e) => set({ zones: e.target.checked })} data-testid="disaster-zones" /> Danger zones
         </label>
         <label className="check inline" title="Radiation drifting with the winds for days, thinning out.">
           <input type="checkbox" checked={!!look.air} onChange={(e) => set({ air: e.target.checked })} data-testid="disaster-air" /> Radiation in the air

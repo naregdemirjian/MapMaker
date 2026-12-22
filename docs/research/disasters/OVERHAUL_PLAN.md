@@ -267,7 +267,7 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 | Step | Done | Entry |
 |---|---|---|
 | Plan and design | 22 December 2026 | D13000 |
-| 1 | – | |
+| 1 | 22 December 2026 | D13001 |
 | 2 | – | |
 | 3 | – | |
 | 4 | – | |
