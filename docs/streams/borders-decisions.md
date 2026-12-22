@@ -31,7 +31,7 @@ move under way; `movedStates` keeps the marker. `export-driver.ts`: `clockKey` h
 `step2-worst-*.png`), broken before to after: rule 1: 51 to 50 · **rule 2: 113 to 6** · rule 3: 40 to 40 (0 of 199
 with no length by hand) · rule 4: 17 to 8 · rule 5: 0 · **rule 6: 39 to 0** · rule 7: 182 to 182. At least one: 262 to
 200; 156 marks better, none worse. Moves shown at once for want of a front: 0 (the test now fails on one). Pinned
-scenes the same to the pixel; all 1,728 tests. A picture with a move under way at 1,916 × 1,118: 11 to 23 ms before,
+scenes the same to the pixel; all 1,780 tests of the joined result. A picture with a move under way at 1,916 × 1,118: 11 to 23 ms before,
 13 to 17 after (four scenes; noise). Before beside after: `step2-1-several-divide-one.png`, `step2-2-overseas.png`,
 `step2-3-next-step-during-a-move.png`, `step2-4-counter-attack.png` (`photos-step2.e2e.ts`).
 
