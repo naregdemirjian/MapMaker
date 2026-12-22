@@ -38,7 +38,9 @@ export async function open(port) {
           const g = window.__globe; if (!g) return setTimeout(go, 500);
           const R = 6371, r = R + altKm, lo = lon * Math.PI / 180, la = lat * Math.PI / 180;
           const pos = [r * Math.cos(la) * Math.cos(lo), r * Math.cos(la) * Math.sin(lo), r * Math.sin(la)], n = Math.hypot(...pos);
-          g.goTo({ ...g.view, pos, fwd: pos.map((v) => -v / n), up: [0, 0, 1] }, true);
+          // (North up, square to the way it looks: not square, the picture is drawn out.)
+          const up = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
+          g.goTo({ ...g.view, pos, fwd: pos.map((v) => -v / n), up }, true);
         };
         go();
       }, { lon, lat, altKm, days });

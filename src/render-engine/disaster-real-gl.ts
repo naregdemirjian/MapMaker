@@ -5,8 +5,9 @@
 //   Ground    craters, broken and burnt ground, a dead forest: each worked out point by point from its own number, lit
 //             from the north-west like the map's relief, so that no two are alike and none is blurred close in; cut
 //             by the land.
-//   Cracks    a broken fault: short pieces, each dark with a pale edge; cut by the land too.
-//   Ripples   the ground's shaking as light and dark crests running out round a fault, and a shock in the air.
+//   Cracks    a broken fault: short pieces, each dark with a pale edge; on the sea floor seen dimly through the water.
+//   Ripples   the ground's shaking as light and dark crests running out round a fault (fainter over the sea), and a
+//             shock in the air.
 //   Clouds    many puffs summed as heights (the highest shows), then lit as one surface: a column of ash, thrown
 //             ground, dust, steam. What is hot in them glows.
 //   Lights    a flash, a fireball's glow, fires, the trail of what falls.
@@ -261,7 +262,6 @@ in vec2 v_p; flat in float v_len; flat in vec4 v_w; flat in vec4 v_c;
 uniform sampler2D u_noise; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform float u_unit; out vec4 o;
 void main() {
   float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
-  if (land <= 0.01) discard;
   float f = clamp(v_p.x / v_len, 0.0, 1.0), w = mix(v_w.x, v_w.y, f);
   float s = v_w.z * 0.137, n = texture(u_noise, vec2(v_p.x / (90.0 * u_unit) + s, s * 1.7)).r, m = texture(u_noise, vec2(v_p.x / (52.0 * u_unit) + s * 2.3, 0.5 + s)).r;
   float hw = max(0.45, w * (0.45 + 1.1 * n)), c = (m - 0.5) * 1.5 * w;
@@ -271,8 +271,9 @@ void main() {
   float soft = 0.34 * (1.0 - smoothstep(0.0, 2.6 * w + 2.0, d));
   float a = max(dark * 0.94, soft);
   vec3 rgb = vec3(0.07, 0.052, 0.042) * a; float pale = 0.62 * rim * (1.0 - dark);
-  rgb = v_c.rgb * pale + rgb * (1.0 - pale); a = pale + a * (1.0 - pale);
-  o = vec4(rgb, a) * v_w.w * land;
+  // (On the sea floor it is seen dimly through the water.)
+  rgb = mix(vec3(0.42, 0.58, 0.68), v_c.rgb, land) * pale + rgb * (1.0 - pale); a = pale + a * (1.0 - pale);
+  o = vec4(rgb, a) * v_w.w * mix(0.5, 1.0, land);
 }`;
 
 /** Laid on by squares, only where something is. */
@@ -322,7 +323,7 @@ const FS_WAVE = `${RIPPLE_IN}
   vec2 n = r / max(len, 1e-3); vec2 ns = normalize(vec2(v_m.x * n.x + v_m.z * n.y, v_m.y * n.x + v_m.w * n.y));
   float uneven = 0.55 + 0.9 * texture(u_noise, v_q / (260.0 * u_unit)).r, much = smoothstep(0.0, 0.7, x) * exp(-x / 2.1) * (1.0 - smoothstep(5.0, 6.5, x)) * uneven;
   float turn = 6.28318 * x, s = (cos(turn) * dot(ns, vec2(0.7071, 0.7071)) + 0.2 * sin(turn) + 0.08) * 1.5 * much;
-  float a = clamp(abs(s), 0.0, 0.85) * v_b.x * mix(0.22, 1.0, land);
+  float a = clamp(abs(s), 0.0, 0.85) * v_b.x * mix(0.5, 1.0, land);
   o = vec4((s > 0.0 ? vec3(1.0, 0.985, 0.94) : vec3(0.03, 0.025, 0.03)) * a, a);
 }`;
 
@@ -428,6 +429,8 @@ uniform sampler2D u_acc; uniform vec2 u_size; out vec4 o;
 void main() { o = textureLod(u_acc, gl_FragCoord.xy / u_size, 0.0); if (o.a <= 0.002) discard; }`;
 /** How many points of puffs a cloud may have, one over another, before its grid is made coarser. */
 const PUFF_POINTS = 2.2e6;
+/** How coarse that grid may be: a share of the picture's own. */
+const GRIDS = [1, 0.8, 0.65, 0.5, 0.4, 1 / 3, 0.25];
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string, attribs: string[]): WebGLProgram {
   const p = gl.createProgram()!;
@@ -539,16 +542,17 @@ export class RealGL {
     // The squares of the picture that rows reach, each from its place out to `reach` points.
     const cols = Math.ceil(w / TILE), lines = Math.ceil(h / TILE);
     const box = [0, 0, 0, 0];
-    let reach = 0;
+    let reach = 0, broad = 0;
     const cover = (r: Rows): boolean => {
       if (this.marked.length < cols * lines) this.marked = new Uint8Array(cols * lines); else this.marked.fill(0, 0, cols * lines);
       const mk = this.marked, d = r.data;
-      box[0] = cols; box[1] = lines; box[2] = -1; box[3] = -1; reach = 0;
+      box[0] = cols; box[1] = lines; box[2] = -1; box[3] = -1; reach = 0; broad = 0;
       for (let i = 0, o = 0; i < r.n; i++, o += r.width) {
         const ex = Math.abs(d[o + 2]) + Math.abs(d[o + 4]), ey = Math.abs(d[o + 3]) + Math.abs(d[o + 5]), bx0 = d[o] - ex, by0 = d[o + 1] - ey, bx1 = d[o] + ex, by1 = d[o + 1] + ey;
         const x0 = Math.max(0, Math.floor((bx0 * scale - 2) / TILE)), x1 = Math.min(cols - 1, Math.floor((bx1 * scale + 2) / TILE)), y0 = Math.max(0, Math.floor((by0 * scale - 2) / TILE)), y1 = Math.min(lines - 1, Math.floor((by1 * scale + 2) / TILE));
         if (x1 < x0 || y1 < y0) continue;
-        reach += Math.max(0, Math.min(w, bx1 * scale) - Math.max(0, bx0 * scale)) * Math.max(0, Math.min(h, by1 * scale) - Math.max(0, by0 * scale));
+        const points = Math.max(0, Math.min(w, bx1 * scale) - Math.max(0, bx0 * scale)) * Math.max(0, Math.min(h, by1 * scale) - Math.max(0, by0 * scale));
+        reach += points; broad += points * d[o + 6];
         for (let ty = y0; ty <= y1; ty++) mk.fill(1, ty * cols + x0, ty * cols + x1 + 1);
         if (x0 < box[0]) box[0] = x0; if (y0 < box[1]) box[1] = y0; if (x1 > box[2]) box[2] = x1; if (y1 > box[3]) box[3] = y1;
       }
@@ -589,12 +593,14 @@ export class RealGL {
     lights(L.shades, false);
     for (const b of L.puffs.values()) {
       if (!b.rows.n || !cover(b.rows)) continue;
-      // (Puffs that lie many deep over a large picture are heaped and lit on a coarser grid, then laid on smoothly: they
-      // are soft, and a cloud that fills the screen stays quick.)
-      const part = Math.max(0.25, Math.min(1, Math.sqrt(PUFF_POINTS / Math.max(1, reach)))), k = part > 0.8 ? 1 : part > 0.42 ? 0.5 : part > 0.29 ? 1 / 3 : 0.25;
+      // (Large heaps are heaped and lit on a coarser grid, then laid on smoothly: cloud has no sharp edges, and drawn as
+      // finely as small ones they look like rock. So are puffs that lie many deep over a large picture: a cloud that
+      // fills the screen stays quick.)
+      const size = broad / Math.max(1, reach) / unit, want = Math.min(Math.sqrt(PUFF_POINTS / Math.max(1, reach)), (16 / Math.max(16, size)) ** 0.55), k = GRIDS.find((g) => g <= 1.12 * want) ?? 0.25;
       const cw = Math.ceil(w * k), ch = Math.ceil(h * k), at = (m: Prog) => { gl.useProgram(m.p); gl.uniform2f(m.u.u_size, w * k, h * k); gl.uniform1f(m.u.u_scale, scale * k); };
       // (Only where its puffs are: a small cloud costs little in a large picture.)
-      const clip = (q: number, high: number) => { const x0 = Math.floor(box[0] * TILE * q), x1 = Math.ceil((box[2] + 1) * TILE * q), y0 = Math.floor(box[1] * TILE * q), y1 = Math.ceil((box[3] + 1) * TILE * q); gl.scissor(x0, Math.max(0, high - y1), x1 - x0, high - y0 - Math.max(0, high - y1)); };
+      // (Two points more each way: laid on smoothly, its edge reads the points beside it, which must be empty.)
+      const clip = (q: number, high: number) => { const x0 = Math.max(0, Math.floor(box[0] * TILE * q) - 2), x1 = Math.ceil((box[2] + 1) * TILE * q) + 2, y0 = Math.max(0, Math.floor(box[1] * TILE * q) - 2), y1 = Math.min(high, Math.ceil((box[3] + 1) * TILE * q) + 2); gl.scissor(x0, high - y1, x1 - x0, y1 - y0); };
       gl.enable(gl.SCISSOR_TEST);
       gl.activeTexture(gl.TEXTURE0);
       const heap = this.target('heap', cw, ch, true), high = this.floats ? 1 : 1 / 1024;

@@ -25,6 +25,17 @@ for (const j of jobs) {
     console.log('shot', name);
   };
   const hold = (sec) => a.p.evaluate(async (sec) => { window.__disasterLooks.holdLooksAt(sec); window.__mapmaker.store.notify(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise((r) => setTimeout(r, 120)); return { ...window.__disasterLooks.lastLooks }; }, sec);
+  // (On the globe: from `altKm` up, straight down; the picture is the map area whole.)
+  // (The globe keeps the picture it was entered with: it is entered anew for every moment.)
+  if (want === 'globe') {
+    for (const [what, all] of [['s', j.secs ?? []], ['d', j.days ?? []]]) for (const v of all) {
+      await a.run((m, s) => s.chooseView('terrain')); await a.p.waitForTimeout(600);
+      await hold(what === 's' ? v : 1e9);
+      await a.globe(j.at[0], j.at[1], j.altKm, what === 's' ? 0 : v, 5000); await a.globe(j.at[0], j.at[1], j.altKm, what === 's' ? 0 : v, j.wait ?? 5000);
+      await a.shootArea(`${j.name}-${what}${v}`);
+    }
+    continue;
+  }
   let first = true;
   for (const sec of j.secs ?? []) {
     if (first) { await hold(sec); await a.view(j.at[0], j.at[1], j.km, 0, 3500); first = false; }
