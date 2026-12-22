@@ -12,7 +12,8 @@ folder, ending in `/`):
 | `today-faults.mjs 4317` | droughts by the coast, the strips of spreading |
 | `today-side.mjs 4317` | six of each kind side by side |
 | `today-coast-more.mjs 4317` | a kept drought, strikes and accidents on a coast |
-| `today-thousands.mjs 4317` | 1,000 and 5,000 strikes, far and near, with frame times (`thousands.json`); half an hour |
+| `today-thousands.mjs 4317` | 1,000 and 5,000 strikes, far and near, with frame times (`thousands.json`, kept here as `today-thousands.json`); half an hour |
+| `today-empty.mjs 4317` | a frame of the empty map, the yardstick for those times |
 | `today-editing.mjs 4317` | the panel, the tool, the Looks page |
 | `backgrounds.mjs 4317` | clean photographs the designs are drawn over (`BG_DIR`) |
 | `design/draw.mjs [scene…]` | the designs (`BG_DIR`, `OUT_DIR`); the drawing kit is `design/page.js` |
