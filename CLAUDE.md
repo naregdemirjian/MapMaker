@@ -5,8 +5,10 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D653**. Work on
-  **`claude/new-features`**; join into `main` only when the user asks.
+- **`main` holds everything to D660** (22 December; Mac build). **`claude/new-features`** is the joined copy;
+  join into `main` only when the user asks.
+- **Many areas at once (22 December)**: each area has its own branch, sessions and records. **Read
+  `docs/STREAMS.md` first**: your branch's name tells your area. Its rules come before this file's older lines.
 - **The interface review** (D485, D486, D493, `docs/research/ui-review/`): all 2,017 points built (to D622). Check a
   screen there first.
 - **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`), the workflow (D656,
@@ -51,12 +53,8 @@ great rivers half; the measures in D338.
 | Close in, the sea floor has straight lines and wedges (atlas colours) | the foundation's cells, trenches as strokes | D344 |
 | Seas 2 to 5 °C too cold in the northern subtropics; the ice age hardly grows ice | the temperature model | D340, D327 |
 
-**Tried and not kept** (do not try again without a new idea): ranges squeezed up along trenches (D305); the sea
-behind an arc, four forms (D322, D329); rivers filling gulfs (D326, `gulf-final.patch`: a more solid look; the
-user left it out); a truer shelf, sharper cells (D324, D326); ice carving, three ways (D327); more
-plumes (D334); unclaimed cells as sea floor (D331, `holes-final.patch`: true, no gain); more arc crust on
-continents (D332); wetter interiors (D339); nineteen settings and four structures of the rain model (D340,
-`rain-trials.patch`); rifts on land (D329: adds little). The patches are in `docs/research/planet-realism/scripts/`.
+**Tried and not kept** (do not try again without a new idea): the list is in
+`docs/research/planet-realism/NOT_KEPT.md`.
 
 **Lessons that cost much to learn**: a rule of the plate history that looks right at the cells can break the
 plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app
@@ -122,7 +120,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
 ## The routine
 
 - **Small steps; commit and push after each one.** Every step: tests, a decision entry in `docs/DECISIONS.md`
-  (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date.
+  (why, what, what was measured, what was tried and not kept), `docs/DEVELOPMENT.md` brought up to date (an area
+  keeps both in its own files: `docs/STREAMS.md`).
 - **Fast checks only** (the user's wish, 9 December): type check, `npm test`, build, and a look in the test browser
   at what changed. **No Windows builds and no long suites** (`sh scripts/check-all.sh`) unless the user asks; push
   with `[skip ci]` in the commit's title. (By hand, 45 minutes; the installer alone 5 with `-f "inputs[check]=installer"`; the Mac: `mac.yml`. `gh api -X POST
