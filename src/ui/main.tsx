@@ -55,7 +55,7 @@ import { planetBench } from './planet-engine.ts';
 import { setReliefQuick, keptRelief, lastReliefDetail, reliefKeysKept } from './planet-relief.ts';
 import { lastCloseUp } from './planet-closeups.ts';
 import * as dock from './shell/dock.ts';
-import { defaultDock, type Page } from './shell/studios.ts';
+import { defaultDock, historyD674, type Page } from './shell/studios.ts';
 
 /** The lists, in the order the one column of all of them had before they were panels of their own (D199, D234). */
 const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'story'];
@@ -367,7 +367,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
    * list open at once, each in a group of its own down the left, where the one column of all the lists was.
    */
   allLists() {
-    for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
+    for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists((page === 'history' ? historyD674() : defaultDock(page)).root), floats: [] }, page);
   },
   bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, links: { linkMap, linkMapToNew, placeMap, placeOf }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, timeAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */

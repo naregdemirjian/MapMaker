@@ -181,7 +181,7 @@ export const THEMES: Theme[] = [
     'names.colour': '#1d232c', 'names.halo': '#f5f2ea', 'names.haloWidth': 0.85, 'names.weight': '400', 'names.size': 0.92, 'names.capitalUpper': true, 'names.majorWeight': true, 'names.spacing': 0.01,
     'territory.fill': 0.26, 'territory.glow': 0, 'territory.band': 0.3, 'territory.bandWidth': 5.5, 'territory.bandSoft': 0.3,
     'territory.lineWidth': 1.3, 'territory.lineTone': -0.38,
-    'territory.nameFont': 'inter', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.55, 'territory.nameTone': -0.3, 'territory.nameOpacity': 0.5, 'territory.nameHalo': 0, 'territory.nameUnder': true,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.55, 'territory.nameTone': -0.45, 'territory.nameOpacity': 0.72, 'territory.nameHalo': 0, 'territory.nameUnder': true,
     'territory.hatch': 0.7, 'territory.neutral': '#6b7280', 'territory.sphere': 0.7,
     'lanes.colour': '#2d3b4e', 'lanes.width': 1.1, 'lanes.labelSize': 0.9,
     'regions.fill': 0.07, 'regions.clouds': 0, 'regions.ragged': false, 'regions.rift': '#5a6170', 'regions.edge': 'dashed', 'regions.nameSize': 0.95, 'regions.nameSpacing': 0.2,

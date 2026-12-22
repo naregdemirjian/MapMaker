@@ -802,6 +802,8 @@ export interface Furniture {
   powers: Array<{ name: string; colour: string }>;
   routes: RouteScene['routes']; places: Place[]; regions: Region[]; types: RouteType[];
   t: Instant; look: Look; real: boolean;
+  /** (D6009) Filled as the pieces are drawn: the room each panel takes ([x, y, width, height]). */
+  panels?: Array<[number, number, number, number]>;
   /** The way to the galactic centre on the map ([right, up]; "coreward" on an invented map), or null when it lies straight above or below it. */
   coreward?: [number, number] | null;
   /** (D6009) The map's radius in light-years (the Atlas frame's index squares follow it), and which standings its shown stars have (for the key of the signs). */
@@ -848,6 +850,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
   // (D6009) A fine line round each piece, with square corners (0 in every classic look).
   const panelLine = look.num('legend.panelLine');
   const box = (x: number, y: number, w: number, h: number): void => {
+    f.panels?.push([x, y, w, h]);
     if (panelLine > 0) {
       const lw = Math.max(0.6, 0.8 * u), a = Math.round(x) + 0.5, b = Math.round(y) + 0.5, c = Math.round(x + w) + 0.5, d = Math.round(y + h) + 0.5;
       if (panelAlpha > 0) { ctx.fillStyle = rgba(panel, panelAlpha); ctx.fillRect(a, b, c - a, d - b); }

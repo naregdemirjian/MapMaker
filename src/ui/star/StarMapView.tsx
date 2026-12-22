@@ -24,7 +24,7 @@ import type { PassName, RenderOptions } from '../../render-engine/map-renderer.t
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
-import { cameraAt, timeAt, overlaysAt, drawOverlays, newCue, type ShotSettings, type FocusCue, type Cue } from '../../presentation/sequence.ts';
+import { cameraAt, timeAt, overlaysAt, drawOverlays, newCue, type ShotSettings, type FocusCue, type Cue, type KeepClear } from '../../presentation/sequence.ts';
 import { shotPasses, shotFrame } from '../../presentation/export-driver.ts';
 import { saveShot, powerAt } from '../shot-edit.ts';
 import { mapLook, findTheme, themeLibrary } from '../../star-look/look.ts';
@@ -178,11 +178,14 @@ export function MapView() {
     drawnFor.current = camera;
     clearTimeout(calm.current);
     let opts: RenderOptions | undefined;
+    let dateRoom: KeepClear | null = null;
     try {
       if (shot) {
         // A shot is drawn exactly as it is exported: its layers, look and cues for this frame, on its own timeline.
         const plan = shotFrame(s.world, shot, s.shotFrame, shotPasses(shot, ALL_PASSES, shot.transparent), shot.transparent);
         s.renderer.render(ctx, view, s.world, s.engineFor(shot.branch), s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
+        // (D6009) The date keeps clear of a look's frame and of its panels, as in the exported picture.
+        if (shot.overlays.some((o) => o.kind === 'date')) dateRoom = s.renderer.stars.keepClear(view, s.world, s.engineFor(shot.branch), s.spaceId, time, plan.opts);
       } else {
         const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
         const picked = s.selection?.kind === 'handle' || s.selection?.kind === 'treaty' ? s.selection.id : null;
@@ -206,7 +209,7 @@ export function MapView() {
     planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts, moves: in3D(camera) ? 'turns' : undefined }) } : null, canvasRef);
     if ((moving || (moved && !shot)) && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, 160);
     if (shot) {
-      drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font);
+      drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font, undefined, dateRoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;
