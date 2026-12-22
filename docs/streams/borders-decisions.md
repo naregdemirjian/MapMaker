@@ -3,6 +3,97 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9002. The planner's timing: each change arrives before the next one sets off (22 December 2026)
+
+**Why.** The plan's step 1 (D9000, section 4, points 1 and 2); the user: "they all don't even finish by the time the
+border transitions next".
+
+**What.** A new pure file, `src/domain/border-moves.ts` (11 tests in Node, `test/border-moves.test.ts`):
+- *B follows on from A* when a later change takes or records again some of the land A gave, or gives A's owner land
+  along A's land that it did not hold (the next step of an advance). Changes of one day do not follow on from one another.
+- *A film that animates every change*: a change takes the film's seconds (1.5), never longer than until its follower
+  sets off, never past the film's last frame, on the film's clock. A frame exactly on a change's date now shows it
+  starting (it showed it finished, D9001).
+- *A stage* (recorded as moving, no length of its own, in an event that lasts): until its follower sets off, the last
+  until the event ends; films timed "through their events" follow the same ends. A length by hand is left exactly.
+- *One place decides what was made before*: `inTurn`. **The user decided (22 December): "Only new work"**; settled. A film
+  made now carries `transitions.inTurn: true`, a change recorded now `inTurn: true` in its animation; without the
+  field, as before. A plain checkbox in the film's Transitions: "Each change arrives before the next one sets off".
+
+**The shared files, exactly.** `engine.ts`: `TransitionSpec.inTurn`, `CompiledTransition.byHand`; `addAssign` compiles
+a stage timed in turn with its end at its start; new `followerOf` and `planStages` (beside `latest`) set the ends
+from history as it stands, after `compile()` and `follow()`, kept by revision, nothing compiled anew on later edits
+(`Engine.verify` agrees). `map-renderer.ts`: `ShotTransitionOptions.inTurn` and `secondsToEnd`; `shotStates` asks the
+planner when `inTurn`, else runs the lines of before. `export-driver.ts`: `secondsToEnd` handed on. `sequence.ts`:
+the field; `defaultShot` sets it. `Presentation.tsx`: the checkbox. `Dialogs.tsx`: the marker on a change recorded
+with an animation. `main.tsx`: `timeAt` among the test hooks (D9001). `test/sequence.test.ts`: a new shot's settings now hold the field.
+
+**Measured** (the yardstick; before = the same build with the old timing; `score-before.md`, `score-after.md`,
+`worst-after.png`), scenarios of 376 that break each rule, before to after: rule 1: 137 to 49 · rule 2: 113 to 24 ·
+**rule 3: 182 to 37; with no length by hand 139 of 199 to 0 of 199** · rule 4: 52 to 15 · rule 5: 2 to 0 · rule 6:
+104 to 36 · rule 7: 178 to 175. At least one rule: 299 to 205. 434 marks better, 2 worse: lot 52 (rule 2 beside a
+dissolve: the measure wavers from run to run; lengths by hand, nothing changed there) and **lot 127** (rule 6: the
+same frame differs by what was drawn before it, D9001's fault; three changes that moved in step hid it before). The
+11 pinned scenes (no follower) are the same to the pixel over 61 frames each. A Whole-history film frame: 36 ms (34
+before). The new score is the kept one. Pictures 1 to 3 before beside after: `step1-*.png` (`photos-step1.e2e.ts`).
+
+**The yardstick, corrected on the way** (D9001's numbers moved a little): a move is what one change gives one owner
+in one piece (it lumped a day's gains); a corner is not a border; two set-offs within one film frame are not judged;
+a doubtful slip is measured twice more before the test fails (dissolves are drawn by lot anew every run).
+
+**Seen, not mended here.** A film faster than its steps (40 years in 10 seconds): the first three steps arrive within
+one frame, only the last is seen moving (step 5). Picture 3 is unchanged: lengths by hand still let the next change
+cut in and jump (steps 2 and 3).
+
+**Tried and not kept.** Stages moving in an event without an end, until their follower: such a scene then broke
+rules 5 and 7, which it kept before. They happen at once, as before.
+
+### D9001. The yardstick of border moves; today's score (22 December 2026)
+
+**Why.** The plan's step 0 (D9000): before anything is mended, a measure that says for any version of the software
+which of the seven rules a scenario breaks. Every later step is judged by it.
+
+**What.** A kept test of the area, `e2e/border-moves.e2e.ts`, with its scenarios as plain data in
+`e2e/border-moves.scenarios.ts`: 76 named ones (every fault of the plan's section 1, also those found by reading; the
+user's own example; the cases of section 8 that today's software can express) and 300 drawn by lot from a fixed seed.
+Each is built with the app's own commands on land and dates of its own, played standing on dates or as a film, and
+drawn small and off screen by the app's renderer at some 120 moments. **The picture is the judge**: a point's owner
+is read from its colour, and the rules are worked out from that (the head of the test says how each is measured).
+It runs in 3 minutes (the named ones in one project, those by lot fifty to a project: one map with thousands of
+parcels took 20 minutes). It fails when a scenario breaks a rule that the kept score (`e2e/border-moves.score.json`)
+says it kept; `--keep` keeps a new score. One word added to a shared file: `timeAt` among the test hooks of `main.tsx`.
+
+**Today's score** (`docs/research/borders/score-before.md`, the worst cases in `worst-before.png`): 301 of 376
+scenarios break at least one rule.
+
+| Rule | Broken in |
+|---|---|
+| 1 no jump | 138 |
+| 2 starts at the border | 111 |
+| 3 arrived before the next | 205 (161 of the 225 judged that have no length by hand) |
+| 4 only forward | 53 |
+| 5 at rest, the record | 2 (a film that ends inside its last change) |
+| 6 one routine | 104 |
+| 7 clicked is seen | 179 (of 201 judged) |
+
+**Found by it, beyond the plan's list.**
+- *The same frame differs by what was drawn before it* (rule 6): a front's shape is kept from the moment it was
+  first drawn, when its neighbour was still moving; the same frame drawn afresh (jumping into a film, dragging
+  backward) starts from the border instead. For steps 2 and 3 (a shape made once, from the map as it sets off).
+- *A film frame exactly on a change's date shows that change finished*, the next frame shows it starting: the
+  film's clock answers a hair below zero there (`screenSecondsSince`, to a ten-thousandth of a frame). Mended for
+  films timed in turn in step 1 (D9002).
+- A click during any advancing front answers by the older straight-line rule (rule 7): step 7.
+
+**Not covered, said plainly.** The globe and the terrain view (the test draws the flat map off screen); History's
+Play (it shows the working view's frames); the export's files (the film frames measured are drawn by the routine
+the export uses); vector frames; a change round a pole; stop and go in a run of steps and steps too quick for the
+eye (no rule of the seven: step 5). Rule 2 is not judged for a new country, for land given to nobody, for
+expansions from a place, dissolves and fades.
+
+**Also measured, for later.** A frame of the Whole-history film of the named scenarios' project (219 changes, 1,920
+by 1,080, test browser without a graphics card): 39 ms on average, 101 ms at most.
+
 ### D9000. Border transitions: the overhaul planned, nothing built (22 December 2026)
 
 **Why.** The user: transitions are "very clumsy and flimsy", "extremely manual"; turned on, "they all don't even finish

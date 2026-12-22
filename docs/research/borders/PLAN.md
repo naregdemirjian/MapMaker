@@ -185,7 +185,7 @@ Each is one sub-session, small enough to check, and ends with before and after p
 | 3 | No jumps: layers, shapes kept, land not taken twice, lengths by hand protected (section 4, points 4 and 5) | pictures 4 and 5 mended; the "hard part" |
 | 4 | Working with it: the box at the border, "later by", the strip, notes (section 6) | picture 6, working |
 | 5 | Steady pace through a run; fast films, both ways side by side (section 4, points 3 and 7) | the user chooses the default for fast films |
-| 6 | The switches; the Whole-history film; what was made before (decision below) | everything on or off as wanted |
+| 6 | The switches; the Whole-history film; what was made before (decided: only new work, section 10) | everything on or off as wanted |
 | 7 | A click hits what is seen; names during a move; generated border shifts (D195) as one flowing front | the last rough edges |
 
 Step 1 is the cheapest and mends what is seen most. **Step 3 is the riskiest**: it changes how the two shared core
@@ -197,6 +197,15 @@ played again and again" plays this planner's move (Looks); moves in vector frame
 star maps, which have their own routine (Star maps).
 
 ## 10. For the user to decide
+
+**Decided, 22 December 2026.** Asked "Should films and changes you already made take the new timing by themselves?",
+the user answered: **"Only new work"**. What follows: a film or a change made before is drawn by the routine of
+before, to the pixel, in this and in every later step (the old routine stays alive beside the new one; one question
+in one place, `inTurn` in `src/domain/border-moves.ts`, says which a film or a change uses: whatever lacks the field
+or the marker is old). What is made from now on takes the new routine: a new film, also in an old project, a
+Whole-history film made from now on, a change recorded from now on. Each older film has a tick box in its
+Transitions to switch it over by hand; for an older change recorded as moving the way to switch it over belongs to
+step 4's panel. The question as it was put:
 
 1. **What was made before.** Should changes and films already made take the new timing by themselves? Recommended:
    yes. No date and no owner ever changes, and a length set by hand stays exactly; only how the movement between
@@ -268,8 +277,8 @@ For the sessions that build. Read D136, D137, D139, D140, D142, D145, D86 and D1
   `valueAtPoint` follows `ownerAt` where a renderer is at hand (rule 7).
 - **Films**: `shotStates` in the renderer makes "Animate every change" today (and `endingBy` shortens it); it
   becomes a caller of the planner with the film's clock.
-- **What is recorded**: no transition = Automatic. `until`, `for` = by hand. `next` (D86) = a stage (decision 1
-  says whether its written date still counts). New, each an optional field, the file's format unchanged: "later by"
+- **What is recorded**: no transition = Automatic. `until`, `for` = by hand. `next` (D86) = a stage (decision 1,
+  decided "only new work": an old one keeps its written date; one recorded from now on, marked `inTurn`, is timed in turn). New, each an optional field, the file's format unchanged: "later by"
   and "at once, never moves" (an old `instant` is not that: it means nothing was recorded).
 - **Checks**: `test/border-moves.test.ts` (the rules of section 4 on small histories), `test/border-scenarios.test.ts`
   (the yardstick), the sheets of `photos.e2e.ts`; the area's tests on its page; `test/temporal-engine`, `engine-*`
