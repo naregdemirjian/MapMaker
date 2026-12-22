@@ -16,6 +16,7 @@ import { Help } from './Help.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { STRIKE_SIZES, ACCIDENT_SIZES, FLAT_STRIKE_SIZES } from './Fields.tsx';
 import { asRow } from '../rows.ts';
+import { DisasterLooks } from './DisasterLooks.tsx';
 
 const DAY_MS = 86_400_000;
 /** A moment so many days after another. */
@@ -57,11 +58,15 @@ export function DisasterPanel({ id }: { id: string }) {
   const windy = t.wind;
   const stages = th.t ? disasterStages(th) : [];
   const age = th.t ? (s.time.day - th.t.day) + (s.time.ms - th.t.ms) / DAY_MS : NaN;
+  // (D13001) A strike on a round map has ready-made looks: their row first; one with a look named keeps its older settings under "More settings".
+  const looks = th.kind === 'nuclear' && !flat, named = looks && !!th.look?.appearance;
+  const More = named ? MoreSettings : Plain;
   return (
     <div className="panel disaster-panel" data-testid="disaster-panel">
       <h3>{th.name}</h3>
       <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
-      {!th.look && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
+      {!th.look && !looks && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
+      {looks && <DisasterLooks th={th} />}
       <PropGroup id="disaster:what" title="Size, place and moment">
         <label className="inline" title={`From ${ts.size.min} to ${ts.size.max}`}>{ts.size.label}
           <NumberField min={ts.size.min} max={ts.size.max} step={ts.size.step} value={th.size} onCommit={(v) => update({ size: v })} testId="disaster-sel-size" /> {ts.size.unit}
@@ -73,11 +78,11 @@ export function DisasterPanel({ id }: { id: string }) {
               <option value="air">in the air</option><option value="ground">on the ground</option>
             </select>
           </label>
-          <label className="inline" title="Realistic stages, or map rings of each effect's reach with a legend.">Look
+          {!named && <label className="inline" title="Realistic stages, or map rings of each effect's reach with a legend.">Look
             <select value={look.rings ? 'rings' : 'real'} onChange={(e) => update({ rings: e.target.value === 'rings' })} data-testid="disaster-sel-style">
               <option value="real">realistic</option><option value="rings">map rings</option>
             </select>
-          </label>
+          </label>}
         </>}
         {th.kind === 'earthquake' && (
           <label className="inline" title="The way the fault that broke runs: 0 north-south, 90 east-west">Fault runs
@@ -91,7 +96,7 @@ export function DisasterPanel({ id }: { id: string }) {
         )}
         {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || ((th.kind === 'wildfire' || th.kind === 'flood') && !flat)) && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
         {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
-        {(th.kind === 'nuclear' || th.kind === 'accident') && <>
+        {(th.kind === 'nuclear' || th.kind === 'accident') && !named && <>
           <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">
             <input type="checkbox" checked={!!th.look?.zones} onChange={(e) => update({ zones: e.target.checked })} data-testid="disaster-sel-zones" /> Danger zones
           </label>
@@ -111,6 +116,7 @@ export function DisasterPanel({ id }: { id: string }) {
           {ev && <button className="small" onClick={() => s.set({ selection: { kind: 'event', id: ev.id }, multi: null })} title={th.ownEvent ? 'Its event: its name, description, type and groups' : `The event it is part of: "${ev.name}"`} data-testid="disaster-sel-event">Its event…</button>}
         </div>
       </PropGroup>
+      <More>
       <PropGroup id="disaster:look" title="Wind and ground">
         <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
           <select value={look.ground} onChange={(e) => update({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-sel-ground">
@@ -161,11 +167,16 @@ export function DisasterPanel({ id }: { id: string }) {
           <p className="muted" data-testid="disaster-sel-age">{!Number.isFinite(age) ? '' : age < 0 ? `The date viewed is ${spanText(-age)} before it strikes.` : age === 0 ? "Date viewed: the strike's moment." : `The date viewed is ${spanText(age)} after it strikes.`}</p>
         </PropGroup>
       )}
+      </More>
       {flat && takesSomething(th) && <TakenGone id={id} flood={th.kind === 'flood'} />}
       <button className="danger" onClick={() => { s.execute((wd) => cmd.removeDisaster(wd, id)); s.set({ selection: null }); }} title={th.ownEvent ? 'Removes it, its crater and event.' : 'Removes it and its crater; its event stays.'} data-testid="disaster-sel-remove">Delete the disaster</button>
     </div>
   );
 }
+
+/** (D13001) The older settings of a strike with a ready-made look: folded away until asked for. */
+function MoreSettings({ children }: { children: React.ReactNode }) { return <PropGroup id="disaster:more" title="More settings" folded>{children}</PropGroup>; }
+function Plain({ children }: { children: React.ReactNode }) { return <>{children}</>; }
 
 /**
  * (D647) What a disaster on a flat map took, marked gone from its year only when asked: the buildings it ruined, burnt or
