@@ -179,7 +179,7 @@ export function TerrainSection({ spaceId, look, earth, planet = false }: { space
           </label>
           {/* (D530, mapstudio-71) A few words each, the rest in the hover hint; (dialogs-57) the data's sources are in Data sources and credits. */}
           {planet && PALETTES[look.palette].cover && box('climate', 'Colours from the climate', 'terrain-climate', 'Seasons, winds, rain, rivers, ice and biomes worked out here (a few seconds).')}
-          {earth && PALETTES[look.palette].cover && box('photo', 'Photographs from space', 'terrain-photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed and kept on this computer. They show the land, rivers, lakes and coasts as they are today; credit them where you publish them (Help › Data sources and credits).')}
+          {earth && PALETTES[look.palette].cover && !PALETTES[look.palette].own && box('photo', 'Photographs from space', 'terrain-photo', 'The Earth as photographed from space: the whole planet, and close in the photographs of the place, to about 10 m, downloaded as needed and kept on this computer. They show the land, rivers, lakes and coasts as they are today; credit them where you publish them (Help › Data sources and credits).')}
           {earth && box('detail', 'Sharper heights close in, downloaded and kept on this computer', 'terrain-detail', 'Close in, heights to about 40 m where they can be had (offline: the 10 km heights)')}
           {earth && look.detail && <button className="link pad-link" onClick={() => s.set({ dialog: 'prepare-heights', dialogBack: s.dialog === 'show' ? 'show' : null })} data-testid="terrain-prepare-link">Download ahead for offline…</button>}
         </div>
