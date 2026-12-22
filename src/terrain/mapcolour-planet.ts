@@ -63,7 +63,7 @@ export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: 
   const out = pixels.slice(), l = noLand(), c = [0, 0, 0], n = temp.length;
   for (let k = 0; k < n; k++) {
     const t = temp[k];
-    landFromClimate(t, moistureOf(rain[k], t), l);
+    landFromClimate(t, moistureOf(rain[k], t), l, true);
     // (D4009: a planet where nothing grows: its bare ground alone.)
     if (!plants) { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
     if (ice) l.snow = Math.max(l.snow, ss(ice[k], 0.8, 0.97));

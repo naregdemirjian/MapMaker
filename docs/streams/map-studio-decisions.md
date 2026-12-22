@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4015. Satellite colours on a planet: its snow and deserts beside the Earth's (22 December 2026)
+
+**Why.** Beside the Earth's pictures a planet still showed (the main session's look): snow on smooth high deserts as
+white ovals with a blurred halo; dry land one sand colour from coast to coast; little between desert and forest; snow
+nearly unshaded.
+
+**What** (`mapcolour-climate.ts`, `-close.ts`, `-planet.ts`, `mapcolour.ts`, `src/ui/mapcolour-source.ts`; a simulated
+planet's only: the Earth's rule and the quick planets' give the same 9.6 million numbers as before). The marks came
+from the Earth: its own picture in this look read by slope, warmth and rain, and the planets' rule run over the real
+Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
+- **The snow line** counts the snow that dry air takes back unmelted, and the snow high ranges catch beyond the land
+  they stand in; smooth high ground catches less. Set on real mountains (a test: Tibet, Peru, the Khumbu, the Alps
+  within 350 m). Polar land whose warmest month stays below freezing keeps its snow: it was bare beside a white sea.
+- **The snow's edge** is a line on the heights, as sharp as the cells; in a dry land lower in hollows, higher on
+  ridges (wind) and thin at first. No halo: rock and meadow by height only where plants grow below.
+- **Its shapes**: a soft shadow in the hollows, as the Earth's richer relief has (D359) and a planet's drawing not.
+- **Bare ground** by its causes: pale where flat, darker the steeper, grey in the cold, redder and darker where the
+  first shrubs grow. **The belts**: woods begin at more rain, the cool steppe is thinner grown.
+
+**Measured** (bare land's lowest and highest tenth; the belt from bare ground to closed forest, its middle width):
+
+| | Lightness | Redness | Yellowness | The belt |
+|---|---|---|---|---|
+| The Earth's own | 44 to 59 | 3 to 11 | 18 to 26 | 999 km |
+| Planet 11, before and now | 57 to 62; 47 to 58 | 4 to 5; 3 to 7 | 25 to 27; 15 to 25 | 607; 780 km |
+| Planet 23, before and now | 59 to 62; 48 to 58 | 4 to 5; 4 to 7 | 26 to 27; 18 to 24 | 607; 823 km |
+
+**Seen** in the app at the user's size (`pictures/planets-2/`: full size, then before and now, `sheet-beside-the-earth`):
+the white ovals and halos are gone; the caps that stay end raggedly along the ground and thin at the rim; wet ranges
+keep their snow; the poles are white; deserts have rocky uplands, pale basins, redder rims. As quick as before.
+
+**Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. The wind as strong in a
+wet land: its crests lost their snow (seen in the app; a test holds it). "Redder in the hot core": the Earth's hot dry
+cores are its palest ground, the red lies at their edges.
+
+**Left.** Australia's strong reds (old weathered ground, which the engine does not know). It rains far too little on
+the engine's high ranges: a dry planet's have less snow than the Himalaya, and their gentler slopes stay smoother.
+
 ### D4014. Satellite colours: the last proofs; a planet's large posters close in mended (22 December 2026)
 
 **Why.** Five things photographed in the app, not reasoned, before the work is called done.

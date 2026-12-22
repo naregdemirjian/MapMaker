@@ -78,7 +78,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   heights (the Karakoram); the woods' patches keep their shapes (Alaska's lowlands only a little better). Proven in
   pictures: every other colour choice and a map kept by the old app show as before; a poster, no internet, times
   (`pictures/finish-earth-3/`, `pictures/proofs/`). A planet's large posters close in, broken from before, mended.
-  **Next in this session**: a planet's snow and deserts beside the Earth's (D4015).
+- 22 December 2026: **a planet's snow and deserts brought beside the Earth's (D4015).** Snow ends at a ragged line on
+  the heights and no longer lies as white ovals in the deserts; the poles are white; uplands rocky, basins pale, the
+  deserts' edges redder; a wider belt between desert and forest. Pictures: `pictures/planets-2/`. Left: Australia's
+  strong reds have no cause on a planet; the engine rains too little on high ranges, so a dry planet's have less snow
+  than the Himalaya. The satellite colours are done: nothing more is planned for them.
 
 ## What the user asked for
 

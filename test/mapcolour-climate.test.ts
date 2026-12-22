@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { climateCells, climatePatch, growingWarmth, landTable, snowLineOf, CLIMATE_N, SNOW_FLOOR, SNOW_NONE, TREE_WARMTH, type ClimatePicture } from '../src/terrain/mapcolour-climate.ts';
 import { bandsOf, bandColours, gridColourer, gridColours } from '../src/terrain/mapcolour-close.ts';
-import { climateMapColour, moistureOf, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
+import { landFromClimate, moistureOf, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
+import { climateMapColours } from '../src/terrain/mapcolour-planet.ts';
 import type { DetailGrid } from '../src/terrain/detail.ts';
 
 /** Twelve months round a mean, the warmest `season` above it. */
@@ -45,6 +46,78 @@ test('a planet\'s snow line: the Earth\'s glaciers\' line where seasons are, the
   assert.ok(snowLineOf(months(20, 5), even(0), 6.5) <= SNOW_NONE);
 });
 
+test('(D4015) a planet\'s snow line in dry lands: as on the Earth\'s dry mountains; a desert\'s heights catch some snow, its lowland none', () => {
+  // The months of a place: the year's rain, `summer` of it swinging with the warmth (1: all in summer, -1: all in winter).
+  const fall = (year: number, summer: number) => months(0, 1).map((v) => (year / 12) * (1 + summer * v));
+  const at = (sea: number, season: number, year: number, summer: number) => snowLineOf(months(sea, season), fall(year, summer), 6.5);
+  // (Their warmth brought to sea level, half the year's swing, and the fall on their glaciers; the lines as published, within some 350 m.)
+  for (const [place, line, real] of [['inner Tibet', at(26.5, 11, 300, 0.9), 5900], ['Quelccaya, Peru', at(32.5, 1.5, 850, 0.7), 5300], ['the Khumbu', at(30.4, 7, 700, 0.9), 5600], ['the Alps', at(14, 8, 1700, 0), 2950]] as const)
+    assert.ok(Math.abs(line - real) < 350, `${place}: ${Math.round(line)} m beside ${real}`);
+  // The highest ranges keep their snow however dry the climate's own cells are (8,000 m peaks); a cold dry plain is not snowed over.
+  for (const rain of [20, 60, 120]) { const l = at(31, 9, rain, 0.5); assert.ok(l > 5900 && l < 7300, `${rain} mm: ${Math.round(l)} m`); }
+  // Near the poles land whose warmest month stays below freezing keeps its snow however little falls; warmer, it is bare.
+  assert.ok(at(-25, 18, 36, 0.3) < -500 && at(-20, 18, 100, 0.3) < -200);
+  assert.ok(at(-14, 18, 36, 0.3) > 200 && at(-4, 14, 60, 0.3) > 300, 'a polar desert with a summer bare');
+  // More rain, a lower line, all the way.
+  let last = Infinity;
+  for (const rain of [20, 80, 200, 400, 800, 1600, 3000]) { const l = at(26, 6, rain, 0); assert.ok(l <= last + 1, `${rain} mm`); last = l; }
+});
+
+test('(D4015) a planet\'s bare ground as measured on the Earth: flat pale and steep dark, grey in the cold, dark and red at the desert\'s edge; dry snow thin at its line', () => {
+  const tone = (mean: number, rain: number, top: number, m: number) => { const g = slope(top), o = gridColours(g, climatePatch(climate(mean, 6, rain), REGION)); return at(o, g, m, top); };
+  const flat = tone(25, 60, 20, 10), steep = tone(25, 60, 6000, 300), cold = tone(4, 25, 20, 10), rim = tone(25, 340, 20, 10);
+  assert.ok(lum(flat) > lum(steep) + 12, `flat ${flat} paler than steep ${steep}`);
+  assert.ok(cold[0] - cold[2] < 0.75 * (flat[0] - flat[2]), `cold ground greyer: ${cold} beside ${flat}`);
+  assert.ok(lum(rim) < lum(flat) - 8 && rim[0] / rim[2] > 1.05 * (flat[0] / flat[2]), `the edge darker and redder: ${rim} beside ${flat}`);
+  // High in a desert the snow begins thin and thickens with height; in a wet land it is white at once.
+  const g = slope(9000), dry = climate(27, 6, 150), wet = climate(12, 9, 900), od = gridColours(g, climatePatch(dry, REGION)), ow = gridColours(g, climatePatch(wet, REGION));
+  const low = lum(at(od, g, dry.snow[0] + 260, 9000)), high = lum(at(od, g, dry.snow[0] + 1000, 9000)), below = lum(at(od, g, dry.snow[0] - 260, 9000));
+  assert.ok(low > below + 25 && low < high - 15, `dry snow: ${Math.round(below)}, ${Math.round(low)}, ${Math.round(high)}`);
+  assert.ok(isSnow(at(ow, g, wet.snow[0] + 260, 9000)));
+  // No halo round it: under the snow the desert's ground changes only with its warmth.
+  const a = at(od, g, dry.snow[0] - 300, 9000), b = at(od, g, dry.snow[0] - 900, 9000);
+  assert.ok(Math.abs(lum(a) - lum(b)) < 8, `the ground under the snow even: ${a}, ${b}`);
+});
+
+test('(D4015) a planet\'s snow has soft shadow in its hollows, as the Earth\'s has from its richer relief; its ridges stay white; the same in bands', () => {
+  // Ridges and valleys running north to south, 1,000 m from top to bottom, all of it above the snow line; a wet cold land.
+  const g = slope(0, 240, 64), wide = 40, pic = climate(2, 8, 1200);
+  const heights = g.data as unknown as Float32Array;
+  for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) heights[y * g.width + x] = 4500 + 500 * Math.cos((2 * Math.PI * x) / wide);
+  const patch = climatePatch(pic, REGION), whole = gridColours(g, patch), px = (x: number) => { const o = 4 * (32 * g.width + x); return [whole[o], whole[o + 1], whole[o + 2]]; };
+  assert.ok(pic.snow[0] < 3800, `snow line ${Math.round(pic.snow[0])}`);
+  const ridge = px(3 * wide), hollow = px(3 * wide + wide / 2);
+  assert.ok(isSnow(ridge), `the ridge white: ${ridge}`);
+  assert.ok(lum(hollow) < lum(ridge) - 15 && lum(hollow) > 0.6 * lum(ridge), `the hollow in soft shadow: ${hollow} beside ${ridge}`);
+  const out = new Uint8Array(whole.length);
+  for (const j of bandsOf(g, patch, 4)) out.set(bandColours(j), 4 * j.y0 * g.width);
+  assert.deepEqual(out, whole);
+});
+
+test('(D4015) the wind bares the ridges of a dry land, seen from afar too; a wet range keeps the snow on its crests', () => {
+  // Ridges 1,000 m high and 20 km apart in cells of 1 km, their crests 350 m over the snow line.
+  const wide = 20, region = { west: 10, south: 19, east: 12, north: 20.1 };
+  const crest = (pic: ClimatePicture) => {
+    const g = { ...slope(0, 160, 64), dLon: 0.01, dLat: 0.01 }, line = climateCells(pic)[9];
+    for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) g.data[y * g.width + x] = line - 150 + 500 * Math.cos((2 * Math.PI * x) / wide);
+    const o = gridColours(g, climatePatch(pic, region)), i = 4 * (32 * g.width + 4 * wide);
+    return lum([o[i], o[i + 1], o[i + 2]]);
+  };
+  const wet = crest(climate(12, 9, 1100)), dry = crest(climate(27, 6, 150));
+  assert.ok(wet > 225 && dry < wet - 60, `a wet crest ${Math.round(wet)}, a dry one ${Math.round(dry)}`);
+});
+
+test('(D4015) a simulated planet\'s belts between desert and forest: steppe where the Earth has it, forest where the Earth has it; quick planets as before', () => {
+  const woods = (temp: number, rain: number) => { const l = landFromClimate(temp, moistureOf(rain, temp), undefined, true); return l.rain + l.mixed + l.conif; };
+  // (Year's mean and rain: the steppe and savanna of Volgograd, Denver, Regina, Kano, N'Djamena; the forests of Moscow, Hamburg, Manaus, Hangzhou.)
+  for (const [n, t, r] of [['Volgograd', 8.2, 350], ['Denver', 10, 370], ['Kano', 26, 870], ["N'Djamena", 28, 510]] as const) assert.ok(woods(t, r) < 0.2, `${n}: ${woods(t, r).toFixed(2)}`);
+  for (const [n, t, r] of [['Moscow', 5.8, 700], ['Hamburg', 9.5, 740], ['Manaus', 27, 2300], ['Hangzhou', 17, 1440]] as const) assert.ok(woods(t, r) > 0.8, `${n}: ${woods(t, r).toFixed(2)}`);
+  assert.ok(woods(3, 390) < 0.6, `Regina: ${woods(3, 390).toFixed(2)}`);
+  // A quick planet's rule, its moisture on its own scale, is the one it had.
+  const l = landFromClimate(10, 0.46);
+  assert.ok(l.mixed + l.conif > 0.5, `${(l.mixed + l.conif).toFixed(2)}`);
+});
+
 test('a planet close in: woods climb to its own tree line, meadow and rock above, snow above its own snow line', () => {
   const top = 6000, g = slope(top), pic = climate(12, 9, 900), out = gridColours(g, climatePatch(pic, REGION));
   const treeLine = ((pic.grow[0] - TREE_WARMTH) / 6.5) * 1000, snowLine = pic.snow[0];
@@ -65,9 +138,10 @@ test('a planet close in: flat land as from afar; a desert stays a desert, also h
   const flat = slope(0);
   for (const [mean, season, rain] of [[26, 2, 2400], [24, 6, 120], [11, 9, 800], [-6, 14, 400]] as const) {
     const out = gridColours(flat, climatePatch(climate(mean, season, rain), REGION)), near = at(out, flat, 0, 1);
-    const far = climateMapColour(mean, moistureOf(rain, mean));
-    // (Beyond the tree line, the cold plain, the rule's meadow lies on the tundra: a little greener than from afar.)
-    assert.ok(near.slice(0, 3).every((v, q) => Math.abs(v - far[q]) <= (mean < 0 ? 14 : 3)), `${mean} °C, ${rain} mm: near ${near.slice(0, 3)}, far ${far}`);
+    const far = climateMapColours(new Uint8Array(4), Float32Array.of(mean), Float32Array.of(rain), null);
+    // (Beyond the tree line, the cold plain, the rule's meadow lies on the tundra: a little greener than from afar. And
+    // the far picture knows no slopes: its bare ground has the mean slope's tone, a little darker than flat ground's, D4015.)
+    assert.ok(near.slice(0, 3).every((v, q) => Math.abs(v - far[q]) <= (mean < 0 ? 14 : rain < 200 ? 11 : 3)), `${mean} °C, ${rain} mm: near ${near.slice(0, 3)}, far ${far.slice(0, 3)}`);
   }
   const g = slope(3000), desert = gridColours(g, climatePatch(climate(24, 6, 60), REGION));
   for (const m of [200, 1500, 2800]) { const v = at(desert, g, m, 3000); assert.ok(v[0] > v[1] && v[1] > v[2] && lum(v) > 110, `bare and sandy at ${m} m: ${v}`); }
@@ -98,10 +172,12 @@ test('a planet close in: the same in bands as at once, smooth along a steady slo
   const out = new Uint8Array(whole.length);
   for (const j of bandsOf(g, patch, 4)) out.set(bandColours(j), 4 * j.y0 * g.width);
   assert.deepEqual(out, whole);
-  let worst = 0;
-  const y = 32;
-  for (let x = 1; x < g.width; x++) for (let q = 0; q < 3; q++) worst = Math.max(worst, Math.abs(whole[4 * (y * g.width + x) + q] - whole[4 * (y * g.width + x - 1) + q]));
+  let worst = 0, edge = 0;
+  const y = 32, line = climate(12, 9, 900).snow[0], jump = (x: number) => Math.max(...[0, 1, 2].map((q) => Math.abs(whole[4 * (y * g.width + x) + q] - whole[4 * (y * g.width + x - 1) + q])));
+  // (D4015: the snow ends at a line as sharp as the cells, two to six of them; all else goes smoothly.)
+  for (let x = 1; x < g.width; x++) { const m = (5000 * x) / (g.width - 1); if (Math.abs(m - line) > 250) worst = Math.max(worst, jump(x)); else if (jump(x) > 12) edge++; }
   assert.ok(worst < 40, `no jump along the slope (${worst})`);
+  assert.ok(edge >= 2 && edge <= 6, `the snow's edge ${edge} cells wide`);
   const col = gridColourer(g, patch);
   col.rows(0, 10); col.rows(10, g.height);
   assert.deepEqual(col.out, whole);
