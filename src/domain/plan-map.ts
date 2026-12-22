@@ -7,7 +7,7 @@
 // note in hand asks for (by another note, or by a step taken back): a line with one owner on both sides is not seen.
 import { instant } from '../core-time/index.ts';
 import type { Arrangement, PathStep } from '../geo-kernel/arrangement.ts';
-import { angle, arcDirectionAtEnd, cross, e7ToVec, normalize, vecToLonLat, E7, type Vec3 } from '../geo-kernel/vec.ts';
+import { angle, arcDirectionAtEnd, cross, e7ToVec, normalize, slerp, vecToLonLat, E7, type Vec3 } from '../geo-kernel/vec.ts';
 import { Engine, leafDescendants, type EngineKept, type FaceState, type StateDelta } from '../temporal-engine/engine.ts';
 import { MAIN_BRANCH, type EntityRow } from '../world-model/schema.ts';
 import type { World } from '../world-model/world.ts';
@@ -128,15 +128,16 @@ function tone(c: string): [number, number, number] {
   const [r, g, b] = m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [128, 128, 128], y = 0.3 * r + 0.59 * g + 0.11 * b;
   return [y * 0.45, (b - y) * 1.1, (r - y) * 1.3];
 }
-/** The software's colour that stands out best from these. */
-export function colourBeside(colours: readonly string[]): string {
-  const near = colours.map(tone);
-  let best = PALETTE[0], far = -1;
-  for (const c of PALETTE) {
-    const q = tone(c), d = near.length ? Math.min(...near.map((n) => Math.hypot(n[0] - q[0], n[1] - q[1], n[2] - q[2]))) : 0;
-    if (d > far) { far = d; best = c; }
-  }
-  return best;
+/** Two colours this far apart are told apart at a glance. */
+const APART = 90;
+/** The software's colour for a new country: one well apart from its neighbours' (as far as may be, where none is), and of those the one that the other countries of the map have least. */
+export function colourBeside(neighbours: readonly string[], others: readonly string[] = []): string {
+  const away = (a: string, b: string): number => { const p = tone(a), q = tone(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  const ranked = PALETTE.map((c) => {
+    const far = others.map((o) => away(c, o));
+    return { c, near: Math.min(APART, ...neighbours.map((n) => away(c, n))), like: far.filter((d) => d < 25).length, far: Math.min(...far, 1e3) };
+  });
+  return ranked.reduce((a, b) => (b.near !== a.near ? b.near > a.near : b.like !== a.like ? b.like < a.like : b.far > a.far) ? b : a).c;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -181,7 +182,7 @@ export class PlanView {
   owners(): Map<number, string | null> {
     const { arr } = this.ground;
     // (Every outline is cut out first: one may split the parcels of another.)
-    for (const l of this.map.lands) if (l.land) this.ground.within(l.land);
+    this.ground.cutOut(this.map.lands.flatMap((l) => (l.land ? [l.land] : [])));
     if (this.own?.at === arr.revision) return this.own.of;
     const of = new Map<number, string | null>();
     for (const f of arr.leafFaces()) of.set(f, this.before(f));
@@ -197,6 +198,17 @@ export class PlanView {
   ownerOf(face: number): string | null { return this.owners().get(face) ?? null; }
   /** Whose parcel a place lies in (over the sea too). */
   ownerAt(p: Vec3): string | null { const of = this.owners(); return of.get(this.ground.arr.locate(p)) ?? null; }
+  /** The same for many places, each close to one asked for before: that is quickly told, unless a border lies between. */
+  ownersNearby(): (p: Vec3) => string | null {
+    const { arr } = this.ground;
+    let of = this.owners(), at = arr.revision, last: { p: Vec3; face: number } | null = null;
+    return (p) => {
+      if (at !== arr.revision) { of = this.owners(); at = arr.revision; last = null; }
+      const face = last && angle(p, last.p) < 0.05 ? arr.locateBeside(p, last.p, last.face) : arr.locate(p);
+      last = { p, face };
+      return of.get(face) ?? null;
+    };
+  }
   /** The countries with land here. */
   holders(): Set<string> { const s = new Set<string>(); for (const o of this.owners().values()) if (o !== null) s.add(o); return s; }
   facesOf(id: string): number[] { const out: number[] = []; for (const [f, o] of this.owners()) if (o === id) out.push(f); return out; }
@@ -216,15 +228,24 @@ export class PlanView {
 
   /** The borders that are the plan's: where the project has none. */
   borders(): PlanBorder[] {
-    const { arr } = this.ground, of = this.owners();
-    if (this.lines?.at === arr.revision) return this.lines.borders;
-    const next = new Map<number, Array<[number, number]>>(), all: number[] = [];
+    const at = this.ground.arr.revision, of = this.owners();
+    if (this.lines?.at !== at) this.lines = { at, borders: this.linesOf((a, b) => of.get(a) !== of.get(b) && this.base(a) === this.base(b)) };
+    return this.lines.borders;
+  }
+  /** The border between two countries (null: against land of no one). */
+  between(a: string, b: string | null): PlanBorder[] {
+    const of = this.owners();
+    return this.linesOf((l, r) => { const x = of.get(l) ?? null, y = of.get(r) ?? null; return (x === a && y === b) || (x === b && y === a); });
+  }
+  /** The lines between the parcels chosen, each as long as it goes on without a crossing. */
+  private linesOf(chosen: (left: number, right: number) => boolean): PlanBorder[] {
+    const { arr } = this.ground, next = new Map<number, Array<[number, number]>>(), all: number[] = [];
     const link = (v: number, seg: number, to: number) => { const l = next.get(v); if (l) l.push([seg, to]); else next.set(v, [[seg, to]]); };
     for (const s of arr.segments.values()) {
-      if (s.left_face === s.right_face || of.get(s.left_face) === of.get(s.right_face) || this.base(s.left_face) !== this.base(s.right_face)) continue;
+      if (s.left_face === s.right_face || !chosen(s.left_face, s.right_face)) continue;
       all.push(s.id); link(s.a, s.id, s.b); link(s.b, s.id, s.a);
     }
-    const used = new Set<number>(), borders: PlanBorder[] = [], place = (v: number): [number, number] => { const r = arr.vertices.get(v)!; return [r.lon / E7, r.lat / E7]; };
+    const used = new Set<number>(), lines: PlanBorder[] = [], place = (v: number): [number, number] => { const r = arr.vertices.get(v)!; return [r.lon / E7, r.lat / E7]; };
     const walk = (v: number, seg: number, to: number) => {
       const line = [place(v)];
       for (;;) {
@@ -234,13 +255,27 @@ export class PlanView {
         if (!on) break;
         [seg, to] = on;
       }
-      borders.push(line);
+      lines.push(line);
     };
     // (From where lines end or meet first, then those that go round.)
     for (const [v, l] of next) if (l.length !== 2) for (const [seg, to] of l) if (!used.has(seg)) walk(v, seg, to);
     for (const id of all) if (!used.has(id)) { const s = arr.segments.get(id)!; walk(s.a, id, s.b); }
-    this.lines = { at: arr.revision, borders };
-    return borders;
+    return lines;
+  }
+
+  /** The outline of all a country holds (null: of the land of no one), over the sea too: the two ends of each stretch of it, in degrees. */
+  rimOf(who: string | null): Float64Array {
+    const { arr } = this.ground, of = this.owners(), out: number[] = [], is = (f: number) => (of.get(f) ?? null) === who;
+    for (const s of arr.segments.values()) {
+      if (s.left_face === s.right_face || is(s.left_face) === is(s.right_face)) continue;
+      const a = arr.vertices.get(s.a)!, b = arr.vertices.get(s.b)!;
+      // (A long stretch is no straight line on the map.)
+      if (Math.abs(a.lon - b.lon) + Math.abs(a.lat - b.lat) < 1.5 * E7) { out.push(a.lon / E7, a.lat / E7, b.lon / E7, b.lat / E7); continue; }
+      const u = e7ToVec(a.lon, a.lat), v = e7ToVec(b.lon, b.lat), n = Math.ceil(angle(u, v) / 0.017);
+      let [x, y] = [a.lon / E7, a.lat / E7];
+      for (let i = 1; i <= n; i++) { const [p, q] = i === n ? [b.lon / E7, b.lat / E7] : vecToLonLat(slerp(u, v, i / n)); out.push(x, y, p, q); x = p; y = q; }
+    }
+    return Float64Array.from(out);
   }
 
   /** The countries beside some parcels. */
@@ -285,6 +320,19 @@ export class PlanView {
     return faces.size ? this.given([leafDescendants(arr, faces)]) : null;
   }
 
+  /** The land of no one (or a country's) within some outlines is a new country: each of `parts` some closed lines, the land on their left. */
+  carve(who: string | null, parts: Vec3[][][], snap: number): { lands: PlanLand[]; made: string[] } | null {
+    const { arr } = this.ground, faces = new Set<number>();
+    for (const rings of parts) {
+      if (!rings.length) continue;
+      const paths = this.ground.insert(rings, true, snap);
+      if (!paths) return null;
+      for (const f of facesInside(arr, paths.flat()) ?? []) faces.add(f);
+    }
+    const of = this.owners(), own = new Set([...leafDescendants(arr, faces)].filter((f) => (of.get(f) ?? null) === who));
+    return own.size ? this.given([own]) : null;
+  }
+
   /**
    * A line from edge to edge: each of `lands` it parts is in two, and the part with less land a new country. `least`: a
    * part with less land than this (steradians) is none. The line's ends lie outside the land seen there, but maybe still
@@ -295,12 +343,12 @@ export class PlanView {
     let wall = this.ground.insert([line], false, o.snap)?.flat();
     if (!wall) return null;
     for (const land of lands) {
-      let sides = this.sides(wall, land);
+      let sides = this.sides(wall, land, o.least / 16);
       if (!sides) {
         const more = [this.outOf(land, line, true, o.onLand).reverse(), this.outOf(land, line, false, o.onLand)].filter((l) => l.length > 1);
         // (All of it once more, each stretch the way the line goes: said in the pieces it is in now.)
         const all = more.length ? this.ground.insert([line, ...on, ...more], false, o.snap)?.flat() : undefined;
-        if (all) { on.push(...more); wall = all; sides = this.sides(wall, land); }
+        if (all) { on.push(...more); wall = all; sides = this.sides(wall, land, o.least / 16); }
       }
       if (!sides) continue;
       const [l, r] = sides.map((s) => landIn(arr, s, o.onLand));
@@ -309,29 +357,46 @@ export class PlanView {
     return parts.length ? this.given(parts) : null;
   }
 
-  /** The parcels of a country on the left and on the right of a line (none: the line does not part it). */
-  private sides(wall: PathStep[], land: string): [number[], number[]] | null {
+  /**
+   * The parcels of a country on the left and on the right of a line (none: the line does not part it). A line drawn by hand
+   * runs along an old border for a bit, or back over itself where it was caught by one: what counts is on which side a part
+   * has nearly all of the line. `speck`: what is smaller (steradians) and cut off all round goes with what lies beside it.
+   */
+  private sides(wall: PathStep[], land: string, speck: number): [number[], number[]] | null {
     const { arr } = this.ground, of = this.owners(), t = arr.topology(), barrier = new Set(wall.map((s) => s.seg)), part = new Map<number, number>();
-    const parts: Array<{ faces: number[]; on: number }> = [];
-    const from = (f: number, side: number) => {
-      if (of.get(f) !== land) return;
-      let i = part.get(f);
-      if (i === undefined) {
-        i = parts.length;
-        const faces = [f];
-        parts.push({ faces, on: 0 });
-        part.set(f, i);
-        for (let k = 0; k < faces.length; k++) for (const c of t.facesCycles.get(faces[k]) ?? []) for (const h of t.cycles.get(c)!) {
-          if (barrier.has(h >> 1)) continue;
-          const g = arr.halfEdgeFace(h ^ 1);
-          if (!part.has(g) && of.get(g) === land) { part.set(g, i); faces.push(g); }
-        }
+    const parts: Array<{ faces: number[]; l: number; r: number }> = [];
+    const partOf = (f: number): number => {
+      if (of.get(f) !== land) return -1;
+      const known = part.get(f);
+      if (known !== undefined) return known;
+      const i = parts.length, faces = [f];
+      parts.push({ faces, l: 0, r: 0 });
+      part.set(f, i);
+      for (let k = 0; k < faces.length; k++) for (const c of t.facesCycles.get(faces[k]) ?? []) for (const h of t.cycles.get(c)!) {
+        if (barrier.has(h >> 1)) continue;
+        const g = arr.halfEdgeFace(h ^ 1);
+        if (!part.has(g) && of.get(g) === land) { part.set(g, i); faces.push(g); }
       }
-      parts[i].on |= side;
+      return i;
     };
-    for (const st of wall) { const s = arr.segments.get(st.seg); if (!s) continue; from(st.fwd ? s.left_face : s.right_face, 1); from(st.fwd ? s.right_face : s.left_face, 2); }
-    // (A part that lies on both sides, round an end of the line, is parted by nothing.)
-    const on = (side: number) => parts.filter((p) => p.on === side).flatMap((p) => p.faces), left = on(1), right = on(2);
+    const beside: Array<[number, number, number]> = [], at = (v: number): Vec3 => { const p = arr.vertices.get(v)!; return e7ToVec(p.lon, p.lat); };
+    for (const st of wall) {
+      const s = arr.segments.get(st.seg);
+      if (!s) continue;
+      const l = partOf(st.fwd ? s.left_face : s.right_face), r = partOf(st.fwd ? s.right_face : s.left_face), long = angle(at(s.a), at(s.b));
+      if (l >= 0) parts[l].l += long;
+      if (r >= 0) parts[r].r += long;
+      if (l !== r && l >= 0 && r >= 0) beside.push([l, r, long]);
+    }
+    // (A part that lies along both sides, round an end of the line, is parted by nothing.)
+    const small = parts.map((p) => p.faces.length <= 2 && landIn(arr, p.faces, null) < speck), side = parts.map((p, i) => (small[i] ? 0 : p.l > 4 * p.r ? 1 : p.r > 4 * p.l ? 2 : 0));
+    parts.forEach((_, i) => {
+      if (!small[i]) return;
+      const along = [0, 0, 0];
+      for (const [a, b, long] of beside) if (a === i && !small[b]) along[side[b]] += long; else if (b === i && !small[a]) along[side[a]] += long;
+      side[i] = along[1] >= along[2] ? (along[1] ? 1 : 0) : 2;
+    });
+    const on = (n: number) => parts.filter((_, i) => side[i] === n).flatMap((p) => p.faces), left = on(1), right = on(2);
     return left.length && right.length ? [left, right] : null;
   }
 
@@ -369,7 +434,8 @@ export class PlanView {
   private given(parts: Array<Set<number>>): { lands: PlanLand[]; made: string[] } {
     const own = new Map(this.owners()), made: PlanLand[] = parts.map((faces) => { const id = planId('c'); for (const f of faces) own.set(f, id); return { id, made: true }; });
     const colours = new Map<string, string>(), colour = (id: string) => colours.get(id) ?? this.world.get('entity', id)?.color ?? '#808080';
-    made.forEach((l, i) => { l.colour = colourBeside([...this.beside(parts[i], own)].filter((id) => colours.has(id) || !made.some((m) => m.id === id)).map(colour)); colours.set(l.id, l.colour); });
+    const known = (id: string) => colours.has(id) || !made.some((m) => m.id === id), all = new Set([...own.values()].filter((o): o is string => o !== null));
+    made.forEach((l, i) => { l.colour = colourBeside([...this.beside(parts[i], own)].filter(known).map(colour), [...all].filter(known).map(colour)); colours.set(l.id, l.colour); });
     return { lands: this.written(own, this.taken, made), made: made.map((l) => l.id) };
   }
 
@@ -401,6 +467,10 @@ export class PlanView {
   }
 }
 
+/** How finely a kept outline is cut in again (radians): as finely as the map can hold it. */
+const FINEST = 5e-9;
+const ringsOf = (land: readonly string[]): Vec3[][] => land.map(unpackRing).filter((r) => r.length >= 6).map((r) => Array.from({ length: r.length / 2 }, (_, i) => e7ToVec(r[2 * i], r[2 * i + 1])));
+
 /** A map's parcels, copied from the project for its plans, and what is worked out on them. */
 export class PlanGround {
   readonly space: string;
@@ -414,7 +484,7 @@ export class PlanGround {
   private readonly kept = new WeakMap<Engine, EngineKept>();
   private readonly held = new Map<string | null, FaceState>();
   private readonly layers = new WeakMap<Map<number, FaceState>, string>();
-  private readonly last = new Map<string, WeakRef<Map<number, FaceState>>>();
+  private readonly last = new Map<string, { of: WeakRef<Map<number, FaceState>>; mark: number }>();
   private readonly deltas = new WeakMap<Map<number, FaceState>, { from: WeakRef<Map<number, FaceState>>; changed: number[]; removed: number[] }>();
 
   constructor(project: World, space: string) {
@@ -423,6 +493,8 @@ export class PlanGround {
     this.arr = this.world.arrangement(space);
     // (Every parcel split keeps its number for the project's own state of it, and its pieces get new ones.)
     this.arr.isReferenced = () => true;
+    // (Worked out now, as the copy is: the first line drawn is not to wait for it.)
+    this.arr.topology();
   }
   /** Is it still the project's map? */
   holds(project: World, space: string): boolean { return this.project === project && this.revision === project.revision && this.space === space; }
@@ -437,17 +509,26 @@ export class PlanGround {
   /** Lines cut into the copy (null: they could not be). */
   insert(lines: Vec3[][], closed: boolean, snap: number): PathStep[][] | null {
     this.arr.begin();
-    try { const paths = this.arr.insertPaths(lines, { closed, snap, dropTooSmall: true }); this.arr.commit(); return paths; } catch { this.arr.rollback(); return null; }
+    // (On a map of fine borders a firm attempt that does not work out is given up soon: the line is to be there at once.)
+    try { const paths = this.arr.insertPaths(lines, { closed, snap, dropTooSmall: true, budget: 500 }); this.arr.commit(); return paths; } catch { this.arr.rollback(); return null; }
+  }
+  /** The outlines of some lands cut into the map, where they are not yet: all of them at once, much quicker than one by one. */
+  cutOut(lands: ReadonlyArray<readonly string[]>): void {
+    const all = lands.filter((l) => !this.cuts.has(l)).map((land) => ({ land, rings: ringsOf(land) })), paths = all.length > 1 ? this.insert(all.flatMap((l) => l.rings), true, FINEST) : null;
+    let at = 0;
+    if (paths?.length === all.reduce((n, l) => n + l.rings.length, 0)) for (const { land, rings } of all) this.cuts.set(land, facesInside(this.arr, paths.slice(at, (at += rings.length)).flat()) ?? []);
+    // (Fewer came back: one was too small to be there. Then, or where they could not go in together, each is cut by itself.)
+    for (const { land } of all) this.within(land);
   }
   /** The parcels within a land's outlines. */
   within(land: readonly string[]): Set<number> {
     let f = this.cuts.get(land);
     if (!f) {
-      const rings = land.map(unpackRing).filter((r) => r.length >= 6).map((r) => Array.from({ length: r.length / 2 }, (_, i) => e7ToVec(r[2 * i], r[2 * i + 1])));
+      const rings = ringsOf(land);
       // (As finely as the map allows; a little less so where the project's borders came to lie in its way since.)
       let paths: PathStep[][] | null = null;
-      for (let snap = 5e-9; rings.length && !paths && snap < 1e-5; snap *= 10) paths = this.insert(rings, true, snap);
-      f = paths ? this.arr.facesLeftOf(paths.flat()) : [];
+      for (let snap = FINEST; rings.length && !paths && snap < 1e-5; snap *= 10) paths = this.insert(rings, true, snap);
+      f = (paths && facesInside(this.arr, paths.flat())) ?? [];
       this.cuts.set(land, f);
     }
     return leafDescendants(this.arr, f);
@@ -463,16 +544,20 @@ export class PlanGround {
     this.layers.set(states, layer);
     return states;
   }
-  /** What a state differs by from the one drawn before it, so that only that is drawn anew. */
+  /**
+   * What a state differs by from the one drawn before it, so that only that is drawn anew: the parcels that changed hands,
+   * and those whose outline was touched since (a line cut along a border leaves the countries as they were, not their outlines).
+   */
   deltaOf(states: Map<number, FaceState>): StateDelta | null {
     const layer = this.layers.get(states);
     if (layer === undefined) return null;
-    const from = this.last.get(layer)?.deref();
+    const last = this.last.get(layer), from = last?.of.deref();
     if (from !== states) {
-      this.last.set(layer, new WeakRef(states));
-      if (from) {
-        const changed: number[] = [], removed: number[] = [];
-        for (const [f, s] of states) if (from.get(f) !== s) changed.push(f);
+      const touched = last && from ? this.arr.touchedSince(last.mark) : null;
+      this.last.set(layer, { of: new WeakRef(states), mark: this.arr.touchMark() });
+      if (from && touched) {
+        const changed: number[] = [], removed: number[] = [], again = new Set(touched);
+        for (const [f, s] of states) if (again.has(f) || from.get(f) !== s) changed.push(f);
         for (const f of from.keys()) if (!states.has(f)) removed.push(f);
         this.deltas.set(states, { from: new WeakRef(from), changed, removed });
       } else this.deltas.delete(states);

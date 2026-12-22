@@ -1,0 +1,197 @@
+// The map as Plan shows it (D668): the note's own countries where it has changed them, and what lies under a place of the
+// picture. The rules are domain/plan-map.ts's; here they are joined to the project open, the date and the view.
+import { within, type Sheet } from '../../domain/plan-land.ts';
+import { FREE, type LandAt, type Pt } from '../../domain/plan-line.ts';
+import { PlanGround, changesLand, type OnLand, type PlanView } from '../../domain/plan-map.ts';
+import { noteOf, type PlanMap } from '../../domain/plan.ts';
+import { lonLatToVec } from '../../geo-kernel/vec.ts';
+import { lonLatToScreen, makeView, screenToLonLat, type Camera, type View } from '../../render-engine/camera.ts';
+import { coverOf, type RenderOptions } from '../../render-engine/map-renderer.ts';
+import { parseJSON } from '../../temporal-engine/engine.ts';
+import { store } from '../store.ts';
+import type { PlanNow } from './plan.ts';
+import { planning } from './turn.ts';
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The project's parcels, copied: the plan cuts its own.
+
+let ground: PlanGround | null = null, soon = 0;
+const listeners = new Set<() => void>();
+/** Told when a copy is there that was not at hand as it was first asked for. */
+export function onGround(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f); }; }
+/** Is the copy at hand? */
+export const groundReady = (): boolean => !!ground && !!store.world && ground.holds(store.world, store.spaceId);
+function groundNow(): PlanGround | null {
+  const w = store.world;
+  if (!w?.get('map_space', store.spaceId)) return (ground = null);
+  return groundReady() ? ground : (ground = new PlanGround(w, store.spaceId));
+}
+/** Copied beforehand, the hand once over the map: it takes a moment (a quarter of a second for a thousand parcels), which nobody is to wait for with a line half drawn. */
+export function groundSoon(): void {
+  if (soon || groundReady()) return;
+  soon = window.setTimeout(() => { soon = 0; if (planning() && groundNow()) for (const f of listeners) f(); }, 40);
+}
+/** (The project is another one, or closed.) */
+export function forgetGround(): void { ground = null; plain = null; look = null; }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The map of a note, where it is the one in view.
+
+/** Is a note's map of the map, the timeline and the date in view? */
+export const isHere = (m: PlanMap | undefined): m is PlanMap => !!m && m.space === store.spaceId && (m.branch || store.branch) === store.branch && m.day === store.time.day && m.ms === store.time.ms;
+/** The map of the note in hand, where it is the one in view. */
+export function mapHere(p: PlanNow): PlanMap | null { const m = noteOf(p.book, p.at)?.map; return isHere(m) ? m : null; }
+
+let plain: { key: string; map: PlanMap } | null = null;
+/** The map in view with nothing done to it (null: no date, or no map). Its countries are those of the layer worked on, or of the lowest one seen; '' where it has none. */
+export function plainMap(): PlanMap | null {
+  const s = store, w = s.world, t = s.time;
+  if (!w?.get('map_space', s.spaceId) || !Number.isFinite(t.day)) return null;
+  const layers = w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order);
+  const layer = (layers.find((l) => l.id === s.layerId) ?? layers[0])?.id ?? '', key = `${s.projectId}|${s.spaceId}|${s.branch}|${layer}|${t.day}|${t.ms}`;
+  if (plain?.key !== key) plain = { key, map: { space: s.spaceId, branch: s.branch, layer, day: t.day, ms: t.ms, lands: [], words: [], arrows: [] } };
+  return plain.map;
+}
+/** Who holds what on a map (null: it has no countries). */
+export function viewOf(map: PlanMap): PlanView | null {
+  const g = store.engine && map.layer && store.world?.get('layer', map.layer)?.space_id === store.spaceId ? groundNow() : null;
+  return g && g.view(map, store.engine!);
+}
+/** The note's countries, to be drawn in place of the project's (null: they are the project's, or its parcels are being copied). */
+export function countriesOf(map: PlanMap | null): PlanView | null {
+  if (!map || !changesLand(map)) return null;
+  if (!groundReady()) { groundSoon(); return null; }
+  return viewOf(map);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What lies under a place of the picture.
+
+/** The picture last drawn. */
+export interface Frame { view: View; opts: RenderOptions }
+/** The picture as the hand finds it: whose land lies under a pixel. */
+export interface Look {
+  view: View; opts: RenderOptions; plan: PlanView;
+  at: LandAt;
+  /** Is there land under a pixel (a quick look at the picture alone)? */
+  land: (x: number, y: number) => boolean;
+  /** Where there is land on the whole map, not as finely (null: nothing ends at a coast). */
+  onLand: OnLand | null;
+  /** The land in white (null: all of it). */
+  mask: OffscreenCanvas | null;
+  /** How much of each pixel is land (null: not known by the picture). */
+  cover: Uint8Array | null;
+}
+let look: { key: string; plan: PlanView; look: Look } | null = null;
+let masks: { key: string; canvas: OffscreenCanvas | null; cover: Uint8Array | null } | null = null;
+
+export function lookAt({ view, opts }: Frame, map: PlanMap): Look | null {
+  const plan = viewOf(map);
+  if (!plan) return null;
+  const t = opts.terrain, W = Math.round(view.width), H = Math.round(view.height);
+  // (Countries set to cover the sea are seen there: every place counts as land.)
+  const whole = parseJSON<{ clipToLand?: boolean }>(store.world!.get('layer', map.layer)!.style, {}).clipToLand === false;
+  const key = `${view.key}|${W}x${H}|${store.spaceId}|${whole ? 'whole' : `${opts.basemap?.version ?? ''}|${t ? `${t.key}|${t.seaLevel ?? 0}|${t.detail?.key ?? ''}|${t.override ? 1 : 0}` : ''}`}`;
+  if (look?.key === key && look.plan === plan) return look.look;
+  if (masks?.key !== key) {
+    const canvas = whole || view.camera.projection === 'globe' ? null : store.renderer.svgMasks(view, store.spaceId, opts)?.borders ?? null;
+    masks = { key, canvas, cover: canvas && coverOf(canvas) };
+  }
+  const { canvas: mask, cover } = masks, onLand = whole ? null : store.renderer.landTest(opts), seen = new Map<number, string>(), owner = plan.ownersNearby();
+  const placeOf = (x: number, y: number) => screenToLonLat(view, x, y);
+  const land = (x: number, y: number): boolean => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H) return false;
+    if (cover) return cover[y * mask!.width + x] > 127;
+    const p = placeOf(x, y);
+    return !!p && (!onLand || onLand(p[0], p[1]));
+  };
+  const at: LandAt = (x, y) => {
+    const i = Math.round(y) * W + Math.round(x);
+    let v = seen.get(i);
+    if (v === undefined) {
+      const p = land(x, y) ? placeOf(Math.round(x), Math.round(y)) : null;
+      seen.set(i, (v = p ? owner(lonLatToVec(p[0], p[1])) ?? FREE : ''));
+    }
+    return v;
+  };
+  look = { key, plan, look: { view, opts, plan, at, land, onLand, mask, cover } };
+  return look.look;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The land of no one (or a country's), as pictures of it: for what a line cuts off there (domain/plan-land.ts).
+
+/** How much smaller the scale of each sheet is than the one before's (in doublings), and how many pixels wide they are at most. */
+const WIDER = 2, WIDE = 1200;
+
+/**
+ * The picture in view as a sheet of what `who` holds (null: no one), then wider ones, up to the whole world; and where a
+ * place of each of them is. (None: the map has no coasts.) `known`: a place that is held so. (On a globe the first sheet
+ * is a flat one round it.)
+ */
+export function sheetsOf({ view, opts, plan, onLand, cover }: Look, who: string | null, known: [number, number]): { at: (n: number) => Sheet | null; view: (n: number) => View } | null {
+  const globe = view.camera.projection === 'globe';
+  if (!onLand || (!cover && !globe)) return null;
+  const rim = plan.rimOf(who);
+  const made: Array<{ sheet: Sheet; view: View } | null> = [], share = Math.min(1, WIDE / view.width), w = Math.round(view.width * share), h = Math.round(view.height * share);
+  // (All of them round the same middle, so that a place is found on the one before by a scale alone.)
+  const middle: Camera = { ...view.camera, rotation: 0, ...(globe ? { projection: 'equirectangular' as const, lon: known[0], lat: Math.max(-80, Math.min(80, known[1])), zoom: 0 } : {}) };
+  const first = globe ? makeView({ ...middle, zoom: Math.log2(view.projection.scale() / makeView(middle, w, h).projection.scale()) }, w, h) : view;
+  // The one with the whole world on it.
+  const all = makeView({ ...middle, zoom: 0 }, w, h), poles = [90, -90].map((lat) => all.projection([middle.lon, lat]) ?? all.projection([middle.lon, 0.944 * lat])), reach = Math.max(...poles.map((q) => Math.abs(q![1] - all.cy)));
+  const least = Math.min(0, Math.log2((0.49 * h) / reach));
+  const viewAt = (n: number): View | null => {
+    if (!n) return first;
+    const before = made[n - 1]!;
+    if (before.sheet.last) return null;
+    return makeView({ ...middle, zoom: Math.max(least, first.camera.zoom - WIDER * n) }, w, h);
+  };
+  const make = (n: number): { sheet: Sheet; view: View } | null => {
+    const v = viewAt(n), land = !v ? null : n || globe ? store.renderer.landOf(v, store.spaceId, opts) : cover;
+    if (!v || !land) return null;
+    const W = Math.round(v.width), H = Math.round(v.height), was = n ? made[n - 1]!.view : null, last = n > 0 && v.camera.zoom === least;
+    // (Turned with the picture on screen, which alone may be.)
+    const k = was ? was.projection.scale() / v.projection.scale() : 1, r = was ? (was.rotation * Math.PI) / 180 : 0, a = k * Math.cos(r), b = k * Math.sin(r);
+    const world = v.rotation ? null : worldOn(v, W, H), own = within(W, H, edgeOn(v, rim), lonLatToScreen(v, known[0], known[1])!), all = new Uint8Array(W * H);
+    for (let i = 0; i < all.length; i++) if (own[i]) all[i] = land[i];
+    const area = (x: number, y: number): number => {
+      const p = screenToLonLat(v, x, y), q = screenToLonLat(v, x + 1, y), s = screenToLonLat(v, x, y + 1);
+      if (!p || !q || !s) return 0;
+      const by = (u: [number, number]): Pt => [((u[0] - p[0] + 540) % 360) - 180, u[1] - p[1]], [c, d] = by(q), [e, f] = by(s);
+      return Math.abs(c * f - d * e) * Math.cos((p[1] * Math.PI) / 180);
+    };
+    return { view: v, sheet: { w: W, h: H, cover: all, area, before: was && { x: was.cx - a * v.cx + b * v.cy, y: was.cy - b * v.cx - a * v.cy, a, b }, world, last } };
+  };
+  const nth = (n: number): { sheet: Sheet; view: View } | null => { while (made.length <= n) { if (made.length && !made[made.length - 1]) return null; made.push(make(made.length)); } return made[n]; };
+  return { at: (n) => nth(n)?.sheet ?? null, view: (n) => nth(n)!.view };
+}
+/** Where the edges of the world are on a view, row by row (null: none is on it). */
+function worldOn(v: View, w: number, h: number): { from: Int32Array; to: Int32Array } | null {
+  const from = new Int32Array(h), to = new Int32Array(h), lon = v.camera.lon, round = v.projection;
+  let some = false;
+  for (let y = 0; y < h; y++) {
+    const m = screenToLonLat(v, v.cx, y + 0.5), a = m && round([lon - 179.9999, m[1]]), b = m && round([lon + 179.9999, m[1]]);
+    from[y] = a ? Math.max(0, Math.ceil(Math.min(a[0], b![0]) - 0.5)) : w;
+    to[y] = b ? Math.min(w - 1, Math.floor(Math.max(a![0], b[0]) - 0.5)) : -1;
+    if (from[y] > 0 || to[y] < w - 1) some = true;
+  }
+  return some ? { from, to } : null;
+}
+/** An outline (the two ends of each stretch, in degrees) as it lies on a view; across its edges it goes on at the other side. */
+function edgeOn(v: View, rim: Float64Array): Float64Array {
+  const out: number[] = [], lon = v.camera.lon, turned = v.rotation, H = v.height, W = v.width;
+  const put = (a: Pt, b: Pt): void => { if ((a[1] < 0 && b[1] < 0) || (a[1] > H && b[1] > H) || (a[0] > W && b[0] > W)) return; out.push(a[0], a[1], b[0], b[1]); };
+  const on = (x: number, y: number): Pt | null => (turned ? lonLatToScreen(v, x, y) : (v.projection([x, y]) as Pt | null));
+  for (let i = 0; i + 3 < rim.length; i += 4) {
+    const a = on(rim[i], rim[i + 1]), b = on(rim[i + 2], rim[i + 3]);
+    if (!a || !b) continue;
+    const x = (((rim[i] - lon) % 360) + 540) % 360 - 180, y = (((rim[i + 2] - lon) % 360) + 540) % 360 - 180;
+    if (Math.abs(x - y) < 180) { put(a, b); continue; }
+    const u = on(lon - 179.9999, rim[i + 1]), t = on(lon + 179.9999, rim[i + 1]);
+    if (!u || !t) continue;
+    const d: Pt = [t[0] - u[0], t[1] - u[1]], k = x < y ? 1 : -1;
+    put(a, [b[0] - k * d[0], b[1] - k * d[1]]); put([a[0] + k * d[0], a[1] + k * d[1]], b);
+  }
+  return Float64Array.from(out);
+}

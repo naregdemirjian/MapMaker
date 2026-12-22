@@ -213,6 +213,14 @@ export interface RenderOptions {
   referenceBorders?: boolean;
   /** The heights fronts mind where their look says so (D142); the terrain's when absent. */
   frontGround?: { grid: ElevationGrid; key: string; seaLevel?: number } | null;
+  /**
+   * (D668) This is a plan's map (ui/plan), drawn from a world and an engine of its own: the picture of its countries is
+   * kept beside the project's, so that turning from one to the other draws neither again. `borders`: those of `layer`
+   * that are the plan's, dashed over the others (lines of longitudes and latitudes).
+   */
+  plan?: { layer: string; borders: ReadonlyArray<ReadonlyArray<readonly [number, number]>> } | null;
+  /** (D668) The country whose name is being written on the map: the place for it is found as ever and told in lastLabels, and nothing drawn there. */
+  naming?: string | null;
   /** What of the geography is shown (D84): lakes (and from what size), rivers (D99), the coastline. All shown when absent. */
   show?: { lakes?: boolean; minLakeKm2?: number; coastline?: boolean; rivers?: boolean };
   /**
@@ -328,6 +336,12 @@ interface Renew { rects: DeviceRect[]; moment: string }
 const COAST_RIM_KM = 5;
 const EARTH_RADIUS_KM = 6371;
 /** That distance in view pixels (at least one, at most 48). */
+/** How much of each pixel of a picture is filled (0 to 255). */
+export const coverOf = (c: OffscreenCanvas): Uint8Array => {
+  const d = (c.getContext('2d') as OffscreenCanvasRenderingContext2D).getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(d.length >> 2);
+  for (let i = 0; i < out.length; i++) out[i] = d[4 * i + 3];
+  return out;
+};
 const coastRim = (view: View) => Math.min(48, Math.max(1, (COAST_RIM_KM / EARTH_RADIUS_KM) * view.projection.scale()));
 
 interface CountryFillLike { kind: 'color' | 'image' | 'video'; asset?: string; off?: boolean; fit?: 'cover' | 'contain' | 'stretch' | 'tile' | 'fill'; tileSize?: number; play?: 'loop' | 'once'; speed?: number; start?: number; pieces?: FillPieces; gapKm?: number }
@@ -409,6 +423,8 @@ function ease(kind: string | undefined, p: number): number {
 
 export interface LabelInfo {
   text: string;
+  /** (D668) The place for a name being written (RenderOptions.naming): not drawn, and nothing keeps clear of it. */
+  naming?: boolean;
   /** The text as drawn, broken into lines (long names may take two or three). */
   lines: string[];
   x: number; y: number; size: number; style: LabelStyle; entityId: string;
@@ -2190,6 +2206,23 @@ export class MapRenderer {
     return { fills: land(true), borders: land(false), band, outsideBand, rim, coast, coastline };
   }
 
+  /** (D668) How much of each pixel of a view is land (0 to 255), as countries are cut to it: of a view that is not the one on screen, whose own picture stays as it is. Null: nothing on this map ends at a coast. */
+  landOf(view: View, spaceId: string, opts: RenderOptions): Uint8Array | null {
+    const { sheet, sheetSpace, place, planetLakeLeast, region } = this, lakes = this.basemapPainter.lakeFilter;
+    this.sheet = null;
+    try {
+      const c = this.svgMasks(view, spaceId, opts)?.borders;
+      return c ? coverOf(c) : null;
+    } finally { Object.assign(this, { sheet, sheetSpace, place, planetLakeLeast, region }); this.basemapPainter.lakeFilter = lakes; }
+  }
+
+  /** (D668) Whether there is land at a place, as the names of this map are kept on it (known to a fraction of a degree). Null: nothing on this map ends at a coast. */
+  landTest(opts: RenderOptions): ((lon: number, lat: number) => boolean) | null {
+    const terrain = opts.terrain && terrainDrawable() ? opts.terrain : null, seaLevel = Math.round((terrain?.seaLevel ?? 0) * 100) / 100;
+    const mask = opts.basemap ? landMaskOf(opts.basemap) : terrain ? this.terrainMask(terrain.grid, terrain.key, seaLevel) : null;
+    return mask && ((lon, lat) => mask.onLand(lon, lat));
+  }
+
   /**
    * The band along the inside of a coast the terrain decides, `width` pixels wide, white on nothing: the border along
    * the coast in SVG frames (D221, as terrainCoastLine draws it). Null where the terrain does not decide the coast.
@@ -2479,6 +2512,7 @@ export class MapRenderer {
     };
     // Label looks: the project's general style, then each country's own settings.
     const general = parseJSON<Partial<LabelStyle>>(world.get('meta', 'label_style')?.value ?? '{}', {});
+    this.naming = opts.naming ?? null;
     this.labelLook = (id: string, name: string) => {
       const own = parseJSON<{ label?: CountryLabel }>(entities.get(id)?.style ?? '{}', {})?.label ?? null;
       if (own?.hidden) return null;
@@ -2557,7 +2591,7 @@ export class MapRenderer {
       if (!l) looks.set(id, (l = lookById(id, baseLook) ?? baseLook));
       return l;
     };
-    const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
+    const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
@@ -2583,7 +2617,7 @@ export class MapRenderer {
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
       const wars = ls.fronts ? warsAt(world, engine, t, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
-      prepared.push({ ls, states, snap, tg, clip, wars });
+      prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
       layerSig += `|${layerId}|${layer.style}|${clip ? 1 : 0}${wars.length ? `|w:${wars.map((w) => w.join('>')).join(',')}` : ''}`;
@@ -2618,7 +2652,7 @@ export class MapRenderer {
       // for each moment (unless they take up most of the frame, or the view is turned).
       const widestLine = Math.max(...prepared.map((p) => p.ls.borderWidth ?? style.borderWidth));
       let renew: Renew | null = null;
-      const terrName = `territory:${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}`;
+      const terrName = `territory:${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}${opts.plan ? '|plan' : ''}`;
       const moment = `${t.day}:${t.ms}|${opts.mediaSeconds ?? 0}|${lookSig}`;
       const keptNow = this.kept.get(terrName);
       // The kept picture is of this very moment (the view moves while the date stays): none of it is
@@ -3021,9 +3055,9 @@ export class MapRenderer {
         this.fillsLast = fillsAt;
         // (The device box of an animated change: lines drawn apart around it are laid on only there.)
         const boxOf = (g: TransitionGroup, pad: number): Box2 => this.deviceBox(this.groupBox(view, arr, g, false), cm, pad, c.canvas.width, c.canvas.height);
-        if (wantsBorders) for (const { ls, states, snap, tg, clip, wars } of prepared) {
+        if (wantsBorders) for (const { id, ls, states, snap, tg, clip, wars } of prepared) {
           const width = (ls.borderWidth ?? style.borderWidth) * u;
-          const fronts = (on: CanvasRenderingContext2D) => { if (wars.length) this.drawFronts(on, sheet, sp, arr, snap, states, wars, ls.fronts === 'plain', ls.frontColor ?? FRONT_COLOR, Math.max(2.5, 4 * u)); };
+          const fronts = (on: CanvasRenderingContext2D) => { if (wars.length) this.drawFronts(on, sheet, sp, arr, snap, states, wars, ls.fronts === 'plain', ls.frontColor ?? FRONT_COLOR, Math.max(2.5, 4 * u)); if (opts.plan?.layer === id) this.strokePlanned(on, sheet, opts.plan.borders, u); };
           const bl = layerBordersOf(ls.borders);
           // (D7001) Borders of a country's or a group's own; null where there are none.
           const own = ownBordersOf(snap.byOwner.keys(), entityNow, groupNow, bl);
@@ -3935,6 +3969,26 @@ export class MapRenderer {
     c.restore();
   }
 
+  /** (D668) The borders that are a plan's: white dashes on a dark line, over the others. */
+  private strokePlanned(c: CanvasRenderingContext2D, sheet: Sheet, borders: NonNullable<RenderOptions['plan']>['borders'], u: number): void {
+    if (!borders.length) return;
+    let p = this.plannedPaths.get(borders);
+    if (p?.sheet !== sheet.id) {
+      const path = new Path2D();
+      for (const b of borders) {
+        let x = b[0][0];
+        const lon = Float64Array.from(b, (q) => { let l = q[0]; while (l - x > 180) l -= 360; while (x - l > 180) l += 360; return (x = l); });
+        for (const l of sheet.lines(makeRing(lon, Float64Array.from(b, (q) => q[1]), false, true))) addLine(path, l);
+      }
+      this.plannedPaths.set(borders, (p = { sheet: sheet.id, path }));
+    }
+    // (As wide on the screen however small the map: they are to be told from the project's at a glance.)
+    const k = Math.max(1, u);
+    this.strokeLine(c, p.path, 3.4 * k, 'rgba(8,13,20,0.78)', [], 0);
+    this.strokeLine(c, p.path, 1.5 * k, '#ffffff', [5 * k, 5 * k], 0);
+  }
+  private plannedPaths = new WeakMap<object, { sheet: number; path: Path2D }>();
+
   private drawTeeth(ctx: CanvasRenderingContext2D, l: Float32Array, width: number, side: number): void { drawTeeth(ctx, l, width, side); }
 
   /** An arrowhead at the end of a line (or at its start). */
@@ -4551,7 +4605,7 @@ export class MapRenderer {
     const area = globeInView(W, H, cx, cy, R, lon0, lat0, roll);
     if (!area) { this.lastGlobe = null; return; }
     // What the flat picture shows (it is drawn again when any of this changes).
-    const steady = `${engine.revision}|${world.revision}|${spaceId}|${[...opts.passes].join(',')}|${opts.layerIds.join(',')}|${opts.transparent ? 1 : 0}|${opts.basemap ? `${opts.basemap.version}|${opts.basemap.scales.length}` : '-'}|${JSON.stringify(opts.style ?? null)}|${JSON.stringify(opts.basemapStyle ?? null)}|${JSON.stringify(opts.show ?? null)}|${opts.terrain ? `${JSON.stringify(opts.terrain.look)}|${opts.terrain.detail?.key ?? ''}|${opts.terrain.photo?.key ?? ''}|${opts.terrain.seaLevel ?? 0}` : '-'}|${JSON.stringify(opts.transitions ?? null)}|${opts.trails ? `1${opts.trailsSince ? `:${opts.trailsSince.day},${opts.trailsSince.ms}` : ''}` : 0}|${JSON.stringify(opts.layout ?? null)}|${opts.hurried ? 1 : 0}|${assetEpoch()}|${view.unit * k}`;
+    const steady = `${engine.revision}|${world.revision}|${opts.naming ?? ''}|${spaceId}|${[...opts.passes].join(',')}|${opts.layerIds.join(',')}|${opts.transparent ? 1 : 0}|${opts.basemap ? `${opts.basemap.version}|${opts.basemap.scales.length}` : '-'}|${JSON.stringify(opts.style ?? null)}|${JSON.stringify(opts.basemapStyle ?? null)}|${JSON.stringify(opts.show ?? null)}|${opts.terrain ? `${JSON.stringify(opts.terrain.look)}|${opts.terrain.detail?.key ?? ''}|${opts.terrain.photo?.key ?? ''}|${opts.terrain.seaLevel ?? 0}` : '-'}|${JSON.stringify(opts.transitions ?? null)}|${opts.trails ? `1${opts.trailsSince ? `:${opts.trailsSince.day},${opts.trailsSince.ms}` : ''}` : 0}|${JSON.stringify(opts.layout ?? null)}|${opts.hurried ? 1 : 0}|${assetEpoch()}|${view.unit * k}`;
     // (Video fills follow the shot's clock: a moment of their own, see timeMoves.)
     const content = `${steady}|${t.day}|${t.ms}|${opts.mediaSeconds ?? 0}`;
     // The flat picture: around the middle of what is in view (on a grid of 2 degrees, and its pixels to a
@@ -6229,7 +6283,7 @@ export class MapRenderer {
       const pa = piecesAfter.get(id), pb = piecesBefore.get(id);
       // A country nowhere near the view has no label to place (most countries, close in).
       if (vis !== null && !near(pa) && !near(pb)) continue;
-      const name = entities.get(id)?.name;
+      const named = entities.get(id)?.name, naming = id === this.naming, name = named || (naming ? 'New country' : '');
       if (!name) continue;
       const look = this.labelLook(id, name);
       if (!look) continue;
@@ -6240,7 +6294,7 @@ export class MapRenderer {
         const p = view.projection(look.at);
         if (total <= 0 || !p) continue;
         const size = labelSize(look.style, (Math.sqrt(total) * scale * 0.18) / view.unit) * view.unit;
-        out.push({ text: look.text, lines: [look.text], x: p[0], y: p[1], size, style: look.style, entityId: id, priority: Infinity, pinned: true, ...(look.angle ? { angle: look.angle } : {}) });
+        out.push({ text: look.text, lines: [look.text], x: p[0], y: p[1], size, style: look.style, entityId: id, priority: Infinity, pinned: true, ...(look.angle ? { angle: look.angle } : {}), ...(naming ? { naming } : {}) });
         continue;
       }
       const a = pa ? placeSome(pa, look.text, look.style) : null;
@@ -6275,11 +6329,13 @@ export class MapRenderer {
       if (p[0] + hw < 0 || p[0] - hw > view.width || p[1] + hh < 0 || p[1] - hh > view.height) continue;
       // (scale-10) Drawn well larger than fits where it stands: it may only stand where it stays on its own country.
       const stays = fontPx < 0.8 * size ? this.staysOn(view, arr, states, id) : null;
-      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}), ...(stays ? { stays } : {}) });
+      out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}), ...(stays ? { stays } : {}), ...(naming ? { naming } : {}) });
     }
     return out;
   }
 
+  /** (D668) The country whose name is being written, in this frame (RenderOptions.naming). */
+  private naming: string | null = null;
   private progressOf = new WeakMap<Map<number, FaceState>, Map<string, { w: number; p: number }>>();
 
   /**
@@ -6470,7 +6526,8 @@ export class MapRenderer {
       return Math.abs(sx) <= 0.45 * w && Math.abs(sy) <= 0.9 * h ? [sx, sy] : null;
     };
     ctx.save();
-    const sorted = [...labels].sort((a, b) => b.priority - a.priority || b.size - a.size || a.text.localeCompare(b.text));
+    for (const l of labels) if (l.naming) l.drawn = false;
+    const sorted = labels.filter((l) => !l.naming).sort((a, b) => b.priority - a.priority || b.size - a.size || a.text.localeCompare(b.text));
     for (const l of sorted) {
       l.drawn = false;
       const st = l.style;

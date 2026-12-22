@@ -141,7 +141,7 @@ export type DialogName =
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
 // (shell-70, shell-116) `indent`: a line under the one before it; `note`: a few quiet words at its right (what a click does).
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | 'divider';
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | { colours: readonly string[]; now?: string; run: (colour: string) => void; testId?: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.

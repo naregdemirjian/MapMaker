@@ -194,9 +194,56 @@ test('drawn through the project\'s engine: its names, its colours, who holds wha
   assert.equal(s.ground.view({ ...named, words: [{ id: 'w', at: [0, 0], text: 'here' }] }, s.engine), v, 'words change no country');
 });
 
-test('a new country gets the software\'s colour that stands out best from those beside it', () => {
+test('a line cut along a border leaves its countries as they were, but not their outlines: they count as changed for drawing', () => {
+  const s = setup(), m = s.fresh(), { arr } = s.ground, v = s.ground.view(m, s.engine), states = v.engine.partitionState(s.space, s.layer, DAY);
+  v.engine.stateDelta(states);
+  const [a, b] = [s.id.Aldmark, s.id.Bergholt].map((id) => v.facesOf(id)[0]), stamps = [a, b].map((f) => arr.faceStamp(f));
+  assert.ok(s.ground.insert([line([[10, -4], [10, 4]])], false, 1e-6));
+  assert.deepEqual([a, b].map((f) => [arr.faces.get(f)?.is_leaf, arr.faceStamp(f) !== stamps[0] && arr.faceStamp(f) !== stamps[1]]), [[1, true], [1, true]], 'no parcel is split, both outlines have new points');
+  const now = v.engine.partitionState(s.space, s.layer, DAY), d = v.engine.stateDelta(now)!;
+  assert.notEqual(now, states);
+  assert.ok(d.changed.includes(a) && d.changed.includes(b));
+});
+
+test('what is kept for an outline is never another\'s: the project and its copy give their outlines numbers of their own', () => {
+  const s = setup(), theirs = s.world.arrangement(s.space), { arr } = s.ground, [f] = s.ground.view(s.fresh(), s.engine).facesOf(s.id.Aldmark);
+  assert.equal(arr.faceStamp(f), theirs.faceStamp(f), 'not touched yet: the same outline');
+  s.ground.insert([line([[10, -4], [10, 4]])], false, 1e-6);
+  cmd.paintTerritory(s.world, s.engine, { spaceId: s.space, layerId: s.layer, ring: ring(square(12, 0, 2)), value: s.id.Aldmark, snap: 1e-9, mode: { kind: 'correct', t: NEG_INF } });
+  assert.notEqual(arr.faceStamp(f), theirs.faceStamp(f));
+  const mine = new Set(arr.topology().facesCycles.get(f)), both = [...(theirs.topology().facesCycles.get(f) ?? [])].filter((c) => mine.has(c));
+  assert.deepEqual(both, []);
+});
+
+test('land of no one within outlines: a country of it, but for its lakes and what another holds; an outline that runs back along itself takes nothing beyond', () => {
+  const s = setup(), m = s.fresh(), sq = (x: number, y: number, h: number) => ring(square(x, y, h)), hole = (x: number, y: number, h: number) => [...sq(x, y, h)].reverse();
+  const got = s.ground.view(m, s.engine).carve(null, [[sq(0, -30, 12), hole(0, -30, 3)], [sq(20, -30, 9)]], 1e-6)!, one = map(m, got.lands), id = got.made[0];
+  assert.deepEqual([[0, -22], [0, -30], [20, -30], [40, -30], [0, 0]].map(([x, y]) => s.at(one, x, y)), [id, null, id, null, s.id.Aldmark]);
+  // (Up to its neighbour, whose land it is not.)
+  const two = map(one, s.ground.view(one, s.engine).carve(null, [[ring([[-12, 5], [12, 5], [12, 20], [-12, 20]])]], 1e-6)!.lands), upper = two.lands.find((l) => l.id !== id)!.id;
+  assert.deepEqual([[0, 7], [0, 15], [0, 25]].map(([x, y]) => s.at(two, x, y)), [s.id.Aldmark, upper, s.id.Corvia]);
+  const spur = map(two, s.ground.view(two, s.engine).carve(null, [[line([[60, 0], [70, 0], [70, 5], [90, 5], [70, 5], [70, 10], [60, 10], [60, 0]]).slice(0, -1)]], 1e-6)!.lands), third = spur.lands[2].id;
+  assert.deepEqual([[65, 5], [80, 5.5], [80, 4.5], [120, 0], [0, -60]].map(([x, y]) => s.at(spur, x, y)), [third, null, null, null, null]);
+  assert.equal(new Set(spur.lands.map((l) => l.colour)).size, 3, 'none has the colour of another, though none lies beside it');
+  for (const [x, y] of [[0, -22], [0, -30], [20, -30], [0, 15], [65, 5], [80, 5.5], [120, 0]]) { const r = s.again(spur); assert.equal(s.at(r.m, x, y, r.g), s.at(spur, x, y), 'read again: the same'); }
+});
+
+test('the outline of what a country holds, and of what no one does; places close to each other are told one from the next', () => {
+  const s = setup(), v = s.ground.view(s.fresh(), s.engine), round = (id: string | null) => { const r = v.rimOf(id); let n = 0; for (let i = 0; i < r.length; i += 4) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n; };
+  assert.ok(Math.abs(round(s.id.Aldmark) - 80) < 0.1, 'all round it');
+  assert.ok(Math.abs(round(null) - (80 + 80 - 40 + 64)) < 0.2, 'not where two countries meet');
+  assert.ok(Math.abs(v.between(s.id.Aldmark, s.id.Bergholt).reduce((n, b) => { for (let i = 1; i < b.length; i++) n += Math.hypot(b[i][0] - b[i - 1][0], b[i][1] - b[i - 1][1]); return n; }, 0) - 20) < 0.1);
+  const near = v.ownersNearby(), r = rng(5);
+  for (let i = 0, x = 0, y = 0; i < 4000; i++) { x += r.float(-1.5, 1.5); y += r.float(-1.5, 1.5); if (Math.abs(x) > 60 || Math.abs(y) > 50) x = y = 0; const p = lonLatToVec(x, y); assert.equal(near(p), v.ownerAt(p), `${x} ${y}`); }
+});
+
+test('a new country gets a colour well apart from those beside it, and of those the one the others of the map have least', () => {
   assert.notEqual(colourBeside(['#c8553d', '#d9a441']), '#c8553d');
   for (const c of cmd.PALETTE) assert.notEqual(colourBeside([c]), c);
+  const had: string[] = [];
+  for (let i = 0; i < cmd.PALETTE.length; i++) had.push(colourBeside([], had));
+  assert.ok(new Set(had.slice(0, 7)).size === 7 && new Set(had).size >= 9, had.join());
+  assert.notEqual(colourBeside(['#3d5a80'], ['#c8553d', '#5e60ce']), '#2f7f8f', 'never close to a neighbour\'s, however seldom it is had');
 });
 
 test('many cuts, joins and takings by lot: kept and read again, the same map each time', () => {

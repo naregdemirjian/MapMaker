@@ -109,9 +109,10 @@ export function judgeLine(drawn: readonly Pt[], at: LandAt, { sure = false, far 
     i = j;
   }
   // (How far it reaches beyond what it crosses: on land hardly at all, or it is on its way somewhere.)
-  const beyond = (l: string[]) => l.reduce((n, o) => n + (o ? STEP : 0.7), 0);
+  // At sea it may begin the further out the more land it crosses.
+  const goesOn = (l: string[]): boolean => { const on = l.filter(Boolean).length * STEP, sea = l.length * STEP - on; return on + 0.28 * sea > (on ? BEYOND : Math.max(BEYOND, 0.1 * crossed * STEP)); };
   if (!runs.length || crossed * STEP < lengthOf(line) * 0.55) return arrow;
-  if (!sure && (beyond(lands.slice(0, first)) > BEYOND || beyond(lands.slice(last)) > BEYOND)) return arrow;
+  if (!sure && (goesOn(lands.slice(0, first)) || goesOn(lands.slice(last)))) return arrow;
   return { kind: 'border', line, lands: [...new Set(runs.map((r) => r.land))], runs };
 }
 

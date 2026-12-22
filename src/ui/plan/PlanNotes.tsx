@@ -9,6 +9,7 @@ import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
 import { store, useStore, type MenuItem } from '../store.ts';
+import { useHand } from './map-hand.ts';
 import { findInNotes, nextNote, notesFull, openPlan, pickNote, planBack, planNow, takeNoteAway, usePlan, usePlanPart, writeNote } from './plan.ts';
 import { planning, setPlanHand, turn, useSides } from './turn.ts';
 
@@ -27,8 +28,11 @@ export const PlanLine = () => <div className="options-bar plan-line plan-only" d
 
 /** What Plan's bottom line says: what the hand would do now, else what can be done. */
 export function PlanHint() {
-  const says = usePlanPart((p) => p.says);
-  return <span className="status-hint plan-only" data-testid="plan-hint"><b>Plan (\)</b> · {keyWords(says ?? 'Type: a note · Ctrl+Enter: the next note · Right click a note: more')}</span>;
+  const says = usePlanPart((p) => p.says), can = useHand((h) => h.can);
+  const all = can === 'countries' ? 'Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a country: it takes it · Right click: more'
+    : can === 'words' ? 'Type: a note · Click the map: write there · Drag: an arrow · Right click: more'
+      : 'Type: a note · Ctrl+Enter: the next note · Right click a note: more';
+  return <span className="status-hint plan-only" data-testid="plan-hint"><b>Plan (\)</b> · {keyWords(says ?? all)}</span>;
 }
 
 const areaOf = (id: string) => list?.querySelector<HTMLTextAreaElement>(`.plan-note[data-id="${id}"] textarea`) ?? null;
