@@ -142,6 +142,25 @@ function eachBox(c: CanvasRenderingContext2D, boxes: Array<{ vb: BBox; cut: numb
   }
 }
 
+let grainCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
+/** (D8010) The paper grain: 256 pixels square, white or black at up to 5 in 100, fine specks over soft blots; the same every time. */
+function grainTile(): HTMLCanvasElement | OffscreenCanvas {
+  if (grainCanvas) return grainCanvas;
+  const N = 256, cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+  const cc = cv.getContext('2d') as CanvasRenderingContext2D, img = cc.createImageData(N, N), d = img.data;
+  let a = 12345;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const coarse = new Float32Array(32 * 32).map(() => rnd() * 2 - 1);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / 8, v = y / 8, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, at = (i: number, j: number) => coarse[(j & 31) * 32 + (i & 31)];
+    const blot = (at(i0, j0) * (1 - fu) + at(i0 + 1, j0) * fu) * (1 - fv) + (at(i0, j0 + 1) * (1 - fu) + at(i0 + 1, j0 + 1) * fu) * fv;
+    const g = (rnd() * 2 - 1) * 0.6 + blot * 0.4, o = (y * N + x) * 4, k = g > 0 ? 255 : 0;
+    d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = Math.abs(g) * 255 * 0.055;
+  }
+  cc.putImageData(img, 0, 0);
+  return (grainCanvas = cv);
+}
+
 const shoreCache = new WeakMap<Thing, { key: string; geom: number[] }>();
 /** (D8004) A river's line to the shore: cut where it first runs into the sea after having been on land. */
 function riverToShore(t: Thing, hs: Heights, sea: number): number[] {
@@ -744,6 +763,8 @@ export class FlatPainter {
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'high';
       c.drawImage(gp.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      // (D8010) A mild paper grain, in the screen's pixels (it holds to the map as it is moved).
+      if (f.marks.grain && !part) { const pt = c.createPattern(grainTile() as CanvasImageSource, 'repeat'); if (pt) { pt.setTransform(new DOMMatrix([1, 0, 0, 1, x.e, x.f])); c.fillStyle = pt; c.fillRect(x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a); } }
       c.restore();
     }
     if (part === 'colours' || part === 'shading') return;

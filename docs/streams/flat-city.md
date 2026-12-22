@@ -13,7 +13,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
 
 - **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
-  recommended). Built: steps 1 to 4 (D8001 to D8004). Next: steps 5 to 12 of the plan, in order.
+  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012). **Open: step 9, finer ground** (measured, D8009: needs a
+  session of its own); textures of woods, rock and water; valleys carved by water in a built range; city maps'
+  own overhaul. The user has not yet seen the result in their own app.
 
 ## What the user asked for
 

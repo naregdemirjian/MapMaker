@@ -239,8 +239,9 @@ export type FlatViewId = 'flat' | 'light' | 'terrain';
 export interface FlatLevel { id: string; name: string; z: number }
 export const GROUND_LEVEL = 'ground';
 /** The drawn parts a look can carry (D631): ticks in the look's window; each look turns on its own for a map newly set to it. */
-export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean; hachures: boolean }
-export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false, hachures: false };
+export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean; hachures: boolean; /** (D8010) A mild paper grain over the ground: on unless turned off. */ grain: boolean }
+/** (The grain is no drawn part of a look: it stays on through a change of look.) */
+export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false, hachures: false, grain: true };
 export const MARK_NAMES: Array<{ id: keyof FlatMarks; name: string; hint: string }> = [
   { id: 'lining', name: 'Lines along the shore', hint: 'Fine lines in the sea, following the coast, as on old charts' },
   { id: 'hachures', name: 'Hachures', hint: 'Hills drawn as short strokes down the slope, heavier where steeper, as on old engraved maps' },
@@ -248,12 +249,13 @@ export const MARK_NAMES: Array<{ id: keyof FlatMarks; name: string; hint: string
   { id: 'grid', name: 'Drawing grid', hint: 'A grid in round lengths over the map' },
   { id: 'measures', name: 'Measured lines', hint: 'The map\'s width and height as measuring lines with ticks' },
   { id: 'glow', name: 'Glow on bright roads', hint: 'A soft light round roads that are light in colour' },
+  { id: 'grain', name: 'Paper grain', hint: 'A mild grain over the ground, a few parts in a hundred lighter and darker' },
 ];
 /** The ticks a look turns on for a map newly set to it (a map already in it keeps what it had). */
 export interface FlatSheet { on: boolean; title: string; subtitle: string; frame: boolean; legend: boolean; scale: boolean; north: boolean; grid: boolean; /** (D637) A street and place index in a column at the right of the sheet (the grid is drawn with it). */ index: boolean; /** (D643) A small map of the wider map with this one's place on it (a linked map only). */ locator: boolean }
 export const DEFAULT_SHEET: FlatSheet = { on: false, title: '', subtitle: '', frame: true, legend: true, scale: true, north: true, grid: false, index: false, locator: false };
 export const LOOK_MARKS: Partial<Record<FlatLookId, Partial<FlatMarks>>> = { old: { lining: true, rose: true, hachures: true }, blueprint: { grid: true, measures: true }, film: { glow: true } };
-export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true, hachures: m.hachures === true }; };
+export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true, hachures: m.hachures === true, grain: m.grain !== false }; };
 
 const isGroup = (g: unknown): g is FlatGroup => GROUPS.some((x) => x.id === g);
 const isStep = (g: unknown): g is BuildStep => BUILD_STEPS.some((x) => x.id === g);
@@ -427,7 +429,7 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
     if (Math.max(w, h) > side * 1.0001) throw new Error(`This map can be at most ${Math.round(side).toLocaleString('en')} m across.`);
   }
   // A map newly set to a look takes the drawn parts that look carries (D631); one already in it keeps its own.
-  const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}) } : now.marks;
+  const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}), grain: now.marks.grain } : now.marks;
   const ground = patch.ground === null ? null : patch.ground ? { ...(now.ground ?? { ...DEFAULT_GROUND, cell: groundCellFor(now.width, now.height) }), ...patch.ground } : now.ground;
   const next: FlatSettings = { ...now, ...patch, marks, ground, sheet: { ...now.sheet, ...(patch.sheet ?? {}) } } as FlatSettings;
   return run(world, label, (tx) => { tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat: next }) }); });

@@ -11,7 +11,7 @@ import { Api } from '../api.ts';
 import { indexOfMap, indexCsv } from '../../domain/flat-index.ts';
 import { openEditIn, EDITABLE } from '../linked.ts';
 import { BUILD_STEPS, MAKE_STEPS, HELP_STEPS, GROUPS, UNITS, CLOSE_VERSION, flatOf, thingsOf, thingCount, thingById, setFlat, seaIn, seaFrom, seaYearMoved, updateThing, removeThings, addLayer, changeLayer, deleteLayer, unitOf, formatLength, fieldUnit, toField, fromField, groundCellFor, KIND_GROUP, type BuildStep, type FlatGroup, type FlatSettings, type FlatUnit, type FlatLookId } from '../../domain/flat.ts';
-import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone } from '../../domain/flat-ground.ts';
+import { GROUND_BRUSHES, GROUND_RECIPES, applyRecipe, heightsFromPicture, heightsOf, contourIntervalOf, hasGroundTiles, groundYears, groundYearGone, waterMisfits, fitGroundToWater } from '../../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoothRoad } from '../../domain/flat-things.ts';
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
@@ -347,6 +347,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
         {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <LenInput min={0.1} max={1000} step={0.5} value={t.water.rise} onValue={(v) => set('water', { rise: v })} testId="water-rise" /></label><span className="muted">Click in a hollow.</span></>}
         {t.water.mode === 'draw-lake' && <><label className="inline" title="A clicked lake's shore is rounded (a lake dragged free hand follows your hand)"><input type="checkbox" checked={t.water.curved !== false} onChange={(e) => set('water', { curved: e.target.checked })} data-testid="water-curved" /> Curved</label><span className="muted">Drag round the shore free hand, or click round it.</span></>}
         {drafting}
+        <WaterFit spaceId={spaceId} />
       </>}
       {t.step === 'land' && <>
         <KindChooser block="area" value={t.land.cover} onChoose={(k) => set('land', { cover: k.id })} testId="land-cover" />
@@ -460,6 +461,16 @@ function GroundYears({ spaceId, now, from }: { spaceId: string; now: number; fro
     ))}
     {from === null && years.length > 0 && <span className="muted" data-testid="ground-year-all">A stroke changes all years alike.</span>}
   </>;
+}
+
+/** (D8011) The waters the ground no longer fits, and one press that settles them (the waters stay; the ground is fitted). */
+function WaterFit({ spaceId }: { spaceId: string }) {
+  const s = useStore();
+  const waters = s.world ? thingsOf(s.world, spaceId).filter((x) => x.kind === 'lake' || x.kind === 'river') : [];
+  const bad = s.world && waters.length ? waterMisfits(s.world, spaceId, waters) : [];
+  if (!bad.length) return null;
+  return <span className="names-row" data-testid="water-misfits"><span className="muted" title="A lake with ground standing above its water, or a river that would have to climb: marked on the map with a ring">{bad.length === 1 ? `1 ${bad[0].kind} no longer fits the ground.` : `${bad.length} waters no longer fit the ground.`}</span>
+    <button className="small" onClick={() => s.execute((w) => fitGroundToWater(w, spaceId, waters, s.flatFromYear ? (s.renderer?.flatPainter.year ?? null) : null))} title="Levels the ground under each such lake and gives each such river a bed that never climbs. The waters themselves stay as you drew them. One Undo takes it back." data-testid="water-fit">Fit the ground</button></span>;
 }
 
 function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {

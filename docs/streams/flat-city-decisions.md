@@ -81,3 +81,19 @@ The user: "start the steps and do them all automatically". The five decisions of
   the brush's body times ridged noise, bent; Detail 0.7 at first (0: plain), "Another shape" for other ridges; the
   same stroke gives the same land. Instant (no flow worked out: valleys are the noise's, not carved by water).
 - Checked in the app on an Empty region, by hand (`kit/tour7.mjs`, `built/steps5-8.jpg`). Not kept: nothing tried.
+
+## D8009 to D8012: the last steps; finer ground measured, not built (22 December 2026)
+
+- **D8009, finer ground: not built.** Measured in the test browser on a region (700,000 cells): the whole ground
+  picture is drawn again in 60 to 210 ms after a change. The next finer round cell (200 m for 500 m) is 6 times the
+  cells: about 0.4 to 1.3 s a stroke, and what it does to memory, saving and kept projects is not measured. It needs
+  a session of its own (finer cells only where worked, or the picture made in parts). Near in, relief stays soft.
+- **D8010, paper grain** (decision 3 as recommended): a mild grain over the ground in the screen's pixels, up to 5
+  in 100, a tick in the look's drawn parts ("Paper grain", on unless turned off; kept through a change of look).
+  Woods, rock and water textures of their own: not built.
+- **D8011, waters that fit.** In the Water step a ring marks a lake with ground above its water or a river that
+  would climb (more than a 150th of the map's height scale); "Fit the ground" levels under the lake and gives the
+  river a bed that never climbs, one Undo. The waters stay as drawn; nothing is done unasked.
+- **D8012, the starts remade.** Rolling hills, Hills and ridges and An island are built with ridged noise, with
+  plains between the heights (before: soft lumps). Kept maps are untouched (a start is only made when asked).
+- Checked in the app (`kit/tour8.mjs`, `built/steps10-12.jpg`); 1,638 tests pass, type check and build pass.

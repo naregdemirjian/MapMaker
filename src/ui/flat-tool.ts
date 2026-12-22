@@ -13,7 +13,7 @@ import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
 import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
-import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel } from '../domain/flat-ground.ts';
+import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
@@ -2016,6 +2016,14 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     if (layoutKind(store.flatTool.layout.id).centre) {
       const s = toScreen(view, place.centre[0], place.centre[1]);
       ctx.beginPath(); ctx.arc(s[0], s[1], 6, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+  }
+  // (D8011) In the Water step: a ring where a lake or river no longer fits the ground.
+  if (store.tool === 'build' && store.flatTool.step === 'water' && store.world) {
+    const waters = thingsOf(store.world, store.spaceId).filter((t) => t.kind === 'lake' || t.kind === 'river');
+    for (const m of waters.length ? waterMisfits(store.world, store.spaceId, waters) : []) {
+      const sc = toScreen(view, m.at[0], m.at[1]);
+      ctx.beginPath(); ctx.arc(sc[0], sc[1], 9, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#ffb300'; ctx.lineWidth = 2; ctx.stroke();
     }
   }
   // The ground brush.
