@@ -60,6 +60,8 @@ export const signRoom = (n: number) => 1 - smooth((n - 2.2) / 3.2);
  * share of its size) and how much of it is there (the rest of it is a point of light). Each changes smoothly as the
  * signs move apart or together.
  */
+/** The clear room a sign keeps from the next, as a share of its width: signs side by side do not touch. */
+const GAP = 0.16;
 export function signShares(x: ArrayLike<number>, y: ArrayLike<number>, size: ArrayLike<number>, order: ArrayLike<number>, allow: ArrayLike<number> | null, n: number): { scale: Float32Array; share: Float32Array } {
   const scale = new Float32Array(n), share = new Float32Array(n);
   let most = 1;
@@ -72,7 +74,7 @@ export function signShares(x: ArrayLike<number>, y: ArrayLike<number>, size: Arr
     let free = Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const list = cells.get(cellOf(cx + dx, cy + dy));
-      if (list) for (const j of list) { const d = Math.hypot(x[j] - x[i], y[j] - y[i]) - 0.5 * size[j] * scale[j] * share[j]; if (d < free) free = d; }
+      if (list) for (const j of list) { const d = Math.hypot(x[j] - x[i], y[j] - y[i]) - 0.5 * size[j] * scale[j] * share[j] - GAP * size[i]; if (d < free) free = d; }
     }
     const q = clamp(free / (0.5 * size[i]));
     const s = Math.max(0.6, q), a = may * smooth((q - 0.36) / 0.24);

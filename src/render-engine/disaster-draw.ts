@@ -231,8 +231,9 @@ function stamp(ctx: Ctx, sp: Picture, x: number, y: number, size: number, rot = 
   if (rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(sp, -size / 2, -size / 2, size, size); ctx.restore(); } else ctx.drawImage(sp, x - size / 2, y - size / 2, size, size);
   ctx.globalAlpha = was;
 }
-function words(ctx: Ctx, text: string, x: number, y: number, px: number, o: { colour?: string; bold?: boolean; alpha?: number } = {}): void {
+function words(ctx: Ctx, text: string, x: number, y: number, px: number, o: { colour?: string; bold?: boolean; alpha?: number; shape?: ArrayLike<number> | null } = {}): void {
   ctx.save();
+  if (o.shape) { ctx.transform(o.shape[0], o.shape[1], o.shape[2], o.shape[3], x, y); x = 0; y = 0; }
   ctx.globalAlpha *= o.alpha ?? 1;
   ctx.font = `${o.bold ? '600 ' : ''}${px.toFixed(1)}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -326,10 +327,12 @@ export interface LooksFrame {
   mediaSeconds?: number;
   /** The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none; nothing is cut). Asked for only when needed. */
   land: () => { canvas: CanvasImageSource; key: string } | null;
+  /** The picture is laid on a globe: what is drawn round on the screen elsewhere (a sign, a point of light) is round on the ground here, so that it is round on the globe. */
+  onSphere?: boolean;
 }
 
 /** (For tests: what the last frame drew, and what it cost: `ms` all of ours, `card` the graphics card's share of it.) */
-export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0 };
+export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, sphere: false };
 
 const pictureSheet = { now: null as PictureSheet | null };
 const layers = new StampLayers();
@@ -423,6 +426,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const k0 = (S * Math.hypot(m.a, m.b)) / Rkm, perDeg = Rkm * rad;
 
   // ---- Which strikes are in the picture, where, and how the map stretches the ground there.
+  const wrapped = !!f.onSphere;
   let nv = 0;
   for (let g = 0; g < groups.length; g++) {
     const G = groups[g], s = G.s, ex = G.look.extras, long = (ex?.smoke ? 420 : 0) + (ex?.fallout ? 260 : 0);
@@ -454,7 +458,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       nv++;
     }
   }
-  lastLooks.seen = nv;
+  lastLooks.seen = nv; lastLooks.sphere = wrapped;
   if (!nv) { lastLooks.ms = nowMs() - began; return; }
   // How crowded each place is: a point of light is smaller and fainter the more crowd round it.
   const crowd = new Crowd(W, H, CROWD_CELL * u);
@@ -465,7 +469,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const L = layers, sh4 = [1, 0, 0, 1], M = [0, 0, 0, 0], M2 = [0, 0, 0, 0];
   const dotS = slotOf('dot', 64, DOT), flashS = slotOf('flash', 64, FLASH), fireS = slotOf('fire', 64, FIRE), emberS = slotOf('ember', 64, EMBER), sootS = slotOf('soot', 64, SOOT), softS = slotOf('soft', 64, SOFT), coreS = slotOf('core', 64, CORE);
   const cal = calendarOfSpace(space);
-  const labels: Array<{ x: number; y: number; text: string; px: number; alpha: number; colour?: string }> = [];
+  const labels: Array<{ x: number; y: number; text: string; px: number; alpha: number; colour?: string; shape?: number[] | null }> = [];
   const zones: Array<{ x: number; y: number; shape: number[]; r: number; km: number; sign: boolean }> = [];
   const signs: number[] = [];
   const named: Array<{ i: number; r: number[]; rings: ReturnType<typeof nuclearRings> }> = [];
@@ -479,6 +483,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     if (!seenIn.has(g)) { seenIn.add(g); if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
     const c = Math.cbrt(kt), gr = G.ground, least = !style?.trueSize, yf = yieldShare(kt);
     const shape = [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]];
+    // (What is round on the screen far out: on a globe's picture, round on the ground.)
+    const rd = wrapped ? shape : ROUND;
     const playing = Number.isFinite(sec) && sec < STRIKE_SECONDS && !G.tried;
 
     if (look.appearance === 'symbol') { if (stays > 0) { signs.push(i); if (playing && sec < 1.2) lastLooks.playing++; } }
@@ -489,7 +495,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       const near = nearOf(Hs, u), small = least ? yf * thin * u : 0;
       if (playing) lastLooks.playing++;
       // (Far out a round point; nearer, stretched as the map stretches the ground.)
-      sh4[0] = lerp(1, shape[0], near); sh4[1] = lerp(0, shape[1], near); sh4[2] = lerp(0, shape[2], near); sh4[3] = lerp(1, shape[3], near);
+      sh4[0] = lerp(rd[0], shape[0], near); sh4[1] = lerp(rd[1], shape[1], near); sh4[2] = lerp(rd[2], shape[2], near); sh4[3] = lerp(rd[3], shape[3], near);
       const pace = lots.pace[j];
       const mo = playing ? strikeMoment(sec, { pace, reach: lots.reach[j], stretch: lots.stretch[j] }) : SETTLED;
       // The burnt ground (stays): out to about where most houses fell, its edge uneven, each turned its own way; far out a soft dark spot.
@@ -497,15 +503,15 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       if (burnA > 0.004 && half > 0.2) {
         const spot = least ? 1 - smooth((trueHalf / u - 5) / 7) : 0;
         if (spot < 1) { const v = lots.burn[j], tn = lots.turn[j]; mul(sh4, half * Math.cos(tn), half * Math.sin(tn), -half * Math.sin(tn), half * Math.cos(tn), M); L.put(L.burn, slotOf(`burn:${v}`, 192, () => burnPicture(v)), x, y, M[0], M[1], M[2], M[3], burnA * (1 - spot)); }
-        if (spot > 0) L.dot(L.burn, sootS, x, y, 2.9 * half, burnA * spot);
+        if (spot > 0) L.spot(L.burn, sootS, x, y, 2.9 * half, burnA * spot, rd);
       }
       // Fires in the ruins, dying down over days: close in small points, each strike its own scatter; far out one glow,
       // as a town burning is seen at night, and where many burn their light adds up.
       const on = mo.fires * firesAt(age) * stays;
       if (on > 0.004) {
         if (near < 1 && least) {
-          L.dot(L.fire, softS, x, y, Math.max(21 * small, 3.2 * Hs), 0.4 * on * (1 - near));
-          L.dot(L.fire, coreS, x, y, Math.max(7.5 * small, 1.1 * Hs), Math.min(1, 1.7 * on) * (1 - near));
+          L.spot(L.fire, softS, x, y, Math.max(21 * small, 3.2 * Hs), 0.4 * on * (1 - near), rd);
+          L.spot(L.fire, coreS, x, y, Math.max(7.5 * small, 1.1 * Hs), Math.min(1, 1.7 * on) * (1 - near), rd);
         }
         if (near > 0) {
           let st = (s.seed[j] * 2654435761) >>> 0 || 1;
@@ -539,10 +545,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
           L.put(L.cloud, slotOf(`cloud:${v}:${tone}`, CLOUD_PX, () => cloudPicture(v, tone)), cx, cy, M[0], M[1], M[2], M[3], cl.alpha * near);
         }
         // The fireball (white, then yellow, orange, dark red) and the flash (half a second of white): both add light.
-        if (mo.fireball) L.dot(L.light, fireS, x, y, 2.6 * Math.max(3.6 * small, mo.fireball.radius * R), mo.fireball.alpha);
-        if (mo.flash) L.dot(L.light, flashS, x, y, 2 * Math.max(13 * small, (mo.flash.radius / 15) * 1.15 * Ls), mo.flash.alpha);
+        if (mo.fireball) L.spot(L.light, fireS, x, y, 2.6 * Math.max(3.6 * small, mo.fireball.radius * R), mo.fireball.alpha, sh4);
+        if (mo.flash) L.spot(L.light, flashS, x, y, 2 * Math.max(13 * small, (mo.flash.radius / 15) * 1.15 * Ls), mo.flash.alpha, sh4);
       }
-      if (look.extras?.name && !G.th.set && stays > 0) labels.push({ x, y: y + Math.max(1.3 * Hs, 4 * u) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
+      if (look.extras?.name && !G.th.set && stays > 0) labels.push({ x, y: y + Math.max(1.3 * Hs, 4 * u) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays, shape: wrapped ? shape : null });
     } else if (stays > 0) {
       // Rings: each effect's reach. Summed over all the strikes, so that where they overlap there is one outline and one
       // tint for each effect. Far out a strike's rings keep a least size, so that the attack's reach is still seen.
@@ -552,7 +558,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       const outer = rings[0] * k, near = least ? smooth((outer / u - 7) / 9) : 1, floor = 7.5 * yf * u;
       const r0 = Math.max(outer, least ? floor : 0) * come;
       if (r0 >= 0.5 * u) {
-        sh4[0] = lerp(1, shape[0], near); sh4[1] = lerp(0, shape[1], near); sh4[2] = lerp(0, shape[2], near); sh4[3] = lerp(1, shape[3], near);
+        sh4[0] = lerp(rd[0], shape[0], near); sh4[1] = lerp(rd[1], shape[1], near); sh4[2] = lerp(rd[2], shape[2], near); sh4[3] = lerp(rd[3], shape[3], near);
         const q = r0 / rings[0];
         const r1 = rings[1] * q * near, r2 = rings[2] * q * near, r3 = lerp(0.42 * r0, rings[3] * q, near);
         L.rings(x, y, sh4, r0, r1, r2, r3, stays);
@@ -561,7 +567,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
         const fb = Math.max(rings[4] * q, least ? 1.2 * u : 0);
         if (fb > 0.4) L.ring(L.mark, x, y, sh4, fb / 2, fb, 0.96, 0.84, 0.28, stays * lerp(0.85, 1, near));
         if (style?.ringNames !== false && come >= 1 && outer >= 22 * u) named.push({ i, r: [r0, r1, r2, r3, rings[4] * q], rings: nuclearRings(kt, gr ? 'ground' : 'air') });
-        if (look.extras?.name && !G.th.set) labels.push({ x, y: y + Math.max(8 * u, r0 * Math.abs(sh4[3])) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
+        if (look.extras?.name && !G.th.set) labels.push({ x, y: y + Math.max(8 * u, r0 * Math.abs(sh4[3])) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays, shape: wrapped ? shape : null });
       }
     }
 
@@ -615,19 +621,19 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       const colour = style?.colour ?? SIGN_COLOUR, arrive = signArrival(sec), flick = f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + G.lots.flicker[j])) : 1;
       let col = colours.get(colour);
       if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)) }; colours.set(colour, col); }
-      const a = share[q], thin = vthin[i];
+      const a = share[q], thin = vthin[i], rd = wrapped ? [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]] : ROUND;
       if (a > 0.004) {
         const drawn = size * scale[q];
-        L.dot(L.halo, col.halo, x, y, 3.2 * drawn, 0.42 * a * stays * arrive.glow * flick);
-        if (arrive.ring) L.ring(L.arrive, x, y, [1, 0, 0, 1], arrive.ring.radius * drawn * 0.5, Math.max(1.2 * u, 0.06 * drawn), col.rgb[0], col.rgb[1], col.rgb[2], arrive.ring.alpha * a * stays);
+        L.spot(L.halo, col.halo, x, y, 3.2 * drawn, 0.42 * a * stays * arrive.glow * flick, rd);
+        if (arrive.ring) L.ring(L.arrive, x, y, rd, arrive.ring.radius * drawn * 0.5, Math.max(1.2 * u, 0.06 * drawn), col.rgb[0], col.rgb[1], col.rgb[2], arrive.ring.alpha * a * stays);
         const sign = style?.sign ?? 'trefoil';
-        L.dot(L.sign, slotOf(`sign:${sign}:${colour}`, 160, () => signPicture(sign, colour)), x, y, drawn * arrive.scale, a * stays);
+        L.spot(L.sign, slotOf(`sign:${sign}:${colour}`, 160, () => signPicture(sign, colour)), x, y, drawn * arrive.scale, a * stays, rd);
         lastLooks.symbols++;
         if (a > 0.98 && scale[q] > 0.98) full.push(q);
       }
       if (a < 0.996) {
         const r = (5 + 3.2 * Math.cbrt(kts[q] / 100)) * thin * u;
-        L.dot(L.point, dotS, x, y, 2 * r * (Number.isFinite(sec) ? arrive.scale : 1), 0.85 * clamp(0.45 + 0.55 * thin) * (1 - a) * stays * flick * (Number.isFinite(sec) ? Math.min(2, arrive.glow) : 1));
+        L.spot(L.point, dotS, x, y, 2 * r * (Number.isFinite(sec) ? arrive.scale : 1), 0.85 * clamp(0.45 + 0.55 * thin) * (1 - a) * stays * flick * (Number.isFinite(sec) ? Math.min(2, arrive.glow) : 1), rd);
         lastLooks.points++;
       }
     }
@@ -646,7 +652,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
           const rect: [number, number, number, number] = [sx[q] - half, y - 0.6 * fs, sx[q] + half, y + 0.6 * fs];
           if (placed.some((p, k) => k !== own.get(q) && p[0] < rect[2] && p[2] > rect[0] && p[1] < rect[3] && p[3] > rect[1])) return;
           placed.push(rect);
-          labels.push({ x: sx[q], y, text, px: fs, alpha: staysAt(look.style, vage[i]) * (Number.isFinite(sec) ? smooth((sec - 0.25) / 0.4) : 1) });
+          labels.push({ x: sx[q], y, text, px: fs, alpha: staysAt(look.style, vage[i]) * (Number.isFinite(sec) ? smooth((sec - 0.25) / 0.4) : 1), shape: wrapped ? [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]] : null });
         });
       }
     }
@@ -682,7 +688,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     ctx.restore();
     const nx = z.x + (z.shape[0] - z.shape[2]) * z.r * Math.SQRT1_2, ny = z.y + (z.shape[1] - z.shape[3]) * z.r * Math.SQRT1_2;
     if (z.r > 26 * u && z.sign) stamp(ctx, signPicture('trefoil', SIGN_COLOUR), nx, ny, 20 * u);
-    if (z.r > 60 * u) words(ctx, `Danger zone · ${z.km >= 10 ? z.km.toFixed(0) : z.km.toFixed(1)} km`, z.x - z.shape[2] * z.r, z.y - z.shape[3] * z.r - 9 * u, 11.5 * u, { colour: SIGN_COLOUR });
+    if (z.r > 60 * u) words(ctx, `Danger zone · ${z.km >= 10 ? z.km.toFixed(0) : z.km.toFixed(1)} km`, z.x - z.shape[2] * z.r, z.y - z.shape[3] * z.r - 9 * u, 11.5 * u, { colour: SIGN_COLOUR, shape: wrapped ? z.shape : null });
     lastLooks.zones++;
   }
   // The rings' names, each at the top of its ring where it has room (not over the ring inside it, nor the one outside): the largest strikes' first, a few dozen at most.
@@ -695,16 +701,17 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
         const r = g.r[l], inner = l + 1 < 5 ? g.r[l + 1] : 0, d = g.rings[l];
         if (r < 22 * u || r - inner < 1.5 * fs || r - above0 < 1.5 * fs) continue;
         const short = RING_NAMES[d.key], km = d.km >= 10 ? `${d.km.toFixed(0)} km` : `${d.km.toFixed(1)} km`;
-        words(ctx, r > 62 * u ? `${short} · ${km}` : short, vx[i] - vsh[4 * i + 2] * r, vy[i] - top * r + 0.85 * fs, fs, { colour: d.color });
+        words(ctx, r > 62 * u ? `${short} · ${km}` : short, vx[i] - vsh[4 * i + 2] * r, vy[i] - top * r + 0.85 * fs, fs, { colour: d.color, shape: wrapped ? [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]] : null });
         above0 = r;
       }
     }
   }
-  for (const n of labels) { words(ctx, n.text, n.x, n.y, n.px, { alpha: n.alpha, colour: n.colour }); lastLooks.names++; }
+  for (const n of labels) { words(ctx, n.text, n.x, n.y, n.px, { alpha: n.alpha, colour: n.colour, shape: n.shape }); lastLooks.names++; }
   ctx.restore();
   lastLooks.ms = nowMs() - began;
 }
 
+const ROUND: readonly number[] = [1, 0, 0, 1];
 /** A strike past its seconds, or where no clock runs: only what stays. */
 const SETTLED: StrikeMoment = { flash: null, fireball: null, shock: null, cloud: null, ground: 1, fires: 1 };
 /** The reaches of a strike's effects, km (as `nuclearRings`, without its words): light damage, burns, houses, heavy damage, fireball. */
@@ -776,4 +783,4 @@ export const __test = {
 };
 
 // (For the app's tests and photographs, as window.__mapmaker is: the clock to hold, what the last frame drew.)
-if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, playSetLooks, holdLooksAt, previewLooks, lastLooks, things: (world: World) => [...disasterThings(world).values()] };
+if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, playSetLooks, holdLooksAt, previewLooks, lastLooks, strikes: strikesOfThing, things: (world: World) => [...disasterThings(world).values()] };

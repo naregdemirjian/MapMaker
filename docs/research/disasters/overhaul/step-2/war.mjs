@@ -82,9 +82,11 @@ if (process.argv[1].endsWith('war.mjs')) {
   const a = await open(port);
   a.p.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 600)); });
   if (mode === 'map') await a.terrain(false);
+  let fresh = true;
   await placeWar(a, count, looks[0], extras);
   const times = {};
   for (const look of looks) {
+    if (mode === 'globe') { await a.terrain(true); fresh = true; }
     console.log(look, 'changed in', await lookAll(a, { appearance: look }), 'ms');
     for (const when of whens) {
       // during: two hours in, an hour of the war to ten seconds of the screen; after: the day after, all settled.
@@ -94,7 +96,8 @@ if (process.argv[1].endsWith('war.mjs')) {
       await hold(a, playing ? { perDay: 240 } : 'inf');
       for (const v of views) {
         const [lon, lat, km] = VIEWS[v];
-        if (mode === 'globe') { await a.globe(lon, lat, km * 0.9, days); await a.shootArea(`${tag}-globe-${look}-${v}-${when}`); continue; }
+        // (The globe draws the map's picture when it is entered: entered afresh for each look; its first move after that is lost, so it is asked twice.)
+        if (mode === 'globe') { if (fresh) { await a.globe(lon, lat, km * 0.9, days, 5000); fresh = false; } await a.globe(lon, lat, km * 0.9, days, 26000); await a.shootArea(`${tag}-globe-${look}-${v}-${when}`); continue; }
         await a.view(lon, lat, km, days);
         await a.shoot(`${tag}-${mode === 'map' ? 'map-' : ''}${look}-${v}-${when}`);
         if (timed) { times[`${look} ${v} ${when}`] = await timeFrame(a); console.log(look, v, when, JSON.stringify(times[`${look} ${v} ${when}`])); }

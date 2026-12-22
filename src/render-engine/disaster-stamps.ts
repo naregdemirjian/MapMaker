@@ -84,6 +84,8 @@ export class StampLayers {
   }
   /** A ready picture `size` across, upright and round. */
   dot(rows: Rows, slot: Slot | null, x: number, y: number, size: number, alpha: number, r = 1, g = 1, bl = 1): void { this.put(rows, slot, x, y, size / 2, 0, 0, size / 2, alpha, r, g, bl); }
+  /** A ready picture `size` across, laid as `shape` says (a matrix of area 1: [1, 0, 0, 1] upright and round). */
+  spot(rows: Rows, slot: Slot | null, x: number, y: number, size: number, alpha: number, shape: ArrayLike<number>, r = 1, g = 1, bl = 1): void { const h = size / 2; this.put(rows, slot, x, y, shape[0] * h, shape[1] * h, shape[2] * h, shape[3] * h, alpha, r, g, bl); }
   /** A ring `radius` out and `width` wide, stretched as the map stretches the ground there (`shape`: a matrix of area 1). A ring half as far out as it is wide is a filled disc. */
   ring(rows: Rows, x: number, y: number, shape: readonly number[], radius: number, width: number, r: number, g: number, b: number, alpha: number): void {
     if (!(alpha > 0.004) || !(radius > 0)) return;
