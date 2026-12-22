@@ -174,13 +174,38 @@ Light on the dust, Lens and film. Beyond the trial: star light is balanced to th
 light-years, not 25; rifts are thicker and thick dust gives back less light. The far sky slides 0.3 as fast as the
 map (the classic dust's own number). Where Deep space is not asked for (`opts.deepSpace` missing: 3D, shots,
 exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L4 and L5 replace it.
-Open for L3: the dust far in (64 times closer) is a smooth haze; crisper threads; a rift that reads as a gap.
+(The dust far in: "Far in" below.)
 
 **Round 2 (D6006).** Added to the pipeline: clumps within clumps (equal layers, drawn along the flow; the relief
 follows the dust without them); a hollow with a lit rim round each star (`hollowSize`); a rift's dust in the dust
 map's fourth number (takes no light); reddening of light deep in thick dust; star light ending at a floor (0.0004,
 reach 60 light-years); exposure from the picture's mean (tiles and posters in L5 must use the whole picture's);
 dust regions' names in the `labels` pass.
+
+**Far in (D6007): the same clouds again at an eighth of the size.** Round 1 was a haze far in (the design's layers
+halve in strength with each halving of size: 8 times closer nothing is left); round 2's clumps of full strength down
+to 9 points read as grain and ripple. The rule the trial's pictures say yes to (`trial/far.py`, `design-far.jpg`;
+tried and not kept: `design-far-not-kept.jpg`):
+
+- Let `cloud(S)` be the design's dust for clouds of size `S` (the sums of `FS_DUST`: banks, billows, threads, knots;
+  amount 1). The dust is `amount · cloud(S) · G`, where `G` is the product, over k = 1, 2, …, of
+  `1 − w_k + w_k · g_k` with `g_k = min(5, floor + (1 − floor) · cloud(S / 8^k) / mean)`: a smaller copy of the same
+  clouds thins the dust where it has gaps and heaps it where it has banks. `floor` 0.12; `mean` = 0.142 + 0.087 ·
+  threads + 0.011 · knots (measured: what the design's dust averages; 0.24 at the design's values).
+- A generation comes in as its clouds grow large on the picture: `w_k = smooth(0.25, 0.8, r_k)`, `r_k = (S / 8^k) ·
+  points per light-year / 212` (212 points: 24 light-years on the plan's whole-map picture). So the whole-map view
+  and the plan's close-up stay the design's (2.3 times closer: w = 0.01); the second generation is in fully 6.4
+  times closer, the third 51 times closer. The first generation is the map's own dust and always there.
+- A generation is the whole formula: its own eight grids at its own size, placed by its own lot; its banks by the
+  design's 0.47 and 0.63 whatever the look's are (so that `mean` holds); its bend, threads and knots the look's.
+  Layers by the rule there is (`layers(S_k, f, most)`): one still small on the picture gets few, and nothing finer
+  than two points is drawn.
+- `G` multiplies all dust and all glow: the look's own, a rift's, a nebula's. The relief is taken from the whole dust,
+  generations and all (the trial does so). Lumps of equal strength at every size go (`clumps`, `clumped`).
+- No hollow round a star by default: it reads as a black hole with a ring. A star's clear surroundings come from the
+  light's own sum (little light right beside it), as in the design.
+- Exposure as built in round 2. The trial's numbers: `clamp((0.030 / m)^0.6, 0.35, 1)`, `m` = e to the mean of
+  log(light + 0.004) over the picture, space without the stars' images.
 
 **Posters and tiles.** Dust and light are of the map, so tiles agree. Glow needs neighbours: draw each tile with a
 margin of three times the widest blur. Corners and grain from the whole picture's coordinates. Give a star's light an
