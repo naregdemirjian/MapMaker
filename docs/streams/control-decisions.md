@@ -17,6 +17,11 @@ A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
 
+**What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
+since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
+`bd6fd7f8`; disasters `c6a133f3` and on. Nothing was taken back: a step back to the last save would also lose the
+globe's own work since 16:42 UTC. A single piece can be taken back by itself if a main session judges it so.
+
 **Looked at in their place** (for the main sessions to look at again):
 
 - nothing yet.

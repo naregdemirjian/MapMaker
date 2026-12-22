@@ -389,7 +389,7 @@ export class AppStore {
   /** (In Plan nothing is opened: its notes keep their own places.) */
   private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
   private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
-  private goTo(to: Step): void {
+  private goTo(to: Step, anew = false): void {
     const { page, space, branch, shot, selection, multi, time, camera } = to;
     this.walking = true;
     try {
@@ -399,7 +399,7 @@ export class AppStore {
       this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
       if (camera) this.setCamera(camera);
     } finally { this.walking = false; }
-    this.trail.stand(this.stepNow());
+    if (anew) this.seeStep(); else this.trail.stand(this.stepNow());
   }
   /** One step back (-1) or forward (1); false: there is none. */
   walk(by: -1 | 1): boolean {
@@ -407,6 +407,8 @@ export class AppStore {
     if (to) this.goTo(to);
     return !!to;
   }
+  /** (D681) One of the things opened before, opened again as it was left. */
+  revisit(to: Step): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true); }
   canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
   /** The page whose link opened the one shown now. */
   linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }

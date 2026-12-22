@@ -452,9 +452,11 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],
-  ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
+  ['Ctrl+F', 'Find anything (on the Timeline page: find an event)'],
   // (shell-113) Written nowhere before.
-  ['Ctrl+K', 'Search, on every page (the Timeline page too)'],
+  ['Ctrl+K', 'Find anything, on every page (the Timeline page too)'],
+  // (D681)
+  ['F3, Shift+F3', 'With something chosen out of what Find found: the next of them, the one before'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish drawing; in a window, press its blue button'],
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],

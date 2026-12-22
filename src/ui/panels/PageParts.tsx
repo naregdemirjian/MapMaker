@@ -9,10 +9,9 @@ import { hasLand, landAt, type LandLedger, type LandLine } from '../../domain/la
 import { byChapter, eventDates, flowsOf, holdersAt, keyMoments, landChangedIn, landOfEvent, type Holding, type LandFlow } from '../../domain/thing-history.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import * as cmd from '../../domain/commands.ts';
-import { chapterSettings, type ChapterSettings } from '../../domain/chapters.ts';
+import type { ChapterSettings } from '../../domain/chapters.ts';
 import { cameraAt, timeAt, type ShotSettings } from '../../presentation/sequence.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
-import type { Camera } from '../../render-engine/camera.ts';
 import { openShot, settingsOf, shotMenu, shotsInOrder } from '../shot-actions.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -27,7 +26,7 @@ import { lightChange, movesOf, nameOf, type LitChange } from '../lit-change.ts';
 import { carryThing } from '../list-drag.ts';
 import { MapPicture, type Plain } from '../map-pictures.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
-import { citiesNear, cameraFor, eventsFrame, eventsNearHere, facesSeen, firstMoment, goToMoment, landFrame, roundEvent } from '../page-facts.ts';
+import { citiesNear, cameraFor, coverOf, eventsFrame, eventsNearHere, facesSeen, firstMoment, goToMoment, landFrame, roundEvent } from '../page-facts.ts';
 import { asRow } from '../rows.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { landSpan, type LandSpan } from './CastRows.tsx';
@@ -247,11 +246,9 @@ export function shotsSeeing(id: string): Array<{ id: string; name: string; st: S
 const COVER = { w: 278, h: 156 };
 /** A chapter's cover: the map as it stands at its end, where its events are, or as the user saw it. */
 export function ChapterCover({ id, events }: { id: string; events: readonly EventRow[] }) {
-  const s = useStore(), w = s.world!, row = w.get('event_group', id), own = row ? chapterSettings(row).cover : undefined, { space, box } = eventsFrame(`chapter:${id}`, events.map((e) => e.id));
-  const at = own && w.get('map_space', own.space) ? { space: own.space, t: instant(own.day, own.ms), camera: own.camera as unknown as Camera } : null;
-  const last = events.length ? roundEvent(events.reduce((a, b) => (compare(eventDates(b).end ?? eventDates(b).start, eventDates(a).end ?? eventDates(a).start) > 0 ? b : a)).id) : null;
-  if (!at && (!last || !w.get('map_space', space))) return null;
-  const pic = at ?? { space, t: last!.after, ...cameraFor(space, box, COVER.w, COVER.h) };
+  const s = useStore(), shown = coverOf(id, events, COVER.w, COVER.h);
+  if (!shown) return null;
+  const { pic, own, box } = shown;
   const put = (cover: ChapterSettings['cover'] | null) => s.execute((wd) => cmd.updateEventGroup(wd, id, { cover }));
   const items = (): MenuItem[] => [
     { label: 'The map as it is now', testId: 'cover-now', run: () => put({ space: s.spaceId, day: s.time.day, ms: s.time.ms, camera: { ...s.camera } as unknown as Record<string, unknown> }) },
@@ -259,8 +256,8 @@ export function ChapterCover({ id, events }: { id: string; events: readonly Even
   ];
   return (
     <div className="chapter-cover">
-      <button className="small-map" data-looks="" title="Click: the map goes there" onClick={() => { goToMoment(pic.t, at ? null : box, pic.space); if (at) store.setCamera(at.camera); }} onContextMenu={(e) => openMenu(e, items(), 'Cover')} data-testid="chapter-cover">
-        <MapPicture id={`chapter:${id}`} of={{ ...pic, branch: s.branch }} w={COVER.w} h={COVER.h} />
+      <button className="small-map" data-looks="" title="Click: the map goes there" onClick={() => { goToMoment(pic.t, own ? null : box, pic.space); if (own) store.setCamera(pic.camera); }} onContextMenu={(e) => openMenu(e, items(), 'Cover')} data-testid="chapter-cover">
+        <MapPicture id={`chapter:${id}`} of={pic} w={COVER.w} h={COVER.h} />
       </button>
       <div className="graph-ends"><span>{fmt(pic.t)}</span><span /><button className="link" onClick={(e) => openMenu(e, items(), 'Cover')} title="What its picture shows" data-testid="chapter-cover-change">Change…</button></div>
     </div>

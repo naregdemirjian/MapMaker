@@ -8648,6 +8648,49 @@ try {
     await page.evaluate((id) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.deleteEvents(w, [id])); m.store.set({ selection: null }); return m.store.flush(); }, id);
   });
 
+  await h.step('Find (D681): one box for everything in a window of its own; narrowed by a date; kept as a list; what was found gone through; a word of a text; a loose end left as it is; the two arrows; undone', async () => {
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const ids = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, Y = (y: number) => m.bench.gregorian.fromCivil({ year: y, month: 1, day: 1 });
+      const ids = s.execute((w: any) => cmd.importEvents(w, [2850, 2853, 2857].map((y, i) => ({ name: `Comet ${'ABC'[i]}`, start: Y(y) }))));
+      s.execute((w: any) => cmd.updateEvent(w, ids[0], { type_id: 'war' }));
+      s.execute((w: any) => cmd.updateEvent(w, ids[1], { description: 'A long tail. Seen from Samos all summer.' }));
+      return ids as string[];
+    });
+    const find = page.getByTestId('find'), found = page.getByTestId('search-result'), said = page.getByTestId('find-count');
+    const chosen = () => page.evaluate(() => (window as any).__mapmaker.store.selection?.id as string | undefined);
+    await page.keyboard.press('Control+k'); await find.waitFor();
+    await page.keyboard.type('comet'); await said.filter({ hasText: '3 found' }).waitFor();
+    // From one year to another; then kept in the project, by a name of its own.
+    await page.getByTestId('find-by-when').click(); await page.getByTestId('find-when-text').fill('2852 – 2860'); await page.keyboard.press('Enter');
+    await said.filter({ hasText: '2 found' }).waitFor();
+    await page.getByTestId('find-keep').click(); await page.getByTestId('find-list-name').fill('Comets'); await page.keyboard.press('Enter');
+    await page.getByTestId('find-list-Comets').filter({ hasText: '2' }).waitFor();
+    // The first gone to, and the date with it; the next with the key, from the bar at the top.
+    await page.keyboard.press('Enter'); await find.waitFor({ state: 'detached' });
+    assert.equal(await chosen(), ids[1]);
+    assert.equal(await page.getByTestId('current-date').inputValue(), '1 January 2853');
+    assert.equal(await page.getByTestId('find-at').textContent(), '1 of 2');
+    await page.keyboard.press('F3'); assert.equal(await chosen(), ids[2]);
+    await page.getByTestId('find-done').click(); await page.getByTestId('find-at').waitFor({ state: 'detached' });
+    // The two arrows, as a web browser's.
+    await page.getByTestId('way-back').click(); assert.equal(await chosen(), ids[1]);
+    await page.getByTestId('way-on').click(); assert.equal(await chosen(), ids[2]);
+    // A word of a text, in its sentence.
+    await page.getByTestId('search').fill('samos'); await found.filter({ hasText: 'Seen from Samos all summer.' }).waitFor();
+    await h.screenshot('find');
+    // A war with nothing drawn is a loose end, till it is left as it is.
+    await page.getByTestId('search-clear').click(); await page.getByTestId('find-loose-land').click();
+    const war = found.filter({ hasText: 'Comet A' }); await war.waitFor();
+    await war.click({ button: 'right' }); await page.getByTestId('find-leave').click(); await war.waitFor({ state: 'detached' });
+    // The list away again, and the events.
+    await page.getByTestId('find-list-Comets').click({ button: 'right' }); await page.getByTestId('find-list-delete').click();
+    await page.getByTestId('find-list-Comets').waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape'); await find.waitFor({ state: 'detached' });
+    await page.evaluate((ids) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.deleteEvents(w, ids)); m.store.set({ selection: null }); return m.store.flush(); }, ids);
+  });
+
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
@@ -10314,7 +10357,7 @@ try {
     // The strip is a narrow column at the far left (a panel too: its grip moves it); its tools are icons named for those who cannot see them.
     const strip = await box('[data-testid="tool-strip"]');
     assert.ok(strip.x === 0 && strip.width <= 48 && strip.height > 300, JSON.stringify(strip));
-    assert.equal(await page.getByTestId('dock-tab-tools').textContent(), '⋮⋮');
+    assert.equal(await page.getByTestId('dock-tab-tools').locator('svg').count(), 1); // (its grip: drawn, D664)
     await h.chooseTool('lasso');
     await page.getByTestId('tool-select').click();
     assert.equal(await page.getByTestId('tool-lasso').getAttribute('aria-label'), 'Territory brush');
@@ -10584,14 +10627,14 @@ try {
     await page.getByTestId('map-panel').waitFor();
     // (D482: the map's links, D441, are a group of their own; this list was left without it when they came.)
     // (D547, history-17: on History the map's groups wait folded under "About this map"; Getting started is one line once there is a country.)
-    assert.deepEqual(await groups(), ['About this map']);
+    assert.deepEqual(await groups(), ['About this map', 'Diary']);
     assert.equal(await page.getByTestId('map-setup').count(), 0);
     await page.getByTestId('map-setup-in-studio').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
     await page.getByTestId('map-row-Earth').click();
     await page.getByTestId('map-setup').waitFor();
     // (D547: the speed of the working view in Edit › Settings only; links further down in Map Studio, D548.)
-    assert.deepEqual((await groups()).map((g) => g.replace(/:.*/, '')), ['This map', 'What the map shows', 'Sea level over time', 'Calendar']); // (no links while the project has one map, D547)
+    assert.deepEqual((await groups()).map((g) => g.replace(/:.*/, '')), ['This map', 'What the map shows', 'Sea level over time', 'Calendar', 'Diary']); // (no links while the project has one map, D547)
     await page.getByTestId('studio-history').click();
     // The map's settings in place (D209): folded at first; opened, the window's contents, without its frame.
     assert.equal(await page.getByTestId('settings-dialog-inline').count(), 0);
