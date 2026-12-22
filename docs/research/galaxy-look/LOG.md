@@ -87,3 +87,15 @@ proof sheets show where it ended.
 - **Times** (4 cores, no graphics card): finished galaxy 81 to 117 s; working 53 s; "draft" 49 s (the kit's fixed
   work, not the gas bits: a fast draft is unproved); a 1,916 x 1,118 picture 25 to 45 s, 958 x 559 9 to 16 s.
   Today's app on the same machine (software graphics): 3 to 14 minutes a picture, the close view 33.
+
+## 5. Trial C, and the hand-over (22 December)
+
+- **Trial C** (`kit/rolloff.py`, `trials/C-young-light-and-white-highlights.jpg`): young stars 2.5 times brighter,
+  old light 0.8, a slight white balance, and bright parts losing colour toward white (the hue-keeping stretch made
+  every highlight orange). Blue-white arms, cream-white middle: far nearer Hubble's pictures and the reference.
+  **Kept; the proof sheets predate it and are too brown.** So colour is not a user's choice of warm or cool
+  (`decision-colour.jpg` is kept only as a record of that mistaken framing).
+- **Round 2 is owed** (the parent's reading, 22 December): rings and wood grain come from clumps that live the whole
+  history; arms must be broad bands of young light; dust must be threads; edge on needs lumps. What to try is in
+  `PLAN.md` section 8, "The next round". Order: the gas picture alone; then the Milky Way from above and at 55
+  degrees beside the reference; then edge on; then the kinds and a third blind test.

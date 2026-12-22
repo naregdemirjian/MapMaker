@@ -26,6 +26,7 @@ drawn into the foundation (ruler lines); a softer dust law (grey veil); strong f
 rims: the "plates"; found by drawing the dust alone); mending the plates on the stars' side.
 
 **Open**: sharp dust threads close in; patterns in the middle; bold arms; edge on close; kinds not proved
-(starburst, faint dwarfs, Sombrero, square spiral); nothing run on a graphics card. Decisions wait for the user:
-go ahead, colour, waiting (`PLAN.md` section 10).
+(starburst, faint dwarfs, Sombrero, square spiral); nothing run on a graphics card. The brown colour was a fault of the
+camera (too little young light, a stretch that turns highlights orange), cured in trial C. **Not ready to
+build: a second round of study comes first** (`PLAN.md` section 8, "The next round").
 
