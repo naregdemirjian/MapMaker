@@ -8,7 +8,7 @@ import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/st
 import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
@@ -174,7 +174,7 @@ export const COMMANDS: Command[] = [
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter'),
-    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },

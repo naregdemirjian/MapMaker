@@ -16,7 +16,7 @@ test('the steps of a drag become one change: the row as it was before the first,
 
 test('a row back where it began is left out; rows stay in the order they were first changed', () => {
   assert.deepEqual(composeDiffs([step(1, 1.25), step(1.25, 1)]), []);
-  const other = (a: string, b: string): RowDiff => ({ table: 'entity_group', before: { id: 'G1', name: a, color: '#000', sort_order: 0, created_seq: 1, style: '{}' }, after: { id: 'G1', name: b, color: '#000', sort_order: 0, created_seq: 1, style: '{}' } });
+  const other = (a: string, b: string): RowDiff => ({ table: 'entity_group', before: { id: 'G1', name: a, color: '#000', sort_order: 0, created_seq: 1, style: '{}', parent_id: '', notes: '' }, after: { id: 'G1', name: b, color: '#000', sort_order: 0, created_seq: 1, style: '{}', parent_id: '', notes: '' } });
   const both = composeDiffs([step(1, 2), other('a', 'b'), step(2, 3), other('b', 'c')]);
   assert.deepEqual(both.map((d) => d.table), ['layer', 'entity_group']);
   assert.deepEqual(both, [step(1, 3), other('a', 'c')]);

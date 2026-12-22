@@ -1,6 +1,7 @@
 // Areas, lines and points on feature layers (D71): the tool's options above the map, the question
 // asked once something is drawn, the panel of a chosen feature, the list of features, and the dialog
 // that makes a layer of any kind.
+import { intoGroup } from '../list-drag.ts';
 import { useMany } from './Many.tsx';
 import { deletedNote, openMenu, featureMenu } from './ContextMenu.tsx';
 import { ThingMaps } from './Links.tsx';
@@ -453,7 +454,7 @@ export function FeatureRows({ filter = '', only }: { filter?: string; /** (D676)
               const color = featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null);
               const sel = chosen.has(f.id);
               return (
-                <div {...asRow} key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={(ev) => s.pick('feature', f.id, ev, order)}
+                <div {...asRow} key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} draggable onDragStart={(ev) => intoGroup(ev, { on: 'feature', id: f.id })} onClick={(ev) => s.pick('feature', f.id, ev, order)}
                   // (D537, history-47) A double-click goes there, and to a date when it is there.
                   onDoubleClick={() => showOnMap('feature', f.id)}
                   // (D538, history-103) Its own right-click menu, as countries and events have.

@@ -9382,6 +9382,85 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Groups for everything, and the Library whole (D7009): a city, a person, a sea and a road chosen together and grouped; more dragged onto the group; a group in a group; its page, its note, all in it chosen and changed at once; found by a note; a look put in it and given to what is in it; opened again as it was; taken away; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await store('s.journal.head')) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    const ids = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, mode = { kind: 'correct', t: { day: -Infinity, ms: 0 } };
+      const place = (type_id: string, name: string, lon: number, lat: number) => { const id = s.execute((w: any) => cmd.createEntity(w, { type_id, name })) as string; s.execute((w: any) => cmd.placeCharacter(w, { spaceId: s.spaceId, entity: id, lon, lat, mode })); return id; };
+      const layer = (kind: string, name: string) => s.execute((w: any) => cmd.createLayer(w, s.spaceId, name, kind)) as string;
+      const draw = (layerId: string, name: string, part: Array<[number, number]>) => s.execute((w: any) => cmd.createFeature(w, { layerId, name, parts: [part], mode })) as string;
+      const out = { towns: [0, 1].map((i) => place('settlement', `Grouptown ${i}`, -150 + i * 5, -40)), person: place('character', 'Groupman', -140, -40), sea: draw(layer('area', 'Group seas'), 'Groupsea', [[-152, -47], [-148, -47], [-148, -44], [-152, -44]]), road: draw(layer('line', 'Group roads'), 'Grouproad', [[-152, -36], [-138, -36]]) };
+      s.set({ selection: null, multi: null, designAll: null });
+      return out;
+    });
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    // The Library stands in front.
+    const row = (name: string) => page.getByTestId(`library-${name}`), find = (text: string) => page.getByTestId('library-search').fill(text);
+    await row('rows').waitFor();
+    await find('group');
+    for (const [i, n] of ['Grouptown 0', 'Groupman', 'Groupsea', 'Grouproad'].entries()) await row(`thing-${n}`).click(i ? { modifiers: ['Control'] } : {});
+    assert.equal(await page.getByTestId('looks-multi-count').textContent(), '1 line, 1 area, 1 city, 1 person');
+    const named = async (name: string) => { await page.getByTestId('ask-input').fill(name); await page.getByTestId('ask-input').press('Enter'); };
+    let at = await steps();
+    await row('thing-Groupsea').click({ button: 'right' }); await page.getByTestId('menu-new-group').click(); await named('Southern things');
+    await find(''); await page.getByTestId('library-by-groups').click(); await row('group-Southern things').waitFor();
+    assert.equal(await steps(), at + 1, 'one step');
+    const group = (name: string) => store(`[...s.world.all('entity_group')].find((g) => g.name === ${JSON.stringify(name)})`) as Promise<any>;
+    const mine = await group('Southern things'), held = () => store(`[...s.world.all('entity'), ...s.world.all('feature')].filter((x) => x.group_id === '${mine.id}').map((x) => x.name).sort()`);
+    assert.deepEqual(await held(), ['Groupman', 'Grouproad', 'Groupsea', 'Grouptown 0']);
+    // The other town in a group of its own, that group dragged into the first; folded with it.
+    await find('Grouptown 1'); await row('thing-Grouptown 1').click({ button: 'right' }); await page.getByTestId('menu-new-group').click(); await named('War in the south'); await find('');
+    const drag = async (from: string, to: string) => {
+      const a = (await row(from).boundingBox())!, b = (await row(to).boundingBox())!;
+      await page.mouse.move(a.x + 110, a.y + 16); await page.mouse.down(); await page.mouse.move(a.x + 120, a.y + 22, { steps: 3 }); await page.mouse.move(b.x + 110, b.y + 16, { steps: 6 }); await page.mouse.up(); await h.saved();
+    };
+    await row('group-War in the south').waitFor(); at = await steps();
+    await drag('group-War in the south', 'group-Southern things');
+    assert.equal((await group('War in the south')).parent_id, mine.id); assert.equal(await steps(), at + 1);
+    await page.getByTestId('library-fold-Southern things').click(); await row('group-War in the south').waitFor({ state: 'detached' });
+    await page.getByTestId('library-fold-Southern things').click(); await row('group-War in the south').waitFor();
+    // Its page: a note, what is in it; everything chosen, one colour for all, one step.
+    await row('group-Southern things').click();
+    await page.getByTestId('looks-group-note-box').fill('claimed, not held'); await page.getByTestId('library-search').click(); await h.saved();
+    assert.equal((await group('Southern things')).notes, 'claimed, not held');
+    assert.deepEqual((await page.getByTestId('looks-group-in').locator('button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')), ['All 5', 'Cities 2', 'People 1', 'Areas 1', 'Lines 1']);
+    await h.screenshot('library-group-page');
+    await page.getByTestId('group-in-All').click();
+    assert.equal(await page.getByTestId('looks-multi-count').textContent(), '2 cities, 1 person, 1 area, 1 line');
+    at = await steps();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ lookPart: 'colour' }));
+    await page.getByTestId('looks-panel').locator('input[type=color]').first().fill('#aa3355'); await h.saved();
+    assert.equal(await steps(), at + 1, 'one change, one step');
+    const colours = () => store(`[${JSON.stringify([...ids.towns, ids.person])}.map((id) => s.world.get('entity', id)).map((e) => JSON.parse(e.style || '{}').city?.color ?? e.color), ${JSON.stringify([ids.sea, ids.road])}.map((id) => JSON.parse(s.world.get('feature', id).style || '{}').color)].flat()`);
+    assert.deepEqual(await colours(), Array(5).fill('#aa3355'));
+    // Found by its note, the same in every order.
+    for (const by of ['kinds', 'groups']) { await page.getByTestId(`library-by-${by}`).click(); await find('claimed held'); await row('group-Southern things').waitFor(); assert.equal(await page.locator('.library-row.press').count(), 1); await find(''); }
+    // A look of a city's, dropped on the group: two words; put in it, then given to the two cities in it.
+    await find('Grouptown 0'); await row('thing-Grouptown 0').click(); await page.getByTestId('look-menu').click(); await page.getByTestId('look-new-all').click(); await page.keyboard.type('Port'); await page.keyboard.press('Enter'); await h.saved(); await find('');
+    await row('look-Port').scrollIntoViewIfNeeded();
+    await drag('look-Port', 'group-Southern things'); assert.match(await page.getByTestId('look-to-group').innerText(), /Give it to the 2 cities in it/);
+    await page.getByTestId('look-into-group').click(); await h.saved();
+    const port = () => store(`[...s.world.all('meta')].filter((m) => m.key.startsWith('look:')).map((m) => JSON.parse(m.value)).find((l) => l.name === 'Port')`) as Promise<any>;
+    assert.equal((await port()).group, mine.id);
+    // Opened again: all as it was.
+    await page.evaluate(async () => { const s = (window as any).__mapmaker.store; await s.openProject(s.projectId); });
+    await page.waitForFunction((id) => !!(window as any).__mapmaker.store.world?.get('entity_group', id), mine.id);
+    assert.deepEqual([((await held()) as string[]).length, (await group('War in the south')).parent_id, (await group('Southern things')).notes, (await port()).group], [4, mine.id, 'claimed, not held', mine.id]);
+    // Taken away: what was in it stays, the group in it one up.
+    await page.getByTestId('studio-looks').click(); await page.getByTestId('dock-tab-library').first().click();
+    await row('group-Southern things').click({ button: 'right' }); await page.getByTestId('menu-delete-group').click(); await row('group-Southern things').waitFor({ state: 'detached' });
+    assert.deepEqual([(await group('War in the south')).parent_id, await store(`!!s.world.get('entity', '${ids.towns[0]}')`), (await port()).group ?? ''], ['', true, '']);
+    await page.getByTestId('undo').click(); await row('group-Southern things').waitFor(); assert.equal((await group('War in the south')).parent_id, mine.id);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    while ((await steps()) > before) { const n = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === n; i++) await page.waitForTimeout(50); await h.saved(); }
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('A design saved as an effect (D250): a country\'s stack of effects saved from the Looks studio, under Saved by you; given to another country; renamed and forgotten; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;

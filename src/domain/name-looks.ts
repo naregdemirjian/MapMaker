@@ -5,7 +5,7 @@ import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { cityStyle, entityStyle, generalLabelStyle, run, setCityStyle, type CityLook, type CommandResult } from './commands.ts';
 import { changeStyles, kept, type Wearers } from './look-commands.ts';
-import { groupStyle } from './group-looks.ts';
+import { groupStyle, groupLooked } from './group-looks.ts';
 import { featureStyle, isFeatureKind } from '../render-engine/feature-style.ts';
 import { DEFAULT_CITY_STYLE, resolveLabelStyle, type CityStyle, type CountryLabel, type LabelStyle } from '../render-engine/label-style.ts';
 import { FEATURE_NAME, NAME_SIZE, baseLetters, cityName, lettersIn, personName } from '../render-engine/own-name.ts';
@@ -65,7 +65,7 @@ export function nameOwn(w: World, t: NameAt, id = (t.ids as string[])[0]): Count
 /** The letters a name is seen in, all said: its own, else its group's or its layer's, else those of all of its kind. */
 export function nameSeen(w: World, t: NameAt, id = (t.ids as string[])[0]): LabelStyle {
   const kind = nameKind(w, isWhole(t) ? t : { table: t.table, ids: [id] }), own = nameOwn(w, t, id);
-  if (kind === 'country') { const g = t.table === 'entity' ? w.get('entity_group', w.get('entity', id)?.group_id ?? '') : undefined; return resolveLabelStyle(generalLabelStyle(w), g ? groupStyle(g).label : undefined, own); }
+  if (kind === 'country') { const g = t.table === 'entity' ? groupLooked(w, w.get('entity', id)?.group_id) : undefined; return resolveLabelStyle(generalLabelStyle(w), g ? groupStyle(g).label : undefined, own); }
   if (kind === 'city') {
     const cs = cityStyle(w), e = t.table === 'entity' ? w.get('entity', id) : undefined, color = e && entityStyle(e).cityLook?.colored ? e.color : undefined;
     return resolveLabelStyle(baseLetters(cityName(cs), NAME_SIZE.city), { sizeScale: cityNamesSize(cs) }, lettersIn(cs.label), color ? { color } : null, lettersIn(own));
@@ -82,7 +82,7 @@ export function nameShown(w: World, t: NameAt, id = (t.ids as string[])[0]): boo
     return kind !== 'country' && !!featureStyle(kind as 'area', layer, t.table === 'feature' ? row?.style : undefined).showName;
   }
   const own = nameOwn(w, t, id).hidden, kind = nameKind(w, isWhole(t) ? t : { table: t.table, ids: [id] });
-  return !(own ?? (kind === 'city' ? cityStyle(w).label?.hidden : kind === 'person' ? peopleLabel(w)?.hidden : t.table === 'entity' ? groupStyle(w.get('entity_group', rowOf(w, t, id)?.group_id ?? '')).label?.hidden : false));
+  return !(own ?? (kind === 'city' ? cityStyle(w).label?.hidden : kind === 'person' ? peopleLabel(w)?.hidden : t.table === 'entity' ? groupStyle(groupLooked(w, rowOf(w, t, id)?.group_id)).label?.hidden : false));
 }
 
 /** The names of everything given changed alike (`fn`: from each one's own settings; nothing left: none of its own). `bare`: as all of its kind again, its size with it. One undo step. */
