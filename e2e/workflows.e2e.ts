@@ -2095,7 +2095,7 @@ try {
     assert.ok(await page.getByTestId('picture-thumb').first().evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth === 40), 'and shown');
     // Data export: the map in 1890 as GeoJSON, and the record as CSV.
     await page.getByTestId('menu-file').click(); // (D530: in the File menu)
-    await page.getByTestId('command-data-export').click();
+    await page.getByTestId('command-export').click(); await page.getByTestId('export-data-export').click();
     await page.getByTestId('data-export-dialog').waitFor();
     await page.getByTestId('data-date').fill('1890');
     await page.getByTestId('data-date').press('Enter');
@@ -2923,7 +2923,7 @@ try {
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 10, lat: 46, zoom: 3.2, rotation: 0, projection: 'equirectangular' }));
-    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click();
     const dialog = page.getByTestId('poster-dialog');
     await dialog.waitFor();
     await page.getByTestId('poster-paper').selectOption('a4');
@@ -10540,13 +10540,13 @@ try {
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     // Every list open at once, each in a group of its own (as the steps before this one had them).
-    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries', 'Characters', 'Cities and others', 'Areas, lines and points']);
+    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries', 'People', 'Cities and others', 'Areas, lines and points']);
     // As at first (D674): five lists, tabs of one group, one at a time; the Cast is who and what is in the story, in parts that fold.
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     assert.deepEqual(await page.locator('[data-testid^="dock-stack-story"] .dock-tab-name').allTextContents(), ['Story', 'Cast', 'Maps', 'Shots', 'Notes']);
     await page.getByTestId('dock-tab-cast').click();
-    assert.deepEqual(await page.locator('[data-testid^="list-fold-cast:"] .cut').allTextContents(), ['Countries', 'Characters', 'Cities and others', 'Areas, lines and points']);
+    assert.deepEqual(await page.locator('[data-testid^="list-fold-cast:"] .cut').allTextContents(), ['Countries', 'People', 'Cities and others', 'Areas, lines and points']);
     await page.getByTestId(`entity-row-${A}`).waitFor();
     await page.getByTestId('list-fold-cast:countries').click();
     assert.equal(await page.getByTestId(`entity-row-${A}`).count(), 0, 'folded');
@@ -10558,7 +10558,7 @@ try {
     await h.screenshot('list-layers');
     await page.getByTestId('dock-menu-maps').click();
     await page.getByTestId('dock-menu-open-places').click();
-    assert.deepEqual(await heads(), ['Characters', 'Cities and others']);
+    assert.deepEqual(await heads(), ['People', 'Cities and others']);
     await page.getByTestId('dock-menu-places').click();
     await page.getByTestId('dock-menu-open-countries').click();
     assert.deepEqual(await heads(), ['Countries']);
@@ -11666,7 +11666,7 @@ try {
     assert.equal(await page.getByTestId('link-kind').inputValue(), 'city');
     assert.equal(await page.getByTestId('link-name').inputValue(), '', 'nothing made up (D530, dialogs-41)');
     await page.getByTestId('link-name').fill('Linkton');
-    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your Characters and cities list/); // (D595: the list's name)
+    assert.match(await page.getByTestId('link-note').textContent() ?? '', /is new: it is added to your People and cities list/); // (D595: the list's name)
     const on = (await page.getByTestId('link-on').locator('option:checked').textContent()) ?? '';
     await page.getByTestId('link-ok').click();
     await page.getByTestId('map-link-now').waitFor();

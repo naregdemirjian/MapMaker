@@ -44,7 +44,7 @@ export function TakesPartGroup({ eventId }: { eventId: string }) {
         </span>}
         {!list.length && <p className="muted small-text">Nobody chosen. Who you add here can have a line of their own on the story line.</p>}
         {offered.length > 0 && <div className="takes-part-offered" data-testid="takes-part-offered">
-          <span className="field-label" title="The countries, characters and cities its changes on the map name. Nothing is added until you choose it.">In its changes</span>
+          <span className="field-label" title="The countries, people and cities its changes on the map name. Nothing is added until you choose it.">In its changes</span>
           <span className="group-tags">
             {offered.map((id) => <button key={id} className="small" onClick={() => save([...list, { entity: id }], `${nameOf({ entity: id })} takes part in "${e.name}"`)} data-testid="takes-part-offer">+ {nameOf({ entity: id })}</button>)}
             {offered.length > 1 && <button className="small link" onClick={() => save([...list, ...offered.map((id) => ({ entity: id }))], `All its changes name take part in "${e.name}"`)} data-testid="takes-part-offer-all">Add all {offered.length}</button>}
