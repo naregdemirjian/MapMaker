@@ -11,7 +11,7 @@ for (const j of jobs) {
   const want = j.view ?? 'terrain';
   if (want !== view && want !== 'globe') { await a.terrain(want === 'terrain'); }
   view = want;
-  const look = { ...defaultLook(j.kind), ground: 'nature', ways: 4, appearance: j.look ?? 'realistic', ...(j.style ? { style: j.style } : {}), ...(j.extras ? { extras: j.extras } : {}) };
+  const look = { ...defaultLook(j.kind), ...(j.zones ? {} : { zones: undefined }), ground: 'nature', ways: 4, appearance: j.look ?? 'realistic', ...(j.style ? { style: j.style } : {}), ...(j.extras ? { extras: j.extras } : {}) };
   await a.run((m, s, { j, look }) => {
     // (Each by itself: what was placed before it is taken away.)
     while (window.__placed) { s.undo(); window.__placed--; }

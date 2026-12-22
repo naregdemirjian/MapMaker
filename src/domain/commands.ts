@@ -4645,9 +4645,14 @@ function setLacks(tx: Tx, th: DisasterThing, look: DisasterLook, plan: ReturnTyp
   plan.sources.forEach((p, i) => {
     if (p.source.hidden || has.has(p.name.toLowerCase())) return;
     const layer = fieldLayerFor(tx, th.spaceId, p.type), base = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: first.source.seed }, p.type), fid = newId('feat');
-    tx.insert('feature', { id: fid, layer_id: layer.id, name: `${th.name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter: { ...sc, ...scatterShares(base, lo.sources[i]?.source, hi.sources[i]?.source) } }, disaster: { ...tag, look, part: i } }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: tx.world.get('feature', first.featureId)?.group_id ?? '' });
+    tx.insert('feature', { id: fid, layer_id: layer.id, name: `${th.name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter: { ...sc, ...scatterShares(base, sameIn(lo, p, i), sameIn(hi, p, i)) } }, disaster: { ...tag, look, part: i } }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: tx.world.get('feature', first.featureId)?.group_id ?? '' });
     writeShape(tx, fid, { kind: 'new', eventId: ef.event_id, at: ef.at_day !== null && ef.at_day !== undefined ? fromStore(ef.at_day, ef.at_ms ?? 0) : null }, { parts: [[sc.path[0][0], sc.path[0][1]]], anim: null });
   });
+}
+/** (D13007) The same condition in the plan of another size: by its name, for a larger one may have more of them (the wave round the world of a great eruption, before its lava's). */
+function sameIn(plan: ReturnType<typeof planDisaster>, p: { type: FieldType; name: string }, i: number): Partial<FieldSource> | undefined {
+  const like = (x: { type: FieldType; name: string } | undefined) => x?.type === p.type && x.name === p.name;
+  return (like(plan.sources[i]) ? plan.sources[i] : plan.sources.find(like) ?? (plan.sources[i]?.type === p.type ? plan.sources[i] : undefined))?.source;
 }
 /** How much smaller and larger, weaker and stronger the least and the most of a scatter are than the middle one it is kept as. */
 function scatterShares(base: FieldSource, lo: Partial<FieldSource> | undefined, hi: Partial<FieldSource> | undefined): Pick<Scatter, 'reach' | 'strength'> {
@@ -4782,7 +4787,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
         layer = tx.insert('layer', { id: newId('layer'), space_id: space.id, kind: 'field', name: ln, sort_order: tx.world.all('layer').filter((l) => l.space_id === space.id).length, visible: 1, style: JSON.stringify({ field: { type: p.type, opacity: 1 } }), export_pass: ln.toLowerCase().replace(/\W+/g, '-') });
       }
       const base = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed }, p.type);
-      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, ...scatterShares(base, lo.sources[i]?.source ?? p.source, hi.sources[i]?.source ?? p.source), spreadDays: o.spreadDays };
+      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, ...scatterShares(base, sameIn(lo, p, i) ?? p.source, sameIn(hi, p, i) ?? p.source), spreadDays: o.spreadDays };
       const id = newId('feat');
       tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });

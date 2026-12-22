@@ -53,6 +53,8 @@ const colourOf = (o: RealOne, key: RealColourKey): string => o.style?.[key] ?? u
 /** The puffs of a cloud in a colour: lit, in the shade (cooler and darker), sooty, and glowing where hot. */
 const cloudOf = (colour: string, hot = '#ff7a1e'): PuffColours => { const c = rgb(colour); return { lit: mix(c, WHITE, 0.36), dark: mix(times(c, 0.44), [0.24, 0.25, 0.29], 0.3), soot: mix(times(c, 0.6), [0.3, 0.27, 0.25], 0.5), hot: rgb(hot) }; };
 const puffs = (L: RealLayers, colour: string, hot?: string): Rows => L.puffsOf(`${colour}${hot ?? ''}`, () => cloudOf(colour, hot));
+/** Dust over broken ground: a haze, no billows. */
+const dusts = (L: RealLayers, colour: string): Rows => L.puffsOf(`${colour} haze`, () => ({ ...cloudOf(colour), haze: 1 }));
 
 // (A square of the ground turned so that its first way points along (e, s), `a` half long that way and `b` half wide, as a matrix on the screen.)
 const M = [0, 0, 0, 0];
@@ -86,8 +88,10 @@ function billows(r: Rows, o: RealOne, sh: readonly number[], salt: number, c: { 
     e += c.e; s += c.s;
     RealLayers.puff(r, o.x + sh[0] * e + sh[2] * s, o.y + sh[1] * e + sh[3] * s, sh, size, z, heat, soot, alpha, seed, soft);
   };
-  for (let i = 0; i < 7; i++) {
-    const a = i ? (TAU * (i + 0.7 * h())) / 6 : 0, lot = h(), sz = h();
+  // (A cloud a few points wide, far out: half as many heaps.)
+  const round = R < 9 * u ? 3 : 6;
+  for (let i = 0; i <= round; i++) {
+    const a = i ? (TAU * (i + 0.7 * h())) / round : 0, lot = h(), sz = h();
     put(i ? 0.44 * R * lobe(a) : 0, a, R * (i ? lerp(0.46, 0.6, sz) : 0.66), 0, 0.8 * c.heat * (i ? 0.6 : 1), c.soot, clamp(1.35 * c.alpha - 0.35 * lot) * lerp(0.95, 0.6, c.soft), h() * 997, 0.62 + 0.38 * c.soft);
   }
   const n = Math.round(clamp(24 + (R / (1.75 * u)) * (c.fine ?? 1), 10, 170) * o.detail * lerp(1, 0.45, c.soft));
@@ -166,7 +170,7 @@ function quake(L: RealLayers, o: RealOne): void {
   const crack = part('crack');
   if (crack > 0 && torn > 0) {
     const n = Math.max(2, Math.min(LEVELS, Math.ceil(Math.log2((2 * half) / (6.5 * u) * Math.min(1, 0.4 + o.detail))))), N = 1 << n, line = faultLine(o.seed, n);
-    const wide = clamp(0.0036 * 2 * half, lerp(0.8, 1.15, near) * u, 3 * u) * (0.55 + 0.1 * clamp(o.size - 5, 0, 4.5)) * partSize(crack), alpha = Math.min(1, crack) * l.crack * o.stays, pale = mix(rgb(colourOf(o, 'groundColour')), WHITE, 0.35);
+    const wide = clamp(0.0036 * 2 * half, lerp(0.8, 1.15, near) * u, 2.3 * u) * (0.55 + 0.1 * clamp(o.size - 5, 0, 4.5)) * partSize(crack), alpha = Math.min(1, crack) * l.crack * o.stays, pale = mix(rgb(colourOf(o, 'groundColour')), WHITE, 0.35);
     const place = (a: number, c: number): [number, number] => { const pe = half * (a * e - c * s), ps = half * (a * s + c * e); return [o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps]; };
     const wideAt = (a: number) => wide * (0.3 + 0.7 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 2.6)));
     const across = (a: number) => { const f = clamp((a + 1) / 2) * N, i = Math.min(N - 1, Math.floor(f)); return lerp(line[i], line[i + 1], f - i); };
@@ -212,14 +216,14 @@ function quake(L: RealLayers, o: RealOne): void {
   // Dust, thickest along the line, on the land alone.
   const dust = part('dust');
   if (dust > 0 && m.dust && near > 0) {
-    const r = puffs(L, colourOf(o, 'cloudColour')), n = Math.round(clamp((2 * half) / (3.2 * u) + 14, 14, 170) * o.detail), hd = drawn(o.seed ^ 0x12), d0 = hd(), sp = m.dust.spread;
+    const r = dusts(L, colourOf(o, 'cloudColour')), n = Math.round(clamp((2 * half) / (3.2 * u) + 14, 14, 170) * o.detail), hd = drawn(o.seed ^ 0x12), d0 = hd(), sp = m.dust.spread, wide = Math.min(ruin, 0.55 * half + 60 * u, 230 * u);
     for (let i = 0; i < n; i++) {
       const a = 2 * spread(i, d0) - 1, c = hd() + hd() - 1, sz = hd(), thick = hd(), sd = hd(), more = 0.55 + 0.45 * Math.sin(11 * a + 6.3 * d0) * Math.sin(4.3 * a + 2 * d0);
       const since = clamp((torn - Math.abs(a - from)) / 0.4);
       if (since <= 0) continue;
-      const off = c * 0.42 * ruin * (0.25 + 0.75 * sp), l0 = half * across1(o.seed, a) + off, pe = half * a * e - l0 * s, ps = half * a * s + l0 * e, x = o.x + sh[0] * pe + sh[2] * ps, y = o.y + sh[1] * pe + sh[3] * ps;
+      const off = c * 0.42 * wide * (0.25 + 0.75 * sp), l0 = half * across1(o.seed, a) + off, pe = half * a * e - l0 * s, ps = half * a * s + l0 * e, x = o.x + sh[0] * pe + sh[2] * ps, y = o.y + sh[1] * pe + sh[3] * ps;
       if (o.land && !o.land(x, y)) continue;
-      const size = Math.max(4 * u, lerp(0.06, 0.2, sz * sz) * ruin * (0.4 + 0.9 * sp) * partSize(dust));
+      const size = Math.max(4 * u, lerp(0.06, 0.2, sz * sz) * wide * (0.4 + 0.9 * sp) * partSize(dust));
       RealLayers.puff(r, x, y, sh, size, 0, 0, 0.12 * thick, near * smooth(since) * o.stays * Math.min(1, dust) * clamp(1.6 * m.dust.alpha - 0.8 * thick) * lerp(0.62, 0.22, Math.abs(c)) * more, sd * 997, 0.35 + 0.65 * sp);
     }
   }
@@ -251,7 +255,8 @@ function eruption(L: RealLayers, o: RealOne): void {
     if (closeTo > 0) { const a = h() * TAU; L.spot(SPOT.slopes, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), 1.25 * slopes, 1.25 * slopes), o.seed, 0.94 * gA * closeTo, WHITE); }
   }
   // The glow at the vent, over the ground and under the cloud; it shows through the column's thin parts too (`heat`).
-  const glow = part('glow'), vent = Math.max(e.vent * kk, 1.5 * small), lit = glow * l.glow * o.stays * (t < 20 ? smooth((t - 0.1) / 1) : 1);
+  // (At sea none stays: the water closes over it.)
+  const sea = !!o.land && !o.land(o.x, o.y), glow = part('glow'), vent = Math.max(e.vent * kk, 1.5 * small), lit = glow * l.glow * o.stays * (t < 20 ? smooth((t - 0.1) / 1) * (sea ? 1 - smooth((t - 6) / 8) : 1) : sea ? 0 : 1);
   if (lit > 0) {
     L.light(o.x, o.y, even(sh, 5.5 * vent), rgb(fire), 0.5 * lit, LIGHT.soft, true);
     L.light(o.x, o.y, even(sh, Math.max(2 * vent, 3.1 * small)), rgb(fire), lit, LIGHT.core, true);
@@ -308,7 +313,7 @@ function impact(L: RealLayers, o: RealOne): void {
   if (dry) {
     if (ground > 0) L.spot(near > 0.4 ? SPOT.burnt : SPOT.dot, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), Math.max(z.burnt * kk * partSize(ground), 7.6 * small), Math.max(z.burnt * kk * partSize(ground), 7.6 * small)), o.seed, 0.9 * m.ground * l.burnt * o.stays * Math.min(1, ground) * lerp(0.85, 1, near), near > 0.4 ? INK : [0.15, 0.115, 0.09]);
     // (The crater keeps a least size, so that it is seen as one from far.)
-    if (crater > 0) { const rc = Math.max(C * partSize(crater), 2.5 * small), share = 0.2; L.spot(SPOT.crater, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), rc / share, rc / share), o.seed, m.ground * Math.max(l.crater, l.thrown) * o.stays * Math.min(1, crater), rgb(colourOf(o, 'groundColour')), share, clamp((Math.log10(o.size) - 2.5) / 1.2)); }
+    if (crater > 0) { const rc = Math.max(C * partSize(crater), 2.5 * small), share = 0.2; L.spot(rc > 9 * u ? SPOT.crater : SPOT.small, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), rc / share, rc / share), o.seed, m.ground * Math.max(l.crater, l.thrown) * o.stays * Math.min(1, crater), rgb(colourOf(o, 'groundColour')), share, clamp((Math.log10(o.size) - 2.5) / 1.2)); }
   }
   // Fires in the burnt land, for some days.
   const fires = part('fires'), on = m.fires * left(o.age, 1.2, 1.3) * o.stays * fires;

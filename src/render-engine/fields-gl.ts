@@ -540,6 +540,26 @@ void main() {
     float g = clamp(0.75 * pow(1.0 - clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0), 0.8) + 0.25 * clamp(0.5 + 0.9 * nz, 0.0, 1.0), 0.0, 1.0);
     ext = f * stayEdge(gone, g);
     f *= stayShare(gone, g);
+  } else if (v_g.w < -1.5) {
+    // (D13007) Lava in a set: tongues out of the vent (domain/fields.ts tonguesAt), each place its own life.
+    vec2 at = q / r; float turn = 2.0 * PI * seedNumber(n, 20u), inside = 0.1 - length(at), a1 = 0.0;
+    for (int i = 0; i < 5; i++) {
+      uint k = uint(i);
+      float h = turn + 0.4 * PI * (float(i) + 0.8 * (seedNumber(n, 21u + k) - 0.5)), far = i == 0 ? 1.0 : 0.35 + 0.6 * seedNumber(n, 26u + k), p = 2.0 * PI * seedNumber(n, 31u + k);
+      float along = at.x * sin(h) + at.y * cos(h);
+      if (along <= 0.0 || along >= far) continue;
+      float across = at.x * cos(h) - at.y * sin(h) - along * (0.24 * sin(4.3 * along + p) + 0.07 * sin(13.0 * along + 2.3 * p)), e = along / far, end = max(0.0, (e - 0.8) / 0.2);
+      float d1 = (0.055 + 0.045 * seedNumber(n, 36u + k)) * (0.75 + 0.8 * e) * sqrt(max(0.0, 1.0 - end * end)) - abs(across);
+      if (d1 > inside) { inside = d1; a1 = pow(e, 1.6); }
+    }
+    float rim = sm(inside / max(0.02, 1.3 * kmPx / r) + 0.5), la = v_g.x - v_g.y * a1;
+    if (la > 0.0 && rim > 0.0) {
+      float last = v_g.z + max(v_s.z, min(0.1 * v_g.y, 2.5 * v_g.y * kmPx / r)), kk = la <= last ? 1.0 : v_s.w > 0.0 ? exp2(-(la - last) / v_s.w) : 0.0;
+      float gone1 = kk >= 1.0 ? 0.0 : kk < 0.004 ? 1.0 : (1.0 - sqrt(kk)) / (1.0 - sqrt(0.004)), g1 = clamp(0.5 + 1.1 * shapeNoise(at * 6.0 + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0);
+      float come = v_g.z > 0.0 ? sm(la / v_g.z) : 1.0;
+      ext = rim * exp(-la / max(u_line * v_g.y * kmPx / r, 1e-6));
+      f = rim * come * come * stayShare(gone1, g1);
+    }
   } else {
     // A circle at its full size (placeAt): each place comes at its own moment and leaves at its own.
     float turn = seedNumber(n, 1u) * PI, stretch = 1.0 + 0.8 * noise * seedNumber(n, 2u);
@@ -550,7 +570,7 @@ void main() {
     float u2 = dot(u, u);
     if (u2 < 1.0) {
       if (v_g.w < -0.5) {
-        // (D13007) One that stands for a fire or lava that spread (domain/fields.ts livesAt, placeLife): each place its
+        // (D13007) One that stands for a fire that spread (domain/fields.ts livesAt, placeLife): each place its
         // own life from when it came there; seen from far its front still a few points of the screen wide.
         float u1 = sqrt(u2), a1 = clamp(u1 * (1.0 + 0.24 * shapeNoise(qq * 5.0 * scale + vec2(8.3, 1.9), seedHash(n, 13u))), 0.0, 1.0);
         float la = v_g.x - v_g.y * a1, rim = sm((1.0 - u2) / 0.12);

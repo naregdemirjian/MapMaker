@@ -916,7 +916,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   if (rgl) {
     const RL = realLayers;
     let land: ReturnType<LooksFrame['land']> = null;
-    if (RL.spots.n + RL.cracks.n + RL.ripples.n > 0) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
+    if (RL.grounded) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
     const t1 = nowMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
     if (scale === 1) ctx.drawImage(rgl.canvas, 0, 0); else ctx.drawImage(rgl.canvas, 0, 0, W, H);
     lastLooks.card = nowMs() - t1;

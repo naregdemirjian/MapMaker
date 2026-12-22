@@ -378,7 +378,7 @@ export function waysAt(s: FieldSource, age: number): { t: number; grow: number; 
 export function waysDrawn(s: FieldSource, age: number): { radius: number; value: number; ways: [number, number, number, number]; life?: [number, number] } | null {
   if (s.ways !== 4 || s.form !== 2 || s.shape === 'ring' || s.shape === 'spread') return null;
   // (D13007: each place by itself: its age, the days it runs and those a place takes to come on; and how long one lasts.)
-  if (s.lives) return { radius: s.radiusKm, value: s.intensity, ways: [age, s.grow, s.rise, -1], life: [s.hold, s.decay] };
+  if (s.lives) return { radius: s.radiusKm, value: s.intensity, ways: [age, s.grow, s.rise, s.dress === 'lava' || s.dress === 'crust' ? -2 : -1], life: [s.hold, s.decay] };
   const w = waysAt(s, age), plume = s.shape === 'plume' && s.windKmPerDay > 0;
   return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.patches ?? 0] };
 }
@@ -407,9 +407,31 @@ export function placeLife(s: Pick<FieldSource, 'rise' | 'hold' | 'decay'>, la: n
   const end = s.rise + s.hold, k = la <= end ? 1 : s.decay > 0 ? 0.5 ** ((la - end) / s.decay) : 0, come = s.rise > 0 ? smooth01(la / s.rise) : 1;
   return come * come * stayShare(k >= 1 ? 0 : k < FADED ? 1 : (1 - Math.sqrt(k)) / (1 - Math.sqrt(FADED)), g);
 }
+/**
+ * (D13007) Lava in a set, where none runs over the ground of its own: five tongues out of the vent, one reaching the
+ * whole way, each bending by lot. At a place (in radii from the vent, east and north): how far inside a tongue's side it
+ * lies (in radii; outside all of them less than nothing) and when it comes there (0 to 1). (`fields-gl.ts` has the same.)
+ */
+export function tonguesAt(n: number, x: number, y: number): { inside: number; a: number } {
+  const turn = 2 * Math.PI * seedNumber(n, 20);
+  let inside = 0.1 - Math.hypot(x, y), a = 0;
+  for (let i = 0; i < 5; i++) {
+    const h = turn + 0.4 * Math.PI * (i + 0.8 * (seedNumber(n, 21 + i) - 0.5)), long = i === 0 ? 1 : 0.35 + 0.6 * seedNumber(n, 26 + i), p = 2 * Math.PI * seedNumber(n, 31 + i);
+    const along = x * Math.sin(h) + y * Math.cos(h);
+    if (!(along > 0) || along >= long) continue;
+    const across = x * Math.cos(h) - y * Math.sin(h) - along * (0.24 * Math.sin(4.3 * along + p) + 0.07 * Math.sin(13 * along + 2.3 * p)), e = along / long, end = Math.max(0, (e - 0.8) / 0.2);
+    const d = (0.055 + 0.045 * seedNumber(n, 36 + i)) * (0.75 + 0.8 * e) * Math.sqrt(Math.max(0, 1 - end * end)) - Math.abs(across);
+    if (d > inside) { inside = d; a = e ** 1.6; }
+  }
+  return { inside, a };
+}
 /** (D13007) A circle whose places each live their own life, at a place: how much of its strength it has there (1 but for its rim), when it comes (0 the first, 1 the last) and its staying power. */
 export function livesAt(s: FieldSource, x: number, y: number): { f: number; a: number; g: number } {
   const r = s.radiusKm, { turn, stretch, warp, scale } = shapeOf(s), n = shapeSeed(s);
+  if (s.dress === 'lava' || s.dress === 'crust') {
+    const t = tonguesAt(n, x / r, y / r);
+    return { f: smooth01(t.inside / 0.02 + 0.5), a: t.a, g: c01(0.5 + 1.1 * shapeNoise((6 * x) / r + 2.9, (6 * y) / r + 23.7, seedHash(n, 12))) };
+  }
   const ct = Math.cos(turn), st = Math.sin(turn);
   const qx = ((x * ct + y * st) / r) / stretch, qy = ((-x * st + y * ct) / r) * stretch;
   const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
