@@ -39,6 +39,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   old work. Seen in the pictures and passed on to step 3 as small leftovers: a landing across water takes a little
   round the corner, so its front is stepped or dented on plain shapes (`step2-1`, `step2-2`); the hairline and the
   kink of a counter-attack (`step2-4`). **Now**: step 3, in the sub-session "Border shifts and transitions · step 3".
+- 22 December 2026, **step 3 is built** (D9004): two changes under way on the same land are drawn in layers, the
+  later over the earlier as its own front passes, so nothing jumps and nothing turns back; a length set by hand is
+  kept to its end; the next step of an advance waits for the slow one. A switch turns the keeping off for a change
+  or the project (no interface yet: steps 4 and 6). Jumps: 40 scenarios to 9; turning back: 8 to 1. Old work and
+  new work without overlaps are held by kept tests (`--old`, `--new`). Pictures: `docs/research/borders/step3-*.png`.
+  **Nothing waits for the user. Next**: step 4.
 
 ## What the user asked for
 
@@ -147,6 +153,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `moveFront` draws new work with it; `lastMoveNotes` says after a picture which moves were shown 'at once' (never
   allowed) or 'held' (set off by themselves: step 3). A clock (`MoveClock`) answers how far a move is, on dates or on
   a film's frames. A field is kept by the history's revision, the move, its length and the clock.
+- **Layers are in `src/render-engine/front-layers.ts`** (D9004): which moves are under way on a parcel, beneath the
+  top one. The renderer's flag `layering` (off) draws as step 2 did. The engine tells the kept lengths
+  (`handMoves`) and a parcel's later records (`laterOn`); `faceState` is as it was. The pin of new work:
+  `e2e/border-moves.e2e.ts --new` (a scenario may differ only with one of the notes named in its head).
+- **The switch "A length I set is never cut short"** (D9004): `TransitionSpec.keep` on a change, the map settings'
+  `borderMoves.keepLengths` for the project, `keepsLength` decides. Step 6: flipping the project's switch must make
+  the history compile anew (the engine reads it at compile).
+- **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording

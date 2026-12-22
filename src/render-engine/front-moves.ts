@@ -66,7 +66,7 @@ const SHORT_GAP = 0.1;
 export class Moves {
   private byEffect = new Map<string, { whole: Map<string, Move>; pieces: Map<string, Move[]>; of: Map<number, Move> }>();
   private byId = new Map<string, Move>();
-  private held = new Map<string, { sure: number[]; taking: number[] }>();
+  private held = new Map<string, { sure: number[]; taking: number[]; losing: number[] }>();
   readonly arr: Arrangement; readonly engine: Engine; readonly spaceId: string; readonly layerId: string;
 
   constructor(arr: Arrangement, engine: Engine, spaceId: string, layerId: string) { this.arr = arr; this.engine = engine; this.spaceId = spaceId; this.layerId = layerId; }
@@ -146,15 +146,19 @@ export class Moves {
     return m && valueKey(m.value) === valueKey(a.value) ? m : undefined;
   }
 
-  /** The parcels an owner holds by the record at a moment: those no move is taking (`under` says, by the clock named), and those one is. */
-  heldBy(owner: string, t: Instant, clock: string, under: (a: Assignment, face: number) => boolean): { sure: number[]; taking: number[] } {
+  /**
+   * The parcels an owner holds by the record at a moment: those no move is taking (`under` says, by the clock named), and
+   * those one is. And (D9004) those it held that a move under way is taking from it: land it still shows in part.
+   */
+  heldBy(owner: string, t: Instant, clock: string, under: (a: Assignment, face: number) => boolean): { sure: number[]; taking: number[]; losing: number[] } {
     const key = `${owner}|${t.day}|${t.ms}|${clock}`;
     let h = this.held.get(key);
     if (!h) {
-      h = { sure: [], taking: [] };
+      h = { sure: [], taking: [], losing: [] };
       for (const f of this.arr.leafFaces()) {
         const a = this.engine.latest(this.spaceId, this.layerId, f, t);
         if (a && a.value === owner) (under(a, f) ? h.taking : h.sure).push(f);
+        else if (a && under(a, f) && this.engine.latest(this.spaceId, this.layerId, f, t, a)?.value === owner) h.losing.push(f);
       }
       if (this.held.size > 32) this.held.clear();
       this.held.set(key, h);
@@ -212,7 +216,7 @@ export interface MoveEnv {
  * for the front beside it; it could not wait (that front comes too late for its own time) and sets off by itself; it
  * starts from the coast, having no border with its owner's land.
  */
-export type MoveNote = 'waits' | 'held' | 'coast' | 'waits long';
+export type MoveNote = 'waits' | 'held' | 'coast' | 'waits long' | 'last land';
 
 /** A move waits at the border of land its owner is still taking only when the front there arrives within this share of its own time. */
 const LATEST_WAIT = 0.75;
@@ -442,7 +446,10 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       }
       // 3. No border with its owner's land: from the stretch of its coast nearest to that land.
       const land = moves.heldBy(owner, t0, clock.key, (an, f) => !!leanOf(an, f));
-      const theirs = (land.sure.some((f) => !inMove.has(f)) ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      let theirs = (land.sure.some((f) => !inMove.has(f)) ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      // (D9004) A country that gains land while a move takes all it has: from the coast nearest to the land it still shows.
+      const last = !theirs.length && !!env.heldOf;
+      if (last) theirs = land.losing.filter((f) => !inMove.has(f));
       if (theirs.length && coast.length) {
         const all: Vec3[] = [];
         for (const f of theirs) for (const ring of arr.faceRingsLonLat(f)) for (const p of bowed(ring)) all.push(dirOf(p));
@@ -459,7 +466,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         const stretch = nearest + Math.max(0.08 * 2 * reach, 1e-4);
         const lines: number[] = [];
         for (let i = 0; i < coast.length; i++) if (dist[i] <= stretch) { const [p, q] = coast[i]; lines.push(p[0], p[1], q[0], q[1]); }
-        if (lines.length) yield { source: { kind: 'seeds', lonlat: lines }, note: leaning.length ? 'held' : 'coast' };
+        if (lines.length) yield { source: { kind: 'seeds', lonlat: lines }, note: last ? 'last land' : leaning.length ? 'held' : 'coast' };
       }
       // 4. A country that holds no land: from the middle.
       yield { source: { kind: 'heart' } };

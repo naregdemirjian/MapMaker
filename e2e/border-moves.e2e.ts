@@ -15,7 +15,8 @@
 //                    the kept ones of step 2 (`border-moves.new-work.json.gz`). A scenario may be drawn otherwise only
 //                    when one of its pictures says two moves were under way on the same land, or one waited for another
 //                    (the renderer's `lastMoveNotes`: 'over', 'again', 'waits long', 'overrules'): what step 3 is for; or that
-//                    a film did not move a change a second time after its recorded move ('once', a fault mended in D9004). Any other
+//                    a film did not move a change a second time after its recorded move ('once'), or that a country
+//                    gaining land while losing all it has set off from the land it still shows ('last land'): faults mended in D9004. Any other
 //                    scenario drawn otherwise fails. With --keep: kept anew.
 //
 // It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept, and when a
@@ -197,7 +198,7 @@ try {
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
       let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
-      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once'];
+      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land'];
       const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); else if (LAYERED.includes(n.note)) layered.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
@@ -809,7 +810,7 @@ try {
   const noHand = rows.filter((r) => !r.hand);
   md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
   const once = rows.filter((r) => r.atOnce), late = rows.filter((r) => r.held);
-  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (step 3 makes them wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
+  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (since D9004 only behind a move of their own day; behind a kept length they wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
   if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
   md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
   const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');
