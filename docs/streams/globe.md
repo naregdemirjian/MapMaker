@@ -26,7 +26,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **a star's face, brilliance first** (D1006, after the area's session judged sheet 1): a star
   large in the picture is burnt out to clean white, its light spills over the sky and the picture, the sky's stars
   are lost beside it; grain only by cause (none on a hot star or a dwarf). Sheets 1 to 3 remade in three columns
-  (before, as joined, now). The Earth and the real planets are as they were (their light's numbers exactly; 90
+  (before, as joined, now). The Earth and the real planets are as they were (their light's numbers exactly; 93
   pictures at most one grey step a dot off). **Next: step 2 (heat).**
 
 ## What the user asked for

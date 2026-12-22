@@ -16,10 +16,9 @@ it lights, the dark sky with sharp stars at its edge. "Never a flat disc" is tak
   its colour and darkening show, the sky black at its edge.
 - **Light that spills** through the glow's own copies, no new pass over the picture: the chain is carried on from
   10 dots across to 2 and weighted (`SPILL`): copies of 48 dots or fewer count half the one before, each; the first
-  of 8 or fewer 0.3 times Glare more (a veil). And D1003's glow along its edge, on the sky alone; none where the
-  camera is set for the face. The sky's stars are lost beside it (`u_starDrown`). **A frame costs** six draws of 5
-  × 4 dots and fewer and one angle a sky dot more, with such a star only (counted; speed is not measured here);
-  still 16 pictures read (D437).
+  of 8 or fewer 0.3 times Glare more, a veil. And D1003's glow along its edge on the sky, unless the camera is set
+  for the face. The sky's stars are lost beside it (`u_starDrown`). **A frame costs** six draws of 5 × 4 dots or
+  fewer and one angle a sky dot more, with such a star only (counted; speed not measured); 16 pictures read still.
 - **Grain by cause** (`cellShare`): a cell against the star's width is 0.001 × T/5,772 × R/M (the Sun 1,000 across,
   the red dwarf 1,400, a red supergiant some 30), none above 7,800 K, not drawn when finer than the picture's dots;
   no mottle by lot. Spots: none on a hot star, two belts on one like the Sun, larger and anywhere on a red dwarf.
@@ -27,11 +26,11 @@ it lights, the dark sky with sharp stars at its edge. "Never a flat disc" is tak
 **Measured** (grey of 255; as joined, now; the same moment: the kit sets 12:00 of the planet's clock). Low orbit,
 the eye: the face 227, 250; the sky 10, 60, 200 dots off its edge 194, 129, 44 and 179, 110, 45; the ground 193,
 193. The planet before its star: the star 219, 248; the planet 43, 64; a far corner 11, 20. Stills 320 to 2,560
-dots wide alike within 3; two runs dot for dot. **The real worlds as they were**: 90 pictures at most 1 step a dot
+dots wide alike within 3; two runs dot for dot. **The real worlds as they were**: 93 pictures at most 1 step a dot
 from as joined; 12,064 frames number for number against the source as joined, which found one corner moved (the Sun
 through a long lens, the eye opened in the dark: put back); kept now as fingerprints
-(`test/fixtures/globe-light-fingerprints.json`, renewed only with an entry). 1,875 tests pass. The Windows
-check's rehearsal in software: ready, the giant's face 48.6 % burnt out.
+(`test/fixtures/globe-light-fingerprints.json`, renewed only with an entry). 1,875 tests pass. The Windows check
+`globe` (run 51091655945): ready after 6.6 s (as joined 6.3), no drawing lost, the giant's face 41.7 % burnt out.
 
 **Tried and not kept.** The face at 3 with all copies alike: fog (the far sky 90 to 105 against 26). The spill
 without the edge glow: the sky at its edge darker than as joined (109, 58 at 10, 60 dots). Copies at 0.6 each: the
