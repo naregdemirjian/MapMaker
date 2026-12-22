@@ -24,7 +24,7 @@ import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
-import { drawPaperTooth, drawAtlasIndexGrid, frameRoom } from './star-atlas.ts';
+import { drawGround, frameOf, frameRoom, framed, starsKeyed } from './star-templates.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { corewardOnMap } from '../world-model/star-frame.ts';
 import { starScene } from '../world-model/stars.ts';
@@ -163,7 +163,7 @@ export class StarMapRenderer {
     if (typeof OffscreenCanvas === 'undefined') return null;
     const space = world.get('map_space', spaceId), stored = space ? opts.lookPreview ?? mapLook(space) : null;
     if (!space || !stored) return null;
-    if (resolveLook(stored, { theme: opts.lookTheme, library: themeLibrary(world), over: opts.lookOver }).kind('frame') === 'none') return null;
+    if (!framed(resolveLook(stored, { theme: opts.lookTheme, library: themeLibrary(world), over: opts.lookOver }))) return null;
     this.probe ??= { renderer: new StarMapRenderer(), ctx: new OffscreenCanvas(4, 4).getContext('2d') as unknown as CanvasRenderingContext2D };
     this.probe.renderer.lastPanels = null;
     this.probe.renderer.render(this.probe.ctx, view, world, engine, spaceId, t, { ...opts, passes: new Set<PassName>(['legend']), transparent: true });
@@ -267,12 +267,13 @@ export class StarMapRenderer {
     if (starCfg && look && this.onSheet) {
       if (opts.passes.has('background') && !opts.transparent) drawTable(ctx, view, starCfg.radiusLy, look, this.onSheet.table);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), [], this.onSheet.written);
-      // (D6009) The Atlas frame's index squares lie on the map; in 3D their letters and numbers stand on it.
-      if (opts.passes.has('graticule') && look.kind('frame') === 'atlas') drawAtlasIndexGrid(ctx, view, starCfg.radiusLy, look, true, this.onSheet.written);
+      // (D6009, D6011) What a look's frame lays under the powers' tints (star-templates.ts); in 3D what it writes stands on the map.
+      if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'sheet', written: this.onSheet.written, coreward: corewardOnMap(starCfg.frame) });
     } else if (starCfg && look && scene && view.deep) {
       // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
       if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula }, null);
+      if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'deep', written: null, coreward: corewardOnMap(starCfg.frame) });
       this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view));
       opts = { ...opts, passes: new Set([...opts.passes].filter((p) => !SHEETS.some((s) => s.includes(p)))) };
     } else if (starCfg && look) {
@@ -288,7 +289,7 @@ export class StarMapRenderer {
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s) => view.projection([s.lon, s.lat])).filter((p): p is [number, number] => !!p && Number.isFinite(p[0])));
-      if (opts.passes.has('graticule') && look.kind('frame') === 'atlas') drawAtlasIndexGrid(ctx, view, starCfg.radiusLy, look, !!(view.rotation || view.tilt));
+      if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'flat', written: null, coreward: corewardOnMap(starCfg.frame) });
     } else {
       applyFloor(ctx, view);
       this.drawPlanetBase(ctx, view, opts, style);
@@ -604,11 +605,11 @@ export class StarMapRenderer {
         title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
         panels: [] as Array<[number, number, number, number]>,
-        radiusLy: starCfg.radiusLy, ranks: look.kind('stars') === 'signs' && scene ? standings(shownStars(scene, starCfg)) : undefined,
+        radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined,
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);
-      this.lastPanels = look.kind('frame') === 'none' ? null : { inset: frameRoom(look) * view.unit, panels: furniture.panels };
+      this.lastPanels = framed(look) ? { inset: frameRoom(look) * view.unit, panels: furniture.panels } : null;
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
@@ -632,12 +633,8 @@ export class StarMapRenderer {
         }
         if (parts.nebula) laySpace(ctx, view, frame, space, space.dust);
         break;
-      // (D6009) Paper: the classic background, and the tooth of the sheet over it.
-      case 'paper':
-        this.backdrop.draw(ctx, view, look, frame, parts);
-        if (parts.nebula) drawPaperTooth(ctx, view, look, frame);
-        break;
-      case 'plain': default: this.backdrop.draw(ctx, view, look, frame, parts);
+      // (D6011) Every other ground is in the templates' table (star-templates.ts); one it does not know is the classic background.
+      default: drawGround(look.kind('space'), { ctx, view, look, frame, parts, classic: () => this.backdrop.draw(ctx, view, look, frame, parts) });
     }
   }
 

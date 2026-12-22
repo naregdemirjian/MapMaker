@@ -7,7 +7,7 @@ import type { Star, StarClass, StarScene } from '../world-model/stars.ts';
 import type { Look, StarLook } from '../star-look/look.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba } from '../star-look/colour.ts';
-import { drawStarSigns, signRadius } from './star-atlas.ts';
+import { starsOf } from './star-templates.ts';
 
 /**
  * The stars a map shows: everything but hidden stars and, with a brightness limit set, the stars
@@ -240,16 +240,12 @@ export type StarPart = 'all' | 'stalks' | 'glow' | 'body';
 
 export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null, part: StarPart = 'all'): void {
   // (D6004) A look chooses how its stars are drawn (`stars.kind`): another drawing is one more case here.
-  switch (look.kind('stars')) {
-    // (D6005) Lights: the light itself is a picture of Deep space, laid by the renderer under these (star-space.ts);
-    // here go the stalks and the small marks, rings and symbols over it, by the classic settings.
-    case 'lights':
-    case 'dots': default: drawStarDots(ctx, view, stars, scene, cfg, look, marks, part); break;
-    // (D6009) Map signs: flat ink signs by standing (star-atlas.ts). The stalks are the classic ones; signs have no glow.
-    case 'signs':
-      if (part === 'all' || part === 'stalks') drawStarDots(ctx, view, stars, scene, cfg, look, marks, 'stalks');
-      if (part === 'all' || part === 'body') drawStarSigns(ctx, view, place(view, stars, scene, look), scene, cfg, look, marks);
-  }
+  // (D6011) The drawings of their own are in the templates' table (star-templates.ts): map signs, engraved signs.
+  // (D6005) Lights: the light itself is a picture of Deep space, laid by the renderer under the classic marks
+  // (star-space.ts); here go the stalks and the small marks, rings and symbols over it, by the classic settings.
+  const own = starsOf(look);
+  if (own) own.draw({ ctx, view, stars, scene, cfg, look, marks, part, classic: (q) => drawStarDots(ctx, view, stars, scene, cfg, look, marks, q) });
+  else drawStarDots(ctx, view, stars, scene, cfg, look, marks, part);
 }
 
 /** (D6005) How strongly a star shines in Deep space: 1 as ever, less where the map dims it (dimmed by hand, outside known space or the map's layer), 0 hidden. */
@@ -442,7 +438,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   const pad = Math.max(0, 2 + 7 * (look.num('names.room') - 1)) * u;
   const spaced = 'letterSpacing' in ctx;
   // (D6009) Off in every classic look: capitals' names in capital letters, major stars' names at least semi-bold; and a name stands clear of a map sign by the sign's own size.
-  const capitalUpper = look.on('names.capitalUpper'), majorWeight = look.on('names.majorWeight'), signs = look.kind('stars') === 'signs';
+  const capitalUpper = look.on('names.capitalUpper'), majorWeight = look.on('names.majorWeight'), signs = starsOf(look)?.radius ?? null, capitalUpright = look.on('names.capitalUpright');
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -454,12 +450,12 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     if (!must && p.s.system && named.some((q) => q.s.system === p.s.system && Math.hypot(q.x - p.x, q.y - p.y) < 14 * u)) continue;
     const o = order(p.s);
     const size = (o === 2 ? 13 : o === -3 ? 22 : o === -2 || p.s.absMag < 3 ? 20 : 16) * u * base * p.sl.nameScale;
-    ctx.font = `${italic}${o === 2 ? 400 : o === -3 ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
+    ctx.font = `${capitalUpright && p.s.rank === 2 ? '' : italic}${o === 2 ? 400 : o === -3 ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
     const gapEm = spaced ? spacing * size : 0;
     if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`;
     const name = upper || (capitalUpper && p.s.rank === 2) ? p.s.name.toUpperCase() : p.s.name;
     const text = cfg.heights && showsDepth(cfg, scene, p.s) ? `${name}  ${heightText(p.s.height)}` : name;
-    const body = signs && p.sl.symbol === 'dot' ? signRadius(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r;
+    const body = signs && p.sl.symbol === 'dot' ? signs(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r;
     const w = ctx.measureText(text).width - gapEm, gap = body + (p.sl.symbol !== 'dot' ? 8 : signs ? 5 : 4) * u, h = size * 1.15;
     const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y], left: [p.x - gap - w, p.y], above: [p.x - w / 2, p.y - gap - h / 2], below: [p.x - w / 2, p.y + gap + h / 2] };
     const tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
