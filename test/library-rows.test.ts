@@ -29,11 +29,12 @@ test('by groups: folded until opened (D7010); a group in another under it, moved
   assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole', groupFold('g1')]).slice(1), ['group:Khanates 4', '  look:Frontier', '  thing:Yuan', '  thing:Dadu', '  group:War 1', 'group:Later 0', 'head:In no group 3', '  look:Faint', '  thing:Golden Horde', '  thing:Tibet']);
   assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole', 'lib:loose', groupFold('g1'), groupFold('g2')]).slice(5, 7), ['  group:War 1', '    thing:Silk Road']);
 });
-test('(D7010) a row knows the group whose list it stands in, a folded one what it hides', () => {
+test('(D7010) a row knows the group whose list it stands in, a folded one what it hides, a heading what is under it', () => {
   const at = (folds: string[]) => libraryRows(source(groups), 'groups', '', (key, first) => ['lib:whole', ...folds].includes(key) !== first).rows.slice(1);
-  const into = (rows: LibraryRow[]) => rows.map((r) => ('into' in r ? r.into : '-')), away = (rows: LibraryRow[]) => rows.map((r) => ('away' in r ? r.away!.map((t) => t.name).join() : '-'));
+  const into = (rows: LibraryRow[]) => rows.map((r) => ('into' in r ? r.into : '-')), names = (list?: LibraryThing[]) => list?.map((t) => t.name).join() ?? '-', away = (rows: LibraryRow[]) => rows.map((r) => names(r.row === 'group' ? r.away : r.row === 'head' ? r.all : undefined));
   assert.deepEqual(into(at([groupFold('g1'), groupFold('g2')])), ['-', 'g1', 'g1', 'g1', '-', 'g2', '-', '', '', '', '']);
   assert.deepEqual(away(at(['lib:loose'])), ['Yuan,Dadu,Silk Road', '-', 'Golden Horde,Tibet']);
+  assert.deepEqual(away(at([]).filter((r) => r.row === 'head')), ['Golden Horde,Tibet'], 'open or folded');
   assert.deepEqual(at([])[1], { row: 'group', id: 'g3', name: 'Later', depth: 0, open: false, count: 0, note: '' }, 'nothing in it: nothing to fold');
 });
 test('a group with much in it shows it under its kinds', () => {

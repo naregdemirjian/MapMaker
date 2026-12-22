@@ -11,9 +11,9 @@ export interface LibraryGroup { id: string; name: string; note: string; depth: n
 /** All there is, whatever the order. `worn`: the looks a thing wears, and whether something is set on it by hand (asked only for the order by looks). */
 export interface LibrarySource { whole: Array<{ id: string; name: string; note: string }>; kinds: LibraryKind[]; groups: LibraryGroup[]; grouped: ReadonlySet<string>; worn: (t: LibraryThing) => { looks: string[]; byHand: boolean } }
 
-/** (`into`: the group whose list a row stands in, '' that of none: what is let go on it goes there. `away`: the things a folded row hides.) */
+/** (`into`: the group whose list a row stands in, '' that of none: what is let go on it goes there. `all`: the things under a heading; `away`: those a folded group hides.) */
 export type LibraryRow =
-  | { row: 'head'; id: string; name: string; depth: number; /** The key it folds by (none: it does not). */ fold?: string; open: boolean; count?: number; drop?: string; into?: string; away?: LibraryThing[] }
+  | { row: 'head'; id: string; name: string; depth: number; /** The key it folds by (none: it does not). */ fold?: string; open: boolean; count?: number; drop?: string; into?: string; all?: LibraryThing[] }
   | { row: 'whole'; id: string; name: string; note: string }
   | { row: 'group'; id: string; name: string; depth: number; fold?: string; open: boolean; count: number; note: string; away?: LibraryThing[] }
   | { row: 'look'; id: string; name: string; depth: number; look: LibraryLook; fold?: string; open: boolean; into?: string }
@@ -47,7 +47,7 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
   const look = (l: LibraryLook, depth: number) => out.push({ row: 'look', id: l.id, name: l.name, depth, look: l, open: false, ...at() });
   const head = (id: string, name: string, depth: number, count: number | undefined, fold: string | undefined, first = false, things?: LibraryThing[], drop?: string): boolean => {
     const open = !fold || !shut(fold, first);
-    out.push({ row: 'head', id, name, depth, open, ...(fold ? { fold } : {}), ...(count === undefined ? {} : { count }), ...(drop === undefined ? {} : { drop }), ...at(), ...(open || !things ? {} : { away: things }) });
+    out.push({ row: 'head', id, name, depth, open, ...(fold ? { fold } : {}), ...(count === undefined ? {} : { count }), ...(drop === undefined ? {} : { drop }), ...at(), ...(things ? { all: things } : {}) });
     return open;
   };
 
@@ -60,7 +60,7 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
     for (const k of src.kinds) {
       const list = k.things.filter((t) => answers(search, t.name, t.note, ...(t.also ?? [])));
       if (!list.length) continue;
-      head(k.id, k.name, 0, list.length, undefined);
+      head(k.id, k.name, 0, list.length, undefined, false, list);
       for (const t of list) { thing(t, 0); found.push(t); }
     }
     if (!out.length) out.push({ row: 'words', id: 'nothing', name: 'Nothing is called that.' });

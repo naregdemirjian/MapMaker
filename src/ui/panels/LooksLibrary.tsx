@@ -64,6 +64,9 @@ function PictureOf({ t }: { t: LibraryThing }) {
   return <LookPicture kind={t.kind as LookedKind} look={pictured(w, { on: t.on, id: t.id }, drawn?.color)} thing />;
 }
 
+/** How many of these can be chosen together: strikes only where there is nothing else. */
+const canChoose = (things: LibraryThing[] | undefined): number => things?.filter((t) => t.on !== 'disaster').length || things?.length || 0;
+
 export function LooksLibrary() {
   const s = useStore(), w = s.world, box = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState(''), [view, setView] = useState({ top: 0, height: 600 });
@@ -112,7 +115,14 @@ export function LooksLibrary() {
     store.pick(t.on, t.id, e, [...new Set(order.current.flatMap((r) => (r.row === 'thing' && r.thing.on === t.on ? [r.id] : [])))]);
   };
   const several = (n: number) => `${n} chosen`;
+  /** (D7010) Everything under a heading, or found, chosen at once: strikes only where there is nothing else. */
+  const chooseAll = (things: LibraryThing[]) => {
+    const list = things.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = things.map((t) => t.id);
+    setMarks([]);
+    if (list.length) store.set(choiceOf(list)); else if (only.length) chooseStrikes(only[0], only);
+  };
   const menuOf = (r: LibraryRow, e: MouseEvent) => {
+    if (r.row === 'head') { const n = canChoose(r.all); if (n > 1) openMenu(e, [{ label: `Choose all ${n.toLocaleString('en')}`, testId: 'menu-choose-all', run: () => chooseAll(r.all!) }], r.name); return; }
     const wd = store.world!, t: GroupThing | null = r.row === 'thing' ? { on: r.thing.on, id: r.id } : r.row === 'look' ? { on: 'look', id: r.id } : r.row === 'group' ? { on: 'group', id: r.id } : null;
     if (!t) return;
     const all = carried(t);
@@ -141,12 +151,7 @@ export function LooksLibrary() {
     else if (r.row === 'group') { if (!store.inHand?.('group', r.id)) store.set({ selection: { kind: 'group', id: r.id }, multi: null, designAll: null }); }
     else if (r.row === 'whole') { store.set({ selection: null, multi: null }); openWhole(r.id); store.openPanel('looks'); }
   };
-  const chooseFound = () => {
-    const list = found.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = found.map((t) => t.id);
-    setMarks([]);
-    if (list.length) store.set(choiceOf(list)); else if (only.length) chooseStrikes(only[0], only);
-  };
-  const can = found.filter((t) => t.on !== 'disaster').length || found.length;
+  const can = canChoose(found);
 
   const drawn = useMemo(() => {
     const wd = store.world;
@@ -157,8 +162,10 @@ export function LooksLibrary() {
       const twisty = folds ? <span className="twisty" title={(r as { open: boolean }).open ? 'Fold it away' : 'Show what is in it'} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); store.toggleCollapsed(fold!); }} data-testid={`library-fold-${r.name}`}><Fold open={(r as { open: boolean }).open} /></span> : <span className="twisty blank" aria-hidden="true" />;
       const keys = { role: 'button', tabIndex: 0, onClick: (e: MouseEvent) => press(r, e), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(r, e); } } };
       // (D7010) What is chosen and folded away in here: said by a tint.
-      const holds = (r.row === 'head' || r.row === 'group') && r.away?.some((t) => chosen.has(t.id)) ? ' holds' : '';
-      if (r.row === 'head') return <div key={`h-${r.id}`} {...(r.fold ? keys : {})} className={`library-row head${r.fold ? ' press' : ''}${r.depth ? ' under' : ''}${holds}`} style={style} data-drop={r.drop} data-into={r.into} aria-expanded={r.fold ? r.open : undefined} data-testid={`library-head-${r.id}`}>{twisty}<span className="row-name">{r.name}</span>{r.count !== undefined && <span className="muted">{r.count.toLocaleString('en')}</span>}</div>;
+      const holds = (r.row === 'group' ? r.away : r.row === 'head' && !r.open ? r.all : undefined)?.some((t) => chosen.has(t.id)) ? ' holds' : '';
+      if (r.row === 'head') return <div key={`h-${r.id}`} {...(r.fold ? keys : {})} className={`library-row head${r.fold ? ' press' : ''}${r.depth ? ' under' : ''}${holds}`} style={style} data-drop={r.drop} data-into={r.into} aria-expanded={r.fold ? r.open : undefined} onContextMenu={(e) => menuOf(r, e)} data-testid={`library-head-${r.id}`}>{twisty}<span className="row-name">{r.name}</span>
+        {canChoose(r.all) > 1 && <button className="link choose-all" title={`Choose all ${canChoose(r.all).toLocaleString('en')} at once`} onClick={(e) => { e.stopPropagation(); chooseAll(r.all!); }} onKeyDown={(e) => e.stopPropagation()} data-testid={`library-all-${r.id}`}>Choose all</button>}
+        {r.count !== undefined && <span className="muted">{r.count.toLocaleString('en')}</span>}</div>;
       if (r.row === 'whole') return <div key={r.id} {...keys} className={`library-row press${!store.selection && store.designAll === WHOLE_OPENS[r.id] ? ' on' : ''}`} style={style} title={r.name} data-testid={`library-${r.id}`}>{twisty}<span className="part-sign">{SIGNS[r.id]}</span><span className="row-name">{r.name}</span></div>;
       const on = chosen.has(r.id) ? ' on' : '', menu = (e: MouseEvent) => menuOf(r, e);
       if (r.row === 'group') {
@@ -189,7 +196,7 @@ export function LooksLibrary() {
   return (
     <div className="library" data-testid="library">
       <div className="list-filter"><input type="search" value={search} placeholder="Find anything" aria-label="Find anything" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" />
-        {can > 1 && <button className="small" onClick={chooseFound} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
+        {can > 1 && <button className="small" onClick={() => chooseAll(found)} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
       {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span></div>}
       <div className="library-rows" ref={box} data-testid="library-rows"><div style={{ height: rows.length * ROW }}>{drawn}</div></div>
     </div>

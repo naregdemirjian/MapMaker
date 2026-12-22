@@ -16,7 +16,7 @@ function made(): { w: World; s: AppStore; group: string } {
   for (const [id, type_id] of [['k', 'polity'], ['q', 'polity'], ['c', 'settlement']]) row('entity', { id, type_id, name: id, color: '#aa1111', group_id: '', sort_order: 0, style: '{}', notes: '' });
   row('feature', { id: 'road', layer_id: 'roads', entity_id: '', name: 'road', style: '{}', notes: '', group_id: '', created_seq: 0 });
   const group = newGroup(w, 'Mine', [{ on: 'entity', id: 'k' }, { on: 'feature', id: 'road' }]).result;
-  const s = { world: w, page: 'looks', pageNow() { return this.page; }, selection: null, multi: null, also: null, designAll: null, stageAlone: false, fxPreview: null, marksOff: null } as unknown as AppStore;
+  const s = { world: w, page: 'looks', pageNow(this: { page: string }) { return this.page; }, selection: null, multi: null, also: null, designAll: null, stageAlone: false, fxPreview: null, marksOff: null } as unknown as AppStore;
   return { w, s, group };
 }
 const two = { selection: { kind: 'entity', id: 'k' }, multi: { kind: 'entity', ids: ['k', 'c'] }, also: { kind: 'feature', ids: ['road'] } } as Partial<AppStore>;
