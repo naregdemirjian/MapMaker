@@ -223,3 +223,27 @@ lit rim can show as a thin ring (Rigil Kentaurus).
 **Tried and not kept.** Clumps at strength 0.6 down to 2 points: sand. Each clump layer bent by the one before:
 a crinkled skin. Relief from the clumped dust: dimples. Hollow of one size for all stars: Sirius sat in fog.
 **For L5**: tiles and posters must take the exposure from the whole picture's mean, not each tile's.
+
+## D6007: Deep space far in: the same clouds again at an eighth of the size (22 December)
+
+**Why.** Round 2 (D6006) did not pass the parent's look at its pictures: 2.3, 8 and 64 times closer the dust was a
+rippled, scaly texture (lumps of full strength down to 9 points, embossed), and a star sat in a black hollow with a
+ring. Round 1 had the opposite fault: a haze. The plan's pictures never went closer than 2.3 times, so the builders
+had nothing to build to. A design matter: settled in pictures first, as the plan was.
+**What a user sees.** Far in, clouds with dark gaps, heaps and combed threads, as rich as the whole-map view, at
+every zoom; nothing changes in the whole-map view or the plan's close-up.
+**The rule** (`looks/trial/far.py`; pictures `looks/design-far.jpg`; the sums in BUILD.md, "Far in"). The design's
+dust is multiplied by smaller copies of itself: each generation an eighth the size of the last, thinning the dust
+where it has gaps and heaping it where it has banks, and coming in as its clouds grow large on the picture (from a
+quarter to four fifths of the size the first generation has on the whole-map view). The relief is taken from the
+whole dust. No hollow round a star: the light's own sum leaves little light right beside it.
+**Checked** (the trial; 1,274 by 970; round Khasia and round Gleisralon). Share of clear space (dust under 0.08):
+whole map 0.54 (unchanged), 2.3 times closer 0.32, 4 times 0.14, 8 times 0.40 and 0.72, 64 times 0.59 and 0.62; the
+design's dust alone 64 times closer: 0.00 (haze). The trial's copy in the repository gives the judged pictures
+exactly (largest difference 0). Looked at by the parent: 3, 4, 5.6, 8, 16 and 64 times closer.
+**Tried and not kept** (`looks/design-far-not-kept.jpg`). Heaps with gaps at every size above 200 points, each
+bent by the size above, with stretched threads: pulled taffy and stripes. A hollow blown clear round each star, with
+a ragged edge: black rings. A smaller clear space round the star close in: the picture burns out. Fewer layers for
+a generation still small on the picture: kept, though hardly seen (it keeps grain finer than two points out).
+**Not known.** How the rule looks on the map of real stars (many bright stars close together), on nebulae and rifts
+far in, and what it costs on a real graphics card: the builder's pictures of round 3 must show the first two.
