@@ -89,7 +89,7 @@ In Plan the window has no lists, no status and no tools, and one left open in Wo
 first kind, 25 of the second.
 
 **Checked.** In the app: keys, filters, lists, loose ends, stepping, every room, Plan, windows from 1,000 × 640 to 1,916 × 1,118, a city; stars, a solar system and an invented star map by their kept steps.
-The project of 1,000 events: the window opens in 50 ms, a letter typed answers in 20 to 70. New `test/find.test.ts` and a step in `e2e/workflows.e2e.ts`; three lines there that the tidy-up and the
+The project of 1,000 events: the window opens in 50 ms, a letter typed answers in 20 to 70. All 1,827 ordinary tests on the joined copy. New `test/find.test.ts` and a step in `e2e/workflows.e2e.ts`; three lines there that the tidy-up and the
 diary had left out of date mended.
 
 ### D680. The workflow, stage 7b: when a thing was made and changed, and the diary (22 December 2026)
