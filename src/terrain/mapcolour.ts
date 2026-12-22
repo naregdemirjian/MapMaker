@@ -19,6 +19,8 @@ export interface LandAt {
   temp: number;
   /** Close in, from the heights: above the tree line, the thinning of mountain meadow, bare rock (each 0 to 1). */
   above: number; thin: number; rock: number;
+  /** (D4007) The year's mean greenness as a share of the three greenest months' (1: green all year), for farmland. */
+  year?: number;
 }
 export const noLand = (): LandAt => ({ plants: 0, rain: 0, mixed: 0, conif: 0, woodsav: 0, sav: 0, shrub: 0, grass: 0, wet: 0, crop: 0, mosaic: 0, bareR: 0.72, bareG: 0.6, bareB: 0.44, snow: 0, temp: 15, above: 0, thin: 0, rock: 0 });
 
@@ -29,7 +31,7 @@ const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.s
 export const MAP_COLOURS = {
   rain: hex('#1d4a22'), mixed: hex('#3a5f2c'), conif: hex('#27473a'), woodsav: hex('#4d6330'), sav: hex('#787638'), shrub: hex('#857852'),
   grass: hex('#8a8550'), lushgrass: hex('#5f7a3a'), wet: hex('#48603a'), crop: hex('#64753a'), tundra: hex('#716f58'), rock: hex('#8b8478'),
-  snow: hex('#eceff3'), meadow: hex('#6c743c'),
+  snow: hex('#eceff3'), meadow: hex('#6c743c'), dryfield: hex('#878248'), taiga: hex('#455746'), bog: hex('#5d6648'),
   /** The band of lightness (CIE L*) the bare ground's tone is brought into, and how much of its strength of colour is kept. */
   sandLow: 40, sandHigh: 67, chroma: 0.9,
 };
@@ -61,7 +63,7 @@ export const woodsShare = (l: LandAt): number => Math.min(1, l.rain + l.mixed + 
 
 /** The woods' own colour at a place, written into `out` from `o`. */
 export function woodsColour(l: LandAt, out: Float32Array | number[], o = 0): void {
-  const P = MAP_COLOURS, woods = l.rain + l.mixed + l.conif + 1e-3, mixedT = ss(l.temp, 19, 25) * 0.6, conifT = ss(l.temp, 8, 16) * 0.5;
+  const P = MAP_COLOURS, woods = l.rain + l.mixed + l.conif + 1e-3, mixedT = ss(l.temp, 19, 25) * 0.6, conifT = 0.3 + 0.35 * ss(l.temp, 2, 14); // (D4008: needle and leaf woods one family of green, differing gently)
   // (No woods to speak of: the leaf forest's colour, so that the picture of this colour stays even.)
   const none = 1 - Math.min(1, woods / 0.02);
   for (let q = 0; q < 3; q++) {
@@ -74,13 +76,18 @@ export function woodsColour(l: LandAt, out: Float32Array | number[], o = 0): voi
 export function openColour(l: LandAt, out: Float32Array | number[], o = 0): void {
   const P = MAP_COLOURS, dn = l.plants, cold = 1 - ss(l.temp, -7, 3);
   groundColour(l.bareR, l.bareG, l.bareB, cold, ground);
-  const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6, cropT = ss(dn, 0.3, 0.7);
+  const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6;
+  // (D4007) Farmland: green where the fields are green most of the year, a dry field's tone (leaning to the ground's own) where they lie bare for much of it.
+  const cropT = 0.2 + 0.8 * ss(dn * (l.year ?? 1), 0.28, 0.6);
+  // (D4008) The cold north: what the land cover calls savanna is thin needle woods on tundra, its wet ground bog.
+  const north = 1 - ss(l.temp, -2, 5);
   const wsum = l.sav + l.shrub + l.grass + l.wet + l.crop + l.mosaic + l.woodsav + 1e-3;
   const open = Math.min(1, wsum / 0.5), veg = ss(dn, 0.03, 0.5);
   for (let q = 0; q < 3; q++) {
-    const steppe = P.grass[q] + (P.lushgrass[q] - P.grass[q]) * lush;
-    let low = (l.sav * (P.sav[q] + (P.woodsav[q] - P.sav[q]) * savT) + l.shrub * P.shrub[q] + l.grass * steppe + l.wet * P.wet[q]
-      + l.crop * (P.grass[q] + (P.crop[q] - P.grass[q]) * cropT) + l.mosaic * (P.crop[q] + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * P.woodsav[q]) / wsum;
+    const steppe = P.grass[q] + (P.lushgrass[q] - P.grass[q]) * lush, dry = P.dryfield[q] + (ground[q] - P.dryfield[q]) * 0.45;
+    const savC = P.sav[q] + (P.woodsav[q] - P.sav[q]) * savT, thinWoods = P.tundra[q] + (P.taiga[q] - P.tundra[q]) * 0.4;
+    let low = (l.sav * (savC + (thinWoods - savC) * north) + l.shrub * P.shrub[q] + l.grass * steppe + l.wet * (P.wet[q] + (P.bog[q] - P.wet[q]) * north)
+      + l.crop * (dry + (P.crop[q] - dry) * cropT) + l.mosaic * (dry + (P.crop[q] - dry) * cropT + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * (P.woodsav[q] + (P.taiga[q] - P.woodsav[q]) * north)) / wsum;
     low = steppe + (low - steppe) * open;
     low += (P.tundra[q] - low) * cold * 0.9;
     out[o + q] = ground[q] + (low - ground[q]) * veg;
@@ -97,7 +104,7 @@ export function landColour(open: ArrayLike<number>, oo: number, woods: ArrayLike
   const P = MAP_COLOURS, veg = ss(plants, 0.03, 0.5), meadowA = above * ss(plants, 0.15, 0.5) * 0.8, thinA = thin * 0.7, rockDry = 1 - ss(plants, 0.1, 0.4);
   for (let q = 0; q < 3; q++) {
     // (The bare ground under the plants: the open land's own colour where little grows, plain rock where much does.)
-    const g = open[oo + q] + (P.rock[q] - open[oo + q]) * veg * (above > 0 || thin > 0 || rock > 0 ? 1 : 0);
+    const g = open[oo + q] + (P.rock[q] - open[oo + q]) * veg;
     let c = open[oo + q];
     c += (P.meadow[q] - c) * meadowA;
     c += (g * 0.5 + P.rock[q] * 0.5 - c) * thinA;
@@ -105,7 +112,8 @@ export function landColour(open: ArrayLike<number>, oo: number, woods: ArrayLike
     const rockC = P.rock[q] + (g * 0.62 + P.rock[q] * 0.3 - P.rock[q]) * rockDry;
     c += (rockC - c) * rock;
     c += (P.snow[q] - c) * snow;
-    out[o + q] = c * scale;
+    const v = Math.min(1, Math.max(0, c));
+    out[o + q] = scale === 1 ? v : Math.round(v * scale);
   }
 }
 
@@ -118,3 +126,39 @@ export function mapColour(l: LandAt, out: Float32Array | number[], o = 0): void 
 
 /** A year's mean temperature by latitude (degrees) and height (m): rough, for the colours' warmth alone. */
 export const roughTemp = (lat: number, height: number): number => 27 - 0.0082 * lat * lat - 6.5 * Math.max(0, height) / 1000;
+
+// ---- An invented planet's land (D4005): what the land is from its climate alone.
+
+/** How moist the land is (0 dry to 1 wet) from a year's rain and snow (mm) and its mean temperature (°C): the rain against what the warmth takes back. */
+export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp((-0.75 * Math.max(0, rainMm)) / (200 + 42 * Math.max(-4, temp)));
+
+const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
+/**
+ * What the land is at a place of a climate: its warmth (°C, a year's mean) and its moisture (0 dry to 1 wet, as the
+ * quick planets count it). One kind gives way to the next by degrees: desert to scrub to steppe or savanna to woods as
+ * it gets wetter; rainforest, leaf forest, needle forest, tundra and lasting ice as it gets colder.
+ */
+export function landFromClimate(warmth: number, moisture: number, l: LandAt = noLand()): LandAt {
+  const warm = ss(warmth, 14, 20), cool = 1 - ss(warmth, 1, 7);
+  l.plants = ss(moisture, 0.1, 0.62) * (0.3 + 0.7 * ss(warmth, -9, 5));
+  // Woods from a moisture that depends on the warmth (the tropics need more rain than the north).
+  const from = 0.2 + 0.18 * ss(warmth, 0, 10) + 0.1 * warm, woods = ss(moisture, from, from + 0.14) * ss(warmth, -7, -3);
+  l.rain = woods * warm * ss(moisture, 0.62, 0.8);
+  l.conif = woods * cool;
+  l.mixed = Math.max(0, woods - l.rain - l.conif);
+  const scrub = 1 - ss(moisture, 0.16, 0.3);
+  l.shrub = scrub; l.sav = (1 - scrub) * warm; l.grass = (1 - scrub) * (1 - warm);
+  l.woodsav = 0; l.wet = 0; l.crop = 0; l.mosaic = 0;
+  const w = ss(warmth, 0, 12);
+  l.bareR = COLD_GROUND[0] + (SAND[0] - COLD_GROUND[0]) * w; l.bareG = COLD_GROUND[1] + (SAND[1] - COLD_GROUND[1]) * w; l.bareB = COLD_GROUND[2] + (SAND[2] - COLD_GROUND[2]) * w;
+  l.snow = 1 - ss(warmth, -19, -14);
+  l.temp = warmth; l.above = 0; l.thin = 0; l.rock = 0;
+  return l;
+}
+
+/** The colour of a climate's land in the satellite colours, 0 to 255 (for land painted by its biome's name: D169). */
+export function climateMapColour(warmth: number, moisture: number): [number, number, number] {
+  const c = [0, 0, 0];
+  mapColour(landFromClimate(warmth, moisture), c);
+  return [Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255)];
+}

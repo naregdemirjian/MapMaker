@@ -32,26 +32,26 @@ export function LabelStyleEditor({ value, onChange, idPrefix, more }: { value: L
   const D = DEFAULT_LABEL_STYLE;
   return (
     <div className="lk-fields">
-      <Row label="Font"><select value={value.font} onChange={(e) => onChange({ font: e.target.value })} data-testid={`${idPrefix}-font`}>
+      <Row label="Font" set={['font']}><select value={value.font} onChange={(e) => onChange({ font: e.target.value })} data-testid={`${idPrefix}-font`}>
         {fonts.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
       </select></Row>
-      <Row label="Size (%)" title="On a full-HD picture; larger and smaller pictures scale it alike."><Keyed path={['sizeScale']} value={value.sizeScale} label="Size" testId={`${idPrefix}-size`}><Percent value={value.sizeScale} def={D.sizeScale} min={0.2} max={4} onCommit={(v) => onChange({ sizeScale: v })} testId={`${idPrefix}-size`} /></Keyed></Row>
-      <Row label="Colour"><Keyed path={['color']} value={value.color} label="Colour" testId={`${idPrefix}-color`}><input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} data-testid={`${idPrefix}-color`} /></Keyed></Row>
-      <Line label="Letters">
+      <Row label="Size (%)" title="On a full-HD picture; larger and smaller pictures scale it alike." set={['sizeScale']}><Keyed path={['sizeScale']} value={value.sizeScale} label="Size" testId={`${idPrefix}-size`}><Percent value={value.sizeScale} def={D.sizeScale} min={0.2} max={4} onCommit={(v) => onChange({ sizeScale: v })} testId={`${idPrefix}-size`} /></Keyed></Row>
+      <Row label="Colour" set={['color']}><Keyed path={['color']} value={value.color} label="Colour" testId={`${idPrefix}-color`}><input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} data-testid={`${idPrefix}-color`} /></Keyed></Row>
+      <Line label="Letters" set={['uppercase']} also={['italic']}>
         <label className="check"><input type="checkbox" checked={value.uppercase} onChange={(e) => onChange({ uppercase: e.target.checked })} data-testid={`${idPrefix}-uppercase`} /> CAPITALS</label>
         <label className="check"><input type="checkbox" checked={value.italic} onChange={(e) => onChange({ italic: e.target.checked })} data-testid={`${idPrefix}-italic`} /> Italic</label>
       </Line>
-      <Row label="Spacing (%)" title="The room between letters, as a share of the letters' size"><Keyed path={['letterSpacing']} value={value.letterSpacing} label="Letter spacing" testId={`${idPrefix}-spacing`}><Percent value={value.letterSpacing} def={D.letterSpacing} min={-0.1} max={0.6} step={1} onCommit={(v) => onChange({ letterSpacing: v })} testId={`${idPrefix}-spacing`} /></Keyed></Row>
+      <Row label="Spacing (%)" title="The room between letters, as a share of the letters' size" set={['letterSpacing']}><Keyed path={['letterSpacing']} value={value.letterSpacing} label="Letter spacing" testId={`${idPrefix}-spacing`}><Percent value={value.letterSpacing} def={D.letterSpacing} min={-0.1} max={0.6} step={1} onCommit={(v) => onChange({ letterSpacing: v })} testId={`${idPrefix}-spacing`} /></Keyed></Row>
       <More id="label" words={`weight, outline, strength${more ? ', turned' : ''}, smallest and largest size`}>
-        <Row label="Weight"><select value={value.weight} onChange={(e) => onChange({ weight: Number(e.target.value) })} data-testid={`${idPrefix}-weight`}>
+        <Row label="Weight" set={['weight']}><select value={value.weight} onChange={(e) => onChange({ weight: Number(e.target.value) })} data-testid={`${idPrefix}-weight`}>
           {[[300, 'Light'], [400, 'Regular'], [600, 'Semibold'], [700, 'Bold'], [800, 'Heavy'], [900, 'Black']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}
         </select></Row>
-        <Row label="Outline (%)" title="The outline round the letters, as a share of the letters' size (0: none)"><Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Percent value={value.haloWidth} def={D.haloWidth} max={0.5} step={1} onCommit={(v) => onChange({ haloWidth: v })} testId={`${idPrefix}-halo-width`} /></Keyed></Row>
-        <Row label="Outline colour"><Keyed path={['haloColor']} value={value.haloColor} label="Outline colour" testId={`${idPrefix}-halo-color`}><input type="color" value={value.haloColor} onChange={(e) => onChange({ haloColor: e.target.value })} data-testid={`${idPrefix}-halo-color`} /></Keyed></Row>
-        <Row label="Strength (%)"><Keyed path={['opacity']} value={value.opacity} label="Strength" testId={`${idPrefix}-opacity`}><Percent value={value.opacity} def={D.opacity} onCommit={(v) => onChange({ opacity: v })} testId={`${idPrefix}-opacity`} /></Keyed></Row>
+        <Row label="Outline (%)" title="The outline round the letters, as a share of the letters' size (0: none)" set={['haloWidth']}><Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Percent value={value.haloWidth} def={D.haloWidth} max={0.5} step={1} onCommit={(v) => onChange({ haloWidth: v })} testId={`${idPrefix}-halo-width`} /></Keyed></Row>
+        <Row label="Outline colour" set={['haloColor']}><Keyed path={['haloColor']} value={value.haloColor} label="Outline colour" testId={`${idPrefix}-halo-color`}><input type="color" value={value.haloColor} onChange={(e) => onChange({ haloColor: e.target.value })} data-testid={`${idPrefix}-halo-color`} /></Keyed></Row>
+        <Row label="Strength (%)" set={['opacity']}><Keyed path={['opacity']} value={value.opacity} label="Strength" testId={`${idPrefix}-opacity`}><Percent value={value.opacity} def={D.opacity} onCommit={(v) => onChange({ opacity: v })} testId={`${idPrefix}-opacity`} /></Keyed></Row>
         {more}
-        <Row label="Smallest" title="The smallest a name is drawn, in pixels of a 1920-wide frame"><Keyed path={['minSize']} value={value.minSize} label="Smallest size" testId={`${idPrefix}-min-size`}><Num min={2} max={400} step={1} top={60} value={value.minSize} def={D.minSize} onCommit={(v) => onChange({ minSize: v })} testId={`${idPrefix}-min-size`} /></Keyed></Row>
-        <Row label="Largest" title="The largest a name is drawn, in pixels of a 1920-wide frame"><Keyed path={['maxSize']} value={value.maxSize} label="Largest size" testId={`${idPrefix}-max-size`}><Num min={2} max={400} step={1} value={value.maxSize} def={D.maxSize} onCommit={(v) => onChange({ maxSize: v })} testId={`${idPrefix}-max-size`} /></Keyed></Row>
+        <Row label="Smallest" title="The smallest a name is drawn, in pixels of a 1920-wide frame" set={['minSize']}><Keyed path={['minSize']} value={value.minSize} label="Smallest size" testId={`${idPrefix}-min-size`}><Num min={2} max={400} step={1} top={60} value={value.minSize} def={D.minSize} onCommit={(v) => onChange({ minSize: v })} testId={`${idPrefix}-min-size`} /></Keyed></Row>
+        <Row label="Largest" title="The largest a name is drawn, in pixels of a 1920-wide frame" set={['maxSize']}><Keyed path={['maxSize']} value={value.maxSize} label="Largest size" testId={`${idPrefix}-max-size`}><Num min={2} max={400} step={1} value={value.maxSize} def={D.maxSize} onCommit={(v) => onChange({ maxSize: v })} testId={`${idPrefix}-max-size`} /></Keyed></Row>
       </More>
     </div>
   );

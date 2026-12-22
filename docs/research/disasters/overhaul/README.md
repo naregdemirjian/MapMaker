@@ -32,3 +32,25 @@ Photographs of the app after the step (`1-before-after.jpg` to `8-editing.jpg`),
 | `step-1/looks.mjs 4317` | one strike and 42 in each look, at three sizes, the seconds of the Realistic look, the extras, a coast town; prints frame times |
 | `step-1/film.mjs 4317` | five frames of a film made twice by two fresh drawings and compared; a strip of its frames |
 
+## Step 2 (D13002): `step-2/`
+
+Pictures `1-` to `14-`: the same 300 before and after; 1,000 and 5,000 in each look at four sizes, playing and after;
+through time; a film's strip; the map view; the globe; the panel.
+
+| Script | What it makes |
+|---|---|
+| `step-2/war.mjs 4317 --count 1000 [--looks ...] [--views ...] [--when during,after,h3,d7] [--extras smoke,fallout] [--mode map] [--time]` | a war placed on 130 cities and bases over six hours, photographed in each look and size; `--time` prints frame times |
+| `step-2/before-after.mjs 4317 <tag>` | the same 300 single strikes over Europe in each look (run on the build before and after) |
+| `step-2/film.mjs 4317 [look] [count]` | five frames of a war's film made three times and compared; a strip of its frames |
+| `step-2/ui.mjs 4317` | the brush, the attack's panel, a look and its undo, a kept attack given the new look |
+| `step-2/globe.mjs 4317 <look> <lon> <lat> <km up> <name>` | the war on the globe (a fresh visit a picture) |
+
+## Step 3 (D13003, D13004): `step-3/`
+
+Part A, the settings of how a strike plays (`a-1-one-strike.jpg` to `a-4-own-picture.jpg`):
+
+| Script | Makes |
+|---|---|
+| `step-3/play.mjs 4317 [--many]` | one strike with each setting changed, its seconds held; `--many`: a brushed 1,000 with them, with frame times |
+| `step-3/same.mjs <port>`, `same.py <before> <after>` | 20 photographs of looks without the new settings, for the build before and after; the comparison to the pixel |
+| `step-3/more.mjs 4317 <a picture file>` | "More" in the strike's panel worked by hand, an own picture as the sign, one undo |

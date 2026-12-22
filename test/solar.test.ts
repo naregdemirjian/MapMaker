@@ -38,7 +38,8 @@ test('orbits closed and through the planets; distances true or compressed; the c
   const t = T(2024);
   for (const b of BODIES) {
     const o = orbitAt(b, t, 360);
-    assert.ok(Math.hypot(o[0][0] - o[360][0], o[0][1] - o[360][1], o[0][2] - o[360][2]) < 1e-9, `${b.name}'s orbit closed`);
+    const end = o.at(-1)!;
+    assert.ok(Math.hypot(o[0][0] - end[0], o[0][1] - end[1], o[0][2] - end[2]) < 1e-9, `${b.name}'s orbit closed`);
     const p = bodyAt(b, t);
     const nearest = Math.min(...o.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])));
     assert.ok(nearest < b.el[0] * 0.02, `${b.name} on its orbit (${nearest.toFixed(4)} au)`);

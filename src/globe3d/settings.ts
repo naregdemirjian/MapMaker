@@ -22,6 +22,42 @@ export interface GlobeSettings {
    */
   seaColour: string; seaStrength: number; landColour: string; landStrength: number; skyColour: string;
   rings: boolean; ringInner: number; ringOuter: number; ringOpacity: number; ringColour: string;
+  /**
+   * (D1001) The camera: as the eye (adapts to the light there, most of the way), true brightness (one fixed setting,
+   * `trueStops` doublings from the setting for the Earth by day), or everything visible (the picture as before).
+   */
+  camera: CameraKind; trueStops: number;
+  /** (D1001) The sky's stars and the night's lights at their true brightness under the eye (true brightness always has them so). */
+  trueSky: boolean;
+  /** (D1001) The star's glare (0: none), and its face's grain and spots. */
+  glare: number; starFace: boolean;
+}
+
+/** (D1001) The cameras: as the eye, true brightness at one fixed setting, everything visible (the picture as before). */
+export type CameraKind = 'eye' | 'true' | 'visible';
+export const CAMERAS: Array<{ id: CameraKind; name: string; hint: string }> = [
+  { id: 'eye', name: 'As the eye', hint: 'The light as it truly is there, seen by an eye that gets used to it most of the way: a world close to a great star is dazzling, one far out a little dim; in the dark the eye opens' },
+  { id: 'true', name: 'True brightness', hint: 'One fixed setting, as a camera’s: at the setting for the Earth by day, a world close to a great star is burnt out white and one far out nearly black' },
+  { id: 'visible', name: 'Everything visible', hint: 'Every world lit alike, as before: for reading the map' },
+];
+/**
+ * (D1001) True brightness: the camera's one fixed setting, in stops (doublings) from the setting for the Earth by day,
+ * and the marks named on its scale. More stops: more light let in.
+ */
+export const TRUE_STOPS = { min: -16, max: 22 };
+export const TRUE_MARKS: Array<{ id: string; name: string; stops: number; hint: string }> = [
+  { id: 'star', name: 'A star’s face', stops: -15, hint: 'Set for the face of a star like the Sun: its shapes show, everything else is black' },
+  { id: 'earth', name: 'The Earth by day', stops: 0, hint: 'Set for sunlit ground on the Earth: no stars show, as in photographs from orbit' },
+  { id: 'lights', name: 'City lights', stops: 15, hint: 'Set for a city at night: its lights and the bright stars show, anything sunlit is burnt out' },
+  { id: 'starlight', name: 'Starlight', stops: 20, hint: 'Set for the night sky: the stars and the Milky Way show' },
+];
+/** (D1001) How bright it is on a world, in words: "Light here: 315,000 × the Earth's sunlight". */
+export function lightText(S: number): string {
+  if (!(S > 0) || !Number.isFinite(S)) return '';
+  if (Math.abs(S - 1) < 0.005) return 'Light here: the Earth’s sunlight';
+  const sig = (x: number, n: number) => { const p = Math.pow(10, n - 1 - Math.floor(Math.log10(x))); return Math.round(x * p) / p; };
+  if (S >= 0.1) return `Light here: ${sig(S, S >= 100 ? 3 : 2).toLocaleString('en-GB', { maximumFractionDigits: 2 })} × the Earth’s sunlight`;
+  return `Light here: 1/${sig(1 / S, 2).toLocaleString('en-GB')} of the Earth’s sunlight`;
 }
 
 /** (D447) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
@@ -67,11 +103,13 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   world: 'earth',
   seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
   rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',
+  camera: 'eye', trueStops: 0, trueSky: false, glare: 1, starFace: true,
 };
 
 /** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
-  'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+  'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',
+  'camera', 'trueStops', 'trueSky', 'glare', 'starFace'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
 export interface KeptLook { name: string; look: PlanetLook }
 export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
@@ -81,7 +119,10 @@ export function cleanLooks(raw: unknown): KeptLook[] {
   for (const r of Array.isArray(raw) ? raw : []) {
     const name = typeof r?.name === 'string' ? r.name.trim().slice(0, 40) : '';
     if (!name || out.some((l) => l.name === name) || out.length >= 24) continue;
-    out.push({ name, look: planetLookOf(cleanSettings(r.look, 0)) });
+    const look = planetLookOf(cleanSettings(r.look, 0));
+    // (D1001) A look kept before the cameras shows as it did: everything visible.
+    if (!CAMERAS.some((c) => c.id === r.look?.camera)) look.camera = 'visible';
+    out.push({ name, look });
   }
   return out;
 }
@@ -107,6 +148,8 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
   num('seaStrength', 0, 1); num('landStrength', 0, 1); bool('rings');
   num('ringInner', 1.05, 3.5); num('ringOuter', 1.1, 4); num('ringOpacity', 0, 1);
   if (out.ringOuter < out.ringInner + 0.05) out.ringOuter = Math.min(4, out.ringInner + 0.05);
+  if (CAMERAS.some((c) => c.id === r.camera)) out.camera = r.camera as CameraKind;
+  num('trueStops', TRUE_STOPS.min, TRUE_STOPS.max); num('glare', 0, 3); bool('trueSky'); bool('starFace');
   return out;
 }
 
@@ -131,6 +174,8 @@ export interface Stats {
   software: boolean; card: string;
   /** Frames drawn so far (for tests: a new one has been drawn when this has grown). */
   drawn: number;
+  /** (D1001) The light the world shown gets from its star (the Earth's sunlight 1), and how far the eye has opened in the dark (stops). */
+  light: number; eyeStops: number;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

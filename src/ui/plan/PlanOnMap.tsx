@@ -3,12 +3,14 @@
 // of it. The mouse is the map's: every hand over these is map-hand.ts's.
 import { useLayoutEffect, useReducer, useRef } from 'react';
 import { type DrawnLine, type Pt } from '../../domain/plan-line.ts';
-import { lonLatToScreen, rotatePoint, type View } from '../../render-engine/camera.ts';
+import type { View } from '../../render-engine/camera.ts';
 import { labelFont } from '../../render-engine/label-style.ts';
 import { store } from '../store.ts';
 import { mapHere, type Look } from './ground.ts';
 import { bowOn, carriedAt, frameNow, inkNow, liveLine, setOver, shut, useHand, wordAt, written, type Lit } from './map-hand.ts';
-import { arrow, INK, stroke, trace, UNDER } from './paint.ts';
+import { nameOpen } from './names.ts';
+import { arrow, INK, stroke, trace, traceOn, UNDER } from './paint.ts';
+import type { Picture } from './picture.ts';
 import { usePlanPart } from './plan.ts';
 import { useSides, writeOn } from './turn.ts';
 
@@ -19,28 +21,26 @@ function live(c: CanvasRenderingContext2D, k: DrawnLine): void {
   stroke(c, INK, 1.5, k.kind === 'arrow' ? [] : [5, 5]);
 }
 /** What the hand is on: a border bright along its whole length, a country round its edge. */
-function light(c: CanvasRenderingContext2D, view: View, lit: Lit, look: Look | null): void {
-  if (lit.kind === 'country') {
-    const { plan, mask } = look!;
+function light(c: CanvasRenderingContext2D, pic: Picture, lit: Lit, look: Look | null): void {
+  if (lit.kind === 'country' && look?.shown) {
+    // (Seen in three dimensions, part of its edge may be out of sight: then only what is seen of it is lit.)
+    const edge = look.plan.outline(lit.id);
+    traceOn(c, pic, edge);
+    if (edge.every((l) => l.every((q) => pic.on(q)))) { c.fillStyle = INK; c.globalAlpha = 0.12; c.fill('evenodd'); c.globalAlpha = 1; }
+    stroke(c, INK, 3);
+  } else if (lit.kind === 'country' && look && !look.shown) {
+    const { view, plan, mask } = look;
     store.renderer.withFaces(c, view, plan.ground.arr, plan.facesOf(lit.id), (path, px) => { c.fillStyle = INK; c.globalAlpha = 0.12; c.fill(path, 'evenodd'); c.globalAlpha = 1; c.strokeStyle = INK; c.lineWidth = 3 * px; c.stroke(path); });
     // (Its parcels reach over the sea; its land does not.)
     if (mask) { c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0, mask.width, mask.height); c.globalCompositeOperation = 'source-over'; }
   }
   if (lit.kind === 'border') {
-    c.beginPath();
-    for (const line of lit.lines) {
-      let on = false;
-      for (const [lon, lat] of line) {
-        const p = lonLatToScreen(view, lon, lat);
-        if (p) { if (on) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
-        on = !!p;
-      }
-    }
-    stroke(c, UNDER, 5.5); stroke(c, INK, 3);
+    traceOn(c, pic, lit.lines); stroke(c, UNDER, 5.5); stroke(c, INK, 3);
   }
 }
 
-export function PlanOnMap({ view, w, h, clip }: { view: View; w: number; h: number; clip: number | null }) {
+/** `pic`: where places are on the map's box, `w` by `h`; `view`: a flat map's own, on which its names are placed. */
+export function PlanOnMap({ pic, view, w, h, clip = null }: { pic: Picture; view?: View; w: number; h: number; clip?: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null), layer = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
   const map = usePlanPart(mapHere), box = useHand((x) => x.box), carried = useHand((x) => x.carried), { on } = useSides();
   const here = on && !!frameNow();
@@ -55,11 +55,11 @@ export function PlanOnMap({ view, w, h, clip }: { view: View; w: number; h: numb
     c.hidden = !some;
     if (some) {
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-      const g = c.getContext('2d')!, v = frameNow()?.view ?? view;
+      const g = c.getContext('2d')!, v = frameNow()?.pic ?? pic;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.lineJoin = g.lineCap = 'round';
       if (lit) light(g, v, lit, look);
-      for (const a of arrows) { const b = bowOn(v, a); if (b) arrow(g, b.bow, lit?.kind === 'arrow' && lit.id === a.id); }
+      for (const a of arrows) { const bow = bowOn(v, a); if (bow) arrow(g, bow, lit?.kind === 'arrow' && lit.id === a.id); }
       if (line) live(g, line);
     }
     // The words, each at its place (the one being dragged under the hand), and the name on its way.
@@ -91,7 +91,7 @@ export function PlanOnMap({ view, w, h, clip }: { view: View; w: number; h: numb
     <div className="plan-over plan-only" ref={layer} style={clip === null ? undefined : { clipPath: `inset(0 calc(100% - ${clip}px) 0 0)` }}>
       <canvas ref={canvas} hidden />
       {here && map?.words.map((x) => (box?.kind === 'word' && box.id === x.id ? null : <div key={x.id} className="plan-word" data-word={x.id} data-testid="plan-word">{x.text}</div>))}
-      {here && box && <WriteBox key={box.key} view={view} />}
+      {here && box && <WriteBox key={box.key} pic={pic} view={view} />}
       {carried && <div className="plan-carried" ref={ghost} data-testid="plan-carried" style={{ font: labelFont(carried.style, carried.size), color: carried.style.color, WebkitTextStroke: `${Math.max(1, carried.size * carried.style.haloWidth)}px ${carried.style.haloColor}`, letterSpacing: carried.style.letterSpacing * carried.size }}>
         {carried.lines.map((t, i) => <div key={i}>{t}</div>)}</div>}
     </div>
@@ -99,15 +99,15 @@ export function PlanOnMap({ view, w, h, clip }: { view: View; w: number; h: numb
 }
 
 /** Words being written on the map, or the name of a country where it will stand. Enter, or going elsewhere: done. Escape: as it was. */
-function WriteBox({ view }: { view: View }) {
+function WriteBox({ pic, view }: { pic: Picture; view?: View }) {
   const b = useHand((x) => x.box)!, area = useRef<HTMLTextAreaElement>(null), name = b.kind === 'name';
   useLayoutEffect(() => { const el = area.current!; el.focus({ preventScroll: true }); el.select(); }, []);
-  const label = name ? store.renderer.lastLabels.find((l) => l.naming) : undefined;
-  const p: Pt | null = label ? (view.rotation ? rotatePoint(label.x, label.y, view.cx, view.cy, view.rotation) : [label.x, label.y]) : lonLatToScreen(view, b.at[0], b.at[1]);
-  const st = label?.style;
-  const font = st ? { fontFamily: `"${st.font}", sans-serif`, fontWeight: st.weight, fontStyle: st.italic ? 'italic' : undefined, letterSpacing: `${st.letterSpacing}em`, textTransform: st.uppercase ? ('uppercase' as const) : undefined, fontSize: Math.max(13, Math.min(48, label.size)) } : undefined;
+  const label = name && view ? nameOpen(view) : null, p: Pt | null = label ? [label.x, label.y] : pic.on(b.at);
+  const st = label?.style, power = view?.camera.projection === 'starPlane';
+  // (A star map's typeface is a list of them.)
+  const font = st ? { fontFamily: /[",]/.test(st.font) ? st.font : `"${st.font}", sans-serif`, fontWeight: st.weight, fontStyle: st.italic ? 'italic' : undefined, letterSpacing: `${st.letterSpacing}em`, textTransform: st.uppercase ? ('uppercase' as const) : undefined, fontSize: Math.max(13, Math.min(48, label!.size)) } : undefined;
   return (
-    <textarea ref={area} rows={1} spellCheck={false} className={`plan-write${name ? ' name' : ''}`} defaultValue={b.text} aria-label={name ? 'Name of the country' : 'Words on the map'} placeholder={name ? 'Name' : ''} data-testid={name ? 'plan-naming' : 'plan-writing'}
+    <textarea ref={area} rows={1} spellCheck={false} className={`plan-write${name ? ' name' : ''}`} defaultValue={b.text} aria-label={name ? `Name of the ${power ? 'power' : 'country'}` : 'Words on the map'} placeholder={name ? 'Name' : ''} data-testid={name ? 'plan-naming' : 'plan-writing'}
       style={{ ...font, visibility: p ? undefined : 'hidden', transform: p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(${name ? '-50%' : '-1px'}, -50%)` : undefined }}
       onChange={(e) => written(e.target.value)}
       onKeyDown={(e) => {
@@ -116,6 +116,6 @@ function WriteBox({ view }: { view: View }) {
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(false); writeOn(); }
       }}
       onBlur={(e) => { if (document.activeElement !== e.target) shut(); }}
-      onWheel={(e) => document.querySelector('.map-canvas')?.dispatchEvent(new WheelEvent('wheel', e.nativeEvent))} />
+      onWheel={(e) => document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.tagName === 'CANVAS')?.dispatchEvent(new WheelEvent('wheel', e.nativeEvent))} />
   );
 }

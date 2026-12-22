@@ -28,6 +28,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
+import { simMapCover } from './mapcolour-sim.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -574,7 +575,7 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | null = null;
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
   /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
   changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
@@ -608,9 +609,9 @@ export class AppStore {
   private loadRecentOwners(): string[] { try { return JSON.parse(localStorage.getItem(`mapmaker.recentOwners.${this.projectId ?? ''}`) ?? '[]') ?? []; } catch { return []; } }
   /**
    * Several things chosen at once in the lists (Ctrl or Shift + click): countries, cities and
-   * characters, or events. Right-click and the Delete key act on all of them.
+   * characters, or events (D7005: areas, lines and points too). Right-click and the Delete key act on all of them.
    */
-  multi: { kind: 'entity' | 'event' | 'change'; ids: string[] } | null = null;
+  multi: { kind: 'entity' | 'event' | 'change' | 'feature'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -690,12 +691,12 @@ export class AppStore {
     return r.result;
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
-  chosen(kind: 'entity' | 'event' | 'change'): string[] {
+  chosen(kind: 'entity' | 'event' | 'change' | 'feature'): string[] {
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
   /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
-  pick(kind: 'entity' | 'event' | 'change', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+  pick(kind: 'entity' | 'event' | 'change' | 'feature', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
     if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
       const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
       const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
@@ -1128,8 +1129,12 @@ export class AppStore {
   lastPaintEvent: string | null = null;
   /** The date viewed when a drawing was last applied (session-7, D497): moved on since, the next drawing is taken for a new change. Not kept. */
   lastPaintTime: Instant | null = null;
-  /** Event groups the timeline shows (null: every event). Remembered per project. */
+  /** Chapters the timeline shows, hidden and shown by hand (null: every event). Remembered per project. */
   eventFilter: string[] | null = null;
+  /** (D673) The chapter entered, or the theme, or '__ungrouped' for what is unsorted (null: the whole story): every room narrows to it (`chapter.ts`). Remembered per project. */
+  chapter: string | null = null;
+  /** (D673) Where the user last was in each chapter ('' the whole story). */
+  chapterPlaces: Record<string, import('./chapter.ts').ChapterPlace> = {};
   /** Set when a change could not be saved; editing stops until the project is reloaded from disk. */
   offline: string | null = null;
   /**
@@ -1357,7 +1362,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1378,10 +1383,12 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
+    this.chapter = null;
+    this.chapterPlaces = {};
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1395,6 +1402,9 @@ export class AppStore {
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
+      if (typeof v.chapter === 'string' && (v.chapter === '__ungrouped' || w.get('event_group', v.chapter))) this.chapter = v.chapter;
+      if (v.chapterPlaces && typeof v.chapterPlaces === 'object') for (const [k, p] of Object.entries(v.chapterPlaces as Record<string, Partial<import('./chapter.ts').ChapterPlace>>))
+        if (p && (k === '' || k === '__ungrouped' || w.get('event_group', k)) && typeof p.space === 'string' && w.get('map_space', p.space) && p.time && p.camera && Number.isFinite(p.years?.start) && Number.isFinite(p.years?.end)) this.chapterPlaces[k] = p as import('./chapter.ts').ChapterPlace;
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
       // (D496) The country or event that was chosen, and the Timeline as Tracks or Story line, come back too.
@@ -1616,6 +1626,8 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
+      if (own) return def ? this.simCoverAt(def, age ? Number(age[1]) : 0, true) : null;
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
         const r = this.groundOf(def);
@@ -1628,7 +1640,8 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
-    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify());
+    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify(), own);
+    if (own) return simple;
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
@@ -1656,10 +1669,10 @@ export class AppStore {
    * A simulated planet's land cover at an age (million years ago), as far as it is ready: today's is made first, and
    * the earlier pictures' all at once when an earlier moment is first shown (everything drawn again as each arrives).
    */
-  simCoverAt(def: PlanetDefinition, age: number): TerrainCover | null {
+  simCoverAt(def: PlanetDefinition, age: number, own = false): TerrainCover | null {
     const sim = this.simFor(def);
     if (!sim) return null;
-    const key = `sim-cover:${contentKey({ def, params: simParams(def) })}`;
+    const key = `${own ? 'sim-mapcolour' : 'sim-cover'}:${contentKey({ def, params: simParams(def) })}`;
     let set = this.simCoverSets.get(key);
     if (!set) {
       set = { ages: sim.set.ages, covers: sim.set.ages.map(() => null), key, asked: sim.set.ages.map(() => false) };
@@ -1669,7 +1682,7 @@ export class AppStore {
     const s = set, ask = (i: number) => {
       if (s.asked[i]) return;
       s.asked[i] = true;
-      simCover(def, { frame: simCoverFrame(i, s.ages.length) }).then(
+      (own ? simMapCover : simCover)(def, { frame: simCoverFrame(i, s.ages.length) }).then(
         (c) => { s.covers[i] = { ...c, key: `${key}:${i}` }; this.notify(); },
         // (Today's is asked for again next time; an earlier picture's is left to the pictures beside it.)
         (e: Error) => { if (i === 0) { s.asked[i] = false; this.toast(e.message, 'error'); } },
@@ -2469,8 +2482,12 @@ export class AppStore {
     // (D502, continuity-6, longwork-30) Long jobs of the open project under way: asked first.
     if (!(await leaveProjectOk(this.projectId, 'Opening another project'))) return;
     if (this.projectId) this.closeProject();
+    // (D11002) A newer online save of it comes first (and may bring a new name).
+    if (this.beforeOpen) id = await this.beforeOpen(id).catch(() => id);
     await this.openOrRecover(id);
   }
+  /** (D11002) A project about to be opened from the Projects window (online-now.ts): the name it opens under. */
+  beforeOpen: ((id: string) => Promise<string>) | null = null;
   /** (dialogs-76) A version kept at once (Ctrl+S), named after the last change, as Versions and backups names one left unnamed. */
   async keepVersionNow(): Promise<void> {
     const id = this.projectId;
@@ -2847,6 +2864,8 @@ export class AppStore {
     let r: CommandResult<T>;
     takeLockedSkipped();
     try {
+      // (D673) An event made on the way (a drawing's, cities', a plan's) goes where the user is working.
+      this.world.newEventsIn = this.newEventsIn();
       r = fn(this.world, this.engine);
     } catch (e) {
       takeLockedSkipped();
@@ -2871,7 +2890,8 @@ export class AppStore {
       } catch { /* no land to outline here */ }
       const again = !this.gesture && r.diffs.length ? () => {
         this.undo();
-        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+        // (D670) What unlocking gives back is nothing, as a refusal does: said here, or the change was never made again.
+        this.queue = this.queue.then(() => { if (this.execute((w) => ({ ...setLocked(w, ids, false), result: true }))) this.execute(fn); });
       } : null;
       this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }
@@ -3315,6 +3335,8 @@ export class AppStore {
     this.fitTimeline();
   }
   private autoTimeline: { start: number; end: number } | null = null;
+  /** (D673) The chapters a new event goes into (chapter.ts says them). */
+  newEventsIn: () => string[] = () => [];
   private keptZoom: { space: string; start: number; end: number } | null = null;
   fitTimeline() { this.fitTimelineNow(); this.autoTimeline = this.timeline; }
   /** (D521, timeline-46) The years the history spans: its events' and dated changes' first and last (null: none). */

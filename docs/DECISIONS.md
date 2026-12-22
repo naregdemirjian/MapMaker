@@ -61,6 +61,125 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D673. The workflow, stage 1: chapters, and going into one (22 December 2026)
+
+**Files of other areas touched:** the timeline and the story line (words, the keys of what is kept, new events' chapters), the Looks
+library's sets, the star maps' lists and three of their tests (words; the file format's number), the globe's and the flat maps' none.
+
+**Why.** D656, stage 1 (ideas 1 to 8): a big project is "several dozen projects in one". Its parts were flat groups of events that only
+the Timeline showed. Now they are the story's chapters, one inside another, and the whole window can go into one.
+
+**What.** The file's format 17 (claimed): `event_group` gains the chapter it is in, its kind (a chapter or a theme) and its settings (years
+said by hand, a few words, a status, a cover); a membership says whether it is the event's own chapter. Columns only: a project of
+before opens as it was, its groups all chapters on top. `src/domain/chapters.ts` reads them (the tree, the own chapter, counts, years);
+`src/ui/chapter.ts` is the one gone into: the crumb beside the project's name (`Project › ● Chapter ▾ ×`, nothing until there is a
+chapter) goes in and out. Inside, the timeline, the lists, the Table and the Outline show its events, "Fit" and "whole" bring its years,
+an event made in any way lands in it (`World.newEventsIn`: also cities, areas and plans put in as events, which landed nowhere before),
+and the search leads on to the chapter an event is in. A chapter's menu (a right click anywhere it is named): go into it, its years, a new event or
+chapter inside, rename, colour, order, in or out of another, a theme, delete (its events and chapters go up into the one it was in).
+
+**Differences from the plan, and why.** One chapter for the whole window, not one for each room: the date and the map are shared by the rooms
+already, and a crumb that changes with the room loses the thread. The date and the map move only when the date lies outside the
+chapter (to where the user last was in it, else its beginning); leaving moves nothing. "Unsorted" can be gone into too. A story line's own
+picture keeps the line's name "Other events", for that is what a film shows. The events' list as a file says "Chapters"; "Groups" is read too.
+
+**Checked.** 9 tests of its own (a file of format 16 opened as it was; a thousand events moved in under 1.5 s), the ordinary tests, and the
+app on the example and on a test project of 1,000 events, 243 countries and 32 chapters: going in 33 to 45 ms, a day's step 18 to 47 ms.
+Mended on the way: a long menu near the foot of the window stood too high (its height was guessed, now measured).
+
+**Not yet.** What a chapter holds is seen in the Story list, next (D674).
+
+### D672. Plan mode, stage 6, second half: borders on star maps, and the note's borders on the globe (22 December 2026)
+
+**Files of other areas touched:** star maps (their view and renderer: the note's powers, its dashes, where each power's name was
+written; `starScene` and `borderScene` serve a look at a project from the project's own caches; the borders' quick key), the engine
+(`through` may give who claims the stars), the globe (its flat map may be the note's), `insertClaimEffect` opened.
+
+**Why**: D662's table: "borders where the map has countries". A star map has powers, and their borders follow from their stars.
+
+**What it is**: on a star map, flat, leant back or in 3D, the same hand as on a flat map. A line from edge to edge of a power parts its
+stars: the fewer become a new power, asked its name where the map would write it. A closed line makes a power of the stars within it. A
+click on a border takes it away; a name dragged onto another power takes that whole; right click: the name, the colour, "Stars only", "As
+in the project again", "Put into the project". A line that parts no stars is an arrow. What is planned is dashed.
+
+**How** (`src/domain/plan-stars.ts`): the note keeps which stars each power holds beyond its own (`stars`) and whose way of holding
+space a new one has (`like`: reach, roundness and so on, of the one it was cut from). The borders are worked out by the map's own rules
+from those stars. A line parts a power by the ground it covers, not by the stars' sides of the line, so a line past all its stars parts
+nothing. Planned are the stretches of outline that had one holder on both sides before; short dents where a new border meets an old edge
+are left out. Into the project it goes as one event: who holds which stars, and the areas drawn by hand of a power taken whole; a power
+locked in the list neither gains nor loses, with "Unlock and apply" as elsewhere.
+
+**On the globe** the note's borders are seen while planning (they are drawn on the flat view). Both sides' pictures are kept, so that
+the turn does not draw the map again.
+
+**Also changed**: of two countries or powers made one by a click on the border between, one with a name stays before one the plan made
+that nobody has named; it was the larger alone, and a cut taken back could cost a name.
+
+**Faults found and mended**: on a star map two timelines at the same date showed the borders of whichever was asked first; a star map's
+shot of another timeline was drawn in the window with the timeline in view (exports were right). Since (seen on an
+invented planet): a note's date there said "1 January 2000" where the map says "Today".
+
+**Checked**: 15 new tests (the rules, into the project and one step back, areas drawn by hand, locks, two timelines at one date); all
+1,539 ordinary tests; with the mouse: made, cut, joined, carried, named, put in, taken back, locked, "Stars only", the guide, two
+timelines, flat, leant back and 3D; the globe with a cut in Rus'. A plan's borders on 120 stars take under 2 ms. **Not checked**: a star
+map of several hundred powers.
+
+### D671. Plan mode, stage 6, first half: writing, arrows and small pictures in every room (22 December 2026)
+
+**Files of other areas touched:** the globe (its hand, one hint of its own hidden in Plan), space maps and star maps (their view tells
+the plan where places are), `drawSpaceFrame` and `cameraOver` (a small picture; a star map's frame), the shots' stepping keys.
+
+**Why**: D662's table of rooms: what one thinks while looking at a galaxy, the globe or a shot is written there, not on another map.
+
+**What it is**: on every kind of map (flat, town, star map with borders, stars in 3D, galaxy, solar system, the globe) and on the
+picture of a shot in Looks and Presentation: a click writes there, a drag is an arrow, both stay at their place as the map is turned,
+leant back or zoomed; the note carries a small picture of it. A shot's words belong to the shot, not to its frame, and stand at the
+same place of the picture at any size of the window; the note's date names the shot. In a shot nothing moves; the arrow keys step its
+frames. A click into a note's words never leaves the room; a click on its picture or beside the words leads to its map, view, date or
+shot, as it stood when it was begun. A shot deleted since: the words stay, and lead to the map at its date. The guide while working
+(only if switched on) shows on these maps and over a shot's picture, never in a film or an export.
+
+**How** (`src/ui/plan/picture.ts`): the plan's hand and pens ask a map two things only, where a place is on its picture and what place
+lies under a point. A place in space is as far in as the star or body beside it, else on the disc, else as far in as what is looked at;
+on the globe it is a longitude and latitude, and hidden behind the rim; on a shot, a share of the picture. In a solar system a place
+belongs to how it is shown (orbits, side by side, true to scale), since its places differ there.
+
+**Not in it yet**: borders on star maps (next). On the globe there are words and arrows, no borders (they are drawn on the flat view
+of the same map, one key away).
+
+**Checked**: 9 tests (there and back on each kind of map), and with the mouse on each: written, dragged, turned, led back to; shots of
+a flat map, a star map and a solar system; Compare on; all earlier checks of Plan again. A word on the globe costs nothing measurable
+(17 ms a frame, as without). Exports take the same path as before with the same values.
+
+### D670. Plan mode, stage 5: a plan put into the project, and as a guide while working (22 December 2026)
+
+**Files of other areas touched:** the Timeline (area 10: the planned rows may stand under the tracks in Work too; one way, `barOn`, to
+ask what lies under the mouse) and `commands.ts` (three functions opened to be used inside another change, `renameIn` beside them).
+
+**Why**: D662, sections 6 and 8: what is planned goes into the project only when the user says so, and then without drawing it again.
+
+**What it is**: "Put into the project" (right click on the map; on a note; the notes' menu): what the note's map shows becomes one
+event at its date: who holds what, the new countries, other names from that date on. The note's first line is the event's name (a long
+one cut at its first sentence or a word), the whole its text. A planned event becomes an ordinary one, its date a year where a year was
+meant. The window turns to Work with the event chosen; one Ctrl+Z takes all of it back; the note stays as it is. "Show the plan while
+working" (the notes' menu; View › Guides: the plan): the planned borders, arrows, words and events, faint, over the map and the
+timeline worked on, never in the mouse's way, never in a picture, a film or an export.
+
+**How** (`src/domain/plan-into.ts` the rules, `src/ui/plan/{into,guide}.ts`, `PlanGuide.tsx`): the note's outlines are cut into the
+project's own parcels by the same function that cut them into the plan's copy, and who holds each parcel is asked of the same rules
+(`cutLands`, `beforeOn`, `ownersOn` in `plan-map.ts`): the project then holds just what the note shows. Only what differs is written,
+one change for each country that gains. A country of the plan has the same number in the project: put in twice there is nothing to do,
+and a later note begun with the same map adds what is new in it. Of several events at one moment this one counts last. A colour has no
+date in the app: it changes at every date, and that is said. Locked countries neither gain nor lose, as everywhere. The guide's borders
+are worked out at the turn to Work, on the copy Plan has at hand; not after every change (the copy takes 0.25 s for 1,000 parcels), so
+that they stay while the real ones are drawn along them.
+
+**A fault of the whole app found and mended**: "Unlock and apply" unlocked a country but never made the change again.
+
+**Checked**: 8 tests (parcel by parcel against the note's map, also on many plans by lot; one step back gives the very same project) and
+with the mouse: from the map, from a note at another date, twice, a locked country, a map of coasts only, a planned stretch of years,
+the guide on the map, on the Timeline page and in History's low timeline.
+
 ### D669. Plan mode, stage 4: planned events on the timeline (22 December 2026)
 
 **Files of other areas touched:** the Timeline (area 10: its drawing cut off above the planned rows in Plan, its mouse there, names'

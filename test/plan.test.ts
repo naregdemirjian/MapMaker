@@ -141,3 +141,17 @@ test('the cursor goes to the end of what a step changed; the grey line says when
   assert.equal(writtenAt(at(12, 21, 40), at(22, 9)), '12 December 21:40');
   assert.equal(writtenAt(new Date(2025, 0, 3, 8, 5).getTime(), at(22, 9)), '3 January 2025 08:05');
 });
+
+test('places in space and on the picture of a shot are kept as they are; what makes no sense is left out', () => {
+  const word = (id: string, at: unknown) => ({ id, at, text: 'x' }), arrow = (id: string, from: unknown) => ({ id, from, bend: [1, 1, 1], to: [2, 2, 2], raw: [] });
+  const map = { space: 's', branch: 'main', layer: '', day: 3, ms: 0, as: 'true', lands: [], words: [word('a', [1, 2, 3]), word('b', [1, 2]), word('c', [1, 'x', 3]), word('d', [1])], arrows: [arrow('e', [0, 0, 0]), arrow('f', null)] };
+  const camera = { lon: 1, lat: 2, zoom: 3, rotation: 10, tilt: 40, eye: 1, height: 2, target: [1, 2, 3] };
+  const [n, m] = readBook({ notes: [{ id: 'n', made: 5, text: 'x', map, place: { space: 's', day: 3, ms: 0, branch: 'main', camera, as: 'true' } }, { id: 'm', made: 6, text: 'y', map: { ...map, as: 7, shot: { id: 'q', frame: 12 } }, place: { space: 's', day: 3, ms: 0, branch: 'main', shot: { id: 'q' } } }] }).notes;
+  assert.deepEqual(n.map!.words.map((w) => w.at), [[1, 2, 3], [1, 2]]);
+  assert.deepEqual(n.map!.arrows.map((a) => a.id), ['e']);
+  assert.equal(n.map!.as, 'true');
+  assert.deepEqual(n.place!.camera, camera);
+  assert.equal(n.map!.shot, undefined);
+  assert.deepEqual(m.map!.shot, { id: 'q', frame: 12 });
+  assert.equal(m.map!.as, undefined);
+});

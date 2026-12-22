@@ -47,12 +47,18 @@ for shp in shapefile.Reader(W + '/ref/ne-ice/ne_10m_glaciated_areas.shp').shapes
         ring = [((x + 180) / 360 * 10240, (90 - y) / 180 * 5120) for x, y in pts[parts[i]:parts[i + 1]]]
         if len(ring) > 2: d.polygon(ring, fill=255)
 glac = np.asarray(im, dtype=np.float32) / 255
+# (D4008) where ice may count: within some 25 km of mapped glaciers, or in the far north and south (the second build's gate)
+save('glnear.u8', to_target(np.maximum(ss(gaussian_filter(glac, 5.0 * 10240 / 8192, mode=('nearest', 'wrap')), 0.01, 0.08), ss(np.abs(90 - (np.arange(5120) + 0.5) * 180 / 5120), 78, 84)[:, None] * np.ones((1, 10240), dtype=np.float32))))
 save('ice.u8', to_target(gaussian_filter(np.maximum(ice, glac), 0.6))); save('icecover.u8', to_target(gaussian_filter(ice, 0.6)))
 # plants: the three greenest months; water, wet ground and their banks not counted; farmland smoothed wider
 pl = world['plants']; bad = gaussian_filter(np.maximum(half(water.astype(np.float32)), half((kind == 11).astype(np.float32))), 1.0)
 ok = (~np.isnan(pl)).astype(np.float32) * (1 - ss(bad, 0.08, 0.3)) + 1e-5; pl = np.nan_to_num(pl)
 p1 = filled(pl, ok, 0.6); p3 = blur(pl * ok, 2.0) / np.maximum(blur(ok, 2.0), 1e-6); t = ss(F['crop'] + F['town'], 0.2, 0.7)
 save('plants.u8', to_target(np.clip((p1 + (p3 - p1) * t - 0.12) / 0.62, 0, 1)))
+# (D4007) the year's mean greenness as a share of the green season's (year_green.py makes l1/year.npy), calm over farmland
+if os.path.exists(W + '/l1/year.npy'):
+    yr = np.load(W + '/l1/year.npy'); oky = (~np.isnan(yr)).astype(np.float32) * (1 - ss(bad, 0.08, 0.3)) + 1e-5
+    save('year.u8', to_target(filled(np.nan_to_num(yr), oky, 2.5)))
 del world, kind, F
 # the bare ground's tone
 b = half(np.load(W + '/l1/bare.npy', mmap_mode='r')[:, :, :].astype(np.float32) / 255)       # 10,800 x 5,400

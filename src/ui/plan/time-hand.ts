@@ -9,6 +9,7 @@ import { calendarNow } from '../calendar-now.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { store } from '../store.ts';
 import { freeRow, LANE, type PlannedBar } from '../timeline-layout.ts';
+import { eventIntoProject } from './into.ts';
 import { beforeNotes, changePlan, finishWriting, leadingTo, pickNote, planNow, planSays, type PlanNow } from './plan.ts';
 import { writeOn } from './turn.ts';
 
@@ -214,6 +215,7 @@ export function timeMenu(e: { clientX: number; clientY: number; preventDefault: 
 export function eventMenu(e: { clientX: number; clientY: number; preventDefault: () => void }, x: Planned, lane = x.e.row ?? 0): void {
   openMenu(e, [
     { label: 'Change the words', run: () => { if (toEvent(x.e.id)) openBox(whenOf(x.e), lane, x); }, testId: 'plan-event-change' },
+    { label: 'Put into the project', run: () => eventIntoProject(x.e.id), testId: 'plan-event-into' },
     { label: 'Remove', run: () => { removeEvent(x.e.id); writeOn(); }, testId: 'plan-event-remove' },
   ]);
 }

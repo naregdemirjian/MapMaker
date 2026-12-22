@@ -2,7 +2,7 @@
 // settings; on the right the settings of the chosen category, or, when a star, a group or a power is
 // selected, what that one thing changes for itself. Every control is made from the one list of
 // settings (star-look/fields.ts), shows where its value comes from, and can hand it back.
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Help } from '../components/Help.tsx';
 import { NumberField, powersOf } from './StarPanels.tsx';
@@ -14,10 +14,10 @@ import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_
 import type { Star } from '../../world-model/stars.ts';
 import { isPower } from '../../star-borders/settings.ts';
 import {
-  mapLook, themeLibrary, themeList, findTheme, shownValue, withValues, ownValues, countOwn, scopeFields, themeFileText, readThemeFile,
+  mapLook, themeLibrary, themeList, galleryGroups, findTheme, shownValue, withValues, ownValues, countOwn, scopeFields, themeFileText, readThemeFile,
   FROM_WORDS, THEME_FILE_EXTENSION, type MapLook, type LookScope, type Theme, type StarKind,
 } from '../../star-look/look.ts';
-import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
+import { CATEGORIES, FIELDS, FONTS, fontCss, fieldInUse, fieldOffered, showValue, type CategoryId, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { PALETTES, paletteColours, alikePairs, SIGHT_WORDS } from '../../star-look/colour.ts';
 import { routeScene, routeTypesOf, routeTypeName, routeTitle } from '../../world-model/routes.ts';
 import { placeTitle, regionTitle } from './Routes.tsx';
@@ -148,7 +148,7 @@ function Controls({ fields, scopes, star, more }: { fields: LookField[]; scopes:
   const { look, library } = useLook();
   const get = (key: string) => shownValue(look, library, scopes[0], key, star).value;
   const own = ownValues(look, scopes[0]);
-  const list = fields.filter((f) => (more || !f.more || own[f.key] !== undefined) && fieldInUse(f, get));
+  const list = fields.filter((f) => (more || !f.more || own[f.key] !== undefined) && fieldInUse(f, get) && fieldOffered(f));
   const groups: string[] = [];
   for (const f of list) if (!groups.includes(f.group)) groups.push(f.group);
   return (
@@ -239,8 +239,10 @@ export function ThemeGallery() {
       <div className="modal gallery" data-testid="theme-gallery">
         <div className="modal-head"><h2>Themes</h2><button className="close icon-only" onClick={close} title="Close"><Icon name="close" /></button></div>
         <p className="muted">Each picture is this map, as it stands, drawn with that theme. Click one to use it. {changes > 0 ? <>The {changes === 1 ? 'one change' : `${changes} changes`} you made to the present theme {changes === 1 ? 'goes' : 'go'} with it (Undo brings {changes === 1 ? 'it' : 'them'} back); what you set for single stars, groups and powers stays.</> : <>What you set for single stars, groups and powers stays.</>}</p>
+        {galleryGroups(themes).map((g) => (<Fragment key={g.id}>
+        {g.title && <h3 className="theme-family" data-testid={`theme-family-${g.id}`}>{g.title}</h3>}
         <div className="theme-grid">
-          {themes.map((t) => (
+          {g.themes.map((t) => (
             <div key={t.id} className={`theme-card${saved.theme === t.id ? ' on' : ''}`} data-testid={`theme-${t.id}`}>
               <button className="theme-pick" onClick={() => { if (saved.theme !== t.id || changes) s.execute((w) => cmd.applyTheme(w, s.spaceId, t.id)); }} title={`Use "${t.name}"`} data-testid={`theme-use-${t.id}`}>
                 <ThemePicture theme={t} />
@@ -261,6 +263,7 @@ export function ThemeGallery() {
             </div>
           ))}
         </div>
+        </Fragment>))}
         <div className="modal-actions">
           <input ref={fileRef} type="file" accept={`.${THEME_FILE_EXTENSION},.json`} style={{ display: 'none' }} onChange={(e) => addFile(e.target.files?.[0])} data-testid="theme-file-input" />
           <button onClick={() => fileRef.current?.click()} data-testid="theme-add-file">Add a theme from a file…</button>

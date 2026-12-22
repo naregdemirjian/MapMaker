@@ -3,6 +3,85 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13003: The settings of how a strike plays, for our panel's "More" and for the Looks page (22 December 2026)
+
+**Why.** Agreed with the Looks area: their page gets a stage and a panel for how a strike plays (their plan's step
+3) and waits for the settings from us. The user wants the looks "easily editable"; the main settings stay few.
+
+**What.** All in the strike's `style` (`LookStyle`, `src/domain/disaster-looks.ts`); **all absent = as before**. Each
+is checked and clamped by `appearanceChecked`, stored only where it differs from the usual.
+- **Symbol**: `arrive` ('once', 'drop', 'fade', 'flash'; absent grows) in `arriveSeconds` (0.1 to 5; usual 0.32);
+  `shake` (0 to 1); `waves` (0 to 5; usual 1), `waveReach` (0.5 to 8 sign widths; usual 1.6), `waveColour`; `flash`
+  (0 to 1); `glow` (0 to 2; usual 1); `disc: false` (the mark alone); `faint` (0.15 to 1, once it has come); `image`
+  (a picture of the project as the sign; the film's export loads it first: `disasterImages`).
+- **Realistic**: `playSeconds` (4 to 90; usual 20); `parts` { `flash`, `fireball`, `shock`, `cloud`, `ground`,
+  `fires` } each 0 (off) to 2 (usual 1); `fireColour`, `cloudColour`; `larger` (1 to 20 times; the pressing too).
+- **Rings**: `ringsShown` { `light`, `burns`, `houses`, `heavy`, `fireball` }: false hides one; `ringColours` by the
+  same names; `ringWidth` (0.5 to 5; usual 1.5); `ringTint` (0 to 3; usual 1); `ringSeconds` (0 to 10; usual 0.5).
+- **`wears`** (a text: the id of a named look, the Looks area's) is let through beside `appearance`, `extras` and
+  `style`, kept by `updateDisaster`, and handed on by `setDisasterLooks` (`LookChange.wears`; `null` takes it off).
+- A change names only what changes; lists (`parts`, `ringsShown`, `ringColours`) are changed name by name
+  (`styleAfter`). Helpers for a stage: `signArrival(sec, style, phase)`, `strikeMoment(sec, lot, style)`,
+  `playLength`, `arrivalSeconds`, `partOf`; lists `SIGN_ARRIVES`, `REAL_PARTS`, `RINGS`, and each range by name.
+- **In our panel** behind one button, "More", under the few settings (closed: nothing new is seen); "Back to the
+  usual" clears the open look's. For one strike, all on the map, the chosen, or an attack, in one undo step.
+- **For thousands**: the same rows on the graphics card. Rings with own colours, width or tint are summed and laid
+  on as a batch of their own per style, so two attacks with different rings do not mix.
+
+**Checked** (test browser, Earth, terrain, 1,916 × 1,118; pictures `docs/research/disasters/overhaul/step-3/a-*.jpg`).
+- **Absent = as before**: a test repeats the arithmetic of before for 604 seconds, three styles and three lots and
+  finds it equal; 20 photographs (one strike and a brushed 1,000, three looks, through their seconds) on the build
+  before and after are the same to the pixel (`step-3/same.mjs`, `same.py`). A film's frames made three times: same.
+- Each setting seen on one strike (`step-3/play.mjs`) and on a brushed 1,000 (`--many`); worked by hand in the panel,
+  an own picture uploaded as the sign, one undo (`step-3/more.mjs`).
+- **Speed** (a brushed 1,000 over France and Germany, software graphics, our drawing a frame): the same on the
+  build before and after (Symbol 60 to 100 ms, Realistic 60 to 100, Rings 60 to 125). With the settings: Symbol
+  with three waves 70 to 92; own rings 63 to 99; Realistic three times larger over 40 s 135 to 265 (it fills more).
+- Type check; build; `npm test` 1,879 pass (the joined copy taken in).
+
+**Not done, known.** An own picture is laid flat on the globe's ground like the signs. The fireball's colour tints
+the fireball, not the fires that stay. A fault of step 2 seen here: this dense brushed thousand misses the 60 ms mark.
+
+## D13002: Many at once: a brushed attack as one thing with a look; thousands drawn on the graphics card (22 December 2026)
+
+**Why.** The user: "See how it would look if there were thousands going off at the same time ... Do this with all the
+different views"; many at once "looks extremely repetitive"; their appearance then "is a top priority". The plan's
+step 2. Step 1's 300 were weak: Realistic too quiet far out, Rings 300 like circles, Symbol's signs piled up.
+
+**What.**
+- **A brushed attack is one thing** (`src/domain/disaster-sets.ts`): the brush's three conditions carry one tag with
+  the look; it is pressed and chosen as one, its panel says "An attack of N nuclear strikes" with the same row of
+  pictures, and a look is given in one command and one undo (`setDisasterLooks`), whatever its count. Its strikes
+  stay where brushed (not moved or resized one by one). One kept from before (no look named) is gathered too, drawn
+  by the code before until "Give them the new look" is pressed.
+- **Drawn as stamps on the graphics card** (`src/render-engine/disaster-stamps.ts`, WebGL2, one picture laid on the
+  map's): one sheet of ready pictures, a row of numbers a strike; burnt ground, fires and fallout summed so that they
+  join where dense; the smoke one pall at a quarter size; all cut by the land. Every strike differs by its own lot
+  (shape, turn, tone, pace, moment), the same in every film frame.
+- **Far out and crowded** (`src/domain/disaster-many.ts`): Symbol's signs keep clear room, shrink with crowding and
+  pass smoothly into points of light that add up; Realistic keeps a least size (fires as light that adds up, soot
+  dots, shock rings, flashes at each strike's own moment); **Rings far out are the joined reach**: one outline and
+  tint per effect over all strikes, the heavy damage inside, a mark at each centre; close in, each strike's rings.
+- A set plays over its own span, each strike at its moment, on the working map and by a film's clock. On the
+  globe's picture signs, lights and words are laid true to the ground, so they are round on the sphere.
+
+**Measured and seen** (test browser, Earth, 1,916 × 1,118; 300, 1,000 and 5,000 strikes on 130 cities and bases over
+six hours; pictures in `docs/research/disasters/overhaul/step-2/`).
+- Kept maps (`step-1/kept.mjs`): 13 photographs before and after the same to the pixel, a kept brushed thousand
+  among them. A film (`step-2/film.mjs`): five frames of 1,000 strikes made three times, the same to the point.
+- Our drawing a frame, software graphics (marks 60 and 120 ms): **1,000**: Symbol 20 to 34 ms, Realistic 22 to 45,
+  Rings 19 to 42, close in with the screen covered 74 (misses by 14). **5,000**: Symbol 24 to 50, Realistic 25 to 83,
+  Rings 18 to 89. Our own counting is 1 to 3 ms of it, the rest the software card's filling. On the user's
+  computer (marks 4 and 8 ms): a guess that it passes, not measurable here.
+- A look given to 5,000: 10 to 13 ms; brushed, chosen, a look, one undo in the interface (`step-2/ui.mjs`).
+  `npm test` 1,834 pass (the joined copy taken in); type check; build.
+
+**Tried and not kept.** Canvas 2D for thousands (20 to 44 ms at 300). Rings far out as a mark each. The summed
+layers over the whole screen (85 to 107 ms: now only where stamps reach).
+
+**Not done, known.** A strike cannot be taken out of an attack; its strikes are air bursts, unnamed; with smoke
+and fallout 1,000 took 100 to 137 ms close in; the globe keeps its picture after a look is changed while open.
+
 ## D13001: The nuclear strike's ready-made looks: Symbol, Realistic, Rings; their settings; the editing place (22 December 2026)
 
 **Why.** The user (22 December, after the plan and its pictures): "Ok build all the steps with utmost quality, do it

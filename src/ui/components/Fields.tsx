@@ -149,11 +149,11 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
   const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
   // (D13001) A nuclear strike on a round map gets a ready-made look (a Symbol unless another is chosen in the tool), its
-  // smoke and fallout off unless chosen; many with a brush stay conditions, their fallout off unless chosen.
+  // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).
   if (d.id === 'nuclear' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
     const p = looksUi.place;
-    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras }) };
-    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style);
+    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style, wears: p.wears }) };
+    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style, p.wears);
   }
   return base;
 }

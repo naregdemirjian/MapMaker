@@ -139,7 +139,7 @@ function Amount({ label, value, def, hint, onDraft, onCommit, testId }: { label:
  * The look of a shot's changes: chosen from the looks, previewed, adjusted. Changing any part of it makes it the
  * shot's own ("Custom"); choosing a look again sets every part of it.
  */
-export function TransitionLookControls({ tr, onChange }: { tr: ShotTransitions; onChange: (t: ShotTransitions) => void }) {
+export function TransitionLookControls({ tr, onChange, own: yours }: { tr: ShotTransitions; onChange: (t: ShotTransitions) => void; /** (D7004) Looks of one's own (change-stage.ts shotLooks). */ own?: { looks: Array<{ id: string; name: string }>; value: string | null; give: (id: string) => void } }) {
   const known = TRANSITION_LOOKS.find((l) => l.id === tr.look);
   const [draft, setDraft] = useState<Partial<ShotTransitions> | null>(null);
   const own = (patch: Partial<ShotTransitions>) => onChange({ ...tr, ...patch, look: 'custom' });
@@ -155,12 +155,13 @@ export function TransitionLookControls({ tr, onChange }: { tr: ShotTransitions; 
   return (
     <div className="transition-look">
       <label>Transition style
-        <select value={known ? known.id : 'custom'} onChange={(e) => { if (e.target.value !== 'custom') onChange(withTransitionLook(tr, e.target.value)); }} data-testid="transition-look">
+        <select value={yours?.value ?? (known ? known.id : 'custom')} onChange={(e) => { if (yours?.looks.some((l) => l.id === e.target.value)) yours.give(e.target.value); else if (e.target.value !== 'custom') onChange(withTransitionLook(tr, e.target.value)); }} data-testid="transition-look">
+          {!!yours?.looks.length && <optgroup label="Yours">{yours.looks.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>}
           {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           <option value="custom" disabled={!!known}>Custom (your own)</option>
         </select>
       </label>
-      <p className="muted" data-testid="transition-look-note">{known ? known.note : ''}</p>
+      <p className="muted" data-testid="transition-look-note">{known && !yours?.value ? known.note : ''}</p>
       <TransitionPreview tr={draft ? { ...tr, ...draft } : tr} />
       <details className="own-look" data-testid="transition-adjust">
         <summary>Adjust the look</summary>

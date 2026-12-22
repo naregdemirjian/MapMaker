@@ -19,7 +19,8 @@ test('satellite colours: a new choice beside the others, the first choice untouc
 
 test('satellite colours: each kind of land has its colour where the plants are dense', () => {
   assert.ok(near(at({ plants: 1, rain: 1, temp: 26 }), MAP_COLOURS.rain, 0.03));
-  assert.ok(near(at({ plants: 1, conif: 1, temp: 0 }), MAP_COLOURS.conif, 0.03));
+  // (D4008: needle woods lean three tenths to the leaf woods' green even where it is cold: one family of green.)
+  assert.ok(near(at({ plants: 1, conif: 1, temp: 0 }), MAP_COLOURS.conif.map((v, q) => v + (MAP_COLOURS.mixed[q] - v) * 0.3), 0.03));
   const forest = at({ plants: 1, rain: 1, temp: 26 }), steppe = at({ plants: 0.5, grass: 1, temp: 10 }), sand = at({ plants: 0, temp: 25 });
   assert.ok(lum(forest) < lum(steppe) && lum(steppe) < lum(sand), 'forest darkest, sand lightest');
   assert.ok(forest[1] > forest[0] && forest[1] > forest[2], 'forest is green');

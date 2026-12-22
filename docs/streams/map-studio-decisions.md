@@ -3,6 +3,168 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4008. Satellite colours: the Earth's last small round (22 December 2026)
+
+**Why.** The parent's second review, and the second build's exact lines: the far north's olive, Tibet's white
+patches, blurred lowlands beside sharp mountains, the woods' two greens in Europe, the Karakoram all white. Two
+tries each at most.
+
+**Kept.**
+- **The far north** (`openColour`): where it is cold, what the land cover calls savanna is drawn as thin needle
+  woods on tundra (40 % of the way from tundra to a grey-green, `taiga`), wooded savanna as that grey-green, wet
+  ground as bog; they stay open kinds, never added to the woods. First try by the second build's warmth (1 to 12 °C)
+  greyed France and Britain; second try (−2 to 5 °C) keeps it to the north. Hudson Bay's olive block is a soft
+  grey-green now.
+- **Ice counts only near mapped glaciers** (within some 25 km of Natural Earth's, or beyond 78 to 84°; `glnear.u8`):
+  far-off specks go (east Siberia).
+- **Tibet's soft white patches were not lake ice but the snow line**: the table by latitude lay too low inland at
+  30 to 46° (the plateau itself stood above it). Raised (40°: 3,900 → 4,600 m; 46°: 2,950 → 3,150); the data's ice
+  may lift the line up to 900 m over the table (the Karakoram: more rock between the snow); glacier white reaches
+  350 to 600 m under the line, not 900. Tibet keeps snow on its ranges only. The raise is the north's alone: the south's table stays (the Andes and New
+  Zealand as in D4007; the Alps' line 160 m higher, still white close in).
+- **The woods one family of green**: needle woods lean 30 to 65 % to the leaf woods' green by warmth (before: 0 to
+  50 %, so Poland's pines were blue-green beside Germany's mid green).
+- **Firm edges close in**: where the grid's cells are much finer than the woods' data, the share is steepened
+  (`firm`), so that the Amazon at 10 km shows shapes with an edge, not a blur.
+
+**Not better after two tries, left.** Alaska's lowlands at 50 km: the firm edges (from a ratio of 1.5, then of 1)
+hardly change it; the blur there is the open land's own colour at 4.9 km (wet ground, scrub, thin woods mixing), not
+the woods' share. It needs the open kinds at 2.4 km too (some 6 MB more): for a later task.
+
+**Checked.** `pictures/finish-earth-2/`: Hudson Bay, east Siberia, Canada, Scandinavia, Europe and the world in the
+far picture before and after; in the app Tibet before and after, the Tian Shan, Colorado (no snow, rightly), the
+Karakoram, the Amazon, Europe at 100 km, Alaska, the Alps close in, Patagonia. `npm test` 1,854 of 1,854, type check, build. Data: the far picture and the 32 colour tiles made again (same sizes).
+
+### D4007. Satellite colours: the Earth's finishing round (22 December 2026)
+
+**Why.** The parent's review of steps 3 to 7: close in on mountains very good; the middle distance bland (central
+Europe nearly one green), India and northern China one flat green, Everest's neighbourhood all white, New Zealand's
+snow too high, a band along the Po in the poster.
+
+**What.**
+- **Woods at 2.4 km** (`data/terrain/mapcolour/woods-<x>-<y>.webp`, 32 grey tiles of 2,048 × 2,048, **2.6 MB more**;
+  `kit/pack_woods.py`): the woods' share from the land cover's 2 km cells (the other parts stay at 4.9 km), smoothed
+  1.3 cells so that single cells do not speckle, its edges a little firmer. The close-in rule takes it in place of
+  the coarse share (`LandPatch.fine`). Wooded hills and the plains' forests now read at 100 and 200 km to the bar.
+- **Farmland by the year's greenness** (`kit/year_green.py`; `LandAt.year`): fields green most of the year stay
+  green; fields bare for much of it take a dry field's tone leaning to the ground's own. India gets a quiet gradient
+  to its dry west, the North China Plain is a shade lighter; Europe and the Midwest hardly change.
+- **Snow**: the line from the data's ice lies 220 m higher, and 300 m more on the highest ranges (Everest 5,130 →
+  5,650 m); walls steeper than about 30 to 44° are rock; the southern middle latitudes' line 750 m lower (Mount
+  Cook 3,180 → 2,430 m); dry ranges raised less (Aconcagua 5,070 → 4,880 m).
+- The far picture is made again with the farmland rule (same size).
+
+**Checked.** `pictures/finish-earth/`: Europe at 200 and 100 km before and after; a strip of six zooms over
+southern Germany (no jump where the far picture hands over); India, China, Alaska, the Amazon; Everest before and
+after, the Himalaya, the Karakoram, the Andes, New Zealand, Mont Blanc.
+**The first choice is unchanged**: six settled places photographed now against pictures taken before any of this
+was built: of 2.1 million pixels at most 192 differ, by 2 levels at most (6 at the whole world), the same few
+pixels' noise the second build saw (it found 13 of 15 places identical). The other colour choices and kept maps:
+reasoned, not photographed: every new line runs only where the choice is this one (`own`), and nothing is written
+to a map. **Credits**: the sources are in `data/datasets.json`, which the app's own "Data sources" list reads.
+**The installer grew by 9.9 MB in all** (far picture 1.5, tiles 5.8, woods 2.6). Type check, build, `npm test` 1,777 of 1,777.
+
+**The poster's two faults are the terrain view's own**: the band along the Po and the upright line are in the first
+colour choice at the same place (`po-first-choice-and-new.jpg`: the first choice on top), fainter under its darker
+green. Not this area's to mend; said to the parent.
+
+**Not done.** A fade as the colours arrive (it needs the terrain view's shader, which this choice has not touched).
+Alaska's lowlands at 50 km and the Amazon at 10 km are still soft blotches (the data's 4.9 km fields). The Karakoram
+is nearly all white (it is the most glaciated range outside the poles; walls and valley floors show).
+
+### D4006. Satellite colours: three mends to the far picture tried, not kept (22 December 2026)
+
+**Why.** The parent's eye and a second build's notes on step 2's pictures: the north's thin needle woods olive (the
+land cover calls them savanna), white specks by Tibet's salt lakes, forest edges blocky.
+**Tried, one run, the same four regions before and after** (west of Hudson Bay, Tibet, the Amazon's south, east
+Siberia): cold "savanna" turned to needle woods and scrub; ice counted only near other ice (11 cells' mean, twice);
+the woods' shares made firm (`w + 0.6·(ss(w, 0.15, 0.85) − w)`).
+**Seen.** The north became a dark slab with a hard edge (worse than the soft olive the user called good); Tibet's
+white patches are larger than specks and stayed; the Amazon's edge hardly changed. Nothing kept; the script is as
+it was. **Still open**: farmland one flat green (needs a layer of the year's greenness, not at hand here), the
+north's olive, Tibet's lake ice. The first choice was proved unchanged by the second build: pixel for pixel at 13
+of 15 places, the other two one late square of finer heights. Photographs are never asked for with this choice
+(every such check also needs the cover's own photograph mark, which this cover lacks).
+
+### D4005. Satellite colours, steps 5 to 7: posters and speed, invented planets (22 December 2026)
+
+**Why.** The plan's last steps: the choice must hold in exports and cost little, and invented planets must be
+coloured by the same rule from their own climate.
+
+**What.**
+- **Quick planets** (`src/terrain/mapcolour-planet.ts`, `planetMapColours`): the warmth and moisture their present
+  satellite look works out (latitude, height, distance from the sea, rain belts) go into the satellite colours' rule
+  through `landFromClimate` (`mapcolour.ts`): desert, scrub, steppe or savanna, woods (rainforest, leaf, needle),
+  tundra, ice, one giving way to the next by degrees; high ground meadow, then rock. Ice caps as before. A world
+  without life keeps its own bare ground.
+- **Land painted by hand** takes this look's colour of its kind (`MAP_BIOMES`).
+- **Simulated planets** (`src/ui/mapcolour-sim.ts`): from the climate model's yearly temperature, rain and snow, and
+  where ice lies most of the year; today and at each earlier picture of the history (in the app and in exports).
+  Frozen seas are the planet's own. Its detailed land and close-ups keep their heights; the colours on them are this
+  picture's (1,024 × 512), not the detailed ground's.
+- **Exports** take all of it: the Earth's close-in colours (D4004), a planet's.
+
+**Files of other areas touched, as little as needed.** `src/terrain/cover.ts` (one more argument, `own`, on
+`coverSoon`, `coverNow`, `paintedCover`); `src/ui/store.ts` (three lines in `coverOf`, one argument on `simCoverAt`);
+`MapView.tsx` (two lines); `export-driver.ts` (six lines).
+
+**Checked.** In the app: a quick planet and a simulated planet, the present satellite colours beside the new choice,
+from afar and at middle distance (`pictures/step6-7/`; `kit/planets.e2e.ts`). `test/mapcolour-planet.test.ts` (3).
+Type check, build, `npm test` 1,764 of 1,765 after the joined copy was taken in (the one: the plate history's "fast
+enough for a preview", by the clock under load; it passes alone).
+**A poster** of the Alps with the new choice (A4 across at 300 dots an inch, 3,508 × 2,480; `poster-alps-a4.jpg`):
+the close-in colours are in it; 52 s here; no outside host asked during it. **Speed, measured in the test browser**
+(the Alps and the Caucasus at 20 km to the scale bar, heights already downloaded): the first choice is at rest after
+10.5 to 11.0 s, the new one after 12.9 s: the colours come about 2 s after the heights. Moving the map costs nothing
+more (the same drawing path as a planet's close-ups). **Offline**: the far picture and the 32 tiles ship; the new
+choice downloads nothing of its own (the finer heights are the terrain view's, as before).
+
+**Not done, said plainly.** A simulated planet's detailed land (5 km and finer) is coloured from the climate's
+picture at 40 km: mountains there get no snow by their own height yet, and its close-ups show no woods by slope as
+the Earth's do. The detailed land with this choice was not photographed (its making takes long here). The globe
+still shows the present satellite land. Colours arrive a second or two after the map rests, without a fade.
+
+### D4004. Satellite colours, steps 3 and 4: middle distance and close in, from the fine heights (22 December 2026)
+
+**Why.** D4003's picture is 4.9 km a pixel: closer in snow was soft blobs and Everest all white. The user: "the
+highest mountain ranges don't seem like they have the snow that they should have."
+
+**What.** Where the Earth's finer heights are drawn (from about 1,500 km across the screen inward), the new choice
+colours every cell of them by rule (`src/terrain/mapcolour-close.ts`), and the terrain view draws those colours
+through the path a simulated planet's close-ups already use (a finer grid's own colours). No shader change.
+- **Data** (`data/terrain/mapcolour/`, 32 tiles of 1 km cells, **5.8 MB more in the installer**; `kit/pack_tiles.py`):
+  the open land's colour, the woods' colour and share, the ice's share, the plants' density, the snow line. Smooth
+  fields only; the sharp part comes from the heights.
+- **The rule, by height and slope**: woods up to the tree line (a table by latitude, never within 600 m of the snow
+  line), denser on slopes than on valley floors where the land is rugged; meadow above; thinning to rock; snow above
+  the snow line, lower on shaded sides, higher on sunny ones, not on walls steeper than about 50°. Flat low land is
+  the far picture's colour, so farmland and plains stay calm.
+- **The snow line** is a table by latitude, pulled to the height of the data's ice where ice is near (so the Alps,
+  Patagonia, Alaska, the Himalaya each get their own), raised a little where the land is dry.
+- **Speed**: worked out in up to four background workers (`mapcolour-worker.ts`; `scripts/build.mjs` builds it), at
+  half the cells for the largest grids, then spread. The map never waits: the far picture shows until the colours
+  are in.
+
+**Files of other areas touched.** `MapView.tsx` (five lines after the Earth's finer heights are chosen),
+`export-driver.ts` (four), `scripts/build.mjs` (one block for the worker).
+
+**Measured.** The rule costs about 360 ns a cell on one thread; a view's largest grid (14.7 million cells) about a
+second and a half in four workers here. Snow lines printed by the packer: Alps 2,760 m, Everest 5,130, Aconcagua
+5,070, Patagonia 1,170, Denali 1,800, Brooks Range 2,000, Colorado 4,300.
+
+**Checked.** In the test browser at 1,916 × 1,118 (`pictures/step3-4/`, three sheets): Europe, India, China, the
+Midwest at middle distance; the Alps at five zooms; Everest, the Himalaya, Patagonia, the Andes, Alaska, the Brooks
+Range; the Hoggar, the Amazon, Iowa, the Nile. Snow follows the ridges; valleys are green; no hard-edged patches, no
+speckle in the Amazon. `test/mapcolour-close.test.ts` (5): zones on a slope, flat land unchanged, bands equal the
+whole.
+
+**Tried and not kept.** The whole rule on the main thread in slices: far too slow (the colours never arrived in
+time). A snow line from latitude alone: the Brooks Range all white, the Andes bare.
+
+**Faults left.** Everest's dry north side is whiter than the real one. New Zealand's line is too high (3,180 m).
+Snow in shade is grey (the terrain view's own shading). A faint bluish band along the Po (the data's wet land, smoothed). A thin dark upright line in the Brooks Range is in the
+terrain view's heights themselves (seen in the first choice too), not in the colours.
+
 ### D4003. Satellite colours, step 2: in the app, from afar (22 December 2026)
 
 **Why.** The user on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't

@@ -1,6 +1,7 @@
 // Areas, lines and points on feature layers (D71): the tool's options above the map, the question
 // asked once something is drawn, the panel of a chosen feature, the list of features, and the dialog
 // that makes a layer of any kind.
+import { useMany } from './Many.tsx';
 import { deletedNote, openMenu, featureMenu } from './ContextMenu.tsx';
 import { ThingMaps } from './Links.tsx';
 import { PropGroup } from '../shell/Group.tsx';
@@ -282,13 +283,13 @@ function AnimSelect({ kind, value, onChange, testId }: { kind: FeatureKind; valu
  * its width and dashes, marks flowing along it, teeth and arrowheads, a point's symbol and size, its name on the map.
  */
 export function FeatureLookSection({ id, part }: { id: string; part?: string }) {
-  const s = useStore();
+  const s = useStore(), many = useMany();
   const w = s.lookWorld!;
   const f = w.get('feature', id);
   if (!f) return null;
   const layer = w.get('layer', f.layer_id);
   if (!layer || !isFeatureKind(layer.kind)) return null;
-  const kind = layer.kind;
+  const kind = layer.kind, mixed = (many?.kinds.size ?? 1) > 1;
   const own = parseJSON<FeatureStyle>(f.style, {});
   const st = featureStyle(kind, layer.style, f.style);
   const ownerColor = f.entity_id ? w.get('entity', f.entity_id)?.color ?? null : null;
@@ -301,35 +302,35 @@ export function FeatureLookSection({ id, part }: { id: string; part?: string }) 
   const pick = (value: string, put: (v: string) => void, testId: string, options: Array<[string, string]>) => <select value={value} onChange={(ev) => put(ev.target.value)} data-testid={testId}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
   return (
     <div className="lk-fields">
-      {!has('name') && !has('ends') || !part ? <Row label="Colour">
+      {!has('name') && !has('ends') || !part ? <Row label="Colour" set={['style', 'color']}>
         <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed>
         {own.color && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); look({ color: undefined } as FeatureStyle); }} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
       </Row> : null}
-      {kind === 'line' && has('line') && (
-        <Row label="Drawn as" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself.">
+      {kind === 'line' && has('line') && !mixed && (
+        <Row label="Drawn as" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself." set={['style', 'look']}>
           {pick(st.look ?? 'line', (x) => { const v = x as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }, 'feature-look', [['line', 'A line'], ['arrow', 'A campaign arrow'], ['missile', 'A missile (seen only in flight)']])}
         </Row>
       )}
       {kind !== 'point' && has('line') && <>
-        <Row label={arrowLook ? 'Arrow width' : 'Width'}><Keyed path={['style', 'width']} value={st.width ?? 2} label={arrowLook ? 'Arrow width' : 'Line width'} testId="feature-width"><Num min={0} max={arrowLook ? 200 : 20} step={arrowLook ? 1 : 0.5} value={st.width ?? 2} def={arrowLook ? 18 : 2} onCommit={(n) => look({ width: n })} testId="feature-width" /></Keyed></Row>
-        {!arrowLook && <Row label="Dashes">{pick(st.dash ?? 'solid', (v) => look({ dash: v as FeatureStyle['dash'] }), 'feature-dash', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']])}</Row>}
+        <Row label={arrowLook ? 'Arrow width' : 'Width'} set={['style', 'width']}><Keyed path={['style', 'width']} value={st.width ?? 2} label={arrowLook ? 'Arrow width' : 'Line width'} testId="feature-width"><Num min={0} max={arrowLook ? 200 : 20} step={arrowLook ? 1 : 0.5} value={st.width ?? 2} def={arrowLook ? 18 : 2} onCommit={(n) => look({ width: n })} testId="feature-width" /></Keyed></Row>
+        {!arrowLook && <Row label="Dashes" set={['style', 'dash']}>{pick(st.dash ?? 'solid', (v) => look({ dash: v as FeatureStyle['dash'] }), 'feature-dash', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']])}</Row>}
       </>}
       {kind === 'area' && has('fill') && <>
-        <Row label="Strength (%)" title="0: the outline only"><Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><Percent value={st.fillOpacity ?? 0.25} def={0.25} onCommit={(n) => look({ fillOpacity: n })} testId="feature-fill" /></Keyed></Row>
-        <Row label="Pattern">{pick(st.hatch ?? 'none', (v) => look({ hatch: v as FeatureStyle['hatch'] }), 'feature-hatch', [['none', 'None'], ['diagonal', 'Diagonal lines'], ['cross', 'Cross-hatched'], ['dots', 'Dots']])}</Row>
-        <Row label="Contested with" title="Claimed by another country or faction as well: drawn in stripes of both colours">{pick(st.contested ?? '', (v) => look({ contested: v }), 'feature-contested', [['', 'Nobody'], ...owners.filter((o) => o.id !== f.entity_id).map((o): [string, string] => [o.id, o.name])])}</Row>
+        <Row label="Strength (%)" title="0: the outline only" set={['style', 'fillOpacity']}><Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><Percent value={st.fillOpacity ?? 0.25} def={0.25} onCommit={(n) => look({ fillOpacity: n })} testId="feature-fill" /></Keyed></Row>
+        <Row label="Pattern" set={['style', 'hatch']}>{pick(st.hatch ?? 'none', (v) => look({ hatch: v as FeatureStyle['hatch'] }), 'feature-hatch', [['none', 'None'], ['diagonal', 'Diagonal lines'], ['cross', 'Cross-hatched'], ['dots', 'Dots']])}</Row>
+        <Row label="Contested with" title="Claimed by another country or faction as well: drawn in stripes of both colours" set={['style', 'contested']}>{pick(st.contested ?? '', (v) => look({ contested: v }), 'feature-contested', [['', 'Nobody'], ...owners.filter((o) => o.id !== f.entity_id).map((o): [string, string] => [o.id, o.name])])}</Row>
       </>}
       {kind === 'line' && has('ends') && <>
-        {!arrowLook && <Row label="Arrowhead">{pick(st.arrow ?? 'none', (v) => look({ arrow: v as FeatureStyle['arrow'] }), 'feature-arrow', [['none', 'None'], ['end', 'At the end'], ['both', 'At both ends']])}</Row>}
-        {!arrowLook && <Row label="Teeth" title="Teeth along the line, as on a front line, pointing the way it faces">{pick(st.teeth ?? 'none', (v) => look({ teeth: v as FeatureStyle['teeth'] }), 'feature-teeth', [['none', 'None'], ['left', 'On the left'], ['right', 'On the right']])}</Row>}
-        <Row label="Moving marks" title="Marks moving the way the line was drawn, when a shot plays (still while editing)">{pick(st.flow ?? 'none', (v) => look({ flow: v as FeatureStyle['flow'] }), 'feature-flow', [['none', 'None (a still line)'], ['dashes', 'Dashes'], ['chevrons', 'Chevrons'], ['dots', 'Dots']])}</Row>
-        {st.flow && st.flow !== 'none' && <Row label="Their speed" title="Pixels a second in a 1920-wide frame"><Num min={5} max={400} step={5} value={st.flowSpeed ?? 40} def={40} onCommit={(n) => look({ flowSpeed: n })} testId="feature-flow-speed" /></Row>}
+        {!arrowLook && <Row label="Arrowhead" set={['style', 'arrow']}>{pick(st.arrow ?? 'none', (v) => look({ arrow: v as FeatureStyle['arrow'] }), 'feature-arrow', [['none', 'None'], ['end', 'At the end'], ['both', 'At both ends']])}</Row>}
+        {!arrowLook && <Row label="Teeth" title="Teeth along the line, as on a front line, pointing the way it faces" set={['style', 'teeth']}>{pick(st.teeth ?? 'none', (v) => look({ teeth: v as FeatureStyle['teeth'] }), 'feature-teeth', [['none', 'None'], ['left', 'On the left'], ['right', 'On the right']])}</Row>}
+        <Row label="Moving marks" title="Marks moving the way the line was drawn, when a shot plays (still while editing)" set={['style', 'flow']}>{pick(st.flow ?? 'none', (v) => look({ flow: v as FeatureStyle['flow'] }), 'feature-flow', [['none', 'None (a still line)'], ['dashes', 'Dashes'], ['chevrons', 'Chevrons'], ['dots', 'Dots']])}</Row>
+        {st.flow && st.flow !== 'none' && <Row label="Their speed" title="Pixels a second in a 1920-wide frame" set={['style', 'flowSpeed']}><Num min={5} max={400} step={5} value={st.flowSpeed ?? 40} def={40} onCommit={(n) => look({ flowSpeed: n })} testId="feature-flow-speed" /></Row>}
       </>}
       {kind === 'point' && has('symbol') && <>
-        <Row label="Symbol">{pick(st.symbol ?? 'circle', (v) => look({ symbol: v as FeatureStyle['symbol'] }), 'feature-symbol', [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['cross', 'Cross'], ['battle', 'Crossed swords (battle)']])}</Row>
-        <Row label="Size"><Num min={2} max={60} step={1} value={st.size ?? 9} def={9} onCommit={(n) => look({ size: n })} testId="feature-size" /></Row>
+        <Row label="Symbol" set={['style', 'symbol']}>{pick(st.symbol ?? 'circle', (v) => look({ symbol: v as FeatureStyle['symbol'] }), 'feature-symbol', [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['cross', 'Cross'], ['battle', 'Crossed swords (battle)']])}</Row>
+        <Row label="Size" set={['style', 'size']}><Num min={2} max={60} step={1} value={st.size ?? 9} def={9} onCommit={(n) => look({ size: n })} testId="feature-size" /></Row>
       </>}
-      {has('name') && <Check label="Name" words="On the map" on={!!st.showName} onChange={(on) => look({ showName: on })} testId="feature-show-name" />}
+      {has('name') && <Check set={['style', 'showName']} label="Name" words="On the map" on={!!st.showName} onChange={(on) => look({ showName: on })} testId="feature-show-name" />}
     </div>
   );
 }
@@ -414,6 +415,9 @@ export function FeaturePanel({ id }: { id: string }) {
 }
 
 /** The features of the map being viewed, layer by layer (those not there at the date viewed are dimmed). */
+/** The areas, lines and points of the list, in its order (D7005: a run of them, all of them). */
+export const featuresListed = (s: ReturnType<typeof useStore>, filter: string): string[] => featureLayers(s).flatMap((l) => s.world!.all('feature').filter((f) => f.layer_id === l.id && (!filter.trim() || nameMatches(f.name, filter))).sort((a, b) => a.created_seq - b.created_seq).map((f) => f.id));
+
 export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
@@ -424,6 +428,7 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
   const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
   let shown = 0;
+  const chosen = new Set(s.chosen('feature')), order = featuresListed(s, filter);
   const out = (
     <>
       {someGone && <div className="muted small-hint" data-testid="features-dim-note">Dimmed: not there on {fmt(s.time)}.</div>}
@@ -438,13 +443,13 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
             <div className="group-head muted">{l.name}</div>
             {list.map((f) => {
               const color = featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null);
-              const sel = s.selection?.kind === 'feature' && s.selection.id === f.id;
+              const sel = chosen.has(f.id);
               return (
-                <div {...asRow} key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })}
+                <div {...asRow} key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={(ev) => s.pick('feature', f.id, ev, order)}
                   // (D537, history-47) A double-click goes there, and to a date when it is there.
                   onDoubleClick={() => showOnMap('feature', f.id)}
                   // (D538, history-103) Its own right-click menu, as countries and events have.
-                  onContextMenu={(ev) => { s.set({ selection: { kind: 'feature', id: f.id } }); openMenu(ev, featureMenu(w, f.id), f.name); }}
+                  onContextMenu={(ev) => { const ids = chosen.has(f.id) ? [...chosen] : [f.id]; if (!chosen.has(f.id)) s.pick('feature', f.id, {}, order); openMenu(ev, featureMenu(w, ids), ids.length === 1 ? f.name : `${ids.length} chosen`); }}
                   data-testid="feature-row" data-drop={`feature:${f.id}`} title={here.has(f.id) ? `${f.name} (double-click: show it on the map)` : `Not there on ${fmt(s.time)} (double-click: go to a date when it is)`}>
                   <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span>
                 </div>

@@ -1,4 +1,5 @@
 // The search box (top bar) and the data export dialog (Stage 4).
+import { chapterToShow } from '../chapter.ts';
 import { lastChoices, keepChoices, loadCountries } from './AddCountries.tsx';
 import { loadPlaces } from './Cities.tsx';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
@@ -104,6 +105,7 @@ export function goToResult(r: SearchResult): void {
   if (r.kind === 'event') {
     const ev = w.get('event', r.id);
     s.set({ selection: { kind: 'event', id: r.id }, mode: 'world' });
+    chapterToShow(r.id);
     if (ev) s.setTime(fromStore(ev.start_day, ev.start_ms));
     return;
   }

@@ -93,7 +93,7 @@ Two clicks change one (press it, press a picture); three change every strike on 
    and all have a usual value. The long lists of today (ten parts of a strike, each with a tick) stay, closed, under
    "More settings": nothing is removed.
 2. **Symbol is the usual look of every kind.** It is the one that always reads: at any distance, on any ground, in
-   any number, on a printed map. Realistic is one click away. (The user may choose another usual look: §9.)
+   any number, on a printed map. Realistic is one click away. (The user's choice, 22 December.)
 3. **Smoke and fallout are never on by themselves.**
 4. **True size, but never unseen.** A thing keeps its true size on the map. When that is under a few screen points, the
    Symbol stays a sign of fixed size and the Realistic look a point of light or a dark dot: far out a strike is still
@@ -258,9 +258,9 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 
 **For the user to decide**
 
-1. The usual look of a new disaster: **Symbol for every kind** (recommended), or Realistic.
-2. The split with the Looks page (§7): yes, or leave the strike's looks to the Looks plan's step 3.
-3. A strike on a coast town: its burnt ground kept to the land (recommended, rule 6), or over land and sea as today.
+1. The usual look of a new disaster: **decided, 22 December: "Symbol as usual look"**, for every kind.
+2. The split with the Looks page (§7): taken as recommended (the user's go of 22 December; `docs/streams/disasters.md`).
+3. A strike on a coast town: its burnt ground kept to the land, taken as recommended likewise.
 
 ## 10. Progress
 
@@ -268,7 +268,7 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 |---|---|---|
 | Plan and design | 22 December 2026 | D13000 |
 | 1 | 22 December 2026 | D13001 |
-| 2 | – | |
+| 2 | 22 December 2026 | D13002 |
 | 3 | – | |
 | 4 | – | |
 | 5 | – | |

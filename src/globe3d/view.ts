@@ -5,13 +5,14 @@
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
-import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera } from './scene.ts';
+import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type LightOptions } from './scene.ts';
+import { darkTarget, darkMost, easeEye, EYE_HOLDS } from './light.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
-import { ownSky, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
-import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture } from './settings.ts';
+import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
+import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
 
@@ -95,8 +96,16 @@ export interface GlobeViewOptions {
   reach?: Reach;
 }
 
+/**
+ * (D671) Another hand on the globe, where something else than turning it is done there (the plan): it has the left button,
+ * and the pointer while no button is down, and the keyboard stays where it is. The other buttons move the camera: the right
+ * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
+ */
+export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
+
 export class GlobeView {
   readonly canvas: HTMLCanvasElement;
+  hand: GlobeHand | null = null;
   readonly renderer: GlobeRenderer;
   private host: HTMLElement;
   private o: GlobeViewOptions;
@@ -117,7 +126,7 @@ export class GlobeView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private keys = new Set<string>();
-  private pointer: { id: number; x: number; y: number; look: boolean } | null = null;
+  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean } | null = null;
   private anim: { from: C.View; to: C.View; t0: number; ms: number } | null = null;
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
@@ -139,6 +148,14 @@ export class GlobeView {
   private path: { start: PathStart; seconds: number } | null = null;
   /** (D448) A film is being made: nothing else is drawn meanwhile. */
   private filming = false;
+  /**
+   * (D1001) The eye's camera: how far it has opened in the dark (stops over the day's setting) and where it is heading
+   * (the meter's last word); the setting the picture on the screen was drawn with, and which frames the meter was
+   * asked about and has answered for (by their count).
+   */
+  private eye = { stops: 0, target: 0, shown: 0, asked: -1, read: -1, askedSharp: false };
+  /** (D1001) The same for a film, on the film's own clock: its last frame, the eye's setting in it and where it was heading. */
+  private filmEye: { i: number; stops: number; target: number } | null = null;
   /**
    * (D666) The view's own frame, in the middle of a box that shows more round it (Plan's, D662): its width and height
    * (the page's pixels). The view, its field of view with it, stays that frame's: the globe keeps its size on the screen.
@@ -442,12 +459,39 @@ export class GlobeView {
     return out as Frame['textures'] & Record<string, WebGLTexture>;
   }
 
-  /** The renderer's frame for the settings and the view now, at a size. */
-  frame(W: number, H: number, view: C.View = this.view, time = this.settings.time): Frame {
+  /**
+   * (D1001) The camera and the light for a frame of a world at a moment (none: everything visible, as before): what
+   * the world gets from its star, and the eye's opening (`eyeStops`) or the fixed setting.
+   */
+  private lightFor(w: World, date: Date, starsShown: number, eyeStops: number): LightOptions | undefined {
+    const s = this.settings;
+    if (s.camera === 'visible') return undefined;
+    const eye = s.camera === 'eye';
+    return {
+      camera: s.camera, S: w.id === 'earth' ? 1 : w.light(A.moment(date).jdTT), stops: eye ? eyeStops : s.trueStops,
+      glare: s.glare, trueSky: !eye || s.trueSky, stars: s.stars * starsShown, lights: s.lights,
+    };
+  }
+  /** (D1001) How far the eye may open in the dark (stops). */
+  private eyeMost(view: C.View = this.view, time = this.settings.time): number {
+    return darkMost(this.settings.trueSky, farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar);
+  }
+  /**
+   * (D1001) Where the eye should head after a reading; the same, unless the reading asks for clearly more or less (or
+   * for the day's setting again). A reading of a quick frame (drawn while something moves) must ask for much more or
+   * less: it reads a little otherwise than the sharp frame that follows, and the two would send the eye to and fro.
+   */
+  private eyeHeading(peak: number, used: number, heading: number, sharp = true, most = this.eyeMost()): number {
+    const t = darkTarget(peak, used, most);
+    return Math.abs(t - heading) > (sharp ? EYE_HOLDS : 4 * EYE_HOLDS) || (t === 0 && heading !== 0 && sharp) ? t : heading;
+  }
+
+  /** The renderer's frame for the settings and the view now, at a size (`eyeStops`: how far the eye's camera has opened). */
+  frame(W: number, H: number, view: C.View = this.view, time = this.settings.time, eyeStops = this.eye.stops): Frame {
     const s = this.settings;
     const date = new Date(time);
     const w = this.world(), earth = w.id === 'earth';
-    if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w);
+    if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w, eyeStops);
     // (D447) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
     const far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
     const wa = earth ? {} : w.air;
@@ -482,6 +526,7 @@ export class GlobeView {
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
+      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace,
     });
   }
 
@@ -489,7 +534,7 @@ export class GlobeView {
    * (D447) Another planet's frame: the camera in the Earth's units made the planet's (the same views at the same
    * share of its size), on its own turning axes; its picture lit by its Sun, its air and ring as it has them.
    */
-  private planetFrame(W: number, H: number, view: C.View, date: Date, w: World): Frame {
+  private planetFrame(W: number, H: number, view: C.View, date: Date, w: World, eyeStops: number): Frame {
     const s = this.settings, far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
     const a = w.air;
     const atmosphere = s.air && a ? makeAir(w.R, { ...a, k: (a.k ?? 1) * s.airThickness, dust: (a.dust ?? 1) * s.haze }) : null;
@@ -501,7 +546,61 @@ export class GlobeView {
         saturation: w.saturation, ring,
       },
       exposure: w.exposure * Math.pow(2, s.exposure), bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
+      light: this.lightFor(w, date, far.gain, eyeStops),
     });
+  }
+
+  // ---------------------------------------------------------------- the eye (D1001)
+  /**
+   * The eye's camera between frames: a reading come back from the card says where the eye is heading, and it eases
+   * there by the clock (`dt` seconds). True when its setting changed: the picture is to be drawn again.
+   */
+  private eyeTick(dt: number): boolean {
+    const r = this.renderer, e = this.eye;
+    const got = r.meterPoll();
+    if (this.settings.camera !== 'eye') { e.stops = e.target = 0; return false; }
+    if (got) { e.read = e.asked; e.target = this.eyeHeading(got.peak, got.tag, e.target, e.askedSharp); }
+    if (e.stops === e.target) return false;
+    e.stops = easeEye(e.stops, e.target, dt);
+    return true;
+  }
+  /** After a frame, or at rest: the meter is asked about the picture on the screen, if it has not been. True while an answer is awaited. */
+  private eyeAsk(): boolean {
+    const r = this.renderer, e = this.eye;
+    if (this.settings.camera !== 'eye') return false;
+    if (!r.meterPending && e.asked !== this.drawn && r.meterBegin(e.shown)) { e.asked = this.drawn; e.askedSharp = this.kind === 'sharp'; }
+    return r.meterPending;
+  }
+  /** Whether the picture on the screen is the eye's settled one (always, under the other cameras): for tests and pictures. */
+  settled(): boolean {
+    const e = this.eye;
+    if (this.settings.camera !== 'eye') return true;
+    return !this.renderer.meterPending && e.read === this.drawn && e.stops === e.target && e.shown === e.stops;
+  }
+  /**
+   * Where the eye comes to rest on a view at a moment: found on small pictures, from the day's setting, so the same
+   * every time whatever the screen showed before (stills, and a film's first frame).
+   */
+  private eyeAtRest(view: C.View, time: number, W: number, H: number): number {
+    if (this.settings.camera !== 'eye') return 0;
+    const r = this.renderer, w = Math.min(W, 960), h = Math.max(16, Math.round((w * H) / W));
+    let stops = 0;
+    for (let i = 0; i < 20; i++) {
+      const f = this.frame(w, h, view, time, stops);
+      if (!f.meter) return 0;
+      r.render(f, { ...SHARP, scale: 1 });
+      const peak = r.meterNow();
+      if (peak === null) return stops;
+      const t = darkTarget(peak, stops, this.eyeMost(view, time));
+      if (Math.abs(t - stops) < 0.05) return t;
+      stops = t;
+    }
+    return stops;
+  }
+  /** The light the world shown gets from its star (the Earth's sunlight 1) in words, the camera, and the eye's opening (stops). */
+  light(): { S: number; text: string; camera: CameraKind; eyeStops: number; settled: boolean } {
+    const w = this.world(), S = w.id === 'earth' ? 1 : w.light(A.moment(new Date(this.settings.time)).jdTT);
+    return { S, text: lightText(S), camera: this.settings.camera, eyeStops: this.eye.stops, settled: this.settled() };
   }
 
   private tick(now: number) {
@@ -535,6 +634,8 @@ export class GlobeView {
     }
     const move = this.keyMove();
     if (move) { this.view = C.fly(this.view, move, dt, this.keys.has('shift')); changed = true; this.viewMoved(); }
+    // (D1001) The eye: by the clock's true seconds (a slow card's eye is as quick as a fast one's).
+    if (this.eyeTick(this.lastFrameAt ? Math.min(5, (now - this.lastFrameAt) / 1000) : 1 / 60)) changed = true;
     if (changed) { this.moving = true; this.lastMove = performance.now(); }
     const [W, H] = this.size();
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
@@ -542,20 +643,31 @@ export class GlobeView {
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
-    if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed) { this.lastFrameAt = now; return; }
+    if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed) {
+      this.lastFrameAt = now;
+      // (D1001) At rest, the eye's meter still has its word to say about the picture shown.
+      if (this.eyeAsk()) this.invalidate();
+      return;
+    }
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).
     if (!sharp) this.adapt(now);
     else this.frameGaps = [];
     const quality: Quality = sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale };
     const seen = this.seen();
-    this.renderer.render(this.frame(W, H, seen), quality, this.renderer.software && sharp ? 8 : 1);
+    const frame = this.frame(W, H, seen);
+    this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
+    // (D1001) What the eye's meter will be asked about; a frame without one (a lamp's light, far out) leaves the eye at the day's setting.
+    if (!frame.meter) { this.eye.stops = this.eye.target = 0; this.eye.asked = this.eye.read = this.drawn; }
+    this.eye.shown = frame.meter ? frame.light.stops : 0;
     this.o.onFrame?.(C.projector(seen, W, H), W, H, this.farCamera(seen));
     if (sharp) { this.lastSharp = performance.now(); this.moving = false; }
     this.lastFrameAt = now;
     // Keep drawing while anything moves; once still, one more frame (the sharp one) after a pause.
-    if (this.settings.speed || this.anim || this.keyMove() || (this.path && movesAlone(this.path.start.kind))) this.invalidate();
+    // (D1001) ...and while the eye's meter is awaited, or the eye is on its way.
+    const eyeBusy = (frame.meter && this.eyeAsk()) || this.eye.stops !== this.eye.target;
+    if (this.settings.speed || this.anim || this.keyMove() || (this.path && movesAlone(this.path.start.kind)) || eyeBusy) this.invalidate();
     else if (!sharp && q !== 'quick') window.setTimeout(() => this.invalidate(), 480);
   }
 
@@ -577,24 +689,31 @@ export class GlobeView {
   private listen() {
     const c = this.canvas;
     const at = (e: MouseEvent) => { const r = c.getBoundingClientRect(); const k = c.width / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
+    const own = (e: MouseEvent) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('mousedown', (e) => { if (this.hand) e.preventDefault(); });
     c.addEventListener('pointerdown', (e) => {
       if (this.pointer) return;
-      c.focus();
+      const hand = this.hand, menu = e.button === 2 || (e.ctrlKey && /mac/i.test(navigator.platform));
+      if (!hand) c.focus();
       c.setPointerCapture(e.pointerId);
       const [x, y] = at(e);
+      if (hand && e.button === 0 && !menu) { this.pointer = { id: e.pointerId, x, y, look: false, hand: true }; hand.down(...own(e)); c.style.cursor = hand.cursor(); return; }
       this.anim = null;
-      const look = e.button === 2 || e.shiftKey;
+      const look = hand ? e.button === 1 || e.shiftKey : e.button === 2 || e.shiftKey;
       // (On the station's orbit, looking around turns the way the camera looks, and the station flies on.)
       if (!(look && this.path?.start.station)) this.stopPath();
-      this.pointer = { id: e.pointerId, x, y, look };
+      this.pointer = { id: e.pointerId, x, y, look, still: !!hand && menu };
       c.style.cursor = this.pointer.look ? 'move' : 'grabbing';
       this.touch();
     });
     c.addEventListener('pointermove', (e) => {
+      if (this.hand && (!this.pointer || this.pointer.hand)) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
       const p = this.pointer;
+      // (A press that asks for the menu moves nothing until it has gone a few pixels.)
+      if (p.still) { if (Math.hypot(x - p.x, y - p.y) < 4) return; p.still = false; }
       const seen = this.seen();
       this.view = { ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov };
       const st = this.path?.start.station;
@@ -605,16 +724,23 @@ export class GlobeView {
     });
     const up = (e: PointerEvent) => {
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
+      const was = this.pointer, hand = this.hand, gone = e.type === 'pointercancel';
       this.pointer = null;
-      c.style.cursor = 'grab';
+      c.style.cursor = hand ? hand.cursor() : 'grab';
+      if (was.hand || was.still) {
+        if (gone) hand?.stops(); else if (was.hand) hand?.up(...own(e)); else hand?.still(e, ...own(e));
+        if (hand) c.style.cursor = hand.cursor();
+        return;
+      }
       this.viewMoved();
       this.touch();
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerleave', () => { if (this.hand && !this.pointer) this.hand.leaves(); });
     // (input-29, D497) A double-click flies closer to the place under the pointer: it comes to the middle, at half the height.
     c.addEventListener('dblclick', (e) => {
-      if (e.button !== 0 || e.shiftKey) return;
+      if (e.button !== 0 || e.shiftKey || this.hand) return;
       const [x, y] = at(e);
       this.goTo(C.zoom({ ...C.drag(this.seen(), c.width, c.height, x, y, c.width / 2, c.height / 2), fov: this.view.fov }, 4, this.topAlt()), false, 700);
     });
@@ -696,6 +822,7 @@ export class GlobeView {
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
+      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops,
     });
   }
 
@@ -742,7 +869,8 @@ export class GlobeView {
 
   /** A still at full quality (four samples a pixel, more steps through the air), as a PNG; `over` draws on it (the names). */
   async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
-    const f = this.frame(W, H);
+    // (D1001) The eye's camera: settled first, the same every time.
+    const f = this.frame(W, H, this.view, this.settings.time, this.eyeAtRest(this.view, this.settings.time, W, H));
     const off = document.createElement('canvas');
     const r = this.renderer;
     // (Four samples a pixel up to about 4 million pixels; beyond, one. Drawn in bands, so that no single piece of
@@ -767,6 +895,7 @@ export class GlobeView {
   beginFilm(kind: PathKind, time0 = this.settings.time): PathStart | null {
     if (this.busy || !this.loaded || this.filming) return null;
     this.busy = this.filming = true;
+    this.filmEye = null;
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     // (A film of the station's orbit the camera is on goes on along it, looking as it looks.)
@@ -782,7 +911,16 @@ export class GlobeView {
     const time = f.time0 + (i / f.fps) * f.speed * 1000;
     const view = pathView(f.start, time, i / f.fps, this.world(), f.decade);
     const r = this.renderer, q: Quality = f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
-    r.render(this.frame(f.W, f.H, view, time), q, Math.max(1, Math.ceil((f.W * f.H * q.scale * q.scale) / (r.software ? 0.25e6 : 2e6))));
+    // (D1001) The eye's camera on the film's own clock: settled at its first frame (or after a gap), then eased a
+    // frame's time each frame toward what the meter said of the frame before: the same film every time.
+    let eye = this.filmEye;
+    if (this.settings.camera !== 'eye') eye = null;
+    else if (!eye || eye.i !== i - 1) { const at = this.eyeAtRest(view, time, f.W, f.H); eye = { i, stops: at, target: at }; }
+    else eye = { i, stops: easeEye(eye.stops, eye.target, 1 / f.fps), target: eye.target };
+    const frame = this.frame(f.W, f.H, view, time, eye?.stops ?? 0);
+    r.render(frame, q, Math.max(1, Math.ceil((f.W * f.H * q.scale * q.scale) / (r.software ? 0.25e6 : 2e6))));
+    if (eye && frame.meter) { const peak = r.meterNow(); if (peak !== null) eye.target = this.eyeHeading(peak, eye.stops, eye.target, true, this.eyeMost(view, time)); }
+    this.filmEye = eye;
     return { view, time, at: C.projector(view, f.W, f.H), far: this.farCamera(view, time) };
   }
 

@@ -2,8 +2,7 @@
 // date viewed with its playing and comparing; the messages that come and go at the bottom (tidy stage, D213).
 import { mapTree } from '../../domain/links.ts';
 import { useStore, useLive } from '../store.ts';
-import { compare, gregorian, toApproxYear, PRESENT_YEAR, type Calendar, type Instant } from '../../core-time/index.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, DEEP_CAL } from '../calendar-now.ts';
 import { isSpaceMap, isGeologicalMap } from '../../world-model/world-settings.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow as MapSpace } from '../../world-model/schema.ts';
@@ -17,6 +16,8 @@ import { useEffect, useState } from 'react';
 import { StudioBar } from './Shell.tsx';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
+import { ChapterCrumb } from '../components/ChapterCrumb.tsx';
+import { OnlineCloud } from '../components/OnlineCloud.tsx';
 import { planning, turn } from '../plan/turn.ts';
 
 /**
@@ -40,12 +41,6 @@ export function CurrentDate() {
   // plays, where they keep the date from jumping; otherwise the date is written close together, as one date.
   return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live steady={s.historyPlay.on ? { yearSizer: yearSizer(s.timeline.start, s.timeline.end, calendarNow()), dayOnly: true } : undefined} />;
 }
-
-/** The Gregorian calendar as deep time reads it: its present (the start of 2000) is 'Today'. */
-const DEEP_CAL: Calendar = Object.assign(Object.create(gregorian) as Calendar, {
-  format(t: Instant, unit: Parameters<Calendar['format']>[1]) { return toApproxYear(t) > PRESENT_YEAR - 1 ? 'Today' : gregorian.format(t, unit); },
-  parse(text: string) { return /^\s*(today|now)\s*$/i.test(text) ? { instant: gregorian.fromCivil({ year: PRESENT_YEAR }), precision: 'year' as const } : gregorian.parse(text); },
-});
 
 /** The date viewed, with the steps to the changes before and after it, and comparing two dates: in the timeline's head (D201). */
 export function DateBar() {
@@ -110,7 +105,11 @@ export function TopBar() {
       <MenuBar />
       {one ? <StudioBar /> : <div className="spacer" />}
       {/* (shell-84, history-113; start-43, D555) The project open, its whole name (on hover where cut): a click opens the projects. */}
+      {/* (D11002) Saving online: a small cloud beside the project's name (nothing while it is off). */}
+      <OnlineCloud />
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      {/* (D673) Then the chapter of the story the user is in. */}
+      <ChapterCrumb />
       <SideSwitch />
     </header>
   );

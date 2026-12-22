@@ -8,11 +8,16 @@ import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
 import { branchLine, branchStart } from '../../temporal-engine/branches.ts';
 import * as cmd from '../../domain/commands.ts';
+import { homeChapter } from '../../domain/chapters.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
+import { filterKey, fitWords, fitYears, newEventChapters } from '../chapter.ts';
+import { chapterMenu, renameChapterAsked } from '../chapter-acts.ts';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack, type TLBar } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
 import { planning, useSides } from '../plan/turn.ts';
+import { useGuiding } from '../plan/guide.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
+import { asksMenu } from '../plan/map-hand.ts';
 import { fitPlans, timeDown, timeHover, timeLeaves, timelineThere, timeMenu, timeMove, timeStops, timeUp } from '../plan/time-hand.ts';
 import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
@@ -313,7 +318,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   const roomy = h >= RULER + stripOpen + 60;
   const otherOpen = roomy && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut'));
   const toggleOther = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
-  /** (D575, timeline-51) The Groups tab in front beside the timeline (its show-and-hide list is there). */
+  /** (D575, timeline-51) The Chapters tab in front beside the timeline (its show-and-hide list is there). */
   const groupsInFront = (() => { const g = holderOf(s.dockNow(), 'groups'); return !!g && g.active === 'groups' && !(('folded' in g) && g.folded); })();
   /** (D518, timeline-19) A new event being named where empty time was double-clicked. */
   const [naming, setNaming] = useState<null | { x: number; y: number; t: Instant; end?: Instant; group: string | null }>(null);
@@ -341,10 +346,10 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   const [foundAt, setFoundAt] = useState(-1);
   const found = useMemo(() => (find ? world.all('event').filter((e) => listedHere(e) && cmd.eventShown(world, e.id, eventFilterSet()) && nameMatches(e.name, find)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms).map((e) => e.id) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [find, world.serial, world.tableRevision('event'), s.eventFilter]);
+    [find, world.serial, world.tableRevision('event'), filterKey()]);
 
   const layKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('meta'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, s.spaceId,
-    (s.eventFilter ?? ['*']).join(','), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0, onlyFound ? find : ''].join('|');
+    filterKey(), s.collapsed.filter((k) => k.startsWith('tl:')).join(','), start, end, w, h, preview?.key ?? '', s.engine?.revision ?? 0, onlyFound ? find : ''].join('|');
   const lay = useMemo((): Laid => {
     const filter = eventFilterSet();
     const groups = sortedGroups(world), order = new Map(groups.map((g, i) => [g.id, i]));
@@ -356,8 +361,9 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       if (onlyFound && !nameMatches(e.name, find)) continue;
       // (D521, timeline-60, -61) An event lies on the track of each of its groups shown (before, the first alone,
       // also when hidden), so a track and the Groups tab count alike.
-      const gs = cmd.groupsOfEvent(world, e.id).filter((g) => order.has(g) && (!filter || filter.has(g))).sort((x, y) => order.get(x)! - order.get(y)!);
-      const tracks = gs.length ? gs : [cmd.UNGROUPED];
+      const gs = cmd.groupsOfEvent(world, e.id).filter((g) => order.has(g) && (!filter || filter.has(g)));
+      // (D673) Under a theme alone it waits all the same, unsorted.
+      const tracks = !gs.length ? [cmd.UNGROUPED] : !homeChapter(world, e.id) && (!filter || filter.has(cmd.UNGROUPED)) ? [...gs, cmd.UNGROUPED] : gs;
       for (const track of tracks) { const t = info.get(track); if (t) t.total++; else { const g = groups.find((x) => x.id === track); info.set(track, { name: g?.name ?? 'Events', color: g?.color ?? '#4f7ca8', total: 1 }); } }
       const moved = preview?.at.get(e.id) ?? null;
       const ys = moved ? moved.ys : toApproxYear(fromStore(e.start_day, e.start_ms));
@@ -371,9 +377,9 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     for (const g of groups) if (!info.has(g.id) && (!filter || filter.has(g.id))) info.set(g.id, { name: g.name, color: g.color, total: 0 });
     for (const t of s.changeTimes()) snaps.push(toApproxYear(t));
     snaps.sort((x, y) => x - y);
-    // The groups in their order, then the events in no group ("Other events" beside groups, "Events" alone).
+    // The chapters in their order, then the events in none ("Unsorted" beside chapters, "Events" alone).
     const ids = [...groups.map((g) => g.id).filter((id) => info.has(id)), ...(info.has(cmd.UNGROUPED) ? [cmd.UNGROUPED] : [])];
-    if (info.has(cmd.UNGROUPED) && ids.length > 1) info.get(cmd.UNGROUPED)!.name = 'Other events';
+    if (info.has(cmd.UNGROUPED) && ids.length > 1) info.get(cmd.UNGROUPED)!.name = 'Unsorted';
     // (D518, scale-5) The room under the tracks, for crowded ones to take more lanes.
     const laid = layoutTracks(evs, ids.map((id) => ({ id, folded: s.collapsed.includes(`tl:${id}`) })), 0, Math.max(0, h - RULER - (roomy && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut')) ? stripOpen : OTHER_FOLDED)));
     return { ...laid, info, snaps };
@@ -412,13 +418,16 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }, [marksKey]);
   const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
   if (!story) store.timelineChanges = marks;
-  // (D669) In Plan the planned events have the room under the tracks, and rows at its foot where the tracks fill it.
-  const { on: plan } = useSides();
-  const { frame: planned, least } = usePlanRows({ w, start, end, ruler: RULER, room: tracksH, tall: lay.height, scroll });
-  const maxScroll = Math.max(0, lay.height - tracksH + (plan ? least : 0));
+  // (D669) In Plan the planned events have the room under the tracks, and rows at its foot where the tracks fill it; in Work too, while the plan guides (D670).
+  const { on: plan } = useSides(), guided = useGuiding();
+  const { frame: planned, least, some } = usePlanRows({ w, start, end, ruler: RULER, room: tracksH, tall: lay.height, scroll });
+  const rows = plan || (guided && some && !story);
+  const maxScroll = Math.max(0, lay.height - tracksH + (rows ? least : 0));
   const scrolled = Math.min(scroll, maxScroll);
   /** The tracks' own room, and whether they are cut off at its foot. */
-  const shownH = plan ? planned.top - RULER : tracksH, cut = plan && lay.height - scrolled > shownH + 0.5;
+  const shownH = rows ? planned.top - RULER : tracksH, cut = rows && lay.height - scrolled > shownH + 0.5;
+  /** What of the tracks is under a place of the timeline. */
+  const barOn = (x: number, y: number) => (y >= RULER && y < RULER + shownH ? barAt(lay.tracks, x, y - RULER + scrolled) : null);
   useEffect(() => (story ? undefined : timelineThere()), [story]);
 
   // (Where the bars lie, for whoever asks from outside: the tests, and lists that scroll the timeline to an event.)
@@ -449,7 +458,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const bar = t.bars.find((x) => x.ids.includes(oneChosen) || holds(x.kids));
       if (!bar) continue;
       const y = t.y + bar.lane * LANE;
-      if (y < scrolled || y + LANE > scrolled + tracksH) setScroll(Math.max(0, Math.min(maxScroll, y - tracksH / 3)));
+      if (y < scrolled || y + LANE > scrolled + shownH) setScroll(Math.max(0, Math.min(maxScroll, y - tracksH / 3)));
       break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -779,14 +788,14 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     const hand = e.button === 0 && spaceHeld();
     if (hand) spaceUsed();
     // (The right button asks for the menu as it is let go, if it did not move: some systems ask as it is pressed.)
-    const other = e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform)), on = y >= RULER && y < h - otherH;
+    const other = asksMenu(e), on = y >= RULER && y < h - otherH;
     if (e.button !== 0 || other || hand || e.shiftKey || !on) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled, menu: other && on }; return; }
     drag.current = { kind: 'plan' };
     timeDown(planned, x, y, underPlan(x, y)?.click ?? null);
   }
   /** What of the project is at a place in Plan: what it says, and what a click does (an event: its date; a block: closer in). */
   function underPlan(x: number, y: number): { id: string | null; says: string; click: () => void } | null {
-    const bar = y >= RULER && y < planned.top ? barAt(lay.tracks, x, y - RULER + scrolled)?.bar : null;
+    const bar = barOn(x, y)?.bar;
     if (!bar) return null;
     const ev = bar.ids.length === 1 ? store.world!.get('event', bar.ids[0]) : undefined;
     if (ev) return { id: ev.id, says: `${ev.name} · Click: to its date`, click: () => store.setTime(fromStore(ev.start_day, ev.start_ms)) };
@@ -808,7 +817,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     // (D504, input-4) Space held: the hand.
     if (e.button === 0 && spaceHeld()) { spaceUsed(); drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     // (D524, timeline-113) Shift on an event adds it to those chosen, as Ctrl does; Shift elsewhere drags the view.
-    if (e.button === 0 && e.shiftKey && y >= RULER && y < h - otherH) { const sh = barAt(lay.tracks, x, y - RULER + scrolled); if (sh && sh.bar.ids.length === 1) { store.pick('event', sh.bar.ids[0], { ctrlKey: true }, []); return; } }
+    if (e.button === 0 && e.shiftKey && y >= RULER && y < h - otherH) { const sh = barOn(x, y); if (sh && sh.bar.ids.length === 1) { store.pick('event', sh.bar.ids[0], { ctrlKey: true }, []); return; } }
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
@@ -819,7 +828,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         return;
       }
     }
-    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    const hit = barOn(x, y);
     // (input-13, D497) The second click of a double-click on a block does no more than the first: before, it chose
     // the event then under the pointer, moved the date to it and threw the view back out to the whole history.
     if (performance.now() - blockZoomed.current < 500) return;
@@ -912,7 +921,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }
   function pointerOver(x: number, y: number): string {
     if (span && y < RULER && span.b - span.a > 1e-6 && stretchSide(x)) return 'ew-resize';
-    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    const hit = barOn(x, y);
     if (!hit) return 'default';
     if (hit.bar.ids.length > 1) return 'zoom-in';
     const ev = store.world!.get('event', hit.bar.ids[0]);
@@ -929,7 +938,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c;
       // (D520, timeline-62) The change under the pointer in the open strip, named.
       const near = otherOpen && y >= h - otherH ? marks.reduce<{ m: (typeof marks)[number]; d: number } | null>((b, m) => { const dd = Math.abs(m.x - x); return dd <= 4 && (!b || dd < b.d) ? { m, d: dd } : b; }, null) : null;
-      const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+      const hit = barOn(x, y);
       const id = hit && hit.bar.ids.length === 1 ? hit.bar.ids[0] : null;
       // (D576, timeline-109) A dashed bar or ring explained under the pointer: nothing drawn into it yet.
       const planned = id && !eventFacts(world).has(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
@@ -1029,7 +1038,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         // (D576, timeline-65) Several chosen: each out of the dragged one's group (if in it) and into the other, one step.
         store.beginGesture();
         for (const g of d.group) store.execute((wd) => cmd.moveEventToGroup(wd, g.id, from && cmd.groupsOfEvent(wd, g.id).includes(from) ? from : null, into));
-        const gname = into ? store.world!.get('event_group', into)?.name ?? 'the group' : 'no group';
+        const gname = into ? store.world!.get('event_group', into)?.name ?? 'the chapter' : 'no chapter';
         store.endGesture(false, `${d.group.length} events to ${into ? `"${gname}"` : gname}`);
         if (!d.across || !preview) { setPreview(null); return; }
       } else {
@@ -1117,7 +1126,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || store.timelineView !== 'tracks' || (view && view !== 'tracks') || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const evs = store.chosen('event');
       if (e.key.toLowerCase() === 'f' && !e.shiftKey && evs.length) { e.preventDefault(); store.zoomTimelineTo(evs); }
-      else if (e.key === 'Home') { e.preventDefault(); store.fitTimeline(); store.notify(); }
+      else if (e.key === 'Home') { e.preventDefault(); fitYears(); }
       else if (e.key === 'F2' && evs.length === 1) { e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); }
     };
     window.addEventListener('keydown', key);
@@ -1171,28 +1180,15 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     others.splice(i, 0, id);
     if (others.join() !== groups.join()) store.execute((wd) => cmd.orderEventGroups(wd, others));
   }
-  /** What a track's head offers on a right-click. */
+  /** What a track's head offers on a right-click: the chapter's own acts, and its track's. */
   function trackMenu(id: string): MenuItem[] {
-    const groups = lay.tracks.filter((t) => t.id !== cmd.UNGROUPED).map((t) => t.id), i = groups.indexOf(id);
-    const move = (to: number) => { const g = groups.filter((x) => x !== id); g.splice(to, 0, id); store.execute((wd) => cmd.orderEventGroups(wd, g)); };
-    const items: MenuItem[] = [{ label: store.collapsed.includes(`tl:${id}`) ? 'Open the track' : 'Fold the track', run: () => store.toggleCollapsed(`tl:${id}`) }];
-    if (id !== cmd.UNGROUPED) {
-      items.push({ label: 'Move up', disabled: i <= 0, testId: 'track-move-up', run: () => move(i - 1) }, { label: 'Move down', disabled: i >= groups.length - 1, testId: 'track-move-down', run: () => move(i + 1) });
-      // (D521, timeline-71) The group's own acts from its track.
-      const g = store.world!.get('event_group', id);
-      if (g) items.push('divider',
-        { label: 'New event in this group…', testId: 'track-new-event', run: () => { store.newEventGroup = id; store.set({ dialog: 'new-event' }); } },
-        { label: 'Rename…', testId: 'track-rename', run: async () => { const n = await store.askText('Rename group', 'New name of the group', g.name, 'Rename'); if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, id, { name: n.trim() })); } },
-        { label: 'Colour…', testId: 'track-colour', run: () => { const el = document.createElement('input'); el.type = 'color'; el.value = g.color; el.style.position = 'fixed'; el.style.opacity = '0'; document.body.appendChild(el); el.addEventListener('change', () => { store.execute((wd) => cmd.updateEventGroup(wd, id, { color: el.value })); el.remove(); }); el.addEventListener('blur', () => setTimeout(() => el.remove(), 500)); el.click(); } },
-        // (D604, scale-2) A group whose events only overlap by their dates (a year's independences in a long war).
-        { label: 'Events inside longer ones', checked: !cmd.groupsApart(store.world!).has(id), testId: 'track-nesting', run: () => store.execute((wd) => cmd.setGroupApart(wd, id, !cmd.groupsApart(wd).has(id))) },
-        { label: 'Delete the group (its events stay)', danger: true, testId: 'track-delete', run: () => { store.execute((wd) => cmd.deleteEventGroup(wd, id)); if (store.eventFilter) store.set({ eventFilter: store.eventFilter.filter((x) => x !== id) }); store.result(`The group "${g.name}" deleted: its events stay (Undo brings it back).`); } });
-    }
-    items.push('divider',
-      { label: 'Show only this group', run: () => store.set({ eventFilter: [id] }) },
-      { label: 'Show every group', disabled: !store.eventFilter, run: () => store.set({ eventFilter: null }) },
-      { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:changes-shut'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) });
-    return items;
+    const own: MenuItem[] = [
+      { label: store.collapsed.includes(`tl:${id}`) ? 'Open the track' : 'Fold the track', run: () => store.toggleCollapsed(`tl:${id}`) },
+      { label: 'Fold the other tracks', run: () => store.set({ collapsed: [...store.collapsed.filter((k) => !k.startsWith('tl:') || k === 'tl:changes-shut'), ...lay.tracks.filter((t) => t.id !== id).map((t) => `tl:${t.id}`)] }) },
+      { label: 'Show only this chapter', run: () => store.set({ eventFilter: [id] }) },
+      { label: 'Show every chapter', disabled: !store.eventFilter, run: () => store.set({ eventFilter: null }) },
+    ];
+    return id === cmd.UNGROUPED ? own : chapterMenu(id, own);
   }
   /** (D575, timeline-48) The bar's ☰: the rare display choices, and on a narrow bar the two drag modes too. */
   function barMenu(): MenuItem[] {
@@ -1200,8 +1196,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const st = storyNow(store.world!);
       return [
         { heading: 'A line for' },
-        { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'A line per group') },
-        { label: 'Each group', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per group') },
+        { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'One line for the whole story') },
+        { label: 'Each chapter', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per chapter') },
         // (D628) A line for each country, character or name ticked as taking part in events (their Properties).
         { label: 'Each who takes part', checked: st.lines === 'takesPart', testId: 'story-lines-parts', note: 'as ticked in each event\'s Properties', run: () => changeStory((x) => ({ ...x, lines: 'takesPart', meet: x.meet ?? true }), 'A line for each who takes part') },
         // (D648) A line for each country from the map's history: from its first land to its last, off the one it broke away from.
@@ -1241,7 +1237,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       { label: 'Move later events too', checked: store.timelineRipple, testId: 'timeline-ripple-menu', note: 'moving an event moves those after it by as much', run: () => store.set({ timelineRipple: !store.timelineRipple }) },
       { heading: 'Colour the bars by' },
       { label: 'Their type', checked: store.timelineBarsBy === 'type', testId: 'timeline-bars-type', run: () => store.setTimelineDisplay({ barsBy: 'type' }) },
-      { label: 'Their group', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
+      { label: 'Their chapter', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
       'divider',
       { label: 'Show the strip of changes', checked: otherOpen, disabled: !roomy, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: toggleOther },
       { label: 'Show the Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
@@ -1275,13 +1271,13 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
         <button className="small icon-only" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
         <button className="small icon-only" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
-        <button className="small" onClick={() => { if (story) storyFit(); else { (planning() ? fitPlans : () => store.fitTimeline())(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
+        <button className="small" onClick={() => { if (story) storyFit(); else { (planning() ? fitPlans : fitYears)(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : `${fitWords()} (double-click the ruler, or Home)`} data-testid="timeline-fit">Fit</button>
         {!story && s.chosen('event').length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
         {!story && <span className="tl-wide-only plan-hide"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
           title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></span>}
-        {/* (D575, timeline-51) Hidden while the Groups tab beside it is in front: it shows the same. */}
+        {/* (D575, timeline-51) Hidden while the Chapters tab beside it is in front: it shows the same. */}
         {!groupsInFront && <GroupFilter />}
         {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small icon-only" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none"><Icon name="close" size={12} /></button></span>}
         {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording plan-hide" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording"><Icon name="record" size={12} /> Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
@@ -1323,15 +1319,15 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
                   onPointerUp={() => { const hd = headDrag; setHeadDrag(null); if (hd?.id === t.id && hd.moved) { justDragged.current = true; moveTrack(t.id, t.y + t.height / 2 + hd.dy); } }}
                   // (D524, timeline-105) The arrow folds the track; a double-click on the name renames its group.
                   onClick={(e) => { if (justDragged.current) { justDragged.current = false; return; } if (onTwisty.current || (e.target as HTMLElement).closest('.twisty') || t.folded) store.toggleCollapsed(`tl:${t.id}`); }}
-                  onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('.twisty') || t.id === cmd.UNGROUPED) return; const g = world.get('event_group', t.id); if (!g) return; void store.askText('Rename group', 'New name of the group', g.name, 'Rename').then((n) => { if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, t.id, { name: n.trim() })); }); }}
+                  onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('.twisty') || t.id === cmd.UNGROUPED) return; void renameChapterAsked(t.id); }}
                   onContextMenu={(e) => openMenu(e, trackMenu(t.id), lay.info.get(t.id)?.name)}
-                  title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. The arrow ${t.folded ? 'opens' : 'folds'} the track${t.id === cmd.UNGROUPED ? '' : '; double-click to rename the group'}.`} data-testid={`track-${info.name}`} data-looks="">
+                  title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. The arrow ${t.folded ? 'opens' : 'folds'} the track${t.id === cmd.UNGROUPED ? '' : '; double-click to rename the chapter'}.`} data-testid={`track-${info.name}`} data-looks="">
                   <span className="twisty" aria-hidden="true" data-testid={`track-fold-${info.name}`}><Fold open={!t.folded} /></span><span className="swatch" style={{ background: info.color }} /><span className="tl-track-name">{info.name}</span><span className="muted">{info.total}</span>
                 </button>
               );
             })}
           </div>
-          {plan && <div className={cut ? 'tl-heads-cut' : ''} style={{ flex: 1 }} />}
+          {rows && <div className={cut ? 'tl-heads-cut' : ''} style={{ flex: 1 }} />}
           <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other" data-looks="">
             <span className="twisty" aria-hidden="true"><Fold open={otherOpen} /></span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
@@ -1352,7 +1348,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               if (performance.now() - blockZoomed.current < 800) return;
               const x = localX(e), y = localY(e);
               const onTracks = y >= RULER && y < h - otherH;
-              if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) {
+              if (onTracks && !barOn(x, y)) {
                 // (D505) In a group's track: that group is ticked in New event.
                 const yy = y - RULER + scrolled, tr = lay.tracks.find((t) => yy >= t.y && yy < t.y + t.height);
                 const group = tr && tr.id !== cmd.UNGROUPED ? tr.id : null;
@@ -1364,7 +1360,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
                 return;
               }
               // (D520, timeline-56) A bar: its name ready for typing in Properties (the ruler and the strip still fit).
-              const bar = onTracks ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              const bar = barOn(x, y);
               if (bar && bar.bar.ids.length === 1) {
                 const id = bar.bar.ids[0];
                 store.set({ selection: { kind: 'event', id }, multi: null });
@@ -1372,13 +1368,13 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
                 store.set({ focusName: store.focusName + 1 });
                 return;
               }
-              store.fitTimeline(); store.notify();
+              fitYears();
             }}
             onContextMenu={(e) => {
               e.preventDefault();
               if (planning()) return;
               const x = localX(e), y = localY(e);
-              const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              const hit = barOn(x, y);
               const t = timeAtYear(yearAt(x));
               const here: MenuItem[] = [
                 { label: `New event on ${calendarNow().format(t, 'day')}…`, testId: 'timeline-new-event', run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
@@ -1568,7 +1564,7 @@ function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; 
     const w = store.world, n = name.trim();
     if (w && n) {
       const type = w.get('event_type', store.lastEventType) ? store.lastEventType : 'general';
-      const groups = at.group ? [at.group] : (store.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED && !!w.get('event_group', g));
+      const groups = at.group ? [at.group] : newEventChapters();
       const id = store.execute((wd) => cmd.createEvent(wd, { name: n, type_id: type, start: at.t, end: at.end ?? defaultEnd(w, type, at.t), description: '', groups }));
       if (id) store.set({ selection: { kind: 'event', id }, multi: null });
     }

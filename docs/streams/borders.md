@@ -19,6 +19,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   before is drawn as it was, with a checkbox in the film's Transitions. **The user decided: "Only new work"** (settled;
   plan section 10). Nothing waits for the user. **Next**: step 2 of the plan; every step leaves old work exactly as
   it is (ask `inTurn` in `src/domain/border-moves.ts`). An older change's own switch: step 4's panel.
+- 22 December 2026, **steps 0 and 1 checked by the parent session** on the joined result: type check, build, all
+  1,684 tests; old work drawn by the software without the steps and with them is the same (the note "Old work,
+  two builds" below). **Waits for the user**: the go for step 2. **First thing of step 2**: a kept test that holds
+  old work to what it draws today (the yardstick keeps rule marks only).
+- 22 December 2026, **the user's go for all the rest**: asked "Shall I start step 2: where a border move starts?",
+  the user answered **"Yes, and also do all the other steps automatically"**. Steps 2 to 7 follow one another with
+  no go asked between them ("The run through steps 2 to 7" in the notes below). **Nothing waits for the user.**
+  **Now**: step 2, in the sub-session "Border shifts and transitions · step 2". One choice stays the user's and does
+  not stop the work: the default for fast films (step 5, built both ways).
+- 22 December 2026, **step 2 is built** (D9003): a move made now leaves from where its owner stands when it sets
+  off (the border it holds, the front of a move it leans on, the nearest coast overseas; a counter-attack from where
+  the advance stands). Rule 2 of the yardstick: 113 scenarios broken to 6; rule 6: 39 to 0; none worse. Old work is
+  held by a kept test (`--old`). Pictures: `docs/research/borders/step2-*.png`. **Nothing waits for the user.**
+  **Next**: step 3 (what happens when a later change takes some of a move's land; the 7 moves that "set off by
+  themselves" should wait there; picture 5's jump).
+- 22 December 2026, **step 2 checked by the parent session** on the joined result (`c08a2b93`): type check, build,
+  all 1,789 tests, the yardstick (the recorded numbers; one mark of rule 7 wavers, 182 or 183), the kept test of
+  old work. Seen in the pictures and passed on to step 3 as small leftovers: a landing across water takes a little
+  round the corner, so its front is stepped or dented on plain shapes (`step2-1`, `step2-2`); the hairline and the
+  kink of a counter-attack (`step2-4`). **Now**: step 3, in the sub-session "Border shifts and transitions · step 3".
+- 22 December 2026, **step 3 is built** (D9004): two changes under way on the same land are drawn in layers, the
+  later over the earlier as its own front passes, so nothing jumps and nothing turns back; a length set by hand is
+  kept to its end; the next step of an advance waits for the slow one. A switch turns the keeping off for a change
+  or the project (no interface yet: steps 4 and 6). Jumps: 40 scenarios to 9; turning back: 8 to 1. Old work and
+  new work without overlaps are held by kept tests (`--old`, `--new`). Pictures: `docs/research/borders/step3-*.png`.
+  **Nothing waits for the user. Next**: step 4.
 
 ## What the user asked for
 
@@ -47,6 +73,8 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, on the plan (D9000): "Start building".
 - 22 December 2026, asked "Should films and changes you already made take the new timing by themselves?": **"Only new
   work"**.
+- 22 December 2026, after the report on steps 0 and 1, asked "Shall I start step 2: where a border move starts?":
+  **"Yes, and also do all the other steps automatically"**.
 
 ## What is yours
 
@@ -99,5 +127,41 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   without an end still happens at once.
 - **Step 1's pictures**: `docs/research/borders/photos-step1.e2e.ts` (before beside after in one run: a change or a
   film with `inTurn: false` beside one with `true`).
+- **The run through steps 2 to 7** (the user, 22 December: "do all the other steps automatically"). The parent
+  session starts each step in a new sub-session ("Border shifts and transitions · step N") when the one before has
+  reported and been checked; one session works at a time. After each report the parent: fetches the branch; runs the
+  type check, the build, the yardstick both ways and the whole suite; sees that old work is held (the kept test of
+  step 2); looks at the step's pictures; sends them to the user with a short report (the result first, the
+  yardstick's table, every fault); then starts the next step. A brief names the step and its part of the plan, "Only
+  new work", what the step before left open, and asks for: the yardstick before and after, before and after
+  pictures, the decision entry, this page brought up to date, the join, one short message to the parent. A question
+  only the user can answer goes to the user without stopping what does not depend on it. Step 5's choice (fast
+  films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
+  both and chooses.
+- **Old work, two builds** (22 December): the scenes of `photos.e2e.ts`, all made the old way (four stages of one
+  event, a film animating every change fast and slow, lengths by hand cut into, the overlapping step, two changes on
+  one day), were drawn by a scratch copy of `cd15c621` (everything of the other areas, none of this area's steps)
+  and by the joined result. Every moving front is the same in every pixel. What differs is a line one pixel wide on
+  a border at rest between two countries, a shade apart; it differs as much between two runs of the same build
+  (probably the order the two are drawn in, which follows their ids: a guess). A test of old work to the pixel must
+  leave that line out, or read owners at points as the yardstick does.
+- **The kept test of old work** (D9003): `node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts --old`
+  after a build, 3 minutes; it fails when anything made before the overhaul is drawn otherwise. `--old --keep` keeps
+  anew: only when old work is meant to change, which the user has ruled out.
+- **Where a move starts is in `src/render-engine/front-moves.ts`** (D9003): the moves of a history (`Moves`), which
+  moves share a front (`partyOf`), and the ways a front may leave, in order (`movesFront`). The renderer's
+  `moveFront` draws new work with it; `lastMoveNotes` says after a picture which moves were shown 'at once' (never
+  allowed) or 'held' (set off by themselves: step 3). A clock (`MoveClock`) answers how far a move is, on dates or on
+  a film's frames. A field is kept by the history's revision, the move, its length and the clock.
+- **Layers are in `src/render-engine/front-layers.ts`** (D9004): which moves are under way on a parcel, beneath the
+  top one. The renderer's flag `layering` (off) draws as step 2 did. The engine tells the kept lengths
+  (`handMoves`) and a parcel's later records (`laterOn`); `faceState` is as it was. The pin of new work:
+  `e2e/border-moves.e2e.ts --new` (a scenario may differ only with one of the notes named in its head).
+- **The switch "A length I set is never cut short"** (D9004): `TransitionSpec.keep` on a change, the map settings'
+  `borderMoves.keepLengths` for the project, `keepsLength` decides. Step 6: flipping the project's switch must make
+  the history compile anew (the engine reads it at compile).
+- **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
+- **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
+  in the render call), or land painted at sea is cut away.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.

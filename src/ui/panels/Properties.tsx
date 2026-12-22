@@ -8,7 +8,7 @@ import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
-import { entityMenu, eventMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
+import { entityMenu, eventMenu, featureMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -24,7 +24,8 @@ import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
 import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
 import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';
-import { eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../../presentation/sequence.ts';
+import { eventScreenSeconds } from '../../presentation/sequence.ts';
+import { ChangeLookSelect } from './look/OwnLooks.tsx';
 import { CountryHistorySection } from '../components/CountryHistory.tsx';
 import { NamesSection, renameFromAsked } from '../components/Names.tsx';
 import { FeaturePanel } from '../components/Features.tsx';
@@ -340,8 +341,8 @@ function ManyChosen() {
   if (!m || m.ids.length < 2 || s.selection?.kind !== m.kind) return null;
   const ids = m.ids.filter((id) => (m.kind === 'change' ? w.get('effect', id) : w.get(m.kind, id)));
   if (ids.length < 2) return null;
-  const name = (id: string) => (m.kind === 'entity' ? w.get('entity', id)?.name : m.kind === 'event' ? w.get('event', id)?.name : describeEffect(s, w.get('effect', id)!)) ?? '';
-  const items: MenuItem[] = m.kind === 'entity' ? entityMenu(w, ids) : m.kind === 'event' ? eventMenu(w, ids) : [{ label: `Delete ${ids.length} changes`, danger: true, run: () => deleteChanges(ids) }];
+  const name = (id: string) => (m.kind === 'entity' ? w.get('entity', id)?.name : m.kind === 'event' ? w.get('event', id)?.name : m.kind === 'feature' ? w.get('feature', id)?.name : describeEffect(s, w.get('effect', id)!)) ?? '';
+  const items: MenuItem[] = m.kind === 'entity' ? entityMenu(w, ids) : m.kind === 'event' ? eventMenu(w, ids) : m.kind === 'feature' ? featureMenu(w, ids) : [{ label: `Delete ${ids.length} changes`, danger: true, run: () => deleteChanges(ids) }];
   const last = name(s.selection.id);
   return (
     <div className="panel many-chosen" data-testid="many-chosen">
@@ -492,7 +493,7 @@ function StorySummary() {
     <div className="story-summary" data-testid="story-summary">
       <div>{fmt(first, 'year')} to {fmt(last, 'year')}</div>
       <div>{evs.length.toLocaleString('en')} {evs.length === 1 ? 'event' : 'events'}{toDraw ? `, ${toDraw.toLocaleString('en')} still to draw` : ''}</div>
-      {groups > 0 && <div>{groups} {groups === 1 ? 'group' : 'groups'}</div>}
+      {groups > 0 && <div>{groups} {groups === 1 ? 'chapter' : 'chapters'}</div>}
     </div>
   );
 }
@@ -838,18 +839,18 @@ function ownersFor(w: World, eventId: string, owners: Array<{ id: string; name: 
   return [...owners].sort((a, b) => Number(inIt.has(b.id)) - Number(inIt.has(a.id)) || a.name.localeCompare(b.name));
 }
 
-/** (D550, properties-77) An event's groups as small labels, each with its ×, and "+ Group" for the list of them all. */
+/** (D550, properties-77) An event's chapters as small labels, each with its ×, and "+ Chapter" for the list of them all. */
 function EventGroupTags({ eventId }: { eventId: string }) {
   const s = useStore(), w = s.world!;
   const [open, setOpen] = useState(false);
   const now = cmd.groupsOfEvent(w, eventId).map((g) => w.get('event_group', g)).filter((g) => !!g);
   return (
     <div className="event-groups-here" data-testid="event-group-tags">
-      <span className="field-label">Groups</span>
+      <span className="field-label">Chapters</span>
       <span className="group-tags">
         {now.map((g) => <span key={g!.id} className="group-tag"><span className="swatch" style={{ background: g!.color }} />{g!.name}
           <button className="remove-x icon-only" title={`Take it out of ${g!.name}`} aria-label={`Take it out of ${g!.name}`} onClick={() => s.execute((wd) => cmd.setEventGroups(wd, eventId, cmd.groupsOfEvent(w, eventId).filter((x) => x !== g!.id)))}><Icon name="close" size={12} /></button></span>)}
-        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="event-group-add">{open ? 'Done' : '+ Group'}</button>
+        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="event-group-add">{open ? 'Done' : '+ Chapter'}</button>
       </span>
       {open && <GroupChecks eventId={eventId} />}
     </div>
@@ -1024,13 +1025,10 @@ function EventPanel({ id }: { id: string }) {
         })()}
         {/* (D518, timeline-28) On the Timeline page, Looks is a tab away: the event's one look setting is here. */}
         {s.pageNow() === 'timeline' && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
-          <select value={eventTransitionLook(e.presentation) ?? ''} onChange={(ev) => s.execute((wd) => cmd.setEventLook(wd, id, ev.target.value || null))} data-testid="event-look-here">
-            <option value="">As the shot's look</option>
-            {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
+          <ChangeLookSelect event={id} none="As the shot's look" testId="event-look-here" />
         </label>}
         </PropGroup>
-        {!w.all('event_group').length && <PropGroup id="event:groups" title="Groups">
+        {!w.all('event_group').length && <PropGroup id="event:groups" title="Chapters">
         <GroupChecks eventId={id} />
         </PropGroup>}
       </>}

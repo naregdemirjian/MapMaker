@@ -43,13 +43,17 @@ export function momentAt(y: number, perPx: number, cal: Calendar = gregorian): I
   return best;
 }
 
-/** A moment in words, no finer than it is: a year's beginning is that year, a month's that month. */
-export function sayMoment(t: Instant, cal: Calendar = gregorian): string {
+/** How fine a moment is meant: a year's beginning is that year, a month's that month. */
+export function meantAs(t: Instant, cal: Calendar = gregorian): 'year' | 'month' | 'day' | 'minute' {
   const c = cal.toCivil(t);
-  if (c.hour || c.minute || c.second || c.millisecond) return cal.format(t, 'minute');
-  if (c.day !== 1) return cal.format(t, 'day');
+  if (c.hour || c.minute || c.second || c.millisecond) return 'minute';
   // (A year may begin with a month that has no days in it.)
-  return c.month === 1 || (c.month === 2 && cal.daysIn(c.year, 1) === 0) ? cal.yearLabel(c.year) : cal.format(t, 'month');
+  return c.day !== 1 ? 'day' : c.month === 1 || (c.month === 2 && cal.daysIn(c.year, 1) === 0) ? 'year' : 'month';
+}
+/** A moment in words, no finer than it is. */
+export function sayMoment(t: Instant, cal: Calendar = gregorian): string {
+  const as = meantAs(t, cal);
+  return as === 'year' ? cal.yearLabel(cal.toCivil(t).year) : cal.format(t, as);
 }
 /** From when to when, in words: "1253", "1261 to 1284". `short`: "1261–1284", for a narrow column. */
 export function sayWhen(from: Instant, to: Instant | null, cal: Calendar = gregorian, short = false): string {

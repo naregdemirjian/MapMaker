@@ -13,7 +13,7 @@ import { shownStars } from '../../render-engine/stars.ts';
 import { parseJSON, leafDescendants, type Resolution, type ClaimResolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './StarTimeline.tsx';
-import { GroupChecks, eventVisible } from '../components/EventGroups.tsx';
+import { GroupChecks, eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
 import { NumberField } from '../inputs.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
 import { Help } from '../components/Help.tsx';
@@ -22,6 +22,7 @@ import { MenuBar } from '../shell/MenuBar.tsx';
 import { STAR_MENUS } from '../commands.ts';
 import { Icon } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
+import { OnlineCloud } from '../components/OnlineCloud.tsx';
 
 /**
  * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
@@ -115,6 +116,8 @@ export function TopBar() {
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {/* (D11002) Saving online: the small cloud beside the project's name, as in the other screens' top bar. */}
+      <OnlineCloud />
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
       <SideSwitch />
     </header>
@@ -326,8 +329,8 @@ export function EventsSection() {
           </div>
         ))}
         {!events.length && <div className="muted pad">No events yet.</div>}
-        {events.some((e) => !eventVisible(w, e.id)) && (
-          <div className="muted pad" data-testid="events-hidden">{events.filter((e) => !eventVisible(w, e.id)).length} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
+        {events.some((e) => hiddenByHand(w, e.id)) && (
+          <div className="muted pad" data-testid="events-hidden">{events.filter((e) => hiddenByHand(w, e.id)).length} hidden by the choice of chapters · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
         )}
     </Section>
   );

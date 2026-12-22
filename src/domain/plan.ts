@@ -6,16 +6,28 @@
 // before in its place. It is kept as a file beside the project's database (plan.json), outside the project's history.
 import { fold } from './search.ts';
 
-/** Where a note was begun: the map and the moment of the story shown then, and how the map stood. */
+/**
+ * A place of a map: longitude and latitude (a town's and a flat star map's too); in space, the map's own three measures
+ * (light-years; astronomical units as drawn); on the picture of a shot, shares of its width and height.
+ */
+export type Spot = [number, number] | [number, number, number];
+/** How a map stood: the middle and the closeness, and in space the way it was looked at. */
+export interface PlanCamera { lon: number; lat: number; zoom: number; rotation?: number; tilt?: number; eye?: number; height?: number; target?: [number, number, number] }
+/** A shot of Presentation, and the frame of it that was seen. */
+export interface PlanShot { id: string; frame: number }
+/** Where a note was begun: the map and the moment of the story shown then, and how the map stood (or the shot open then). */
 export interface PlanPlace {
   space: string; day: number; ms: number;
   branch?: string;
-  camera?: { lon: number; lat: number; zoom: number };
+  camera?: PlanCamera;
+  shot?: PlanShot;
+  /** How the map was seen, where its places hang on that (a solar system side by side, or true to scale; a planet's globe). */
+  as?: string;
 }
 /** Words at a place of the map. */
-export interface PlanWord { id: string; at: [number, number]; text: string }
-/** An arrow: from a place over another to a third, and the line as it was drawn (to make a border of it by hand). */
-export interface PlanArrow { id: string; from: [number, number]; bend: [number, number]; to: [number, number]; raw: number[] }
+export interface PlanWord { id: string; at: Spot; text: string }
+/** An arrow: from a place over another to a third, and the line as it was drawn (to make a border of it by hand; empty where there are none). */
+export interface PlanArrow { id: string; from: Spot; bend: Spot; to: Spot; raw: number[] }
 /** What a note does to a country: one of its own (`made`), another name or colour, its land where it differs from the project's. */
 export interface PlanLand {
   id: string; made?: boolean; name?: string; colour?: string;
@@ -23,10 +35,15 @@ export interface PlanLand {
   takes?: string[];
   /** The land it has here beyond that and its own: closed rings, the land on their left (plan-map.ts, packRing). */
   land?: string[];
+  /** (D672) On a star map: the stars it holds here beyond those; and the power whose way of holding space it has (the one it was cut from). */
+  stars?: string[]; like?: string;
 }
 /** A note's own version of a map: only what differs from the project's at its moment. */
 export interface PlanMap {
   space: string; branch: string; layer: string; day: number; ms: number;
+  /** Not the map but the picture of a shot is what is written on, at any frame of it. */
+  shot?: PlanShot;
+  as?: string;
   /** The same map without countries. */
   coasts?: boolean;
   lands: PlanLand[]; words: PlanWord[]; arrows: PlanArrow[];
@@ -116,7 +133,20 @@ export function mergeBooks(a: PlanBook, b: PlanBook): PlanBook {
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const str = (v: unknown): v is string => typeof v === 'string';
 const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && num(v[0]) && num(v[1]);
+const three = (v: unknown): v is [number, number, number] => Array.isArray(v) && v.length === 3 && v.every(num);
+const spot = (v: unknown): v is Spot => pair(v) || three(v);
 const list = <T,>(v: unknown, read: (x: Record<string, unknown>) => T | null): T[] => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? read(x as Record<string, unknown>) : null)).filter((x): x is T => x !== null) : []);
+
+const cameraOf = (c: Record<string, unknown> | undefined): PlanCamera | undefined => {
+  if (!c || !num(c.lon) || !num(c.lat) || !num(c.zoom)) return undefined;
+  const more = (['rotation', 'tilt', 'eye', 'height'] as const).filter((k) => num(c[k])).map((k) => [k, c[k]]);
+  return { lon: c.lon, lat: c.lat, zoom: c.zoom, ...Object.fromEntries(more), ...(three(c.target) ? { target: c.target } : {}) };
+};
+/** The shot something was planned on, and how the map was seen then: what a place and a map have alike. */
+const seenIn = (r: Record<string, unknown>): { shot?: PlanShot; as?: string } => {
+  const sh = r.shot as Record<string, unknown> | undefined;
+  return { ...(sh && str(sh.id) ? { shot: { id: sh.id, frame: num(sh.frame) ? sh.frame : 0 } } : {}), ...(str(r.as) && r.as ? { as: r.as } : {}) };
+};
 
 /** A book as it was kept, whatever the file says: what cannot be read is left out, never the whole of it. */
 export function readBook(raw: unknown): PlanBook {
@@ -126,13 +156,13 @@ export function readBook(raw: unknown): PlanBook {
     if (!str(n.id) || seen.has(n.id)) return null;
     seen.add(n.id);
     const made = num(n.made) ? n.made : 0, p = n.place as Record<string, unknown> | undefined, m = n.map as Record<string, unknown> | undefined;
-    const cam = p?.camera as Record<string, unknown> | undefined;
-    const place: PlanPlace | undefined = p && str(p.space) && num(p.day) ? { space: p.space, day: p.day, ms: num(p.ms) ? p.ms : 0, ...(str(p.branch) ? { branch: p.branch } : {}), ...(cam && num(cam.lon) && num(cam.lat) && num(cam.zoom) ? { camera: { lon: cam.lon, lat: cam.lat, zoom: cam.zoom } } : {}) } : undefined;
+    const cam = cameraOf(p?.camera as Record<string, unknown> | undefined);
+    const place: PlanPlace | undefined = p && str(p.space) && num(p.day) ? { space: p.space, day: p.day, ms: num(p.ms) ? p.ms : 0, ...(str(p.branch) ? { branch: p.branch } : {}), ...(cam ? { camera: cam } : {}), ...seenIn(p) } : undefined;
     const map: PlanMap | undefined = m && str(m.space) && str(m.layer) && num(m.day) ? {
-      space: m.space, branch: str(m.branch) ? m.branch : '', layer: m.layer, day: m.day, ms: num(m.ms) ? m.ms : 0, ...(m.coasts === true ? { coasts: true } : {}),
-      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.takes) ? { takes: l.takes.filter(str) } : {}), ...(Array.isArray(l.land) ? { land: l.land.filter(str) } : {}) } : null)),
-      words: list(m.words, (w) => (str(w.id) && pair(w.at) && str(w.text) ? { id: w.id, at: w.at, text: w.text } : null)),
-      arrows: list(m.arrows, (a) => (str(a.id) && pair(a.from) && pair(a.bend) && pair(a.to) ? { id: a.id, from: a.from, bend: a.bend, to: a.to, raw: Array.isArray(a.raw) ? a.raw.filter(num) : [] } : null)),
+      space: m.space, branch: str(m.branch) ? m.branch : '', layer: m.layer, day: m.day, ms: num(m.ms) ? m.ms : 0, ...seenIn(m), ...(m.coasts === true ? { coasts: true } : {}),
+      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.takes) ? { takes: l.takes.filter(str) } : {}), ...(Array.isArray(l.land) ? { land: l.land.filter(str) } : {}), ...(Array.isArray(l.stars) ? { stars: l.stars.filter(str) } : {}), ...(str(l.like) ? { like: l.like } : {}) } : null)),
+      words: list(m.words, (w) => (str(w.id) && spot(w.at) && str(w.text) ? { id: w.id, at: w.at, text: w.text } : null)),
+      arrows: list(m.arrows, (a) => (str(a.id) && spot(a.from) && spot(a.bend) && spot(a.to) ? { id: a.id, from: a.from, bend: a.bend, to: a.to, raw: Array.isArray(a.raw) ? a.raw.filter(num) : [] } : null)),
     } : undefined;
     const events = list(n.events, (e) => (str(e.id) && pair(e.from) ? { id: e.id, text: str(e.text) ? e.text : '', from: e.from, ...(pair(e.to) ? { to: e.to } : {}), ...(num(e.row) ? { row: e.row } : {}) } : null));
     return { id: n.id, made, edited: num(n.edited) ? n.edited : made, text: str(n.text) ? n.text : '', ...(place ? { place } : {}), ...(mapTouched(map) ? { map } : {}), ...(events.length ? { events } : {}) };

@@ -6,6 +6,7 @@ import { toApproxYear } from '../../core-time/index.ts';
 import { whenOf, type When } from '../../domain/plan-time.ts';
 import { nameWidth } from '../label-width.ts';
 import { LANE, layoutPlanned, plannedRows, type PlannedEvent } from '../timeline-layout.ts';
+import { useGuiding } from './guide.ts';
 import { usePlanPart } from './plan.ts';
 import { PAD, plannedNow, shutTime, timeWritten, useTimeHand, xOn, type TimeFrame } from './time-hand.ts';
 import { writeOn } from './turn.ts';
@@ -18,7 +19,7 @@ const BOX = 9, WORDS = 360;
  * foot, one more than are taken, up to half of it and two at least. `least`: what the tracks leave them. (The same whichever side is seen, so that the turn
  * lays nothing out anew.)
  */
-export function usePlanRows({ w, start, end, ruler, room, tall, scroll }: { w: number; start: number; end: number; ruler: number; room: number; tall: number; scroll: number }): { frame: TimeFrame; least: number } {
+export function usePlanRows({ w, start, end, ruler, room, tall, scroll }: { w: number; start: number; end: number; ruler: number; room: number; tall: number; scroll: number }): { frame: TimeFrame; least: number; /** Is anything planned in time? */ some: boolean } {
   const list = usePlanPart(plannedNow);
   const events = useMemo(() => {
     const px = w / (end - start), out: PlannedEvent[] = [];
@@ -34,14 +35,14 @@ export function usePlanRows({ w, start, end, ruler, room, tall, scroll }: { w: n
     const rows = Math.max(1, Math.floor((foot - top - PAD) / LANE));
     return { w, start, end, top, foot, rows, bars: layoutPlanned(events, rows) };
   }, [events, w, start, end, top, foot]);
-  return { frame, least };
+  return { frame, least, some: list.length > 0 };
 }
 
 export const PlanOnTimeline = memo(function PlanOnTimeline({ frame: f }: { frame: TimeFrame }) {
-  const list = usePlanPart(plannedNow), at = usePlanPart((p) => p.at), lit = useTimeHand((h) => h.lit), held = useTimeHand((h) => h.held), box = useTimeHand((h) => h.box);
+  const list = usePlanPart(plannedNow), at = usePlanPart((p) => p.at), guides = useGuiding(), lit = useTimeHand((h) => h.lit), held = useTimeHand((h) => h.held), box = useTimeHand((h) => h.box);
   const known = new Map(list.map((x) => [x.e.id, x])), y = (row: number) => f.top + PAD + Math.min(row, f.rows - 1) * LANE;
   return (
-    <div className="plan-times plan-only" data-looks="all" data-testid="plan-times">
+    <div className={`plan-times${guides && list.length ? '' : ' plan-only'}`} data-looks="all" data-testid="plan-times">
       <div className="plan-times-top" style={{ top: f.top - 1 }} />
       <Line f={f} />
       {f.bars.map((b) => {
@@ -72,7 +73,7 @@ function Bar({ id, cls, x0, x1, y, words, room = Infinity, f }: { id?: string; c
 /** The moment under the pointer, through every track. */
 function Line({ f }: { f: TimeFrame }) {
   const t = useTimeHand((h) => h.line);
-  return t && <div className="plan-when" style={{ transform: `translateX(${Math.round(xOn(f, t))}px)`, height: f.foot }} data-testid="plan-when" />;
+  return t && <div className="plan-when plan-only" style={{ transform: `translateX(${Math.round(xOn(f, t))}px)`, height: f.foot }} data-testid="plan-when" />;
 }
 
 /** An event's words being written, where they will stand. Enter, or going elsewhere: done. Escape: as it was. */
