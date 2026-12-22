@@ -25,6 +25,11 @@ once, named, worn by many, and changes them all; a Library of the user's own fol
   second. Nothing of the history kept is touched.
 - *Folders are the project's own data, not the page's*, so the planned Organiser (D656) can show the same ones.
 
+- *An effect is shown only where it works* (the user, the same day: "most effects don't work with what I've got selected so
+  what's the point"). Counted: 49 effects; a country takes 34, a layer 23, an event 10, a city, a person, an area, a line, a
+  point none, and the panel listed all of them undimmed. Hiding is half the cure: shadow, glow and outline are made to work
+  on everything (step 1b); the routines take any shape already and were only ever joined to countries.
+
 **Found on the way.** A dashed border between two countries shows the map's plain dark line in its gaps (the pair is drawn
 over the plain border, D183); seen in the app. Mended in step 1, for borders set or changed from then on.
 

@@ -26,6 +26,9 @@ In the user's words, added to as they give the tasks.
   border. You must severely improve the looks menu so it's an efficient and organised system especially with a project with
   hundreds of different things. And ease of access for changing the looks for a lot of stuff at once. And allow for the
   user themselves to organise it all so they have a great and remember able understanding of their own project."
+- 22 December 2026, on the Effects menu: "And especially the effects it's so disorganised like it almost feels pointless
+  for the entire effects menu to be there, that needs to change abit, especially because most effects don't work with what
+  I've got selected so what's the point."
 
 ## What is yours
 
