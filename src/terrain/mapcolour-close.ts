@@ -220,7 +220,10 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const woodsA = Math.min(0.96, Math.max(0, share * (1 + r * (0.9 * ss(slope, 3, 14) - 0.45)))) * (1 - up);
         const thin = ss(h, tl + 150, Math.max(tl + 500, sl - 150));
         const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
-        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), ss(ice, 0.35, 0.7) * ss(h, sl - 600, sl - 350));
+        // (D4012) The data's ice reaches under the snow line by its share: the white ends along the heights (a height
+        // 475 m lower where the cell is all ice), not along the data's 4.9 km cells (before: a soft straight smear).
+        const icy = ss(ice, 0.35, 0.7);
+        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), Math.min(1, 4 * icy) * ss(h, sl - 125 - 475 * icy, sl + 125 - 475 * icy));
         landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, snow, out, o, 255);
       }
     }
