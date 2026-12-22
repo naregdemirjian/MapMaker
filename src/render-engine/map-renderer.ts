@@ -4890,7 +4890,9 @@ export class MapRenderer {
       this.timeMovesValue = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId)
         || world.all('entity').some((e) => typeof e.style === 'string' && e.style.includes('"video"'))
         // (A group's video fill, D237, plays in its members.)
-        || world.all('entity_group').some((g) => typeof g.style === 'string' && g.style.includes('"video"'));
+        || world.all('entity_group').some((g) => typeof g.style === 'string' && g.style.includes('"video"'))
+        // (D7002: a glow that pulses or changes through history, on a city, a person or a name.)
+        || [...world.all('entity').map((e) => e.style), world.get('meta', 'city_style')?.value, world.get('meta', 'label_style')?.value].some((v) => typeof v === 'string' && /"(pulses|motions)":\[\{/.test(v));
     }
     return this.timeMovesValue;
   }
