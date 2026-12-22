@@ -23,6 +23,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   then step 3 (a detonation, on the same stage: give `SampleStage` an `Example`, and `LoopBar` its clock).
 - 22 December 2026: step 2 checked in the app by the parent session: it holds, with three things mended (D7003): the change
   now moves on the map too, a front that runs can be pressed, the part's name is whole. **Step 2b is being built.**
+- 22 December 2026: **step 2b built** (D7004; pictures: `docs/research/looks/step-2b/`): border-change looks of the user's own, with
+  names, worn by the whole map, events and shots, changed for all at once; the Library, first form. Next: step 3 (a
+  detonation on the stage; waits for area 12's step 1), its looks kept through `src/domain/looks-store.ts`.
 
 ## What the user asked for
 

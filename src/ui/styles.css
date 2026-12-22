@@ -1096,6 +1096,8 @@ label.indent { margin-left: 24px; }
 /* The Looks studio's stage (D249): the thing designed over the map, alone or on it, far, middle or near. */
 .stage-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
 .stage-bar button { white-space: nowrap; }
+/* (D7004) A narrow window: the name gives way first, the two ways to see it never wrap out of sight. */
+.stage-bar .seg { flex: none; flex-wrap: nowrap; }
 .stage-bar .stage-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
 .parts-save { margin-top: 8px; }
