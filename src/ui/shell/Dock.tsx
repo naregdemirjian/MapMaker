@@ -16,6 +16,8 @@ import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon, Fold } from '../components/Icon.tsx';
+import { NotesCell } from '../plan/PlanNotes.tsx';
+import { planAlone } from '../plan/turn.ts';
 
 // ---- each panel's own element, moved to where its tab is
 const hosts = new Map<PanelId, HTMLDivElement>();
@@ -31,14 +33,14 @@ function hostFor(id: PanelId): HTMLDivElement {
 }
 
 /** Where a group shows the panel in front: that panel's element is put here. */
-function PanelSlot({ id }: { id: PanelId }) {
+function PanelSlot({ id, rests }: { id: PanelId; rests: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!, h = hostFor(id);
     el.appendChild(h);
     return () => { if (h.parentNode === el) el.removeChild(h); };
   }, [id]);
-  return <div className="dock-body" ref={ref} />;
+  return <div className={`dock-body${rests}`} ref={ref} />;
 }
 
 // ---- a tab being dragged
@@ -171,7 +173,7 @@ const leastOf = (n: DockNode, along: 'w' | 'h'): number => {
 };
 
 /** The edge between two groups, dragged to resize them (shown as it goes, kept when let go). */
-function Edge({ node, index }: { node: DockSplit; index: number }) {
+function Edge({ node, index, plan }: { node: DockSplit; index: number; plan: boolean }) {
   const row = node.dir === 'row';
   const a0 = node.children[index], b0 = node.children[index + 1];
   const press = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -203,7 +205,7 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
   const fold = foldable(node, index);
   const near = folded(node, index);
   return (
-    <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize; double-click to put back its first size'}
+    <div className={`dock-edge ${row ? 'across' : 'down'} ${near ? 'fixed' : ''}${plan ? '' : ' plan-away'}`} onPointerDown={press} data-testid={`dock-edge-${node.id}-${index}`} title={near ? undefined : 'Drag to resize; double-click to put back its first size'}
       // (shell-62) A clumsy resize undone in one go: the two sides back to their sizes in the saved (else the first) layout.
       onDoubleClick={() => { if (near) return; const p = store.dockKey(), saved = store.docks[p].saved; store.setDock(resetSizesAt(store.dockNow(), node.id, index, ...(saved ? [saved] : []), defaultDock(p), homeDock(p))); }}>
       {fold && <button className={`dock-fold ${fold.side}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.foldColumn(fold.node.id, true)}
@@ -277,7 +279,42 @@ function useWindowHeight(): number {
   return h;
 }
 
-function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Page; top: Set<string>; inCol?: boolean }) {
+// ---- (D666) what stays in Plan
+/** The panels that show the project and stay in Plan; every other one is for changing it and goes out of sight. */
+const IN_PLAN = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'event-table', 'event-outline', 'groups', 'types', 'statistics', 'calendar']);
+/** At rest in Plan (plan/rest.ts): a panel that stays, but for the map and the time bar, which know Plan themselves. */
+const rests = (id: PanelId): string => (IN_PLAN.has(id) && id !== VIEWER && id !== 'timebar' ? ' at-rest' : '');
+const stays = (n: DockNode): boolean => (n.kind === 'stack' ? IN_PLAN.has(n.active) : n.children.some(stays));
+/**
+ * What each part of a row or a column is in Plan, said by a class alone (styles.css, "Plan"), so that the turn lays the
+ * window out anew and draws nothing again. The parts that stay fill what the others leave: where each of them has a size
+ * of its own, the one with the map does.
+ */
+function inPlan(node: DockSplit): { cell: (i: number) => string; edge: (i: number) => boolean } {
+  const kept = node.children.map(stays), map = node.children.findIndex((c) => holds(c, VIEWER));
+  const fills = node.children.some((c, i) => kept[i] && !(c.size > 0)) ? -1 : kept[map] ? map : kept.lastIndexOf(true);
+  return {
+    cell: (i) => `${kept[i] ? '' : ' plan-away'}${i === map ? ' holds-map' : ''}${i === fills ? ' plan-fills' : ''}`,
+    // (Between two parts that stay, one edge.)
+    edge: (i) => kept[i + 1] && kept.slice(0, i + 1).some(Boolean),
+  };
+}
+/** The row the notes stand at the right end of: the outermost one with the map in it. */
+function notesRow(n: DockNode): string | null {
+  if (n.kind === 'stack' || !holds(n, VIEWER)) return null;
+  if (n.dir === 'row') return n.id;
+  for (const c of n.children) { const r = notesRow(c); if (r) return r; }
+  return null;
+}
+/** How wide the column of Work is that the notes stand in place of: the map's right edge stays where it is. */
+function takenRight(node: DockSplit): number {
+  const from = node.children.findIndex((c) => holds(c, VIEWER)) + 1;
+  let w = 0;
+  node.children.forEach((c, i) => { if (i >= from && !stays(c)) w += (w ? 4 : 0) + (c.folded ? FOLDED_W : Math.max(c.size, leastOf(c, 'w'))); });
+  return w;
+}
+
+function NodeView({ node, page, top, notes = null, inCol = false }: { node: DockNode; page: Page; top: Set<string>; notes?: string | null; inCol?: boolean }) {
   const st = useStore();
   const wide = buildToolsLeft(st);
   const height = useWindowHeight();
@@ -314,31 +351,33 @@ function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Pa
   // (A folded column is a thin strip; one that has come to hold the map is never folded.)
   // (D528) In a column, a folded group is a thin bar with its names, one click opening it.
   const isFolded = (c: DockNode) => !!c.folded && !holds(c, VIEWER);
+  const plan = inPlan(node);
   return (
     <div className={`dock-split ${row ? 'dock-row' : 'dock-col'}`}>
       {node.children.map((c, i) => (
         <Fragment key={c.id}>
-          {i > 0 && <Edge node={node} index={i - 1} />}
+          {i > 0 && <Edge node={node} index={i - 1} plan={plan.edge(i - 1)} />}
           {isFolded(c)
             ? row
-              ? <div className="dock-cell folded" data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
-              : <div className="dock-cell folded across" data-least={FOLDED_H} style={{ flex: `0 0 ${FOLDED_H}px`, minHeight: FOLDED_H }}><FoldedStrip node={c} side="across" /></div>
-            : shut(c) ? <div className="dock-cell shut" data-least={0} style={{ flex: '0 0 auto', minHeight: 0 }}><NodeView node={c} page={page} top={top} inCol /></div>
+              ? <div className={`dock-cell folded${plan.cell(i)}`} data-least={FOLDED_W} style={{ flex: `0 0 ${FOLDED_W}px`, minWidth: FOLDED_W }}><FoldedStrip node={c} side={viewer >= 0 && viewer < i ? 'right' : 'left'} /></div>
+              : <div className={`dock-cell folded across${plan.cell(i)}`} data-least={FOLDED_H} style={{ flex: `0 0 ${FOLDED_H}px`, minHeight: FOLDED_H }}><FoldedStrip node={c} side="across" /></div>
+            : shut(c) ? <div className={`dock-cell shut${plan.cell(i)}`} data-least={0} style={{ flex: '0 0 auto', minHeight: 0 }}><NodeView node={c} page={page} top={top} notes={notes} inCol /></div>
             : pair && shrunk === i
-              ? <div className="dock-cell shrunk" data-least={TAB_H} style={{ flex: `0 0 ${TAB_H}px`, minHeight: TAB_H, overflow: 'hidden' }} data-testid={`dock-shrunk-${c.kind === 'stack' ? c.active : ''}`}
+              ? <div className={`dock-cell shrunk${plan.cell(i)}`} data-least={TAB_H} style={{ flex: `0 0 ${TAB_H}px`, minHeight: TAB_H, overflow: 'hidden' }} data-testid={`dock-shrunk-${c.kind === 'stack' ? c.active : ''}`}
                 onPointerDownCapture={() => setWant(i === 1 ? 'looks' : 'properties')} title="Click to open it">
-                <NodeView node={c} page={page} top={top} inCol={!row} />
+                <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
               </div>
             : auto === i && fit > 0
-            ? <div className="dock-cell fits" data-least={least(c)} style={{ flex: `0 1 ${Math.max(fit, least(c))}px`, minHeight: least(c), maxHeight: '67%' }} data-testid="dock-looks-fits">
-              <NodeView node={c} page={page} top={top} inCol={!row} />
+            ? <div className={`dock-cell fits${plan.cell(i)}`} data-least={least(c)} style={{ flex: `0 1 ${Math.max(fit, least(c))}px`, minHeight: least(c), maxHeight: '67%' }} data-testid="dock-looks-fits">
+              <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
             </div>
-            : <div className="dock-cell" data-least={least(c)}
+            : <div className={`dock-cell${plan.cell(i)}`} data-least={least(c)}
               style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c) }}>
-              <NodeView node={c} page={page} top={top} inCol={!row} />
+              <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
             </div>}
         </Fragment>
       ))}
+      {notes === node.id && <NotesCell taken={takenRight(node)} />}
     </div>
   );
 }
@@ -446,7 +485,7 @@ function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; 
   return (
     <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}${shut ? ' shut' : ''}${single ? ' single' : ''}${s.panels.length === 1 && s.panels[0] === 'timebar' ? ' in-bar' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
       <Tabs holder={s} page={page} shut={shut} />
-      {!shut && <PanelSlot id={s.active} />}
+      {!shut && <PanelSlot id={s.active} rests={rests(s.active)} />}
     </div>
   );
 }
@@ -479,9 +518,9 @@ function FloatView({ f, page }: { f: DockFloat; page: Page }) {
   };
   return (
     // (Kept within the area, should it have become smaller since.)
-    <div className="dock-float" ref={ref} style={{ left: `clamp(0px, ${f.x}px, calc(100% - 80px))`, top: `clamp(0px, ${f.y}px, calc(100% - 30px))`, width: f.w, height: f.h }} data-dock-holder={f.id} data-float="1" data-testid={`dock-float-${f.panels.join('-')}`}>
+    <div className={`dock-float${IN_PLAN.has(f.active) ? '' : ' plan-away'}`} ref={ref} style={{ left: `clamp(0px, ${f.x}px, calc(100% - 80px))`, top: `clamp(0px, ${f.y}px, calc(100% - 30px))`, width: f.w, height: f.h }} data-dock-holder={f.id} data-float="1" data-testid={`dock-float-${f.panels.join('-')}`}>
       <Tabs holder={f} page={page} onEmptyPress={(e) => press(e, 'move')} />
-      <PanelSlot id={f.active} />
+      <PanelSlot id={f.active} rests={rests(f.active)} />
       <div className="dock-float-corner" onPointerDown={(e) => press(e, 'size')} title="Drag to resize" />
     </div>
   );
@@ -512,6 +551,8 @@ export function DockArea() {
   const own2 = big ? holderOf(layout, big) : null;
   const shown: DockStack = big ? { kind: 'stack', id: own2?.id ?? 'big', panels: [big], active: big, size: 0 } : alone;
   const lone = s.bare || first || !!big;
+  // (D666) In Plan the notes stand at the right of the map (with no row to stand in, at the window's right edge).
+  const notes = lone ? null : notesRow(layout.root);
   // ((D607, timeline-136) Tracks and the story line are two tabs: asked for the story line (a key, a button of the
   // design panel, a project opened on it), its tab comes forward, and Tracks' likewise. Only when the choice changes,
   // so closing a tab is not undone.)
@@ -525,11 +566,12 @@ export function DockArea() {
   }, [s.timelineView, page]);
   return (
     <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}${big ? ' big-panel' : ''}`} data-page={page} data-testid="dock-area">
-      <div className="dock-root">{lone ? <StackView s={shown} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} />}</div>
+      <div className="dock-root">{lone ? <StackView s={shown} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} notes={notes} />}{!notes && <NotesCell />}</div>
       {!lone && layout.floats.map((f) => <FloatView key={f.id} f={f} page={page} />)}
       {!lone && <DropMark />}
-      {s.bare && <button className="small bare-back" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (\\)')}>Show the panels</button>}
-      {big && <button className="small bare-back" onClick={() => s.toggleBigPanel(big)} data-testid="big-back" title="Put the panels back as they were (or double-click its tab)">Show the other panels</button>}
+      {s.bare && <button className="small bare-back plan-away" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (Shift+\\)')}>Show the panels</button>}
+      <button className="small bare-back plan-only notes-back" onClick={() => planAlone(false)} data-testid="notes-back" title={keyWords('Show the notes again (Shift+\\)')}>Show the notes</button>
+      {big && <button className="small bare-back plan-away" onClick={() => s.toggleBigPanel(big)} data-testid="big-back" title="Put the panels back as they were (or double-click its tab)">Show the other panels</button>}
       {(s.bare ? [VIEWER] : first ? ['gallery'] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );

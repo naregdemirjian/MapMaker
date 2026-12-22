@@ -32,7 +32,7 @@ export function BranchSwitcher() {
       {/* (dialogs-34, D553) Only once there is a second timeline, with its word; the first branch is made from History ›
           Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
           on the Looks page, which designs looks, not history. */}
-      {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
+      {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small plan-hide" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
         title="Branches: alternative timelines that split off at a date"><Icon name="branch" size={14} /> Branches</button>}
     </span>
   );

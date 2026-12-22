@@ -20,6 +20,7 @@ older line of `CLAUDE.md` differ on branches or records, this page holds.
 | 9 | Border shifts and transitions | `claude/borders` | `borders.md` | D9000 to D9999 |
 | 10 | The timeline and the story line | `claude/timeline-story` | `timeline-story.md` | D10000 to D10999 |
 | 11 | Side: the user's small things | `claude/new-features` | `side.md` | D11000 to D11999 |
+| 12 | Disasters and effects on a map | `claude/disasters` | `disasters.md` | D13000 to D13999 |
 | – | General interface and planning tools | `claude/new-features` | `interface.md` | the main line: D661 to D899, then D20000 on |
 | – | The control room | `claude/new-features` | this page | D12000 to D12999 |
 

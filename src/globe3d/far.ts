@@ -66,6 +66,8 @@ export function ownSky(d: number): { points: number; gain: number } {
 export interface FarCamera {
   eye: Vec3; right: Vec3; up: Vec3; fwd: Vec3; fov: number;
   world: string; R: number; sun: Vec3; moon: Vec3 | null; moonPole: Vec3 | null; time: number;
+  /** (D666) The camera's own frame in the middle of the picture, in its pixels, where the picture shows more round it. */
+  own?: [number, number];
 }
 
 /** The galactic axes on the equator's (J2000, Hipparcos): rows are the way to the galaxy's middle, the way it turns at the Sun, and its north pole. */

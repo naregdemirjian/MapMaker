@@ -16,6 +16,8 @@ import { DateField, yearSizer } from '../inputs.tsx';
 import { useEffect, useState } from 'react';
 import { StudioBar } from './Shell.tsx';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { SideSwitch } from '../plan/PlanNotes.tsx';
+import { planning, turn } from '../plan/turn.ts';
 
 /**
  * (shell-19, D553) On a wide window (1,880 points or more: the user's 1,916) the studios' bar goes up into the empty
@@ -87,7 +89,7 @@ export function MapChooser() {
       {/* (shell-98) One map: its name alone, no list of one; (shell-97) '+ New map…' at the foot of the list. (D551,
           views-101) Linked maps under their wider map, as in the Maps list. */}
       {spaces.length === 1 ? <span className="map-only" title={`${spaces[0].name}: the project's one map; File › New map… adds another`} data-testid="map-only">{spaces[0].name}</span>
-        : <select value={s.spaceId} onChange={(e) => (e.target.value === '+new' ? s.openGallery() : switchSpace(e.target.value))} title={`${here?.name ?? ''}: the map you are looking at`} data-testid="map-select">
+        : <select value={s.spaceId} onChange={(e) => { if (e.target.value !== '+new') { switchSpace(e.target.value); return; } if (planning()) turn(false); s.openGallery(); }} title={`${here?.name ?? ''}: the map you are looking at`} data-testid="map-select">
           {mapTree(w).map(({ space: sp, depth }) => <option key={sp.id} value={sp.id}>{depth ? `${'\u00a0\u00a0'.repeat(depth)}└ ${sp.name}` : sp.name}</option>)}
           <option disabled>──────────</option>
           <option value="+new">+ New map…</option>
@@ -109,6 +111,7 @@ export function TopBar() {
       {one ? <StudioBar /> : <div className="spacer" />}
       {/* (shell-84, history-113; start-43, D555) The project open, its whole name (on hover where cut): a click opens the projects. */}
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      <SideSwitch />
     </header>
   );
 }

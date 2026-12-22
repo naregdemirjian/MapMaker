@@ -28,6 +28,9 @@ import { COMMANDS, canRun, type Command } from '../commands.ts';
 import { toolsFor } from '../tools.ts';
 import type { AppStore } from '../store.ts';
 import { Icon } from './Icon.tsx';
+import { noteAnswers, noteGlimpse, writtenAt, type PlanNote } from '../../domain/plan.ts';
+import { openNote, planNow } from '../plan/plan.ts';
+import { planning } from '../plan/turn.ts';
 
 function presentResult(r: SearchResult): void {
   const s = store, w = s.world!, e = s.engine!;
@@ -114,7 +117,7 @@ export function goToResult(r: SearchResult): void {
   if (l.space_id !== s.spaceId) s.set({ spaceId: l.space_id });
   // (D518, journeys-6) The tool to draw on it is taken only where History's tools are: elsewhere the layer is chosen
   // and the tool in hand stays, so the next click on the map does not draw.
-  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, mode: 'world', ...(s.pageNow() === 'history' ? { tool: 'feature' as const } : {}) });
+  if (isFeatureKind(l.kind)) s.set({ featureLayerId: l.id, mode: 'world', ...(s.pageNow() === 'history' && !planning() ? { tool: 'feature' as const } : {}) });
   else s.set({ layerId: l.id, mode: 'world' });
 }
 
@@ -188,13 +191,15 @@ export function SearchBox() {
     return [...cs, ...ps];
   }, [earth, todayData, q]);
 
+  // (D667) The plan's notes too, from either side: the newest first; one chosen opens in Plan, at its date and place.
+  const notes = useMemo(() => (q.trim() && open ? planNow().book.notes.filter((n) => noteGlimpse(n) && noteAnswers(n, q)).reverse() : []), [q, open]);
   // (starmap-47) Tools and commands by name too, as the star map's Find does: after the map's own things.
   const commands = useMemo(() => {
     const want = fold(q.trim()).split(/\s+/).filter(Boolean);
     if (!want.length) return [];
     const cmds = COMMANDS.filter((c) => (!c.visible || c.visible(store)) && canRun(c) && want.every((wd) => fold(c.name).includes(wd))).slice(0, 6);
     // (shell-34, D553) The map's tools by name too ("terrain", "pen"): taken in hand, in History where they are History's.
-    const tools: Command[] = s.world && s.spaceId && s.mode === 'world' && !s.onStarMap
+    const tools: Command[] = !planning() && s.world && s.spaceId && s.mode === 'world' && !s.onStarMap
       ? toolsFor(s.world, s.spaceId, 'history').concat(toolsFor(s.world, s.spaceId, 'map').filter((t) => !toolsFor(s.world!, s.spaceId, 'history').some((h) => h.id === t.id)))
         .filter((t) => want.every((wd) => fold(t.name).includes(wd))).slice(0, 4)
         .map((t) => ({ id: `tool-${t.id}`, name: t.name, shortcut: t.key, run: (st: AppStore) => st.takeTool({ tool: t.id }) }))
@@ -203,12 +208,14 @@ export function SearchBox() {
   }, [q, s.mode, s.spaceId]);
   // (shell-89) On a map of space its own stars, planets and moons come first, before what other maps hold.
   type Today = { name: string; what: string; lon: number; lat: number; zoom: number };
-  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command } | { today: Today }> = settings
+  const mixed: Array<{ r: SearchResult } | { thing: Thing } | { star: Star; title?: string; what: string; context: string } | { cmd: Command } | { today: Today } | { note: PlanNote }> = settings
     ? [...stars, ...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...commands]
     : [...named.map((thing) => ({ thing })), ...found.map((r) => ({ r })), ...stars, ...today, ...commands];
+  // (In Plan the notes come first, in Work after the map's own things.)
+  mixed.splice(planning() ? 0 : mixed.length - commands.length, 0, ...notes.map((note) => ({ note })));
   // (shell-35, D553) Under a small heading by kind (countries, cities, points on layers, events…), the kind of the best
   // match first; within a kind, the best match first. A city and a battle point of one name are under their own headings.
-  const groupOf = (item: (typeof mixed)[number]): string => 'today' in item ? 'Places today (the map goes there)' : 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
+  const groupOf = (item: (typeof mixed)[number]): string => 'note' in item ? 'Notes' : 'today' in item ? 'Places today (the map goes there)' : 'thing' in item ? 'On this map' : 'cmd' in item ? (item.cmd.id.startsWith('tool-') ? 'Tools' : 'Commands') : 'star' in item ? 'In the sky'
     : item.r.kind === 'event' ? 'Events' : item.r.kind === 'layer' ? 'Layers' : item.r.kind === 'map' ? 'Maps' : item.r.kind === 'relation' ? 'Relationships'
     : item.r.kind === 'feature' ? (item.r.what.replace(/^\w+ on /, 'On ').replace(/^On (.*)$/, 'On the layer $1'))
     : /^city|capital|town/i.test(item.r.what) ? 'Cities' : /^character/i.test(item.r.what) ? 'Characters' : /^countr|faction|state/i.test(item.r.what) ? 'Countries' : item.r.what;
@@ -255,7 +262,7 @@ export function SearchBox() {
     remember();
     // (shell-36, D553) Where you were, for a Back in the note when the result has moved the date, the map or the view.
     const was = { time: s.time, camera: s.camera, spaceId: s.spaceId, layerId: s.layerId, selection: s.selection };
-    if (!('cmd' in item)) setTimeout(() => {
+    if (!('cmd' in item) && !('note' in item)) setTimeout(() => {
       if (store.time.day === was.time.day && store.time.ms === was.time.ms && store.spaceId === was.spaceId && store.camera.lon === was.camera.lon && store.camera.lat === was.camera.lat && store.camera.zoom === was.camera.zoom) return;
       store.toast('Brought to what was found.', 'info', { label: 'Back', run: () => {
         if (store.world?.get('map_space', was.spaceId)) store.set({ spaceId: was.spaceId, layerId: was.layerId });
@@ -267,6 +274,7 @@ export function SearchBox() {
     if ('today' in item) { s.setCamera({ ...s.camera, lon: item.today.lon, lat: item.today.lat, zoom: Math.max(s.camera.zoom, item.today.zoom) }); }
     else if ('r' in item) goToResult(item.r);
     else if ('cmd' in item) { setOpen(false); setQ(''); (document.activeElement as HTMLElement | null)?.blur(); item.cmd.run(store); return; }
+    else if ('note' in item) { setOpen(false); setQ(''); openNote(item.note.id); return; }
     else if ('thing' in item) {
       const g = item.thing.geom;
       let x = 0, y = 0, n = 0;
@@ -286,7 +294,7 @@ export function SearchBox() {
   return (
     <div className={`search${wide ? ' wide' : ''}`} ref={box}>
       <Icon name="search" size={14} />
-      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : ''} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : ''} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps, notes and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
@@ -306,10 +314,10 @@ export function SearchBox() {
         <div className="search-results" data-testid="search-results" ref={list}>
           {results.map((item, i) => {
             const head = i === 0 || groupOf(results[i - 1]) !== groupOf(item) ? groupOf(item) : null;
-            const key = 'today' in item ? `today:${item.today.what}:${item.today.name}` : 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
-            const title = 'today' in item ? item.today.name : 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
-            const what = 'today' in item ? item.today.what : 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
-            const context = 'today' in item ? '' : 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
+            const key = 'note' in item ? `note:${item.note.id}` : 'today' in item ? `today:${item.today.what}:${item.today.name}` : 'r' in item ? `${item.r.kind}:${item.r.id}` : 'thing' in item ? `thing:${item.thing.id}` : 'cmd' in item ? `cmd:${item.cmd.id}` : `star:${item.star.id}:${item.title ?? ''}`;
+            const title = 'note' in item ? noteGlimpse(item.note, q, 60) : 'today' in item ? item.today.name : 'r' in item ? item.r.title : 'thing' in item ? item.thing.name : 'cmd' in item ? item.cmd.name.replace(/…$/, '') : item.title ?? item.star.name;
+            const what = 'note' in item ? writtenAt(item.note.made, Date.now()) : 'today' in item ? item.today.what : 'r' in item ? item.r.what : 'thing' in item ? `On this map (${item.thing.kind})` : 'cmd' in item ? `${item.cmd.id.startsWith('tool-') ? 'Tool' : 'Command'}${item.cmd.shortcut ? ` (${keyWords(item.cmd.shortcut)})` : ''}` : item.what;
+            const context = 'note' in item || 'today' in item ? '' : 'r' in item ? [whereTo(item.r), item.r.context].filter(Boolean).join(' · ') : 'thing' in item ? '' : 'cmd' in item ? '' : item.context;
             return (
               <Fragment key={key}>{head && <div className="search-group">{head}</div>}<div className={`search-result ${i === at ? 'on' : ''}`} onPointerDown={(e) => { e.preventDefault(); pick(item); }} onPointerMove={() => i !== at && setAt(i)} data-testid="search-result">
                 <div><b>{title}</b> <span className="muted">· {what}</span></div>
@@ -320,7 +328,7 @@ export function SearchBox() {
           {/* (shell-88) The rest one click away. */}
           {!allShown && all.length > results.length && <button className="link pad search-all" onPointerDown={(e) => e.preventDefault()} onClick={() => setAllShown(true)} data-testid="search-show-all">Show all ({all.length})</button>}
           {/* (shell-114) What Search looks through. */}
-          {!results.length && <div className="muted pad">Nothing found among the countries, places, events, layers, maps and commands.</div>}
+          {!results.length && <div className="muted pad">Nothing found among the countries, places, events, layers, maps, notes and commands.</div>}
         </div>
       )}
     </div>

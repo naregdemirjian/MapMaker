@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLive as useStore, store, type MeasureEnd } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import {
-  makeView, screenToLonLat, lonLatToScreen, standPoint, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, tiltOf, MAX_TILT, DESIGN_WIDTH, type View, type Camera,
+  makeView, screenToLonLat, lonLatToScreen, standPoint, panCamera, zoomCameraAt, radiansPerPixel, lightYearsPerPixel, tiltOf, widerView, MAX_TILT, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { shownStars, laneShape, starRadius, starPoint, TILT_BLEND } from '../../render-engine/stars.ts';
 import { SideStrip } from './SideStrip.tsx';
@@ -38,6 +38,7 @@ import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from '../components/Icon.tsx';
+import { useMapBox, useSides } from '../plan/turn.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -97,7 +98,8 @@ export function MapView() {
   const s = useStore();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [size, setSize] = useState({ w: 800, h: 600 });
+  // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan), as on the main map.
+  const box = useMapBox(wrapRef, 800, 600), size = box, plan = useSides().on;
   const drag = useRef<Drag>({ kind: 'none' });
   const [polygon, setPolygon] = useState<Pt[]>([]);
   const [cursor, setCursor] = useState<Pt | null>(null);
@@ -124,23 +126,18 @@ export function MapView() {
   const pickable = starCfg ? shownStars(scene, starCfg, starsMode && s.showHiddenStars) : [];
   const hoverStar = hover ? scene.byId.get(hover.id) ?? null : null;
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   // The side strip of a star map takes its room from the bottom of the map.
   const stripOn = !!starCfg && !presentation && s.sideStrip;
   const mapH = Math.max(50, size.h - (stripOn ? STRIP_HEIGHT : 0));
-  useEffect(() => { if (store.mode === 'world') store.setMapSize(size.w, mapH); }, [size.w, mapH]);
+  // (Work's own frame: the camera, the scale and every place stay those of it on either side.)
+  const { left, top, right, bottom } = box.room, fw = Math.max(50, size.w - left - right), fh = Math.max(50, mapH - top - bottom);
+  useEffect(() => { if (store.mode === 'world') store.setMapSize(fw, fh); }, [fw, fh]);
 
   // The region of the canvas where the map is drawn, and the camera used.
-  const frame = shot ? frameRect(shot, size.w, mapH) : { x: 0, y: 0, w: size.w, h: mapH };
+  const frame = shot ? frameRect(shot, fw, fh) : { x: 0, y: 0, w: size.w, h: mapH };
+  if (shot) { frame.x += left; frame.y += top; }
   const camera: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
-  const view: View = makeView(camera, frame.w, frame.h);
+  const view: View = shot ? makeView(camera, frame.w, frame.h) : widerView(makeView(camera, fw, fh), { left, top, right: size.w - fw - left, bottom: mapH - fh - top });
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
 
   useEffect(() => {
@@ -465,6 +462,7 @@ export function MapView() {
   }
 
   function drawEditingOverlay(ctx: CanvasRenderingContext2D, v: View) {
+    if (plan) return;
     const w = s.world!, arr = w.arrangement(s.spaceId);
     drawStarOverlay(ctx, v);
     drawTerritoryOverlay(ctx, v);
@@ -733,7 +731,9 @@ export function MapView() {
     if (s.contextMenu) store.set({ contextMenu: null });
     const pan = (): Drag => ({ kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1], button: e.button, add: e.shiftKey || e.ctrlKey || e.metaKey });
     // A star map is turned and laid back by dragging with the middle button, or with Alt and the right button.
-    if (starCfg && (e.button === 1 || (e.button === 2 && e.altKey))) { e.preventDefault(); drag.current = { kind: 'orbit', x: e.clientX, y: e.clientY }; return; }
+    if (starCfg && !(plan && shot) && (e.button === 1 || (e.button === 2 && e.altKey))) { e.preventDefault(); drag.current = { kind: 'orbit', x: e.clientX, y: e.clientY }; return; }
+    // (D666) In Plan no tool of Work's is in hand, nor does a shot's picture move.
+    if (plan) { if (!shot) drag.current = pan(); return; }
     if (starsMode && e.button === 0) {
       const star = starAt(p);
       if (s.starTool === 'select' && e.shiftKey) { drag.current = { kind: 'starSelect', shape: s.selectShape, points: [p, p] }; return; }
@@ -1024,6 +1024,7 @@ export function MapView() {
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current;
     drag.current = { kind: 'none' };
+    if (plan) return;
     const p = local(e);
     if (d.kind === 'pan' && d.moved < 4 && !presentation && d.button === 2 && starCfg && (starsMode || s.starMode === 'territory')) {
       // A right-click that did not drag: the menu for the star (or the empty place) under the pointer.
@@ -1157,6 +1158,7 @@ export function MapView() {
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    if (plan && shot) return;
     const p = local(e);
     const [dx, dy] = wheelPixels(e);
     // With Alt the wheel turns the map; with Alt and Shift it lays a star map back or stands it up. (D504, input-8: by
@@ -1167,7 +1169,7 @@ export function MapView() {
     if (e.altKey && !presentation) { store.setCamera({ ...camera, rotation: (camera.rotation + turn) % 360 }); return; }
     // (D504, input-7) "I use a touchpad": a two-finger swipe moves the map; only a pinch zooms.
     if (touchpadOn() && !e.ctrlKey && !e.metaKey) { const moved = panCamera(camera, view, -dx, -dy); if (shot) store.set({ presentCamera: moved }); else store.setCamera(moved); return; }
-    const next = zoomCameraAt(camera, frame.w, frame.h, p[0], p[1], -dy / 400);
+    const next = shot ? zoomCameraAt(camera, frame.w, frame.h, p[0], p[1], -dy / 400) : zoomCameraAt(camera, fw, fh, p[0] - left, p[1] - top, -dy / 400);
     if (shot) store.set({ presentCamera: next }); else store.setCamera(next);
   }
 
@@ -1244,7 +1246,7 @@ export function MapView() {
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (presentation) return;
+    if (plan || presentation) return;
     if (starsMode) {
       if (s.starTool === 'route') { if (store.routeDraft.length >= 2) finishRoute(); return; }
       if (s.starTool === 'region') { finishRegion(); return; }
@@ -1277,12 +1279,12 @@ export function MapView() {
   const changing = territoryMode && s.claimWhen === 'change' && !s.recordEventId;
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
     : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'text' ? 'text' : s.starTool === 'region' && s.newRegion.how === 'wrap' ? (hoverStar ? 'cell' : 'default') : 'crosshair';
-  const cursorStyle = presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
+  const cursorStyle = plan ? (presentation ? 'default' : drag.current.kind === 'pan' ? 'grabbing' : 'grab') : presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
     <div className={`map-wrap${changing ? ' changing' : ''}`} ref={wrapRef} onPointerDownCapture={(e) => { store.mapPointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }}>
-      {s.pointerNote && <div className="pointer-note toast refusal" style={{ left: s.pointerNote.x + 14, top: s.pointerNote.y + 14 }} role="status" data-testid="pointer-note">{s.pointerNote.text}</div>}
-      {changing && <div className="changing-label" data-testid="map-changing">Changes on {fmtDay(s.time)}</div>}
+      {s.pointerNote && !plan && <div className="pointer-note toast refusal" style={{ left: s.pointerNote.x + 14, top: s.pointerNote.y + 14 }} role="status" data-testid="pointer-note">{s.pointerNote.text}</div>}
+      {changing && <div className="changing-label plan-away" data-testid="map-changing">Changes on {fmtDay(s.time)}</div>}
       <canvas
         ref={canvasRef}
         className="map-canvas"
@@ -1296,8 +1298,8 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && (!busyTool || rested === hoverStar.id) && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
-      {spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
-      {s.contextMenu && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
+      {!plan && spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
+      {s.contextMenu && !plan && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
       {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} />}
       {stripOn && starCfg && (
         <SideStrip
@@ -1381,7 +1383,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
   const mapHasScale = !!lk && lookOf('legend.scale') === true;
   // ...and the zoom buttons stand above it when it sits in their corner.
   const lift = mapHasScale && lookOf('legend.scalePos') === 'bl'
-    ? scaleBarReach(view.width / DESIGN_WIDTH, Number(lookOf('legend.size') ?? 1), Number(lookOf('legend.margin') ?? 24)) + 6 : 0;
+    ? scaleBarReach(view.unit, Number(lookOf('legend.size') ?? 1), Number(lookOf('legend.margin') ?? 24)) + 6 : 0;
   // A star map can be laid back like a table top, so each star stands at its real height (the tilt view).
   const tilt = star ? tiltOf(s.camera) : 0;
   const cfg = starMapSettings(space);
@@ -1391,8 +1393,8 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
     <div className="map-hud" style={lift || raise ? { bottom: `${10 + lift + raise}px` } : undefined}>
       <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
       <div className="hud-buttons">
-        <button className="icon-only" title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
-        <button className="icon-only" title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, view.width, view.height, view.width / 2, view.height / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>
+        <button className="icon-only" title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, s.mapSize[0], s.mapSize[1], s.mapSize[0] / 2, s.mapSize[1] / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
+        <button className="icon-only" title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, s.mapSize[0], s.mapSize[1], s.mapSize[0] / 2, s.mapSize[1] / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>
         <button className="icon-only" title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view"><Icon name="home" /></button>
       </div>
       {star && (

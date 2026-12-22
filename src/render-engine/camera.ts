@@ -107,6 +107,28 @@ export interface View {
   unit: number;
   camera: Camera;
   key: string;
+  /** The middle of the camera's own frame, which the map turns about: the view's middle, unless it shows more on one side (see `widerView`). */
+  cx: number;
+  cy: number;
+  /** The camera's own frame in the view: all of it, unless it shows more. */
+  own: { x: number; y: number; w: number; h: number };
+}
+
+/** What a view shows beyond the camera's own frame: pixels on each side (less than none: the frame reaches past the view). */
+export interface Room { left: number; top: number; right: number; bottom: number }
+export const NO_ROOM: Room = { left: 0, top: 0, right: 0, bottom: 0 };
+
+/**
+ * (D666) The same view with room round it: the camera, the scale, the sizes of the letters and every place on the map stay
+ * exactly as they are, and more of the map shows on the sides given. (The map in Plan, which reaches under Work's lists.)
+ * The view given is used up: its own projection is moved.
+ */
+export function widerView(v: View, room: Room): View {
+  const { left, top, right, bottom } = room;
+  if (!left && !top && !right && !bottom) return v;
+  const [tx, ty] = v.projection.translate();
+  v.projection.translate([tx + left, ty + top]);
+  return { ...v, width: v.width + left + right, height: v.height + top + bottom, cx: v.cx + left, cy: v.cy + top, own: { ...v.own, x: v.own.x + left, y: v.own.y + top }, key: `${v.key}|+${left},${top},${right},${bottom}` };
 }
 
 /** What a view is of: the camera (without a held meridian) and the size of the frame. */
@@ -167,7 +189,7 @@ export function makeView(cam: Camera, width: number, height: number): View {
     const lat = Math.max(-89.9, Math.min(89.9, cam.lat));
     const R = GLOBE_FILL * Math.min(width, height) * Math.pow(2, cam.zoom);
     const p = geoOrthographic().rotate([-cam.lon, -lat, 0]).clipAngle(90).precision(0.25).scale(R).translate([width / 2, height / 2]);
-    return { projection: nearSideOnly(p, cam.lon, lat), width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit: width / DESIGN_WIDTH, camera: cam, key: cameraKey(cam, width, height) };
+    return { projection: nearSideOnly(p, cam.lon, lat), width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit: width / DESIGN_WIDTH, camera: cam, key: cameraKey(cam, width, height), cx: width / 2, cy: height / 2, own: { x: 0, y: 0, w: width, h: height } };
   }
   const flat = cam.projection === 'flat';
   // A flat map's plan is centred on (0, 0) and never turned; round maps turn to the camera's
@@ -187,7 +209,7 @@ export function makeView(cam: Camera, width: number, height: number): View {
   const c = p([cam.lon, Math.max(-89.9, Math.min(89.9, cam.lat))]) ?? [width / 2, height / 2];
   p.translate([width / 2 + (width / 2 - c[0]), height / 2 + (height / 2 - c[1])]);
   const unit = width / DESIGN_WIDTH;
-  return { projection: p, width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit, camera: cam, key: cameraKey(cam, width, height) + (!flat && mid !== cam.lon ? `|m${mid}` : '') };
+  return { projection: p, width, height, rotation: cam.rotation, tilt: 0, squash: 1, rise: 0, unit, camera: cam, key: cameraKey(cam, width, height) + (!flat && mid !== cam.lon ? `|m${mid}` : ''), cx: width / 2, cy: height / 2, own: { x: 0, y: 0, w: width, h: height } };
 }
 
 /**
@@ -203,6 +225,7 @@ function makeStarView(cam: Camera, width: number, height: number): View {
   return {
     projection: p, width, height, rotation: cam.rotation, tilt, squash: tilt ? Math.cos(rad) : 1, rise: tilt ? (Math.sin(rad) * scale) / LY_PER_UNIT : 0,
     unit: width / DESIGN_WIDTH, camera: cam, key: `starPlane|${cam.lon}|${cam.lat}|${cam.zoom}|${cam.rotation}|${tilt}|${width}x${height}`,
+    cx: width / 2, cy: height / 2, own: { x: 0, y: 0, w: width, h: height },
   };
 }
 
@@ -211,14 +234,14 @@ function makeStarView(cam: Camera, width: number, height: number): View {
  * about the middle of the frame, then, on a tilted star map, laid back towards the frame's middle line.
  */
 export function floorToScreen(v: View, x: number, y: number): [number, number] {
-  const p = rotatePoint(x, y, v.width / 2, v.height / 2, v.rotation);
-  if (v.tilt) p[1] = v.height / 2 + (p[1] - v.height / 2) * v.squash;
+  const p = rotatePoint(x, y, v.cx, v.cy, v.rotation);
+  if (v.tilt) p[1] = v.cy + (p[1] - v.cy) * v.squash;
   return p;
 }
 
 /** The point of the flat picture that lies on the map under a screen point (the other way round). */
 export function screenToFloor(v: View, x: number, y: number): [number, number] {
-  return rotatePoint(x, v.tilt ? v.height / 2 + (y - v.height / 2) / v.squash : y, v.width / 2, v.height / 2, -v.rotation);
+  return rotatePoint(x, v.tilt ? v.cy + (y - v.cy) / v.squash : y, v.cx, v.cy, -v.rotation);
 }
 
 /**
@@ -240,16 +263,18 @@ export function standPoint(v: View, lon: number, lat: number, heightLy = 0): [nu
  */
 export function applyFloor(ctx: { translate(x: number, y: number): void; rotate(a: number): void; scale(x: number, y: number): void }, v: View): void {
   if (!v.rotation && !v.tilt) return;
-  ctx.translate(v.width / 2, v.height / 2);
+  ctx.translate(v.cx, v.cy);
   if (v.tilt) ctx.scale(1, v.squash);
   if (v.rotation) ctx.rotate((v.rotation * Math.PI) / 180);
-  ctx.translate(-v.width / 2, -v.height / 2);
+  ctx.translate(-v.cx, -v.cy);
 }
 
 /** How far from the middle of the frame the flat picture can show, in its own pixels (further on a tilted map). */
 export function floorReach(v: View): number {
-  return Math.hypot(v.width, v.height) / 2 / v.squash;
+  return cornerReach(v) / v.squash;
 }
+/** How far the view's farthest corner is from the point the map turns about (pixels). */
+export const cornerReach = (v: View): number => Math.hypot(Math.max(v.cx, v.width - v.cx), Math.max(v.cy, v.height - v.cy));
 
 /** Light-years covered by one screen pixel of a star map (at the centre of the map). */
 export function lightYearsPerPixel(v: View): number {
@@ -328,7 +353,7 @@ export function partBounds(v: View, part: readonly [number, number, number, numb
 
 /** Metres on the ground a pixel covers at the middle of a view (on a planet of `radiusKm`). */
 export function metresPerPixel(v: View, radiusKm: number): number {
-  const a = screenToLonLat(v, v.width / 2 - 5, v.height / 2), b = screenToLonLat(v, v.width / 2 + 5, v.height / 2);
+  const a = screenToLonLat(v, v.cx - 5, v.cy), b = screenToLonLat(v, v.cx + 5, v.cy);
   if (!a || !b) return Infinity;
   const r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
@@ -340,12 +365,12 @@ export function panCamera(cam: Camera, v: View, dx: number, dy: number): Camera 
   // comes to the middle of the view is read off the map as it is shown (which, while the view
   // holds its meridian, moves the picture by exactly the pixels asked for).
   if (shapedByMeridian(cam.projection)) {
-    const ll = screenToLonLat(v, v.width / 2 - dx, v.height / 2 - dy);
+    const ll = screenToLonLat(v, v.cx - dx, v.cy - dy);
     if (ll) return { ...cam, lon: ((ll[0] + 540) % 360) - 180, lat: Math.max(-85, Math.min(85, ll[1])) };
   }
   if (cam.projection === 'starPlane') {
     // Exact on the plane: the new centre is the point now dx, dy away from the middle of the screen.
-    const c = screenToLonLat(v, v.width / 2 - dx, v.height / 2 - dy);
+    const c = screenToLonLat(v, v.cx - dx, v.cy - dy);
     if (!c) return cam;
     const far = Math.hypot(c[0], c[1]) / (STAR_CLIP_DEGREES - 2);
     return { ...cam, lon: far > 1 ? c[0] / far : c[0], lat: far > 1 ? c[1] / far : c[1] };

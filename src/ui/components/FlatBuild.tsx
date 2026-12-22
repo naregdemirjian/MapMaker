@@ -239,7 +239,7 @@ export function BuildBar() {
   if (!here) return null;
   const { f, spaceId } = here;
   return (
-    <div className="build-bar" data-testid="build-bar">
+    <div className="build-bar plan-away" data-testid="build-bar">
       {/* (flatcity-90) Select and the Library here too, while the Tools panel is closed. */}
       <button className={`build-step ${s.tool === 'select' ? 'on' : ''}`} onClick={() => s.set({ tool: 'select' })} title="Select (V)" data-testid="tool-select">Select</button>
       <span className="build-title">By hand</span>
@@ -271,7 +271,7 @@ export function WorkYear() {
   if (!sp || !flatOf(sp)) return null;
   const year = calendarOfSpace(sp).toCivil(s.time).year;
   return (
-    <label className="check inline work-year" title={`With this ticked, what you draw or make is built in the year the timeline shows (now ${year}); what you delete is gone from that year on and not erased (go back on the timeline and it stands again); a new fill replaces what stood in its place. Unticked, things have no years unless you type them`}>
+    <label className="check inline work-year plan-hide" title={`With this ticked, what you draw or make is built in the year the timeline shows (now ${year}); what you delete is gone from that year on and not erased (go back on the timeline and it stands again); a new fill replaces what stood in its place. Unticked, things have no years unless you type them`}>
       <input type="checkbox" checked={s.flatFromYear} onChange={(e) => s.set({ flatFromYear: e.target.checked })} data-testid="flat-from-year" /> New things start in {year}
     </label>
   );
@@ -294,7 +294,7 @@ export function FlatTop() {
   if (!here || s.pageNow() !== 'map') return null;
   const { f, spaceId } = here;
   return (
-    <span className="flat-top">
+    <span className="flat-top plan-hide">
       {/* (shell-46, D553) The Look and its colours are in Properties › This map (and the Looks page), not every minute's bar. */}
       {!visiblePanels(s.dockNow()).includes('timebar') && <WorkYear />}
     </span>

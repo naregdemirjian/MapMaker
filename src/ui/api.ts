@@ -78,6 +78,9 @@ export const WINDOW_ID = ((): string => {
   return fresh;
 })();
 
+/** (D667) Where a project's plan is kept (null: the notes of the start window). */
+const planPath = (id: string | null) => (id === null ? '/api/plan' : `/api/projects/${encodeURIComponent(id)}/plan`);
+
 export const Api = {
   /** `desktop`: the installed app (D499: its notices name what can stop saving there, not the browser version's window). */
   app: () => call<{ version: string; projectsDir: string; platform: string; desktop?: boolean }>('GET', '/api/app'),
@@ -178,6 +181,25 @@ export const Api = {
   /** How much the close-ups kept take on this computer (bytes, tiles, the cap); and every one let go. */
   closeupUsage: () => call<{ bytes: number; tiles: number; cap: number }>('GET', '/api/closeups'),
   clearCloseups: () => call<{ bytes: number; tiles: number; cap: number }>('DELETE', '/api/closeups'),
+  /**
+   * (D667) A plan's notes as they were kept, and how many times they were written (`since`: null if that is still the last);
+   * with no project, the notes of the start window.
+   */
+  plan: async (id: string | null, since?: number): Promise<{ rev: number; book: unknown } | null> => {
+    const res = await fetch(`${planPath(id)}${since === undefined ? '' : `?since=${since}`}`);
+    if (res.status === 204) return null;
+    if (!res.ok) throw new ApiError(res.status, 'The notes could not be read.');
+    return res.json() as Promise<{ rev: number; book: unknown }>;
+  },
+  /** Written over the writing they were read from; `clash`: what is there instead, written by another window meanwhile. */
+  savePlan: async (id: string | null, rev: number, book: unknown): Promise<{ rev: number; clash?: unknown }> => {
+    const text = JSON.stringify({ rev, book });
+    const res = await fetch(planPath(id), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text, ...(closing && text.length < 60000 ? { keepalive: true } : {}) });
+    const data = await res.json().catch(() => null) as { rev: number; book?: unknown; error?: string } | null;
+    if (res.status === 409 && data) return { rev: data.rev, clash: data.book ?? null };
+    if (!res.ok || !data) throw new ApiError(res.status, data?.error ?? 'The notes could not be kept.');
+    return { rev: data.rev };
+  },
   drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
   saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
   /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */

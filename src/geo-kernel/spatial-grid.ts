@@ -25,6 +25,16 @@ export class SpatialGrid {
     this.cell = cellSize;
   }
 
+  /** A copy of its own (see Arrangement.clone). */
+  clone(): SpatialGrid {
+    const g = new SpatialGrid(this.cell);
+    for (const [k, list] of this.cells) g.cells.set(k, list.slice());
+    // (An item's list of cells is made anew when it moves, never changed in place: shared.)
+    g.keysOf = new Map(this.keysOf);
+    g.big = new Set(this.big);
+    return g;
+  }
+
   private key(ix: number, iy: number, iz: number): number {
     return ((ix + K) * 2048 + (iy + K)) * 2048 + (iz + K);
   }

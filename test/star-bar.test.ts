@@ -17,5 +17,6 @@ test('star screen bar (D609): its menus are the main commands; no brand word; th
   assert.ok(header.includes('<MenuBar menus={STAR_MENUS} />'), 'the menus');
   assert.ok(!header.includes('className="brand"'), 'no "Map Maker" word');
   assert.ok(!header.includes('top-menu'), 'no ☰ of its own');
-  assert.ok(header.trim().split('\n').pop()!.includes('project-name'), 'the project at the right');
+  const last = header.trim().split('\n').slice(-2);
+  assert.ok(last[0].includes('project-name') && last[1].includes('<SideSwitch />'), 'the project at the right, and after it the switch of Work and Plan (D666)');
 });

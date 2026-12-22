@@ -61,6 +61,58 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D667. Plan mode, stage 2: the notes (22 December 2026)
+
+**Why**: the user: "I don't have anywhere quick to put them other than just locking them into place"; "for me to just write
+stuff down ... doesn't create any friction or barrier between me and my thoughts" (D660 to D662).
+
+**What it is**: in Plan the Notes column stands at the right with the cursor already in it. Typing is all there is to do. Each
+note says when it was written (small, grey) and, where it differs from the note before, the story's date. An empty line always
+waits at the end; after half an hour or on a new day a fresh one. Ctrl+Enter: the next note. A right click: Remove. Find looks
+through them; the software's own Find reads them too, and a note found opens Plan at it. A click on a note leads back to its
+date and map. The column is pulled wider, or by a double click on its tab fills the window. One undo line of its own (Ctrl+Z in
+Plan takes back notes, in Work the project). Nothing asked: no title, kind, folder, state or colour. The start window has notes
+that belong to no project.
+
+**How it is kept** (`src/domain/plan.ts` the rules; `src/server/http.ts` `/api/plan`; `src/ui/plan/`): in a file of its own beside
+the project's (`plan.json`), never in the project itself, its undo, its versions, an export or a shared project; a copy of a
+project takes it along. Saved 0.6 s after the last key, and as the window closes. Two windows on one project: a note written in
+either is kept (the file has a number that grows; a save on an older one is refused, the two are joined note by note, the newer
+words winning; removed notes are remembered so that they do not come back). A file that cannot be read is put aside, not lost.
+
+**Checked**: `test/plan.test.ts`, `test/plan-file.test.ts`; in the test browser with real keys: writing, the next note, undo to
+the empty page and forward, finding, removing, wider, the whole window, the start window's notes, two windows at once.
+**Still to come**: borders, words and arrows on the map (stage 3), planned events (4), into the project (5).
+
+### D666. Plan mode, stage 1: every room has two sides, turned over by one key (22 December 2026)
+
+**Shared files reshaped, for every area:** the frame (`src/ui/shell/`), the keys (`src/ui/keys.ts`, `App.tsx`), the map view, the
+camera, the space, star and globe views, the style sheet. Take in the joined copy before starting. **A new control that changes
+the project must be out of sight or greyed in Plan** (below).
+
+**Why**: D662, in the user's words "shift from plan mode to the actual real mode in just a button ... changes it instantly, no new
+window ... it needs to match the aesthetic of the software where it works for functionality".
+
+**What it is**: a switch `Work | Plan` at the top right of every room, and `\` (also while writing; held, it only shows the other
+side while it is held). The same window turns over at once: what changes the project goes, the map stays on the very same pixel
+and shows more round it, the notes come. Each side is left as it was: a half-written word with its cursor, the tool, what is
+chosen, an open window. The map alone is now Shift+`\` on both sides. The app always starts in Work.
+
+**How**: one word on the page's root (`planning`) and CSS: `plan-only`, `plan-away` (gone in Plan), `plan-hide` (its room kept).
+Panels that stay to be looked at are `at-rest`: every control in them is greyed and dead but those marked `data-looks`
+(`src/ui/plan/rest.ts`). A map's box is `useMapBox` (`src/ui/plan/turn.ts`): the camera stays Work's own frame's, Plan's is
+the same with room round it (`widerView`, `widerSpace`, the globe's `setOwnFrame`), and Plan's strip is drawn ahead while the
+map rests. Menus grey what is Work's, with one line saying so.
+
+**Found on the way and mended**: a star map's shade, the solar system, the globe, the line between two compared dates and the
+start window's box each moved at the turn at first, and now stand still.
+
+**Measured** (test browser without a graphics card, 1,916 × 1,118, terrain view): 36 to 75 ms of work, seen after 80 to 104 ms.
+Points of the map that differ between the sides: none on flat and round maps and the globe.
+
+**Checked**: `test/plan-sides.test.ts`; every room, view and kind of map looked at on both sides; every control of every panel
+that stays pressed in Plan: the project did not change. Type check, 1,635 tests and the build pass (for D667 too).
+
 ### D665. The tidy-up, stages 3 to 5: the window, the panels, the windows and the start, screen by screen (22 December 2026)
 
 **Shared files reshaped, for every area:** the frame (`src/ui/shell/`), both style sheets, and small parts of most screens.
