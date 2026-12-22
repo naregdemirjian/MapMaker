@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D676** (22 December): small pictures of any map, date and view (`src/ui/map-pictures.tsx`: `MapPicture`, `ShotPicture`, `MapAsSeen`; one at a time, kept in the browser's
+  store `mapmaker-pictures`); the Shots list by chapter (`src/ui/panels/Shots.tsx`; `ShotSettings.chapter`, `shotChapter` in `src/ui/shot-actions.ts`); what is on the map in view
+  (`src/ui/in-view.ts`: `useInView`); rows of the Cast dragged out (`src/ui/list-drag.ts`; a new place to drop them asks `carriedOver(e)`).
 - **D675** (22 December): every country's land over time (`src/domain/land-ledger.ts`: `readLand` a piece at a time, `landAt`, `standAt`, `spellsOf`; kept for the
   map viewed by `src/ui/land.ts`, `useLand()`), the Cast by the date viewed with small graphs (`src/ui/panels/CastRows.tsx`, moved out of `Lists.tsx`), pins
   (`src/domain/pins.ts`, the `meta` row `pins`). Test: `test/land-ledger.test.ts`.
