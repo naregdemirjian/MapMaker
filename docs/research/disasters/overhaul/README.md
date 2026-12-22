@@ -44,3 +44,13 @@ through time; a film's strip; the map view; the globe; the panel.
 | `step-2/film.mjs 4317 [look] [count]` | five frames of a war's film made three times and compared; a strip of its frames |
 | `step-2/ui.mjs 4317` | the brush, the attack's panel, a look and its undo, a kept attack given the new look |
 | `step-2/globe.mjs 4317 <look> <lon> <lat> <km up> <name>` | the war on the globe (a fresh visit a picture) |
+
+## Step 3 (D13003, D13004): `step-3/`
+
+Part A, the settings of how a strike plays (`a-1-one-strike.jpg` to `a-4-own-picture.jpg`):
+
+| Script | Makes |
+|---|---|
+| `step-3/play.mjs 4317 [--many]` | one strike with each setting changed, its seconds held; `--many`: a brushed 1,000 with them, with frame times |
+| `step-3/same.mjs <port>`, `same.py <before> <after>` | 20 photographs of looks without the new settings, for the build before and after; the comparison to the pixel |
+| `step-3/more.mjs 4317 <a picture file>` | "More" in the strike's panel worked by hand, an own picture as the sign, one undo |

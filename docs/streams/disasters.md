@@ -23,6 +23,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   near, drawn on the graphics card; Rings far out are the joined reach; on the globe they are true to the ground.
   Kept maps the same to the pixel. Pictures: `docs/research/disasters/overhaul/step-2/`. **Next: step 3** of the
   plan. Nothing waits for the user.
+- 22 December 2026: **the settings of how a strike plays are built and joined** (D13003; step 3's part A, agreed
+  with the Looks area): how the sign comes, its waves, flash, glow, disc and own picture; the Realistic play's length,
+  parts, colours and size; which rings, their colours, width, tint and running out; behind "More" in the strike's
+  panel, and for the Looks page's stage. All absent = as before, to the pixel. **Next: step 3's part B** (the Symbol
+  look for every other kind).
 
 ## What the user asked for
 
@@ -97,6 +102,10 @@ New files of the area are yours too: name them so that it shows.
   `drawBurn`, `drawFires`, `drawShock`, `drawCloud`, `drawLight` inside `disaster-draw.ts`), and the same second is
   always the same picture. (2) `DisasterLooks` taking a look and an `onChange`, its settings in parts shown one at a
   time. Today it takes a strike (`th`), not the selection, and writes by its own command.
+  **The settings of how a strike plays (D13003; built for their step 3, joined)**: in the look's `style`, every name,
+  range and usual value in D13003 and in `LookStyle`; `wears` (their named look's id) rides on the look beside
+  `appearance`, and `setDisasterLooks` hands it on (`LookChange.wears`, `null` takes it off). A change names only
+  what changes. For a stage: `signArrival(sec, style, phase)`, `strikeMoment(sec, lot, style)`, `playLength(style)`.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -156,6 +165,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   the pixel), `step-1/film.mjs` (a frame made twice), `step-1/looks.mjs` (every look, with frame times), `step-2/film.mjs` (a war's frames made three times),
   `step-2/war.mjs --time` (frame times at 1,000 and 5,000). A test
   browser reads counts and our own drawing time from `window.__disasterLooks.lastLooks`.
+- **The settings of how a look plays (D13003)** live in `LookStyle`, are checked in `appearanceChecked`, and are
+  read where the rows are gathered (`drawDisasterLooks`); the panel's part is `MoreLook` in `DisasterLooks.tsx`
+  (`PLAY_KEYS` lists each look's, for "Back to the usual"). A new setting: all three places, a test that absent is as
+  before, and `step-3/same.mjs` on the build before and after (`same.py` compares). `a.run` of `lib.mjs` drops
+  `undefined`: take a setting off with `null`.
 - **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
   page's.
 - **Faults known after step 2**: a strike cannot be taken out of an attack; an attack's strikes are air bursts

@@ -253,7 +253,7 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     // outer ring (one kept from before: on its blast).
     if (th.set) {
       const s = setStrikes(th.set), age0 = daysBetween(th.t, t), look = th.look, a = look?.appearance, burst = look?.burst ?? 'air';
-      const reach = (j: number) => (!a ? Math.max(nearKm, 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' ? (nearKm * signSize(look!.style, s.kt[j])) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst)));
+      const reach = (j: number) => (!a ? Math.max(nearKm, 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' ? (nearKm * signSize(look!.style, s.kt[j])) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst) * (look!.style?.larger ?? 1)));
       const at = strikeAt(s, lon, lat, reach, (j) => age0 >= s.delay[j] && (!a || staysAt(look!.style, age0 - s.delay[j]) > 0), radiusKm);
       if (at && at.km < bestD) { best = th.id; bestD = at.km; }
       continue;
@@ -268,7 +268,7 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     // outer ring, on its burnt ground; within its danger zone while that stands.
     if (!hit && th.kind === 'nuclear' && th.look?.appearance) {
       const look = th.look, a = look.appearance;
-      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, th.size)) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air'));
+      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, th.size)) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air') * (look.style?.larger ?? 1));
       const z = look.extras?.zone ? dangerZones(th.kind, th.size, look) : null;
       if (!hit && z && age <= z.years * 365.25 && d <= z.nogo) hit = true;
     }
