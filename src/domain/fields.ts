@@ -209,7 +209,17 @@ export const FADED = 0.004;
 
 /** How long a source lasts (days), until it has faded. */
 export function lifespan(s: FieldSource): number {
-  return s.rise + s.hold + (s.decay > 0 ? s.decay * Math.log2(1 / FADED) : 0);
+  return lateDays(s) + s.rise + s.hold + (s.decay > 0 ? s.decay * Math.log2(1 / FADED) : 0);
+}
+/**
+ * (D13005) The days a fire or lava of `ways: 4` spreads: each place lives its own life from when it is reached, so the
+ * whole lasts that much longer than one place (0 for every other source).
+ */
+export const lateDays = (s: FieldSource) => (s.ways === 4 && s.shape === 'spread' && s.spread !== 'flood' && s.grow > 0 ? s.grow : 0);
+/** Whether a source is still there at an age (over 0), and how strong its liveliest place: `strengthAt`, but for those of `lateDays`. */
+export function aliveAt(s: FieldSource, age: number): number {
+  const late = lateDays(s);
+  return late > 0 && age >= 0 ? Math.max(strengthAt(s, age), strengthAt(s, Math.max(s.rise, age - late))) : strengthAt(s, age);
 }
 
 /** The share of its full size a source's footprint has `age` days after it starts. */
@@ -651,7 +661,7 @@ export function activeSources(world: FieldWorld, engine: FieldEngine, layerId: s
       }
       continue;
     }
-    const age = daysBetween(onset, t), strength = strengthAt(p.source, age);
+    const age = daysBetween(onset, t), strength = aliveAt(p.source, age);
     if (strength <= 0) continue;
     out.push({ id: f.id, name: f.name, lon: fa.parts[0][0], lat: fa.parts[0][1], source: p.source, age, strength });
   }

@@ -132,3 +132,53 @@ test('a plume of the new ways leaves from its far end', () => {
   const later = end + 3 * s.decay;
   assert.ok(far(later) / far(end) < 0.5 * (near(later) / near(end)), 'the far end goes first');
 });
+
+test('a fire of the new ways: it comes to each place once, sooner downwind, one cell into water and no farther; it lives as long as it spreads', async () => {
+  const { spreadWays, WAYS_CELLS } = await import('../src/domain/spread-ways.ts');
+  const { NEVER } = await import('../src/domain/spread.ts');
+  const { aliveAt, lifespan, strengthAt } = await import('../src/domain/fields.ts');
+  const p = planDisaster('wildfire', 100, 90, { ...defaultLook('wildfire'), wind: 'steady' }).sources.find((q) => q.type === 'fire')!;
+  const s = fieldSourceOf(p.source, 'fire');
+  // Even land, with a sea east of 1.2° (a straight coast).
+  const g = spreadWays('fire', s, [0, 0], (lon) => (lon > 1.2 ? -50 : 100), 'test', 6371);
+  assert.equal(g.ways, 4);
+  assert.equal(g.width, WAYS_CELLS);
+  const at = (lon: number, lat: number) => g.data[2 * (Math.floor((g.north - lat) / g.dLat) * g.width + Math.floor((lon - g.west) / g.dLon))];
+  assert.ok(at(0, 0) === 0 && at(0.3, 0) > 0 && at(0.6, 0) > at(0.3, 0), 'later the farther');
+  assert.ok(at(0.5, 0) < at(-0.5, 0), 'sooner downwind (the wind blows east)');
+  assert.ok(at(1.2 + 0.5 * g.dLon, 0) < NEVER / 2, 'into the first cell of water, for the map\'s own coast to cut');
+  assert.equal(at(1.2 + 2.5 * g.dLon, 0), NEVER, 'and no farther');
+  // The whole lasts while it spreads, though one place burns a day or so.
+  assert.equal(strengthAt(s, s.grow * 0.9), 0);
+  assert.ok(aliveAt(s, s.grow * 0.9) > 0 && aliveAt(s, lifespan(s) + 0.01) === 0 && aliveAt(s, lifespan(s) - 0.5) > 0);
+  // The same whenever asked.
+  assert.deepEqual(spreadWays('fire', s, [0, 0], (lon) => (lon > 1.2 ? -50 : 100), 'test', 6371).data, g.data);
+});
+
+test('a flood of the new ways runs down the valley and stops by the lie of the land: never on a circle, never deeper than its strength', async () => {
+  const { spreadWays, FLOOD_RUN } = await import('../src/domain/spread-ways.ts');
+  const { NEVER } = await import('../src/domain/spread.ts');
+  const p = planDisaster('flood', 5, 0, defaultLook('flood')).sources[0];
+  const s = fieldSourceOf(p.source, 'flood'), r = s.radiusKm, kmDeg = (6371 * Math.PI) / 180;
+  // A valley running south, falling 1 m a km, its sides rising 20 m a km; the source in it.
+  const ground = (lon: number, lat: number) => 500 + lat * kmDeg + 20 * Math.abs(lon) * kmDeg;
+  const g = spreadWays('flood', s, [0, 0], ground, 'valley', 6371);
+  const cell = (lon: number, lat: number) => 2 * (Math.floor((g.north - lat) / g.dLat) * g.width + Math.floor((lon - g.west) / g.dLon));
+  const depth = (lon: number, lat: number, level = s.intensity) => { const k = cell(lon, lat); return g.data[k] <= level ? Math.max(0, level - g.data[k + 1]) : 0; };
+  const south = (km: number) => -km / kmDeg;
+  assert.ok(depth(0, south(0.3 * r)) > 0, 'down the valley');
+  assert.ok(depth(0, south(0.3 * r)) <= s.intensity, 'never deeper than its strength, however far the ground falls');
+  assert.equal(depth(0, -south(0.1 * r)), 0, 'not up the valley (5 m of water, the ground 15 m higher)');
+  assert.equal(depth(2 / kmDeg, south(0.3 * r)), 0, 'not up its sides');
+  // It loses its height on the way: gone well before the edge of what is followed.
+  assert.equal(depth(0, south(0.97 * r)), 0);
+  assert.ok(depth(0, south(0.5 * FLOOD_RUN * r)) < depth(0, south(0.1 * FLOOD_RUN * r)), 'shallower the farther');
+  // As it rises the nearer places first; draining is the same backwards (the same numbers read at a lower level).
+  assert.ok(depth(0, south(0.1 * r), 0.3 * s.intensity) > 0 && depth(0, south(0.5 * r), 0.3 * s.intensity) === 0);
+  // On even ground: about its run, a little more here and less there by lot (no circle).
+  const even = spreadWays('flood', s, [0, 0], () => 100, 'even', 6371);
+  const reach = (bearing: number) => { let d = 0; for (let km = 2; km < r; km += 2) { const k = 2 * (Math.floor((even.north - (km * Math.cos(bearing)) / kmDeg) / even.dLat) * even.width + Math.floor(((km * Math.sin(bearing)) / kmDeg - even.west) / even.dLon)); if (even.data[k] < NEVER / 2 && even.data[k] <= s.intensity) d = km; } return d; };
+  const reaches = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => reach((i * Math.PI) / 4));
+  assert.ok(Math.max(...reaches) < r && Math.min(...reaches) > 0.4 * r, `within what is followed (${reaches.join(' ')} of ${r} km)`);
+  assert.ok(Math.max(...reaches) - Math.min(...reaches) > 0.08 * r, 'ragged by lot');
+});

@@ -8,7 +8,7 @@ import { fromStore } from '../core-time/index.ts';
 import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
-import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
+import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
 import { KIND_LOOKS, signSize, sizeAsYield, staysAt } from './disaster-looks.ts';
 import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
@@ -277,7 +277,7 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     }
     for (const p of th.parts) {
       if (hit) break;
-      if (p.source.hidden || strengthAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
+      if (p.source.hidden || aliveAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
       // (A condition spreading over the terrain: its reach as a circle here.)
       const src = p.source.shape === 'spread' ? { ...p.source, shape: 'circle' as const, form: undefined } : p.source;
       hit = sourceValue(src, d, b, age) >= 0.03 * FIELD_TYPES[p.type].full;

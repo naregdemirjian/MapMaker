@@ -57,6 +57,8 @@ export interface FieldRaster {
   age: number; rise: number; hold: number; decay: number; value: number; level: number;
   /** (D13004) As a source's: drawn as an outline in this colour. */
   outline?: string;
+  /** (D13005) Of the new ways: its lot, the days it spreads, and where it lies (0 everywhere, 1 on land, 2 at sea). */
+  ways?: { seed: number; grow: number; ground: number };
 }
 
 const RASTER_VERTEX = `#version 300 es
@@ -340,6 +342,101 @@ void main() {
 }`;
 
 /**
+ * (D13005) A spread of the new ways (`domain/spread-ways.ts`): read smoothly between sixteen cells, cut by the coast the
+ * map draws, and each place living its own life from when the fire or lava came to it: it comes on over its rise, and
+ * goes place by place (the staying power by lot: embers, and burnt land that greens again in patches). A flood: as deep
+ * as the source's water stands above the place's own number. The second number written is where it lies at all, for
+ * an outline.
+ */
+const RASTER_WAYS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform mat3 u_inv;
+uniform float u_S;
+uniform vec2 u_origin;
+uniform float u_lonRef;
+uniform int u_proj;
+uniform float u_scale;
+uniform highp sampler2D u_r;
+uniform ivec2 u_rsize;
+uniform vec4 u_box;
+uniform int u_flood;
+uniform vec4 u_life;
+uniform float u_value;
+uniform float u_level;
+uniform vec3 u_ways;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform vec2 u_whole;
+out vec4 outV;
+const float PI = 3.141592653589793;
+const float BAND = 0.3;
+${INVERT_PLANE}
+${SHAPES}
+float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
+float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
+vec2 cell(ivec2 p) { return texelFetch(u_r, clamp(p, ivec2(0), u_rsize - 1), 0).rg; }
+void main() {
+  vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset;
+  float ground = 1.0;
+  if (u_ways.z > 0.5 && u_masked == 1) {
+    float land = textureLod(u_mask, dev / u_whole, 0.0).a;
+    ground = u_ways.z < 1.5 ? land : 1.0 - land;
+    if (ground <= 0.0) discard;
+  }
+  vec2 sheet = (u_inv * vec3(dev, 1.0)).xy;
+  vec2 plane = sheet / u_S + u_origin;
+  vec2 ll;
+  if (!invertPlane(vec2(plane.x, -plane.y), ll)) discard;
+  float dc = ll.x + u_lonRef - (u_box.x + 0.5 * u_box.z);
+  dc -= 2.0 * PI * floor((dc + PI) / (2.0 * PI));
+  vec2 uv = vec2(dc / u_box.z + 0.5, (u_box.y - ll.y) / u_box.w);
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
+  vec2 pc = uv * vec2(u_rsize), p = pc - 0.5, f = p - floor(p);
+  ivec2 i0 = ivec2(floor(p));
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec4 wx = vec4((1.0 - f.x) * (1.0 - f.x) * (1.0 - f.x), 3.0 * f3.x - 6.0 * f2.x + 4.0, -3.0 * f3.x + 3.0 * f2.x + 3.0 * f.x + 1.0, f3.x) / 6.0;
+  vec4 wy = vec4((1.0 - f.y) * (1.0 - f.y) * (1.0 - f.y), 3.0 * f3.y - 6.0 * f2.y + 4.0, -3.0 * f3.y + 3.0 * f2.y + 3.0 * f.y + 1.0, f3.y) / 6.0;
+  float reach = 0.0; vec2 v = vec2(0.0);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec2 c = cell(i0 + ivec2(i - 1, j - 1));
+    float ww = wx[i] * wy[j] * step(c.x, 5.0e8);
+    reach += ww; v += c * ww;
+  }
+  if (reach <= 0.0) discard;
+  v /= reach;
+  uint n = uint(u_ways.x + 0.5);
+  float edge = smoothstep(0.38, 0.62, reach), val = 0.0, ext = 0.0;
+  if (u_flood == 1) {
+    // (Its shore a little ragged below the cells, by lot.)
+    float rag = 0.04 * u_level * shapeNoise(pc * 0.7, seedHash(n, 21u));
+    val = v.x <= u_level + rag ? max(0.0, u_level + rag - v.y) : 0.0;
+    ext = val;
+  } else {
+    // The days since it came here: its front ragged below the cells, by lot.
+    float per = 4.0 * u_ways.y / float(u_rsize.x);
+    float la = u_life.w - v.x - per * (0.9 * shapeNoise(pc * 0.45, seedHash(n, 21u)) + 0.5 * shapeNoise(pc * 1.7, seedHash(n, 22u)));
+    if (la > 0.0) {
+      // (Seen from far, a front still a few points of the screen wide: it holds at least as long as that takes it.)
+      float end = u_life.x + max(u_life.y, min(0.1 * u_ways.y, 2.5 * length(vec2(dFdx(v.x), dFdy(v.x)))));
+      float k = la <= end ? 1.0 : u_life.z > 0.0 ? exp2(-(la - end) / u_life.z) : 0.0;
+      float gone = k >= 1.0 ? 0.0 : k < 0.004 ? 1.0 : (1.0 - sqrt(k)) / (1.0 - sqrt(0.004));
+      // How long a place stays: by lot, in patches, and in smaller ones within them.
+      float g = clamp(0.5 + 0.8 * shapeNoise(pc * 0.11 + 3.7, seedHash(n, 23u)) + 0.55 * shapeNoise(pc * 0.5 + 9.1, seedHash(n, 24u)), 0.0, 1.0);
+      float come = u_life.x > 0.0 ? sm(la / u_life.x) : 1.0;
+      come *= come;
+      float mottle = 1.0 + 0.3 * shapeNoise(pc * 0.9 + 1.3, seedHash(n, 25u));
+      val = u_value * come * stayShare(gone, g) * mottle;
+      ext = u_value * sm(8.0 * la / max(per, 1e-6)) * stayEdge(gone, g);
+    }
+  }
+  outV = vec4(val * edge * ground * u_scale, ext * edge * ground * u_scale, 0.0, 1.0);
+}`;
+
+/**
  * (D13005) The sum at a pixel of a source that comes and goes place by place (domain/fields.ts `placeAt`, `comeShare`,
  * `stayShare`, `plumeStay`): its value in the first number, and in the second where it lies at all (what an outline
  * goes by: there as soon as a place has come, until it has gone).
@@ -543,7 +640,7 @@ class FieldGL {
   readonly max: number;
   /** Whether sums are kept as floats (else as bytes, the value as a share of the field's full value). */
   readonly floats: boolean;
-  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram; private outline: WebGLProgram;
+  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram; private rasterWays: WebGLProgram; private urw: Record<string, WebGLUniformLocation | null> = {}; private outline: WebGLProgram;
   /** (D13005) The program of sources that come and go place by place, its own rows of numbers. */
   private acc3: WebGLProgram; private ua3: Record<string, WebGLUniformLocation | null> = {}; private vaoWays: WebGLVertexArrayObject; private instWays: WebGLBuffer;
   private uo: Record<string, WebGLUniformLocation | null> = {};
@@ -582,6 +679,10 @@ class FieldGL {
     this.colour = program(COLOUR_VERTEX, COLOUR);
     this.raster = program(RASTER_VERTEX, RASTER);
     for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level', 'u_soft']) this.ur[n] = gl.getUniformLocation(this.raster, n);
+    this.rasterWays = program(RASTER_VERTEX, RASTER_WAYS);
+    gl.bindAttribLocation(this.rasterWays, gl.getAttribLocation(this.raster, 'a_corner'), 'a_corner');
+    gl.linkProgram(this.rasterWays);
+    for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level', 'u_ways', 'u_mask', 'u_masked', 'u_whole']) this.urw[n] = gl.getUniformLocation(this.rasterWays, n);
     for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) { this.ua[n] = gl.getUniformLocation(this.acc, n); this.ua2[n] = gl.getUniformLocation(this.acc2, n); }
     for (const n of ['u_acc', 'u_full', 'u_opacity', 'u_stopC', 'u_stopT', 'u_stops']) this.uc[n] = gl.getUniformLocation(this.colour, n);
     this.outline = program(COLOUR_VERTEX, OUTLINE);
@@ -840,9 +941,12 @@ class FieldGL {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, ways.length);
     }
     // The spreads (D103), one at a time, each with its grid.
-    if (rasters.length) {
-      gl.useProgram(this.raster);
-      const u = this.ur, rad = Math.PI / 180;
+    // (D13005: those of the new ways with their own program, after the others.)
+    for (const mine of [false, true]) {
+      const group = rasters.filter((r) => !!r.ways === mine);
+      if (!group.length) continue;
+      gl.useProgram(mine ? this.rasterWays : this.raster);
+      const u = mine ? this.urw : this.ur, rad = Math.PI / 180;
       gl.uniform2f(u.u_size, w, h);
       gl.uniform2f(u.u_offset, offset[0], offset[1]);
       gl.uniformMatrix3fv(u.u_inv, false, [ia, ib, 0, ic, id, 0, ie, iff, 1]);
@@ -852,16 +956,23 @@ class FieldGL {
       gl.uniform1i(u.u_proj, PROJ[f.kind] ?? 0);
       gl.uniform1f(u.u_scale, this.floats ? 1 : 1 / def.full);
       gl.uniform1i(u.u_r, 1);
+      if (mine) {
+        gl.uniform1i(u.u_masked, mask ? 1 : 0);
+        gl.uniform2f(u.u_whole, whole[0], whole[1]);
+        gl.uniform1i(u.u_mask, 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
+      }
       gl.bindVertexArray(this.vaoRaster);
       gl.activeTexture(gl.TEXTURE1);
-      for (const r of rasters) {
+      for (const r of group) {
         const g = r.raster;
         gl.bindTexture(gl.TEXTURE_2D, this.rasterTexture(g));
         gl.uniform4f(u.u_rect, ...r.rect);
         gl.uniform2i(u.u_rsize, g.width, g.height);
         gl.uniform4f(u.u_box, g.west * rad, g.north * rad, g.width * g.dLon * rad, g.height * g.dLat * rad);
         gl.uniform1i(u.u_flood, g.kind === 'flood' ? 1 : 0);
-        gl.uniform1i(u.u_soft, r.outline ? 1 : 0);
+        if (r.ways) gl.uniform3f(u.u_ways, r.ways.seed, r.ways.grow, r.ways.ground); else gl.uniform1i(u.u_soft, r.outline ? 1 : 0);
         gl.uniform4f(u.u_life, r.rise, r.hold, r.decay, r.age);
         gl.uniform1f(u.u_value, r.value);
         gl.uniform1f(u.u_level, r.level);
