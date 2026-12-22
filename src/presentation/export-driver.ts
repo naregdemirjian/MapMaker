@@ -109,7 +109,7 @@ export const SPACE_PASS_DEFS: ExportPassDef[] = [
  */
 export const STAR_PASS_DEFS: ExportPassDef[] = [
   { name: 'all', label: 'The full picture', blend: 'Normal', passes: [...STAR_PASSES], overlays: true, background: true, note: 'everything combined in one image sequence' },
-  { name: 'background', label: 'Colour of space', blend: 'Normal', passes: ['background'], overlays: false, background: true, note: 'the colour of space, and the table top in the tilt view' },
+  { name: 'background', label: 'Colour of space', blend: 'Normal', passes: ['background'], overlays: false, background: true, note: 'the colour of space, and the table top in 3D' },
   { name: 'nebula', label: 'Nebula, dust and grain', blend: 'Normal', passes: ['nebula'], overlays: false, background: false, note: 'nebula clouds, dust, paper grain, darkened corners and scan lines, as the look has them' },
   { name: 'grid', label: 'Grid', blend: 'Normal', passes: ['graticule'], overlays: false, background: false, note: 'rings or squares, with their labels' },
   { name: 'regions', label: 'Regions', blend: 'Normal', passes: ['regions'], overlays: false, background: false, note: 'nebulae, hazards, rifts and other named areas; empty if the map has none' },

@@ -3,8 +3,9 @@
 // rest of the renderer nothing here is stored and nothing is random: cloud textures come from fixed
 // arithmetic on each region's id, so every machine, the preview and every frame of an export agree.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel, standPoint, floorToScreen, floorReach } from './camera.ts';
-import { laneShape, TILT_BLEND } from './stars.ts';
+import { lightYearsPerPixel, standPoint, floorToScreen, floorReach, deepPoint } from './camera.ts';
+import { laneShape, leanOf } from './stars.ts';
+import type { Written } from './star-depth.ts';
 import { planeToLonLat } from '../world-model/star-map.ts';
 import type { Star } from '../world-model/stars.ts';
 import {
@@ -110,7 +111,7 @@ function smoothThrough(pts: P[], n = 14, closed = false): P[] {
 function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>): Leg[] {
   // Arcs show depth on a map seen from above. On a tilted map the stops stand at their real heights
   // and the line between them is the real one, so the arcs flatten out as the map is laid back.
-  const pxPerLy = (1 / lightYearsPerPixel(view)) * (1 - Math.min(1, view.tilt / TILT_BLEND));
+  const pxPerLy = (1 / lightYearsPerPixel(view)) * (1 - leanOf(view));
   const seen = (p: StopPoint) => !p.star || shown.has(p.star.id);
   const scr = points.map((p) => screenOf(view, p.x, p.y, p.height));
   const dist = legDistances(points);
@@ -530,7 +531,8 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     if (!at || (at.star && !d.shown.has(at.star.id))) continue;
     const c = screenOf(view, at.x, at.y, at.height);
     if (!c) continue;
-    const pl = d.look.place(p.id, p.kind), r = p.radius * pxPerLy;
+    // (A reach is a ball round its place: in 3D it is as much larger as it is nearer.)
+    const pl = d.look.place(p.id, p.kind), r = p.radius * pxPerLy * (view.deep ? deepPoint(view, at.x, at.y, at.height)![2] : 1);
     ctx.save();
     if (d.look.num('range.fill') > 0) { ctx.fillStyle = rgba(pl.colour, d.look.num('range.fill')); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.fill(); }
     ctx.strokeStyle = pl.colour;
@@ -633,7 +635,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 /** A region as it was last drawn, for picking it with the mouse (its outline on screen). */
 export interface DrawnRegion { id: string; ring: P[] }
 
-export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look }
+export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
 
 /** Distance from a point to the nearest edge of a ring, positive inside. */
 function signedDistance(x: number, y: number, ring: P[]): number {
@@ -766,7 +768,10 @@ export class RegionPainter {
         ctx.save();
         ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
         ctx.fillStyle = rgba(colour, 0.92);
-        curvedText(ctx, text, cx, cy, 0, 0, look.num('regions.nameSpacing'), look.str('names.halo'), size * 0.16);
+        if (d.written) {
+          const { font, fillStyle } = ctx, spacing = look.num('regions.nameSpacing'), halo = look.str('names.halo');
+          d.written.push({ x: cx, y: cy, draw: (g) => { g.font = font; g.fillStyle = fillStyle; curvedText(g, text, 0, 0, 0, 0, spacing, halo, size * 0.16); } });
+        } else curvedText(ctx, text, cx, cy, 0, 0, look.num('regions.nameSpacing'), look.str('names.halo'), size * 0.16);
         ctx.restore();
       }
     }

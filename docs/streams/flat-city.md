@@ -12,6 +12,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Five decisions are the user's (the plan's part 5). Next, on the go: the plan's steps 1 to 3 (colours and lines
   tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
 
+- **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
+  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012). **Open: step 9, finer ground** (measured, D8009: needs a
+  session of its own); textures of woods, rock and water; valleys carved by water in a built range; city maps'
+  own overhaul. The user has not yet seen the result in their own app.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

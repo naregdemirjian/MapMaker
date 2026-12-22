@@ -3,7 +3,7 @@
 // fails, the local change is reversed and the project reloaded from disk.
 import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
-import { flatOf, flatFit, radiusOf, mapYears } from '../domain/flat.ts';
+import { flatOf, flatFit, setFlatView as setFlatSeen, radiusOf, mapYears } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
@@ -19,7 +19,7 @@ import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind,
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
 import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
 import { landBox } from './event-places.ts';
-import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, keptOnMap, PROJECTIONS } from '../render-engine/camera.ts';
+import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, keptOnMap, in3D, eyeFor, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
 import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings } from './view-settings.ts';
 import { loadRecordLength, type RecordLength } from './record-length.ts';
@@ -69,7 +69,8 @@ import { borderScene, type BorderScene } from '../star-borders/scene.ts';
 import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
 import { ensureFonts } from '../render-engine/fonts.ts';
-import type { MapLook } from '../star-look/look.ts';
+import { mapLook, findTheme, themeLibrary, type MapLook } from '../star-look/look.ts';
+import { DEPTH_ANGLE, to3D, toFlat, opensIn3D, keepSeen, glide } from './star/depth-view.ts';
 import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
@@ -858,7 +859,7 @@ export class AppStore {
       if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : seen.look?.chart ? 'chart' : 'orbits';
       return seen?.look?.chart ? 'chart' : '3d';
     }
-    if (space.kind !== 'sphere') return 'map';
+    if (space.kind !== 'sphere') return flatOf(space)?.view ?? 'map';
     return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
   }
   /** The views the map open offers (the View button's choices), and which is on. */
@@ -880,6 +881,12 @@ export class AppStore {
       const was = this.historyPlay.on;
       this.set(was ? { historyPlay: { ...this.historyPlay, on: false } } : {});
       if (was) this.toast('History stopped playing: the globe runs a clock of its own (Space on the globe).');
+      return;
+    }
+    if (id === 'flat' || id === 'light' || (id === 'terrain' && space.kind === 'plane')) {
+      // (D8003) A flat map's view: kept with the map, no step of Undo.
+      const f = flatOf(space);
+      if (f && f.view !== id) this.execute((w) => setFlatSeen(w, space.id, { view: id }, 'Change how the map is seen'));
       return;
     }
     const hadGlobe = this.globeFor.delete(space.id);
@@ -1966,7 +1973,12 @@ export class AppStore {
   /** The view that shows the whole of the current world. */
   homeCamera(): Camera {
     const cfg = starMapSettings(this.world?.get('map_space', this.spaceId));
-    if (cfg) return this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
+    if (cfg) {
+      const flat = this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
+      // (D6000) Seen in 3D, the whole of it in 3D.
+      const now = this.cameras.get(this.cameraKey());
+      return (now?.projection === 'starPlane' ? in3D(now) : opensIn3D(this.spaceId)) ? to3D(flat, cfg.radiusLy, this.starAngle()) : flat;
+    }
     return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
   }
   /** Show the whole of the current world, and keep showing all of it if the map's panel changes size. */
@@ -1979,6 +1991,32 @@ export class AppStore {
     this.mapSize = [w, h];
     if (this.onStarMap && this.atHome.has(this.spaceId)) { this.cameras.set(this.cameraKey(), this.homeCamera()); this.notify(); }
   }
+
+  /** (D6000) The angle at which a star map is first seen in 3D (its look's). */
+  private starAngle(): number {
+    const lk = this.world ? this.lookPreview ?? mapLook(this.world.get('map_space', this.spaceId)) : null;
+    const v = lk ? Number(lk.set['depth.tiltAngle'] ?? findTheme(lk.theme, lk, themeLibrary(this.world!)).values['depth.tiltAngle']) : NaN;
+    return Math.max(15, Math.min(75, v || DEPTH_ANGLE));
+  }
+  /** (D6000) The star map open seen in 3D, or as the flat map; kept on this computer, map by map. No step of Undo. */
+  seeStars(deep: boolean) {
+    const cfg = starMapSettings(this.world?.get('map_space', this.spaceId)), from = this.camera, id = this.spaceId;
+    if (!cfg || in3D(from) === deep) return;
+    const home = this.atHome.has(id);
+    if (deep) this.starTurn.set(id, from.rotation);
+    glide(from, deep ? to3D(from, cfg.radiusLy, this.starAngle()) : toFlat(from, this.starTurn.get(id) ?? 0), (c) => { this.cameras.set(id, c); this.atHome.delete(id); this.notifyLive(); }, () => { if (home) this.atHome.add(id); this.notify(); });
+    keepSeen(id, deep);
+  }
+  /** (D6000) The star map open was leant back, or stood up flat, by hand. */
+  leantStars() {
+    const cfg = starMapSettings(this.world?.get('map_space', this.spaceId)), c = this.camera, id = this.spaceId;
+    if (!cfg) return;
+    keepSeen(id, in3D(c));
+    const full = in3D(c) && c.eye! > eyeFor(cfg.radiusLy) * 1.001 ? { ...c, eye: eyeFor(cfg.radiusLy) } : null;
+    if (full) glide(c, full, (x) => { this.cameras.set(id, x); this.notifyLive(); }, () => this.notify());
+  }
+  /** How the flat map was turned before it was seen in 3D (the way back). */
+  private starTurn = new Map<string, number>();
 
   /** Whether the current world is a star map (which has its own workspace). */
   get onStarMap(): boolean { return isStarMap(this.world?.get('map_space', this.spaceId)); }
@@ -2137,9 +2175,10 @@ export class AppStore {
   }
 
   /** Bring a star to the middle of the view (zooming in if the view is far out). */
-  centreOn(star: Pick<Star, 'lon' | 'lat'>, minZoom?: number) {
+  centreOn(star: Pick<Star, 'lon' | 'lat'> & Partial<Pick<Star, 'height'>>, minZoom?: number) {
     const c = this.camera;
-    this.setCamera({ ...c, lon: star.lon, lat: star.lat, zoom: minZoom === undefined ? c.zoom : Math.max(c.zoom, minZoom) });
+    // (D6000: in 3D the view then circles the star itself, at its height.)
+    this.setCamera({ ...c, ...(in3D(c) ? { height: star.height ?? 0 } : {}), lon: star.lon, lat: star.lat, zoom: minZoom === undefined ? c.zoom : Math.max(c.zoom, minZoom) });
   }
 
   async loadApp() {

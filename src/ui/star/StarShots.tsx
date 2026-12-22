@@ -10,17 +10,18 @@ import {
   type ShotSettings, type Ease, type Cue, type CueKind, type FocusCue, type DrawCue, type NamesCue, type CalloutCue,
 } from '../../presentation/sequence.ts';
 import { passDefsFor, runExport, runStill, shotTheme, mattePowers } from '../../presentation/export-driver.ts';
-import { isStarMap } from '../../world-model/star-map.ts';
+import { isStarMap, starMapSettings } from '../../world-model/star-map.ts';
 import { themeList, themeLibrary, resolveLook, mapLook } from '../../star-look/look.ts';
 import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { isPower } from '../../star-borders/settings.ts';
-import { PROJECTIONS, MAX_TILT, tiltOf, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
+import { PROJECTIONS, MAX_TILT, tiltOf, in3D, eyeFor, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
 import type { PassName } from '../../render-engine/map-renderer.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField, deleteNow } from './StarPanels.tsx';
 import { Help } from '../components/Help.tsx';
 import { currentShot } from './StarMapView.tsx';
 import { saveShot, withCue } from '../shot-edit.ts';
+import { to3D, toFlat } from './depth-view.ts';
 import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from '../components/ExportJob.tsx';
 import { JobBar } from '../components/Jobs.tsx';
 import { progressWords } from '../jobs.ts';
@@ -198,7 +199,8 @@ function cameraWords(c: Camera, starMap: boolean): string {
   const r = c.zoom / Math.max(1e-9, store.homeCamera().zoom);
   const parts = [r > 0.85 && r < 1.18 ? 'the whole map' : r >= 1.18 ? `${r < 10 ? r.toFixed(1).replace(/\.0$/, '') : Math.round(r)} times closer` : `${(1 / r).toFixed(1).replace(/\.0$/, '')} times further out`];
   if (Math.round(c.rotation)) parts.push(`turned ${Math.round(c.rotation)}°`);
-  if (starMap && tiltOf(c)) parts.push(`tilt ${Math.round(tiltOf(c))}°`);
+  if (starMap && in3D(c)) parts.push(`in 3D, from ${Math.round(tiltOf(c))}°`);
+  else if (starMap && tiltOf(c)) parts.push(`tilt ${Math.round(tiltOf(c))}°`);
   return parts.join(' · ');
 }
 
@@ -207,14 +209,20 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
   const keys = [...shot.camera].sort((a, b) => a.frame - b.frame);
   const last = keys.length - 1;
   const live = s.presentCamera ?? cameraAt(shot, s.shotFrame);
+  const radius = starMapSettings(s.world?.get('map_space', shot.spaceId))?.radiusLy ?? 50;
   const setKeys = (camera: ShotSettings['camera']) => saveShot(id, { ...shot, camera });
   const store_ = (frame: number) => { setKeys(withKey(keys, { frame, camera: { ...live } })); s.set({ presentCamera: null, shotFrame: frame }); };
   return (
-    <Part id="camera" title="Camera" help={<>Drag to pan, scroll to zoom{starMap ? '; middle button or Alt+right-drag turns and tilts' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
+    <Part id="camera" title="Camera" help={starMap && in3D(live) ? <>Drag turns, right-drag moves, scroll zooms, middle-drag flies in and out; then store the view at a key. The camera moves from key to key, also between the flat map and 3D.</> : <>Drag to pan, scroll to zoom{starMap ? '; middle button or Alt+right-drag leans the map back into 3D' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
+      {/* (D6000) The flat map or 3D, as on the map itself. */}
+      {starMap && <div className="seg" role="group" aria-label="How the shot sees the map">
+        <button className={in3D(live) ? '' : 'on'} aria-pressed={!in3D(live)} title="The flat map, seen from straight above" onClick={() => s.set({ presentCamera: toFlat(live) })} data-testid="shot-map">Map</button>
+        <button className={in3D(live) ? 'on' : ''} aria-pressed={in3D(live)} title="The stars where they stand in space" onClick={() => s.set({ presentCamera: to3D(live, radius) })} data-testid="shot-3d">3D</button>
+      </div>}
       {/* (starmap-57) Turn and tilt first, then the buttons that store them; a view not yet stored says so. */}
       <div className="two">
         <label>Turn (degrees)<input type="number" value={Math.round(live.rotation)} onChange={(e) => s.set({ presentCamera: { ...live, rotation: Number(e.target.value) } })} data-testid="shot-rotation" /></label>
-        {starMap && <label title="Lays the map back like a table top; 0 is straight above.">Tilt (degrees)<input type="number" min={0} max={MAX_TILT} value={Math.round(tiltOf(live))} onChange={(e) => s.set({ presentCamera: { ...live, tilt: Math.max(0, Math.min(MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
+        {starMap && <label title={in3D(live) ? 'From where the map is seen: 0 is straight above, 90 from the side, 180 straight below.' : 'Lays the map back like a table top; 0 is straight above.'}>Tilt (degrees)<input type="number" min={0} max={in3D(live) ? 180 : MAX_TILT} value={Math.round(tiltOf(live))} onChange={(e) => s.set({ presentCamera: { ...live, tilt: Math.max(0, Math.min(in3D(live) ? 180 : MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
       </div>
       {s.presentCamera && <p className="hint unstored" data-testid="camera-unstored">This view is not stored yet: store it at a key below, or it is lost when the shot moves.</p>}
       <div className="buttons">
@@ -234,7 +242,7 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
       </div>
       <div className="quick-moves">
         <span className="muted">Quick moves:</span>
-        {QUICK_MOVES.filter((m) => starMap || !m.stars).map((m) => <button key={m.id} className="small" title={m.hint} onClick={() => { setKeys(quickMove(shot, m.id)); s.set({ presentCamera: null }); }} data-testid={`move-${m.id}`}>{m.name}</button>)}
+        {QUICK_MOVES.filter((m) => starMap || !m.stars).map((m) => <button key={m.id} className="small" title={m.hint} onClick={() => { setKeys(quickMove(shot, m.id, starMap ? eyeFor(radius) : undefined)); s.set({ presentCamera: null }); }} data-testid={`move-${m.id}`}>{m.name}</button>)}
       </div>
       {!starMap && <label>Projection<select value={shot.camera[0].camera.projection} onChange={(e) => setKeys(shot.camera.map((k) => ({ ...k, camera: { ...k.camera, projection: e.target.value as ProjectionName } })))}>
         {PROJECTIONS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

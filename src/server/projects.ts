@@ -182,6 +182,9 @@ export class ProjectRegistry {
     if (db) { db.close(); this.open.delete(id); }
   }
 
+  /** (D11000) A project closed if it is open, so that its file can be replaced (it opens again when next asked for). */
+  close(id: string): void { this.release(id); }
+
   private existing(id: string): string {
     const dir = this.dirOf(id);
     if (safeFolderName(id) !== id || !existsSync(join(dir, 'project.db'))) throw notFound();

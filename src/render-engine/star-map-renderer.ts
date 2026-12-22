@@ -8,8 +8,9 @@ import type { World } from '../world-model/world.ts';
 import type { Engine, FaceState, Assignment } from '../temporal-engine/engine.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { applyFloor, floorToScreen, type View } from './camera.ts';
-import { starPoint } from './stars.ts';
+import { applyFloor, floorToScreen, deepPoint, type View } from './camera.ts';
+import { starPoint, leanOf } from './stars.ts';
+import { sheetFor, sheetDoes, sheetView, laySheet, drawWritten, type Sheet, type Written } from './star-depth.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
@@ -50,6 +51,15 @@ import type { PassName, RenderOptions } from './map-renderer.ts';
  * glow of the stars, the stars, places, star names, territory names, the legend and callouts.
  */
 export const STAR_PASSES: PassName[] = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
+
+/**
+ * (D6000) In 3D what lies on the map is drawn on these sheets, one over the other, each with what is written on it
+ * standing on it before the next is laid. Sheets that do not change with the date come first.
+ */
+const SHEETS: PassName[][] = [['background', 'graticule'], ['regions'], ['land', 'fills', 'borderGlow', 'borders']];
+/** A kept sheet: its own renderer (so that its shapes are kept too), its picture, and what says which it is. */
+interface KeptSheet { renderer: StarMapRenderer; canvas: OffscreenCanvas; key: string; sheet: Sheet; unit: number; stamp: number; written: Written[]; regions: DrawnRegion[]; /** Nothing is drawn on it. */ bare: boolean }
+let sheetStamp = 0;
 
 export interface StarMapStyle {
   ocean: string;
@@ -128,6 +138,13 @@ export class StarMapRenderer {
   lastStarNames: NamePlace[] = [];
   /** The look the last star map was drawn with. */
   lastLook: Look | null = null;
+  /** (D6000) Set while this draws a sheet of a map seen in 3D: how strongly the table shows, and where what is written on the map goes. */
+  private onSheet: { table: number; written: Written[] } | null = null;
+  private sheets: Array<KeptSheet | undefined> = [];
+  /** (D6000) Whether no territory was drawn the last time (a sheet with none is not laid). */
+  private noLand = false;
+  /** (D6000) Whether the last picture used a sheet drawn for a view a little different (only while the view is `moving`): a calm frame would be finer. */
+  lastApproximate = false;
 
   /** Spherical geometry of a parcel (cached until the parcel map changes). */
   faceGeo(arr: Arrangement, face: number): FaceGeo {
@@ -179,7 +196,17 @@ export class StarMapRenderer {
     const fx = starCfg ? opts.shot ?? null : null;
     const focus = fx?.focus.length ? fx.focus : null;
     this.lastLook = look;
-    if (starCfg && look) {
+    const things = starCfg ? routeScene(world, spaceId) : null;
+    if (starCfg && look && this.onSheet) {
+      if (opts.passes.has('background') && !opts.transparent) drawTable(ctx, view, starCfg.radiusLy, look, this.onSheet.table);
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), [], this.onSheet.written);
+    } else if (starCfg && look && scene && view.deep) {
+      // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
+      const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
+      if (base || nebula) this.backdrop.draw(ctx, view, look, frame, { base, nebula });
+      this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view));
+      opts = { ...opts, passes: new Set([...opts.passes].filter((p) => !SHEETS.some((s) => s.includes(p)))) };
+    } else if (starCfg && look) {
       // A star map has no edge: space fills the frame, and the grid is drawn round its centre.
       // Space itself turns with the camera but is never laid back: it is far behind the table.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
@@ -198,11 +225,10 @@ export class StarMapRenderer {
     }
 
     // Routes, places and regions of a star map, and the stars they may stand on.
-    const things = starCfg ? routeScene(world, spaceId) : null;
     const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
-    this.lastRoutes = []; this.lastPlaces = []; this.lastRegions = [];
+    this.lastRoutes = []; this.lastPlaces = []; if (!view.deep) this.lastRegions = [];
     if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
-      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look });
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -247,6 +273,7 @@ export class StarMapRenderer {
       prepared.push({ ls, states, tg: this.transitionGroups(view, arr, engine, states, t), clip, bs, bf, look });
     }
 
+    this.noLand = prepared.every((p) => !(p.bs && (p.bs.powers.length || p.bs.zones.length || p.bs.strips.length || p.bs.spheres.length || p.bs.knownEdge.length)) && !p.bf?.motion && ![...p.states.values()].some((st) => st.value || st.transition?.from));
     const land = (): Path2D => new Path2D();
     const spare = (slot: number): CanvasRenderingContext2D => this.scratch(ctx, slot);
     /** The picture names are placed on: part-way through a change, the nearer of before and after (or the sliding borders themselves). */
@@ -316,7 +343,7 @@ export class StarMapRenderer {
       else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare, 'lines');
     }
     // Editing aids that compare today with another date.
-    if (starCfg && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
+    if (starCfg && !view.deep && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
       if (!bs) continue;
       const at = (when: Instant): BorderScene | null => { const o = borderScene(world, engine, spaceId, bs.layerId, when, { plan: opts.borderPlan }); return o && o.key !== bs.key ? o : null; };
       const then = opts.borderCompare ? at(opts.borderCompare.since) : null, ghost = opts.borderGhost ? at(opts.borderGhost) : null;
@@ -360,7 +387,7 @@ export class StarMapRenderer {
       // (Those lie on the map, so the room they take is found on screen: turned and laid back with it.)
       const taken: Array<[number, number, number, number]> = [];
       const onScreen = (b: [number, number, number, number]): [number, number, number, number] => {
-        if (!view.rotation && !view.tilt) return b;
+        if (view.deep || (!view.rotation && !view.tilt)) return b;
         const c = [floorToScreen(view, b[0], b[1]), floorToScreen(view, b[2], b[1]), floorToScreen(view, b[2], b[3]), floorToScreen(view, b[0], b[3])];
         return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))];
       };
@@ -393,11 +420,11 @@ export class StarMapRenderer {
       ctx.restore();
     }
 
-    if (opts.borderAids) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);
+    if (opts.borderAids && !view.deep) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);
 
     const curved: CurvedName[] = [];
     if (opts.passes.has('labels')) for (const { states, clip, bf, look: ll } of prepared) {
-      labels.push(...this.layerLabels(view, arr, states, entities, null));
+      labels.push(...standing(view, this.layerLabels(view, arr, states, entities, null)));
       const ns = named(bf);
       if (ns && ll) { const n = namesOf(ns, ll); curved.push(...n.curved); labels.push(...n.flat); }
     }
@@ -426,11 +453,12 @@ export class StarMapRenderer {
         const grow = Math.max(0, f.soft) * u / 2;
         const lit = new Map<string, number>();
         for (const id of f.stars) lit.set(id, f.radius * u);
+        if (view.deep) this.lightSheet(m, frame, view, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), scenes, f.powers, grow);
         for (const power of f.powers) {
           m.save();
           applyFloor(m, view);
           m.lineWidth = 2 * grow; m.lineJoin = 'round';
-          for (const ns of scenes) {
+          if (!view.deep) for (const ns of scenes) {
             const path = this.borderPainter.territoryOf(view, ns, power);
             if (!path) continue;
             m.fill(path, 'evenodd');
@@ -467,6 +495,60 @@ export class StarMapRenderer {
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
   }
+
+  /** (D6000) The sheets of a map seen in 3D, drawn where they are not kept, and laid in space. Returns where its regions are on the picture. */
+  private laySheets(ctx: CanvasRenderingContext2D, frame: DOMMatrix, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions, reach: number, table: number): DrawnRegion[] {
+    const fine = Math.hypot(frame.a, frame.b) || 1, most = Math.max(6e6, 2.2 * ctx.canvas.width * ctx.canvas.height);
+    const wanted = sheetFor(view, reach, fine, most);
+    let regions: DrawnRegion[] = [];
+    this.lastApproximate = false;
+    // What a sheet shows, but for where it is seen from. (What is being tried by hand is drawn anew every time.)
+    const { passes, shot: _shot, moving, borderPlan, borderPreview, basemap: _b, ...rest } = opts;
+    const says = JSON.stringify([spaceId, world.revision, rest, table, t]);
+    if (wanted) SHEETS.forEach((of, i) => {
+      const now = of.filter((p) => passes.has(p) && !(p === 'background' && opts.transparent));
+      const aids = i === 2 && !!(opts.borderAids || opts.borderCompare || opts.borderGhost);
+      if (!now.length && !aids) return;
+      let kept = this.sheets[i];
+      const key = `${world.revision}|${now}|${i ? says : JSON.stringify([spaceId, rest.lookPreview, rest.lookTheme, rest.lookOver, rest.style, table])}`;
+      const tried = i === 2 && !!(borderPlan || borderPreview);
+      const unit = sheetView(view, wanted).unit, exact = !!kept && !tried && kept.key === key && kept.unit === unit && sameSheet(kept.sheet, wanted);
+      const close = !exact && !!moving && !!kept && !tried && kept.key === key && sheetDoes(kept.sheet, kept.unit, view, reach, fine);
+      if (close) this.lastApproximate = true;
+      if (!kept || !(exact || close)) {
+        const { w, h } = wanted;
+        if (!kept) kept = this.sheets[i] = { renderer: new StarMapRenderer(), canvas: new OffscreenCanvas(w, h), key: '', sheet: wanted, unit, stamp: 0, written: [], regions: [], bare: false };
+        if (kept.canvas.width !== w || kept.canvas.height !== h) { kept.canvas.width = w; kept.canvas.height = h; }
+        const g = kept.canvas.getContext('2d') as unknown as CanvasRenderingContext2D, r = kept.renderer;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        r.onSheet = { table, written: [] };
+        r.render(g, sheetView(view, wanted), world, engine, spaceId, t, { ...opts, passes: new Set(now), shot: null, ...(i === 2 ? {} : { borderAids: null, borderCompare: null, borderGhost: null }) });
+        Object.assign(kept, { key: tried ? '' : key, sheet: wanted, unit, stamp: ++sheetStamp, written: r.onSheet.written, regions: r.lastRegions, bare: i === 1 ? !r.lastRegions.length : i === 2 && !aids && r.noLand });
+      }
+      if (!kept.bare) laySheet(ctx, view, frame, kept.canvas, kept.stamp, kept.sheet);
+      drawWritten(ctx, view, kept.sheet, kept.written);
+      if (kept.regions.length) {
+        const s = kept.sheet;
+        regions = kept.regions.map((r) => ({ id: r.id, ring: r.ring.map(([x, y]) => deepPoint(view, s.x + x / s.px, s.y - y / s.px, 0)).filter((q) => !!q).map((q): [number, number] => [q[0], q[1]]) }));
+      }
+    });
+    return regions;
+  }
+
+  /** (D6000) The land of the powers a spotlight lights on a map seen in 3D, grown by its soft edge, laid in space. */
+  private lightSheet(m: CanvasRenderingContext2D, frame: DOMMatrix, view: View, reach: number, scenes: BorderScene[], powers: string[], grow: number): void {
+    const s = powers.length ? sheetFor(view, reach, 1, 2e6) : null;
+    if (!s) return;
+    const v = sheetView(view, s), canvas = new OffscreenCanvas(s.w, s.h), g = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    g.fillStyle = g.strokeStyle = '#000';
+    g.lineWidth = (2 * grow * v.unit) / view.unit; g.lineJoin = 'round';
+    for (const ns of scenes) for (const power of powers) {
+      const path = this.sheetPainter.territoryOf(v, ns, power);
+      if (path) { g.fill(path, 'evenodd'); if (grow > 0) g.stroke(path); }
+    }
+    laySheet(m, view, frame, canvas, ++sheetStamp, s);
+  }
+  private sheetPainter = new StarBorderPainter();
 
   /**
    * Dims everything drawn so far outside the spotlights of a shot. Each spotlight is a picture of how
@@ -847,6 +929,23 @@ export class StarMapRenderer {
     if (spaced) ctx.letterSpacing = '0px';
     return { box: [l.x - w / 2, l.y - l.size / 2, l.x + w / 2, l.y + l.size / 2], gap };
   }
+}
+
+const sameSheet = (a: Sheet, b: Sheet): boolean => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.px === b.px;
+
+/** (D6000) How far from the middle of a map its farthest star, and what is drawn on it, reaches (light-years), with room for the land round a star. */
+function reachOf(stars: Array<{ x: number; y: number }>, things: { regions: Array<{ points?: Array<[number, number]> | null }> } | null): number {
+  let far = 0;
+  for (const s of stars) far = Math.max(far, s.x * s.x + s.y * s.y);
+  for (const r of things?.regions ?? []) for (const [x, y] of r.points ?? []) far = Math.max(far, x * x + y * y);
+  return Math.min(320, Math.sqrt(far) + 8);
+}
+
+/** (D6000) Names placed on the flat picture, where a map seen in 3D shows those places. */
+function standing(view: View, labels: StarLabelInfo[]): StarLabelInfo[] {
+  if (!view.deep) return labels;
+  const [tx, ty] = view.projection.translate(), px = view.deep.scale;
+  return labels.flatMap((l) => { const q = deepPoint(view, (l.x - tx) / px, (ty - l.y) / px, 0); return q ? [{ ...l, x: q[0], y: q[1], size: l.size * q[2] }] : []; });
 }
 
 interface LandSample { pts: number[]; vec: Float64Array; sum: [number, number, number]; weight: number; land: number }

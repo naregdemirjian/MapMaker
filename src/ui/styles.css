@@ -359,11 +359,15 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--text); 
 .effects-find { padding: 4px 8px; }
 .effects-find input { width: 100%; }
 .effects-folder-head { display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; cursor: pointer; user-select: none; font-size: 12px; }
-.effect-item { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0 8px 0 calc(var(--edge) + 8px); cursor: grab; user-select: none; font-size: 12px; touch-action: none; }
-.effects-folder-head:hover, .effect-item:hover, .effect-item:focus { background: var(--hover-bg); }
-.effect-item .fx-sign { flex: none; width: 24px; color: var(--muted); line-height: 0; }
+.effects-panel .lk-body { flex: none; overflow: visible; padding: 8px 12px; }
+.effects-panel .lk-card { cursor: grab; touch-action: none; }
+.effects-panel .lk-card:active { cursor: grabbing; }
+.effects-folder .lk-ready { padding: 0 8px; }
+.effects-panel .lk-ready { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.effects-panel .fx-sign { font-size: 12px; color: var(--muted); }
+.effects-folder-head:hover { background: var(--hover-bg); }
 .effects-panel .small-text { margin: 0; padding: 0 8px 4px calc(var(--edge) + 8px); }
-.effects-foot { margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11px; line-height: 16px; }
+.effects-line { margin: 0; padding: 8px 12px 4px; font-size: 11px; line-height: 16px; }
 /* (D665) A flat map's tools: their names in a column, each with its picture; the choices of the one in hand beside them, a
    grey label over each box as in every panel. A green dot: the map has some of these. */
 .build-tools { display: flex; min-width: 0; background: var(--panel); }
@@ -601,12 +605,9 @@ table.shortcuts kbd { font: inherit; background: var(--panel2); border: 1px soli
 .effects-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .effects-folders { flex: 1; overflow: auto; padding: 4px 0; }
 /* (comfort-16: an effect reached with Tab shows the ring, as everything does; one clicked shows none.) */
-.effect-item:focus:not(:focus-visible) { outline: none; }
-.effect-item:active { cursor: grabbing; }
-.effect-item.fx-saved .fx-sign { color: var(--accent2); }
 .effect-ghost { position: fixed; z-index: 3000; pointer-events: none; padding: 4px 8px; border-radius: 3px; background: var(--sel); border: 1px solid var(--focus); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); }
 .effect-ghost.none { border-color: var(--line-strong); background: var(--panel2); color: var(--text); }
-.drop-here { outline: 2px solid var(--focus) !important; outline-offset: -2px; background: var(--sel-over) !important; }
+.effect-here { outline: 2px solid var(--focus) !important; outline-offset: -2px; background: var(--sel-over) !important; }
 /* In Presentation (D239): where a change of looks goes, everywhere or this shot only. */
 .looks-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--tint); }
 .looks-scope p { flex-basis: 100%; margin: 2px 0 0; }
@@ -1094,6 +1095,7 @@ label.indent { margin-left: 24px; }
 .drawing-text .text-fields { flex: 1; min-width: 0; flex-wrap: wrap; }
 /* The Looks studio's stage (D249): the thing designed over the map, alone or on it, far, middle or near. */
 .stage-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
+.stage-bar button { white-space: nowrap; }
 .stage-bar .stage-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
 .parts-save { margin-top: 8px; }
@@ -1536,6 +1538,17 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; }
 .pp-folder { margin-top: auto; align-self: flex-start; padding: 4px 12px; border: none; background: none; color: var(--muted); font-size: 12px; }
 .pp-folder:hover:not(:disabled) { background: none; color: var(--text); }
+.pp-online { margin-top: auto; display: flex; align-items: center; gap: 8px; text-align: left; }
+.pp-online svg { flex: none; }
+.pp-online + .pp-folder { margin-top: 2px; }
+.pp-online.warn { color: var(--text); }
+.pp-cloud { display: flex; align-items: center; color: var(--muted); flex: none; }
+.pp-cloud.same { opacity: .55; }
+.pp-cloud.both, .pp-cloud.gone-online, .pp-cloud.newer-app { color: var(--danger-text); }
+.pp-online-note { display: flex; align-items: center; gap: 16px; padding: 12px; margin: 0 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; line-height: 1.45; }
+.pp-online-note > div { flex: 1; min-width: 0; }
+.pp-online-drives { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pp-online-drives button { display: flex; align-items: center; gap: 8px; }
 .pp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pp-bar { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px 24px; flex: none; }
 .pp-bar h1 { margin: 0; font-size: 20px; font-weight: 600; }
@@ -2470,10 +2483,6 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .stage-date { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .stage-date input[type=range] { width: 120px; margin: 0; }
 .stage-frames { display: inline-flex; gap: 4px; }
-.fx-pic { flex: none; width: 28px; height: 16px; }
-.effect-item .fx-name { white-space: nowrap; }
-.effect-item .fx-note { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.effect-item.cannot { opacity: 0.45; cursor: not-allowed; }
 .looks-studio-link { margin: 4px 0 8px; }
 .looks-hint { margin: 2px 0 8px; }
 .looks-fields { display: flex; flex-direction: column; gap: 4px; }
@@ -2550,6 +2559,7 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .lk-family { color: var(--muted); font-size: 11px; margin: 4px 0; }
 .lk-families .lk-ready { margin: 0 0 8px; }
 .fx-land { display: block; }
+.lk-pic .fx-land { overflow: visible; }
 .lk-body .fx-land.small { width: 28px; height: 16px; flex: none; }
 .lk-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; margin: 0; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
 .lk-card:hover { border-color: var(--line-strong); background: var(--panel2); }
@@ -2568,12 +2578,18 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .lk-body .effect-strength { margin-left: auto; }
 .lk-body .effect-head .remove-x { margin-left: 4px; }
 .lk-body .lk-more { margin: 8px 0 0; }
+/* (D7002: the eye before a drawing's name in the panel, not at its edge.) */
+.lk-body .parts-list { margin: 0; }
+.lk-body .part-li { display: flex; align-items: center; gap: 4px; }
+.lk-body .part-li .part-eye { position: static; flex: none; }
+.lk-body .part-li .part-row { flex: 1; min-width: 0; }
 .lk-body > p:first-child, .lk-fields > p:first-child { margin-top: 0; }
 .lk-body .fill-now .swatch.round { width: 24px; height: 24px; border-radius: 50%; }
 .lk-body .terrain-section { margin-top: 0; padding-top: 0; border-top: none; }
 .lk-body .terrain-section label { margin: 0; }
 .looks-panel > .lk-body .panel { padding: 0; }
 @container (max-width: 330px) { .lk-strip button { font-size: 11px; letter-spacing: 0; padding: 4px 0 8px; } }
+@container (max-width: 345px) { .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 270px) { .lk-row { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* ---- History page, stage 3b (D537 to D539) ---- */
 .fold-out { position: fixed; z-index: 400; min-width: 220px; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }

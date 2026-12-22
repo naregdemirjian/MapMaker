@@ -11,7 +11,7 @@
 // planet map's Map or Terrain and a map of space's Orbits or Chart, need none of this: ui/map-views.ts.)
 
 /** The parts of a map's settings that say only how it is seen: [group, name]. */
-export const VIEW_FIELDS: ReadonlyArray<readonly [string, string]> = [['flat', 'close'], ['flat', 'heights'], ['flat', 'hour'], ['flat', 'tilt']];
+export const VIEW_FIELDS: ReadonlyArray<readonly [string, string]> = [['flat', 'close'], ['flat', 'heights'], ['flat', 'hour'], ['flat', 'tilt'], ['flat', 'view']];
 
 type Obj = Record<string, unknown>;
 const parse = (settings: string): Obj | null => {

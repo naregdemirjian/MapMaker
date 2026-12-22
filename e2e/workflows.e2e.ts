@@ -7640,7 +7640,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
   });
 
-  await h.step('The Effects panel (D238): every effect in folders, found by name; dragged onto a country on the map, into the Looks panel of a group, onto a layer\'s and an event\'s rows; double-clicked for what is chosen; refused where it does not belong; undone', async () => {
+  await h.step('The Effects panel (D238): every effect in folders, found by name; dragged onto a country on the map, into the Looks panel of a group, onto a layer\'s and an event\'s rows; pressed for what is chosen; refused where it does not belong; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
@@ -8633,7 +8633,7 @@ try {
     await choose(idA);
     // With no effects of its own, nothing to save.
     assert.equal(await page.getByTestId('parts-save-effect').count(), 0);  // (D533: shown once there are effects)
-    await page.getByTestId('effect-countries:shadow').dblclick();
+    await page.getByTestId('effect-countries:shadow').click();
     await h.saved();
     assert.equal(await page.getByTestId('parts-save-effect').isDisabled(), false);
     // Saved under a name: in the Effects panel, under Saved by you.
@@ -8647,7 +8647,7 @@ try {
     await h.screenshot('looks-saved-effect');
     // Given to another country: its own look takes the stack.
     await choose(idB);
-    await saved.dblclick();
+    await saved.click();
     await h.saved();
     assert.deepEqual(await store(`JSON.parse(s.world.get('entity', ${JSON.stringify(idB)}).style).look.effects.map((e) => e.kind)`), ['shadow']);
     // Renamed and forgotten, by its right-click menu.
@@ -9133,9 +9133,9 @@ try {
     await until(async () => (await light(below)) < l0 - 40);
     assert.ok((await light(below)) < l0 - 40, `its shadow below it, on the country's land (${l0} then ${await light(below)})`);
     await h.screenshot('looks-drawing-shadow');
-    // An outer glow by a double-click in the Effects panel (to the drawing chosen); the shadow taken away.
+    // An outer glow pressed in the Effects panel (to the drawing chosen); the shadow taken away.
     assert.match(await page.getByTestId('effects-panel').innerText(), /the drawing “Drawing 1”/);
-    await page.getByTestId('effect-countries:outer-glow').dblclick();
+    await page.getByTestId('effect-countries:outer-glow').click();
     await h.saved();
     assert.deepEqual(await effects(), ['shadow', 'outer-glow']);
     await page.getByTestId('drawing-effect-0-remove').click();
