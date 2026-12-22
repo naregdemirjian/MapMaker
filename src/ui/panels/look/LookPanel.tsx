@@ -20,8 +20,10 @@ import { ShowDialog } from '../../components/ShowDialog.tsx';
 import { drawingNow } from '../DrawingLooks.tsx';
 import { lookKindOf, partOpen, partTabs, type LookKind } from '../../looks-parts.ts';
 import { BorderPart, EffectsPart, FillPart, NamePart } from './CountryParts.tsx';
-import { BodyPart, CityPart, DrawingsPart, EntityColour, EventPart, FeatureLayerPart, FieldLayerPart, LayerPart, RoutePart } from './ThingParts.tsx';
+import { BodyPart, CityPart, DrawingsPart, EntityColour, FeatureLayerPart, FieldLayerPart, LayerPart, RoutePart } from './ThingParts.tsx';
 import { ThingEffects } from './ThingEffects.tsx';
+import { ChangePart } from './ChangeParts.tsx';
+import { eventChange } from '../../look-samples.ts';
 import { bearerOf } from '../../../domain/thing-looks.ts';
 import { LookHead, subjectOf, type Subject } from './Head.tsx';
 import type { ReactNode } from 'react';
@@ -49,7 +51,7 @@ function partBody(kind: LookKind, ids: string[], part: string): ReactNode {
     case 'layer-field': return <FieldLayerPart id={id} />;
     case 'layer-area': case 'layer-line': case 'layer-point': return part === 'drawings' ? <DrawingsPart owner={id} /> : part === 'effects' ? <Effects sel={{ kind: 'layer', id }} /> : <FeatureLayerPart id={id} part={part} />;
     case 'area': case 'line': case 'point': return part === 'effects' ? <Effects sel={{ kind: 'feature', id }} /> : <FeatureLookSection id={id} part={part} />;
-    case 'event': return <EventPart id={id} />;
+    case 'event': return <ChangePart event={id} part={part} />;
     default: return null;
   }
 }
@@ -58,7 +60,7 @@ function Effects({ sel }: { sel: { kind: string; id: string } }) { const b = bea
 /** (A name's fields are keyed in a shot for one thing alone.) */
 const Named = ({ t }: { t: Parameters<typeof NamePart>[0]['t'] }) => (t.ids.length > 1 ? <NamePart t={t} /> : <KeyThing table={t.table} id={t.ids[0]}><NamePart t={t} /></KeyThing>);
 
-const WHOLE_OF: Record<string, 'labels' | 'cities' | 'borders' | 'map' | 'terrain'> = { name: 'labels', cities: 'cities', border: 'borders', shown: 'map', terrain: 'terrain' };
+const WHOLE_OF: Record<string, 'labels' | 'cities' | 'borders' | 'changes' | 'map' | 'terrain'> = { name: 'labels', cities: 'cities', border: 'borders', changes: 'changes', shown: 'map', terrain: 'terrain' };
 const PART_OF = Object.fromEntries(Object.entries(WHOLE_OF).map(([k, v]) => [v, k]));
 
 /** Nothing chosen on the Looks page: the looks of the whole map, by parts as a thing's. */
@@ -73,11 +75,17 @@ function WholeMap() {
       <Body kind={kind} part={part} testId="looks-space">{kind === 'galaxy' ? <SkyLookDialog inPanel /> : <SkyLookDialog inPanel part={part} />}</Body></>;
   }
   const cities = w.all('entity').some((e) => e.type_id === 'settlement'), partition = w.get('layer', s.layerId)?.kind === 'partition';
-  const tabs = partTabs('map').filter((t) => (t.id !== 'cities' || cities) && (t.id !== 'border' || partition) && (t.id !== 'terrain' || !!terrainSourceOf(space)));
+  const tabs = partTabs('map').filter((t) => (t.id !== 'cities' || cities) && ((t.id !== 'border' && t.id !== 'changes') || partition) && (t.id !== 'terrain' || !!terrainSourceOf(space)));
+  // (D7003) Its border changes: a thing of their own, designed on the stage.
+  if (s.designAll === 'changes') {
+    const part = partOpen('changes', s.lookPart);
+    return <><LookHead sub={{ kind: 'changes', name: 'Border changes', word: '', ids: [space.id], back: { name: 'The whole map', go: () => s.set({ designAll: null, lookPart: 'name' }) } }} open={part} pick={pick} />
+      <Body kind="changes" part={part} testId="looks-changes"><ChangePart event={null} part={part} /></Body></>;
+  }
   const want = s.designAll ? PART_OF[s.designAll] : partOpen('map', s.lookPart), part = tabs.some((t) => t.id === want) ? want : tabs[0].id;
   const sub: Subject = { kind: 'map', name: 'The whole map', word: space.name, ids: [space.id] };
   return <>
-    <LookHead sub={sub} tabs={tabs} open={part} pick={(id) => s.set({ lookPart: id, designAll: WHOLE_OF[id] })} />
+    <LookHead sub={sub} tabs={tabs} open={part} pick={(id) => s.set(id === 'changes' ? { lookPart: 'move', designAll: 'changes', changeOnMap: false, drawingId: null } : { lookPart: id, designAll: WHOLE_OF[id] })} />
     <Body kind="map" part={part} testId={part === 'name' ? 'looks-all-labels' : part === 'cities' ? 'looks-all-cities-panel' : 'looks-map-itself'}>
       {!s.designAll && <p className="muted small-text" data-testid="looks-hint">Press something on the map or in the lists to change only that.</p>}
       {part === 'name' ? <><AllLabelsSection /><ThingEffects b={{ where: 'names', wearer: 'name', ids: [] }} prefix="names" quiet /></> : part === 'cities' ? <><AllCitiesSection quiet /><ThingEffects b={{ where: 'cities', wearer: 'city', ids: [] }} prefix="cities" quiet />{space.kind === 'sphere' && <More id="which-cities" words="which cities are shown"><CitiesShownSection spaceId={space.id} /></More>}</> : part === 'border' ? <LayerPart id={s.layerId} part="border" />
@@ -109,6 +117,8 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
   const id = (sel as { id: string }).id, ids = kind === 'several' ? [id, ...chosen.filter((x) => x !== id)].filter(political) : [id];
   const sub = subjectOf(w, kind, ids);
   if (!sub) return null;
+  // (D7003) An event that changes no border has no looks: said, and nothing offered.
+  if (kind === 'event' && !eventChange(s.world!, s.engine!, s.spaceId, id)) return <><LookHead sub={sub} tabs={[]} open="" pick={pick} /><Body kind={`event:${id}`} part="none" testId="looks-event"><p className="muted" data-testid="event-no-change">This event changes no border of this map.</p></Body></>;
   // (A group of cities or of people has a colour only.)
   const colourOnly = kind === 'group' && !sub.table && groupMembers(w, id).length > 0;
   const tabs = colourOnly ? partTabs('thing') : partTabs(kind);

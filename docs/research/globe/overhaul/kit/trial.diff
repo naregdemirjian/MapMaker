@@ -1,0 +1,167 @@
+--- a/src/globe3d/worlds.ts
++++ b/src/globe3d/worlds.ts
+@@ -39,6 +39,8 @@
+   sun(jdTT: number): Vec3;
+   /** The Earth alone has the Moon, city lights, clouds and the photographs of a chosen day. */
+   moon: boolean;
++  star?: { Rkm: number; teffK: number; S: number };
++  heat?: { subK: number; nightK: number; meanK: number; even: number };
+ }
+ 
+ /** The axes of a world whose pole points to (ra, dec) and whose prime meridian has turned `w` (degrees, IAU). */
+@@ -128,6 +130,8 @@
+   locked: boolean;
+   /** Its air: the pressure at the ground (bar), the gravity there (the Earth's 1) and the air's scale height (km). */
+   pressureBar: number; gravityEarth: number; scaleHeightKm: number;
++  star?: { Rkm: number; teffK: number; S: number };
++  heat?: { subK: number; nightK: number; meanK: number; even: number };
+ }
+ 
+ /**
+@@ -149,7 +153,7 @@
+   };
+   return {
+     id: 'invented', name: s.name, R: s.R, gravity: 9.81 * Math.max(0.01, s.gravityEarth || 1), kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm),
+-    exposure: 5.5, saturation: 1, moon: false,
++    exposure: 5.5, saturation: 1, moon: false, star: s.star, heat: s.heat,
+     axes, sun: sunAt,
+   };
+ }
+--- a/src/globe3d/scene.ts
++++ b/src/globe3d/scene.ts
+@@ -151,19 +151,29 @@
+   for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
+   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
+   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
+-  const sunDist = len(sub(Sun, P)), sunAng = A.R_SUN / sunDist, omega = Math.PI * sunAng * sunAng;
++  const pr = ((globalThis as unknown as { __proto?: Record<string, number> }).__proto ?? {}) as Record<string, number>;
++  const star = pr.star === 0 ? undefined : w.star, Rstar = star ? star.Rkm : A.R_SUN;
++  const sunDist = len(sub(Sun, P)), sunAng = Math.min(1.2, Rstar / sunDist), omega = 2 * Math.PI * (1 - Math.cos(Math.asin(Math.min(1, Rstar / sunDist))));
++  // (The star's colour by its temperature, a 6,500 K star white; the same light for every colour.)
++  const bb = (T: number): Vec3 => { const k = 1 / T - 1 / 6500, c: Vec3 = [Math.exp(-23587 * k), Math.exp(-26160 * k), Math.exp(-30942 * k)], y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return [c[0] / y, c[1] / y, c[2] / y]; };
++  const tint: Vec3 = star ? bb(star.teffK) : [1, 1, 1];
++  // (How far the eye adapts to the star's light: 1 wholly, the day side as bright as the Earth's; 0 a camera set for the Earth.)
++  const S = star ? star.S : 1, gain = Math.pow(S, 1 - (pr.adapt ?? 1));
+   // (D447) Seen from far planets the Sun's disc is less than a pixel (at Neptune a quarter of one) and falls between
+   // them: drawn at least 1.2 pixels round, as bright in all (not the Earth's: 13 pixels round at its widest view, and
+   // its eclipses reckon with its true size). And no brighter than the picture's numbers hold (half floats, to 65,504):
+   // from Jupiter on, it would be brighter still and drawn black. The Earth's Sun (1.5e4) is as it was.
+-  const camDist = len(sub(Sun, cam.eye)), Rs = earth ? A.R_SUN : Math.max(A.R_SUN, 1.2 * ((cam.fov * RAD) / W) * camDist);
+-  const Ls = Math.min((1 / omega) * (A.R_SUN / Rs) ** 2, 3e4);
+-  const E: Vec3 = o.sunHidden ? [0, 0, 0] : [1, 1, 1], L: Vec3 = o.sunHidden ? [0, 0, 0] : [Ls, Ls, Ls];
++  const camDist = len(sub(Sun, cam.eye)), Rs = earth ? A.R_SUN : Math.max(Rstar, 1.2 * ((cam.fov * RAD) / W) * camDist);
++  const Ls = Math.min((gain / omega) * (Rstar / Rs) ** 2, 3e4);
++  const E: Vec3 = o.sunHidden ? [0, 0, 0] : scale(tint, Math.min(gain, 3e4)), L: Vec3 = o.sunHidden ? [0, 0, 0] : scale(tint, Ls);
++  const h = pr.glow === 0 ? undefined : w.heat;
++  const heat: [number, number, number, number] = h ? [pr.subK ?? h.subK, pr.nightK ?? h.nightK, pr.even ?? h.even, (pr.glow ?? 1) * gain / S] : [0, 0, 0, 0];
++  const heatMean = h ? (pr.meanK ?? h.meanK) : 0;
+   // The Sun on the screen, and how much of it shows (for the lens's spikes).
+   let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1;
+   const sp = project(cam, W, H, Sun);
+   if (!o.sunHidden && sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2) {
+-    const toS = sub(Sun, cam.eye), rs = A.R_SUN / len(toS);
++    const toS = sub(Sun, cam.eye), rs = Rstar / len(toS);
+     const toP = sub(P, cam.eye);
+     let vis = 1 - cover(rs, Math.asin(Math.min(1, (Rg + (atmosphere.on ? 15 : 0)) / len(toP))), angle(toS, toP));
+     let byMoon = 1;
+@@ -177,7 +187,7 @@
+       // exposure set for its disc, so the Moon's bite or ring is seen and not lost in glare. Off as totality comes.
+       const across = (2 * rs) / (cam.fov * RAD);
+       const on = smooth(0.015, 0.03, across) * smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);
+-      if (on > 0) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
++      if (on > 0 && !star) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+     }
+   }
+   const ecl = M ? eclipsesPossible(Sun, M) : { solar: false, lunar: false };
+@@ -195,6 +205,7 @@
+     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+     textures,
+     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
++    heat, heatMean,
+     curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
+   };
+ }
+--- a/src/globe3d/renderer.ts
++++ b/src/globe3d/renderer.ts
+@@ -53,6 +53,7 @@
+   textures: Partial<Record<Slot, WebGLTexture>>;
+   exposure: number; bloom: number; bloomClamp: number; vignette: number; grain: number;
+   curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
++  heat?: [number, number, number, number]; heatMean?: number;
+   detail: { box: [number, number, number, number]; night: boolean } | null;
+   /** (D445) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
+   ovDetail?: { box: [number, number, number, number] } | null;
+@@ -485,6 +486,7 @@
+     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
+     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
+     gl.uniform3fv(u('u_airglow'), f.look.airglow);
++    gl.uniform4fv(u('u_heat'), f.heat ?? [0, 0, 0, 0]); gl.uniform1f(u('u_heatMean'), f.heatMean ?? 0);
+     const db = f.detail?.box ?? [0, 0, 1, 1];
+     gl.uniform1f(u('u_hasDetail'), has('u_detail')); gl.uniform1f(u('u_detNight'), f.detail?.night ? 1 : 0);
+     gl.uniform4f(u('u_detBox'), (db[0] * Math.PI) / 180, (db[1] * Math.PI) / 180, (db[2] * Math.PI) / 180, (db[3] * Math.PI) / 180);
+--- a/src/globe3d/shaders.ts
++++ b/src/globe3d/shaders.ts
+@@ -218,6 +218,7 @@
+ uniform float u_ringTint;                        // (D447) the ring's picture coloured as u_ringCol (its light as its mean)
+ // A made-up world's palette and shape.
+ uniform float u_seed, u_sea, u_ice, u_moist, u_bands, u_glow;
++uniform vec4 u_heat; uniform float u_heatMean;
+ uniform vec3 u_c0, u_c1, u_c2, u_c3, u_c4, u_c5, u_c6;
+ 
+ // ---- noise (gradient noise on an integer hash; seamless on the sphere because it is sampled in 3D)
+@@ -484,6 +485,7 @@
+       water = 0.0;
+     }
+   }
++  if (u_heat.w > 0.0) albedo *= mix(1.0, 0.25, smoothstep(900.0, 1500.0, u_heat.x));
+   float muS = dot(n, l), muN = dot(nrm, l);
+   float r = length(x);
+   vec3 sunT = u_atmo > 0.5 ? transmittance(r, muS) : vec3(1.0);
+@@ -529,6 +531,19 @@
+     col += city * u_lightTint * u_lights * night * (1.0 - 0.7 * cloudOver);
+   }
+   col += emit * mix(1.0, 0.15, day);
++  if (u_heat.w > 0.0) {
++    // (The ground's temperature: its own day and night where the air is thin, evened out under thick air; darker and
++    // lower ground a little hotter. Its light as a black body's: 1.38e6 exp(-25924 / T) of the picture's units.)
++    float own = max(u_heat.y, u_heat.x * pow(max(muS, 0.0), 0.25));
++    float T = mix(own, u_heatMean, u_heat.z) * (1.0 + 0.10 * (0.5 - hNorm));
++    float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
++    if (T > 500.0) {
++      float k = 1.0 / T - 1.0 / 6500.0;
++      vec3 c = exp(-vec3(23587.0, 26160.0, 30942.0) * k);
++      c /= dot(c, vec3(0.2126, 0.7152, 0.0722));
++      col += c * (1.0 - lum) * 1.38e6 * exp(-25924.0 / T) * u_heat.w * (1.0 - 0.6 * cloudOver);
++    }
++  }
+   return col;
+ }
+ 
+--- a/src/globe3d/view.ts
++++ b/src/globe3d/view.ts
+@@ -433,7 +433,7 @@
+     if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
+     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
+     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
+-    if (!own && this.settings.clouds && photo) out.u_clouds = t.clouds;
++    if ((!own || (globalThis as unknown as { __proto?: Record<string, number> }).__proto?.clouds) && this.settings.clouds && photo && t.clouds) out.u_clouds = t.clouds;
+     if (!own && t.night && photo) out.u_night = t.night;
+     if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
+     const need = mapPictureOf(look);
+--- a/src/ui/globe-paint.ts
++++ b/src/ui/globe-paint.ts
+@@ -23,6 +23,14 @@
+   return {
+     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
+     locked: d.tidallyLocked, pressureBar: def.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
++    // (The star's size from its light and its temperature, so that the three agree.)
++    star: { Rkm: Math.sqrt(d.stars[0].luminositySun) * (5772 / d.stars[0].teffK) ** 2 * 695700, teffK: d.stars[0].teffK, S: d.insolationEarth },
++    heat: (() => {
++      const even = 1 - Math.max(0, Math.min(1, (0.1 - def.atmosphere.pressureBar) / 0.09));
++      const subK = Math.max(d.surfaceK, 394 * (d.insolationEarth * (1 - d.albedo)) ** 0.25);
++      const sub = 394 * (d.insolationEarth * (1 - d.albedo)) ** 0.25, mean = Math.min(d.surfaceK, Math.max(sub, 0.9 * d.stars[0].teffK));
++      return { subK: Math.max(sub, Math.min(mean, subK)), nightK: even > 0.5 ? mean : 90, meanK: mean, even };
++    })(),
+   };
+ }
+ 

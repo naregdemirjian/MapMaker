@@ -261,7 +261,7 @@ export interface ShotTransitions {
    */
   inTurn?: boolean;
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
-  front: { show: boolean; color: string; width: number; glow: number };
+  front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
   look?: string;
   /** How ragged fronts are (0: clean; 1: long fingers). */
@@ -270,6 +270,10 @@ export interface ShotTransitions {
   soft?: number;
   /** A glow over the land just taken, fading behind the front (0: none; 1: a third of the way back). */
   wake?: number;
+  /** (D7003) The glow behind the front: its colour (absent: as the line's), and how long it lasts (1: as `wake` says). */
+  wakeColor?: string; wakeLong?: number;
+  /** (D7003) A look chosen for this shot, the clean one too: it does not follow the project's (change-look.ts). */
+  lookOwn?: boolean;
   /** How much fronts mind the land (D142; 0: not at all; 1: mountains up to four times slower, water to cross three and a half). */
   terrain?: number;
 }

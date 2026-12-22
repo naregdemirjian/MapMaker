@@ -1,0 +1,293 @@
+{
+ "placed1000": 8,
+ "placed5000": 3,
+ "placedOneByOne": {
+  "n": 1000,
+  "ms": 3017
+ },
+ "1000-hour-world-terrain": {
+  "ms": [
+   66,
+   131,
+   136
+  ],
+  "sources": 1210,
+  "drawn": 1210
+ },
+ "1000-hour-europe-terrain": {
+  "ms": [
+   126,
+   132,
+   133
+  ],
+  "sources": 1210,
+  "drawn": 410
+ },
+ "1000-hour-close-terrain": {
+  "ms": [
+   4444,
+   139,
+   117
+  ],
+  "sources": 1210,
+  "drawn": 97
+ },
+ "1000-day-world-terrain": {
+  "ms": [
+   131,
+   251,
+   251
+  ],
+  "sources": 4000,
+  "drawn": 4000
+ },
+ "1000-day-europe-terrain": {
+  "ms": [
+   59,
+   123,
+   123
+  ],
+  "sources": 4000,
+  "drawn": 1374
+ },
+ "1000-day-close-terrain": {
+  "ms": [
+   42,
+   86,
+   78
+  ],
+  "sources": 4000,
+  "drawn": 383
+ },
+ "1000-week-world-terrain": {
+  "ms": [
+   193,
+   96,
+   195
+  ],
+  "sources": 3000,
+  "drawn": 3598
+ },
+ "1000-week-europe-terrain": {
+  "ms": [
+   40,
+   86,
+   83
+  ],
+  "sources": 3000,
+  "drawn": 1251
+ },
+ "1000-week-close-terrain": {
+  "ms": [
+   42,
+   78,
+   80
+  ],
+  "sources": 3000,
+  "drawn": 971
+ },
+ "5000-hour-world-terrain": {
+  "ms": [
+   142,
+   287,
+   144
+  ],
+  "sources": 5955,
+  "drawn": 5955
+ },
+ "5000-hour-europe-terrain": {
+  "ms": [
+   86,
+   182,
+   153
+  ],
+  "sources": 5955,
+  "drawn": 2016
+ },
+ "5000-hour-close-terrain": {
+  "ms": [
+   72,
+   74,
+   82
+  ],
+  "sources": 5955,
+  "drawn": 451
+ },
+ "5000-day-world-terrain": {
+  "ms": [
+   506,
+   458,
+   569
+  ],
+  "sources": 20000,
+  "drawn": 20000
+ },
+ "5000-day-europe-terrain": {
+  "ms": [
+   182,
+   196,
+   176
+  ],
+  "sources": 20000,
+  "drawn": 6820
+ },
+ "5000-day-close-terrain": {
+  "ms": [
+   100,
+   106,
+   101
+  ],
+  "sources": 20000,
+  "drawn": 1784
+ },
+ "5000-week-world-terrain": {
+  "ms": [
+   342,
+   241,
+   263
+  ],
+  "sources": 15000,
+  "drawn": 17970
+ },
+ "5000-week-europe-terrain": {
+  "ms": [
+   115,
+   171,
+   198
+  ],
+  "sources": 15000,
+  "drawn": 6239
+ },
+ "5000-week-close-terrain": {
+  "ms": [
+   87,
+   104,
+   118
+  ],
+  "sources": 15000,
+  "drawn": 4821
+ },
+ "one-first-world-terrain": {
+  "ms": [
+   146,
+   136,
+   118
+  ],
+  "sources": 3016,
+  "drawn": 3016
+ },
+ "one-first-europe-terrain": {
+  "ms": [
+   83,
+   85,
+   100
+  ],
+  "sources": 3016,
+  "drawn": 876
+ },
+ "one-first-close-terrain": {
+  "ms": [
+   87,
+   95,
+   90
+  ],
+  "sources": 3016,
+  "drawn": 262
+ },
+ "one-cloud-world-terrain": {
+  "ms": [
+   163,
+   202,
+   201
+  ],
+  "sources": 6000,
+  "drawn": 6000
+ },
+ "one-cloud-europe-terrain": {
+  "ms": [
+   110,
+   121,
+   116
+  ],
+  "sources": 6000,
+  "drawn": 1740
+ },
+ "one-cloud-close-terrain": {
+  "ms": [
+   81,
+   108,
+   100
+  ],
+  "sources": 6000,
+  "drawn": 499
+ },
+ "one-day-world-terrain": {
+  "ms": [
+   141,
+   146,
+   135
+  ],
+  "sources": 4000,
+  "drawn": 4000
+ },
+ "one-day-europe-terrain": {
+  "ms": [
+   83,
+   98,
+   83
+  ],
+  "sources": 4000,
+  "drawn": 1161
+ },
+ "one-day-close-terrain": {
+  "ms": [
+   78,
+   83,
+   84
+  ],
+  "sources": 4000,
+  "drawn": 413
+ },
+ "1000-world-map": {
+  "ms": [
+   112,
+   116,
+   112
+  ]
+ },
+ "1000-europe-map": {
+  "ms": [
+   68,
+   65,
+   76
+  ]
+ },
+ "5000-world-map": {
+  "ms": [
+   432,
+   483,
+   409
+  ]
+ },
+ "5000-europe-map": {
+  "ms": [
+   152,
+   138,
+   165
+  ]
+ },
+ "one-world-map": {
+  "ms": [
+   147,
+   158,
+   199
+  ]
+ },
+ "one-europe-map": {
+  "ms": [
+   97,
+   125,
+   132
+  ]
+ }
+}

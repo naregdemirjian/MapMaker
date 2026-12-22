@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeView as makeStarView, floorToScreen, screenToFloor, standPoint, screenToLonLat, lonLatToScreen, interpolateCamera, orbit3D, move3D, circling, tiltOf, in3D, deepPoint, zoomCameraAt, panCamera, eyeFor, type Camera } from '../src/render-engine/camera.ts';
 import { planeToLonLat, lonLatToPlane } from '../src/world-model/star-map.ts';
+import { opensIn3D, keepSeen } from '../src/ui/star/depth-view.ts';
 
 const W = 1600, H = 900;
 const [lon, lat] = planeToLonLat(12, -7);
@@ -81,4 +82,22 @@ test('flat grows into 3D without a jump', () => {
     assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 12);
     was = v;
   }
+});
+
+test('a map opens in 3D until the flat map is chosen for it, and then as it was last seen (D6001)', () => {
+  const kept = new Map<string, string>(), had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) } });
+  try {
+    assert.equal(opensIn3D('a'), true, 'nothing chosen yet');
+    keepSeen('a', false);
+    assert.equal(opensIn3D('a'), false);
+    assert.equal(opensIn3D('b'), true, 'each map by itself');
+    keepSeen('a', true);
+    assert.equal(opensIn3D('a'), true);
+    keepSeen('a', false);
+    for (let i = 0; i < 900; i++) keepSeen(`other${i}`, i % 2 === 0);
+    assert.equal(opensIn3D('a'), false, 'remembered among many');
+    kept.set('mapmaker.starViews', 'not JSON');
+    assert.equal(opensIn3D('a'), true, 'a spoilt memory is no choice');
+  } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete (globalThis as { localStorage?: unknown }).localStorage; }
 });

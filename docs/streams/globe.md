@@ -7,12 +7,31 @@ Branch `claude/globe` · decisions in `docs/streams/globe-decisions.md`, D1000 t
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: **the overhaul planned** (D1000): `docs/research/globe/overhaul/PLAN.md`, with pictures of
+  today and a first trial. **Nothing built.** Waits for the user: the go and the order; the real Earth's sky;
+  fine shapes by lot; glow true or stronger; two Windows checks and their own speed test (the plan's section 6).
+  Next, on the user's go: step 1 (light), in a sub-session.
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "Globe view."
+- 22 December 2026: "Globe view needs some extremely big improvements, especially for maps that aren't earth.
+  Clouds need to be made and everything like that. And the appearance for non earth like planets as well. I don't
+  know what you could really do to improve it but I'm trusting you to plan and give atleast 10-20 or even more
+  major ideas to greatly improve the appearance and use case of the globe view, espeically for star systems with
+  multiple planets and stuff like that. So right now this is the planning stage of the globe view overhaul. Every
+  part of it needs to be improved. Something else is that we need to change the galaxy backdrop as it is
+  copyrighted, so you need to make your own one that you think looks better, but doesn't need any licenses or
+  anything like that so I can sell this commercially. The appearance of non earth like planets with settings
+  extremely amplified like extremely hot planets and stuff like that should glow. And also we need realistic view
+  options, because I remember I made the star gigantic but it wasn't bright at all and the planet right next to it
+  didn't look bright at all. How light reacts and appears needs great improvement. The lighting the atmospheres of
+  planets. Don't worry about the actual textures of planets right now as that involves the actual planet maps
+  which we will not be doing now. But yeah, plan this giant overhaul. Appearance is #1 priority, and other
+  usability things are extremely important as well. Like the globe working with linked solar systems and all like
+  that. But yeah right now plan, and also plan how you will make this as well."
 
 ## What is yours
 
@@ -39,4 +58,20 @@ second first (`CLAUDE.md`).
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The overhaul's plan and kit**: `docs/research/globe/overhaul/` (D1000). Build its steps in its order unless the
+  user says otherwise; each step ends with pictures made by its kit, before and after.
+- **Looking at the globe here**: `npm ci`, `node scripts/build.mjs`, then the kit's scripts (they use
+  `scripts/ui-shots/lib.mjs`: a server and a test browser of their own). The test browser draws in software: it
+  shows looks, never speed. The page's `window.__globe` is the view (`set`, `goTo`, `frame`, `view`, `world`).
+- **The build copies `data/` into `dist/ui/data/`**: a data file changed after the build is not seen.
+- **The scene program is at 16 pictures** (D437; `test/globe3d-shaders.test.ts` counts them). A new picture needs
+  a place freed: programs by kind of scene (the plan's section 4).
+- **Where the causes live** (other areas' files: read, do not change): the planet's star, light and temperatures in
+  `src/planet/model/physics.ts` (`derive`); day and night in `src/planet/climate/diurnal.ts`; rain, winds and
+  clouds by latitude in `src/planet/climate/`; the app's way to them in `src/ui/planet-engine.ts`; own solar
+  systems in `src/space/own-system.ts`. What the globe is told of an invented planet: `specOf` in
+  `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (no star, no heat, no clouds today).
+- **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
+  should work the size out from the light and the temperature (D1000).

@@ -17,6 +17,7 @@ import { carryKept } from '../drafts.ts';
 import { startJob, jobFor, useJobs } from '../jobs.ts';
 import { Icon } from './Icon.tsx';
 import { NotesCell, SideSwitch } from '../plan/PlanNotes.tsx';
+import { useOnline, OnlineLine, OnlineMark, OnlineNotices, OnlineDialog } from './OnlineSaving.tsx';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -117,6 +118,9 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     store.set({ projects });
     setDeleted(gone);
   };
+  // (D11000) Saving online: done by itself each time this window is looked at (the open project's last changes first).
+  const online = useOnline(refresh, async () => { if (openId) await s.flush(); });
+  const [onlineOpen, setOnlineOpen] = useState(false);
   useEffect(() => {
     Api.examples().then(setExamples).catch(() => setExamples([]));
     Api.deletedProjects().then(setDeleted).catch(() => setDeleted([]));
@@ -325,6 +329,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
               {v === 'deleted' && deleted.length > 0 && <span className="pp-count">{deleted.length}</span>}
             </button>
           ))}
+          <OnlineLine online={online} onOpen={() => setOnlineOpen(true)} />
           <button className="pp-folder" title={s.projectsDir} onClick={() => { Api.showProjectsFolder().catch(fail); }} data-testid="pp-projects-folder">Show projects folder</button>
         </nav>
         <main className="pp-main">
@@ -343,6 +348,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
             {view === 'home' && <>
               {/* (D499, feedback-10) The projects could not be read: said so, with Try again, not "No projects yet". */}
               {s.appUnreachable && <div className="pp-empty" data-testid="pp-unreachable">The projects cannot be read: Map Maker’s service did not answer. <button className="small" onClick={() => { s.loadApp().catch(() => undefined); }} data-testid="pp-try-again">Try again</button></div>}
+              <OnlineNotices online={online} />
               {/* (start-1, D552) The very first start: two big choices, not one line in an empty box. */}
               {!s.projects.length && !s.appUnreachable && <div className="pp-welcome" data-testid="pp-welcome">
                 <button className="pp-big" onClick={() => setAsking('new')} data-testid="pp-welcome-new"><span className="pp-big-icon"><Icon name="plus" size={24} /></span><b>Start a new project</b><small>Choose its first map: the Earth, a planet of your own, a city, the stars…</small></button>
@@ -386,6 +392,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
                         {/* (start-26) Counts that are zero left out; Information lists every count. */}
                         <span className="pp-meta">{d && d.events ? `${d.events} ${d.events === 1 ? 'event' : 'events'} · ` : ''}{d && d.shots ? `${d.shots} ${d.shots === 1 ? 'shot' : 'shots'} · ` : ''}{when(p.modified)}</span>
                       </div>
+                      <OnlineMark p={online.of(p.id)} />
                       <button className="pp-more" aria-label="More" title="More" data-testid={`pp-more-${p.id}`}
                         onClick={(e) => { e.stopPropagation(); setChosen(p.id); const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, menuFor(p)); }}
                         onDoubleClick={(e) => e.stopPropagation()}><Icon name="more" /></button>
@@ -450,6 +457,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
       <input ref={picker} type="file" accept="image/*" hidden data-testid="pp-thumbnail-file"
         onChange={(e) => { const f = e.target.files?.[0], p = pictureFor.current; if (f && p) void setPicture(p, f); }} />
       {asking === 'new' && <NewProject onClose={() => setAsking(null)} />}
+      {onlineOpen && <OnlineDialog online={online} onClose={() => setOnlineOpen(false)} />}
       {asking && typeof asking === 'object' && 'del' in asking && (
         <Modal title="Delete project" onClose={() => setAsking(null)}>
           <p><b>Delete “{asking.del.name}”?</b></p>

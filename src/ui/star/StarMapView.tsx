@@ -10,7 +10,7 @@ import { SideStrip } from './SideStrip.tsx';
 import { STRIP_HEIGHT } from './side-strip.ts';
 import { leant, endGlide } from './depth-view.ts';
 import { nearestStar, neighboursOf, starDistance, distanceFromCentreText, STAR_CLASS_NAMES, STAR_RANKS, type Star } from '../../world-model/stars.ts';
-import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat, DEPTH_FOR } from '../../world-model/star-map.ts';
+import { isStarMap, starMapSettings, lonLatToPlane, planeToLonLat } from '../../world-model/star-map.ts';
 import { STAR_TOOLS, filterStars, addStarAt, deleteSelectedStars, newGroup, finishRoute, placeAt, textAt, finishRegion, deleteSelectedThing } from './tools.ts';
 import { TERRITORY_TOOLS, giveStars, unclaimed, previewBorders, holderAt, standingOf, waveClick, frontArrow } from './territory.ts';
 import { NEW_POWER } from '../../star-borders/plan.ts';
@@ -589,7 +589,9 @@ export function MapView() {
     for (const r of screenRings) {
       const ll = r.map((p) => screenToLonLat(view, p[0], p[1]));
       if (ll.some((x) => !x)) { store.toast('Part of the shape is outside the map. Draw inside the map area.', 'refusal'); return; }
-      rings.push((ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la)));
+      // (D6001) Seen from below the map is the other way round, and so is a ring drawn on it.
+      const ring = (ll as [number, number][]).map(([lo, la]) => lonLatToVec(lo, la));
+      rings.push(view.deep && view.deep.toward[2] < 0 ? ring.reverse() : ring);
     }
     if (!rings.length) { store.toast('The shape is too small. Zoom in or draw a larger area.', 'refusal'); return; }
     const origin = screenToLonLat(view, originScreen[0], originScreen[1]) ?? [0, 0];
@@ -611,6 +613,21 @@ export function MapView() {
   }
 
   const snapRadians = () => Math.max(5e-9, 4 * radiansPerPixel(view));
+
+  /** The corner of a drawn area under the pointer (in 3D, by where the picture shows it). */
+  function vertexAt(p: Pt): number | null {
+    const arr = s.world!.arrangement(s.spaceId);
+    if (!view.deep) {
+      const ll = screenToLonLat(view, p[0], p[1]);
+      return ll ? arr.nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view)) : null;
+    }
+    let best: number | null = null, bd = 8;
+    for (const [id, vr] of arr.vertices) {
+      const q = lonLatToScreen(view, vr.lon / E7, vr.lat / E7), d = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : Infinity;
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
 
   /** The place on a star map under a screen point, in light-years (null off the map or on a planet). */
   function planeAt(p: Pt): [number, number] | null {
@@ -801,18 +818,9 @@ export function MapView() {
       if (tool === 'claim' || tool === 'handle' || tool === 'treaty' || tool === 'measure' || tool === 'wave' || tool === 'front') { drag.current = pan(); return; }
     }
     const wantsPan = e.button === 1 || e.button === 2 || presentation || tool === 'select' || e.shiftKey;
-    // Areas are drawn by hand on the flat map only: in 3D the pointer turns the map instead.
-    if (!presentation && e.button === 0 && view.tilt && (tool === 'vertex' || tool === 'lasso' || tool === 'polygon')) {
-      store.toast('Areas are drawn by hand on the flat map. Press “Map” at the bottom left to see it flat again.');
-      drag.current = pan();
-      return;
-    }
     if (!presentation && e.button === 0 && tool === 'vertex') {
-      const ll = screenToLonLat(view, p[0], p[1]);
-      if (ll) {
-        const vid = s.world.arrangement(s.spaceId).nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view));
-        if (vid !== null) { drag.current = { kind: 'vertex', vid, x: p[0], y: p[1], moved: 0 }; setCursor(p); return; }
-      }
+      const vid = vertexAt(p);
+      if (vid !== null) { drag.current = { kind: 'vertex', vid, x: p[0], y: p[1], moved: 0 }; setCursor(p); return; }
       drag.current = pan();
       return;
     }
@@ -901,8 +909,7 @@ export function MapView() {
     if (polygon.length || (measuring && s.measure.length === 1) || (starsMode && (s.routeDraft.length > 0 || s.regionDraft.length > 0)) || (territoryMode && ((tool === 'claim' && s.claim.brush > 0) || (tool === 'treaty' && s.treatyDraft.length > 0)))) setCursor(p);
     updateHoverStar(p);
     if (tool === 'vertex' && s.world && !presentation) {
-      const ll = screenToLonLat(view, p[0], p[1]);
-      const vid = ll ? s.world.arrangement(s.spaceId).nearestVertex(lonLatToVec(ll[0], ll[1]), 8 * radiansPerPixel(view)) : null;
+      const vid = vertexAt(p);
       if (vid !== hoverVertex) setHoverVertex(vid);
     }
   }
@@ -1283,12 +1290,15 @@ export function MapView() {
     if (round) { store.centreOn(round); return; }
     if (tool === 'polygon') { finishPolygon(); return; }
     if (territoryMode && tool === 'treaty') { finishTreatyLine(); return; }
-    if (tool === 'vertex' && s.world && !view.tilt) {
+    if (tool === 'vertex' && s.world) {
       const p = local(e);
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       const at = lonLatToVec(ll[0], ll[1]);
-      const seg = s.world.arrangement(s.spaceId).nearestSegment(at, 8 * radiansPerPixel(view));
+      // (In 3D eight pixels are more of the map the further off it is.)
+      const beside = view.deep ? ([[8, 0], [0, 8]] as Pt[]).map((q) => screenToLonLat(view, p[0] + q[0], p[1] + q[1])) : [];
+      const reach = Math.max(8 * radiansPerPixel(view), ...beside.map((q) => { const o = q && lonLatToVec(q[0], q[1]); return o ? Math.hypot(o[0] - at[0], o[1] - at[1], o[2] - at[2]) : 0; }));
+      const seg = s.world.arrangement(s.spaceId).nearestSegment(at, reach);
       if (seg) store.execute((w) => cmd.insertBorderVertex(w, { spaceId: store.spaceId, segmentId: seg.s.id, at }));
     }
   }
@@ -1409,9 +1419,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
   const lift = mapHasScale && lookOf('legend.scalePos') === 'bl'
     ? scaleBarReach(view.unit, Number(lookOf('legend.size') ?? 1), Number(lookOf('legend.margin') ?? 24)) + 6 : 0;
   // (D6000) A star map is seen flat, or in 3D, where each star stands at its real height.
-  const tilt = star ? tiltOf(s.camera) : 0, deep = star && in3D(s.camera);
-  const cfg = starMapSettings(space);
-  const turn = Math.round(((s.camera.rotation % 360) + 540) % 360 - 180);
+  const deep = star && in3D(s.camera);
   return (
     <div className="map-hud" style={lift || raise ? { bottom: `${10 + lift + raise}px` } : undefined}>
       <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
@@ -1433,27 +1441,6 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
               onClick={() => s.set({ sideStrip: !s.sideStrip })}
             >Side view</button>
           </div>
-          {(tilt > 0 || turn !== 0) && (
-            <div className="sliders">
-              {deep && <label title="From where the map is seen: 0 is straight above, 90 from the side, 180 straight below">Tilt
-                <input type="range" min={0} max={180} step={1} value={Math.round(tilt)} onChange={(e) => s.setCamera(leant(s.camera, cfg?.radiusLy ?? 50, Number(e.target.value)))} data-testid="tilt-slider" />
-                <span>{Math.round(tilt)}°</span>
-              </label>}
-              <label title="Turn the map round its middle">Turn
-                <input type="range" min={-180} max={180} step={1} value={turn} onChange={(e) => s.setCamera({ ...s.camera, rotation: Number(e.target.value) })} data-testid="turn-slider" />
-                <span>{turn}°</span>
-              </label>
-              {turn !== 0 && <button title="Turn the map back so its top is at the top" onClick={() => s.setCamera({ ...s.camera, rotation: 0 })} data-testid="turn-reset">Straighten</button>}
-              {tilt > 0 && cfg && (
-                <label className="wide" title="Which stars are joined to the map by a stalk. On a crowded map, stalks for the major stars and capitals alone read best. (The same setting as Style › Depth.)">Heights and stalks for
-                  <select value={cfg.depthFor} onChange={(e) => s.execute((w) => cmd.setStarMapOptions(w, space!.id, { depthFor: e.target.value }, 'Change which stars have stalks'))} data-testid="tilt-stalks-for">
-                    {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                    {s.scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}”</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-          )}
         </div>
       )}
     </div>
