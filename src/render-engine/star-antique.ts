@@ -488,7 +488,7 @@ export function drawChartFrame(ctx: CanvasRenderingContext2D, view: View, look: 
     if (o) {
       const k = 1 / lightYearsPerPixel(view), least = 56 * u;
       const across = chartTicks(o[0], k, lo, W - lo, least), down = chartTicks(o[1], k, lo, H - lo, least);
-      const room = lo - zebra - outer, long = Math.min(room * 0.5, 6 * u), short = Math.min(room * 0.28, 3.2 * u);
+      const room = lo - zebra - outer, long = Math.min(room * 0.3, 4.5 * u), short = Math.min(room * 0.17, 2.6 * u);
       if (zebra) {
         // The band of blocks: every second step of the ruler inked, counted from the map's middle.
         const blocks = (origin: number, step: number, from: number, to: number, draw: (a: number, c: number) => void): void => {
@@ -510,8 +510,8 @@ export function drawChartFrame(ctx: CanvasRenderingContext2D, view: View, look: 
         for (const t of across.ticks) { const x = crisp(t.at, hair), l = t.major ? long : short; ctx.moveTo(x, base); ctx.lineTo(x, base - l); ctx.moveTo(x, H - base); ctx.lineTo(x, H - base + l); }
         for (const t of down.ticks) { const y = crisp(t.at, hair), l = t.major ? long : short; ctx.moveTo(base, y); ctx.lineTo(base - l, y); ctx.moveTo(W - base, y); ctx.lineTo(W - base + l, y); }
         ctx.stroke();
-        const size = Math.min((room - long) * 0.92, 10.5 * u * look.num('frame.indexSize'));
-        if (look.on('chart.numbers') && size >= 5 * u) {
+        const size = Math.min((room - long) * 0.95, 10.5 * u * look.num('frame.indexSize'));
+        if (look.on('chart.numbers') && size >= 4 * u) {
           ctx.font = `italic 600 ${size.toFixed(1)}px ${fontCss(look.get('frame.font'))}`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const mid = outer + (room - long) / 2 + size * 0.04;

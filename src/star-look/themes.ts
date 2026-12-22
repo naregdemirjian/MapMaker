@@ -222,7 +222,7 @@ export const THEMES: Theme[] = [
     'places.battle': '#8a2c1c',
     'legend.key': true, 'legend.keyPos': 'tr', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.compass': true, 'legend.titlePos': 'tr',
     'legend.size': 1, 'legend.titleSize': 0.9, 'legend.titleFont': 'cinzel', 'legend.panelOpacity': 0.82, 'legend.panelLine': 0.9, 'legend.margin': 14,
-    'frame.colour': '#3b2a18', 'frame.margin': 13, 'frame.band': 19, 'frame.line': 1, 'frame.font': 'cormorant', 'frame.indexSize': 1,
+    'frame.colour': '#3b2a18', 'frame.margin': 12, 'frame.band': 24, 'frame.line': 1, 'frame.font': 'cormorant', 'frame.indexSize': 1,
     'depth.stalkColour': '#4a3520', 'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 0.9, 'depth.floor': 0.25, 'motion.frontColour': 'one', 'motion.frontOne': '#7a2416',
   }, 'ink', { capital: { 'star.symbol': 'dot', 'name.scale': 0.9 }, major: { 'star.symbol': 'dot', 'name.scale': 1.05 } }, 'template', {
     trade: { 'lanes.colour': '#4a3520', 'lanes.dash': 'solid' }, jump: { 'lanes.colour': '#4a3520' }, patrol: { 'lanes.colour': '#8a2c1c' },
