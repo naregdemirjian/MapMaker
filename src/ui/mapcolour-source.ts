@@ -9,8 +9,8 @@ import { growingWarmth, snowLineOf, type ClimatePicture } from '../terrain/mapco
 /** What the picture reads of a planet's ground source. */
 export type ClimateSource = Pick<GroundSource, 'meshLevel' | 'radiusKm' | 'height' | 'iceM' | 'caps' | 'temp' | 'precip' | 'lapse' | 'bare' | 'bareMean'> & { world: { thin: boolean; life: { vegetation: string } } };
 
-/** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground). */
-const ROCK_TONE = 0.7;
+/** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground, as measured on the Earth: D280; D4015, 0.7 before). */
+const ROCK_TONE = 1;
 
 /**
  * A planet's climate as the satellite colours' picture (`width` × `height`, longitude and latitude): read widely

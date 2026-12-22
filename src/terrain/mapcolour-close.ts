@@ -5,8 +5,9 @@
 // slope: woods end at the tree line and keep to the slopes, then mountain meadow, bare rock, lasting snow above the
 // snow line. Only what the heights and the data say: no grain, no texture.
 import type { DetailGrid } from './detail.ts';
-import { landColour, moistureOf } from './mapcolour.ts';
-import { landTable, CLIMATE_N, TABLE_N } from './mapcolour-climate.ts';
+import { edgeTone, landColour, moistureOf, snowCover, warmTone, EDGE_DRAWN } from './mapcolour.ts';
+import { landTable, smoothLift, CLIMATE_N, TABLE_N } from './mapcolour-climate.ts';
+import { EXAGGERATION, RICH_RELIEF } from './look.ts';
 
 /** The rule's parts over a region, on cells of `d` degrees from its north-west corner (bytes, row by row). */
 export interface LandPatch {
@@ -86,9 +87,29 @@ export function finerFor(p: LandPatch, g: { dLon: number }): number {
 }
 
 const DEG = 180 / Math.PI, M_PER_DEG = 111320;
-/** How rugged the land is around: the mean slope (degrees) over blocks of `B` cells of a grid, smoothed once. */
-export interface Ruggedness { B: number; bw: number; bh: number; mean: Float32Array }
-export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG): Ruggedness {
+/**
+ * (D4015) A simulated planet's bare ground by its slope, over its mean tone (red, green, blue): on the flattest ground
+ * and on the steepest, evenly between on the slope's logarithm. Measured on the Earth's bare ground in this look (its
+ * slope over 10 km): from 1 in 2,000 to 1 in 20 it darkens by 8 steps of lightness and loses a quarter of its yellow.
+ */
+const FLAT_TONE = [1.06, 1.05, 1.04], STEEP_TONE = [0.88, 0.902, 0.928], FLATTEST = Math.log10(5e-4), STEEPEST = Math.log10(0.05);
+/** Slopes read on cells `m` times as large are gentler by `m` to this power (so one measure of a slope serves at every zoom). */
+const SLOPE_SCALE = 0.35;
+/** (D4015) A simulated planet's heights seen broadly: their means over blocks of `b` cells (its snow's hollows are read from them). */
+export interface BroadHeights { b: number; w: number; h: number; mean: Float32Array }
+function broadOf(g: DetailGrid, b = 4): BroadHeights {
+  const w = Math.ceil(g.width / b), h = Math.ceil(g.height / b), mean = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x1 = Math.min(g.width, (i + 1) * b), y1 = Math.min(g.height, (j + 1) * b);
+    let t = 0;
+    for (let y = j * b; y < y1; y++) for (let x = i * b, k = y * g.width + x; x < x1; x++, k++) t += g.data[k];
+    mean[j * w + i] = t / ((x1 - i * b) * (y1 - j * b));
+  }
+  return { b, w, h, mean };
+}
+/** How rugged the land is around: the mean slope (degrees) over blocks of `B` cells of a grid, smoothed once; and, for a planet's own rule (`broad`), its heights seen broadly. */
+export interface Ruggedness { B: number; bw: number; bh: number; mean: Float32Array; broad?: BroadHeights }
+export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG, broad = false): Ruggedness {
   const B = 24, bw = Math.max(1, Math.ceil(g.width / B)), bh = Math.max(1, Math.ceil(g.height / B)), sum = new Float32Array(bw * bh), num = new Float32Array(bw * bh);
   const dy = g.dLat * mPerDeg;
   for (let y = 1; y < g.height - 1; y += 6) {
@@ -106,7 +127,7 @@ export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG): Ruggedness {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) { t += sum[yy * bw + xx]; n++; } }
     mean[y * bw + x] = t / n;
   }
-  return { B, bw, bh, mean };
+  return { B, bw, bh, mean, ...(broad ? { broad: broadOf(g) } : {}) };
 }
 
 /**
@@ -115,11 +136,21 @@ export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG): Ruggedness {
  * grid goes on (`above`, `below`: 0 or 1), `rug` the whole grid's ruggedness and `row0` the band's first row in it;
  * the rows asked for and written are the band's own, without those extra rows.
  */
-export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = ruggednessOf(g, patch.climate?.metresPerDegree), row0 = 0, above = 0, below = 0): { out: Uint8Array; rows: (y0: number, y1: number) => void } {
+export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = ruggednessOf(g, patch.climate?.metresPerDegree, !!patch.climate), row0 = 0, above = 0, below = 0): { out: Uint8Array; rows: (y0: number, y1: number) => void } {
   const W = g.width, H = g.height - above - below, d = g.data, out = new Uint8Array(4 * W * H);
   // (D4009) An invented planet: its own climate's cells, its own size, and what grows by warmth and moisture.
   const cl = patch.climate ?? null, mPerDeg = cl ? cl.metresPerDegree : M_PER_DEG, lapse = cl ? cl.lapse : 0, tab = cl ? landTable() : null, td = tab ? tab.data : null, cd = cl ? cl.data : null;
   const dy = g.dLat * mPerDeg, pw = patch.width, ph = patch.height, north0 = g.north - above * g.dLat;
+  // (D4015) A planet's slopes as its cells would have them at 10 km (bare ground's tone) and at 100 m (walls).
+  const to10 = cl ? (dy / 10000) ** SLOPE_SCALE : 1, to100 = cl ? Math.max(1, (dy / 100) ** SLOPE_SCALE) : 1;
+  // (D4015) A planet's snow in the hollows, two blocks each way: the heights seen broadly along this row, and north and south of it.
+  const br = cl && rug.broad ? rug.broad : null, reach = br ? 2 * br.b : 0, bN = new Float32Array(br ? br.w : 0), bO = new Float32Array(br ? br.w : 0), bS = new Float32Array(br ? br.w : 0);
+  const far = Math.max(1, reach * dy), farK = (EXAGGERATION * Math.max(1 / 6, Math.sqrt((2 * far) / 20000))) / far;
+  const broadRow = (v: number, into: Float32Array): void => {
+    const t = Math.min(br!.h - 1, Math.max(0, v / br!.b - 0.5)), a = Math.floor(t), b = Math.min(br!.h - 1, a + 1), f = t - a;
+    for (let i = 0; i < br!.w; i++) into[i] = br!.mean[a * br!.w + i] * (1 - f) + br!.mean[b * br!.w + i] * f;
+  };
+  const broadAt = (l: Float32Array, u: number): number => { const t = Math.min(l.length - 1, Math.max(0, u / br!.b - 0.5)), a = Math.floor(t); return l[a] + (l[Math.min(l.length - 1, a + 1)] - l[a]) * (t - a); };
   // (Where its sea lies frozen, for the colours' alpha: each column's place in that picture.)
   const fz = cl ? cl.frozen : null, fzA = new Int32Array(fz ? W : 0), fzB = new Int32Array(fz ? W : 0), fzF = new Float32Array(fz ? W : 0);
   if (fz) for (let x = 0; x < W; x++) {
@@ -127,6 +158,9 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
     fzA[x] = ((i % fz.width) + fz.width) % fz.width; fzB[x] = (((i + 1) % fz.width) + fz.width) % fz.width; fzF[x] = u - i;
   }
   const open = [0, 0, 0], woods = [0, 0, 0], line = new Float32Array(pw * 10), rugRow = new Float32Array(W);
+  // (D4015) How far a planet's land is a mountain range, cut up by valleys (1), not smooth high ground (0): by its mean
+  // slope, which in ranges is steeper the finer the cells are and on smooth ground is not.
+  const rangeRow = new Float32Array(cl ? W : 0), rangeTo = 7 * Math.min(2, (600 / dy) ** SLOPE_SCALE);
   // (Each cell's place in the patch, the same for every row.)
   const pxAt = new Int32Array(W), pxF = new Float32Array(W);
   for (let x = 0; x < W; x++) {
@@ -164,22 +198,32 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const bv = Math.min(rug.bh - 1, Math.max(0, (row0 + y + 0.5) / rug.B - 0.5)), by0 = Math.floor(bv), by1 = Math.min(rug.bh - 1, by0 + 1), fb = bv - by0;
         for (let x = 0; x < W; x++) {
           const bu = Math.min(rug.bw - 1, Math.max(0, (x + 0.5) / rug.B - 0.5)), bx0 = Math.floor(bu), bx1 = Math.min(rug.bw - 1, bx0 + 1), fx = bu - bx0;
-          rugRow[x] = ss((rug.mean[by0 * rug.bw + bx0] * (1 - fx) + rug.mean[by0 * rug.bw + bx1] * fx) * (1 - fb) + (rug.mean[by1 * rug.bw + bx0] * (1 - fx) + rug.mean[by1 * rug.bw + bx1] * fx) * fb, 1.5, 7);
+          const mean = (rug.mean[by0 * rug.bw + bx0] * (1 - fx) + rug.mean[by0 * rug.bw + bx1] * fx) * (1 - fb) + (rug.mean[by1 * rug.bw + bx0] * (1 - fx) + rug.mean[by1 * rug.bw + bx1] * fx) * fb;
+          rugRow[x] = ss(mean, 1.5, 7);
+          if (cl) rangeRow[x] = ss(mean, 1.7, rangeTo);
         }
       }
       const r0 = (y + above) * W, rn = Math.max(0, y + above - 1) * W, rs = Math.min(g.height - 1, y + above + 1) * W;
       // (A planet's frozen sea: this row's place in its picture.)
       let fzRa = 0, fzRb = 0, fzT = 0;
       if (fz) { const fv = Math.min(fz.height - 1, Math.max(0, ((90 - lat) / 180) * fz.height - 0.5)), j = Math.min(Math.max(0, fz.height - 2), Math.floor(fv)); fzRa = j * fz.width; fzRb = Math.min(fz.height - 1, j + 1) * fz.width; fzT = fv - j; }
+      let broadRead = false;
       for (let x = 0; x < W; x++) {
         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
-        let share: number, plants: number, ice = 0, sl = 0, tlc = tl0;
+        let share: number, plants: number, ice = 0, sl = 0, tlc = tl0, rain = 0, moist = 0, atSea = 0;
         if (cl) {
           // (D4009) An invented planet. The cell's own warmth: the climate's at sea level, colder with the cell's height.
-          const fall = lapse * (h > 0 ? h : 0), warmth = line[p + 6] * e + line[q + 6] * f - fall, wg = ss(warmth + 0.5 * fall, 0, 12);
+          const fall = lapse * (h > 0 ? h : 0), warmth = line[p + 6] * e + line[q + 6] * f - fall, wg = warmTone(warmth);
           open[0] = line[p + 3] * e + line[q + 3] * f; open[1] = line[p + 4] * e + line[q + 4] * f; open[2] = line[p + 5] * e + line[q + 5] * f;
           open[0] += (line[p] * e + line[q] * f - open[0]) * wg; open[1] += (line[p + 1] * e + line[q + 1] * f - open[1]) * wg; open[2] += (line[p + 2] * e + line[q + 2] * f - open[2]) * wg;
           share = 0; plants = 0;
+          rain = line[p + 7] * e + line[q + 7] * f; moist = moistureOf(rain, warmth + 0.5 * fall); atSea = warmth + fall;
+          // (D4015) Bare ground pale where it is flat, darker the steeper it is, as measured on the Earth's.
+          if (h >= -20) {
+            const ax = (d[r0 + Math.min(W - 1, x + 1)] - d[r0 + Math.max(0, x - 1)]) / dx2, ay = (d[rn + x] - d[rs + x]) / (2 * dy);
+            const st = Math.min(1, Math.max(0, (Math.log10(Math.sqrt(ax * ax + ay * ay) * to10 + 1e-6) - FLATTEST) / (STEEPEST - FLATTEST)));
+            for (let k = 0; k < 3; k++) open[k] *= FLAT_TONE[k] + (STEEP_TONE[k] - FLAT_TONE[k]) * st;
+          }
           if (cl.plants) {
             // What grows there, by its warmth and by its rain against what the air takes back: read between the table's
             // entries. High up the air takes back less, but only half as much less as the cold alone would say: the
@@ -187,11 +231,12 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
             // by a quarter, Priestley and Taylor; the far rule's measure, made for warmth by latitude, by a half). So a
             // desert's mountains stay bare, and a dry land's are grass before they are woods.
             const wu = Math.min(tab!.nw - 1.001, Math.max(0, (warmth - tab!.warmth0) * tab!.perDegree)), wi = Math.floor(wu), wf = wu - wi;
-            const mu = Math.min(tab!.nm - 1.001, Math.max(0, moistureOf(line[p + 7] * e + line[q + 7] * f, warmth + 0.5 * fall) * (tab!.nm - 1))), mi = Math.floor(mu), mf = mu - mi;
+            const mu = Math.min(tab!.nm - 1.001, Math.max(0, moist * (tab!.nm - 1))), mi = Math.floor(mu), mf = mu - mi;
             const a = TABLE_N * (mi * tab!.nw + wi), b = a + TABLE_N, c = a + TABLE_N * tab!.nw, dd = c + TABLE_N, w00 = (1 - wf) * (1 - mf), w10 = wf * (1 - mf), w01 = (1 - wf) * mf, w11 = wf * mf;
             share = td![a + 6] * w00 + td![b + 6] * w10 + td![c + 6] * w01 + td![dd + 6] * w11; plants = td![a + 7] * w00 + td![b + 7] * w10 + td![c + 7] * w01 + td![dd + 7] * w11;
-            const veg = ss(plants, 0.03, 0.5);
+            const veg = ss(plants, 0.03, 0.5), rim = edgeTone(plants, wg);
             for (let k = 0; k < 3; k++) {
+              open[k] *= 1 + (EDGE_DRAWN[k] - 1) * rim;
               open[k] += (td![a + k] * w00 + td![b + k] * w10 + td![c + k] * w01 + td![dd + k] * w11 - open[k]) * veg;
               woods[k] = td![a + 3 + k] * w00 + td![b + 3 + k] * w10 + td![c + 3 + k] * w01 + td![dd + 3 + k] * w11;
             }
@@ -212,14 +257,43 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const tan = Math.sqrt(sx * sx + sy * sy), r = rugRow[x];
         // (Flat low land far under every line: the open land and the woods by their share, nothing to work out.)
         if (h < tl - 400 && (tan < 0.02 || r === 0) && ice < 0.3) { landColour(open, 0, woods, 0, Math.min(0.96, share * (1 - 0.45 * r)), plants, 0, 0, 0, 0, out, o, 255); continue; }
-        const slope = Math.atan(tan) * DEG;
+        const slope = Math.atan(tan) * DEG, wall = cl ? Math.atan(tan * to100) * DEG : slope;
         // (A slope that rises to the pole looks at the sun: its lines lie higher; the shady side's lower.)
-        const sun = tan > 1e-5 ? Math.min(1, Math.max(-1, (north * sy) / tan)) * Math.min(1, slope / 15) : 0;
+        const sun = tan > 1e-5 ? Math.min(1, Math.max(-1, (north * sy) / tan)) * Math.min(1, wall / 15) : 0;
         const up = ss(h, tl - 110 + 120 * sun, tl + 110 + 120 * sun);
         // (Woods keep to the slopes, the valley floors open.)
         const woodsA = Math.min(0.96, Math.max(0, share * (1 + r * (0.9 * ss(slope, 3, 14) - 0.45)))) * (1 - up);
         const thin = ss(h, tl + 150, Math.max(tl + 500, sl - 150));
         const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
+        if (cl) {
+          // (D4015) A planet's snow ends at a line on the ground, as sharp as its cells: within the height a cell climbs.
+          // In a dry land it lies thin near that line; walls shed it; and where next to nothing falls there is none. Meadow and rock by height only where plants grow
+          // below them: a desert's mountains are its own ground, greyer the colder it is, up to the snow.
+          const wet = ss(plants, 0.1, 0.4), dry = 1 - ss(moist, 0.15, 0.5), edge = Math.min(160 + 0.06 * dy, Math.max(12, 0.9 * tan * dy)), steep = ss(wall, 33, 46) * r;
+          // Snow drifts into the hollows and is blown from the ridges, much in a dry land, little in a wet one (whose crests
+          // keep their snow): the line lies lower in the one, higher on the other, by how far the place lies under (over)
+          // the mean of what surrounds it.
+          const drift = 100 + 400 * dry;
+          let hollow = 0, snow = 0;
+          if (h > sl - 820 - 0.06 * dy) {
+            if (br) {
+              if (!broadRead) { const v = row0 + y + 0.5; broadRow(v - reach, bN); broadRow(v, bO); broadRow(v + reach, bS); broadRead = true; }
+              hollow = (broadAt(bN, x + 0.5) + broadAt(bS, x + 0.5) + broadAt(bO, x + 0.5 - reach) + broadAt(bO, x + 0.5 + reach)) / 4 - h;
+            }
+            // (And smooth high ground catches no snow of its own as ranges do: in a dry land its line is that much higher.)
+            const at = sl + (1 - rangeRow[x]) * smoothLift(rain, atSea) + 160 * sun - Math.min(drift, Math.max(-drift, (1 + 5 * dry) * hollow));
+            snow = ss(h, at - edge, at + edge) * snowCover(rain) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
+          }
+          landColour(open, 0, woods, 0, woodsA, plants, up, thin * wet, Math.max(ss(h, (tl + sl) / 2, sl - 50) * wet, steep), snow, out, o, 255);
+          // The Earth's snow has its shapes from the richer relief's soft shadow in the hollows (D359), which a planet's
+          // drawing does not have: here the snow alone has it, from the planet's heights, at most as dark as the Earth's
+          // and coming on three times as soon (by eye, beside the Himalaya's snow in the app).
+          if (hollow > 0 && snow > 0.02) {
+            const q = 3 * hollow * farK, dim = 1 - ((1.4 * RICH_RELIEF.hollow * q) / (1 + q)) * snow;
+            out[o] = out[o] * dim + 0.5; out[o + 1] = out[o + 1] * dim + 0.5; out[o + 2] = out[o + 2] * dim + 0.5;
+          }
+          continue;
+        }
         // (D4012) The data's ice reaches under the snow line by its share: the white ends along the heights (a height
         // 475 m lower where the cell is all ice), not along the data's 4.9 km cells (before: a soft straight smear).
         const icy = ss(ice, 0.35, 0.7);
@@ -255,7 +329,7 @@ export const HALO = 4;
 
 /** A grid's bands (`n` of them, or fewer), each with what it needs. */
 export function bandsOf(g: DetailGrid, patch: LandPatch, n: number, half = g.width * g.height > 1.5e6): BandJob[] {
-  const rug = ruggednessOf(g, patch.climate?.metresPerDegree), finer = finerFor(patch, half ? { dLon: g.dLon * 2 } : g), jobs: BandJob[] = [];
+  const rug = ruggednessOf(g, patch.climate?.metresPerDegree, !!patch.climate), finer = finerFor(patch, half ? { dLon: g.dLon * 2 } : g), jobs: BandJob[] = [];
   const per = Math.max(64, 2 * Math.ceil(g.height / Math.max(1, n) / 2));
   for (let y0 = 0; y0 < g.height; y0 += per) {
     const y1 = Math.min(g.height, y0 + per), top = Math.min(HALO, y0), bottom = Math.min(HALO, g.height - y1);
@@ -287,7 +361,7 @@ export function bandColours(j: BandJob): Uint8Array {
   const t2 = j.top / 2, own2 = Math.ceil((j.top + j.rows) / 2) - t2, b2 = h2 - t2 - own2, ca = Math.min(1, t2), cb = Math.min(1, b2), sa = Math.min(1, t2 - ca), sb = Math.min(1, b2 - cb);
   const first = t2 - ca - sa, count = sa + ca + own2 + cb + sb;
   const g2 = { width: w2, height: count, data: d2.subarray(first * w2, (first + count) * w2), west: j.west, north: j.north - first * 2 * j.dLat, dLon: 2 * j.dLon, dLat: 2 * j.dLat } as unknown as DetailGrid;
-  const rug2: Ruggedness = { ...j.rug, B: j.rug.B / 2 };
+  const rug2: Ruggedness = { ...j.rug, B: j.rug.B / 2, ...(j.rug.broad ? { broad: { ...j.rug.broad, b: j.rug.broad.b / 2 } } : {}) };
   const c = gridColourer(g2, patch, rug2, (j.y0 - j.top) / 2 + first + sa, sa, sb);
   const n2 = ca + own2 + cb;
   c.rows(0, n2);

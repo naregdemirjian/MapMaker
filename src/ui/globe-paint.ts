@@ -5,7 +5,7 @@ import { terrainSourceOf, simOf } from '../world-model/world-settings.ts';
 import { noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import { SEA_FROM_SPACE, type Stop } from '../terrain/look.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { derive } from '../planet/model/physics.ts';
+import { derive, withAirAsItIs } from '../planet/model/physics.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
 
 /** Whether a map is of an invented planet (a simulated one, D156, or a generated one, D97). */
@@ -22,9 +22,13 @@ export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'
   // what the planet gets, but one star is drawn), its face's fine shapes by the planet's own seed.
   if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } };
   const d = derive(def), main = d.stars[0];
+  // (D1008) Its air as it is (D261: none where the planet cannot hold it, for the planets whose model reckons so, the
+  // second calculation's): the Planet Studio says of such a planet that its air has leaked away, its ground's heat
+  // is reckoned without air, and the globe drew a sky over it.
+  const pressureBar = (def.engine === 2 ? withAirAsItIs(def) : def).atmosphere.pressureBar;
   return {
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
-    locked: d.tidallyLocked, pressureBar: def.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
+    locked: d.tidallyLocked, pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
     star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed, massSun: main.massSun },
   };
 }
