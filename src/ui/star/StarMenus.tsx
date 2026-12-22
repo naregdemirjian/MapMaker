@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, store, type StarMode, type StarTool, type Tool } from '../store.ts';
 import { STAR_RANKS, STAR_VISIBILITY, type Star } from '../../world-model/stars.ts';
+import { in3D } from '../../render-engine/camera.ts';
 import { STAR_TOOLS, addStarAt, filterStars, growSelection, newGroup, placeAt, textAt, wrapRegion } from './tools.ts';
 import { STAR_MODES, powersOf } from './StarPanels.tsx';
 import { TERRITORY_TOOLS, zonesOf, newEntity } from './territory.ts';
@@ -137,6 +138,7 @@ function search(text: string): Found[] {
   command('gen', 'Add stars…', () => s.set({ dialog: 'add-stars' }), 'add stars,new stars,random,real stars');
   command('import', 'Import a star list…', () => s.set({ dialog: 'import-stars' }), 'spreadsheet,csv,excel,xlsx,import,list');
   command('reframe', 'Centre and direction…', () => s.set({ dialog: 'reframe' }), 're-centre,recentre,centre,center,turn,rotate,tilt,plane,orientation');
+  command('see', in3D(s.camera) ? 'See the flat map' : 'See the map in 3D', () => s.seeStars(!in3D(s.camera)), '3d,view,tilt view,flat,map,depth,space');
   command('save-list', 'Save the star list', () => saveStarList(w, s.spaceId, w.get('map_space', s.spaceId)?.name ?? 'Star map'), 'spreadsheet,csv,excel,export,save,list');
   command('group', 'New group', () => { s.setStarMode('stars'); newGroup(s.starIds); }, 'group');
   command('hidden', s.showHiddenStars ? 'Stop showing hidden stars as ghosts' : 'Show hidden stars as ghosts', () => s.set({ showHiddenStars: !s.showHiddenStars }), 'hidden,ghosts');

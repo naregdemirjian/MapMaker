@@ -6,7 +6,11 @@ Branch `claude/disasters` · decisions in `docs/streams/disasters-decisions.md`,
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D7001 (Looks' step 1).
+- 22 December 2026: set up. The branch starts from the joined copy at D7001 (Looks' step 1).
+- 22 December 2026: **the overhaul is planned and designed** (D13000): `docs/research/disasters/OVERHAUL_PLAN.md`, with
+  photographs of today and designs in `docs/research/disasters/overhaul/`. Nothing built yet. **Next: its step 1** (the
+  nuclear strike's looks: Symbol, Realistic, Rings; the row of pictures that picks them), once the user has said yes
+  to the three questions at the end of the plan's §9 (the usual look; the split with the Looks page; coast towns).
 
 ## What the user asked for
 
@@ -14,6 +18,25 @@ In the user's words, added to as they give the tasks.
 
 - 22 December 2026: "disasters and that sort of stuff, like nuclear bombs and those kind of effects", "that I could add
   onto an earth map". Not the effects of the Looks page: those are area 7's.
+- 22 December 2026: "Ok so disasters and effects on the map need a big overhaul. I'm talking about placeable effects
+  like disasters, nuclear bombs, droughts, and all the sorts. Not stuff like drop shadow and stuff like that. These
+  things need a massive overhaul. And the main problem I'm getting now is that it's so shitty and inconvenient trying to
+  edit them. They need easily editable looks, and appearances. Default looks for each one. I'll give you an example,
+  and you should use this example to help with all the other disasters and placeable effects: A nuclear bomb. I place
+  it down and it gives me this look I don't want, so I should be able to go somewhere and there is a couple options for
+  the appearance of the nuclear bomb. One default is a symbol view, which is pretty much just a very minimalistic view
+  of the nuclear bomb, that clearly clarifies to any viewers of this map that a nuclear bomb dropped here. And then
+  other defaults like a realistic one which actually plays a birds eye view animation of a nuclear bomb. And the size
+  depends on what the user clarifies. And also options for the radiation smoke and everything like that. Right now the
+  radiation smoke looks absolutely horrible. I don't want to see that shit. It shouldn't be a default. So plan out the
+  looks, the appearance of nuclear bombs. See how it would look if there were thousands going off at the same time, if
+  it looks bad when there's thousands or if it works together to actually give a really good representation of a
+  nuclear war. Do this with all the different views, and with all the different disasters. One important thing as well
+  is that if multiple happen at the same time, for anything, it looks extremely repetitive. And another thing is, some
+  effects work very poorly in terms of, sometimes placing a massive drought, the effects actually spreads over the
+  coast and into the sea which is really strange. And the animation of stuff like that looks really horrible. So yeah
+  plan and design and truly think how this will be done. As appearance of these, especially when a lot of them is
+  happening, is a top priority."
 
 ## What is yours
 
@@ -56,4 +79,21 @@ The tests above; a look in the test browser on an Earth map at the user's size (
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The plan of the overhaul** is `docs/research/disasters/OVERHAUL_PLAN.md` (D13000): its steps table and its
+  progress table say what is next. Build one step a sub-session.
+- **Photographing the app**: `docs/research/disasters/overhaul/README.md`; `lib.mjs` there opens an Earth map at the
+  user's size (the window must be 2,552 × 1,308 for a map of 1,916 × 1,118) and holds the helpers. A photograph in
+  software drawing takes 10 to 90 seconds; a thousand strikes placed one by one take 3 seconds, by the brush 10 ms.
+- **Where things lie on the sea today**: only drought, earthquake, wildfire and bombardment are placed with "land
+  only" (`defaultLook` in `disasters.ts`); a thing without a look (kept from before D362, or made by the Conditions
+  tool) lies on everything. `fieldLand()` in `map-renderer.ts` gives the land's picture, and none where a map has
+  neither an Earth coast nor heights.
+- **A brushed set** (`addDisasterScatter`) is three conditions for all its strikes and carries no `disaster` tag: it
+  cannot be chosen. The plan's step 2 makes it one thing.
+- **The globe** shows conditions only in its "Map" look (it lays the map's picture over the sphere).
+- `src/world-model/view-fields.ts`, listed above as this area's, is about how maps are seen, not about conditions:
+  left alone until the parent says whose it is.
+- With the Looks area: the split recommended in the plan's §7 waits for the user's yes. Until then change none of
+  their files and do not build the strike's looks.

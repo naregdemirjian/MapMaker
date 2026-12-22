@@ -98,7 +98,7 @@ if (!app.requestSingleInstanceLock()) {
       if (window && !window.isDestroyed() && !window.isMaximized() && !window.isFullScreen()) window.setBounds(screen.getDisplayMatching(window.getBounds()).workArea);
     }, 500);
   };
-  const { server, registry } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, chooseProgram, openFile, windowFull, settingsFile: join(app.getPath('userData'), 'kept-settings.json'), tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
+  const { server, registry, online } = createAppServer({ projectsDir, staticDir, appVersion: version, chooseFolder, chooseProgram, openFile, windowFull, settingsFile: join(app.getPath('userData'), 'kept-settings.json'), tileCacheDir: join(app.getPath('userData'), 'terrain-tiles'), photoCacheDir: join(app.getPath('userData'), 'photo-tiles') });
 
   const listen = (port: number, attempts = 20): Promise<string> => new Promise((resolve, reject) => {
     const onError = (e: NodeJS.ErrnoException) => {
@@ -194,6 +194,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
+    online.saveChanged(); // (D11000) what changed goes online before Map Maker quits
     registry.closeAll(true);
     server.close();
   });
