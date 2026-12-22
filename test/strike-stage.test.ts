@@ -63,6 +63,7 @@ test('"changed" is said of what the look shown has set, not of what is kept from
   assert.equal(strikeByHand(look('symbol', { style: sign })), true);
   assert.equal(strikeByHand(look('realistic', { style: sign })), false, 'its sign is kept for when it is a Symbol again');
   assert.equal(strikeByHand(look('realistic', { style: { ...sign, playSeconds: 30 } })), true);
-  assert.equal(strikeByHand(look('rings')), false);
+  assert.equal(strikeByHand(look('rings', { style: { arrive: 'drop', glow: 2 } })), false);
+  assert.equal(strikeByHand(look('rings', { style: { ringSeconds: 3 } })), true);
   assert.equal(strikeByHand(look('rings', { extras: { smoke: true } })), true);
 });

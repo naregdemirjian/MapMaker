@@ -9,7 +9,7 @@ import { assetUrl } from '../../../render-engine/assets.ts';
 import { STRIKE_LOOK, strikeOf, strikeWearer, type StrikeLook } from '../../../domain/strike-look-commands.ts';
 import { wearLook } from '../../../domain/looks-store.ts';
 import { strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
-import { changeStrike, giveFirstLook, giveNamedStrike, giveReadyStrike, giveToMap, newStrikeLook, STRIKE_PATHS, strikeAsFirst, strikeByHand, strikeKind, strikeLookToThis, strikeLookedAt, strikeShown, strikeSubject, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
+import { changeStrike, giveFirstLook, giveNamedStrike, giveReadyStrike, giveToMap, newStrikeLook, strikeAsFirst, strikeByHand, strikeKind, strikeLookToThis, strikeLookedAt, strikePaths, strikeShown, strikeSubject, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
 import { stageClock } from '../../stage-clock.ts';
 import { editAll } from '../../look-edit.ts';
 import { Api } from '../../api.ts';
@@ -141,7 +141,7 @@ export function StrikePart({ sub, part }: { sub: StrikeSubject; part: string }) 
           {old.length > 1 && <button type="button" className="small" onClick={() => giveFirstLook(old.map((th) => th.id))} data-testid="strike-give-first-all">Give all {strikeCount(old).toLocaleString('en')} from before one</button>}</div></div>
         : <ManyEvents rows={rows} name="the one shown" alike={alike}>
           <Settings sub={sub} part={part} l={l} d={alone ? worn!.value : first} />
-          <AlikeFoot paths={(STRIKE_PATHS[part] ?? []).map((p) => ['style', ...p.split('.')])} name={partTabs(strikeKind(l)).find((x) => x.id === part)?.name ?? 'Look'} />
+          <AlikeFoot paths={strikePaths(l.appearance, part).map((p) => ['style', ...p.split('.')])} name={partTabs(strikeKind(l)).find((x) => x.id === part)?.name ?? 'Look'} />
         </ManyEvents>}
       {alone ? changed && <LookFoot name={worn!.name} own more={n} again={() => (many ? giveNamedStrike(sub, worn!.id) : editAll((x) => wearLook(x, worn!.id, [strikeWearer(sub.strike)])))} toThis={many ? undefined : () => strikeLookToThis(sub)} back={() => undefined} />
         : byHand && <LookFoot name={name} own={false} again={() => undefined} back={() => strikeAsFirst(sub, l.appearance)} />}

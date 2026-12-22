@@ -89,15 +89,16 @@ export function strikeShown(w: World, sub: StrikeSubject): StrikeShown {
   const th = sub.strike ? strikeOf(w, sub.strike) : null, has = th ? strikeLookOf(th.look) : projectStrikeLook(w), worn = lookNamed<StrikeLook>(w, wornStrikeLook(w, sub.strike)) ?? null;
   return { look: has ?? (th ? strikeLookOf(strikeLookAfter(th, {}))! : USUAL_STRIKE), before: !!th && !has, worn, changed: !!worn && !!has && ownWay(STRIKE_LOOK, worn.value, has) };
 }
-/** The settings each part holds. */
-export const STRIKE_PATHS: Record<string, string[]> = {
-  sign: ['sign', 'image', 'size', 'byYield', 'colour', 'disc', 'yieldText'], come: ['arrive', 'arriveSeconds', 'shake', 'flash', 'ringSeconds'], waves: ['waves', 'waveReach', 'waveColour'], play: ['playSeconds', 'larger', 'trueSize'], ball: ['parts.flash', 'parts.fireball', 'fireColour'], shock: ['parts.shock'],
-  cloud: ['parts.cloud', 'cloudColour'], ground: ['parts.ground', 'parts.fires'], rings: [...RINGS.flatMap((r) => [`ringsShown.${r.id}`, `ringColours.${r.id}`]), 'ringNames'], line: ['ringWidth', 'ringTint', 'trueSize'], stays: ['stays', 'glow', 'faint', 'smoke', 'fallout', 'zone', 'name'],
+/** The settings each part holds; *Coming* and *What stays* hold others in a Symbol than in Rings or Realistic. */
+const STRIKE_PATHS: Record<string, string[]> = {
+  sign: ['sign', 'image', 'size', 'byYield', 'colour', 'disc', 'yieldText'], come: ['arrive', 'arriveSeconds', 'shake', 'flash'], waves: ['waves', 'waveReach', 'waveColour'], play: ['playSeconds', 'larger', 'trueSize'], ball: ['parts.flash', 'parts.fireball', 'fireColour'], shock: ['parts.shock'],
+  cloud: ['parts.cloud', 'cloudColour'], ground: ['parts.ground', 'parts.fires'], rings: [...RINGS.flatMap((r) => [`ringsShown.${r.id}`, `ringColours.${r.id}`]), 'ringNames'], line: ['ringWidth', 'ringTint', 'trueSize'], stays: ['stays', 'smoke', 'fallout', 'zone', 'name'],
 };
+export const strikePaths = (a: Appearance, part: string): string[] => (part === 'come' && a === 'rings' ? ['ringSeconds'] : part === 'stays' && a === 'symbol' ? ['glow', 'faint', ...STRIKE_PATHS.stays] : STRIKE_PATHS[part] ?? []);
 /** Whether anything is set by hand in the parts it has: what was set of another ready-made look is kept, and does not count. */
 export function strikeByHand(l: StrikeLook): boolean {
   const has = { ...l.extras, ...l.style } as Record<string, unknown>;
-  return partTabs(strikeKind(l)).some((p) => (STRIKE_PATHS[p.id] ?? []).some((path) => { const [k, n] = path.split('.'), v = n ? (has[k] as Record<string, unknown> | undefined)?.[n] : has[k]; return v !== undefined; }));
+  return partTabs(strikeKind(l)).some((p) => strikePaths(l.appearance, p.id).some((path) => { const [k, n] = path.split('.'), v = n ? (has[k] as Record<string, unknown> | undefined)?.[n] : has[k]; return v !== undefined; }));
 }
 /** What is designed as the head and the strip name it: its look's kind. */
 export const strikeKind = (l: StrikeLook) => `strike-${l.appearance}` as const;
