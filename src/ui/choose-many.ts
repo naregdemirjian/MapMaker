@@ -3,9 +3,11 @@
 // point chosen, those; otherwise countries (D189, MapView.tsx).
 import { boxStrikes } from './strike-stage.ts';
 import { store } from './store.ts';
-import { lonLatToScreen, rotatePoint, type View } from '../render-engine/camera.ts';
+import { lonLatToVec } from '../geo-kernel/vec.ts';
+import { lonLatToScreen, rotatePoint, screenToLonLat, type View } from '../render-engine/camera.ts';
 import { thingKind, type ThingKind } from './look-carry.ts';
 import { onTurnedLabel } from '../render-engine/label-style.ts';
+import { chosenMarks } from './look-marks.ts';
 
 type Pt = [number, number];
 /** What the thing chosen is (null: nothing with looks). */
@@ -17,10 +19,12 @@ const isPlace = (k: ThingKind | null) => k === 'city' || k === 'person';
 const isShape = (k: ThingKind | null) => k === 'area' || k === 'line' || k === 'point';
 
 /** The city or person under a point of the map, the topmost. */
-export function placeAt(view: View, p: Pt): string | null {
+export function placeAt(view: View, p: Pt, reach = 11): string | null {
   const r = store.renderer;
-  return [...r.lastCharacters, ...r.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(11, 'r' in c ? (c.r as number) * view.unit : 0); })?.entity ?? null;
+  return [...r.lastCharacters, ...r.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(reach, 'r' in c ? (c.r as number) * view.unit : 0); })?.entity ?? null;
 }
+/** The country whose land is under a point of the map. */
+function landAt(view: View, p: Pt): string | null { const ll = screenToLonLat(view, p[0], p[1]); return ll && store.engine && store.layerId ? store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(ll[0], ll[1]), store.time) : null; }
 const shapeAt = (view: View, p: Pt): string | null => { const [x, y] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation); return store.renderer.featureAt(x, y); };
 
 /** (D7008) Whose name is under a point of the map: of a country, a city or a person, an area, a line or a point. */
@@ -32,16 +36,19 @@ function nameAt(view: View, p: Pt): { on: 'entity' | 'feature'; id: string } | n
 
 /** Ctrl and a press: whether it was for a place or a shape (else the country there, as before). On the Looks page with nothing chosen: whatever is pressed. */
 export function ctrlPress(view: View, p: Pt): boolean {
-  const k = chosenKind(), first = !store.selection && store.pageNow() === 'looks';
-  // (D7008) A name pressed where names are designed: that thing with those chosen, a country's beside a city's too.
-  const name = store.pageNow() === 'looks' && store.lookPart === 'name' ? nameAt(view, p) : null;
-  if (name && (first || name.on === store.selection?.kind)) { store.pick(name.on, name.id, { ctrlKey: true }, []); return true; }
-  const place = isPlace(k) || first ? placeAt(view, p) : null;
+  // (D7009) On the Looks page whatever is pressed, with whatever is chosen.
+  const looks = store.pageNow() === 'looks' && (!store.selection || !!chosenKind()), k = chosenKind();
+  // (D7008) A name pressed where names are designed: that thing with those chosen.
+  const name = looks && store.lookPart === 'name' ? nameAt(view, p) : null;
+  if (name) { store.pick(name.on, name.id, { ctrlKey: true }, []); return true; }
+  const place = isPlace(k) || looks ? placeAt(view, p) : null;
   if (place) { store.pick('entity', place, { ctrlKey: true }, []); return true; }
-  const shape = isShape(k) || first ? shapeAt(view, p) : null;
-  if (shape) { store.pick('feature', shape, { ctrlKey: true }, []); return true; }
-  // (Beside the dot: nothing, rather than the country it stands in.)
-  return isPlace(k) || isShape(k);
+  const shape = isShape(k) || looks ? shapeAt(view, p) : null;
+  // (Countries being chosen: an area that lies over one is not taken in its place.)
+  const over = !!shape && k === 'country' && thingKind(store.world!, 'feature', shape) === 'area' && !!landAt(view, p);
+  if (shape && !over) { store.pick('feature', shape, { ctrlKey: true }, []); return true; }
+  // (Close beside a dot: nothing, rather than the country it stands in. Farther off, on the Looks page, the country.)
+  return isPlace(k) || isShape(k) ? !looks || !!placeAt(view, p, 26) : false;
 }
 
 /** Whether a line on the screen crosses a box, or lies in it. */
@@ -88,18 +95,27 @@ export function boxPress(view: View, rect: [number, number, number, number]): bo
   return true;
 }
 
-/** A ring close round a place's dot, so that the name beside it is left free. `off`: that much farther from it. */
+/** A ring close round a place's dot, (D7010) open where the name beside it begins. `off`: that much farther from it. */
 export function ringPlace(ctx: CanvasRenderingContext2D, view: View, c: object, q: Pt, light = '#ffd166', off = 0): void {
   const reach = off + ('r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2));
-  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], reach, 0, Math.PI * 2); ctx.stroke(); }
+  const p = c as { x?: number; y?: number; box?: [number, number, number, number] }, b = p.box && !view.rotation ? p.box.map((v, i) => v - (i % 2 ? p.y! : p.x!)) : null;
+  const ring = new Path2D(), N = 72;
+  let on = false;
+  for (let i = 0; i <= N; i++) {
+    const w = (i / N) * Math.PI * 2, x = reach * Math.cos(w), y = reach * Math.sin(w);
+    if (b && x > b[0] - 1.5 && x < b[2] + 1.5 && y > b[1] - 1.5 && y < b[3] + 1.5) { on = false; continue; }
+    if (on) ring.lineTo(q[0] + x, q[1] + y); else ring.moveTo(q[0] + x, q[1] + y);
+    on = true;
+  }
+  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(ring); }
 }
 /** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page a little farther off, so that its own look is seen (not drawn alone). */
 export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
-  const m = store.multi, r = store.renderer, sel = store.selection;
-  if (sel?.kind !== 'entity') return;
-  const many = m?.kind === 'entity' && m.ids.length > 1;
+  const m = store.multi, r = store.renderer, sel = store.selection, meant = chosenMarks();
+  if (meant ? !meant.on : sel?.kind !== 'entity' && store.also?.kind !== 'entity') return;
+  const many = !!meant || !!store.also || (m?.kind === 'entity' && m.ids.length > 1);
   if (!many && (store.pageNow() !== 'looks' || store.stageAlone)) return;
-  const ids = new Set(many ? m.ids : [sel.id]);
+  const ids = meant?.ids ?? new Set(store.chosen('entity'));
   ctx.save();
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     if (!ids.has(c.entity)) continue;

@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
 import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
@@ -45,7 +45,7 @@ export interface GlobeUi {
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
   /** (D447) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
-  invented: { name: string; air: boolean; problem: string | null; waiting: string | null };
+  invented: { name: string; air: boolean; problem: string | null; waiting: string | null; hot?: boolean };
   /** (D447) Looks of the invented planet kept by name (on this computer, for any planet). */
   looks: KeptLook[];
   /** (D448) The camera's path ('still': where it is put). Never kept: each visit starts still. */
@@ -183,15 +183,37 @@ function mapMoment(time: number): number | null {
 }
 const DAY_MS = 86400000;
 
+/** (D682) The globe's own camera as it stands, and the globe brought to one kept (a saved view): as it opens, else at once. */
+export const globeViewNow = (): unknown => (host && view ? view.view : keptView);
+let openAt: unknown = null;
+export function globeOpensAt(v: unknown): void { openAt = v; if (view && state.ready) void goOver(); }
+/** (D1011) Where the globe was brought as it opened: to the place its flat map was close over, or to a saved view; null else, and once another world is chosen. */
+let broughtTo: 'map' | 'saved' | null = null;
+/**
+ * (D1011) Whether the globe stays there once an invented planet is laid on it: a saved view's always; its flat map's
+ * place under the lamp, and by day where its star lights it (at night its ground is black: the whole planet instead).
+ */
+function staysThere(v: GlobeView): boolean {
+  if (broughtTo !== 'map' || lampLit(state.settings.mapLook)) return broughtTo !== null;
+  const f = v.frame(64, 36), down = f.planet.c, sun = f.sun.c;
+  return down[0] * sun[0] + down[1] * sun[1] + down[2] * sun[2] < 0;
+}
+
 async function goOver(): Promise<void> {
-  const o = openOver, v = view;
+  const o = openOver, v = view, at = openAt;
   openOver = null;
+  if (at && v && state.ready) {
+    openAt = null;
+    const A = await loadApi();
+    if (view === v && A.soundView(at)) { broughtTo = 'saved'; v.goTo(at as View, true); return; }
+  }
   // (planets-12) Over the place the flat map showed in every look, the Sun's too (before, a look the Sun lights opened
   // where it was left, which was often wherever the Sun stood, over open sea).
   if (!o || !v || !state.ready || state.scope === 'solar') return;
   const A = await loadApi();
   if (view !== v) return;
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
+  broughtTo = alt < 16500 ? 'map' : null;
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
 }
 
@@ -251,6 +273,8 @@ async function start(): Promise<void> {
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
+      // (D1007) The card cannot prepare the drawing of a kind of world: said, with the button to try again.
+      onError: (message) => set({ error: message, progress: null }),
       onLost: () => {
         // (The graphics card let go of the drawing, as after a driver reset: the globe is made again. Not without end,
         // D437: a card that lets go three times in a minute is said to, with a button to try again.)
@@ -331,6 +355,7 @@ export function setGlobe(patch: Partial<GlobeSettings>): void {
   save();
   if (patch.world !== undefined && patch.world !== world) {
     // (D447) Another world: seen whole, at once; the eclipse noted was the Earth's.
+    broughtTo = null;
     view?.goToPreset('photo', true);
     set({ eclipse: null, eclipseNone: null });
     void refreshInvented().then(() => refreshMap());
@@ -380,6 +405,8 @@ const mapOnWorld = (): boolean => state.settings.world === 'earth' || state.sett
 let storeWatch: (() => void) | null = null;
 let storeTimer = 0;
 let inventedJob = 0;
+/** (D1008) The planet's heat on its way to the globe, where it took longer than its pictures (none: null). */
+let heatComing: Promise<void> | null = null;
 function setInvented(patch: Partial<GlobeUi['invented']>): void {
   const next = { ...state.invented, ...patch };
   if (Object.keys(next).some((k) => next[k as keyof typeof next] !== state.invented[k as keyof typeof next])) set({ invented: next });
@@ -404,12 +431,22 @@ async function refreshInvented(): Promise<boolean> {
   setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
   await new Promise((r) => setTimeout(r, 30));
   if (job !== inventedJob) return false;
+  // (D1008) Its heat with its pictures, so that hot ground does not show as bright paint first: waited for a
+  // moment (its model's results are there already, as a rule); what takes longer is put on the globe when it comes.
+  const heat = now.heat().catch((e) => { console.error(e); return null; });
+  if (now.mayGlow()) v.expectHeat();
   const p = await now.make();
   if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
+  const soon = await Promise.race([heat, new Promise<'late'>((r) => setTimeout(() => r('late'), 1500))]);
+  if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
   v.setInvented(p);
-  setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, problem: null, waiting: null });
-  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile.)
-  if (first) v.goToPreset('photo', true);
+  v.setHeat(soon === 'late' ? 'waiting' : soon);
+  // (A still or a film asked for meanwhile waits for it: the same picture every time.)
+  heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
+  setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
+  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile. Not
+  // where the globe was brought to a place as it opened, D1011.)
+  if (first && !staysThere(v)) v.goToPreset('photo', true);
   return true;
 }
 
@@ -680,6 +717,7 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
   if (!view || state.saving) return;
   set({ saving: true });
   try {
+    await heatComing;
     // (Out among the stars: the galaxy's picture in full detail, as for a film.)
     if (tooFar(view.farCamera())) await spaceReady();
     if (!view) return;
@@ -720,6 +758,8 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   }
   const total = Math.max(1, Math.round(o.seconds * o.fps));
   const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
+  await heatComing;
+  if (!view) return;
   const v = view, start = v.beginFilm(o.path, time0);
   if (!start) return;
   const file = new MemoryFile();

@@ -359,7 +359,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> Latitude and longitude grid</label>
           <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> Country labels</label>
           <label className="check"><input type="checkbox" checked={shot.cities !== false} onChange={(e) => update({ cities: e.target.checked })} data-testid="shot-cities" /> Cities</label>
-          <label className="check"><input type="checkbox" checked={shot.characters !== false} onChange={(e) => update({ characters: e.target.checked })} data-testid="shot-characters" /> Characters</label>
+          <label className="check"><input type="checkbox" checked={shot.characters !== false} onChange={(e) => update({ characters: e.target.checked })} data-testid="shot-characters" /> People</label>
           {shot.characters !== false && <label className="check"><input type="checkbox" checked={!!shot.trails} onChange={(e) => update({ trails: e.target.checked })} data-testid="shot-trails" /> Their routes so far (trails)</label>}
           {shot.characters !== false && shot.trails && <>
             <label>Trails from<select value={shot.trailsFrom ?? 'all'} onChange={(e) => update({ trailsFrom: e.target.value === 'shot' ? 'shot' : undefined })} data-testid="shot-trails-from">
@@ -602,7 +602,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <h4>One frame, for print or a drawing program</h4>
           <div className="buttons">
             <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="For print or drawing programs: borders and names stay editable; land and sea are pictures.">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>
-            {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Send to…</button>}
+            {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Export for drawing programs…</button>}
           </div>
           {svgSaved && <div className="ok-box" data-testid="svg-result">Saved <span className="path">{svgSaved}</span></div>}
           <FramePicture shot={shot} name={row.name} />
@@ -737,7 +737,7 @@ function FramePicture({ shot, name }: { shot: ShotSettings; name: string }) {
       <button onClick={() => void save()} disabled={busy} data-testid="frame-picture-save">{busy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as a picture (PNG)`}</button>
       <button onClick={() => s.set({ dialog: 'poster' })} title="The view in the frame printed on a paper of your choice (the map's own colours)" data-testid="frame-poster">A poster to print…</button>
       {/* (D528, flatcity-18) A flat or city map's layers sent to a drawing or film program, from here too. */}
-      {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="present-flat-send">Send to…</button>}
+      {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="present-flat-send">Export for drawing programs…</button>}
     </div>
     {saved && <div className="ok-box" data-testid="frame-picture-result" title={saved}>Saved in this project's exports folder: <b>{saved.split(/[\\/]/).pop()}</b><br />
       <button onClick={() => void Api.showFolder(s.projectId!, 'exports', saved.replace(/[\\/][^\\/]*$/, ''))}>Show in folder</button></div>}
@@ -800,7 +800,7 @@ export function useShotOnArrival(): void {
   useEffect(() => {
     if (!present || s.shotId || !s.world) return;
     const id = shotToOpen(s.world);
-    if (id) chooseShot(id);
+    if (id) store.underHome(() => chooseShot(id));
   }, [present, s.shotId, s.world?.all('sequence').length]);
 }
 

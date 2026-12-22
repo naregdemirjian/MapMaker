@@ -12,7 +12,8 @@ import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
 import { keptAcrossMaps, opened } from './kept-choice.ts';
-import { Trail, type Step } from './trail.ts';
+import { Trail, type Home, type Step } from './trail.ts';
+import type { LeftOff } from './home/left.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
@@ -31,6 +32,7 @@ import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.t
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
+import { ownRock } from './mapcolour-source.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -79,6 +81,7 @@ import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
+import { toggled } from './choose-things.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -90,6 +93,8 @@ import { calendarNow } from './calendar-now.ts';
 import { eventsBox, cameraOn, boxInView } from './event-places.ts';
 import { uiFontReady } from './ui-font.ts';
 import type { WhichBorder } from './looks-parts.ts';
+import { forgetDiary, noteStep, noteUndone, readDiary } from './diary.ts';
+import type { Thing } from '../domain/diary.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -136,6 +141,7 @@ export type DialogName =
   | 'solar-row'
   | 'statistics'
   | 'versions'
+  | 'diary'
   // Star maps (the star-maps overhaul): adding many stars, a star list read in, a network of routes, re-centring, themes.
   | 'add-stars'
   | 'import-stars'
@@ -376,7 +382,7 @@ export class AppStore {
   private walking = false;
   private stepNow(): Step {
     const present = this.mode === 'present';
-    return { page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
+    return { ...(this.home ? { home: this.home, reading: this.reading } : {}), page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
   }
   private stands = (to: Step): boolean => {
     const w = this.world;
@@ -385,17 +391,18 @@ export class AppStore {
   /** (In Plan nothing is opened: its notes keep their own places.) */
   private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
   private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
-  private goTo(to: Step): void {
+  private goTo(to: Step, anew = false, there?: () => void): void {
     const { page, space, branch, shot, selection, multi, time, camera } = to;
     this.walking = true;
     try {
       if (page !== this.pageNow()) this.setPage(page);
       if (space && space !== this.spaceId) this.openMap(space);
       if (branch !== this.branch) this.setBranch(branch);
-      this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
+      there?.();
+      this.set({ selection, multi, time, home: to.home ?? null, reading: to.reading ?? '', ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
       if (camera) this.setCamera(camera);
     } finally { this.walking = false; }
-    this.trail.stand(this.stepNow());
+    if (anew) this.seeStep(); else this.trail.stand(this.stepNow());
   }
   /** One step back (-1) or forward (1); false: there is none. */
   walk(by: -1 | 1): boolean {
@@ -403,6 +410,11 @@ export class AppStore {
     if (to) this.goTo(to);
     return !!to;
   }
+  /** (D681) One of the things opened before, opened again as it was left. */
+  canRevisit(to: Step): boolean { return this.stands(to); }
+  revisit(to: Step): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true); }
+  /** (D682) To a place kept (a saved view), as something opened; `there`: what else is put as it was, once its map is open. */
+  visit(to: Step, there?: () => void): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true, there); }
   canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
   /** The page whose link opened the one shown now. */
   linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }
@@ -417,6 +429,28 @@ export class AppStore {
     const there = !sel || !w || !(sel.kind === 'entity' || sel.kind === 'event') || !!w.get(sel.kind, sel.id);
     this.setPage(to.page);
     this.set({ selection: there ? sel : null, multi: there ? to.multi : null });
+  }
+  /**
+   * (D683) The project's home (ui/home/), laid over the room worked in, which waits under it as it is: its front page, or
+   * the story to read (`reading`: a chapter of it, '' the whole). Whatever is opened from it takes its place (`set`).
+   */
+  home: Home | null = null;
+  reading = '';
+  openHome(reading?: string): void {
+    if (!this.world?.rows('map_space').length) return;
+    const p = this.historyPlay;
+    if (this.timePlaying) this.stopPlay();
+    this.set({ home: reading === undefined ? 'project' : 'read', reading: reading ?? '', bare: false, playing: false, contextMenu: null, ...(p.on ? { historyPlay: { ...p, on: false } } : {}) });
+  }
+  /** Where the project was last left (home/left.ts), until a room of it is gone into; and what is kept of it with the view. */
+  leftOff: LeftOff | null = null;
+  whereLeft: (() => LeftOff | null) | null = null;
+  /** The project opened from the projects window: in the room it was left in, or on its home (home/left.ts). */
+  opensOn: (() => void) | null = null;
+  /** The story put away: back to where it was opened from. */
+  leaveReading(): void {
+    const step = this.trail.goTo((x) => x.home !== 'read' && this.stands(x));
+    if (step) this.goTo(step); else this.openHome();
   }
   /** To another page by a jump: the way back is kept. */
   jumpTo(p: Page): void {
@@ -543,6 +577,8 @@ export class AppStore {
   storyBy: 'chapter' | 'date' = 'chapter';
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
+  /** (D7009) The order of the Library; null: by groups once there is one, else by kind. */
+  libraryBy: 'groups' | 'kinds' | 'looks' | null = null;
   castLargest = false;
   /** (D677) History's timeline: which countries have a row on it, and in what order (kept with the project on this computer). */
   timeRows: RowsOf = 'view';
@@ -630,6 +666,8 @@ export class AppStore {
   }
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
+  /** (D7010) Of several things chosen on the Looks page, those whose marks on the map are away: the pointer is in the Looks panel (look-marks.ts). */
+  marksOff: string | null = null;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
@@ -670,6 +708,8 @@ export class AppStore {
    * characters, or events (D7005: areas, lines and points too). Right-click and the Delete key act on all of them.
    */
   multi: { kind: 'entity' | 'event' | 'change' | 'feature'; ids: string[] } | null = null;
+  /** (D7009) On the Looks page: those of the other table chosen with them (choose-things.ts). Gone with any other choice, and off the page. */
+  also: { kind: 'entity' | 'feature'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -752,6 +792,7 @@ export class AppStore {
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
   chosen(kind: 'entity' | 'event' | 'change' | 'feature'): string[] {
+    if (this.also?.kind === kind) return this.also.ids;
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
@@ -765,6 +806,8 @@ export class AppStore {
       return;
     }
     if (e.ctrlKey || e.metaKey) {
+      // (D7009) On the Looks page anything with anything: a sea beside two cities.
+      if ((kind === 'entity' || kind === 'feature') && this.pageNow() === 'looks' && (this.also || (this.selection?.kind !== kind && (this.selection?.kind === 'entity' || this.selection?.kind === 'feature')))) { this.pickAnchor = id; this.set(toggled(this, { on: kind, id })); return; }
       const cur = this.chosen(kind);
       const ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
       this.pickAnchor = id;
@@ -1024,7 +1067,7 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string {
+  cameraKey(): string {
     if (this.galaxyPicture()) return `${this.spaceId}#picture`;
     // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
     const row = this.seesRow() ? 'row' : '';
@@ -1093,6 +1136,8 @@ export class AppStore {
   /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
   private atHome = new Set<string>();
   pending: PendingEdit | null = null;
+  /** (D680) The diary's window: of this thing only (null: of the whole project). */
+  diaryOf: Thing | null = null;
   /** The Split tool's line, drawn and waiting for the part that changes hands to be clicked (D76). */
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
@@ -1429,7 +1474,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1442,6 +1487,7 @@ export class AppStore {
     this.galaxyModes = new Map();
     this.atHome = new Set();
     this.chosenBefore = null;
+    this.leftOff = null;
     this.timelineView = 'tracks';
     this.timelineViews = {};
     this.storySteps = {};
@@ -1450,15 +1496,16 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
+    this.storyBy = 'chapter'; this.castBy = null; this.libraryBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
-    this.multi = null;
+    this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
-      if (!v) return;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      // (D683: a project never worked in on this computer.)
+      if (!v) { this.leftOff = { at: 0 }; return; }
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
@@ -1473,6 +1520,7 @@ export class AppStore {
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.storyBy === 'date') this.storyBy = 'date';
       if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
+      if (v.libraryBy === 'groups' || v.libraryBy === 'kinds' || v.libraryBy === 'looks') this.libraryBy = v.libraryBy;
       if (ROWS_OF.includes(v.timeRows as RowsOf)) this.timeRows = v.timeRows as RowsOf;
       if (v.timeRowsBy === 'name') this.timeRowsBy = 'name';
       this.castLargest = v.castLargest === true;
@@ -1491,6 +1539,8 @@ export class AppStore {
       if (v.follow === false) this.previewFollow = false;
       const z = v.zoom;
       this.keptZoom = z && typeof z.space === 'string' && typeof z.start === 'number' && typeof z.end === 'number' && Number.isFinite(z.start) && Number.isFinite(z.end) && z.end > z.start ? { space: z.space, start: z.start, end: z.end } : null;
+      this.trail.load(v.trail);
+      if (v.left && typeof v.left === 'object') this.leftOff = v.left as LeftOff;
       const c = v.chosen;
       if (c && typeof c.id === 'string' && (c.kind === 'entity' || c.kind === 'event') && w.get(c.kind, c.id)) this.chosenBefore = { kind: c.kind, id: c.id };
     } catch { /* a damaged view record is ignored */ } finally { this.timeInStory(); }
@@ -1513,7 +1563,13 @@ export class AppStore {
   showPart: 'terrain' | null = null;
   /** (dialogs-7, D552) How the last border point dragged was moved; asked again once another tool is taken. */
   vertexAnswer: 'all' | 'dated' | null = null;
+  /** (D683) What a room does by itself as it is entered (Presentation opens a shot) does not put the home over it away. */
+  underHome(f: () => void): void { const was = this.homeStays; this.homeStays = true; try { f(); } finally { this.homeStays = was; } }
+  private homeStays = false;
   set(patch: Partial<AppStore>) {
+    // (D683) Whatever is opened is seen: the project's home makes way for it.
+    if (this.home && !this.homeStays && !('home' in patch) && (patch.selection || patch.page || patch.mode || patch.spaceId || patch.shotId || patch.starMode || patch.chapter)) patch = { ...patch, home: null };
+    if (this.home && patch.home === null) this.leftOff = null;
     if (patch.tool !== undefined && patch.tool !== this.tool && this.vertexAnswer && !('vertexAnswer' in patch)) patch = { ...patch, vertexAnswer: null };
     // (D507) Another thing chosen: the region stops taking stars.
     if (this.regionAdding && 'selection' in patch && !(patch.selection?.kind === 'region' && patch.selection.id === this.regionAdding) && !('regionAdding' in patch)) patch = { ...patch, regionAdding: null };
@@ -1531,6 +1587,7 @@ export class AppStore {
     else if (patch.lookPart && patch.lookPart !== 'drawings' && this.drawingId && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
+    if (this.also && !('also' in patch) && ('selection' in patch || 'multi' in patch || 'page' in patch || 'mode' in patch || 'spaceId' in patch)) patch = { ...patch, also: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
     if ('selection' in patch && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // The territory brush gives land to the country selected: a country or faction chosen in a list or
@@ -1700,6 +1757,7 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      if (def && ownRock(def)) own = false; // (Map Studio, D4015: an airless or molten world keeps its own rock's colours)
       // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
       // (D4009: today's land in detail by the close-in rule from its own heights, once made; the climate's picture meanwhile.)
       if (own && def && ground.key.includes(':relief:')) { const whole = simWholeCover(def, ground.grid, ground.key, () => this.notify()); if (whole) return whole; }
@@ -2080,6 +2138,9 @@ export class AppStore {
     return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
+  /** (D7010) The view put on something elsewhere, at once: where nothing of the picture before can be carried there, it is drawn finely straight away (MapView). */
+  viewJumped = false;
+  jumpCamera(c: Camera) { this.viewJumped = Math.abs(c.zoom - this.camera.zoom) > 0.7; this.setCamera(c); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
   mapSize: [number, number] = [1260, 810];
   /** The view that shows the whole of the current world. */
@@ -2339,13 +2400,14 @@ export class AppStore {
     const from = this.projectId, to = name.trim();
     if (!from || !to || to === from) return false;
     if (!(await leaveProjectOk(from, 'Renaming the project'))) return false;
-    const page = this.pageNow();
+    const page = this.pageNow(), home = this.home;
     this.closeProject();
     try { await this.queue; } catch { /* a failed save has said so itself */ }
     let id = from;
     try { const r = await Api.renameProject(from, to); carryKept(from, r.id, 'moved'); id = r.id; } catch (e) { this.toast((e as Error).message, 'error'); }
     await this.openOrRecover(id);
     if (this.pageNow() !== page) this.setPage(page);
+    if (home) this.openHome();
     this.set({ projects: await Api.projects().catch(() => this.projects) });
     return id !== from;
   }
@@ -2544,14 +2606,14 @@ export class AppStore {
    * page has them; elsewhere, what they hold in a dialog.
    */
   panelOrDialog(id: PanelId, dialog: DialogName) {
-    if (panelOn(id, this.pageNow())) this.openPanel(id);
+    if (panelOn(id, this.pageNow()) && !this.home) this.openPanel(id);
     else this.set({ dialog });
   }
   /** Map Studio's gallery of maps in front (New map). */
   openGallery() {
     // (dialogs-139) From another page the gallery opens as a window over the work, as on the star map's screen; in Map
     // Studio, and while a project has no map yet, it is Map Studio's panel.
-    if (this.world?.all('map_space').length && this.pageNow() !== 'map' && this.mode === 'world') { this.set({ dialog: 'new-world' }); return; }
+    if (this.world?.all('map_space').length && (this.home || (this.pageNow() !== 'map' && this.mode === 'world'))) { this.set({ dialog: 'new-world' }); return; }
     this.setPage('map');
     // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
     // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
@@ -2573,6 +2635,7 @@ export class AppStore {
     // (D11002) A newer online save of it comes first (and may bring a new name).
     if (this.beforeOpen) id = await this.beforeOpen(id).catch(() => id);
     await this.openOrRecover(id);
+    if (this.projectId === id) this.opensOn?.();
   }
   /** (D11002) A project about to be opened from the Projects window (online-now.ts): the name it opens under. */
   beforeOpen: ((id: string) => Promise<string>) | null = null;
@@ -2688,6 +2751,7 @@ export class AppStore {
       this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
+      readDiary(id);
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
       // (D530, mapstudio-10) Map Studio opens on its map, whatever tab was left in front in the last project.
@@ -2876,6 +2940,8 @@ export class AppStore {
 
   closeProject() {
     this.endGesture(true);
+    // (D683) Where it was left, for the next time: what changed in the last half second too.
+    this.saveViewNow();
     // (D502) Its long jobs end with it (asked before, where a person closed it); its notes go too.
     if (this.projectId) { for (const j of jobsOf(this.projectId)) j.stop?.(); dropNotesOf(this.projectId); }
     this.reliefNext = null;
@@ -2892,6 +2958,7 @@ export class AppStore {
     this.lookingOnly = false;
     this.alsoOpen = 0;
     this.projectId = null;
+    forgetDiary();
     setFoundationProject(null);
     this.reliefStates.clear();
     this.groundStates.clear();
@@ -2902,6 +2969,7 @@ export class AppStore {
     this.selection = null;
     this.lastPaintTime = null;
     this.cameFrom = null;
+    this.home = null; this.leftOff = null;
     this.trail.clear();
     this.mode = 'world';
     // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
@@ -3037,7 +3105,7 @@ export class AppStore {
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
         this.journal = res.journal;
         // (A change of view alone made no step: the step before keeps its place.)
-        if (res.journal.undoSeq && res.journal.undoSeq !== was) this.notePlace(projectId, res.journal.undoSeq, place);
+        if (res.journal.undoSeq && res.journal.undoSeq !== was) { this.notePlace(projectId, res.journal.undoSeq, place); noteStep(projectId, res.journal.undoSeq, label, diffs); }
       } catch (e) {
         this.halted = true;
         if (e instanceof ApiError && e.status === 409) {
@@ -3151,6 +3219,7 @@ export class AppStore {
       while (this.unsaved.length) {
         const u = this.unsaved[0];
         this.journal = (await Api.commit(id, u.label, u.diffs, this.journal.head)).journal;
+        if (this.journal.undoSeq) noteStep(id, this.journal.undoSeq, u.label, u.diffs);
         this.unsaved.shift();
       }
       if (this.offline && this.offline !== SERVICE_STOPPED && /^(Undo|Redo) failed/.test(this.offline)) return await this.reloadFromDisk();
@@ -3313,7 +3382,7 @@ export class AppStore {
       // was taken in the closed project unseen, and what it gave back was laid over the project open now).
       if (this.world !== world || this.projectId !== id) { this.stepping--; return; }
       // Where the step was made, read before it goes: said after, with a way there, when it is not in view.
-      const place = this.placeOf(which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq);
+      const seq = which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq, place = this.placeOf(seq);
       try {
         const res = which === 'undo' ? await Api.undo(id) : await Api.redo(id);
         if (this.world !== world || this.projectId !== id) {
@@ -3325,6 +3394,7 @@ export class AppStore {
         }
         if (res.diffs.length && this.world) this.world.applyDiffs(res.diffs);
         this.journal = res.journal;
+        noteUndone(id, seq, which === 'undo');
         if (res.label) {
           const where = this.whereWords(place);
           // (D499, feedback-14) Quick undos one after the other are one note that names them: "Undid 4 steps: …".

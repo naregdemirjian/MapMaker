@@ -24,7 +24,7 @@ export const TOOLS: ToolInfo[] = [
   { id: 'reach', key: 'M', group: 'borders', name: 'Advance and buffer zone', hint: 'Grow a country into its neighbour, make a buffer zone, or split land among cities.' },
   { id: 'erase', key: 'E', group: 'borders', name: 'Border eraser', hint: 'Drag across borders: the country you start in takes the land; start outside to clear.' },
   { id: 'feature', key: 'L', group: 'things', name: 'Areas, lines and points', hint: 'Claims, fronts, roads, arrows, battles: drawn freely, never changing who holds the land.' },
-  { id: 'place', key: 'C', group: 'things', name: 'Characters and cities', hint: 'Put a character or city on the map; with Select, drag it to move.' },
+  { id: 'place', key: 'C', group: 'things', name: 'People and cities', hint: 'Put a person or a city on the map; with Select, drag it to move.' },
   { id: 'sculpt', key: 'T', group: 'land', name: 'Terrain', hint: 'Sculpt the terrain: raise and lower ground, draw mountain ranges and valleys, make craters and islands, paint land and sea, smooth, flatten, roughen or erode. A stroke holds at every date or from the date viewed on.' },
   { id: 'disaster', key: 'D', group: 'land', name: 'Disasters', hint: 'Strikes, quakes, eruptions, floods, fires, impacts, droughts: choose one, then click the map.' },
   { id: 'field', key: 'F', group: 'land', name: 'Conditions', hint: 'Place fire, smoke, floods, radiation or heatmaps that rise and fade by themselves.' },

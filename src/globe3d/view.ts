@@ -4,9 +4,11 @@
 // pictures out. Knows nothing of the app: the Globe studio drives it (entry.ts, src/ui/components/Globe*.tsx).
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
-import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
-import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type LightOptions } from './scene.ts';
-import { darkTarget, darkMost, easeEye, EYE_HOLDS } from './light.ts';
+import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
+import type { SceneKind } from './shaders.ts';
+import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
+import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS } from './light.ts';
+import { DAY_ROWS, DAY_STEPS, declinationAt, glows, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
@@ -88,6 +90,8 @@ export interface GlobeViewOptions {
   onSpeedChange?: (speed: number) => void;
   /** Called if the graphics card lets go of the drawing (a driver reset): the studio makes the globe again. */
   onLost?: () => void;
+  /** (D1007) Called if the card cannot prepare the drawing of a kind of world first shown after the globe was ready (said to the user). */
+  onError?: (message: string) => void;
   /** Called after each frame drawn on the screen, with where places are on it (D445: the names drawn over it). */
   onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
   /** (D448) The camera's path stopped (the camera moved by hand, or another world shown). */
@@ -144,6 +148,13 @@ export class GlobeView {
   /** (D447) The project's invented planet, once its pictures are on the card, and what they show. */
   private invented: World | null = null;
   private inventedKey = '';
+  /**
+   * (D1008) The invented planet's heat, as the app worked it out (null: none; 'waiting': being worked out), and what
+   * of it is on the card: the place on its orbit its picture by place is for, the star's height over its equator its
+   * table of stored heat is for (in the steps below), and the tables made so far.
+   */
+  private heat: HeatSpec | 'waiting' | null = null;
+  private heatOn = { place: NaN, day: NaN, tables: new Map<number, Float32Array>(), picture: null as Float32Array | null };
   /** (D448) The camera's path, where it began and the seconds of the screen it has run. */
   private path: { start: PathStart; seconds: number } | null = null;
   /** (D448) A film is being made: nothing else is drawn meanwhile. */
@@ -179,6 +190,8 @@ export class GlobeView {
     host.appendChild(canvas);
     this.canvas = canvas;
     this.renderer = new GlobeRenderer(canvas);
+    // (D1007) The scene's programs for the kind of world shown first are given to the card now, with the others.
+    this.renderer.prepare(this.scene());
     // (Not when the globe itself let go of it, on being put away: D437, a globe that failed was made again without end.)
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!this.disposed) this.o.onLost?.(); });
     this.listen();
@@ -214,7 +227,7 @@ export class GlobeView {
     await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
     await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
-    while (!this.disposed && !this.renderer.ready()) await frame();
+    while (!this.disposed && !this.renderer.ready(this.scene())) await frame();
     this.loaded = true;
     this.invalidate();
   }
@@ -251,6 +264,7 @@ export class GlobeView {
   setInvented(p: InventedPictures | null): void {
     const r = this.renderer;
     if (!p) {
+      this.setHeat(null);
       if (!this.inventedKey) return;
       r.drop('world:invented'); r.drop('nrm:invented');
       this.invented = null; this.inventedKey = '';
@@ -268,6 +282,92 @@ export class GlobeView {
   }
   /** (D447) What the invented planet's pictures on the card show ('' none). */
   inventedShown(): string { return this.inventedKey; }
+
+  /**
+   * (D1008) The invented planet's heat, for its ground's glow (heat.ts): its numbers and fields by place, from the
+   * planet's own model (the app's); null where nothing of it can glow; 'waiting' while the app works it out.
+   */
+  setHeat(h: HeatSpec | 'waiting' | null): void {
+    const next = h === 'waiting' ? h : glows(h) ? h : null;
+    if (next === this.heat) return;
+    this.heat = next;
+    this.heatOn = { place: NaN, day: NaN, tables: new Map(), picture: null };
+    if (!next || next === 'waiting') { this.renderer.drop('heat:place'); this.renderer.drop('heat:day'); }
+    this.touch();
+  }
+  /**
+   * (D1010) The planet to come may glow: the card gets the drawing of hot ground to prepare now, while the planet's
+   * pictures are being made or its map is shown under the lamp, so that the glow is there when it is wanted.
+   */
+  expectHeat(): void { if (this.settings.heatGlow > 0) this.renderer.foresee('hot'); }
+  /** (D1008) Whether hot ground's glow is drawn now: 'waiting' for the planet's heat, 'none' (nothing hot enough), 'off' (the setting, or a look lit by a lamp), 'on'. */
+  heatShown(): 'waiting' | 'none' | 'off' | 'on' {
+    if (this.world().id !== 'invented' || !this.heat) return 'none';
+    return this.heat === 'waiting' ? 'waiting' : this.glowing() ? 'on' : 'off';
+  }
+  /** (D1008) What the globe was told of the planet's heat (for the kit's logs and the tests). */
+  heatTold(): { shown: string; strength: number; mostK: number; noonK: number; thin: number; locked: boolean; starK: number; daySeconds: number } | null {
+    const h = this.heat;
+    if (!h || h === 'waiting') return null;
+    return { shown: this.heatShown(), strength: this.settings.heatGlow, mostK: h.mostK, noonK: noonK(h), thin: h.thin, locked: h.locked, starK: h.starK, daySeconds: h.daySeconds };
+  }
+  /** (D1008) Whether the frames of the world shown now carry its ground's glow (in its own star's light only). */
+  private glowing(): boolean {
+    return this.world().id === 'invented' && !!this.heat && this.heat !== 'waiting' && this.settings.heatGlow > 0 && !lampLit(this.settings.mapLook);
+  }
+  /**
+   * (D1008) The heat's two pictures on the card for a moment, and its numbers for the frame (null: no glow). By the
+   * moment alone, so that a still is the same every time: the picture by place for the place on the orbit (in steps
+   * of half a degree: the months between which it lies, blended), the table of stored heat for the star's height
+   * over the equator (in steps of a degree; each made once, 30 ms or so, and kept).
+   */
+  private heatFor(date: Date, w: World): FrameOptions['heat'] {
+    const h = this.heat;
+    if (!h || h === 'waiting' || !this.glowing()) return null;
+    const r = this.renderer, on = this.heatOn, sun = w.sun(A.moment(date).jdTT);
+    const STEP = Math.PI / 360, at = Math.round(Math.atan2(sun[1], sun[0]) / STEP);
+    // (Ground with no air to even its day has nothing by place that changes with the seasons.)
+    const place = h.thin < 1 ? at : 0;
+    if (on.place !== place || !r.tex['heat:place']) {
+      on.picture = placePicture(h, place * STEP, on.picture ?? undefined);
+      r.numbers('heat:place', h.W, h.H, on.picture, 4);
+      on.place = place;
+    }
+    const turns = h.thin > 0 && !h.locked && h.daySeconds > 0;
+    if (turns) {
+      const day = Math.round(declinationAt(h, at * STEP) / RAD);
+      if (on.day !== day || !r.tex['heat:day']) {
+        let table = on.tables.get(day);
+        if (!table) { table = storedHeat(h, day * RAD); on.tables.set(day, table); }
+        r.numbers('heat:day', DAY_STEPS, DAY_ROWS, table, 1);
+        on.day = day;
+      }
+    }
+    return { noonK: noonK(h), thin: h.thin, starK: h.starK, turns, rock: h.rock, bare: h.bare, mostK: h.mostK, leastK: h.leastK, strength: this.settings.heatGlow };
+  }
+
+  /** (D1007) The kind of world shown: which of the scene's programs draws it (as `sceneOf` says of its frames). */
+  private scene(): SceneKind {
+    const w = this.world();
+    if (w.id !== 'invented') return sceneOf({ planet: { kind: w.kind } });
+    // (D1008) ...an invented planet whose ground glows, the kind with its heat (not far out, where its star gives no light here).
+    return this.glowing() && !this.far(this.cameraFor(this.seen(), new Date(this.settings.time), w)).hidden ? 'hot' : 'invented';
+  }
+  /**
+   * (D1007) Whether the card has prepared the drawing of the kind of world shown: a kind shown for the first time is
+   * prepared then, and nothing is drawn meanwhile (the picture before stays). A card that cannot is said, once.
+   */
+  private prepared(): boolean {
+    if (this.failed) return false;
+    try { return this.renderer.ready(this.scene()); } catch (e) {
+      this.failed = true;
+      console.error(e);
+      this.o.onError?.(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  }
+  private failed = false;
+  private preparing = false;
 
   /** (D447) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
   /**
@@ -449,6 +549,8 @@ export class GlobeView {
     const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
     if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
+    // (D1008) Its heat's pictures, where made for the moment (heatFor).
+    if (own && t['heat:place']) { out.u_heat = t['heat:place']; if (t['heat:day']) out.u_heatDay = t['heat:day']; }
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
     if (!own && this.settings.clouds && photo) out.u_clouds = t.clouds;
     if (!own && t.night && photo) out.u_night = t.night;
@@ -474,7 +576,9 @@ export class GlobeView {
   }
   /** (D1001) How far the eye may open in the dark (stops). */
   private eyeMost(view: C.View = this.view, time = this.settings.time): number {
-    return darkMost(this.settings.trueSky, farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar);
+    const solar = farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar, most = darkMost(this.settings.trueSky, solar);
+    // (D1008) Before a world whose ground glows, as far as from the Earth's night: its glow is seen in its dark.
+    return this.glowing() ? most + darkMore(this.world().light(A.moment(new Date(time)).jdTT), solar) : most;
   }
   /**
    * (D1001) Where the eye should head after a reading; the same, unless the reading asks for clearly more or less (or
@@ -501,6 +605,8 @@ export class GlobeView {
     const atmosphere = !s.air ? null : earth && s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : airOf(1);
     const tints = earth ? {} : { oceanTint: [...hexLinear(s.seaColour), s.seaStrength] as Vec4, landTint: [...hexLinear(s.landColour), s.landStrength] as Vec4 };
     const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color, tint: !earth } : null;
+    // (D1008) Hot ground's glow: its pictures made for the moment first, then named with the others.
+    const heat = earth ? null : this.heatFor(date, w);
     const look = s.mapLook, k = s.mapStrength, textures = this.textures();
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
@@ -526,7 +632,7 @@ export class GlobeView {
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace,
+      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat,
     });
   }
 
@@ -639,7 +745,11 @@ export class GlobeView {
     if (changed) { this.moving = true; this.lastMove = performance.now(); }
     const [W, H] = this.size();
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
-    if (!this.loaded || !this.renderer.ready()) { this.lastFrameAt = now; if (changed) this.invalidate(); return; }
+    if (!this.loaded) { this.lastFrameAt = now; if (changed) this.invalidate(); return; }
+    // (D1007) A kind of world shown for the first time: asked again each frame until the card has prepared it. No
+    // frame of it is drawn yet, and the stats say so.
+    if (!this.prepared()) { this.lastFrameAt = now; this.kind = 'none'; this.preparing = true; if (!this.failed) this.invalidate(); return; }
+    this.preparing = false;
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
@@ -822,7 +932,7 @@ export class GlobeView {
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
-      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops,
+      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
     });
   }
 

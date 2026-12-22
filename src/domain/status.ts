@@ -107,7 +107,8 @@ export function chapterProgress(w: World, events: readonly { id: string }[], sig
   return of;
 }
 /** In words: "6 still to draw, 2 to check" (nothing, where there is nothing to say). */
-export function progressSays(p: Progress | undefined): string[] {
-  if (!p) return [];
-  return [p.toDraw ? `${p.toDraw} still to draw` : '', p.check ? `${p.check} to check` : '', p.draft ? `${p.draft} ${p.draft === 1 ? 'draft' : 'drafts'}` : '', p.done ? `${p.done} done` : ''].filter(Boolean);
-}
+export const progressParts = (p: Progress | undefined): Array<{ says: string; status: 'undrawn' | Status }> => (!p ? [] : [
+  { says: `${p.toDraw} still to draw`, status: 'undrawn' as const, n: p.toDraw }, { says: `${p.check} to check`, status: 'check' as const, n: p.check },
+  { says: `${p.draft} ${p.draft === 1 ? 'draft' : 'drafts'}`, status: 'draft' as const, n: p.draft }, { says: `${p.done} done`, status: 'done' as const, n: p.done },
+].filter((x) => x.n > 0).map(({ says, status }) => ({ says, status })));
+export const progressSays = (p: Progress | undefined): string[] => progressParts(p).map((x) => x.says);

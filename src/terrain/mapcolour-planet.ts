@@ -4,7 +4,7 @@
 // model's temperature and rain. No photograph, no grain.
 import type { ElevationGrid } from './grid.ts';
 import { airMoisture, biomeColours, equatorRain, rainBelt, warmthAt, EARTH_CLIMATE, type Biome, type Climate } from './biomes.ts';
-import { climateMapColour, landFromClimate, mapColour, moistureOf, noLand, MAP_COLOURS } from './mapcolour.ts';
+import { climateMapColour, coldForSnow, landFromClimate, mapColour, moistureOf, noLand, snowCover, MAP_COLOURS } from './mapcolour.ts';
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
@@ -24,13 +24,51 @@ function soften(out: Uint8Array, W: number, H: number): void {
 }
 
 /**
+ * (D4015) An invented planet's low land without its snow, by warmth (four steps a degree from TABLE_FROM up; nothing
+ * changes beyond its ends) and moisture: worked out once for a quick planet's rule, a simulated planet's and one's
+ * where nothing grows. These pictures are made on the page's own thread, a simulated planet's twenty for each small
+ * picture of its map, a quick planet's after each stroke of its land: 0.8 millionths of a second a cell by the rule
+ * itself, a tenth of that from here, never more than one step of 255 off it.
+ */
+type FarRule = 'quick' | 'simulated' | 'bare';
+const TABLE_FROM = -10, TABLE_W = 145, TABLE_M = 257, tables = new Map<FarRule, Float32Array>();
+function tableOf(rule: FarRule): Float32Array {
+  const have = tables.get(rule);
+  if (have) return have;
+  const data = new Float32Array(3 * TABLE_W * TABLE_M), l = noLand();
+  for (let m = 0; m < TABLE_M; m++) for (let w = 0; w < TABLE_W; w++) {
+    landFromClimate(TABLE_FROM + w / 4, m / (TABLE_M - 1), l, rule !== 'quick');
+    // (D4009: a planet where nothing grows: its bare ground alone.)
+    if (rule === 'bare') { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
+    mapColour(l, data, 3 * (m * TABLE_W + w));
+  }
+  tables.set(rule, data);
+  return data;
+}
+/** A place's colour from its table, its lasting snow (0 to 1) laid over it: 0 to 255, into `out` from `o`. */
+function fromTable(land: Float32Array, warmth: number, moisture: number, snow: number, out: Uint8Array, o: number): void {
+  const x = Math.min(TABLE_W - 1.001, Math.max(0, (warmth - TABLE_FROM) * 4)), y = Math.min(TABLE_M - 1.001, moisture * (TABLE_M - 1));
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = 3 * (j * TABLE_W + i), b = a + 3 * TABLE_W, white = MAP_COLOURS.snow;
+  for (let q = 0; q < 3; q++) {
+    const c = (land[a + q] * (1 - u) + land[a + 3 + q] * u) * (1 - v) + (land[b + q] * (1 - u) + land[b + 3 + q] * u) * v;
+    out[o + q] = Math.round((c + (white[q] - c) * snow) * 255);
+  }
+}
+/** The same for one place alone, by the rule's name (for the test that holds the tables to the rule). */
+export function tableColour(rule: FarRule, warmth: number, moisture: number, snow = 0): number[] {
+  const out = new Uint8Array(3);
+  fromTable(tableOf(rule), warmth, moisture, snow, out, 0);
+  return [...out];
+}
+
+/**
  * A quick planet's land in the satellite colours (RGBA for its heights' cells): the climate its present satellite
  * look works out, coloured by the satellite colours' rule; above the trees meadow, then rock; ice where it is cold
  * enough and inside its ice caps. A world without life keeps its own bare ground's colours.
  */
 export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate: Climate = EARTH_CLIMATE): Uint8Array {
   if (climate.barren) return biomeColours(grid, radiusKm, climate);
-  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H * 4), air = airMoisture(grid, radiusKm), l = noLand(), c = [0, 0, 0];
+  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H * 4), air = airMoisture(grid, radiusKm), l = noLand(), c = [0, 0, 0], land = tableOf('quick');
   const edge = (i: number, south: boolean) => {
     const a = ((i + 0.5) / W) * 2 * Math.PI + (south ? 2.4 : 0);
     return climate.iceFrom + 2.5 * (Math.sin(3 * a + 1.3) + 0.6 * Math.sin(7 * a + 0.4) + 0.3 * Math.sin(17 * a + 2.1));
@@ -40,14 +78,17 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
     for (let i = 0; i < W; i++) {
       const k = j * W + i, e = data[k] * step;
       const moisture = Math.min(1, rain + (1 - rain) * belt * (0.3 + 0.7 * air[k])), warmth = warmthAt(lat, e) + climate.warmth;
+      const snow = climate.iceFrom < 90 && e > 0 && Math.abs(lat) >= edge(i, lat < 0) ? 1 : coldForSnow(warmth);
+      out[4 * k + 3] = 255;
+      if (e <= 300 || warmth >= 2) { fromTable(land, warmth, moisture, snow, out, 4 * k); continue; }
       landFromClimate(warmth, moisture, l);
-      // High ground: above the trees (by its warmth) meadow, then bare rock; the woods end there.
-      l.above = e > 300 ? 1 - ss(warmth, -3, 2) : 0;
-      l.thin = e > 300 ? 1 - ss(warmth, -9, -4) : 0;
+      // High cold ground: above the trees (by its warmth) meadow, then bare rock; the woods end there.
+      l.above = 1 - ss(warmth, -3, 2);
+      l.thin = 1 - ss(warmth, -9, -4);
       l.rock = e > 600 ? 1 - ss(warmth, -15, -9) : 0;
-      if (climate.iceFrom < 90 && e > 0 && Math.abs(lat) >= edge(i, lat < 0)) l.snow = 1;
+      l.snow = snow;
       mapColour(l, c);
-      out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255); out[4 * k + 3] = 255;
+      out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255);
     }
   }
   soften(out, W, H);
@@ -60,15 +101,13 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
  * of the year that ice and snow lie (0 to 1), all laid like `pixels` (RGBA).
  */
 export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true): Uint8Array {
-  const out = pixels.slice(), l = noLand(), c = [0, 0, 0], n = temp.length;
+  const out = pixels.slice(), n = temp.length, land = tableOf(plants ? 'simulated' : 'bare');
   for (let k = 0; k < n; k++) {
     const t = temp[k];
-    landFromClimate(t, moistureOf(rain[k], t), l);
-    // (D4009: a planet where nothing grows: its bare ground alone.)
-    if (!plants) { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
-    if (ice) l.snow = Math.max(l.snow, ss(ice[k], 0.8, 0.97));
-    mapColour(l, c);
-    out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255);
+    // (D4015: a cold land where next to nothing falls is bare, as in the planet's own kinds of land.)
+    let snow = coldForSnow(t) * snowCover(rain[k]);
+    if (ice) snow = Math.max(snow, ss(ice[k], 0.8, 0.97));
+    fromTable(land, t, moistureOf(rain[k], t), snow, out, 4 * k);
   }
   return out;
 }

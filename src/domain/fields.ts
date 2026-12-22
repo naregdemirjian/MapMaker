@@ -101,6 +101,11 @@ export interface FieldSource {
    * colours: the area of a disaster with the Symbol look, or a condition shown as an outline.
    */
   outline?: string;
+  /**
+   * (D13006) How it is dressed. `front`: with an `outline`, only what is strong now, as a soft band in that colour and no
+   * line (a wildfire's burning front in the Symbol look).
+   */
+  dress?: 'front';
   /** Where it lies off its place (D364: a cloud's shadow), km east and north. */
   shift?: [number, number];
   /** Carried by the wind as a whole (D364: a mushroom cloud drifting), km a day towards `windDeg`. */
@@ -126,6 +131,15 @@ export interface FieldSource {
   level?: true;
   /** A circle of the shapes of D362 broken into spots (D647: a bombardment's hits and fires), 0 to 1. */
   spots?: number;
+  /**
+   * (D13005) It comes and goes place by place, not as a whole. A circle or a line of the shapes of D362 lies at its full
+   * size from the start and each place of it has its own moment of arrival over the days it grows (`patches` 0: a front
+   * running out from its middle; towards 1: patches all over that join, a drought); it leaves place by place too, its
+   * edges and thin places first. A plume leaves from its far end. A spread is worked out and drawn by the ways of
+   * `spread-ways.ts`. Absent: as before (what was placed before keeps its look).
+   */
+  ways?: 4;
+  patches?: number;
 }
 
 /** Each kind's usual source (what a click places before anything is changed). */
@@ -167,6 +181,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
     ...(r.hidden === true ? { hidden: true as const } : {}),
     ...(typeof r.outline === 'string' && /^#[0-9a-f]{6}$/i.test(r.outline) ? { outline: r.outline.toLowerCase() } : {}),
+    ...(r.dress === 'front' ? { dress: r.dress } : {}),
     ...(Array.isArray(r.shift) && r.shift.length === 2 && r.shift.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4) ? { shift: [r.shift[0], r.shift[1]] as [number, number] } : {}),
     ...(typeof r.drift === 'number' && r.drift > 0 && r.drift < 1e5 ? { drift: r.drift } : {}),
     ...(typeof r.patchy === 'number' && r.patchy > 0 ? { patchy: Math.min(1, r.patchy) } : {}),
@@ -178,6 +193,8 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(r.slope === true ? { slope: true as const } : {}),
     ...(r.level === true ? { level: true as const } : {}),
     ...(typeof r.spots === 'number' && r.spots > 0 ? { spots: Math.min(1, r.spots) } : {}),
+    ...(r.ways === 4 ? { ways: 4 as const } : {}),
+    ...(r.ways === 4 && typeof r.patches === 'number' && r.patches > 0 ? { patches: Math.min(1, r.patches) } : {}),
   };
 }
 
@@ -198,7 +215,17 @@ export const FADED = 0.004;
 
 /** How long a source lasts (days), until it has faded. */
 export function lifespan(s: FieldSource): number {
-  return s.rise + s.hold + (s.decay > 0 ? s.decay * Math.log2(1 / FADED) : 0);
+  return lateDays(s) + s.rise + s.hold + (s.decay > 0 ? s.decay * Math.log2(1 / FADED) : 0);
+}
+/**
+ * (D13005) The days a fire or lava of `ways: 4` spreads: each place lives its own life from when it is reached, so the
+ * whole lasts that much longer than one place (0 for every other source).
+ */
+export const lateDays = (s: FieldSource) => (s.ways === 4 && s.shape === 'spread' && s.spread !== 'flood' && s.grow > 0 ? s.grow : 0);
+/** Whether a source is still there at an age (over 0), and how strong its liveliest place: `strengthAt`, but for those of `lateDays`. */
+export function aliveAt(s: FieldSource, age: number): number {
+  const late = lateDays(s);
+  return late > 0 && age >= 0 ? Math.max(strengthAt(s, age), strengthAt(s, Math.max(s.rise, age - late))) : strengthAt(s, age);
 }
 
 /** The share of its full size a source's footprint has `age` days after it starts. */
@@ -282,6 +309,80 @@ export function spotsAt(p: number, x: number, y: number, sm: number): number {
   return 1 - p + p * e * e * (3 - 2 * e);
 }
 
+// ---- (D13005) Coming and going place by place (`ways: 4`). The shader's third program follows this arithmetic.
+
+/** Over how much of its leaving a place leaves (a share): the band between what has gone and what has not begun to. */
+export const LEAVE_BAND = 0.3;
+const c01 = (v: number) => Math.max(0, Math.min(1, v));
+const smooth01 = (x: number) => { const v = c01(x); return v * v * (3 - 2 * v); };
+
+/**
+ * A circle (or line) of `ways: 4` at a place `x` km east and `y` km north of its middle, at its full size: its value
+ * there once it has come (as `blobAt`'s), when it comes (`a`: 0 the first places, 1 the last, of the days it grows) and
+ * how long it stays when it leaves (`g`: 0 the first to go, 1 the last). By `patches` its coming is a front running out
+ * from its middle (0) or patches of its own all over that join (towards 1). Its edges and thin places leave first.
+ */
+export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: number; g: number } {
+  const r = s.radiusKm, { turn, stretch, warp, scale } = shapeOf(s), n = shapeSeed(s);
+  const ct = Math.cos(turn), st = Math.sin(turn);
+  const qx = ((x * ct + y * st) / r) / stretch, qy = ((-x * st + y * ct) / r) * stretch;
+  const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
+  const u2 = ux * ux + uy * uy;
+  if (u2 >= 1) return { f: 0, a: 1, g: 0 };
+  const v = (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
+  const f = s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
+  const p = s.patches ?? 0;
+  const n1 = p > 0 ? c01(0.5 + 1.25 * shapeNoise(qx * PATCH_SCALE * scale + 17.3, qy * PATCH_SCALE * scale + 4.1, seedHash(n, 11))) : 0;
+  const n2 = c01(0.5 + 1.25 * shapeNoise(qx * 3.1 * scale + 2.9, qy * 3.1 * scale + 23.7, seedHash(n, 12)));
+  return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: c01(0.6 * (1 - u2) + 0.4 * n2) };
+}
+/** How many patches across a patchy circle's radius (about): the scale of the noise its arrival is drawn from. */
+export const PATCH_SCALE = 3;
+
+/**
+ * A source of `ways: 4` at an age, for all its places: `t` its age and `grow` the days it grows, both counted in the
+ * time one place takes to come on (its rise; at least a small share of its growing, so that a front is never a hard
+ * line); `gone` how far its leaving has got (0 to 1: fast at first, slower after, done when it has faded).
+ */
+export function waysAt(s: FieldSource, age: number): { t: number; grow: number; gone: number } {
+  const front = Math.max(s.rise, 0.06 * s.grow);
+  const k = age <= s.rise + s.hold ? 1 : s.decay > 0 ? 0.5 ** ((age - s.rise - s.hold) / s.decay) : 0;
+  return { t: front > 0 ? age / front : age >= 0 ? 1e6 : -1, grow: front > 0 ? s.grow / front : 0, gone: k >= 1 ? 0 : k < FADED ? 1 : (1 - Math.sqrt(k)) / (1 - Math.sqrt(FADED)) };
+}
+/**
+ * What the drawing is given of a source of `ways: 4` at an age (null: one of the ways before, a ring, or a spread): its
+ * full size, its strength at its height (a plume's rising as a whole in its first hours), and `waysAt`'s numbers with
+ * how patchy its coming is.
+ */
+export function waysDrawn(s: FieldSource, age: number): { radius: number; value: number; ways: [number, number, number, number] } | null {
+  if (s.ways !== 4 || s.form !== 2 || s.shape === 'ring' || s.shape === 'spread') return null;
+  const w = waysAt(s, age), plume = s.shape === 'plume' && s.windKmPerDay > 0;
+  return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.patches ?? 0] };
+}
+/** How far a place has come on (0 to 1), its arrival `a` (see `placeAt`). */
+export const comeShare = (w: { t: number; grow: number }, a: number) => smooth01(w.t - w.grow * a);
+/** Whether a place has come at all (0 to 1, soon 1): what an outline of where it lies goes by. */
+export const seenShare = (w: { t: number; grow: number }, a: number) => smooth01(8 * (w.t - w.grow * a));
+/** How much of a place is left as the whole leaves (1 to 0), its staying power `g`: gone place by place, and a little paler all over. */
+export function stayShare(gone: number, g: number): number {
+  if (gone <= 0) return 1;
+  const l = LEAVE_BAND + (1 - LEAVE_BAND) * g;
+  return (1 - smooth01((gone - (l - LEAVE_BAND)) / LEAVE_BAND)) * (1 - 0.5 * gone);
+}
+/** As `stayShare`, for an outline of where it still lies: all there, or gone. */
+export function stayEdge(gone: number, g: number): number {
+  if (gone <= 0) return 1;
+  const l = LEAVE_BAND + (1 - LEAVE_BAND) * g;
+  return 1 - smooth01((gone - (l - 0.5 * LEAVE_BAND)) / (0.5 * LEAVE_BAND));
+}
+/** A plume's staying power at a place `a` km along its path `L` km long (D13005): its far end leaves first, its thin places before its thick. */
+export function plumeStay(s: FieldSource, a: number, c: number, r: number, L: number): number {
+  const { scale } = shapeOf(s), n = shapeSeed(s);
+  const along = Math.max(0, Math.min(L, a)), width = r + (s.widen ?? 0.375) * along;
+  const px = Math.log(1 + Math.max(0, a) / r) * 1.3 * scale, py = (c / width) * scale;
+  return c01(0.75 * (1 - c01(L > 0 ? a / L : 0)) ** 0.8 + 0.25 * c01(0.5 + 0.9 * shapeNoise(2 * px + 7.1, 2 * py, seedHash(n, 7))));
+}
+
 /** Segments of a bent plume's path (D362). */
 export const PATH_STEPS = 16;
 /** A changing wind (D362): its heading (radians from north) `s` km along a plume's path. */
@@ -348,6 +449,16 @@ export function plumeAt(s: FieldSource, a: number, c: number, r: number, L: numb
 export function sourceValue(s: FieldSource, d: number, bearing: number, age: number): number {
   const k = strengthAt(s, age);
   if (k <= 0) return 0;
+  if (s.ways === 4 && s.form === 2 && s.shape !== 'ring' && s.shape !== 'spread') {
+    // (D13005) Place by place: a circle or a line at its full size, each place come as far as it has and left as far.
+    const x = d * Math.sin(bearing), y = d * Math.cos(bearing), w = waysAt(s, age);
+    if (s.shape === 'plume' && s.windKmPerDay > 0) {
+      const L = plumeLength(s, age), [a, c] = alongAcross(s, L, x, y);
+      return s.intensity * (age < s.rise ? k : 1) * plumeAt(s, a, c, s.radiusKm, L) * stayShare(w.gone, plumeStay(s, a, c, s.radiusKm, L));
+    }
+    const [qx, qy] = s.shape === 'line' ? offLine(s, x, y) : [x, y], p = placeAt(s, qx, qy);
+    return s.intensity * p.f * comeShare(w, p.a) * stayShare(w.gone, p.g);
+  }
   const r = s.radiusKm * sizeAt(s, age);
   if (r <= 0) return 0;
   let f: number;
@@ -422,7 +533,8 @@ export const plumeSpan = (ratio = 0) => Math.max(1.6, Math.sqrt(Math.log(Math.ma
 /** How far from its place a source can reach at `age` (km): beyond, its value is nothing (a plume: none seen, `ratio` as in plumeSpan). */
 export function sourceReach(s: FieldSource, age: number, ratio = 0): number {
   if (s.shape === 'ring' && s.form === 2) { const g = ringAt(s, age); return g.at + 1.6 * g.width; }
-  const r = s.radiusKm * sizeAt(s, age);
+  // (D13005: a circle of `ways: 4` lies at its full size from the start.)
+  const r = s.radiusKm * (s.ways === 4 && s.form === 2 && age >= 0 ? 1 : sizeAt(s, age));
   if (s.shape === 'plume' && s.windKmPerDay > 0) {
     const L = plumeLength(s, age), k = plumeSpan(ratio * (1 + 1.8 * (s.patchy ?? 0))), w = s.form === 2 ? shapeOf(s).plumeWarp : 0, front = r + 0.3 * L;
     // (Along its path to its front and beyond it, and across it to its widest.)
@@ -489,19 +601,27 @@ interface FieldEngine {
   featuresAt(layerId: string, t: Instant): Array<{ feature: string; parts: number[][]; since: Instant }>;
   featureHistory(featureId: string): Array<{ t: Instant; parts: number[][] | null }>;
 }
-const parsed = new WeakMap<object, { type: FieldType; source: FieldSource; sizes?: FieldSource[] }>();
+const parsed = new WeakMap<object, { type: FieldType; source: FieldSource; sizes?: FieldSource[]; own?: FieldSource[] }>();
 
 /**
  * The settings of a scattered source's disasters (D233), one for each step of size: its reach and strength scaled,
  * a circle where the source spreads over the terrain (thousands of those could not each be worked out), and an
  * uneven edge of its own.
  */
+/**
+ * (D13005) One of many at once that would spread over the terrain (a fire, lava, a flood) is drawn as a shape of its
+ * own this share of its reach across: a spread covers only part of the circle it may reach, and hundreds of whole
+ * circles ran into one very large area.
+ */
+export const SET_SPREAD = 0.45;
 function scatterSizes(src: FieldSource): FieldSource[] {
   const sc = src.scatter!, out: FieldSource[] = [];
   for (let k = 0; k < SIZE_STEPS; k++) {
     const f = sizeFactors(sc, k);
     // (In the shapes before D362, their wind steady: thousands at once draw fast enough only so. Each step of size still
     // has an edge of its own, and they keep where they lie.)
+    // (D13005) Of `ways: 4`: in the shapes of D362, each of them its own (its seed is given it where it is drawn).
+    if (src.ways === 4) { out.push({ ...src, scatter: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach * (src.shape === 'spread' ? SET_SPREAD : 1), intensity: src.intensity * f.strength }); continue; }
     out.push({ ...src, scatter: undefined, form: undefined, bend: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach, intensity: src.intensity * f.strength, seed: src.seed + k * 7919 });
   }
   return out;
@@ -538,13 +658,16 @@ export function activeSources(world: FieldWorld, engine: FieldEngine, layerId: s
       for (let j = 0; j < items.length; j += every) {
         const it = items[j], age = base - it.delay;
         if (age < 0) continue;
-        const src = sizes[it.size], strength = strengthAt(src, age);
+        let src = sizes[it.size];
+        const strength = strengthAt(src, age);
         if (strength <= 0) continue;
+        // (D13005) Each its own shape: no two of a set alike.
+        if (src.ways === 4) src = (p.own ??= [])[j] ??= { ...src, seed: (src.seed + 7919 * (j + 1)) % 1e9 };
         out.push({ id: `${f.id}#${j}`, name: f.name, lon: it.lon, lat: it.lat, source: src, age, strength, ...(every > 1 ? { weight: every } : {}) });
       }
       continue;
     }
-    const age = daysBetween(onset, t), strength = strengthAt(p.source, age);
+    const age = daysBetween(onset, t), strength = aliveAt(p.source, age);
     if (strength <= 0) continue;
     out.push({ id: f.id, name: f.name, lon: fa.parts[0][0], lat: fa.parts[0][1], source: p.source, age, strength });
   }

@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 import * as cmd from '../../domain/commands.ts';
 import { DEFAULT_SOURCES, FIELD_TYPES, fieldLayerStyleOf, fieldSourceOf, lifespan, type FieldSource, type FieldType } from '../../domain/fields.ts';
 import { MOST_SCATTERED } from '../../domain/scatter.ts';
-import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, disastersOn, asOffered, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
+import { DISASTERS, DISASTER_PRESETS, planDisaster, defaultLook, groundBefore, disastersOn, asOffered, CHANGING_BEND, type DisasterPreset, isDisasterWind, isDisasterGround, type DisasterId, type DisasterLook } from '../../domain/disasters.ts';
 import type { CommandResult } from '../../domain/commands.ts';
 import { strikeLook } from '../../domain/disasters.ts';
 import { appearanceChecked } from '../../domain/disaster-looks.ts';
@@ -159,7 +159,9 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
   // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
   const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
-  const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: isDisasterGround(d.ground) ? d.ground : def.ground, ...strike, ...radiation, ...staged };
+  // (D13005) On a round map: each part where its nature puts it unless chosen, by the new ways; a flat map's as before.
+  const round = store.world?.get('map_space', store.spaceId)?.kind !== 'plane', ground = isDisasterGround(d.ground) ? d.ground : def.ground;
+  const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: !round && ground === 'nature' ? groundBefore(d.id) : ground, ...(round ? { ways: 4 as const } : {}), ...strike, ...radiation, ...staged };
   // (D13001) A nuclear strike on a round map gets a ready-made look (a Symbol unless another is chosen in the tool), its
   // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).
   if (d.id === 'nuclear' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
@@ -335,7 +337,7 @@ export function DisasterToolOptions() {
       <FoldOut label="Settings" title="Where it lies and the wind" testId="disaster-settings">
       <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
         <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
-          <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+          {look.ways === 4 && <option value="nature">each part where it belongs</option>}<option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
         </select>
       </label>
       {t.wind && (

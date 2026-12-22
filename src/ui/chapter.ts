@@ -105,5 +105,6 @@ export function leaveDeleted(id: string): void {
   const s = store, w = s.world, up = w ? chapterNode(w, id)?.parent ?? null : null;
   s.execute((wd) => cmd.deleteEventGroup(wd, id));
   if (w?.get('event_group', id)) return;
-  s.set({ ...(s.selection?.kind === 'chapter' && s.selection.id === id ? { selection: null } : {}), ...(s.eventFilter ? { eventFilter: s.eventFilter.filter((g) => g !== id) } : {}), ...(s.chapter === id ? { chapter: up } : {}) });
+  // (D683: deleted from the project's home, one stays there.)
+  s.set({ home: s.home, ...(s.selection?.kind === 'chapter' && s.selection.id === id ? { selection: null } : {}), ...(s.eventFilter ? { eventFilter: s.eventFilter.filter((g) => g !== id) } : {}), ...(s.chapter === id ? { chapter: up } : {}) });
 }

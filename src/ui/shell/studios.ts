@@ -61,7 +61,7 @@ export const PANELS: PanelInfo[] = [
   // (One kind alone, for those who want it beside the five.)
   { id: 'layers', title: 'Layers', pages: WORLD, hint: 'The layers of the map being viewed: which are shown, which is drawn on' },
   { id: 'countries', title: 'Countries', pages: WORLD, hint: 'Countries and factions, and the groups they are kept in' },
-  { id: 'places', title: 'Characters and cities', pages: WORLD, hint: 'Characters, cities and other points on the map' },
+  { id: 'places', title: 'People and cities', pages: WORLD, hint: 'People, cities and other points on the map' },
   { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on the map: claims, fronts, roads, battles' },
   { id: 'properties', title: 'Properties', pages: EVERY, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
@@ -185,8 +185,8 @@ function mapDock(narrow = false, left: DockNode = organiser('maps')): DockLayout
  * The Looks page (D248; D533; D7001): the lists at the left, Events among them (looks-6), folded to a strip on a laptop
  * (looks-100); the stage; at the right the Looks panel alone, one part at a time (Parts and Effects open from Window).
  */
-function looksDock(right: ReturnType<typeof stack> | ReturnType<typeof split> = stack(['looks'], 380), narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600, lists: ReturnType<typeof stack> = organiser('cast', 320, ['library'])): DockLayout {
-  // (D7004, D674) The Library the first of the lists, the cast in front.
+function looksDock(right: ReturnType<typeof stack> | ReturnType<typeof split> = stack(['looks'], 380), narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600, lists: ReturnType<typeof stack> = organiser('library', 320, ['library'])): DockLayout {
+  // (D7004, D674, D7009) The Library the first of the lists, and in front: the whole project is in it.
   return { root: split('row', [stack(['tools'], 44), { ...lists, ...(narrow ? { folded: true } : {}) }, stack([VIEWER]), right]), floats: [] };
 }
 /** Its lists before the five (D674), with the Library (D7004) and before it. */
@@ -248,7 +248,7 @@ function historyD501() {
 export function homeDock(page: DockKey): DockLayout {
   if (page === 'history') return { root: historyRow(stack(['timebar', 'timeline'], timeHeight()), true), floats: [] };
   if (page === 'timeline') return timelineDock(['types', 'branches', 'statistics', 'calendar', 'countries', 'places', 'areas', 'layers']);
-  if (page === 'looks') return looksDock(undefined, undefined, organiser('cast', 320, ['library'], ['countries', 'layers', 'places', 'areas']));
+  if (page === 'looks') return looksDock(undefined, undefined, organiser('library', 320, ['library'], ['countries', 'layers', 'places', 'areas']));
   // (D530) In Map Studio the full Timeline goes over the line of time, as in History; the gallery beside the map.
   if (page === 'map') { const d = mapDock(); return { root: split('col', [split('row', [stack(['tools'], 44), organiser('maps', 300, [], ['layers', 'countries', 'places', 'areas']), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 190), stack(['timebar'], 84)]), floats: d.floats }; }
   return defaultDock(page);
@@ -305,8 +305,10 @@ export function cleanDocks(raw: unknown): Docks {
     const lib = (l: DockLayout) => (id === 'looks' && !r.library ? withTabFirst(l, 'countries', 'library') : l);
     // ((D674) And from before the five lists: those it lacks put among the lists it has, once.)
     const five = (l: DockLayout) => (r.organiser ? l : withTabs(l, ORGANISER, [...ORGANISER, 'library', 'countries', 'places', 'areas', 'layers']));
+    // ((D7009) And from before the Library was in front: the first layout just as it was, once; one arranged by hand stays.)
+    const front = id === 'looks' && !r.front && [false, true].some((narrow) => sameExactly(live, looksDock(undefined, narrow, organiser('cast', 320, ['library']))));
     const tab = (l: DockLayout) => five(lib(panelOn('story-line', pageOfKey(id)) ? withTabAfter(l, 'timeline', 'story-line') : l));
-    out[id] = { live: before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : tab(live), saved: saved && tab(saved) };
+    out[id] = { live: front || before.some((b) => (exact ? sameExactly(live, b) : sameShape(live, b))) && !live.floats.length ? first : tab(live), saved: saved && tab(saved) };
   }
   return out;
 }
@@ -316,7 +318,7 @@ export function loadDocks(): Docks {
   try { return cleanDocks(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return cleanDocks(null); }
 }
 export function saveDocks(v: Docks): void {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...v, library: 1, organiser: 1 })); } catch { /* storage may be unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...v, library: 1, organiser: 1, front: 1 })); } catch { /* storage may be unavailable */ }
 }
 /** The page last worked in, if it was one on the world (a session never opens in Presentation). */
 export function loadPage(): Page {

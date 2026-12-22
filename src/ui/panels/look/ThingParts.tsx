@@ -8,7 +8,7 @@ import { holds, seenWorld, staged } from '../../look-itself.ts';
 import { NotHeld, Yours } from './Yours.tsx';
 import * as cmd from '../../../domain/commands.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
-import { groupStyle } from '../../../domain/group-looks.ts';
+import { groupStyle, groupLooked } from '../../../domain/group-looks.ts';
 import { citySizes } from '../../../domain/name-looks.ts';
 import { fieldLayerStyleOf } from '../../../domain/fields.ts';
 import { layerLookOf, EFFECTS, type LayerLook } from '../../../render-engine/country-look.ts';
@@ -34,7 +34,7 @@ export function EntityColour({ id }: { id: string }) {
   const s = useStore(), mixed = (useMany()?.kinds.size ?? 1) > 1;
   const w = seenWorld(s)!, e = w.get('entity', id);
   if (!e) return null;
-  const g = e.group_id ? w.get('entity_group', e.group_id) : undefined;
+  const g = groupLooked(w, e.group_id);
   // (D534, session-2) A city's colour chosen here is drawn on its dot; cities left alone keep all cities' look.
   const city = e.type_id === 'settlement', st = cmd.entityStyle(e);
   const set = (color: string) => editLook((wd) => (city ? cmd.run(wd, `Colour of ${e.name}`, (tx) => { const now = cmd.entityStyle(wd.get('entity', id)); tx.patch('entity', id, { color, style: JSON.stringify({ ...now, cityLook: { ...(now.cityLook ?? {}), colored: true } }) }); }) : cmd.setEntityColor(wd, id, color)));

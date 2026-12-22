@@ -50,6 +50,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   of their own, one, many, a layer or all; looks with names; sizes that say what is seen. Next: step 5 (groups for everything, the Library whole).
 - 22 December 2026: step 4c checked in the app by the parent session, in a large project made by a script (`docs/research/looks/big-project.ts`): it holds.
   **Step 5 is being built** (groups for everything, the Library whole; first of all things of any kind chosen together).
+- 22 December 2026: **step 5 built** (D7009; pictures: `docs/research/looks/step-5/`): anything chosen with anything, groups for everything and in
+  each other (file format 18), the Library by groups, kinds and looks with a search, a group's page, notes. Left out: the Library
+  opened wide over the stage. Next: step 6, a project with hundreds of things tried through.
+- 22 December 2026: step 5 checked in the app by the parent session: it holds, eight things mended. **Step 6 done** (D7010; pictures: `docs/research/looks/step-6/`): ten
+  everyday jobs in a project of 1,500 things, each in two or three presses; what gets a change is marked on the map; "+ Group" and *Choose all* in the
+  Library; drawing files with looks. **All six steps of the plan are done**; the next task is the user's to give. What is left out: at the end of D7010.
 
 ## What the user asked for
 

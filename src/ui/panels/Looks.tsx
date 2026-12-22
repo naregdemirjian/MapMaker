@@ -21,6 +21,7 @@ import { editLook, manyChosen } from '../look-edit.ts';
 import { kindsOf, manyWords } from '../look-carry.ts';
 import { ManyThings } from '../components/Many.tsx';
 import { lookKindOf } from '../looks-parts.ts';
+import { marksAway } from '../look-marks.ts';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
 import { fromJSONValue, compare, fromStore } from '../../core-time/index.ts';
@@ -43,7 +44,7 @@ function Hint() {
   // (D537, history-16) The long words behind a small ? once the map has a country.
   // (flatcity-76, D584) A city's words on a flat or city map.
   const plane = s.world?.get('map_space', s.spaceId)?.kind === 'plane';
-  const words = plane ? 'Choose a district, a road, a house or a layer.' : 'Choose a country, city, character, group, layer, area, line, point or event.';
+  const words = plane ? 'Choose a district, a road, a house or a layer.' : 'Choose a country, city, person, group, layer, area, line, point or event.';
   const any = !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   return <div className="panel"><p className="muted" data-testid="looks-hint">{shots ? 'Click a country on the preview to change how it looks in the shots.' : <>Choose something on the map or in the lists to design it.{any && <> <Help label="What the Looks panel is">{words}</Help></>}</>}</p></div>;
 }
@@ -151,7 +152,7 @@ export function LooksPanel() {
   // (What has no quick looks of its own shows its parts there too.)
   const parts = !quick || (sel && sel.kind !== 'entity' && sel.kind !== 'group') ? lookPanel(s) : null;
   return (
-    <div className="looks-panel" data-testid="looks-panel" data-drop="looks">
+    <div className="looks-panel" data-testid="looks-panel" data-drop="looks" onPointerEnter={() => marksAway(true)} onPointerDownCapture={() => marksAway(true)} onPointerLeave={() => marksAway(false)}>
       <StudioLink />
       <ScopeSwitch />
       {/* (D533, looks-50) In Shots with no shot open: where changes go. */}

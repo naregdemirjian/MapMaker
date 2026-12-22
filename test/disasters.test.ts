@@ -144,7 +144,9 @@ test('drawn as some of them when there are too many (D233): each standing for se
 });
 
 test('a disaster\'s look (D362): its wind, where it lies, a shape of its own, another shape; without one, the look before', async () => {
-  const { defaultLook } = await import('../src/domain/disasters.ts');
+  const { defaultLook: lookNow, lookBefore: defaultLook } = await import('../src/domain/disasters.ts');
+  // (D13005) The usual look of a new one: as before, but each part where its nature puts it, by the new ways.
+  for (const id of ['nuclear', 'volcano', 'meteor', 'drought', 'earthquake'] as const) assert.deepEqual(lookNow(id), { ...defaultLook(id), ground: 'nature', ways: 4 });
   // The user's choice: no wind, but for fallout and volcanic ash; droughts, earthquakes and wildfires on land.
   assert.deepEqual(defaultLook('nuclear'), { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false });
   assert.deepEqual(defaultLook('volcano'), { wind: 'changing', ground: 'all', stages: true });
@@ -436,7 +438,7 @@ test('a nuclear strike in stages (D364): flash, fireball, shock wave, mushroom c
 });
 
 test('radiation (D365): an accident released over days in tongues that stay for decades; patchy fallout; danger zones; radiation in the air only when chosen', async () => {
-  const { dangerZones, defaultLook } = await import('../src/domain/disasters.ts');
+  const { dangerZones, lookBefore: defaultLook } = await import('../src/domain/disasters.ts');
   const { fieldSourceOf, lifespan, sourceValue, sourceReach, plumeLength, strengthAt } = await import('../src/domain/fields.ts');
   assert.deepEqual(defaultLook('accident'), { wind: 'changing', ground: 'all', zones: true, air: false }, 'zones unless chosen; the air only when chosen');
   const look = defaultLook('accident'), plan = planDisaster('accident', 5200, 300, look);

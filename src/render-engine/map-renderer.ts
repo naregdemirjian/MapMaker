@@ -40,7 +40,7 @@ import { Kept as Weighed } from './kept.ts';
 import { parcelGeometry, type ParcelGeometry, type CycleGeom } from './parcel-geometry.ts';
 import { featureStyle, featureColor, isFeatureKind, type FeatureKind, type FeatureStyle } from './feature-style.ts';
 import { cityShown, placeMetaOf, DEFAULT_CITY_FILTER, type CityFilter } from '../domain/places.ts';
-import { lookedEntity, groupLookOf } from '../domain/group-looks.ts';
+import { lookedEntity, groupLookOf, groupLooked } from '../domain/group-looks.ts';
 import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as DrawPt } from '../domain/drawings.ts';
 import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
@@ -54,11 +54,13 @@ import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
-import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
+import { FieldPictures, edgePhases, waysKey, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { spreadWays } from '../domain/spread-ways.ts';
+import { waterRound } from './spread-land.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, waysDrawn, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { drawDisasterLooks } from './disaster-draw.ts';
@@ -125,13 +127,19 @@ function parseCss(c: string): [number, number, number] | null {
   const r = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(c.trim());
   return r ? [Number(r[1]), Number(r[2]), Number(r[3])] : null;
 }
+/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines). */
+const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}!` : s.outline!);
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
-function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number): SpreadRaster {
-  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}`;
+function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, coast: Basemap | null = null): SpreadRaster {
+  // (D13006: a fire or lava of the new ways keeps to the land by the coast the map draws, where it draws the Earth's.)
+  const water = coast && s.ways === 4 && kind !== 'flood' ? waterRound(coast, centre, 2 * Math.max(0.05, s.radiusKm), planetKm) : null;
+  if (water) gridKey += `|${water.key}`;
+  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}${s.ways === 4 ? `|ways${kind === 'flood' ? s.intensity : ''}` : ''}`;
   let g = spreads.get(key);
   if (!g) {
-    g = spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
+    // (D13005: one of the new ways by them.)
+    g = s.ways === 4 ? spreadWays(kind, s, centre, grid, gridKey, planetKm, undefined, water?.at ?? null) : spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
     spreads.set(key, g);
     while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
   }
@@ -290,7 +298,7 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
-  /** (D7002) People left out as well: drawn upright over the sphere (the round Earth of a flat view). */
+  /** (D7002; points: D7010) People and points left out as well: drawn upright over the sphere (the round Earth of a flat view). */
   peopleApart?: boolean;
   /**
    * (D6005) A star map in "Deep space" is drawn so (the live view asks for it; `moving`: the view is on the move, a
@@ -2704,7 +2712,7 @@ export class MapRenderer {
       const st = resolveLabelStyle(general, own);
       return { style: st, text: labelText(name, st, own), ...labelPlaceOf(own) };
     };
-    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => world.get('entity_group', id);
+    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => groupLooked(world, id);
     const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
     // Countries' looks of their own (D181): elevation, opacity, effects.
     const ownLooks = new Map<string, CountryLook | null>();
@@ -2754,7 +2762,8 @@ export class MapRenderer {
     // What the full picture shows (an export pass drawn on its own still places its texts as the full
     // picture does, so stacked passes match it).
     const layout = opts.layout ?? { labels: opts.passes.has('labels'), cities: opts.passes.has('cities') };
-    const placesText = opts.passes.has('labels') || opts.passes.has('cities');
+    // (D7010: the areas, lines and points alone too, whose names keep off those of the countries and cities.)
+    const placesText = opts.passes.has('labels') || opts.passes.has('cities') || (opts.passes.has('features') && !!opts.layout && (layout.labels || layout.cities));
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || (placesText && layout.labels);
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; look?: unknown; borders?: unknown; coastBorder?: unknown };
     // How fronts look (D137): the shot's look (the plain one in the working view), or an event's own.
@@ -2928,7 +2937,7 @@ export class MapRenderer {
         let colours = 0;
         for (const e of entities.values()) {
           // (With the looks of its group, D237: a group's effects change how its members are drawn.)
-          const look = `${e.id}|${e.color}|${e.style}|${e.group_id ? world.get('entity_group', e.group_id)?.style ?? '' : ''}`;
+          const look = `${e.id}|${e.color}|${e.style}|${groupLooked(world, e.group_id)?.style ?? ''}`;
           let hsh = 0x811c9dc5;
           for (let i = 0; i < look.length; i++) hsh = Math.imul(hsh ^ look.charCodeAt(i), 16777619);
           colours = (colours + (hsh >>> 0)) % 4294967291;
@@ -3409,7 +3418,7 @@ export class MapRenderer {
         ctx.restore();
       }
     }
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.peopleApart ? opts.layerIds.filter((id) => world.get('layer', id)?.kind !== 'point') : opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
     else this.lastFeatures = [];
     // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
     if (flatHere) {
@@ -3530,11 +3539,12 @@ export class MapRenderer {
           // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
           const g = flatGround
             ? (a.source.level && a.source.spread === 'flood' ? levelFor(a.source, [a.lon, a.lat], flatGround) : spreadFor(a.source.spread, a.source, [a.lon, a.lat], flatGround.at, flatGround.key, radiusKm))
-            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm);
+            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
           const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
           for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: a.source.outline } : {}) });
+            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
           }
+          if (g.ways && a.source.ground) grounded = true;
           continue;
         }
         // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
@@ -3550,11 +3560,14 @@ export class MapRenderer {
         if (a.source.ground) grounded = true;
         // (A ring, D364: as far out as it has spread, fading as it goes.)
         const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
-        const r = ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
+        // (D13005) One that comes and goes place by place: at its full size and strength, with what its program needs.
+        const w4 = waysDrawn(a.source, a.age);
+        const r = w4 ? w4.radius : ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
         for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
           inst.push({
+            ...(w4 ? { ways: w4.ways } : {}),
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
-            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
+            radius: r, value: w4 ? w4.value * (a.weight ?? 1) : a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
             ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
             // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
@@ -3562,15 +3575,15 @@ export class MapRenderer {
             phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
             // (D13004: a disaster's area shown as an outline; the conditions' drawing sums these apart.)
-            ...(a.source.outline ? { outline: a.source.outline } : {}),
+            ...(a.source.outline ? { outline: outlineWord(a.source) } : {}),
           });
         }
       }
       this.lastFields.push({ layer: layerId, sources: active.length, drawn: inst.length + spreads.length });
       if (!inst.length && !spreads.length) continue;
       // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
-      const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
-      const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
+      const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}${r.ways ? `:${r.rise}:${r.hold}:${r.decay}:${r.ways.seed}:${r.ways.ground}` : ''}`).join(';');
+      const key = `${hashInstances(inst)}${waysKey(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
       const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
       const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit);
       if (!image) continue;
@@ -3846,14 +3859,15 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null, keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void): void {
+  /** The areas, lines and points of some layers. (D7010) `seen`: points alone, over the round Earth, those it says are in sight (no sheet is needed). */
+  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet | null, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null, keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void, seen: ((lon: number, lat: number) => boolean) | null = null): void {
     this.featureWorld = world; this.featureSpace = spaceId;
     this.lastFeatures = [];
     this.pointNames = [];
     const [k, e, g] = this.place;
     const toScreen = (l: Float32Array) => { const o = new Float32Array(l.length); for (let i = 0; i < l.length; i += 2) { o[i] = l[i] * k + e; o[i + 1] = l[i + 1] * k + g; } return o; };
-    let cache = sheet.cache.get('features') as WeakMap<number[][], { path: Path2D | null; lines: Float32Array[] }> | undefined;
-    if (!cache) sheet.cache.set('features', (cache = new WeakMap()));
+    let cache = sheet?.cache.get('features') as WeakMap<number[][], { path: Path2D | null; lines: Float32Array[] }> | undefined;
+    if (!cache) { cache = new WeakMap(); sheet?.cache.set('features', cache); }
     const shapeOf = (kind: FeatureKind, parts: number[][]) => {
       let c = cache!.get(parts);
       if (c) return c;
@@ -3864,11 +3878,11 @@ export class MapRenderer {
         const lon = new Float64Array(n), lat = new Float64Array(n);
         for (let i = 0; i < n; i++) { lon[i] = p[2 * i]; lat[i] = p[2 * i + 1]; }
         if (kind === 'area') {
-          sheet.ring(c.path!, makeRing(lon, lat, true, true));
+          sheet!.ring(c.path!, makeRing(lon, lat, true, true));
           // The outline: the ring followed back to its first place.
           const closedLon = Float64Array.from([...lon, lon[0]]), closedLat = Float64Array.from([...lat, lat[0]]);
-          c.lines.push(...sheet.lines(makeRing(closedLon, closedLat, false, true)));
-        } else c.lines.push(...sheet.lines(makeRing(lon, lat, false, true)));
+          c.lines.push(...sheet!.lines(makeRing(closedLon, closedLat, false, true)));
+        } else c.lines.push(...sheet!.lines(makeRing(lon, lat, false, true)));
       }
       cache!.set(parts, c);
       return c;
@@ -3897,8 +3911,9 @@ export class MapRenderer {
         // While a new shape appears (D79): the shape before fades out, the new one comes in as its event goes on.
         const p = fa.progress;
         const appearing = p !== undefined && fa.style ? fa.style : null;
-        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
-        const hit = this.drawFeatureShape(ctx, view, kind, fa.parts, row, st, color, width, dash,
+        const there = (parts: number[][]) => !seen || seen(parts[0][0], parts[0][1]);
+        if (appearing && fa.before && there(fa.before)) this.drawFeatureShape(ctx, view, kind, fa.before, row, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
+        const hit = !there(fa.parts) ? [] : this.drawFeatureShape(ctx, view, kind, fa.parts, row, st, color, width, dash,
           appearing === 'fade' || (appearing && kind === 'point') || (appearing === 'draw' && kind === 'area') ? p! : 1,
           appearing === 'draw' || (appearing === 'grow' && kind === 'line') ? p! : null,
           appearing === 'grow' && kind === 'area' ? p! : null,
@@ -5341,7 +5356,9 @@ export class MapRenderer {
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
     // same view of it the whole frame, names included, is the one drawn last.
-    const still = !reuse && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
+    // (D7010) Points stand upright over the sphere, their names readable, and can be pressed there.
+    const points = opts.passes.has('features') ? opts.layerIds.filter((id) => { const l = world.get('layer', id); return l?.kind === 'point' && l.space_id === spaceId && engine.featuresAt(id, t).length > 0; }) : [];
+    const still = !reuse && !points.length && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
       && Object.values(inner.lastParts).every((v) => v === 'kept') && !this.timeMoves(world, spaceId);
     const pictureKey = `${steady}|${engine.stretchOf(t)}|${pw}x${ph}|${lonMid}|${latMid}|${perRad}`;
     const frameKey = `${pictureKey}|${W}x${H}|${cx}|${cy}|${R}|${lon0}|${lat0}|${roll}`;
@@ -5377,9 +5394,9 @@ export class MapRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(out as unknown as CanvasImageSource, 0, 0);
     ctx.restore();
-    // Names and people over the sphere, upright: from their places on the flat picture, where those face the viewer.
+    // Names, points and people over the sphere, upright: from their places on the flat picture, where those face the viewer.
     this.fxDay = t.day + t.ms / 864e5; this.fxLight = mapLightOf(world.get('map_space', spaceId)); this.mediaSeconds = opts.mediaSeconds ?? 0;
-    if (textsWanted || opts.passes.has('characters')) {
+    if (textsWanted || opts.passes.has('characters') || points.length) {
       const toLonLat = (x: number, y: number): [number, number] => [(lonMid + (x - pw / 2) / perRad) / RAD, (latMid - (y - ph / 2) / perRad) / RAD];
       const c0 = Math.cos(lat0), s0 = Math.sin(lat0);
       const facing = (lon: number, lat: number) => { const la = lat * RAD; return s0 * Math.sin(la) + c0 * Math.cos(la) * Math.cos(lon * RAD - lon0); };
@@ -5414,6 +5431,7 @@ export class MapRenderer {
       const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
       this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.peopleLetters = inner.peopleLetters; this.placedTexts = null; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
       this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, t, entities, onFace) : []);
+      if (points.length) this.drawFeatures(ctx, view, null, world, engine, spaceId, t, points, view.unit, null, () => {}, onFace);
       if (opts.passes.has('cities')) this.drawCities(ctx, cities, view.unit);
       if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, view.unit);
       if (entities) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null, onFace);

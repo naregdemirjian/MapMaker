@@ -1,6 +1,7 @@
 // Giving the Effects panel's effects to things (D238): to what is chosen (a double-click, Enter), or by dragging one
 // onto a country on the map, into the Looks panel, or onto a row of the lists. Each gift is one undo step, and says
 // what it did, or why it could not.
+import { chosenThings } from './choose-things.ts';
 import { shotOwnLook } from '../presentation/change-look.ts';
 import { setEventChangeLook } from '../domain/change-look-commands.ts';
 import { lookNamed, wearLook, type Wearer } from '../domain/looks-store.ts';
@@ -43,6 +44,7 @@ export function chosenTargets(): Target[] {
   const s = store, sel = s.selection;
   const dn = s.pageNow() === 'looks' ? drawingNow() : null;
   if (dn) return [{ kind: 'drawing', owner: dn.owner, id: dn.drawing.id }];
+  if (s.also) return chosenThings(s).map((t) => ({ kind: t.on, id: t.id }));
   if (sel?.kind === 'entity') {
     const ids = s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id];
     return ids.map((id) => ({ kind: 'entity', id }));
@@ -215,13 +217,13 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
           const done = evs.map((id) => setEventChangeLook(wd, id, { look: item.look, set: {} }));
           return done.length === 1 ? done[0] : { label: `${done.length} events: ${item.name}`, diffs: done.flatMap((r) => r.diffs), result: undefined };
         });
-        return done(`${item.name}: the changes of ${where} as they animate.`);
+        return done(`The changes of ${where} now play as ${item.name}.`);
       }
-      if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`${item.name}: the changes in ${where} as they animate.`); }
+      if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`The changes in ${where} now play as ${item.name}.`); }
       const shot = first.kind === 'shot' ? parseJSON<ShotSettings | null>(w.get('sequence', first.id)?.settings ?? '', null) : null;
       if (shot && first.kind === 'shot') {
         s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: shotOwnLook(withTransitionLook(shotTransitions(shot), item.look)) } }));
-        return done(`${item.name}: the changes in ${where} as they animate.`);
+        return done(`The changes in ${where} now play as ${item.name}.`);
       }
       break;
     }

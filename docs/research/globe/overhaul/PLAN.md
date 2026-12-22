@@ -161,7 +161,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 | Step | After it you see | Ideas | Sessions |
 |---|---|---|---|
 | 1. Light (**built**, D1001 to D1006) | the star as it is; true light; the camera's three ways; glare | 1 to 4 | 1 |
-| 2. Heat | hot worlds glow | 8 | 1 |
+| 2. Heat (**built**, D1007 to D1010) | hot worlds glow | 8 | 1 |
 | 3. Clouds and air | clouds of the planet's own weather, moving; air by its makeup; the day's edge | 9 to 13 | 3 |
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
 | 5. Many bodies | moons, two suns, shadows, neighbours' light, plain balls, rings | 5, 6, 7, 18, 19, 33 | 3 |
@@ -192,6 +192,14 @@ For the sub-sessions:
 2. **Heat.** The ground's temperature by day and night (`climate/diurnal.ts`, the climate's months) and its molten
    ground (the cover) as one small picture; its light as a black body's (`1.38e6·exp(−25,924/T)` of the picture's
    units, colour by Wien: in the trial). Molten ground reflects as dark rock. A setting for its strength.
+   **Built (22 December; D1007 to D1010; pictures in `step2/`).** First the scene's programs by kind of world (room for
+   two more pictures, and only what a world needs is made at the start). Departures: the temperature is worked out in
+   the program from the Studio's months, its star's light there and then and a small table of the heat stored by day
+   (two small pictures, not one), never hotter than its star can make it; the light by two exponentials, a black body's
+   colour; the eye takes glowing ground as a day of the same light and may open further before it; molten rock has no
+   matt reflection at all, and its mirror's glint of the star is not drawn (step 9); hot worlds without air are grey
+   rock, not olive; every invented planet's air is drawn as it is (none where it leaked away). The setting is called
+   "Heat glow" (the lens has a "Glow"). The clouds of step 3 have their light from below waiting: `glowUnder`.
 3. **Clouds and air.** A cover field by month from the rain, the meeting winds and the lift of mountains
    (`hydroclimate.ts`, `cloudsByLatitude`), scaled to the planet's cloud setting; fine shapes by lot, stretched
    along the wind; two layers; moved along the winds (two phases blended, so it never jumps). Made when the globe
@@ -242,6 +250,7 @@ For the sub-sessions:
 - `today/`: the globe today. `aim/`: the trials. `sheets/`: both side by side, with captions.
 - `step1/`: step 1 as built: `sheets/` (before left, now right; sheets 1 to 3 with the state as first joined
   between them, D1006), `today/` and `now/` (single pictures).
+- `step2/`: step 2 as built: `sheets/` (before, now at True, now at × 8), `today/` and `now/` (single pictures).
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with
   `kit/trial.diff`: the same in a scratch copy with the trial in it; `kit/make_sky.py`: the sky; `kit/sheets.py`:

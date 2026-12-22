@@ -328,7 +328,7 @@ export function ToolOptions() {
         <label className="inline">Place
           <select value={s.placeValue ?? ''} onChange={(e) => s.set({ placeValue: e.target.value || null })} data-testid="place-character">
             <option value="">Choose…</option>
-            {[['character', 'Characters'], ['settlement', 'Cities']].map(([type, title]) => (
+            {[['character', 'People'], ['settlement', 'Cities']].map(([type, title]) => (
               <optgroup key={type} label={title}>
                 {w.all('entity').filter((e) => e.type_id === type).sort((a, b) => a.name.localeCompare(b.name)).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </optgroup>
@@ -338,11 +338,11 @@ export function ToolOptions() {
         {/* (D537, history-40) Make one here, then click the map to place it. */}
         {(['character', 'settlement'] as const).map((type) => (
           <button key={type} className="small" data-testid={`place-new-${type}`} onClick={async () => {
-            const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+            const name = await store.askText(type === 'settlement' ? 'New city' : 'New person', 'Its name', '', 'Create');
             if (!name?.trim()) return;
             const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
             if (id) store.set({ placeValue: id, selection: { kind: 'entity', id }, multi: null });
-          }}>{type === 'settlement' ? '+ City' : '+ Character'}</button>
+          }}>{type === 'settlement' ? '+ City' : '+ Person'}</button>
         ))}
         {(() => { const city = s.placeValue ? w.get('entity', s.placeValue)?.type_id === 'settlement' : false; const start = city && s.placeFromStart && !s.recordEventId; return <>
           <span className="muted">{s.placeValue ? `Click the map to put ${w.get('entity', s.placeValue)?.name ?? 'them'} there ${start ? 'from the beginning' : `from ${fmt(s.time)} on`}.` : 'Or add one in Places'}</span>

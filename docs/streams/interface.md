@@ -30,7 +30,12 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   `src/ui/map-pictures.tsx`, for any map, date and view), the Cast and the Story can show only what is in view, and rows are dragged onto the map. History's timeline
   stands under the map (D677: `HistoryTime.tsx`, its parts in `src/ui/time/`, for the Timeline page's overhaul too). Every thing has its page, with the way back
   (D678: `PageParts.tsx`, `trail.ts`; a link from a page uses `store.follow`). Status marks and names that link
-  (D679: `status.ts`, `mentions.ts`). Next: made and changed times, Find.
+  (D679: `status.ts`, `mentions.ts`). When each thing was made
+  and changed, and the diary (D680: `diary.ts`). Find, with filters, saved
+  lists and loose ends (D681: `src/ui/find/`; what your kind of map has to find goes in `extras.ts`). Saved views (D682:
+  `src/domain/views.ts`, `src/ui/saved-views.ts`). The project's home, over the room left
+  (D683: `src/ui/home/`). One Export window and one Import window, each way a tab
+  (D684: `src/ui/in-out.ts`); people are People everywhere. **The workflow is in; next: the timeline (`docs/TIMELINE_PLAN.md`).**
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

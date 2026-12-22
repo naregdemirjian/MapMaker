@@ -15,6 +15,8 @@ import { chapterNow } from '../chapter.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { World } from '../../world-model/world.ts';
 import { Icon, signed } from './Icon.tsx';
+import { askNewGroup, deleteGroupAll, groupingItems } from '../group-things.ts';
+import { heldWithin } from '../../domain/groups.ts';
 
 export function ContextMenu() {
   const s = useStore();
@@ -65,7 +67,7 @@ export function openMenu(e: { clientX: number; clientY: number; preventDefault: 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /** (D675) To the top of the Cast, or from it. */
-const pinItem = (w: World, kind: Pin['kind'], ids: string[]): MenuItem => {
+export const pinItem = (w: World, kind: Pin['kind'], ids: string[]): MenuItem => {
   const on = ids.every((id) => isPinned(w, kind, id));
   return { label: on ? 'Unpin from the top of the Cast' : 'Pin to the top of the Cast', testId: 'menu-pin', run: () => store.execute((wd) => setPinned(wd, kind, ids, !on)) };
 };
@@ -121,14 +123,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
   }
   const countries = ents.filter((e) => e.type_id === 'polity' || e.type_id === 'faction');
   if (countries.length >= 2) items.push({ label: `Merge into one…`, testId: 'menu-merge', run: () => store.set({ dialog: 'merge', mergeIds: countries.map((e) => e.id) }) });
-  const groups = w.all('entity_group').sort((a, b) => a.sort_order - b.sort_order);
-  items.push({ heading: 'Group' });
-  items.push({ label: `New group from ${ents.length === 1 ? 'this' : `these ${ents.length}`}…`, testId: 'menu-new-group', run: async () => {
-    const name = await store.askText('New group', 'Name (e.g. Europe)', '', 'Create group');
-    if (name) store.execute((wd) => cmd.createEntityGroup(wd, name, ents.map((e) => e.id)));
-  } });
-  for (const g of groups) if (ents.some((e) => e.group_id !== g.id)) items.push({ label: `Move to “${g.name}”`, run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), g.id)), testId: `menu-move-${g.name}` });
-  if (ents.some((e) => e.group_id)) items.push({ label: 'Take out of the group', run: () => store.execute((wd) => cmd.setEntitiesGroup(wd, ents.map((e) => e.id), '')), testId: 'menu-ungroup' });
+  items.push(...groupingItems(ents.map((e) => ({ on: 'entity', id: e.id }))));
   // (D441) One country or city: its own maps, a new map of it, a map linked to it.
   if (ents.length === 1) items.push(...thingMenuItems({ entity: ents[0].id }));
   items.push('divider');
@@ -174,7 +169,7 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
     items.push({ label: `Select all ${memberIds.length}`, run: () => store.set({ multi: { kind: 'entity', ids: memberIds }, selection: { kind: 'entity', id: memberIds[0] } }), testId: 'menu-select-all' });
     // Everything the country menu offers, for the whole group.
     for (const it of entityMenu(w, memberIds)) {
-      if (it !== 'divider' && 'label' in it && /^Delete|^New group|^Move to|^Take out/.test(it.label)) continue;
+      if (it !== 'divider' && 'label' in it && /^Delete|^New group|^Move to|^Another group|^Take out/.test(it.label)) continue;
       if (it === 'divider' || !('label' in it)) continue;
       items.push(it);
     }
@@ -184,11 +179,11 @@ export function groupMenu(w: World, groupId: string, memberIds: string[]): MenuI
     const name = await store.askText('Rename group', 'New name of the group', g.name, 'Rename');
     if (name && name !== g.name) store.execute((wd) => cmd.renameEntityGroup(wd, groupId, name));
   } });
+  items.push(...groupingItems([{ on: 'group', id: groupId }]).filter((x) => x === 'divider' || !('label' in x) || x.testId !== 'menu-new-group').slice(1));
+  items.push({ label: 'New group in it…', testId: 'menu-new-group-in', run: () => void askNewGroup([], groupId) });
   items.push({ label: 'Delete group only', testId: 'menu-delete-group', run: () => store.execute((wd) => cmd.deleteEntityGroup(wd, groupId)) });
-  if (memberIds.length) items.push({ label: `Delete the group and the ${memberIds.length} in it`, danger: true, testId: 'menu-delete-group-all', run: () => {
-    deleteEntitiesAsked(memberIds);
-    if (!w.all('entity').some((e) => e.group_id === groupId)) store.execute((wd) => cmd.deleteEntityGroup(wd, groupId));
-  } });
+  const h = heldWithin(w, groupId), n = h.entities.length + h.features.length + h.strikes.length;
+  if (n) items.push({ label: `Delete the group and the ${n} in it`, danger: true, testId: 'menu-delete-group-all', run: () => deleteGroupAll(groupId) });
   return items;
 }
 
@@ -276,11 +271,21 @@ export function deleteFeaturesAsked(ids: string[]): void {
   deletedNote(live.length === 1 ? `“${name}”` : `${live.length}`);
 }
 
+/** (D7009) Things of either table taken out together: one undo step, all or none of them. */
+export function deleteThingsAsked(ids: string[]): void {
+  const w = store.world!, ents = ids.filter((id) => w.get('entity', id)), shapes = ids.filter((id) => w.get('feature', id));
+  if (!shapes.length) { deleteEntitiesAsked(ents); return; }
+  if (!ents.length) { deleteFeaturesAsked(shapes); return; }
+  if (!store.did((wd) => cmd.deleteThings(wd, ents, shapes))) return;
+  store.set({ selection: null, multi: null });
+  deletedNote(`${ents.length + shapes.length}`);
+}
+
 /** (D538, history-103) Actions for an area, line or point of the Areas list (and the map). */
 export function featureMenu(w: World, ids: string[]): MenuItem[] {
   const id = ids[0], f = w.get('feature', id);
   if (!f) return [];
-  if (ids.length > 1) return [statusItem('feature', ids), 'divider', { label: `Delete ${ids.length}`, danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked(ids) }];
+  if (ids.length > 1) return [statusItem('feature', ids), ...groupingItems(ids.map((x) => ({ on: 'feature', id: x }))), 'divider', { label: `Delete ${ids.length}`, danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked(ids) }];
   const history = store.pageNow() === 'history';
   return [
     { label: 'Show on the map', testId: 'menu-feature-show', run: () => showOnMap('feature', id) },
@@ -290,7 +295,8 @@ export function featureMenu(w: World, ids: string[]): MenuItem[] {
       if (name?.trim() && name.trim() !== f.name) store.execute((wd) => cmd.updateFeature(wd, id, { name: name.trim() }));
     } },
     pinItem(w, 'feature', [id]),
-    statusItem('feature', [id]),
+      statusItem('feature', [id]),
+      ...groupingItems([{ on: 'feature', id }]),
     'divider',
     { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked([id]) },
   ];

@@ -18,8 +18,8 @@ const P = { level: 4, durationMyr: 200, frameEveryMyr: 25, sea: true } as const;
 const key = (t: ReliefTileId) => `${t.face}/${t.x}/${t.y}`;
 
 /** A store in memory, writing each tile's file to `disk` as it is made and reading from it (D287's, without the service). */
-function diskStore(disk: Map<string, Uint8Array>): CloseStore {
-  const mem = memoryStore(), writing: Array<Promise<unknown>> = [];
+function diskStore(disk: Map<string, Uint8Array>, max?: number): CloseStore {
+  const mem = memoryStore(max), writing: Array<Promise<unknown>> = [];
   return {
     get: (L, t) => mem.get(L, t),
     put(L, t, tile) { mem.put(L, t, tile); writing.push(encodeCloseTile(L, t, tile, deflateSync).then((b) => disk.set(`${L}/${key(t)}`, b))); },
@@ -142,6 +142,20 @@ test('a close-up at 1.2 km: made level by level from the relief\'s tiles, kept a
   });
   ctx.diagnostic(`a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
   assert.ok(fine > 1.05 * coarse, `a cell ${fine.toFixed(1)} m off the four beside it at 1.2 km, ${coarse.toFixed(1)} m read smoothly from 2.5 km`);
+});
+
+test('(Map Studio, D4014) a close-up of more tiles than its store keeps in memory (a poster): made all the same, the same heights; those kept on disk read, not made again', async () => {
+  const { src, top, want } = await place(), exec = new LocalExecutor(), up = { face: want.face, x: want.x >> 1, y: want.y >> 1 };
+  const plan = closeUpPlan(CLOSE - 1, [up]), planned = [...plan.make.values()].reduce((s, m) => s + m.length, 0);
+  const own = (await makeCloseUp(CLOSE - 1, [up], { src, top, exec, store: memoryStore() }, { steps: 3 })).heights.get(key(up))!;
+  const disk = new Map<string, Uint8Array>(), few = 3;
+  assert.ok(planned > 3 * few, `${planned} tiles against the ${few} kept`);
+  const a = await makeCloseUp(CLOSE - 1, [up], { src, top, exec, store: diskStore(disk, few) }, { steps: 3 });
+  assert.equal(a.made, planned);
+  assert.ok(a.heights.get(key(up))!.every((v, k) => v === own[k]), 'the same heights with few tiles kept');
+  const again = await makeCloseUp(CLOSE - 1, [up], { src, top, exec, store: diskStore(disk, planned) }, { steps: 3 });
+  assert.equal(again.made, 0, 'every tile read back');
+  assert.ok(again.heights.get(key(up))!.every((v, k) => v === own[k]), 'the same heights read back');
 });
 
 test('(D433) a close-up hands over the levels above as it blends them, each tile as its own close-up has it; from tiles in hand too; stopped, it is given up and the tiles made are kept', async () => {

@@ -95,13 +95,15 @@ export function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandR
 export const BUILTIN_ENTITY_TYPES = [
   { id: 'polity', name: 'Country or territory', category: 'political' },
   { id: 'faction', name: 'Faction or organisation', category: 'political' },
-  { id: 'character', name: 'Character', category: 'people' },
+  { id: 'character', name: 'Person', category: 'people' },
   { id: 'settlement', name: 'City or settlement', category: 'places' },
   { id: 'unit', name: 'Military unit', category: 'military' },
   { id: 'body', name: 'Planet, moon or habitat', category: 'astronomy' },
   // An area nobody may hold (star maps): drawn by hand, it keeps every generated border out.
   { id: ZONE_ENTITY_TYPE.id, name: ZONE_ENTITY_TYPE.name, category: ZONE_ENTITY_TYPE.category },
 ];
+/** (D684) A kind's name as the app says it now (a project keeps the words of the day it was made). */
+export const entityTypeName = (w: World, id: string): string => BUILTIN_ENTITY_TYPES.find((t) => t.id === id)?.name ?? w.get('entity_type', id)?.name ?? '';
 
 export const BUILTIN_EVENT_TYPES = [
   { id: 'base', name: 'Base world' },
@@ -2033,7 +2035,7 @@ export function pointStyle(world: World): PointStyle {
 
 export function setPointStyle(world: World, patch: Partial<PointStyle>): CommandResult {
   const value = JSON.stringify({ ...pointStyle(world), ...patch });
-  return run(world, 'Change the size of cities and characters', (tx) => {
+  return run(world, 'Change the size of cities and people', (tx) => {
     if (world.get('meta', 'point_style')) tx.update('meta', { key: 'point_style', value }); else tx.insert('meta', { key: 'point_style', value });
   });
 }
@@ -2286,10 +2288,16 @@ export function createEvent(world: World, e: EventInput & { presentation?: strin
   });
 }
 
+/** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */
+function partChanged(patch: object, words: Record<string, string>): string | null {
+  const said = new Set(Object.keys(patch).map((k) => words[k] ?? ''));
+  return said.size === 1 ? [...said][0] || null : null;
+}
+
 export function updateEvent(world: World, id: string, patch: Partial<EventInput> & { variant_group?: string | null; variant_active?: number }): CommandResult {
   if (isBaseEvent(id) && (patch.start || patch.end)) throw new Error('The starting map has no date.');
-  const was = world.get('event', id);
-  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the event "${was?.name ?? ''}"`, (tx) => {
+  const was = world.get('event', id), part = partChanged(patch, { description: 'notes', start: 'dates', end: 'dates', precision: 'dates', type_id: 'type' });
+  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the ${part ? `${part} of` : 'event'} "${was?.name ?? ''}"`, (tx) => {
     const ev = world.get('event', id);
     if (!ev) throw new Error('Unknown event');
     const next: EventRow = { ...ev };
@@ -2540,7 +2548,7 @@ export function createEntityGroup(world: World, name: string, members: string[] 
   return run(world, `Create group "${name.trim()}"`, (tx) => {
     const id = newId('egrp');
     const n = world.all('entity_group').length;
-    tx.insert('entity_group', { id, name: name.trim(), color: GROUP_COLORS[n % GROUP_COLORS.length], sort_order: n, created_seq: world.nextSeq('entity_group'), style: '{}' });
+    tx.insert('entity_group', { id, name: name.trim(), color: GROUP_COLORS[n % GROUP_COLORS.length], sort_order: n, created_seq: world.nextSeq('entity_group'), style: '{}', parent_id: '', notes: '' });
     for (const m of members) if (world.get('entity', m)) tx.patch('entity', m, { group_id: id });
     return id;
   });
@@ -2552,12 +2560,17 @@ export function renameEntityGroup(world: World, id: string, name: string): Comma
   return run(world, 'Rename group', (tx) => tx.patch('entity_group', id, { name: name.trim() }));
 }
 
-/** Delete a group; what was in it stays, ungrouped. */
+/** Delete a group; what was in it stays, one up. */
 export function deleteEntityGroup(world: World, id: string): CommandResult {
   const g = world.get('entity_group', id);
   if (!g) throw new Error('That group no longer exists.');
   return run(world, `Delete group "${g.name}"`, (tx) => {
-    for (const e of world.all('entity')) if (e.group_id === id) tx.patch('entity', e.id, { group_id: '' });
+    // (D7009: into the group it was in, or into none.)
+    const up = g.parent_id && g.parent_id !== id && world.get('entity_group', g.parent_id) ? g.parent_id : '';
+    for (const e of world.all('entity')) if (e.group_id === id) tx.patch('entity', e.id, { group_id: up });
+    for (const f of world.all('feature')) if (f.group_id === id) tx.patch('feature', f.id, { group_id: up });
+    for (const x of world.all('entity_group')) if (x.parent_id === id) tx.patch('entity_group', x.id, { parent_id: up });
+    for (const m of world.all('meta')) if (m.key.startsWith('look:') && m.value.includes(id)) { const { group, ...l } = JSON.parse(m.value) as { group?: string }; if (group === id) tx.update('meta', { key: m.key, value: JSON.stringify({ ...l, ...(up ? { group: up } : {}) }) }); }
     tx.remove('entity_group', id);
   });
 }
@@ -2682,7 +2695,7 @@ export function activateVariant(world: World, eventId: string): CommandResult {
 // D8, until D673) and chooses which the timeline shows. An event can be in several: one is its home. A chapter can hold
 // chapters; a theme is a label across them. What is only read from them: domain/chapters.ts.
 
-const GROUP_COLORS = ['#4f9bd9', '#e0a458', '#7bc47f', '#d1495b', '#a77dc2', '#5fb7b0', '#c9b458', '#e07a9a'];
+export const GROUP_COLORS = ['#4f9bd9', '#e0a458', '#7bc47f', '#d1495b', '#a77dc2', '#5fb7b0', '#c9b458', '#e07a9a'];
 
 function insertMember(tx: Tx, groupId: string, eventId: string, home = 0): void {
   const id = `${groupId}|${eventId}`, was = tx.world.get('event_group_member', id);
@@ -2797,8 +2810,8 @@ export function updateEventGroup(world: World, id: string, patch: ChapterPatch):
   if (next.from && next.to && compare(fromStore(...next.to), fromStore(...next.from)) < 0) throw new Error('A chapter cannot end before it starts.');
   if (patch.summary !== undefined) { if (patch.summary?.trim()) next.summary = patch.summary; else delete next.summary; }
   if (patch.cover !== undefined) { if (patch.cover) next.cover = patch.cover; else delete next.cover; }
-  const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next);
-  const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${word} "${g.name}"`;
+  const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next), part = partChanged(patch, { color: 'colour', from: 'years', to: 'years', summary: 'text', cover: 'cover' });
+  const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${part ? `${part} of` : word} "${g.name}"`;
   return run(world, label, (tx) => {
     // (A theme holds no chapters and is in none: those inside it take its place.)
     if (theme && !was) for (const x of world.all('event_group')) if (x.parent_id === id) tx.patch('event_group', x.id, { parent_id: g.parent_id });
@@ -4083,7 +4096,7 @@ export function reapplyIntent(world: World, engine: Engine, effectId: string): C
  */
 export function placeCharacter(world: World, o: { spaceId: string; entity: string; lon: number; lat: number; mode: EditMode; arrive?: 'travel' | 'jump' }): CommandResult<string> {
   const e = world.get('entity', o.entity);
-  if (!e) throw new Error('That character no longer exists.');
+  if (!e) throw new Error('That person no longer exists.');
   if (!world.get('map_space', o.spaceId)) throw new Error('That map no longer exists.');
   if (!Number.isFinite(o.lon) || !Number.isFinite(o.lat) || Math.abs(o.lat) > 90) throw new Error('That place is not on the map.');
   const lon = ((((o.lon + 180) % 360) + 360) % 360) - 180;
@@ -4132,7 +4145,7 @@ export function addCities(world: World, o: { spaceId: string; places: TodayPlace
     if (!group) {
       group = newId('egrp');
       const n = tx.world.all('entity_group').length;
-      tx.insert('entity_group', { id: group, name: 'Today\'s cities', color: GROUP_COLORS[n % GROUP_COLORS.length], sort_order: n, created_seq: tx.world.nextSeq('entity_group'), style: '{}' });
+      tx.insert('entity_group', { id: group, name: 'Today\'s cities', color: GROUP_COLORS[n % GROUP_COLORS.length], sort_order: n, created_seq: tx.world.nextSeq('entity_group'), style: '{}', parent_id: '', notes: '' });
     }
     const ids: string[] = [];
     for (const { p, id: have } of todo) {
@@ -4234,7 +4247,7 @@ export function setLane(world: World, o: { spaceId: string; a: number; b: number
 /** A character leaves the map from a date on (until placed again). */
 export function characterLeaves(world: World, o: { spaceId: string; entity: string; mode: EditMode }): CommandResult<string> {
   const e = world.get('entity', o.entity);
-  if (!e) throw new Error('That character no longer exists.');
+  if (!e) throw new Error('That person no longer exists.');
   return run(world, `${e.name} leaves the map`, (tx) => writePlacement(tx, o.spaceId, o.entity, o.mode, { off: true }));
 }
 
@@ -4334,7 +4347,7 @@ export function createFeature(world: World, o: { layerId: string; name: string; 
   const name = o.name.trim() || ({ area: 'Area', line: 'Line', point: 'Point' } as const)[layer.kind];
   return run(world, `Draw "${name}"`, (tx) => {
     const id = newId('feat');
-    tx.insert('feature', { id, layer_id: layer.id, name, entity_id: o.entity ?? '', style: o.style ? JSON.stringify(o.style) : '{}', notes: '', created_seq: world.nextSeq('feature') });
+    tx.insert('feature', { id, layer_id: layer.id, name, entity_id: o.entity ?? '', style: o.style ? JSON.stringify(o.style) : '{}', notes: '', created_seq: world.nextSeq('feature'), group_id: '' });
     writeShape(tx, id, o.mode, { parts, anim: o.anim ?? null, animUntil: o.animUntil ?? null });
     return id;
   });
@@ -4425,7 +4438,7 @@ export function addFieldSource(world: World, o: { layerId: string; name: string;
   const name = o.name.trim() || FIELD_TYPES[type].name;
   return run(world, `Add "${name}"`, (tx) => {
     const id = newId('feat');
-    tx.insert('feature', { id, layer_id: layer.id, name, entity_id: '', style: JSON.stringify({ source }), notes: '', created_seq: world.nextSeq('feature') });
+    tx.insert('feature', { id, layer_id: layer.id, name, entity_id: '', style: JSON.stringify({ source }), notes: '', created_seq: world.nextSeq('feature'), group_id: '' });
     writeShape(tx, id, o.mode, { parts: [[((lon + 540) % 360) - 180, lat]], anim: null });
     return id;
   });
@@ -4443,7 +4456,7 @@ export function addFieldSources(world: World, o: { layerId: string; sources: Arr
   return run(world, `Add ${o.sources.length} sources to "${layer.name}"`, (tx) => o.sources.map((s) => {
     const id = newId('feat');
     const source = fieldSourceOf({ ...DEFAULT_SOURCES[type], ...s.source }, type);
-    tx.insert('feature', { id, layer_id: layer.id, name: s.name.trim() || FIELD_TYPES[type].name, entity_id: '', style: JSON.stringify({ source }), notes: '', created_seq: tx.world.nextSeq('feature') });
+    tx.insert('feature', { id, layer_id: layer.id, name: s.name.trim() || FIELD_TYPES[type].name, entity_id: '', style: JSON.stringify({ source }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
     writeShape(tx, id, o.mode, { parts: [[((s.at[0] + 540) % 360) - 180, s.at[1]]], anim: null });
     return id;
   }));
@@ -4525,7 +4538,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style, wears: base.wears } : {}) }, th.kind) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.ways ? { ways: base.ways } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style, wears: base.wears } : {}) }, th.kind) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
@@ -4551,6 +4564,9 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const f = tx.world.get('feature', p.featureId);
       const k = plan.sources.findIndex((x, i) => !done.has(i) && named(x.name) === named(p.name));
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
+      // (D13006) A condition the plan no longer has (the fallout and thin smoke only a look has, once the look is taken
+      // off): kept, not shown, and told what its disaster is now, as its others are.
+      if (f && at < 0) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, tag) });
       if (!f || at < 0) continue;
       done.add(at);
       const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
@@ -4577,7 +4593,7 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const layer = fieldLayerFor(tx, th.spaceId, p.type);
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: first!.source.seed }, p.type);
       const fid = newId('feat');
-      tx.insert('feature', { id: fid, layer_id: layer.id, name: `${plan.name.replace(/ \(.*\)$/, '')}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source, disaster: { ...tagged, ...tag, part: i } }), notes: '', created_seq: tx.world.nextSeq('feature') });
+      tx.insert('feature', { id: fid, layer_id: layer.id, name: `${plan.name.replace(/ \(.*\)$/, '')}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source, disaster: { ...tagged, ...tag, part: i } }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: tx.world.get('feature', first?.featureId ?? '')?.group_id ?? '' });
       writeShape(tx, fid, { kind: 'new', eventId: ef.event_id, at: ef.at_day !== null && ef.at_day !== undefined ? fromStore(ef.at_day, ef.at_ms ?? 0) : null }, { parts: [[th.at[0], th.at[1]]], anim: null });
     });
     // (Every source says which crater is its disaster's.)
@@ -4750,7 +4766,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
       const l = lo.sources[i]?.source ?? p.source, h = hi.sources[i]?.source ?? p.source;
       const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
       const id = newId('feat');
-      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature') });
+      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
     });
     return eventId;
@@ -4793,7 +4809,7 @@ function disasterIn(tx: Tx, spaceId: string, plan: ReturnType<typeof planDisaste
     }
     const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed }, p.type);
     const id = newId('feat');
-    tx.insert('feature', { id, layer_id: layer.id, name: `${plan.name.replace(/ \(.*\)$/, '')}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source, ...(tag ? { disaster: { ...tag, part, ...(craterId ? { crater: craterId } : {}) } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature') });
+    tx.insert('feature', { id, layer_id: layer.id, name: `${plan.name.replace(/ \(.*\)$/, '')}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source, ...(tag ? { disaster: { ...tag, part, ...(craterId ? { crater: craterId } : {}) } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
     writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[lon, lat]], anim: null });
   }
   // The crater stays for good: a change to the terrain from the moment of the impact.
@@ -4854,7 +4870,7 @@ export function missileSalvo(world: World, o: { spaceId: string; name: string; l
     o.flights.forEach((m, i) => {
       const reach = Math.max(0.02, Math.min(1, m.shotDown ?? 1));
       const id = newId('feat');
-      tx.insert('feature', { id, layer_id: layer!.id, name: m.name ?? `${o.name} ${i + 1}`, entity_id: o.entity ?? '', style: o.color ? JSON.stringify({ color: o.color }) : '{}', notes: '', created_seq: tx.world.nextSeq('feature') });
+      tx.insert('feature', { id, layer_id: layer!.id, name: m.name ?? `${o.name} ${i + 1}`, entity_id: o.entity ?? '', style: o.color ? JSON.stringify({ color: o.color }) : '{}', notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
       const launch = m.launch && compare(m.launch, o.launch) > 0 && compare(m.launch, o.arrive) < 0 ? m.launch : null;
       const arrive = m.arrive && compare(m.arrive, launch ?? o.launch) > 0 && compare(m.arrive, o.arrive) < 0 ? m.arrive : null;
       writeShape(tx, id, { kind: 'new', eventId, at: launch }, { parts: shapeParts('line', [greatCircle(m.from, m.to, reach)]), anim: 'draw', animUntil: arrive });
@@ -4884,6 +4900,12 @@ export function deleteFeatures(world: World, ids: string[]): CommandResult {
     for (const ef of tx.world.all('effect')) if (ef.kind === 'shape' && set.has(parseJSON<ShapeIntent | null>(ef.intent, null)?.feature ?? '')) tx.remove('effect', ef.id);
     for (const id of set) tx.remove('feature', id);
   });
+}
+
+/** (D7009) Countries, cities and people with areas, lines and points, deleted together: one undo step. */
+export function deleteThings(world: World, entities: string[], features: string[]): CommandResult {
+  const a = deleteEntities(world, entities), b = deleteFeatures(world, features);
+  return { ...a, label: `Delete ${entities.length + features.length} items`, diffs: [...a.diffs, ...b.diffs] };
 }
 
 /** A shape made without an event holds from the beginning instead of from its date. */

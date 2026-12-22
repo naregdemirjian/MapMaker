@@ -31,6 +31,7 @@ import { HelpNote, Help } from './Help.tsx';
 import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { noteStep } from '../diary.ts';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -636,6 +637,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       const r = await call();
       s.world!.applyDiffs(r.diffs);
       s.journal = r.journal;
+      if (r.journal.undoSeq) noteStep(id!, r.journal.undoSeq, r.journal.undoLabel ?? what, r.diffs);
       s.validateSelection();
       s.result(`Restored ${what}: the whole project, every map in it, is back at that moment.`, { label: 'Undo', run: () => s.undo() });
     } catch (e) {
@@ -766,12 +768,12 @@ export function HealthDialog() {
       {/* (D580, feedback-37) Only for changes that name deleted countries or characters. */}
       {conflicts.some((c) => c.kind === 'broken' && /someone who no longer exists/.test(c.message)) && (
         <div className="conflict broken">
-          <div><b>Countries or characters that were deleted are still in history.</b></div>
+          <div><b>Countries or people that were deleted are still in history.</b></div>
           <Help text="Their land, now shown as nobody's, goes back to whoever held it before." />
           <div className="buttons"><button onClick={() => {
             // (D498, feedback-40) What went is said, with Undo in reach: before, the box just disappeared.
             const n = s.execute((wd) => cmd.purgeDeletedOwners(wd));
-            if (n !== undefined) s.result(n ? `Taken out of history: ${n === 1 ? 'one change' : `${n} changes`} that named deleted countries or characters. Their land is back with whoever held it before.` : 'Nothing of them was left in history.', n ? { label: 'Undo', run: () => s.undo() } : undefined);
+            if (n !== undefined) s.result(n ? `Taken out of history: ${n === 1 ? 'one change' : `${n} changes`} that named deleted countries or people. Their land is back with whoever held it before.` : 'Nothing of them was left in history.', n ? { label: 'Undo', run: () => s.undo() } : undefined);
           }} data-testid="purge-deleted">Remove them from history</button></div>
         </div>
       )}

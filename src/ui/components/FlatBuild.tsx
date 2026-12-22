@@ -681,9 +681,9 @@ function SheetOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       })()}
     </div>
     {/* (flatcity-18) The map's layers to other software, from the sheet too. */}
-    <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Send to…)" data-testid="sheet-send">Send to…</button>
+    <button className="small" onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names (also File › Export…)" data-testid="sheet-send">Export…</button>
     {/* (The flat maps' later step 2) And back: GeoJSON, DXF, SVG and PSD as the map's things. */}
-    <button className="small" onClick={() => s.set({ dialog: 'flat-bring' })} title="GeoJSON, DXF, SVG and Photoshop files as roads, land, buildings, names and pictures; files sent from here come back in place (also File › Bring in…, or drop the files on the map)" data-testid="sheet-bring">Bring in…</button>
+    <button className="small" onClick={() => s.set({ dialog: 'flat-bring' })} title="GeoJSON, DXF, SVG and Photoshop files as roads, land, buildings, names and pictures; files sent from here come back in place (also File › Import…, or drop the files on the map)" data-testid="sheet-bring">Import…</button>
   </>;
 }
 

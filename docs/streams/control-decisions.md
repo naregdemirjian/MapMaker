@@ -3,6 +3,50 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12003. Four main sessions out until Thursday (22 December 2026)
+
+**Why.** The allowance the main sessions ran on was used up at 18:51 UTC, until Thursday 24 December 08:00 UTC. The
+user had every sub-session go on with another model at max effort and wants no loss of quality. The main sessions
+of Star maps, Map Studio, the globe and disasters stay as they are: when they are back they judge the work made
+meanwhile and start the next hard steps (the globe's clouds and air, deep space).
+
+**What.** Their reminders moved from tonight to Thursday, 08:20 to 08:32 UTC. Until then the control room stands
+in: their sub-sessions report to it too, it looks at their pictures (noted below), and nobody starts a next step.
+A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
+
+**Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
+19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
+At `f7bd1a5f` (20:30 UTC; all six steps of Looks and disasters' step 4 in it): type check, build, 2,112 of 2,112. One step of the
+long test, "Working with many", fails there: D675 moved the number of a country's cities into the hint of its fold and
+the test still reads the row. The app is right; with that one line read from the hint the whole step passes. Given to
+the general interface, whose list it is.
+
+**What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
+since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
+`bd6fd7f8`; disasters `c6a133f3` and on. Nothing was taken back: a step back to the last save would also lose the
+globe's own work since 16:42 UTC. A single piece can be taken back by itself if a main session judges it so.
+
+**Looked at in their place** (for the main sessions to look at again):
+
+- **Globe, step 2, heat** (D1007 to D1011; 22 December, 21:55 UTC; its sheets, and a lava world made in the app, the joined copy at
+  `1995fc79`). Good, nothing goes back. Asked for next: the map on the globe follows the date (being built); a hot world's
+  globe opens in "Photo", where the glow is, while nothing is drawn on its map (the session proposes first); whether a
+  planet's globe ever shows the Earth's picture first (a note of Map Studio's; not seen with a new planet). **Step 3, clouds and
+  air, waits for the main session**: the session read "Continue on max effort" as the user's go at 21:44, but it was typed at
+  19:25:39, with the change of model, and had waited behind the running turn. It prepares step 3, builds nothing of it.
+- **Map Studio, satellite colours of planets** (D4014, D4015; 22 December, 22:00 UTC; its sheets and full-size pictures). Good, the best
+  beside the Earth so far. Asked for: a pole that never thaws stays white on a world with seas (planet 11's is bare brown in
+  a white ring). For the main session: the frozen sea ends along an almost ruler-straight line from afar; smooth tubes, the
+  uplift's strokes, on high dry land close in; a dry world's first, coarse land has edges in steps like building blocks.
+- **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
+  Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
+  the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a
+  Symbol every patch and hole has its own outline; the approved picture `design-6-drought-coast.jpg` shows one area
+  from the middle with a soft edge. Passed on, small: by Athens a fire still gets over to the island, by the narrow
+  water at Chalkis (water under 1.2 km is crossed; to be seen only with the detailed heights). Open, by the step's own
+  report: a large crater is a lake from the moment it strikes; a new moment of 300 droughts takes 1.0 s in software
+  drawing (0.5 to 0.7 before). Its 2,101 passing tests are its own count; not run again here.
+
 ### D12002. A twelfth area: disasters and effects on a map (22 December 2026)
 
 The user asked for one more area: "disasters and that sort of stuff, like nuclear bombs and those kind of

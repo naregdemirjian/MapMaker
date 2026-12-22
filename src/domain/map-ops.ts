@@ -193,8 +193,8 @@ export function orderMaps(world: World, ids: string[]): CommandResult<true> {
 }
 
 /** (D530, mapstudio-48) Layers shown or hidden at once (one step of undo): a layer alone, or the others back. */
-export function showLayers(world: World, shown: Record<string, boolean>): CommandResult<true> {
-  return run(world, 'Show or hide layers', (tx) => {
+export function showLayers(world: World, shown: Record<string, boolean>, label = 'Show or hide layers'): CommandResult<true> {
+  return run(world, label, (tx) => {
     for (const [id, on] of Object.entries(shown)) { const l = tx.world.get('layer', id); if (l && !!l.visible !== on) tx.patch('layer', id, { visible: on ? 1 : 0 }); }
     return true as const;
   });

@@ -101,6 +101,22 @@ export function castByEvent(world: World): Map<string, Set<string>> {
   return of;
 }
 
+const everyone = new WeakMap<Map<string, Set<string>>, { land: LandLedger | null; of: Map<string, Set<string>> }>();
+/** Everyone in each event (D681): those its changes name, those said to take part, and those whose land it changed. */
+export function everyoneIn(world: World, land: LandLedger | null): ReadonlyMap<string, ReadonlySet<string>> {
+  const cast = castByEvent(world), had = everyone.get(cast);
+  if (had && had.land === land) return had.of;
+  const of = new Map([...cast].map(([id, who]) => [id, new Set(who)]));
+  for (const c of land?.changes ?? []) {
+    if (isBaseEvent(c.eventId)) continue;
+    let who = of.get(c.eventId);
+    if (!who) of.set(c.eventId, (who = new Set()));
+    for (const m of c.moves) { if (m.from) who.add(m.from); if (m.to) who.add(m.to); }
+  }
+  everyone.set(cast, { land, of });
+  return of;
+}
+
 const landed = new WeakMap<LandLedger, Map<string, LandChange[]>>();
 /** What an event changed of the land, moment by moment. */
 export function landOfEvent(land: LandLedger | null, eventId: string): LandChange[] {

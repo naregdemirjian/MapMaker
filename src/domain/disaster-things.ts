@@ -8,7 +8,7 @@ import { fromStore } from '../core-time/index.ts';
 import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
-import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
+import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
 import { KIND_LOOKS, signSize, sizeAsYield, staysAt } from './disaster-looks.ts';
 import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
@@ -212,7 +212,7 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
     // (D13002) A set is told by its first condition's recipe; its name is its event's, not a single strike's.
     for (const th of things.values()) {
       // (D13004: a tagged set of another kind too; its places are those of the condition that outlines its area, or its first.)
-      const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : setTags.has(th.id) ? th.parts.find((p) => p.source.outline) ?? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
+      const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : setTags.has(th.id) ? th.parts.find((p) => p.source.outline && !p.source.dress) ?? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
       if (!first || !sc) continue;
       const [least, most] = setTags.has(th.id) ? [setTags.get(th.id)!.least, setTags.get(th.id)!.most] : setYields(first.source.radiusKm, sc.reach);
       th.set = { scatter: sc, count: sc.count, least, most };
@@ -277,7 +277,7 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     }
     for (const p of th.parts) {
       if (hit) break;
-      if (p.source.hidden || strengthAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
+      if (p.source.hidden || aliveAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
       // (A condition spreading over the terrain: its reach as a circle here.)
       const src = p.source.shape === 'spread' ? { ...p.source, shape: 'circle' as const, form: undefined } : p.source;
       hit = sourceValue(src, d, b, age) >= 0.03 * FIELD_TYPES[p.type].full;
@@ -305,12 +305,13 @@ export function lookJobs(things: DisasterThing[], change: LookChange): Array<{ t
   return things.map((th) => {
     const look = lookChecked(strikeLookAfter(th, change), th.kind)!, was = th.look?.extras ?? {}, plan = planDisaster(th.kind, th.size, th.windDeg, look);
     const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke;
-    const whole = !th.look?.appearance || !look.appearance, area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
-    const asPlanned = (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area;
+    // (D13005: and when it takes the new ways with its look, every part is planned by them.)
+    const whole = !th.look?.appearance || !look.appearance || (!th.look?.ways && look.ways === 4), area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
+    const asPlanned = (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area || (th.kind === 'wildfire' && type === 'fire');
     const setSource = (p: DisasterPart): FieldSource => {
-      const { hidden: _h, outline: _o, ...rest } = p.source, planned = plan.sources[p.part]?.source;
+      const { hidden: _h, outline: _o, dress: _d, ...rest } = p.source, planned = plan.sources[p.part]?.source;
       if (th.kind === 'nuclear') return look.appearance ? { ...rest, hidden: true } : rest;
-      return { ...rest, ...(planned?.hidden ? { hidden: true as const } : {}), ...(planned?.outline ? { outline: planned.outline, ground: 'land' as const } : {}) };
+      return { ...rest, ...(planned?.hidden ? { hidden: true as const } : {}), ...(planned?.outline ? { outline: planned.outline, ground: 'land' as const } : {}), ...(planned?.dress ? { dress: planned.dress } : {}), ...(planned && (planned.dress || p.source.dress) ? { rise: planned.rise!, hold: planned.hold!, decay: planned.decay! } : {}) };
     };
     return { th, look, plan, asPlanned, setSource };
   });

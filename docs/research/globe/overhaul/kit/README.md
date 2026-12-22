@@ -74,3 +74,18 @@ the window (it was 282 to 1,562), so the sheets' `BOX` fits step 1's shots only.
 `BOX` anew and photographs its "before" in the app as it then stands; shots from before and after that day cannot
 be laid dot on dot, the globe's own stills can (`SIZES=1`: the same in the joined app, measured).
 
+**Hot planets** (step 2, D1008): `heat-views.mjs <out> <port> <name> <preset or -> '<sliders>' [cameras] [glows]` makes
+a planet as `planet-views.mjs` does and photographs it where its heat shows: whole, the middle of its day, dusk,
+evening, dawn, midnight, straight down and low over each (`down-noon`, `low-night` …), before its star's face. With
+`SHOTS='eye:1:whole,noon;eye:8:whole;visible:1:noon'` only those (camera:strength:views; the strength of "Heat glow":
+0 off, 1 true, to 64); `LOCKED=true|false` sets "Always one face to the star"; `PANELS=0,1,8` photographs the Look panel
+at those strengths; it runs in a build from before the step too (no setting there). The step's planets:
+
+    SHOTS='eye:1:whole,noon,dusk,low-noon' node docs/research/globe/overhaul/kit/heat-views.mjs <out> 4771 lava lava '{}'
+    LOCKED=false SHOTS='eye:1:whole,dusk,dawn' node docs/research/globe/overhaul/kit/heat-views.mjs <out> 4772 turning lava '{}'
+    SHOTS='eye:1:whole,dusk,low-night' node docs/research/globe/overhaul/kit/heat-views.mjs <out> 4773 giant - '{"starMass":1000,"distance":0}'
+    SHOTS='eye:1:whole,midnight,sunrise' node docs/research/globe/overhaul/kit/heat-views.mjs <out> 4774 thick hothouse '{"radius":1000,"distance":250}'
+
+(And the lava world farther out: `mild170`, `mild310`, `mild560` with `{"distance":216}`, `168`, `120`: times the Earth's
+light.) Four at once went well here (three to six minutes). `step2-sheets.py` lays them out; its first lines say which
+folders it takes, the head of each sheet which shots.
