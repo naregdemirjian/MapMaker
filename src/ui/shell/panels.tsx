@@ -25,6 +25,8 @@ import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { LooksLibrary } from '../panels/LooksLibrary.tsx';
 import { StageBar } from '../components/StageBar.tsx';
 import { ChangeStage, ChangeOnMap } from '../components/SampleStage.tsx';
+import { StrikeStage, StrikeOnMap } from '../components/StrikeStage.tsx';
+import { strikeSubject } from '../strike-stage.ts';
 import { changeSubject, stageShown } from '../change-stage.ts';
 import { TimeBar } from '../components/TimeBar.tsx';
 import { GlobePanel } from '../components/Globe.tsx';
@@ -43,7 +45,7 @@ function Viewer() {
   if (s.globeShown()) return <div className="viewer-panel"><GlobePanel /></div>;
   // (Effects let go over the map go to the country there, D238; space maps take none.)
   // (In the Looks studio, the map is the stage, D249: over it, the thing designed, alone or on the map, far, middle, near.)
-  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}{/* (D7006) A look nothing wears, alone: a picture of it. */}{s.stageAlone && lookOpen(s) && !wearerIds(s.world!, lookOpen(s)!.id).size && <div className="look-alone" data-testid="look-alone"><span className="part-pic" aria-hidden="true"><LookPicture kind={lookOpen(s)!.kind as LookedKind} look={lookOpen(s)!.value} /></span></div>}{/* (D7003) Border changes alone on the stage, or a real one played on the map. */}{stageShown(s) ? <ChangeStage /> : s.changeOnMap && changeSubject(s) ? <ChangeOnMap /> : null}</div>;
+  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}{/* (D7006) A look nothing wears, alone: a picture of it. */}{s.stageAlone && lookOpen(s) && !wearerIds(s.world!, lookOpen(s)!.id).size && <div className="look-alone" data-testid="look-alone"><span className="part-pic" aria-hidden="true"><LookPicture kind={lookOpen(s)!.kind as LookedKind} look={lookOpen(s)!.value} /></span></div>}{/* (D7003) Border changes alone on the stage, or a real one played on the map. */}{strikeSubject(s) ? (s.changeOnMap ? <StrikeOnMap /> : <StrikeStage />) : stageShown(s) ? <ChangeStage /> : s.changeOnMap && changeSubject(s) ? <ChangeOnMap /> : null}</div>;
 }
 
 /** A project with no map yet (D235): its first is chosen in Map Studio's gallery. */

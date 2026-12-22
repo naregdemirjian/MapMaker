@@ -8,7 +8,7 @@ import type { Mat3 } from './renderer.ts';
 import type { AirSettings } from './scene.ts';
 import type { GlobeWorld } from './settings.ts';
 import { BODIES, bodyAt } from '../space/solar.ts';
-import { starRadiusKm, SUN_TEFF, type Star } from './light.ts';
+import { starRadiusKm, massOfLight, SUN_TEFF, type Star } from './light.ts';
 
 const RAD = Math.PI / 180;
 const OBLIQUITY_J2000 = 23.4392911 * RAD;
@@ -138,9 +138,10 @@ export interface InventedSpec {
   pressureBar: number; gravityEarth: number; scaleHeightKm: number;
   /**
    * (D1001) Its star: its light (the Sun's 1) and temperature (kelvin), the light the planet gets from it (the
-   * Earth's sunlight 1), and the lot its face's fine shapes are drawn by. Left out: a star as the Sun.
+   * Earth's sunlight 1), the lot its face's fine shapes are drawn by, and (D1006) its mass (the Sun's 1; left out:
+   * that of a star of the main sequence with its light). Left out: a star as the Sun.
    */
-  star?: { lightSun: number; teffK: number; S: number; seed: number };
+  star?: { lightSun: number; teffK: number; S: number; seed: number; massSun?: number };
 }
 
 /**
@@ -166,7 +167,7 @@ export function inventedWorld(s: InventedSpec): World {
     exposure: 5.5, saturation: 1, moon: false,
     axes, sun: sunAt,
     // (D1001) Its star's size from its light and temperature (the model's own size for it disagrees with them, D1000).
-    star: { R: starRadiusKm(star.lightSun, star.teffK), teffK: star.teffK, lightSun: star.lightSun, seed: star.seed },
+    star: { R: starRadiusKm(star.lightSun, star.teffK), teffK: star.teffK, lightSun: star.lightSun, seed: star.seed, massSun: star.massSun ?? massOfLight(star.lightSun) },
     light: () => star.S,
   };
 }

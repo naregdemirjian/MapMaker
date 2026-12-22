@@ -1,6 +1,7 @@
 // Choosing many on the map (D7005): Ctrl and a press adds the thing there or takes it out, Shift and a drag takes those in
 // the box. What is taken goes by what is chosen already: with a city or a person chosen, places; with an area, a line or a
 // point chosen, those; otherwise countries (D189, MapView.tsx).
+import { boxStrikes } from './strike-stage.ts';
 import { store } from './store.ts';
 import { lonLatToScreen, rotatePoint, type View } from '../render-engine/camera.ts';
 import { thingKind, type ThingKind } from './look-carry.ts';
@@ -64,6 +65,7 @@ export function thingsInBox(view: View, rect: [number, number, number, number], 
 
 /** Shift and a drag: whether the box was for places or shapes, all of the kind chosen that show in it. */
 export function boxPress(view: View, rect: [number, number, number, number]): boolean {
+  if (boxStrikes(view, rect)) return true;
   const k = chosenKind();
   if (!k || !isPlace(k) && !isShape(k)) return false;
   const click = Math.abs(rect[2] - rect[0]) < 4 && Math.abs(rect[3] - rect[1]) < 4, table = isPlace(k) ? 'entity' as const : 'feature' as const;

@@ -15,8 +15,13 @@ export const SUN_TEFF = 5772;
 
 export type { CameraKind } from './settings.ts';
 
-/** A world's own star, as the globe draws it: its radius (km), temperature (kelvin), light (the Sun's 1) and the lot its face's fine shapes are drawn by. */
-export interface Star { R: number; teffK: number; lightSun: number; seed: number }
+/**
+ * A world's own star, as the globe draws it: its radius (km), temperature (kelvin), light (the Sun's 1), the lot its
+ * face's fine shapes are drawn by, and its mass (the Sun's 1; for the size of its skin's cells).
+ */
+export interface Star { R: number; teffK: number; lightSun: number; seed: number; massSun: number }
+/** A star's mass (the Sun's 1) where none is told: that of a star of the main sequence with its light. */
+export const massOfLight = (lightSun: number): number => Math.pow(clamp(lightSun, 1e-5, 1e7), 1 / 3.5);
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -95,23 +100,39 @@ export function easeEye(now: number, target: number, dt: number): number {
 export const EYE_HOLDS = 0.3;
 
 /**
- * The most a star's face is drawn at (the picture's numbers), so that its shapes show: twice as bright as white ground
- * in the Earth's daylight (the film curve flattens all above it: at 1 a face shows no shape at all; at 0.4 it shows
- * them well and looks grey). Its true light is in its glare (a star small in the picture) and in what it lights.
+ * A star small in the picture is held at this (the picture's numbers), where its shapes show: twice as bright as
+ * white ground in the Earth's daylight (the film curve flattens all above it). Its true light is in its glare and in
+ * what it lights. A star large in the picture is not held (D1006: brilliance first): its face is as bright as the
+ * camera's setting truly leaves it, which burns it out to white; its shapes show only where the camera is set for a
+ * face (the long lens the eye closes for, the fixed setting for a star's face, thick air before a low star).
  */
 export const FACE_SHOWN = 0.6;
-/** ...and with the camera of true brightness: as bright as it is, to well past white. */
+/** The most a face is written at, held or not: to well past white, and no more than the glow's copies should carry. */
 export const FACE_TRUE = 12;
 /**
- * ...and its own light and shade are drawn this much stronger (a power): near white the film curve takes most of them
- * away, and so they show about as on a face rightly exposed (its edge at 0.6 of its middle is drawn at 0.28).
+ * A face held at FACE_SHOWN has its own light and shade drawn this much stronger (a power): near white the film
+ * curve takes most of them away, and so they show about as on a face rightly exposed (its edge at 0.6 of its middle
+ * is drawn at 0.28).
  */
 export const FACE_CONTRAST = 2.5;
 /**
- * With a large star in the picture the eye closes a little: until white ground under its light is no brighter than
- * the star's face is shown (the star is the brightest thing there, and its world still as bright as the Earth by
- * day: never darker). By the share of the picture the star covers (begins, wholly). Away from the star the world
- * dazzles again.
+ * (D1006) A large star that is not held is written at this at least: twice the film curve's top (3: clean white), so
+ * that it is white for certain and its glow strong. (A star that fills its world's sky is hardly brighter than white
+ * ground under it, the giant of the trials 2.8 times; a camera or an eye burns that out, the film curve here holds
+ * three stops above white ground and showed it pale grey.) By the glare's setting: half of this to twice.
+ */
+export const FACE_WHITE = 6;
+/**
+ * ...and its own light and shade are drawn this much stronger (a power): of a burnt-out face only the last of its
+ * darkening toward the edge falls below white, a soft rim: the one shape it has.
+ */
+export const FACE_EDGE = 5;
+/**
+ * With a large star in the picture the eye closes a little: until white ground under its light is at FACE_SHOWN
+ * times pi (bright, not burnt out: the star's face, pi over its share of the sky times brighter, is the brightest
+ * thing there, and its world still as bright as the Earth by day: never darker). By the share of the picture the
+ * star covers (begins, wholly). Away from the star the world dazzles again. By the same share the sky's stars of the
+ * look go out (D1006: no eye sees stars beside a face of light).
  */
 export const BIG_STAR_SHARE: [number, number] = [0.02, 0.2];
 /**
@@ -125,14 +146,33 @@ export const BIG_STAR_SHARE: [number, number] = [0.02, 0.2];
 export const SQUINT_LENS: [number, number] = [18, 35], SQUINT_FROM: [number, number] = [0.015, 0.03];
 /**
  * The star's glare (a core, a veil and streaks about a point) is for a star small in the picture: all of it up to the
- * first share of the picture across, none from the second. A star larger than that has a halo along its edge instead.
+ * first share of the picture across, none from the second. A star larger than that is not held at FACE_SHOWN, and
+ * its light spills instead (SPILL), with a glow along its edge (HALO).
  */
 export const GLARE_UNTIL: [number, number] = [0.08, 0.25];
 /**
- * A large star's halo: just past its edge the sky glows with a tenth of its face's light (`edge`), falling off within
- * `near` radians, and with a thirtieth (`wide`) falling off within `far`: about the veil a wall of light lays in the
- * eye beside it (the CIE's rule gives 4 % one degree from the edge), less far off. Reckoned from its true light, but
- * no more than `most` times what its face is shown at: the halo is never brighter than the face's own edge.
+ * (D1006) An invented star large in the picture spills its light as it does in an eye or a lens. Its face, not held,
+ * glows through the picture's glow as everything bright does (the glow's chain: ever smaller copies of the picture,
+ * each spreading its light twice as far as the one before, added together). For such a star the chain is weighted
+ * anew, so that the glow is strong at its edge and the rest of the picture keeps its contrast (all copies alike, as
+ * for the glow of small things, its light lay over everything like fog: the sky mid grey, a planet before its face
+ * light grey): the copies of `below` dots across or fewer count `fall` times the one before, each. And the chain is
+ * carried on from its last copy down to two dots across; the first of `veil` dots or fewer counts `wide` times the
+ * one before: a soft veil over the whole picture, by the star's light and by how much of the picture it fills, and
+ * by the glare's setting. (In dots across, whatever the picture's own size: a copy of so many dots spreads light
+ * over the same share of the picture always. By the copies' share of the picture's width instead, tried, a still at
+ * four samples a dot had half the glow of the screen's picture.) Beside such a star the sky's stars are lost in its
+ * light: none at its edge, all of them back `stars` of the picture's width from it.
+ */
+export const SPILL = { below: 48, fall: 0.5, veil: 8, wide: 0.3, stars: 0.2 };
+/**
+ * A star large in the picture has a glow along its edge, on the sky alone (the ground hides it, the air lies before
+ * it): a tenth of its face's light just past the edge, a thirtieth farther off (the angles in radians: 0.7 and 3.4
+ * degrees). The real Sun's (through a long lens, with the camera of true brightness) is reckoned from its face as
+ * shown, at most this many times the most it is shown at (D1001). (D1006) An invented star's from its face as
+ * written, at most this many times FACE_SHOWN, and none while its face is at FACE_SHOWN or under it (the camera set
+ * for the face: the sky is black at its edge). The spill alone, tried, left the sky at its edge darker than this
+ * glow had it: a white disc with a modest glow.
  */
 export const HALO = { edge: 0.1, near: 0.012, wide: 0.03, far: 0.06, most: 2.5 };
 
@@ -151,12 +191,12 @@ export const TRUE_GLOW = 4e-8, TRUE_LIGHTS = 1.5e-5;
 export const TRUE_STAR = { k: 3.864e-7, at: 4.33e-5, power: 0.592 };
 
 // ---------------------------------------------------------------- the star's face
-/** How a star's face is drawn (D1001): by rule from its temperature, its fine shapes by lot from its seed. */
+/** How a star's face is drawn (D1001, D1006): by rule from its temperature, size and mass; the fine shapes of what a cause has placed by lot from its seed. */
 export interface StarFace {
   /** How much darker its edge is than its middle (0 none, 1 black), and the edge's colour against the middle's. */
   limb: number; limbTint: Vec3;
-  /** Its grain: cells across its face and how strong; its mottle (larger patches): across, how strong. */
-  grain: [number, number, number, number];
+  /** Its grain: how many of its skin's cells lie along its radius, and how strong they are (0: none). */
+  grain: [number, number];
   /** Its spots: where (a direction on the star) and how large (radians on its sphere); at most six. */
   spots: Array<[number, number, number, number]>;
   /** Where its noise is read (so that no two stars' grain is alike). */
@@ -176,12 +216,22 @@ function lot(seed: number): () => number {
 }
 
 /**
- * A star's face. By rule: the cooler the star, the darker and redder its edge (the Sun's edge 0.4 of its middle; a
- * red dwarf's a fifth; a hot white star's two thirds); stars cooler than about 7,500 K have a boiling skin, so grain
- * and spots, larger and more of them the cooler; hotter ones are smooth, with a faint mottle only. By lot (knowingly:
- * no one knows a made-up star's spots): where the spots are and how large, and the grain's own pattern.
+ * (D1006) How wide a cell of a star's boiling skin is against the star's own width: about a thousandth on the Sun
+ * (1,400 km of 1.39 million), and as the skin's pressure height against the star's size: by temperature times radius
+ * over mass (each the Sun's 1). Far too fine to see on any dwarf; a few across on the largest cool giants.
  */
-export function starFace(teffK: number, seed: number): StarFace {
+export const cellShare = (teffK: number, radiusSun: number, massSun: number): number =>
+  clamp(0.001 * (clamp(teffK, 1000, 100000) / SUN_TEFF) * Math.max(radiusSun, 1e-3) / Math.max(massSun, 1e-3), 1e-5, 0.5);
+
+/**
+ * A star's face. By rule: the cooler the star, the darker and redder its edge (the Sun's edge 0.4 of its middle; a
+ * red dwarf's a fifth; a hot white star's two thirds). Stars cooler than about 7,500 K have a boiling skin: grain,
+ * its cells as wide as the star's gravity and temperature make them (`cellShare`: seen only on the largest cool
+ * giants), and spots where their turning winds the field up: in two belts on a star like the Sun, anywhere and
+ * larger on a red dwarf. Hotter ones do not boil: smooth, no spots. By lot (knowingly: no one knows a made-up star's
+ * spots): which places in the belts and how large, and the cells' own pattern.
+ */
+export function starFace(teffK: number, seed: number, radiusSun = 1, massSun = 1): StarFace {
   const T = clamp(teffK, 2000, 50000), r = lot(seed * 2654435761 + Math.round(T));
   const limb = T <= SUN_TEFF ? clamp(0.6 + 0.2 * ((SUN_TEFF - T) / 2772), 0.35, 0.82) : clamp(0.6 - 0.2 * ((T - SUN_TEFF) / 6228), 0.35, 0.82);
   const edge = starColour(0.8 * T), mid = starColour(T), tint = edge.map((v, i) => v / mid[i]) as Vec3, tl = lum(tint);
@@ -197,8 +247,7 @@ export function starFace(teffK: number, seed: number): StarFace {
   }
   return {
     limb, limbTint: [tint[0] / tl, tint[1] / tl, tint[2] / tl],
-    // (A hot star's skin does not boil: faint grain only. The Sun's and cooler: grain, coarser the cooler.)
-    grain: [90 - 50 * red, 0.1 + 0.2 * cool, 7, 0.12 + 0.08 * cool],
+    grain: [0.5 / cellShare(T, radiusSun, massSun), 0.3 * cool],
     spots, offset: [17 * r(), 17 * r(), 17 * r()],
   };
 }

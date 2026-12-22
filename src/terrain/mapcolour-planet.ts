@@ -59,11 +59,13 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
  * model's pictures of the year's mean temperature (°C), rain and snow (mm a year) and, where there is one, the share
  * of the year that ice and snow lie (0 to 1), all laid like `pixels` (RGBA).
  */
-export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null): Uint8Array {
+export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true): Uint8Array {
   const out = pixels.slice(), l = noLand(), c = [0, 0, 0], n = temp.length;
   for (let k = 0; k < n; k++) {
     const t = temp[k];
     landFromClimate(t, moistureOf(rain[k], t), l);
+    // (D4009: a planet where nothing grows: its bare ground alone.)
+    if (!plants) { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
     if (ice) l.snow = Math.max(l.snow, ss(ice[k], 0.8, 0.97));
     mapColour(l, c);
     out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255);

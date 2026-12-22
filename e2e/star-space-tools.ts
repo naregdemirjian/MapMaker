@@ -48,5 +48,33 @@ export function spaceTools(p: Page) {
     const pg = m.lonLatToPage((x as number) * k * sx, (y as number) * k * sy) as [number, number];
     return [pg[0] - b.left, pg[1] - b.top] as [number, number];
   }, [x, y] as const);
-  return { draw, measure, home, goTo, placeOf };
+  /**
+   * (D6008) The mark against grain: the mean difference (of 255) between a kept picture's lightness and the same
+   * blurred by two points of the design, its outer 40 points left out. Ripple, scales and noise raise it; smooth billows do not.
+   */
+  const grain = (name: string) => p.evaluate((name) => {
+    const c = (window as any).__pics[name as string] as OffscreenCanvas, W = c.width, H = c.height, d = c.getContext('2d')!.getImageData(0, 0, W, H).data;
+    const l = new Float32Array(W * H), t = new Float32Array(W * H), k: number[] = [];
+    for (let i = 0; i < W * H; i++) l[i] = Math.round(0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]);
+    // (Points of the design: its pictures are 1,274 wide, and the map is drawn to the width it has.)
+    const u = W / 1274, sg = 2 * u, R = Math.ceil(3 * sg), M = Math.round(40 * u);
+    let ks = 0; for (let i = -R; i <= R; i++) { k.push(Math.exp(-(i * i) / (2 * sg * sg))); ks += k[i + R]; }
+    for (let y = 0; y < H; y++) for (let x = R; x < W - R; x++) { let s = 0; for (let i = -R; i <= R; i++) s += k[i + R] * l[y * W + x + i]; t[y * W + x] = s / ks; }
+    let sum = 0, n = 0;
+    for (let y = M; y < H - M; y++) for (let x = M; x < W - M; x++) { let s = 0; for (let i = -R; i <= R; i++) s += k[i + R] * t[(y + i) * W + x]; sum += Math.abs(l[y * W + x] - s / ks); n++; }
+    return sum / n;
+  }, name);
+  /** Where a star lies on the drawn picture, in its points. */
+  const starAt = async (star: string) => { const at = await p.evaluate((star) => { const st = (window as any).__mapmaker.store.scene.stars.find((x: any) => x.name === star); return [st.x, st.y] as [number, number]; }, star); return placeOf(at[0], at[1]); };
+  /** The mean lightness of a kept picture right round a place (within 30 points of the design) and further out (60 to 120 points): a hollow round a star is dark within and light without. */
+  const around = (name: string, at: [number, number]) => p.evaluate(([name, at]) => {
+    const c = (window as any).__pics[name as string] as OffscreenCanvas, u = c.width / 1274, R = Math.round(120 * u), N = 2 * R + 1, x0 = Math.round((at as number[])[0]) - R, y0 = Math.round((at as number[])[1]) - R, d = c.getContext('2d')!.getImageData(x0, y0, N, N).data;
+    let near = 0, nn = 0, far = 0, nf = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const r = Math.hypot(x - R, y - R) / u, i = (y * N + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      if (r <= 30) { near += l; nn++; } else if (r >= 60 && r <= 120) { far += l; nf++; }
+    }
+    return { near: near / nn, far: far / nf };
+  }, [name, at] as const);
+  return { draw, measure, home, goTo, placeOf, grain, starAt, around };
 }
