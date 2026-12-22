@@ -69,12 +69,15 @@ export function boxPress(view: View, rect: [number, number, number, number]): bo
   return true;
 }
 
-/** Each of several places chosen ringed on the map (one alone has no ring, as before). */
+/** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page faintly, as a country's outline there (not drawn alone). */
 export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
-  const m = store.multi, r = store.renderer;
-  if (m?.kind !== 'entity' || m.ids.length < 2 || store.selection?.kind !== 'entity') return;
-  const ids = new Set(m.ids);
+  const m = store.multi, r = store.renderer, sel = store.selection;
+  if (sel?.kind !== 'entity') return;
+  const many = m?.kind === 'entity' && m.ids.length > 1;
+  if (!many && (store.pageNow() !== 'looks' || store.stageAlone)) return;
+  const ids = new Set(many ? m.ids : [sel.id]);
   ctx.save();
+  if (!many) { ctx.globalAlpha = 0.55; ctx.setLineDash([3, 3]); }
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     if (!ids.has(c.entity)) continue;
     const q = lonLatToScreen(view, c.lon, c.lat);

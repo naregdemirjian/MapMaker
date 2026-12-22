@@ -351,7 +351,7 @@ export function ListPanel({ list }: { list: ListKind }) {
     }}>
       {filtered && (
         <div className="list-filter">
-          <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
+          <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Escape') return; if (filter) setFilter(''); else { e.stopPropagation(); e.currentTarget.blur(); } }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
           {all && all.ids.length > 1 && <button className="small" onClick={() => chooseListed(all)} title={keyWords('All the filter shows (Ctrl+A)')} data-testid={`choose-listed-${list}`}>Choose all {all.ids.length}</button>}
           {/* (scale-26, D587) Which groups the Events list shows, here too (the same choice as the Timeline page's Groups). */}
           {list === 'events' && s.world && sortedGroups(s.world).length > 0 && <button className={`small${s.eventFilter ? ' on' : ''}`} onClick={(ev) => {
