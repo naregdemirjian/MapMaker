@@ -12,14 +12,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `docs/research/galaxy-look/`. Nothing in the app is changed yet; building waits for the user's go on the plan.
 - 22 December 2026: **the study and the plan are done (D3000)**: `docs/research/galaxy-look/PLAN.md`, pictures
   first. A new way (the galaxy is made by a short history of its gas, then photographed through its dust) reads
-  as a photograph by eye; **a fresh judge still tells it from photographs every time** (two blind tests, `BLIND.md`). **Waits for the user**: go ahead, colour, waiting (the plan's section 10).
-  Next, on the user's go: build step 1 of the plan (the history in the app's own exact code).
-- 22 December 2026, the parent session's verdict on round 1: **the proof does not hold, so the plan is not put to
-  the user as ready.** Close in the made history is near a photograph; the whole Milky Way from above and tilted is
-  not: rings and combed grain where bold arms should stand, sepia all over where arms are blue-white, dust as fog,
-  an edge-on ribbon with orange rims. Beside the user's reference it would read as worse than today's. **Round 2**
-  (a sub-session, "Galaxy · the new look: round 2") goes deep on exactly that before anything is built. The plan's
-  three decisions are held back until its pictures stand beside the reference.
+  as a photograph by eye; **a fresh judge still tells it from photographs every time** (two blind tests, `BLIND.md`). **Not ready to build.** Next: a second round of the study in a fresh session (what to try: `PLAN.md`
+  section 8, "The next round"; `LOG.md` section 5), until a Milky Way from above and at 55° stands beside the
+  reference. The first round's last trial already cured the brown colour (`trials/C-…`).
+- 22 December 2026, the parent session's verdict on round 1, agreed by the study: close in the made history is near
+  a photograph; the whole Milky Way from above and tilted is not (rings and combed grain where bold arms should
+  stand, dust as fog, an edge-on ribbon with orange rims), and beside the user's reference it would read as worse
+  than today's. **Round 2** (a sub-session, "Galaxy · the new look: round 2") goes deep on exactly that. The plan's
+  decisions are not put to the user until its pictures stand beside the reference.
 
 ## What the user asked for
 

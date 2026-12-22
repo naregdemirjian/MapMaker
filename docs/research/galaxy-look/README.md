@@ -13,7 +13,7 @@ Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed
 | `proof-3-kinds.jpg` | Five other kinds, each from above, tilted, from the side, beside a photograph |
 | `proof-4-turn.jpg` | The camera going round and over one galaxy |
 | `proof-5-draft-and-finished.jpg` | The same design made as draft, working and finished, with measured times |
-| `decision-colour.jpg` | The same galaxy warm (as photographs) and cool (toward the reference) |
+| `decision-colour.jpg` | A record only: colour framed as a choice, which trial C (`trials/C-…`) showed to be a fault of the camera instead |
 | `full/` | Whole pictures at 1,916 × 1,118 |
 | `trials/` | Pictures of trials, kept and not kept (`LOG.md` tells each) |
 | `reference/` | The picture the user showed. Someone else's work: looked at only, never used in the app |

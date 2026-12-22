@@ -35,9 +35,9 @@ folder and can be drawn again with the scripts in `kit/`.
 - By my own eye beside photographs: whole, tilted and close in, the new pictures look like telescope pictures of
   a galaxy with faults, where today's look like drawings. That is my judgement; the blind test is the harder one.
 - Checked blind: **it does not pass yet.** Twice a fresh judge, given our pictures mixed among photographs, named every one of ours (5 of 5, then 7 of 7) and no photograph wrongly. After the first round's mends the judge was a little less sure and said of our best that "at a smaller size I would likely have called it real". What still gives it away: small marks that repeat (red knots of one size, a combed middle), dust that is soft where a photograph has sharp threads, grain that is too even.
-- **It does not yet reach your reference** in three things: the arms are quieter and less bold; the colour is the
-  warm cream and brown of true telescope photographs, not the cool blue-grey of your picture (a choice, see
-  "Decisions"); the very middle and the close view from the side are still the weakest parts.
+- **It does not yet reach your reference**: the arms are thin rings where yours are broad bright bands; the dust is
+  soft; the middle and the close view from the side are weak. The proof sheets are also too brown: that was a
+  fault of the camera's settings, cured in a last trial (`trials/C-young-light-and-white-highlights.jpg`).
 - All proof pictures come from a trial kit outside the app (slow, on the processor). In the app the same steps would
   run on the graphics card. The times for that are estimates, marked as such.
 
@@ -49,7 +49,8 @@ folder and can be drawn again with the scripts in `kit/`.
 - About ten working sessions to build, each ending in something you can see. Today's look stays in the app, whole
   and working, until you say the new one is better.
 
-**What I need from you**: three decisions, at the end ("Decisions for you").
+**What I need from you**: two decisions, at the end ("Decisions for you"). My advice: one more round of study
+before building.
 
 ---
 
@@ -232,6 +233,19 @@ Each is one session and ends in something seen. Today's look keeps working throu
   smoothly. Step 7.
 - **Bold arms**: the proof's arms are quieter than your reference's. Stronger arms were not tried to the end.
 
+**The next round** (not tried; the parent session's reading of the pictures, which the colour trial already bore
+out in one point):
+
+- *Rings instead of arms*: in the history every clump lives for the whole 260 million years and is wound to a
+  circle. Real clouds live 10 to 30 million years; only the arms' pattern stands. Try: lifetimes tied to the local
+  turning time, random speeds of the gas bits (about 8 km/s), clouds that bore stars broken up by random kicks.
+  Judge on the gas picture alone: feathers at 20 to 50 degrees, no closed rings.
+- *Arms as broad bright bands*: about half of a disc's blue and green light from stars under a billion years;
+  stars under 50 million years outlining the arm as a band; two arms bolder than the others.
+- *Sharp dust*: smoothing by the local spacing of gas bits, less pressure at small sizes, a last sharpening move
+  down the slope of the density (the "adhesion" step cosmologists use for filaments), small bits born in dense cells.
+- *Edge on*: lumpy dust with holes, young stars in and just outside the dust, a greyer dust law.
+
 ## 9. Tried and not kept
 
 - Gas as ridges of wound noise: marbling. Gas as wound clouds: smeared paint. (Anything made by bending a pattern
@@ -244,13 +258,15 @@ Each is one session and ends in something seen. Today's look keeps working throu
 
 ## 10. Decisions for you
 
-1. **Go ahead and build this?** I recommend yes, in two stages. It is the first way that does not look drawn, and
-   it is right from every side. But a fresh judge still tells it from a photograph every time. So: first build
-   steps 1 to 3 (the Milky Way in the app, on a real graphics card, with finer dust), then you look and decide
-   about the rest. Today's look stays until then.
-2. **Colour.** Real telescope photographs are warm: cream middle, brown dust. Your reference is cool: blue-grey
-   arms, violet-pink. `decision-colour.jpg` shows the same galaxy both ways. I recommend the true warm colour as
-   the usual one, and the cool one as a choice in Look…, since both are only the camera's setting.
+1. **Build now, or study one more round first?** I recommend **one more round of study first**. The way is right
+   (nothing drawn, right from every side) but the Milky Way from above does not yet stand beside your reference:
+   its arms are thin rings, its dust is fog, and a fresh judge tells it from a photograph every time. The next
+   round has clear things to try (section 8, "The next round"). Build when a Milky Way from above and tilted stands
+   beside the reference without excuse. Today's look stays until then.
+2. **Colour** is no longer a decision. The brown look of the proof sheets was a fault, not "true telescope
+   colour": too little young light, and a brightness curve that turns everything bright orange. A last trial
+   (`trials/C-young-light-and-white-highlights.jpg`) gives blue-white arms and a cream-white middle, as Hubble's
+   pictures and your reference have. The proof sheets were drawn before it and are too brown.
 3. **Waiting.** A finished galaxy takes a minute or two to make the first time. I recommend: a soft sketch at once, a
    draft as soon as it can be made (seconds if build step 1 proves it, else about a minute), sharpening while you
    look; only "Use" waits for the finished one.
