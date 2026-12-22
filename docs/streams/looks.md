@@ -43,6 +43,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   joined the settings of how a strike plays (D13003): **step 3 is being built** (the detonation on the stage), then 4c, 5, 6.
 - 22 December 2026: **step 3 built** (D7007; pictures: `docs/research/looks/step-3/`): a nuclear detonation alone on the stage, looped,
   its three looks set part by part; a strike pressed on the map; looks with names; what every new strike gets. Next: step 4c.
+- 22 December 2026: step 3 checked in the app by the parent session: it holds (what was mended: D7007). **Step 4c is being built** (names of
+  cities, people, areas, lines and points in a style of their own). The texts of steps 4c, 5 and 6 are written anew in the plan: the folders of
+  step 5 are the project's own groups.
 
 ## What the user asked for
 
@@ -85,8 +88,7 @@ New files of the area are yours too: name them so that it shows.
 - **Star maps**, **flat maps** and **galaxies** have looks of their own (`src/star-look/`, `FlatLooks.tsx`,
   `GalaxyLook.tsx`): theirs.
 - **Disasters** (area 12): what a disaster is, how it looks and how it is drawn is theirs (the user gave their plan its go on
-  22 December). Your plan's step 3 has shrunk to the stage and the settings beside it: it begins when their step 1 has joined
-  and changes none of their files.
+  22 December). The stage and the settings of strikes on the Looks page are yours (D7007) and change none of their files.
 - The drawing itself is in the shared `map-renderer.ts`.
 
 ## Read first

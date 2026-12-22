@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { strikeScene, type StrikeWish } from '../src/ui/strike-samples.ts';
 import { strikeHit } from '../src/ui/strike-under.ts';
+import { strikeByHand } from '../src/ui/strike-stage.ts';
 import { partTabs } from '../src/ui/looks-parts.ts';
 import { disasterThings, strikeCount } from '../src/domain/disaster-things.ts';
 import type { StrikeLook } from '../src/domain/strike-look-commands.ts';
@@ -56,4 +57,12 @@ test('the examples: one, several one after another, many; a longer play is a lon
   // (The seconds are those since it struck, as a film counts them.)
   const s = strikeScene(wish(look('realistic')), W, H).times.at(3.5);
   assert.equal(s.transitions.secondsSince(s.t), 3.5);
+});
+test('"changed" is said of what the look shown has set, not of what is kept from another', () => {
+  const sign = { sign: 'burst', waves: 3 } as const;
+  assert.equal(strikeByHand(look('symbol', { style: sign })), true);
+  assert.equal(strikeByHand(look('realistic', { style: sign })), false, 'its sign is kept for when it is a Symbol again');
+  assert.equal(strikeByHand(look('realistic', { style: { ...sign, playSeconds: 30 } })), true);
+  assert.equal(strikeByHand(look('rings')), false);
+  assert.equal(strikeByHand(look('rings', { extras: { smoke: true } })), true);
 });

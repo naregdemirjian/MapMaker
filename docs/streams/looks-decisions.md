@@ -29,7 +29,13 @@ all: 135 ms. The film's frame 7 s after the strike and the map held at 7 s show 
 1.2 s at the end of Symbol and Rings. Slow soft pictures are drawn in fewer points while playing, whole when held. On this page a strike is
 not dragged: a press plays it. The yield and size of a strike stay in Properties.
 
-**Left out.** Other kinds of disaster (D13004 has their Symbol now): a `LookKind` beside this one when wanted. Looks of flat maps' strikes. A
+**Tried in the app by the parent session** (the Mongols example, terrain and globe view): it holds. Mended: the strikes of an attack could not be
+pressed while it plays (the date viewed was asked, not the moment played); from the globe view neither stage appeared (the globe now gives way to a
+stage and is back after it); an earthquake's, a flood's or any other disaster's sign pressed on this page opens its look (Properties' own rows; before,
+nothing); "Realistic, changed" was said of what another look had kept; the sign stands larger; the cards' pictures fill them; the bar fits narrower
+windows. One look worn by 1,001 strikes dragged larger: no hold over 60 ms. Strikes are not drawn on the globe view (area 12's or the globe's to say).
+
+**Left out.** A stage and looks with names for the other kinds of disaster: a `LookKind` beside this one when wanted. Looks of flat maps' strikes. A
 shot's own look for a strike.
 
 **Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
