@@ -94,10 +94,25 @@ void main(){
   }
   // (D6007) A smaller generation: what the dust and the glow in hand are multiplied by. Thin where these small clouds
   // have gaps, heaped where they have banks, about 1 on average.
-  if (uGen > 0.0) { float g = 1.0 - uGen + uGen * min(uGenMost, uGenFloor + (1.0 - uGenFloor) * d / uGenMean); oDust = vec4(g); oEmis = vec4(g); return; }
+  // (uGen 2 or more: the generation itself is handed over, to be counted in by FS_GENS at the weight the zoom gives it.)
+  if (uGen > 0.0) { float g = min(uGenMost, uGenFloor + (1.0 - uGenFloor) * d / uGenMean); if (uGen < 1.5) g = 1.0 - uGen + uGen * g; oDust = vec4(g); oEmis = vec4(g); return; }
   // (The dust; none of it a rift's.)
   oDust = vec4(d * uAmount, 0.0, d * uAmount, 0.0);
   oEmis = vec4(0.0);
+}
+`;
+
+/**
+ * (D6007) The generations that are coming in or going out near this zoom (uGens: up to four, one a channel), counted
+ * into the dust and the glow at their weights: what both are multiplied by.
+ */
+export const FS_GENS = HEAD + `
+uniform sampler2D uGens; uniform vec4 uW;
+layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
+void main(){
+  vec4 f = 1.0 - uW + uW * texelFetch(uGens, ivec2(gl_FragCoord.xy), 0);
+  float g = f.r * f.g * f.b * f.a;
+  oDust = vec4(g); oEmis = vec4(g);
 }
 `;
 
@@ -228,7 +243,9 @@ void main(){
  * the nebulae's glow. Out: all of it, and the far sky alone.
  */
 export const FS_COMPOSE = HEAD + NOISE + `
-uniform sampler2D uDust, uEmis, uLight, uWay;
+uniform sampler2D uDust, uEmis, uLight, uWay, uGens;
+uniform vec4 uGenMade, uGenNow;      // the weights the dust map was made with, and those of this frame's zoom
+uniform float uGenOn;
 uniform float uH;                       // the picture's height in points
 uniform vec3 uMx, uMy;                  // a point of the picture to light-years on the map
 uniform vec4 uRect;                     // the dust map (light-years)
@@ -241,6 +258,13 @@ uniform mat2 uSkyM; uniform uvec2 uSkyI[3]; uniform vec2 uSkyF[3]; uniform uint 
 uniform float uSkyShare, uSkyGain, uSkySigma, uDustOn;
 layout(location = 0) out vec4 oAll; layout(location = 1) out vec4 oSky;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// While the zoom moves the dust map in hand is stretched: its generations are brought to the weights of the zoom
+// as it is now, so that they come in smoothly and nothing jumps when the fine picture follows.
+float genShift(vec2 uv){
+  if (uGenOn < 0.5) return 1.0;
+  vec4 g = texture(uGens, uv), f = (1.0 - uGenNow + uGenNow * g) / max(1.0 - uGenMade + uGenMade * g, vec4(1e-3));
+  return f.r * f.g * f.b * f.a;
+}
 float facing(vec2 g, vec2 l){ return dot(g, l) / ((length(g) + 0.012 * (uMeanDust + 1e-3)) * (length(l) + 1e-12)); }
 vec3 farSky(vec2 o){
   vec2 s = uSkyM * o;
@@ -271,9 +295,11 @@ void main(){
   vec2 P = vec2(dot(uMx, vec3(o, 1.0)), dot(uMy, vec3(o, 1.0)));
   vec2 uv = (P - uRect.xy) / uRect.zw;
   vec2 px = 1.0 / vec2(textureSize(uDust, 0));
-  vec4 dd = texture(uDust, uv);
+  float shift = genShift(uv);
+  vec4 dd = texture(uDust, uv) * shift;
   float D = dd.r, Db = dd.b, rift = clamp(dd.a / max(D, 1e-4), 0.0, 1.0) * uRiftDark;
   vec3 l = texture(uDust, uv - vec2(px.x, 0.0)).rgb, r = texture(uDust, uv + vec2(px.x, 0.0)).rgb, b = texture(uDust, uv - vec2(0.0, px.y)).rgb, t = texture(uDust, uv + vec2(0.0, px.y)).rgb;
+  if (uGenOn > 0.5) { l *= genShift(uv - vec2(px.x, 0.0)); r *= genShift(uv + vec2(px.x, 0.0)); b *= genShift(uv - vec2(0.0, px.y)); t *= genShift(uv + vec2(0.0, px.y)); }
   vec2 gs = vec2(r.g - l.g, t.g - b.g) * 0.5 * uGrad, gb = vec2(r.b - l.b, t.b - b.b) * 0.5 * uGrad;
   vec3 I = texture(uLight, uv).rgb; vec2 way = texture(uWay, uv).xy;
   float shade = clamp(1.0 + uRelief * (0.30 * facing(gs, way) + 0.70 * facing(gb, way)), 0.25, 2.1);
@@ -293,7 +319,7 @@ void main(){
   vec4 e0 = texture(uEmis, uv);
   vec3 e1 = textureLod(uEmis, uv, uLod1).rgb, e2 = textureLod(uEmis, uv, uLod2).rgb;
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
-  vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * exp(-1.2 * dd.a * uRiftDark);
+  vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * shift * exp(-1.2 * dd.a * uRiftDark);
   oAll = vec4(sky * trans + ambient * uGDust * uTintDust + scatter * uGLight * uTintLight + emis * uGNeb, 1.0);
 }
 `;

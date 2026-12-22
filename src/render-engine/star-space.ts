@@ -160,7 +160,7 @@ export class StarSpace {
   private card: Card | null = null;
   private failed = 0;
   /** The dust map in hand: its place on the map (light-years), its points to a light-year, and what it was made from. */
-  private dust: { x: number; y: number; w: number; h: number; ppl: number; cols: number; rows: number; key: string; lightKey: string } | null = null;
+  private dust: { x: number; y: number; w: number; h: number; ppl: number; cols: number; rows: number; key: string; lightKey: string; /** (D6007) The generations kept apart because the zoom may change their weight while this dust map is stretched: each one's size (light-years) and the weight it was counted in with. */ gens: Array<{ size: number; made: number }> } | null = null;
   private kept: Kept | null = null;
   private canvases: OffscreenCanvas[] = [];
   private auto: AutoStep = 'medium';
@@ -375,8 +375,8 @@ export class StarSpace {
       let cols = Math.max(4, Math.round(w * p) + 2 * mx), rows = Math.max(4, Math.round(h * p) + 2 * my);
       const over = Math.max(cols / card.most, rows / card.most, 1);
       if (over > 1) { p = ppl / over; mx = Math.round(w * room * p); my = Math.round(h * room * p); cols = Math.max(4, Math.round(w * p) + 2 * mx); rows = Math.max(4, Math.round(h * p) + 2 * my); }
-      d = this.dust = { x: x0 - mx / p, y: y0 - my / p, w: cols / p, h: rows / p, ppl: p, cols, rows, key: dustKey, lightKey: '' };
-      this.makeDust(card, look, regions, stars, d, frame.unit * k);
+      d = this.dust = { x: x0 - mx / p, y: y0 - my / p, w: cols / p, h: rows / p, ppl: p, cols, rows, key: dustKey, lightKey: '', gens: [] };
+      this.makeDust(card, look, regions, stars, d, frame.unit * k, Math.sqrt(Math.abs(det)) / frame.unit);
       spaceMeter.dustMade = true;
     }
     if (d!.lightKey !== lightKey) {
@@ -387,7 +387,7 @@ export class StarSpace {
     gl.disable(gl.BLEND);
   }
 
-  private makeDust(card: Card, look: Look, regions: SpaceRegion[], stars: SpaceStar[], d: NonNullable<StarSpace['dust']>, unit: number): void {
+  private makeDust(card: Card, look: Look, regions: SpaceRegion[], stars: SpaceStar[], d: NonNullable<StarSpace['dust']>, unit: number, /** Design points to a light-year in this view. */ perLy: number): void {
     const gl = card.gl, raw = card.target('dustRaw', d.cols, d.rows, 2, true);
     const S = Math.max(1, look.num('dust.size')), seed = Math.round(look.num('dust.seed')), fine = look.num('dust.fine');
     /** How many layers a noise of `f` waves to a cloud size gets, so that its finest waves are a little over two points wide. */
@@ -466,16 +466,41 @@ export class StarSpace {
     const again = Math.max(0, Math.min(1, look.num('dust.again'))), by = Math.max(2, look.num('dust.againStep'));
     const lo = Math.max(1, look.num('dust.againFrom')), hi = Math.max(lo * 1.05, look.num('dust.againTo'));
     spaceMeter.generations = 1;
+    d.gens = [];
     if (again > 0) {
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+      // A dust map is stretched while the zoom moves (from 2.4 times too fine to 0.45 of what is wanted: `maps`). A
+      // generation whose weight changes within that is kept apart (up to four), so that the picture can follow the zoom.
+      const gens = card.target('dustGens', d.cols, d.rows);
+      card.into(gens); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       for (let k = 1; k <= 12; k++) {
-        const size = S / by ** k, w = generationWeight((size * d.ppl) / unit, lo, hi);
-        if (w <= 0) break;
-        card.into(raw);
-        clouds(size, k, again * w);
-        spaceMeter.generations++;
+        const size = S / by ** k, points = size * perLy, w = generationWeight(points, lo, hi);
+        if (generationWeight(points / 0.45, lo, hi) <= 0) break;
+        const apart = generationWeight(points / 2.4, lo, hi) < 1 && d.gens.length < 4;
+        if (apart) {
+          card.into(gens);
+          const c = d.gens.length;
+          gl.colorMask(c === 0, c === 1, c === 2, c === 3);
+          clouds(size, k, 2);
+          gl.colorMask(true, true, true, true);
+          d.gens.push({ size, made: again * w });
+        } else if (w > 0) {
+          card.into(raw);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+          clouds(size, k, again * w);
+          gl.disable(gl.BLEND);
+        }
+        if (w > 0) spaceMeter.generations++;
       }
-      gl.disable(gl.BLEND);
+      if (d.gens.some((g) => g.made > 0)) {
+        card.into(raw);
+        const u = card.use(card.program('gens', SH.VS_FULL, SH.FS_GENS));
+        card.bind(0, gens.tex[0]); gl.uniform1i(u('uGens'), 0);
+        gl.uniform4f(u('uW'), d.gens[0]?.made ?? 0, d.gens[1]?.made ?? 0, d.gens[2]?.made ?? 0, d.gens[3]?.made ?? 0);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+        card.full();
+        gl.disable(gl.BLEND);
+      }
+      card.into(raw);
     }
     // A star may have blown a hollow clear round itself, the larger the brighter it is (none unless the look asks).
     const hollow = look.num('light.hollow');
@@ -557,6 +582,13 @@ export class StarSpace {
     const raw = card.target('dustRaw', d.cols, d.rows, 2, true), light = card.target('light', Math.max(4, Math.ceil(d.cols / 2)), Math.max(4, Math.ceil(d.rows / 2)), 2);
     card.bind(0, card.target('dust', d.cols, d.rows).tex[0]); card.bind(1, raw.tex[1]); card.bind(2, light.tex[0]); card.bind(3, light.tex[1]);
     gl.uniform1i(u('uDust'), 0); gl.uniform1i(u('uEmis'), 1); gl.uniform1i(u('uLight'), 2); gl.uniform1i(u('uWay'), 3);
+    // (D6007) The generations at the weights of the zoom as it is now: other than the dust map's own only while it is stretched.
+    { const again = Math.max(0, Math.min(1, look.num('dust.again'))), lo = Math.max(1, look.num('dust.againFrom')), hi = Math.max(lo * 1.05, look.num('dust.againTo'));
+      const made = [0, 0, 0, 0], now = [0, 0, 0, 0], perLy = Math.sqrt(Math.abs(det)) / frame.unit;
+      d.gens.forEach((g, n) => { made[n] = g.made; now[n] = again * generationWeight(g.size * perLy, lo, hi); });
+      const on = made.some((v, n) => Math.abs(v - now[n]) > 0.004);
+      if (on) card.bind(4, card.target('dustGens', d.cols, d.rows).tex[0]); else card.bind(4, raw.tex[1]);
+      gl.uniform1i(u('uGens'), 4); gl.uniform1f(u('uGenOn'), on ? 1 : 0); gl.uniform4f(u('uGenMade'), made[0], made[1], made[2], made[3]); gl.uniform4f(u('uGenNow'), now[0], now[1], now[2], now[3]); }
     gl.uniform3f(u('uKappa'), ...kappaOf(look));
     const blue = look.num('light.blue'), mixTo = (a: RGB, b: RGB, f: number): RGB => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
     gl.uniform3f(u('uBlue'), ...mixTo([1, 1, 1], [0.80, 1.0, 1.36], blue));
