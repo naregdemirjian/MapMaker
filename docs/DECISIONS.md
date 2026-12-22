@@ -61,6 +61,143 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D681. The workflow, stage 7c: Find, loose ends and the two arrows (22 December 2026)
+
+**Files of other areas touched:** `link-actions.ts` (an import). `components/Search.tsx` is gone: its box is `src/ui/find/`, going to a result `src/ui/go-there.ts`, the export window
+`components/DataExport.tsx`; `src/domain/search.ts` is now `find.ts`.
+
+**Why.** D656, ideas 23 to 27, 36 and 37. The search was a small list under a magnifier: names only at a glance, no way to ask "the wars around Hungary in the 1240s", and nothing told what was
+still loose in a project of a thousand events.
+
+**What.** The box in the bar at the top (Ctrl+K anywhere) opens one window over the page.
+- It finds as before by name, earlier name and text, on every map, and now also by who takes part; sky, today's places, notes, commands and tools too. Each thing has a small picture of the map
+  there and then, what it is, its dates and chapter, and the sentence the word stands in (or what the event did to the land). Kinds in groups, the likeliest first; the first five of each.
+- Narrowed by When (typed as anywhere: "1235 – 1245"), Kind, Chapter, Who, Where (in view, near a city), Status, Changed; the words can be left out. Ordered by match, date, name, last change.
+- Any search can be saved as a list of the project's own, which always shows what answers now. Ready-made: Still to draw, To check, Drafts, Changed this week.
+- **Loose ends**, found by the app: events that may still need land; events that look as if there is nothing to draw (all marked so with one button); in no chapter; cities and people on no map;
+  neighbouring countries of one colour. Each, or a whole kind, can be left as it is and brought back. Seen only here: nothing on the pages counts or nags.
+- Enter goes there on the map, in the room one is in; Alt+Enter opens its page alone. The bar then says "2 of 19" with ‹ and › (F3): one after the other, no window between. A right click on a
+  row sets its status, chapters, pin; "Choose all" takes them all in hand.
+- Nothing typed: what was opened last and what was changed last.
+- **Two arrows** before the map's name: back and forward through everything opened (Alt+← and Alt+→ since D678; a right click: the list). "Back to Timeline" stands in the first one's place.
+- A chapter's page: "6 still to draw", "2 to check" lead to those events.
+In Plan the window has no lists, no status and no tools, and one left open in Work waits there. The Timeline page's Ctrl+F and the star maps' own finder stay as they were.
+
+**Kept in the project** (rows of `meta`, no new file format): the lists (`lists`), what was left as it is (`aside`).
+
+**What is loose is a guess, and says so** ("May still need land", "Perhaps nothing to draw"): by an event's type and the words of its name. In the example 34 events have nothing drawn: 9 of the
+first kind, 25 of the second.
+
+**Checked.** In the app: keys, filters, lists, loose ends, stepping, every room, Plan, windows from 1,000 × 640 to 1,916 × 1,118, a city; stars, a solar system and an invented star map by their kept steps.
+The project of 1,000 events: the window opens in 50 ms, a letter typed answers in 20 to 70. All 1,827 ordinary tests on the joined copy. New `test/find.test.ts` and a step in `e2e/workflows.e2e.ts`; three lines there that the tidy-up and the
+diary had left out of date mended.
+
+### D680. The workflow, stage 7b: when a thing was made and changed, and the diary (22 December 2026)
+
+**Files of other areas touched:** `Features.tsx` (one line at the foot of an area's page).
+
+**Why.** D656, ideas 32 and 33: after weeks away nobody knows what was last worked on. A project is "several dozen projects in one"; the user asked for "being able to remember stuff".
+
+**What.** At the foot of every page (country, city, person, event, area, chapter, map) one line: "Diary · changed 3 weeks ago". Opened: its own steps by day, a chapter's with those of its
+events. File › Diary…: the whole project by day, the newest first; all of it, or only drawing, events, countries and people, looks, shots, maps; a click goes to the thing, on its map and at
+its date. A shot's and a map's from their right-click menu.
+Steps about one thing within one sitting (no half hour between two) are one line; events made one after the other are one line with their names; what an example began with is one line.
+
+**It reaches back to the first day.** The plan was to begin the diary on the day it was built. The project file has kept every step since its first (what Undo goes back through), so it is read out
+of those. Beside each step the file now keeps the short list of what it touched (table `touched`): worked out once, never the only copy of anything, so no new file format; an older version
+leaves it alone. An older project's steps are read when it is first opened, in the background, in parts of 60 ms: 674 steps 0.4 s, 1,647 steps 0.3 s; from then on all of them in 5 ms.
+
+**What counts.** Undone steps count for nothing until Redo. A status said is shown in the diary but is no change of the thing. A chapter changes when it, a chapter inside it or one of its
+events does. The starting map is no event.
+
+**Better names of steps**, for Undo too: "Change the dates of …", "the notes of", "the type of" an event; "the years of", "the text of", "the cover of" a chapter (before: "Change the event").
+
+**Checked.** In the app: a copy of the example with three weeks of work on five days, every kind of page, Undo and Redo, Plan (nothing of it there but the window), 1,000 × 640, a city, a star
+map; the project of 1,000 events: pages and dates as fast as before. New `test/diary.test.ts` and a step in `e2e/workflows.e2e.ts`, run alone; all 1,821 ordinary tests.
+**Not checked:** a history of hundreds of megabytes (a very large city): its first reading takes a while, in the background.
+
+### D679. The workflow, stage 7a: how far a thing is, and names that link (22 December 2026)
+
+**Files of other areas touched:** `Features.tsx` (the head of an area's page as every page's; its mark), the timelines' rule for "still to draw" (`Timeline.tsx`, `EventTable.tsx`, `EventOutline.tsx`).
+
+**Why.** D656, ideas 29, 31 and 39: a project left for weeks does not say where one stopped; an event with nothing on the map (a death, a journey) looked unfinished for ever; and what is
+written about Kiev in thirty places could not be reached from Kiev.
+
+**What.** *Status*, said by the user, never by the software: draft, to check, done; an event also "nothing to draw". On an event, a country, city or person, an area, a chapter, a shot, a map: a ring
+under the name on its page, or "Status…" on its right-click menu (several at once); the same click takes it back; Undo. A small mark on its row in every list; nothing said shows nothing. An
+event with "nothing to draw" is no longer hollow anywhere (Story, timelines, Table, Outline), nor among "Only events still to draw". A chapter's page and its row's tooltip say
+"6 still to draw, 2 to check". Kept in the project as settings by name (`status:<kind>:<id>`), so no new file format.
+*Names link by themselves*: a name as it is spelled, in any text or name of the project, is a link; the texts stay plain words, nothing has to be marked. Under a text stand the things it
+names; on a thing's page "Named in (12)" lists what names it, the sentence with the name lit. Longest name first, whole words, former names too; of two with one name the country or person
+takes it. Typing @ and the first letters offers the names; the plain name is put in. Not in Plan's notes ("nothing is ever offered").
+
+**The guess for Find (D681).** Which events with nothing drawn may want land: by the name first (dies, is born, crowned, travels, writes: none), then by what most events of that type have in this
+project, else by the type. On the example's 34: 9 may want land, 25 none; read by eye, all fair.
+
+**Tried and mended.** The button beside the name cut long names ("Kingdom of Hung…"): it stands on the line under it. The first way of finding "Named in" searched each text for the name alone and
+disagreed with the links ("Batu" in "Batu Khan"); now one reading serves both ways. It read every text again after any change (150 ms with 300,000 words); now only the texts a changed name
+can be in (1 to 5 ms; the first time in such a project 200 ms).
+
+**Removed.** A chapter's own unused status field of D673 (it never had a control).
+
+**Checked.** In the app: every page and menu on the example, Plan (at rest), 1,000 × 640 and 1,916 × 1,118; the project of 1,000 events timed beside the version before: the same. Two new test
+files, a new step in `e2e/workflows.e2e.ts` run alone; all 1,774 ordinary tests. **Not checked:** the rest of the long end-to-end test (by rule); its step "Event groups: make groups on the
+timeline" is out of date since D673 and D674 (the filter's place and words) and is to be brought up to date at the end of this work.
+
+### D678. The workflow, stage 6: a page for every thing, and "What happened here?" (22 December 2026)
+
+**Files of other areas touched:** `Disasters.tsx` (its words for a place on a flat map are now shared: `whereOnFlat`), `Characters.tsx`, the base rule of links in `styles.css`.
+
+**Why.** D656, ideas 19 to 22, 28, 50 and the engine of 36: "the user actually being able to remember stuff". Properties told a thing's settings, little of its history;
+where a country lost its land could only be found by looking through the dates.
+
+**What.** *Properties is the thing's page*, the same in every room, beside the map: its name, then a line of what it is and when.
+*A country*: a graph of its land (pointed at: read; dragged: the date), a small map at up to four of its key moments with the others in grey, its changes with gains and losses, its
+events by chapter, where its land came from and where it went, who else is in its events, the shots it is seen in. *A city*: who held it, what is near it. *An event*: the map before and
+after with the changed land outlined, the land gained and lost, the shots that show its time. *A chapter*: its cover (the last map of it, or a view the user chose), who is in it, what land it changed, its shots.
+*What happened here?* (right click on the map; or a click on a place): who held it, when, by which events, as a ribbon and a list; the events and cities near it.
+*The way back*: whatever is reached from a page keeps the way: a link at the page's top, Alt+Left and Alt+Right, the mouse's Back button; back at the date it was left. Pointing at a change lights it on
+the map. All of it is worked out from what is drawn; nothing is stored but a chapter's chosen cover.
+
+**Faults found and mended.** A country's list of changes only ever showed gains, never what it lost. Since the tidy-up (D664) every link in the software was drawn as a boxed button. A
+person with many places pushed all else out of sight (now the four nearest the date, the rest behind a button). A place in a town was said in degrees.
+
+**Set aside.** Map Studio keeps its short summary (a wish of the review). Status comes with stage 7, made and changed times with stage 8; in which story lines and looks a thing is used is not built.
+
+**Checked.** In the app: the seven pages on the example, two on a project of 1,000 events and 243 countries, the five rooms, Plan, the globe, a town, a star map, 1,000 × 640 to
+2,129 × 1,242. "Where did Hungary lose land?" is two clicks (the country, the change). Speeds with a page open as before it: a day 35 ms, a year 69; choosing another country 57 ms (45 before).
+A new step in `e2e/workflows.e2e.ts`, run alone with 15 older ones that touch these panels; 2 new test files; all ordinary tests.
+**Not checked:** the rest of the long end-to-end test (by rule); a simulated planet's small maps.
+
+### D677. The workflow, stage 5: History's timeline under the map (22 December 2026)
+
+**Files of other areas touched:** the Timeline page's `Timeline.tsx` (its ruler, bars and moves now in `src/ui/time/`, used by both; it looks and works as
+before), the Borders area's strip "Moving on …" (`styles.css`: narrower columns, never over half the map, above the comparison's bar), the dock.
+
+**Why.** D656, ideas 40 to 49. The user: "a split in 2, but 70% priority towards the actual map. However the timeline is just as important". Under the map
+stood one line with ticks: no event could be told from another, and what became of a country's land was nowhere to be seen.
+
+**What.** *The place*: under the map alone (the lists and Properties go to the foot), 30 % of the window's height, 150 to 334; dragged lower, or folded, it is the
+old strip; its height is kept. A layout the user made stays; one never touched becomes the new one. The full Timeline opened in History is a tab beside it.
+*From the top*: the bar (record into, + Event, play, date, compare); the years shown, typed or chosen; the chapters; the events in lanes, crowds as
+"+7", which a click opens; a row per country with the band of its land and a sign where an event gave it land (▲) or took it (▽). Rows: the pinned,
+then the countries in view whose land changes in the years shown, the most changed first; the others behind "and 6 more in view" (or: every, the chosen, the
+changing, none).
+*The hand*: a click or drag on empty time moves the date (caught by the changes nearby); right drag slides; the wheel zooms; a double-click
+names a new event there; a double-click on a chapter fits it. A sign or event pointed at: a card with its numbers, the change lit on the map; clicked: the date
+goes there and it is chosen; dragged: it moves in time and the map follows (several chosen together; one Undo). The recording bar says into which chapter.
+*Onion skin* (the tools' options): the borders of a moment before, dashed.
+*Plan*: the planned events in the place of the countries' rows; as a guide in Work between the two.
+
+**Set aside.** Recording is said once, in this bar (D539), not in the bottom bar too as the plan had it; notes as marks on the map: Plan does that (D662). The
+page of what is chosen (idea 50) comes with the pages.
+
+**Checked.** In the app: every act above, with Undo; 1,916 × 1,118 to 1,000 × 640 and the sizes of 90 and 150 %; an empty project, a town, a star map, the globe, another
+timeline, Plan. Two mends found so: the comparison's bar lay hidden under the Borders area's strip; the time bar's × stood under the lists. With 1,000 events and 243
+countries: a day 41 ms (54 before), a year 98 (79 at stage 2, 99 at stage 3), dragging the date 26 pictures a second, sliding 45, the wheel 58. 3 new test files; a new
+step in `e2e/workflows.e2e.ts`, run alone with the two steps that name the old layout; the Borders area's own test (14 of 14); all ordinary ones.
+**Not checked:** the rest of the long end-to-end test (by rule); a calendar of one's own.
+
 ### D676. The workflow, stage 4: pictures in the lists, only what is in view, rows dragged onto the map (22 December 2026)
 
 **Files of other areas touched:** Presentation's Shots panel (now `src/ui/panels/Shots.tsx`) and its clips, the shots' own small pictures (gone), the

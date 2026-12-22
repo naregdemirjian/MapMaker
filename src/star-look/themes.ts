@@ -38,6 +38,24 @@ const BASE: LookValues = {
   // (D6005) Deep space's own settings, at the plan's values: used only by a look that chooses those drawings.
   ...SPACE_VALUES, 'territory.core': 0.85,
 
+  // (D6009) The Atlas template's own settings: used only by a look that chooses those drawings (but for the last four,
+  // which are off in every classic look).
+  'paper.tooth': 0.5, 'paper.toothSize': 1,
+  'signs.capital': 'square', 'signs.major': 'ring', 'signs.capitalSize': 1, 'signs.majorSize': 1, 'signs.line': 1.2, 'signs.rings': 1,
+  'territory.band': 0.3, 'territory.bandWidth': 6, 'territory.bandSoft': 0.3,
+  'frame.colour': '#3c465a', 'frame.margin': 12, 'frame.band': 22, 'frame.line': 1, 'frame.index': true, 'frame.step': '0', 'frame.grid': 0.4, 'frame.indexSize': 1, 'frame.font': 'inter',
+  'legend.signs': true, 'legend.panelLine': 0, 'names.capitalUpper': false, 'names.majorWeight': false, 'regions.ragged': true, 'territory.nameUnder': false,
+
+  // (D6011) The Antique chart's own settings: used only by a look that chooses those drawings (but for the two
+  // general switches `names.capitalUpright` and `regions.style`, which are off and soft in every classic look).
+  'parchment.shade': '#6e4a22', 'parchment.mottle': 0.5, 'parchment.mottleSize': 420, 'parchment.edge': 0.42, 'parchment.edgeWidth': 230, 'parchment.stains': 0.35,
+  'parchment.folds': 0.4, 'parchment.foldsIn': '4x2', 'parchment.seed': 7,
+  'engraved.sharp': 0.4, 'engraved.ring': true, 'engraved.eye': true, 'engraved.dots': true,
+  'wash.uneven': 0.5, 'wash.pool': 0.35, 'wash.inkLine': 0.75, 'wash.ink': '#3b2a18', 'wash.second': 0, 'wash.secondGap': 3,
+  'regions.style': 'soft', 'regions.stipple': 1, 'names.capitalUpright': false,
+  'chart.ticks': true, 'chart.numbers': true, 'chart.zebra': true, 'chart.title': true, 'chart.scale': true, 'chart.double': true,
+  'chart.rose': 'rose', 'chart.rosePos': 'tl', 'chart.roseSize': 1, 'chart.rhumbs': 0.5, 'chart.rhumbCount': '16',
+
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
   'background.dust': 0.5, 'background.dustColour': '#c8d4ff', 'background.corners': 0.5, 'background.cornerColour': '#000000', 'background.grain': 0, 'background.scan': 0,
@@ -130,10 +148,10 @@ export function routeKindsFor(v: LookValues): Record<string, LookValues> {
   };
 }
 
-function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}, family: ThemeFamily = 'classic'): Theme {
+function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}, family: ThemeFamily = 'classic', routes: Record<string, LookValues> = {}): Theme {
   const given = { ...BASE, ...diff };
   const values = { ...derivedValues(given), ...given };
-  return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: routeKindsFor(values), palette, builtin: true, family };
+  return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: Object.fromEntries(Object.entries(routeKindsFor(values)).map(([k, v]) => [k, { ...v, ...routes[k] }])), palette, builtin: true, family };
 }
 
 /**
@@ -163,9 +181,57 @@ export const THEMES: Theme[] = [
     'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 1,
   }, 'dusk', {}, 'template'),
 
+  // (D6009) The Atlas: a political atlas plate. Who holds what, read at a glance (render-engine/star-atlas.ts).
+  theme('atlas-plate', 'Atlas', 'A political atlas plate: flat tints with a deeper band inside each border, map signs, a frame with index letters, a key. Who holds what, at a glance', {
+    ...FLAT,
+    'space.kind': 'paper', 'stars.kind': 'signs', 'territory.kind': 'flat', 'frame.kind': 'atlas',
+    'background.colour': '#f5f2ea', 'background.edge': '#f5f2ea', 'paper.tooth': 0.5,
+    'grid.colour': '#5d6675', 'grid.opacity': 0.3, 'grid.width': 0.55, 'grid.textColour': '#5d6675', 'grid.font': 'inter', 'grid.spokes': false, 'grid.compass': false,
+    'stars.colour': '#222831', 'stars.markColour': '#222831', 'stars.size': 1.15, 'stars.faint': 0.7, 'signs.rings': 0,
+    'names.colour': '#1d232c', 'names.halo': '#f5f2ea', 'names.haloWidth': 0.85, 'names.weight': '400', 'names.size': 0.92, 'names.capitalUpper': true, 'names.majorWeight': true, 'names.spacing': 0.01,
+    'territory.fill': 0.26, 'territory.glow': 0, 'territory.band': 0.3, 'territory.bandWidth': 5.5, 'territory.bandSoft': 0.3,
+    'territory.lineWidth': 1.3, 'territory.lineTone': -0.38,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.55, 'territory.nameTone': -0.45, 'territory.nameOpacity': 0.72, 'territory.nameHalo': 0, 'territory.nameUnder': true,
+    'territory.hatch': 0.7, 'territory.neutral': '#6b7280', 'territory.sphere': 0.7,
+    'lanes.colour': '#2d3b4e', 'lanes.width': 1.1, 'lanes.labelSize': 0.9,
+    'regions.fill': 0.07, 'regions.clouds': 0, 'regions.ragged': false, 'regions.rift': '#5a6170', 'regions.edge': 'dashed', 'regions.nameSize': 0.95, 'regions.nameSpacing': 0.2,
+    'legend.key': true, 'legend.keyPos': 'tr', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.size': 0.86, 'legend.titleSize': 0.7,
+    'legend.panelOpacity': 0.94, 'legend.panelLine': 0.75, 'legend.margin': 12,
+    'frame.colour': '#3c465a',
+    'depth.stalkColour': '#3c465a', 'depth.stalkOpacity': 0.6, 'depth.stalkWidth': 1, 'depth.floor': 0.35, 'motion.frontOne': '#b23a2a',
+  }, 'atlas', { capital: { 'star.symbol': 'dot', 'name.scale': 0.95 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template'),
+
+  // (D6011) The Antique chart: a document from inside the story (render-engine/star-antique.ts). One sepia ink in a
+  // few weights, colour only as thin washes; a second, red-brown ink for the routes that an old chart would rubricate.
+  theme('antique-chart', 'Antique chart', 'A chart drawn by hand: parchment, sepia ink, colour washed along the borders, engraved stars, a compass rose and a framed title. A document from inside the story', {
+    ...FLAT,
+    'space.kind': 'parchment', 'stars.kind': 'engraved', 'territory.kind': 'wash', 'frame.kind': 'chart', 'regions.style': 'engraved',
+    'background.colour': '#ecdcb9', 'background.edge': '#ecdcb9', 'paper.tooth': 0.55, 'paper.toothSize': 1.2,
+    'grid.colour': '#4a3520', 'grid.opacity': 0.3, 'grid.width': 0.5, 'grid.dash': 'solid', 'grid.spokes': false, 'grid.textColour': '#5a4128', 'grid.font': 'cormorant', 'grid.compass': false,
+    'stars.colour': '#33241a', 'stars.markColour': '#33241a', 'stars.size': 1.2, 'stars.faint': 0.75, 'signs.line': 1, 'signs.rings': 0,
+    'names.font': 'cormorant', 'names.italic': true, 'names.size': 1.12, 'names.weight': '600', 'names.colour': '#2b1d12', 'names.halo': '#ecdcb9', 'names.haloWidth': 0.55,
+    'names.capitalUpper': true, 'names.capitalUpright': true, 'names.majorWeight': true, 'names.spacing': 0.01,
+    'territory.tintAmount': 0.16, 'territory.tint': '#6a5238', 'territory.fill': 0.13, 'territory.glow': 0, 'wash.uneven': 0.65,
+    'territory.band': 0.55, 'territory.bandWidth': 28, 'territory.bandSoft': 1,
+    'territory.line': 'ink', 'territory.lineWidth': 1.05, 'territory.lineTone': -0.6,
+    'territory.nameFont': 'cinzel', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.6, 'territory.nameTone': -0.5, 'territory.nameOpacity': 0.78, 'territory.nameHalo': 0, 'territory.nameUnder': true,
+    'territory.hatch': 0.6, 'territory.neutral': '#7a6a55', 'territory.sphere': 0.7,
+    'lanes.colour': '#4a3520', 'lanes.width': 1.1, 'lanes.dash': 'dashed', 'lanes.labelSize': 0.95,
+    'regions.fill': 0.14, 'regions.clouds': 0, 'regions.ragged': false, 'regions.edge': 'dashed', 'regions.nameSize': 1, 'regions.nameSpacing': 0.22,
+    'regions.nebula': '#5a4128', 'regions.hazard': '#8a3a22', 'regions.rift': '#3b2a18', 'regions.zone': '#5a4a36',
+    'places.battle': '#8a2c1c',
+    'legend.key': true, 'legend.keyPos': 'tr', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.compass': true, 'legend.titlePos': 'tr',
+    'legend.size': 1, 'legend.titleSize': 0.9, 'legend.titleFont': 'cinzel', 'legend.panelOpacity': 0.82, 'legend.panelLine': 0.9, 'legend.margin': 14,
+    'frame.colour': '#3b2a18', 'frame.margin': 12, 'frame.band': 24, 'frame.line': 1, 'frame.font': 'cormorant', 'frame.indexSize': 1,
+    'depth.stalkColour': '#4a3520', 'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 0.9, 'depth.floor': 0.25, 'motion.frontColour': 'one', 'motion.frontOne': '#7a2416',
+  }, 'ink', { capital: { 'star.symbol': 'dot', 'name.scale': 0.9 }, major: { 'star.symbol': 'dot', 'name.scale': 1.05 } }, 'template', {
+    trade: { 'lanes.colour': '#4a3520', 'lanes.dash': 'solid' }, jump: { 'lanes.colour': '#4a3520' }, patrol: { 'lanes.colour': '#8a2c1c' },
+    frontier: { 'lanes.colour': '#4a3520' }, journey: { 'lanes.colour': '#8a2c1c' },
+  }),
+
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
 
-  theme('atlas', 'Atlas', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
+  theme('atlas', 'Atlas (classic)', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
     ...FLAT,
     'background.colour': '#f3f0e8', 'background.edge': '#f3f0e8',
     'grid.colour': '#3c465a', 'grid.opacity': 0.16, 'grid.textColour': '#3c465a', 'grid.font': 'inter',

@@ -1,6 +1,6 @@
 // Small parts of the Properties panel (D547): the name typed in place at the top, the colour square that picks a colour
 // where it is, the ☰ with a thing's rarely used settings, and a note box as tall as its text.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyPress, type ReactNode, type RefObject } from 'react';
 import { settled } from '../keep-typed.ts';
 import { Icon } from '../components/Icon.tsx';
 
@@ -70,13 +70,13 @@ export function MoreSettings({ children, testId = 'thing-more' }: { children: Re
 }
 
 /** (properties-32) A note box one line high while empty, growing with its text. */
-export function GrowText({ value, onChange, onBlur, placeholder, testId }: { value: string; onChange: (v: string) => void; onBlur: () => void; placeholder: string; testId?: string }) {
-  const box = useRef<HTMLTextAreaElement>(null);
+export function GrowText({ value, onChange, onBlur, placeholder, testId, box: given, onFocus, onKeyDown, onSelect }: { value: string; onChange: (v: string) => void; onBlur: () => void; placeholder: string; testId?: string; box?: RefObject<HTMLTextAreaElement | null>; onFocus?: () => void; onKeyDown?: (e: KeyPress) => void; onSelect?: () => void }) {
+  const own = useRef<HTMLTextAreaElement>(null), box = given ?? own;
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(400, el.scrollHeight + 2)}px`;
   }, [value]);
-  return <textarea ref={box} className="grow-text" rows={1} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} data-testid={testId} data-keep="" />;
+  return <textarea ref={box} className="grow-text" rows={1} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} onFocus={onFocus} onKeyDown={onKeyDown} onSelect={onSelect} data-testid={testId} data-keep="" />;
 }

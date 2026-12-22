@@ -16,6 +16,8 @@ import { nameMatches } from '../name-match.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { openMenu, eventMenu } from '../components/ContextMenu.tsx';
 import { eventFacts } from '../../domain/event-table.ts';
+import { drawnTest, statusOf } from '../../domain/status.ts';
+import { StatusMark } from '../status.tsx';
 import { outline, heldCount, visibleRows, parentOf, type OutlineNode } from '../../domain/event-outline.ts';
 import { fromStore, MS_PER_DAY } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -33,7 +35,7 @@ export function EventOutlinePanel() {
   const find = s.timelineFind, setFind = (v: string) => s.set({ timelineFind: v });
   const [renaming, setRenaming] = useState<string | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
-  const drawn = eventFacts(w);
+  const drawn = eventFacts(w), settled = drawnTest(w);
   const groups = sortedGroups(w);
   const events = eventsHere().filter((e) => eventVisible(w, e.id));
   const byId = new Map(events.map((e) => [e.id, e]));
@@ -111,11 +113,11 @@ export function EventOutlinePanel() {
                   {held
                     ? <button className="ol-twisty" aria-expanded={open} aria-label={open ? `Fold ${e.name}` : `Open ${e.name}`} onClick={() => setFolded(n.id, open)} data-testid={`ol-twisty-${e.name}`}><Fold open={open} /></button>
                     : <span className="ol-twisty" />}
-                  {drawn.has(e.id) ? <span className="et-yes" title="Something is drawn into it"><Icon name="check" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}
+                  {drawn.has(e.id) ? <span className="et-yes" title="Something is drawn into it"><Icon name="check" size={12} /></span> : settled(e.id) ? <span className="muted" title="Nothing to draw"><Icon name="none" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}
                   {renaming === e.id
                     ? <input autoFocus defaultValue={e.name} onBlur={(ev) => rename(e, ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setRenaming(null); }} data-testid="ol-rename" />
                     : <span className="ol-name">{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>}
-                  <span className="ol-date muted">{date(e)}</span>
+                  <StatusMark at={statusOf(w, 'event', e.id)} /><span className="ol-date muted">{date(e)}</span>
                   {held > 0 && !open && <span className="ol-held muted" data-testid={`ol-held-${e.name}`}>{held} within</span>}
                 </div>
               );

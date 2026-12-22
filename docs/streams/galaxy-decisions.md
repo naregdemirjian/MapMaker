@@ -3,6 +3,86 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3005 (22 December 2026): the new look, round 5: the new way's star light and arms mended by their causes; arms read as arms in two layouts; a stranger's eye still tells it more easily than today's app; nothing built
+
+**Result first**: three fresh blind judges, twice (before and after one round of mends), named all four of ours
+among 7 photographs: **the new way 93 % sure in both layouts, the made history 90 %, today's app 83 %**
+(`BLIND.md`). A fresh critic on layout (b) beside the reference: **no** ("pink sweets scattered on top", "a cream
+plate set in a grey ring", "grey fog between the arms", "smeared charcoal dashes", "a white paint patch"); good:
+colours, the middle's glow, "the fine star dust along the arms in the close view ... nearly believable".
+**What the round was for is mended**: the combed streaks and painted bands are gone, and both layouts read as
+spirals with arms, not rings. **It is not yet a gain to a stranger's eye.**
+
+**Why**: round 4's three causes (flat streaked star light, amounts, rings). **What** (`kit5/make6.py`, the
+camera unchanged): stars are born in ten groups by age, each in gas whose detail is drawn afresh below that age;
+stars of 0.3 to 1 billion years are an even haze; the old light's arm wave 0.45; a band's bright part 0.5 to
+0.8 kpc; star birth from the bar's ends; dust courses into the heart; gas between the inner arms; pink by a
+steep law, width by mass. **Two layouts of the Milky Way through the same making**: (a) the app's courses, few
+bright arms; (b) by rule, traced from nothing: two like great arms from the bar's tips (11°, one turn and a
+little), two lesser between, a spur by the Sun, the Sun in a gap. **Which the default Milky Way gets is the
+user's choice, to be put by the parent session with `r5-1-milky-way.jpg`.**
+
+**Measured**: ring means from the middle outward, (b) 234/198/184, 141/119/123, 76/67/80 against the reference's
+222/195/176, 138/121/125, 90/88/105; gaps to arms 0.63 against 0.67. A galaxy in 2 minutes, a draft in 30 s.
+Pictures: `r5-1-milky-way.jpg`, `r5-2-layers.jpg`, `r5-3-pieces.jpg`, `blind-4.jpg`, `blind-5.jpg`,
+`full/r5-F*`, `trials/R5-*`. Every trial: `LOG.md` section 10.
+
+**Tried and not kept**: pink with a smaller reach and a steeper brightness alone (rows of like discs); star birth
+ramped up only by 6.9 kpc (no arms inside 7.5 kpc); the first marks for amounts (stricter than the reference
+itself by the same measure).
+
+**Open**: pink (flat round dots; when tilted, drips: the camera takes glowing gas as a flat map); dust as a
+branching web (step 5 not reached); the middle's edge; fog between and beyond the arms; a white patch; no
+thickness when tilted. **A guess worth one cheap test before more mending**: every judge names the framing, the
+empty sky and the missing grain for all of ours, today's app too; these may be half of the 93 %.
+
+## D3004 (22 December 2026): the new look, round 4: two ways of making the detail compared; the new way (F) does not beat the made history (A); nothing built
+
+**Result first**: a blind judge named A, F and today's app among 7 photographs, no photograph miscalled: **F the
+easiest to tell (97 % sure), A 93 %, today's app 80 %**. A fresh critic on F beside the reference: **no** ("flat,
+blown-out lilac-white slabs ... like spilt paint", an "empty, smooth cream bowl" of a middle, pink "like
+stickers", "combed streaks all running one way"); A against F: A from above, close in, for dust and rim; F
+tilted (narrowly) and for the middle's shape; **"work further on A: its faults are local ... while F's are in its
+basic substance"**. My eye agrees on the whole pictures.
+
+**Why**: four sessions of the made history each met new faults (rings, shells, an egg, dust as lines, soft close
+in, minutes for a change). By the user's rule the parent session stopped tuning and had the other way done
+properly: the design sets the composition, shaped random fields give the detail (round 1 threw it out after two
+weak trials).
+
+**What** (study only, `docs/research/galaxy-look/kit5/`; nothing in `src/`): way F hands kit4's camera the same
+things as the history's kit, with no history run. Gas from the app's own arm courses (a sharp lane on the inner
+edge, a slow fall behind, gaps, a ragged rim, two lanes on the bar); times e to the power of 8 random fields in
+3D from 1.5 kpc to 37 pc, each turned by the disc for its own short life only, swirled, part ridged, finer where
+denser; clusters born where the gas is dense and carried from the lane; holes; pink shaped by the gas; the same
+fields asked finer close in. Pictures: `r4-1-two-ways.jpg`, `r4-2-pieces.jpg`, `r4-3-close.jpg`, `full/r4-F-*`,
+`blind-3.jpg`, `trials/R4-01` to `R4-04`.
+
+**Measured / seen**: a galaxy in 77 s, a draft in 21 s (A: 20 minutes and 80 s). The composition comes out as
+designed: no shells, tubes or egg; a bar with bays. Ring colours 216/184/174, 131/112/116, 96/88/105 (the
+reference 221/194/176, 134/118/123, 76/75/93); no white pixel. The old light alone through F's dust shows banks,
+clumps and threads (`trials/R4-02`); the young stars alone are flat bands: by my eye F's dust is good and its
+star light buries it. Fields turned by age for a short life did not marble or wind.
+
+**Tried and not kept**: one pattern speed for the arms (stars of all ages pile up where the pattern turns with
+the disc: a white band); kit4's wave-weighting of older stars at full strength (doubles the drift); the push on
+the lanes from fields of one size (scalloped edges); strong holes (round black plates); kit4's pink on F's
+clusters (balls); a strong gas-shaped pink (hard-edged blots); gas between the arms as rich as round 3's (a brown
+inner disc).
+
+**Open**: F's star light (no grain of its own, streaks, a blank inner disc), its pink, the bar's lanes, the edge
+round the middle. Not proven: that F's faults are in its stars and not its dust (my eye alone); sharpness close
+in (a view at 2.7 pc a pixel was made, not judged; the stars are too few for it). **Not tried, for want of room:
+the two together** (A's stars and placement, F's fields for the dust below the size of lanes and for close
+views): the layers-apart look and the critic's split both point there. Details: `LOG.md` section 9.
+
+**Added after the judging** (the parent session's eye, one trial): every picture of ours read as rings because
+the bright bands (2 kpc) are wider than the gaps between the app's courses (1 to 1.5 kpc between 4 and 10 kpc).
+A cast of few bright arms (Perseus great, Norma–Outer and Scutum–Centaurus next, the latter fading at 9.5 kpc,
+the rest thin or faint; the disc out to 19 kpc) **reads as arms and fills the frame**
+(`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`; my eye alone, not judged). The courses stay; only strengths
+and widths change.
+
 ## D3000 (22 December 2026): the galaxy's new look: study and plan; nothing built
 
 **Why**: the user finds the galaxies "generated", with "hard spots" and "artistic lines", and wants the quality of
@@ -59,6 +139,36 @@ sheet with a strong law (orange lace); a steep birth law (white plates); pink as
 **Open**: arms as rings (the user's decision: strengths, or courses); dust beads; pink too even; close view soft;
 the middle; quality levels give different galaxies (no trusted draft); ragged weak; starburst, dwarf, Sombrero
 not tried; the feature table not checked again against the code; nothing run on a graphics card.
+
+## D3003 (22 December 2026): the new look, round 3, second part: bold arms and dark gaps; two critics say no, "plainly better than today's"; nothing built
+
+**Why**: after the first part the Milky Way from above was pale and thin beside the reference: arms as thin rings,
+pink as beads, dust as hairlines, a plain oval middle, two tubes at the rim (D3002).
+
+**What** (study only, `docs/research/galaxy-look/kit4/`; nothing in `src/`):
+
+- The arms' pull as broad wells (0.8 kpc for the two strong arms, 0.3 to 0.4 for the weak), none where the
+  pattern turns with the stars. A cloud ripens 10 to 40 Myr before it bears stars.
+- A second, broader field from the same courses for the stars: the old light swells on it, and stars past their
+  first youth are weighted by it (ragged, uneven along each arm).
+- The layers of light weighed apart: old × 0.45, stars × 2, a steeper tone curve; warm inside, blue outside.
+- Dust strength 0.15, a layer of 65 pc, none beyond 16 kpc. Pink from each young cluster's own scattered stars.
+- A long thin bar with a steep climb and a small heart, dim bays, dust from 2.2 kpc.
+
+**Seen**: the rim's tubes are gone; newborn stars lie in ragged groups across the arm, not on a string; the
+picture has bold bands with dark gaps, cream to blue. Ring colours 206/176/166, 148/119/118, 81/73/84 (the
+reference 221/194/176, 134/118/123, 76/75/93); no white pixel. **Two fresh critics: no**, the middle first ("a
+flat, cream, blown-out oval with a hard rim"), then the hard right rim, arms as shells, thin dust lines, even
+pink. Against today's app: "plainly better". Close in, beside M51 and M83, it is soft. Pictures:
+`r3-4-milky-way.jpg`, `r3-5-pieces.jpg`, `r3-6-close.jpg`, `full/r3b-*`, `trials/R3-08` to `R3-13`.
+
+**Tried and not kept**: the wave at full strength (two white bands, a near ring); pink by the gas's shape (loops)
+or without it (balls); for the middle: no dust inside 2.5 kpc (an egg), dust kept (a whorl of loops), the loops
+blurred (a target), a bar pull a third as strong (the same ring).
+
+**Open**: the middle (its cause is the history's gas ring round the bar); the great arm's hard outer rim; arms as
+shells; dust banks; the close view's softness; the blind test (not run); the 20 pc level; the other kinds.
+Details and guesses: `LOG.md` section 8.
 
 ## D3002 (22 December 2026): the new look, round 3: threads in place of beads, light from points; a fresh critic still says no; nothing built
 

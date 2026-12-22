@@ -12,6 +12,7 @@ async function newThingHere(type: 'settlement' | 'character', ll: [number, numbe
 }
 import { ownersInRect, ownersAlong, ownerAtScreen, wholePieces, type MapAt } from '../map-select.ts';
 import { canDropOnMap, dropOnMap, giveItems, placeHere } from '../list-drag.ts';
+import { historyToAsk, whatHappenedHere } from '../things.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { FlatSideView } from './FlatSide.tsx';
 import { FlatChosenBar } from './FlatChosenBar.tsx';
@@ -33,6 +34,7 @@ import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { mapPicture, shotPicture } from '../plan/picture.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -60,6 +62,7 @@ import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, mo
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
+import { borderPlay } from '../border-play.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -77,6 +80,8 @@ import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
+import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
+import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -96,9 +101,10 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
-import { previewWorld, litWorld, looksMenu, chosenLookMenu, hereMenu } from '../looks-stage.ts';
+import { previewWorld, litWorld, looksMenu, chosenLookMenu, groupHere, hereMenu } from '../looks-stage.ts';
+import { chosenThings } from '../choose-things.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
-import { boxInHand, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
+import { boxInHand, lightGroup, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -118,6 +124,7 @@ import { cornerKeepOut } from '../corner-keep-out.ts';
 import { bringInFiles } from '../flat-bring-files.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from './Icon.tsx';
+import { heldWithin } from '../../domain/groups.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -601,6 +608,8 @@ export function MapView() {
   // (D7003) On the Looks page an event's change played on the map, in its look; or alone on the stage, the map not drawn.
   // (In Plan the map itself, at the date viewed.)
   const played = presentation || plan ? null : playedOnMap(s), covered = !presentation && !plan && stageShown(s);
+  // (D9006) While History plays, and for a moment after it stops, border moves are shown by Play's clock.
+  const bplay = shot || presentation || plan || played || lookOnly || side ? null : borderPlay(s);
   const time = shot ? timeAt(shot, s.shotFrame) : played?.t ?? s.time;
   /** (D668) With two dates side by side only the one viewed is drawn on: where the other begins. */
   const planEdge = s.compare.on && s.mode === 'world' ? (side ? frame.w : splitX) : null;
@@ -696,6 +705,8 @@ export function MapView() {
     let waitsForRest = false;
     // (D357) Finer heights are fading into the picture: it is drawn again at the next frame.
     let fadingIn = false;
+    // (Map Studio, D4011) The satellite colours of a finer grid are coming in: drawn again at the next frame, as for those.
+    let coloursComing = false;
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
@@ -718,8 +729,10 @@ export function MapView() {
         let made = '';
         for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
         if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
+        // (D4011) Colours that arrive on a grid already in the picture come in over a moment, not at once.
+        if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
       }
-      fadingIn = !!st?.settling;
+      fadingIn = !!st?.settling || coloursComing;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -740,7 +753,17 @@ export function MapView() {
           const st = closeUpStack(simDef, relief, shows, level, (margin) => viewBounds(view, margin), () => store.notifyLive(), !moving, coarse, on('grain'), () => reliefDetailSoon(relief, s.reliefKeyOf(simDef), shows, around, () => store.notify(), !moving, 2048, coarse, on('grain')), started);
           terrain.detail = st?.grids[0] ?? null;
           terrain.nest = st && (st.grids.length > 1 || st.settling) ? { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}` } : null;
-          if (st?.settling) fadingIn = true;
+          // (Map Studio, D4009) With the satellite colours each of these grids is coloured from its own heights and the
+          // planet's climate (made a moment after the grid; the whole planet's picture meanwhile). Any other choice: none.
+          if (st) {
+            const ownLook = !!cover && !!look && !!PALETTES[look.palette].own;
+            let made = '';
+            for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
+            if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
+            // (D4011) And they come in over a moment, as the Earth's.
+            if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
+          }
+          if (st?.settling || coloursComing) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }
@@ -771,7 +794,7 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi, s.also) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
@@ -779,7 +802,7 @@ export function MapView() {
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
+      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions ?? bplay?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? bplay?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts }) } : null, canvasRef);
       if (!shot && !plan && !lookOnly && !side) sawMoveNotes(s.renderer.lastMoveNotes);
@@ -949,7 +972,8 @@ export function MapView() {
     // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
     if (!presentation) for (const th of chosenStrikes()) { if (th.set) { setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height, '#7cc7ff'); continue; } const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
-    if (s.selection?.kind === 'disaster' && !(s.changeOnMap && s.pageNow() === 'looks')) {
+    // (Not on the Looks page: it would lie on the sign being designed.)
+    if (s.selection?.kind === 'disaster' && s.pageNow() !== 'looks') {
       const th = disasterThings(w).get(s.selection.id);
       const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId && !th.set ? th.at : null;
       // ((D13002) Many brushed at once and chosen: a thin ring round each of its strikes.)
@@ -967,7 +991,7 @@ export function MapView() {
       }
     }
     // The chosen area, line or point is outlined (where the last frame drew it).
-    if (s.selection?.kind === 'feature') {
+    if (s.selection?.kind === 'feature' || s.also?.kind === 'feature') {
       const ids = new Set(s.chosen('feature'));
       const drawn = s.renderer.lastFeatures.filter((f) => ids.has(f.id));
       if (drawn.length) {
@@ -1004,11 +1028,11 @@ export function MapView() {
     // Selected owner: outline its territory at the current date (every one of several chosen, D189; every member of a
     // group chosen, D237).
     // (D7001: none over the very border, or the edge effects, being designed.)
-    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
+    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group' || s.also?.kind === 'entity') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
-      const sel = s.selection;
-      const ids = new Set(sel.kind === 'group' ? w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)
-        : s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id]);
+      const sel = s.selection!;
+      const ids = new Set(sel.kind === 'group' ? heldWithin(w, sel.id).entities
+        : s.chosen('entity'));
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
       // On the Looks page the outline is faint, so the look itself is seen (looks-5).
@@ -1025,6 +1049,7 @@ export function MapView() {
     }
     ringChosen(ctx, v);
     lightWearers(ctx, v);
+    lightGroup(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);
@@ -1899,12 +1924,15 @@ export function MapView() {
       // (D676) The land here given to the country in hand, as when its row is dropped here.
       const into = who && hand && hand !== who ? w.get('entity', hand) : undefined, give = into ? giveItems(into.id, ll) : [];
       if (give.length) items.push({ label: `Give land here to ${into!.name}…`, testId: 'map-menu-give', run: () => openHere(() => give, `${into!.name} takes`) });
+      items.push(...askHere(ll));
       items.push({ label: 'Put a city here…', testId: 'map-menu-city', run: () => void newThingHere('settlement', ll) });
       items.push({ label: 'Start an event here…', testId: 'map-menu-event', run: () => store.set({ dialog: 'new-event' }) });
     }
     if (items.length) openMenu(e, items, title);
     return true;
   }
+  /** (D678) Who held the place, when, and what changed it: its page, where the map has a history. */
+  const askHere = (ll: [number, number] | null): MenuItem[] => (ll && historyToAsk() ? [{ label: 'What happened here?', testId: 'map-menu-here', run: () => whatHappenedHere(ll[0], ll[1]) }] : []);
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
     if (plan || historyMenu(e)) return;
@@ -1912,25 +1940,27 @@ export function MapView() {
     // (D7001) On the Looks page, what lies there too, to open it.
     const here = pressesNow() && !presentation && !side && !lookOnly && !flatTakes() ? thingsUnder(view, p as Pt, riverAt(p[0], p[1])) : [];
     // (D7005) On one of several places or shapes chosen: what goes to them all, first.
-    const at = here.find((u) => { const o = u.opens.selection; return (o?.kind === 'entity' || o?.kind === 'feature') && o.id !== who && store.chosen(o.kind).length > 1 && store.chosen(o.kind).includes(o.id); });
-    if (at) { openMenu(e, [...chosenLookMenu(), 'divider', { heading: 'What is here' }, ...hereMenu(here)], `${store.multi!.ids.length} chosen`); return; }
+    const at = here.find((u) => { const o = u.opens.selection; return (o?.kind === 'entity' || o?.kind === 'feature') && (o.id !== who || !!store.also) && chosenThings(store).length > 1 && store.chosen(o.kind).includes(o.id); });
+    if (at) { openMenu(e, [...chosenLookMenu(), 'divider', { heading: 'What is here' }, ...hereMenu(here)], `${chosenThings(store).length} chosen`); return; }
     if (here.length && !(who && here.length === 1)) {
       const ids = who && store.chosen('entity').includes(who) ? store.chosen('entity') : who ? [who] : [];
       if (who && !store.chosen('entity').includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
-      openMenu(e, [...hereMenu(here), ...(who ? ['divider' as const, ...looksMenu(who, ids)] : [])], 'What is here');
+      openMenu(e, [...hereMenu(here), ...(who ? ['divider' as const, ...looksMenu(who, ids, false)] : []), 'divider', ...groupHere(here)], 'What is here');
       return;
     }
     // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
+    // (D678) Not on the Looks page, whose menus are of designing.
+    const ask = presentation || side || lookOnly || flatTakes() || store.pageNow() === 'looks' ? [] : askHere(screenToLonLat(view, p[0], p[1]));
     if (!who) {
-      const here = store.world?.get('map_space', store.spaceId);
-      if (simOf(here) && !presentation && !lookOnly && !drag.current.kind.startsWith('pan')) openMenu(e, [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }], here?.name);
+      const here = store.world?.get('map_space', store.spaceId), planet: MenuItem[] = simOf(here) && !presentation && !lookOnly ? [{ label: 'Open in the Planet Studio…', run: () => store.set({ dialog: 'planet-studio', studioSpaceId: store.spaceId }), testId: 'map-menu-planet-studio' }] : [];
+      if ((ask.length || planet.length) && !drag.current.kind.startsWith('pan')) openMenu(e, [...ask, ...planet], here?.name);
       return;
     }
     const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
     if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
     // (D533, looks-27) On the Looks page a short menu of designing: the rest of a country's menu is History's.
     if (store.pageNow() === 'looks' && !presentation) { openMenu(e, looksMenu(who, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`); return; }
-    openMenu(e, entityMenu(store.world!, ids), ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
+    openMenu(e, [...entityMenu(store.world!, ids), ...(ask.length ? ['divider' as const, ...ask] : [])], ids.length === 1 ? store.world!.get('entity', who)?.name : `${ids.length} chosen`);
   }
   /**
    * (input-15, D527) A right-click on the shot's preview that did not move: a menu of what is under the pointer (the
@@ -2243,6 +2273,8 @@ export function MapView() {
       setCursor(null);
       const ll = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1])) > 4 ? screenToLonLat(view, p[0], p[1]) : null;
       if (ll) store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: d.entity, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      // (D7008) Pressed, not moved, on the Looks page: what is marked there opens, its name or its dot.
+      else if (pressesNow() && !flatTakes()) { const under = thingsUnder(view, d.from); if (!pressInHand(under)) pressUnder(under); return; }
       store.set({ selection: { kind: 'entity', id: d.entity } });
       return;
     }
@@ -2738,6 +2770,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
+      {!lookOnly && !presentation && !side && <ChangeOnMap pic={planPic} view={view} w={size.w} h={size.h} clip={planEdge} />}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}

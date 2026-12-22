@@ -6,6 +6,7 @@ import { useStore, store } from '../store.ts';
 import { editWhole } from '../look-edit.ts';
 import { seenWorld } from '../look-itself.ts';
 import { Yours } from '../panels/look/Yours.tsx';
+import { NamePart } from '../panels/look/CountryParts.tsx';
 import { NumberField } from '../inputs.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STYLE, DEFAULT_CITY_STYLE, LABEL_PLACE_KEYS, labelPlaceOf, type LabelStyle, type CountryLabel, type CityStyle } from '../../render-engine/label-style.ts';
@@ -30,9 +31,9 @@ export function Slider({ value, min, max, step, onCommit, format, testId, def }:
 }
 
 /** All label settings, showing `value` and reporting each change as one field; `more`: others under More. */
-export function LabelStyleEditor({ value, onChange, idPrefix, more }: { value: LabelStyle; onChange: (patch: Partial<LabelStyle>) => void; idPrefix: string; more?: React.ReactNode }) {
+export function LabelStyleEditor({ value, onChange, idPrefix, more, fits = true }: { value: LabelStyle; onChange: (patch: Partial<LabelStyle>) => void; idPrefix: string; more?: React.ReactNode; /** (D7008) A name that is made to fit its land: with a smallest and a largest size. */ fits?: boolean }) {
   const fonts = LABEL_FONTS.includes(value.font) ? LABEL_FONTS : [value.font, ...LABEL_FONTS];
-  const D = DEFAULT_LABEL_STYLE;
+  const D = DEFAULT_LABEL_STYLE, WEIGHTS: Array<[number, string]> = [[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Heavy'], [900, 'Black']];
   return (
     <div className="lk-fields">
       <Row label="Font" set={['font']}><select value={value.font} onChange={(e) => onChange({ font: e.target.value })} data-testid={`${idPrefix}-font`}>
@@ -45,16 +46,16 @@ export function LabelStyleEditor({ value, onChange, idPrefix, more }: { value: L
         <label className="check"><input type="checkbox" checked={value.italic} onChange={(e) => onChange({ italic: e.target.checked })} data-testid={`${idPrefix}-italic`} /> Italic</label>
       </Line>
       <Row label="Spacing (%)" title="The room between letters, as a share of the letters' size" set={['letterSpacing']}><Keyed path={['letterSpacing']} value={value.letterSpacing} label="Letter spacing" testId={`${idPrefix}-spacing`}><Percent value={value.letterSpacing} def={D.letterSpacing} min={-0.1} max={0.6} step={1} onCommit={(v) => onChange({ letterSpacing: v })} testId={`${idPrefix}-spacing`} /></Keyed></Row>
-      <More id="label" words={`weight, outline, strength${more ? ', turned' : ''}, smallest and largest size`}>
+      <More id="label" words={`weight, outline, strength${more ? ', turned' : ''}${fits ? ', smallest and largest size' : ''}`}>
         <Row label="Weight" set={['weight']}><select value={value.weight} onChange={(e) => onChange({ weight: Number(e.target.value) })} data-testid={`${idPrefix}-weight`}>
-          {[[300, 'Light'], [400, 'Regular'], [600, 'Semibold'], [700, 'Bold'], [800, 'Heavy'], [900, 'Black']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+          {WEIGHTS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
         </select></Row>
         <Row label="Outline (%)" title="The outline round the letters, as a share of the letters' size (0: none)" set={['haloWidth']}><Keyed path={['haloWidth']} value={value.haloWidth} label="Outline width" testId={`${idPrefix}-halo-width`}><Percent value={value.haloWidth} def={D.haloWidth} max={0.5} step={1} onCommit={(v) => onChange({ haloWidth: v })} testId={`${idPrefix}-halo-width`} /></Keyed></Row>
         <Row label="Outline colour" set={['haloColor']}><Keyed path={['haloColor']} value={value.haloColor} label="Outline colour" testId={`${idPrefix}-halo-color`}><input type="color" value={value.haloColor} onChange={(e) => onChange({ haloColor: e.target.value })} data-testid={`${idPrefix}-halo-color`} /></Keyed></Row>
         <Row label="Strength (%)" set={['opacity']}><Keyed path={['opacity']} value={value.opacity} label="Strength" testId={`${idPrefix}-opacity`}><Percent value={value.opacity} def={D.opacity} onCommit={(v) => onChange({ opacity: v })} testId={`${idPrefix}-opacity`} /></Keyed></Row>
         {more}
-        <Row label="Smallest" title="The smallest a name is drawn, in pixels of a 1920-wide frame" set={['minSize']}><Keyed path={['minSize']} value={value.minSize} label="Smallest size" testId={`${idPrefix}-min-size`}><Num min={2} max={400} step={1} top={60} value={value.minSize} def={D.minSize} onCommit={(v) => onChange({ minSize: v })} testId={`${idPrefix}-min-size`} /></Keyed></Row>
-        <Row label="Largest" title="The largest a name is drawn, in pixels of a 1920-wide frame" set={['maxSize']}><Keyed path={['maxSize']} value={value.maxSize} label="Largest size" testId={`${idPrefix}-max-size`}><Num min={2} max={400} step={1} value={value.maxSize} def={D.maxSize} onCommit={(v) => onChange({ maxSize: v })} testId={`${idPrefix}-max-size`} /></Keyed></Row>
+        {fits && <><Row label="Smallest" title="The smallest a name is drawn, in pixels of a 1920-wide frame" set={['minSize']}><Keyed path={['minSize']} value={value.minSize} label="Smallest size" testId={`${idPrefix}-min-size`}><Num min={2} max={400} step={1} top={60} value={value.minSize} def={D.minSize} onCommit={(v) => onChange({ minSize: v })} testId={`${idPrefix}-min-size`} /></Keyed></Row>
+        <Row label="Largest" title="The largest a name is drawn, in pixels of a 1920-wide frame" set={['maxSize']}><Keyed path={['maxSize']} value={value.maxSize} label="Largest size" testId={`${idPrefix}-max-size`}><Num min={2} max={400} step={1} value={value.maxSize} def={D.maxSize} onCommit={(v) => onChange({ maxSize: v })} testId={`${idPrefix}-max-size`} /></Keyed></Row></>}
       </More>
     </div>
   );
@@ -109,19 +110,20 @@ export function AllLabelsSection() {
   );
 }
 
-/** The look of all cities, and the sizes of cities and characters (in the Looks panel and the window). */
-export function AllCitiesSection({ quiet }: { quiet?: boolean } = {}) {
-  const s = useStore();
-  const w = s.world!;
-  return (
+/** All people (D7008): the size of their markers. */
+export const AllPeopleMarkers = () => { const s = useStore(); return <Row label="Size (%)" title="The size of every person's marker"><Percent value={cmd.pointStyle(s.world!).character} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { character: v }))} testId="character-size" /></Row>; };
+
+/** All cities and all people in the window: their dots and markers, then their names. */
+function CitiesAndPeople() {
+  return <>
+    <h4>Cities</h4>
     <div className="all-cities" data-testid="all-cities">
-      {!quiet && <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel.</p></HelpNote>}
-      <Yours />
-      {/* (dialogs-29) The cities' overall size beside their dot and name sizes, with how the three work together. */}
-      <CityStyleEditor all={<Row label="Size (%)" title="Every city's dot and name together"><Percent value={cmd.pointStyle(w).city} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { city: v }))} testId="city-size" /></Row>} />
-      <Row label="All persons (%)" title="The size of every character's marker"><Percent value={cmd.pointStyle(w).character} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { character: v }))} testId="character-size" /></Row>
+      <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel.</p></HelpNote>
+      <CityStyleEditor /><More id="city-names" words="their names"><NamePart t={{ table: 'cities', ids: [] }} /></More>
     </div>
-  );
+    <h4>People</h4>
+    <div className="lk-fields"><AllPeopleMarkers /></div><More id="people-names" words="their names"><NamePart t={{ table: 'people', ids: [] }} /></More>
+  </>;
 }
 
 /** The general label style: the look of every country label that has no look of its own. */
@@ -134,8 +136,7 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
         <div className="modal-head"><h2>Names and labels</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <Help text="One country's own look: select it, then open Label in Looks." />
         <AllLabelsSection />
-        <h4>Cities</h4>
-        <AllCitiesSection />
+        <CitiesAndPeople />
         <div className="modal-actions">
           <button onClick={onClose}>Done</button>
         </div>
@@ -144,15 +145,14 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** How cities are drawn (D219): their dots, their names, how much their importance shows, fewer when zoomed out. */
-export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
+/** How cities are drawn (D219): their dots, how much their importance shows, fewer when zoomed out. Their names have a page of their own (D7008). */
+export function CityStyleEditor() {
   const s = useStore();
   const cs = cmd.cityStyle(seenWorld(s)!);
   const set = (patch: Partial<CityStyle>) => editWhole((wd) => cmd.setCityStyle(wd, patch));
-  const fonts = LABEL_FONTS.includes(cs.font) ? LABEL_FONTS : [cs.font, ...LABEL_FONTS];
   return (
     <div className="lk-fields city-style" data-testid="city-style">
-      {all}
+      <Row label="Size (%)" title="Every city's dot and name together"><Percent value={cmd.pointStyle(s.world!).city} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { city: v }))} testId="city-size" /></Row>
       <Check label="Dots" words="A dot at each city" on={cs.dots} onChange={(on) => set({ dots: on })} testId="city-dots" />
       {cs.dots && <>
         <Row label="Dot" title="As maps online: a white dot, a ring round it for a capital"><select value={cs.dotStyle} onChange={(e) => set({ dotStyle: e.target.value as CityStyle['dotStyle'] })} data-testid="city-dot-style">
@@ -163,20 +163,14 @@ export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
         </select></Row>
         <Row label="Dot size (%)"><Percent value={cs.dotSize} min={0.2} max={4} def={1} onCommit={(v) => set({ dotSize: v })} testId="city-dot-size" /></Row>
       </>}
-      <Row label="Name size (%)"><Percent value={cs.nameSize} min={0.3} max={4} def={1} onCommit={(v) => set({ nameSize: v })} testId="city-name-size" /></Row>
-      <Row label="Font"><select value={cs.font} onChange={(e) => set({ font: e.target.value })} data-testid="city-font">
-        {fonts.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
-      </select></Row>
-      <Row label="Colour"><input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></Row>
+      <Row label="Colour" title="Of dots and names. Names can have one of their own"><input type="color" value={cs.color} onChange={(e) => set({ color: e.target.value })} data-testid="city-color" /></Row>
       <Check label="From afar" words="Fewer when zoomed out" on={cs.fade} onChange={(on) => set({ fade: on })} testId="city-fade" title="Zoomed out, only the most important cities show; more appear as you zoom in." />
-      <More id="cities" words="how many, bigger ones larger, outline, growing">
+      <More id="cities" words="how many, bigger ones larger, growing">
         {cs.fade && <Row label="How many (%)" title="How many cities show at a scale, as a share of the usual (200: about as many again)"><Percent value={cs.density} min={0.2} max={5} step={10} def={1} onCommit={(v) => set({ density: v })} testId="city-density" /></Row>}
         <Row label="Bigger larger (%)" title="How much larger and bolder bigger and more important cities are drawn (0: all alike)"><Percent value={cs.byImportance} max={1.5} def={1} onCommit={(v) => set({ byImportance: v })} testId="city-importance" /></Row>
-        <Row label="Outline" title="Round the names, in pixels (0: none)"><Num value={cs.haloWidth} min={0} max={10} step={0.5} def={3} onCommit={(v) => set({ haloWidth: v })} testId="city-halo-width" /></Row>
-        <Row label="Outline colour"><input type="color" value={cs.haloColor} onChange={(e) => set({ haloColor: e.target.value })} data-testid="city-halo-color" /></Row>
         <Check label="Zoomed in" words="Grow with the map" on={cs.growWithZoom} onChange={(on) => set({ growWithZoom: on })} testId="city-grow" title="Dots and names grow as you zoom in, instead of keeping their screen size." />
       </More>
-      <div className="lk-foot"><button className="small" onClick={() => set(DEFAULT_CITY_STYLE)} title="The cities' dots and names as maps online draw them" data-testid="city-style-reset">Reset cities</button></div>
+      <div className="lk-foot"><button className="small" onClick={() => set({ ...DEFAULT_CITY_STYLE, label: undefined })} title="The cities' dots and names as maps online draw them" data-testid="city-style-reset">Reset cities</button></div>
     </div>
   );
 }

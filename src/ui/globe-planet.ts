@@ -4,7 +4,8 @@
 // frozen sea white; and its size, day, year, tilt and air from its settings. In the app's own bundle: the globe's is
 // handed the pictures and the numbers, and knows nothing of planets.
 import { store } from './store.ts';
-import { simOf, seaLevelPoints } from '../world-model/world-settings.ts';
+import { simOf, seaLevelPoints, terrainLook } from '../world-model/world-settings.ts';
+import { PALETTES } from '../terrain/look.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
@@ -44,7 +45,9 @@ export function inventedNow(): InventedNow {
   if (!ground) return { ready: false, problem: null, waiting: 'Its heights are being made…' };
   // (A simulated planet's ground at its relief's level once made, D279, with its fine pattern, D352; its history's
   // colours meanwhile.)
-  const cover = store.coverOf(space, ground, true);
+  // (Map Studio, D4010) Where the map's terrain view has the satellite colours, the planet in them here too.
+  const look = terrainLook(space);
+  const cover = store.coverOf(space, ground, true, !!look && !!PALETTES[look.palette].own);
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;

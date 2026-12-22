@@ -2,7 +2,7 @@ import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
 import {
-  type Instant, type Calendar, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY, DEEP_BEFORE_YEAR, PRESENT_YEAR, formatYearsAgo,
+  type Instant, toApproxYear, fromApproxYear, instant, add, compare, fromStore, MS_PER_DAY,
 } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
@@ -12,6 +12,9 @@ import { homeChapter } from '../../domain/chapters.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { filterKey, fitWords, fitYears, newEventChapters } from '../chapter.ts';
 import { chapterMenu, renameChapterAsked } from '../chapter-acts.ts';
+import { RULER, dateAt, paintRuler } from '../time/axis.ts';
+import { datesOf, spanOf, spans, yearsOf, type Span } from '../time/moves.ts';
+import { GROUND, stripes } from '../time/paint.ts';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack, type TLBar } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
 import { planning, useSides } from '../plan/turn.ts';
@@ -32,148 +35,11 @@ import { storyNow, storyIdOf, changeStory, styleOf, withForm } from '../story-st
 import { holderOf } from '../shell/dock.ts';
 import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
+import { drawnTest } from '../../domain/status.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
 import { uiFont } from '../ui-font.ts';
 import { fitName, nameWidth } from '../label-width.ts';
 import { Icon, Fold } from './Icon.tsx';
-
-const RULER = 22;
-
-type Unit = { years: number; kind: 'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'ms'; step: number };
-
-function chooseUnit(yearsPerPx: number): Unit {
-  const minYears = yearsPerPx * 80;
-  const yearSteps: number[] = [];
-  for (let e = 12; e >= 0; e--) for (const m of [5, 2, 1]) yearSteps.push(m * 10 ** e);
-  const fine: Unit[] = [
-    { years: 1 / 12 * 6, kind: 'month', step: 6 }, { years: 1 / 12 * 3, kind: 'month', step: 3 }, { years: 1 / 12, kind: 'month', step: 1 },
-    { years: 7 / 365.2425, kind: 'day', step: 7 }, { years: 1 / 365.2425, kind: 'day', step: 1 },
-    { years: 6 / 8765.82, kind: 'hour', step: 6 }, { years: 1 / 8765.82, kind: 'hour', step: 1 },
-    { years: 10 / 525949, kind: 'minute', step: 10 }, { years: 1 / 525949, kind: 'minute', step: 1 },
-    { years: 10 / 31556952, kind: 'second', step: 10 }, { years: 1 / 31556952, kind: 'second', step: 1 },
-    { years: 0.1 / 31556952, kind: 'ms', step: 100 }, { years: 0.01 / 31556952, kind: 'ms', step: 10 }, { years: 0.001 / 31556952, kind: 'ms', step: 1 },
-  ];
-  let best: Unit = { years: yearSteps[0], kind: 'year', step: yearSteps[0] };
-  for (const y of yearSteps) if (y >= minYears) best = { years: y, kind: 'year', step: y };
-  if (best.step === 1 && minYears < 1) for (const f of fine) if (f.years >= minYears) best = f;
-  return best;
-}
-
-/** A calendar's average year, in Gregorian years (its ticks are spaced by its own years). */
-const yearShare = new WeakMap<Calendar, number>();
-function yearsPerYear(cal: Calendar): number {
-  let v = yearShare.get(cal);
-  if (v === undefined) {
-    let days = 0;
-    for (let y = 1; y <= 400; y++) for (let m = 1; m <= cal.monthsIn(y); m++) days += cal.daysIn(y, m);
-    v = (days / 400 / 365.2425) * (cal.hoursPerDay / 24);
-    yearShare.set(cal, v);
-  }
-  return v;
-}
-
-/** Ticks along the timeline in a calendar of one's own (D149): its years, its months, its days. */
-function ownTicks(start: number, end: number, u: Unit, cal: Calendar): Array<{ t: number; label: string }> {
-  const out: Array<{ t: number; label: string }> = [];
-  const s0 = fromApproxYear(start);
-  if (u.kind === 'year') {
-    const step = Math.max(1, Math.round(u.step / yearsPerYear(cal)));
-    const y0 = cal.toCivil(s0).year;
-    for (let y = Math.ceil(y0 / step) * step; out.length < 400; y += step) {
-      const ty = toApproxYear(cal.fromCivil({ year: y }));
-      if (ty > end) break;
-      if (ty >= start) out.push({ t: ty, label: cal.yearLabel(y) });
-    }
-    return out;
-  }
-  if (u.kind === 'month') {
-    // (Counted from each year's first month, which always has a tick, with the year.)
-    const c = cal.toCivil(s0);
-    let y = c.year, m = 1, n = 0;
-    for (let i = 0; i < 800 && out.length < 400; i++) {
-      if (cal.daysIn(y, m) > 0) {
-        const t = cal.fromCivil({ year: y, month: m });
-        const ty = toApproxYear(t);
-        if (ty > end) break;
-        const firstMonth = m === 1 || (m === 2 && cal.daysIn(y, 1) === 0);
-        if (ty >= start && n % u.step === 0) out.push({ t: ty, label: firstMonth ? cal.yearLabel(y) : cal.monthName(y, m, true) });
-        n++;
-      }
-      m++;
-      if (m > cal.monthsIn(y)) { m = 1; y++; n = 0; }
-    }
-    return out;
-  }
-  const base = floorTo(s0, u.kind === 'ms' ? 'second' : u.kind, 1, cal);
-  for (let i = 0; i < 2000 && out.length <= 300; i++) {
-    const t = u.kind === 'day' ? cal.addDays(base, i * u.step) : add(base, 0, i * u.step * (u.kind === 'hour' ? 3_600_000 : u.kind === 'minute' ? 60_000 : u.kind === 'second' ? 1000 : 1));
-    const ty = toApproxYear(t);
-    if (ty > end) break;
-    if (ty < start) continue;
-    const c = cal.toCivil(t);
-    const label = u.kind === 'day' ? `${c.day} ${cal.monthName(c.year, c.month, true)}${c.day === 1 && c.month === 1 ? ' ' + cal.yearLabel(c.year) : ''}`
-      : u.kind === 'ms' ? `${String(c.second).padStart(2, '0')}.${String(c.millisecond).padStart(3, '0')}`
-      : `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}${u.kind === 'second' ? ':' + String(c.second).padStart(2, '0') : ''}`;
-    out.push({ t: ty, label });
-  }
-  return out;
-}
-
-function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): Array<{ t: number; label: string }> {
-  if (cal !== gregorian) return ownTicks(start, end, u, cal);
-  const out: Array<{ t: number; label: string }> = [];
-  if (u.kind === 'year') {
-    for (let y = Math.ceil(start / u.step) * u.step; y <= end && out.length < 400; y += u.step) {
-      let yr = Math.round(y);
-      // (Deep time, D134: ticks at round numbers of years ago, as they are written.)
-      if (yr < DEEP_BEFORE_YEAR && u.step >= 1000) yr = PRESENT_YEAR - Math.round((PRESENT_YEAR - yr) / u.step) * u.step;
-      // (D524, timeline-112) Far-future years named as years: '1,000,000' alone reads as a count.
-      out.push({ t: toApproxYear(gregorian.fromCivil({ year: yr })), label: yr >= 100_000 ? `year ${formatYear(yr)}` : formatYear(yr), yr } as { t: number; label: string });
-    }
-    // (words-63) A ruler reaching into deep time writes every past year as how long ago, not '1 BCE' beside
-    // '1 million years ago'; later years as years ('year 1,000,000').
-    const yrs = out as Array<{ t: number; label: string; yr?: number }>;
-    if (yrs.some((x) => (x.yr ?? 0) < DEEP_BEFORE_YEAR)) {
-      for (const x of yrs) {
-        if (x.yr === undefined) continue;
-        if (x.yr <= PRESENT_YEAR) x.label = x.yr === PRESENT_YEAR ? 'today' : formatYearsAgo(PRESENT_YEAR - x.yr);
-        else if (!x.label.startsWith('year')) x.label = `year ${x.label}`;
-      }
-    }
-    return out;
-  }
-  let t: Instant;
-  const s0 = fromApproxYear(start);
-  if (u.kind === 'month') {
-    const c = gregorian.toCivil(s0);
-    let y = c.year, m = Math.floor((c.month - 1) / u.step) * u.step + 1;
-    for (let i = 0; i < 400; i++) {
-      t = gregorian.fromCivil({ year: y, month: m });
-      const ty = toApproxYear(t);
-      if (ty > end) break;
-      if (ty >= start) out.push({ t: ty, label: m === 1 ? formatYear(y) : gregorian.format(t, 'month') });
-      m += u.step;
-      while (m > 12) { m -= 12; y++; }
-    }
-    return out;
-  }
-  const unitMs = u.kind === 'day' ? MS_PER_DAY : u.kind === 'hour' ? 3_600_000 : u.kind === 'minute' ? 60_000 : u.kind === 'second' ? 1000 : 1;
-  const stepMs = unitMs * u.step;
-  const base = floorTo(s0, u.kind === 'ms' ? 'second' : u.kind);
-  for (let i = 0; i < 2000; i++) {
-    t = add(base, 0, i * stepMs);
-    const ty = toApproxYear(t);
-    if (ty > end) break;
-    if (ty < start) continue;
-    const c = gregorian.toCivil(t);
-    const label = u.kind === 'day' ? `${c.day} ${gregorian.format(t, 'month').split(' ')[0].slice(0, 3)}${c.day === 1 && c.month === 1 ? ' ' + formatYear(c.year) : ''}`
-      : u.kind === 'ms' ? `${String(c.second).padStart(2, '0')}.${String(c.millisecond).padStart(3, '0')}`
-      : `${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')}${u.kind === 'second' ? ':' + String(c.second).padStart(2, '0') : ''}`;
-    out.push({ t: ty, label });
-    if (out.length > 300) break;
-  }
-  return out;
-}
 
 /** (D518) Where the tracks were scrolled, by page. */
 const tracksScrolled = new Map<string, number>();
@@ -206,34 +72,7 @@ function changeLabel(world: NonNullable<typeof store.world>, f: { id: string; ev
   return label.length > 70 ? `${label.slice(0, 68)}…` : label;
 }
 // (D503, comfort-3) 12 pixels, as the track names beside them.
-/** (D503, comfort-14) Diagonal stripes of a colour, for an inactive alternative's bar (clipped by the caller). */
-function stripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string): void {
-  ctx.strokeStyle = colour; ctx.globalAlpha *= 0.55; ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  for (let sx = x - h; sx < x + w; sx += 7) { ctx.moveTo(sx, y + h); ctx.lineTo(sx + h, y); }
-  ctx.stroke();
-}
 const FONT = uiFont();
-
-/** An event's dates in years, as dragged (D245). */
-interface Span { id: string; ys: number; ye: number | null }
-/** From the first start to the last end (or start) of some events, in years. */
-function spanOf(list: Array<{ ys: number; ye: number | null }>): { a: number; b: number } | null {
-  if (!list.length) return null;
-  return { a: Math.min(...list.map((x) => x.ys)), b: Math.max(...list.map((x) => x.ye ?? x.ys)) };
-}
-/** An event's dates in years, as stored (null: no such event). */
-function yearsOf(id: string): { ys: number; ye: number | null } | null {
-  const e = store.world?.get('event', id);
-  if (!e) return null;
-  return { ys: toApproxYear(fromStore(e.start_day, e.start_ms)), ye: e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : null };
-}
-/** An event's dates as stored. */
-function datesOf(id: string): { start: Instant; end: Instant | null } | null {
-  const e = store.world?.get('event', id);
-  return e ? { start: fromStore(e.start_day, e.start_ms), end: e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null } : null;
-}
-const spans = (ids: string[]): Span[] => ids.map((id) => { const y = yearsOf(id); return y ? { id, ...y } : null; }).filter((x): x is Span => !!x);
 
 /** What the timeline shows, worked out once for each state of it. */
 interface Laid {
@@ -478,32 +317,10 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const canvas = still.current && still.current.canvas.width === W && still.current.canvas.height === H ? still.current.canvas : new OffscreenCanvas(W, H);
       const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#191919';
+      ctx.fillStyle = GROUND;
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#252525';
-      ctx.fillRect(0, 0, w, RULER);
-      const u = chooseUnit((end - start) / w);
+      paintRuler(ctx, w, h, start, end);
       ctx.font = FONT;
-      ctx.textBaseline = 'middle';
-      // (D505, mapstudio-91) Long labels (deep time, a calendar's own eras) are written only where they do not run
-      // into the one before: every second, fourth… tick keeps its name, the others only their mark.
-      const tks = ticks(start, end, u, calendarNow());
-      const widest = tks.reduce((m, tk) => Math.max(m, ctx.measureText(tk.label).width), 0);
-      const gap = tks.length > 1 ? Math.abs(xOf(tks[1].t) - xOf(tks[0].t)) : Infinity;
-      const tStep = tks.length > 1 ? (tks[tks.length - 1].t - tks[0].t) / (tks.length - 1) || 1 : 1;
-      let every = 1;
-      while (every < 64 && gap * every < widest + 14) every *= 2;
-      tks.forEach((tk) => {
-        const x = xOf(tk.t);
-        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        // (Counted from the year 0, not from the screen's edge, so the names do not hop as the years move by.)
-        const named = every === 1 || Math.round(tk.t / tStep) % every === 0;
-        ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - (named ? 7 : 4)); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
-        ctx.fillStyle = '#b0b0b0';
-        if (named) ctx.fillText(tk.label, x + 4, 10);
-      });
       // (D503, timeline-24) The chosen events' dates: a faint band down the ruler and every track.
       ctx.fillStyle = 'rgba(255,209,102,0.09)';
       for (const id of chosenIds.slice(0, 50)) {
@@ -520,7 +337,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const groupColor = new Map(world.all('event_group').map((g) => [g.id, g.color]));
       const byGroup = s.timelineBarsBy === 'group';
       // (Planned events, D243: nothing drawn into them yet, drawn as a dashed outline.)
-      const drawn = eventFacts(world);
+      const drawn = drawnTest(world);
       lay.tracks.forEach((t, i) => {
         if (t.y + t.height < scrolled || t.y > scrolled + tracksH) return;
         const color = lay.info.get(t.id)?.color ?? '#4f7ca8';
@@ -561,7 +378,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
           // (D499, journeys-9) The event recorded into has a red edge, not a red fill: chosen, it still turns yellow.
           // (D575, timeline-110) Or in the colour of its group's track, chosen in the bar's ☰.
           const colour = selected ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, e.type_id) ?? '#4f7ca8';
-          const planned = !drawn.has(e.id);
+          const planned = !drawn(e.id);
           if (inactive) {
             // (D503, comfort-14) An inactive alternative: a striped bar, its name at full strength.
             ctx.fillStyle = '#242424';
@@ -616,7 +433,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
             const kColour = kSel ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, ke.type_id) ?? '#7aa0c8';
-            const kPlanned = !drawn.has(ke.id);
+            const kPlanned = !drawn(ke.id);
             if (kOff) {
               ctx.fillStyle = '#242424'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
               ctx.save(); ctx.beginPath(); ctx.rect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); ctx.clip(); stripes(ctx, k.x0, y + 4, k.x1 - k.x0, BAR - 7, kColour); ctx.restore();
@@ -756,14 +573,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   });
 
   /** A date for a place along the timeline, as fine as the zoom shows. */
-  function timeAtYear(y: number): Instant {
-    const t = fromApproxYear(y);
-    const msPerPx = ((end - start) / w) * 365.2425 * MS_PER_DAY;
-    if (msPerPx > MS_PER_DAY) return instant(Math.round(t.day + t.ms / MS_PER_DAY));
-    if (msPerPx > 60_000) return instant(t.day, Math.round(t.ms / 60_000) * 60_000);
-    if (msPerPx > 1000) return instant(t.day, Math.round(t.ms / 1000) * 1000);
-    return t;
-  }
+  const timeAtYear = (y: number): Instant => dateAt(y, (end - start) / w);
   /** A year drawn to the nearest event's start or end or date of a change within a few pixels (Alt: as it is). */
   const snapped = (y: number, e: { altKey: boolean }) => (store.timelineSnap && !e.altKey ? snap(y, lay.snaps, (7 / w) * (end - start)) : y);
   const timeAtX = (x: number, e: { altKey: boolean }) => timeAtYear(snapped(yearAt(Math.max(0, Math.min(w, x))), e));
@@ -941,7 +751,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const hit = barOn(x, y);
       const id = hit && hit.bar.ids.length === 1 ? hit.bar.ids[0] : null;
       // (D576, timeline-109) A dashed bar or ring explained under the pointer: nothing drawn into it yet.
-      const planned = id && !eventFacts(world).has(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
+      const planned = id && !drawnTest(world)(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
       const side = span && y < RULER ? stretchSide(x) : null;
       const sideTip = side ? `Drag to stretch the ${chosenIds.length} events chosen from their ${side === 'start' ? 'first start (the last end stays)' : 'last end (the first start stays)'}` : '';
       const tip = near ? `${near.m.label}${near.m.count > 1 ? ` (and ${near.m.count - 1} more at this date)` : ''}` : sideTip || planned;
@@ -1555,7 +1365,7 @@ export function stepChange(dir: 1 | -1) {
  * (D518, timeline-19) A new event named where empty time was double-clicked: a bar with its name box open, Enter (or
  * a click away with a name typed) makes it there, in the track's group, of the type used last; Escape drops it.
  */
-function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; end?: Instant; group: string | null }; onDone: () => void }) {
+export function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; end?: Instant; group: string | null }; onDone: () => void }) {
   const [name, setName] = useState('');
   const done = useRef(false);
   const make = () => {

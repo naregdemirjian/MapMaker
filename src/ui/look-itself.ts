@@ -2,6 +2,7 @@
 // in which part, the look worn there, whether a change goes to it alone or to the look and all that wear it, and what is
 // done with looks: made, given, taken as they are again. A look itself is changed as a thing is: the fields of the panel
 // show a thing that wears it whole on a copy of the world, a change is made there, and what it did is the look's change.
+import { manyOf } from './choose-things.ts';
 import { store, type AppStore } from './store.ts';
 import type { World } from '../world-model/world.ts';
 import type { CommandResult } from '../domain/commands.ts';
@@ -27,10 +28,12 @@ export function lookPartOf(kind: LookKind, part: string, border: string): { part
     case 'area': return part === 'line' || part === 'fill' ? c(part) : { part };
     case 'line': return part === 'line' ? c('line') : { part };
     case 'point': return part === 'symbol' ? c('symbol') : { part };
-    case 'layer-area': return part === 'line' || part === 'fill' ? c(part) : null;
-    case 'layer-line': return part === 'line' ? c('line') : null;
-    case 'layer-point': return part === 'fill' ? { part: 'colour' } : null;
-    case 'map': return part === 'name' ? { part } : part === 'cities' ? { part: 'dot' } : part === 'border' ? { part } : null;
+    case 'layer-area': return part === 'line' || part === 'fill' ? c(part) : part === 'name' ? { part } : null;
+    case 'layer-line': return part === 'line' ? c('line') : part === 'name' ? { part } : null;
+    case 'layer-point': return part === 'fill' ? { part: 'colour' } : part === 'name' ? { part } : null;
+    case 'map': return part === 'name' || part === 'border' ? { part } : null;
+    case 'cities': return { part };
+    case 'people': return part === 'name' ? { part } : null;
     default: return null;
   }
 }
@@ -38,8 +41,8 @@ export function lookPartOf(kind: LookKind, part: string, border: string): { part
 export function designedOf(s: AppStore, kind: LookKind, ids: string[], part: string): Designed | null {
   const w = s.world, p = w && lookPartOf(kind, part, s.lookBorder), layer = s.layerId || undefined;
   if (!w || !p) return null;
-  const id = ids[0] ?? '', on = kind === 'group' ? 'group' : kind.startsWith('layer') ? 'layer' : kind === 'map' ? (part === 'name' ? 'names' : part === 'cities' ? 'cities' : 'layer') : w.get('entity', id) ? 'entity' : 'feature';
-  const at: Wearer[] = kind === 'map' ? [on === 'layer' ? { on, id: s.layerId } : { on, id: '' }] : ids.map((x) => (on === 'entity' ? { on, id: x, layer } : { on, id: x }));
+  const id = ids[0] ?? '', on = kind === 'group' ? 'group' : kind.startsWith('layer') ? 'layer' : kind === 'cities' || kind === 'people' ? kind : kind === 'map' ? (part === 'name' ? 'names' : 'layer') : w.get('entity', id) ? 'entity' : 'feature';
+  const at: Wearer[] = kind === 'map' || kind === 'cities' || kind === 'people' ? [on === 'layer' ? { on, id: s.layerId } : { on, id: '' }] : ids.map((x) => (on === 'entity' ? { on, id: x, layer } : { on, id: x }));
   const looked = at[0] && lookedKind(w, at[0]);
   // (A group of cities or of people has a colour only: no looks.)
   if (!looked || (kind === 'group' && groupMembers(w, id).length > 0 && groupMembers(w, id).every((m) => m.type_id === 'settlement' || m.type_id === 'character'))) return null;
@@ -51,19 +54,13 @@ export function designedNow(s: AppStore): Designed | null {
   if (!w) return null;
   if (!sel) {
     if (s.pageNow() !== 'looks' || s.designAll?.startsWith('look:') || s.designAll === 'changes') return null;
-    const part = s.designAll ? ({ labels: 'name', cities: 'cities', borders: 'border' } as Record<string, string>)[s.designAll] : partOpen('map', s.lookPart);
+    if (s.designAll === 'cities' || s.designAll === 'people') return designedOf(s, s.designAll, [], partOpen(s.designAll, s.lookPart));
+    const part = s.designAll ? ({ labels: 'name', borders: 'border' } as Record<string, string>)[s.designAll] : partOpen('map', s.lookPart);
     return part ? designedOf(s, 'map', [], part) : null;
   }
-  const many = chosen(s), kind = lookKindOf(w, sel, many?.ids.length);
+  const many = manyOf(s, w), kind = lookKindOf(w, sel, many?.ids.length);
   if (!kind || (many && new Set(kindsOf(w, many)).size > 1)) return null;
   return designedOf(s, kind, many?.ids ?? [(sel as { id: string }).id], partOpen(kind, s.lookPart));
-}
-/** (As look-edit.ts tells them, without its shot.) */
-function chosen(s: AppStore): Many | null {
-  const m = s.multi, sel = s.selection;
-  if (!m || m.ids.length < 2 || (m.kind !== 'entity' && m.kind !== 'feature') || sel?.kind !== m.kind) return null;
-  const ids = [sel.id, ...m.ids.filter((id) => id !== sel.id)].filter((id) => s.world!.get(m.kind as 'entity', id));
-  return ids.length > 1 && ids[0] === sel.id ? { table: m.kind, ids, layerId: s.layerId } : null;
 }
 
 // ---- The look worn, and what a change goes to
@@ -132,8 +129,8 @@ export function onItself<T>(fn: LookChange<T>): LookChange<T> | null {
 
 // ---- Looks made, given, taken as they are
 
-const everywhere = (d: Designed) => d.at[0].on === 'names' || d.at[0].on === 'cities';
-/** (All names and all cities are the project's, never one shot's.) */
+const everywhere = (d: Designed) => d.at[0].on === 'names' || d.at[0].on === 'cities' || d.at[0].on === 'people';
+/** (All names, all cities and all people are the project's, never one shot's.) */
 const run = <T>(d: Designed | null, fn: (w: World) => CommandResult<T>): T | undefined => (d && everywhere(d) ? store.execute(fn) : store.executeLooks(fn));
 
 /** The looks of a kind that can be worn in the part that is open, the last given first. */

@@ -1,5 +1,6 @@
 // The tool strip down the left edge and the options bar of the tool in hand (D198, D205); the options of each tool
 // (tidy stage, D213: moved here from Panels.tsx).
+import { setOnion, useOnion } from '../lit-change.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { Help } from '../components/Help.tsx';
 import { useState, useEffect, useRef } from 'react';
@@ -217,6 +218,12 @@ function StrokeMeans() {
   );
 }
 
+/** (D677) The borders of a moment before, faintly under the pen. */
+function OnionSkin() {
+  const on = useOnion();
+  return <label className="check inline" title="The borders of a moment before the date viewed, dashed and faint, where they are gone since" data-testid="onion-skin"><input type="checkbox" checked={on} onChange={(e) => setOnion(e.target.checked)} />Onion skin</label>;
+}
+
 export function ToolOptions() {
   const s = useStore();
   const w = s.world!;
@@ -292,6 +299,7 @@ export function ToolOptions() {
           {s.paintValue && cmd.isLocked(w, s.paintValue) && <span className="locked-note" data-testid="paint-owner-locked"><span className="muted" title="Its land and borders stay as they are until it is unlocked">Locked</span> <button className="small" onClick={() => s.execute((wd) => cmd.setLocked(wd, [s.paintValue!], false))} data-testid="paint-owner-unlock">Unlock</button></span>}
           <WrapsCoast />
           <StrokeMeans />
+          <OnionSkin />
           {/* (D578, history-59) Today's borders as a guide, where it is wanted: while drawing (on the Earth's maps). */}
           {basemapSourceOf(w.get('map_space', s.spaceId)) === 'natural-earth' && <label className="check inline" title="Today's states and provinces drawn faintly over the map, to draw along (never part of it). Also in View › Guides." data-testid="territory-guides"><input type="checkbox" checked={s.guideStates} onChange={(e) => s.set({ guideStates: e.target.checked })} /> Guides</label>}
           {s.tool === 'pen' && <PenControls />}

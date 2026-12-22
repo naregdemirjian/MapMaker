@@ -17,6 +17,8 @@ import { cueShare } from './star-shot.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba, rgbOf, mix, luminance } from '../star-look/colour.ts';
 import { gregorian, type Instant } from '../core-time/index.ts';
+import { frameOf, frameRoom, starsOf, territoryOf } from './star-templates.ts';
+import { drawInkRegion, inkRegionSample } from './star-antique.ts';
 
 type P = [number, number];
 
@@ -662,12 +664,12 @@ export class RegionPainter {
   private kept = new Map<string, { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number }>();
 
   /** The soft body of one region (its fill, clouds and edge), worked out small over its box on screen and laid on enlarged. */
-  private body(view: View, region: Region, ring: P[], colour: string, fill: number, cloud: number, edge: string, key: string): { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number } | null {
+  private body(view: View, region: Region, ring: P[], colour: string, fill: number, cloud: number, edge: string, key: string, cloudy = true): { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number } | null {
     const hit = this.kept.get(key);
     if (hit) return hit;
     const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
     const soft = edge === 'soft' ? 26 * u : 1.2 * u;
-    const ragged = region.kind === 'rift' ? 1.6 : region.kind === 'nebula' ? 1.2 : 0;
+    const ragged = !cloudy ? 0 : region.kind === 'rift' ? 1.6 : region.kind === 'nebula' ? 1.2 : 0;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const pad = soft + ragged * pxPerLy + 4;
@@ -698,7 +700,7 @@ export class RegionPainter {
         const v = smooth(0.3, 0.75, c);
         let dens: number;
         if (region.kind === 'nebula') dens = Math.min(1, fill * 1.4 * ((1 - cloud) + cloud * 2.4 * v));
-        else if (region.kind === 'rift') dens = Math.min(0.92, fill * 3.6 * ((1 - cloud * 0.4) + cloud * 0.4 * v));
+        else if (region.kind === 'rift') dens = cloudy ? Math.min(0.92, fill * 3.6 * ((1 - cloud * 0.4) + cloud * 0.4 * v)) : Math.min(0.92, fill * 1.8);
         else dens = fill * ((1 - cloud * 0.5) + cloud * 0.5 * 2 * v);
         const m = region.kind === 'nebula' ? smooth(0.35, 0.8, clouds(lx / size * 0.7 + 13, ly / size * 0.7 - 7, seed + 9)) : 0;
         img.data[o] = base[0] + (light[0] - base[0]) * m; img.data[o + 1] = base[1] + (light[1] - base[1]) * m; img.data[o + 2] = base[2] + (light[2] - base[2]) * m;
@@ -730,11 +732,15 @@ export class RegionPainter {
       if (region.points) ring = smoothThrough(ring, 8, true);
       out.push({ id: region.id, ring: ring.map(([x, y]) => floorToScreen(view, x, y)) });
       const rl = look.region(region.id, region.kind);
-      const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}`;
+      // (D6009) `regions.ragged`, on in every classic look: off, a nebula or a rift ends cleanly at its outline.
+      const cloudy = look.get('regions.ragged') !== false;
+      const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}${cloudy ? '' : '|clean'}`;
       const dust = !!d.asDust && (region.kind === 'nebula' || region.kind === 'rift');
       const namesOnly = d.part === 'dustNames';
       if (namesOnly && !dust) continue;
-      const body = dust ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
+      // (D6011) `regions.style`: engraved (soft in every classic look): a region in ink, stippled or hatched (star-antique.ts).
+      const inked = !dust && look.str('regions.style') === 'engraved';
+      const body = dust || inked ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key, cloudy);
       if (body) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
@@ -745,7 +751,8 @@ export class RegionPainter {
       const path = new Path2D();
       ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
       path.closePath();
-      if (region.kind === 'hazard' && !namesOnly) {
+      if (inked && !namesOnly) drawInkRegion(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
+      if (region.kind === 'hazard' && !namesOnly && !inked) {
         // Warning stripes across a hazard.
         ctx.save();
         ctx.clip(path);
@@ -759,7 +766,7 @@ export class RegionPainter {
         ctx.stroke();
         ctx.restore();
       }
-      if (!dust && (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone')) {
+      if (!dust && !inked && (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone')) {
         const line = edge === 'none' ? null : edge === 'soft' ? (region.kind === 'hazard' ? 'dashed' : 'solid') : edge;
         if (line) {
           ctx.save();
@@ -799,11 +806,49 @@ export interface Furniture {
   powers: Array<{ name: string; colour: string }>;
   routes: RouteScene['routes']; places: Place[]; regions: Region[]; types: RouteType[];
   t: Instant; look: Look; real: boolean;
+  /** (D6009) Filled as the pieces are drawn: the room each panel takes ([x, y, width, height]). */
+  panels?: Array<[number, number, number, number]>;
   /** The way to the galactic centre on the map ([right, up]; "coreward" on an invented map), or null when it lies straight above or below it. */
   coreward?: [number, number] | null;
+  /** (D6009) The map's radius in light-years (the Atlas frame's index squares follow it), and which standings its shown stars have (for the key of the signs). */
+  radiusLy?: number; ranks?: { capital: boolean; major: boolean; other: boolean };
 }
 
-interface Piece { w: number; h: number; draw(x: number, y: number): void }
+export interface Piece { w: number; h: number; draw(x: number, y: number): void }
+
+/** (D6011) What a frame that draws the furniture's pieces in its own hand is given. */
+export interface FurnitureEnv {
+  ctx: CanvasRenderingContext2D; view: View; f: Furniture; look: Look; u: number;
+  /** The size the panels are written at (`legend.size`), the room inside a panel, the panels' typeface and their ink. */
+  scale: number; pad: number; font: string; ink: string;
+  /** The panel behind a piece (it is noted, so that a shot's date keeps clear of it). */
+  box(x: number, y: number, w: number, h: number): void;
+  /** Notes the room of a piece that has no panel. */
+  note(x: number, y: number, w: number, h: number): void;
+}
+
+/**
+ * (D6011) The pieces a frame draws in its own hand (`FrameDrawing.furniture`, star-templates.ts). Each may answer
+ * `undefined` to leave the classic piece; a title may answer `null` for none.
+ */
+export interface FurnitureStyle {
+  /** The panel behind a piece; false to leave the classic panel. */
+  box?(e: FurnitureEnv, x: number, y: number, w: number, h: number): boolean;
+  title?(e: FurnitureEnv): Piece | null | undefined;
+  /** The scale bar, `ly` light-years long, `bar` pixels on the picture. */
+  scale?(e: FurnitureEnv, ly: number, bar: number): Piece | undefined;
+  /** The compass, pointing at `angle` on the picture, with the map's own word for where it points; `first`: nearest to its corner. */
+  compass?(e: FurnitureEnv, angle: number, word: string): { piece: Piece; corner: string; first: boolean } | undefined;
+  /** The font of the key's headings (the classic one is the panels' typeface in bold capitals). */
+  heading?(e: FurnitureEnv): string;
+}
+
+/** Where the map's compass points on the picture (radians): towards the galactic centre, turned with the camera and leaning as the map is laid back. */
+export function compassAngle(view: View, coreward: [number, number] | null | undefined): number {
+  const cw = coreward === undefined ? [0, 1] : coreward ?? [0, 1];
+  const o = screenOf(view, 0, 0), up = screenOf(view, cw[0] * 10, cw[1] * 10);
+  return o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
+}
 
 /** The size the legend, scale bar and compass are written at, on a 1920-wide frame. */
 const LEGEND_TEXT = 15;
@@ -822,10 +867,9 @@ export function scaleBarReach(unit: number, size: number, margin: number): numbe
  * Drawn in the frame itself, just before the furniture, which a frame builds on and does not double.
  * Another frame is one more case here.
  */
-export function drawFrame(_ctx: CanvasRenderingContext2D, _view: View, f: Furniture): void {
-  switch (f.look.kind('frame')) {
-    case 'none': default: return;
-  }
+export function drawFrame(ctx: CanvasRenderingContext2D, view: View, f: Furniture): void {
+  // (D6011) The frames are in the templates' table (star-templates.ts): the Atlas frame, the chart's frame.
+  frameOf(f.look)?.draw(ctx, view, f);
 }
 
 /**
@@ -838,7 +882,19 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
   const font = fontCss(look.get('legend.font')), scale = look.num('legend.size');
   const pad = 12 * u * scale;
   const corners: Record<string, Piece[]> = { tl: [], tr: [], bl: [], br: [] };
+  // (D6009) A fine line round each piece, with square corners (0 in every classic look).
+  const panelLine = look.num('legend.panelLine');
+  // (D6011) A frame may draw the pieces in its own hand (0 hooks in every look without such a frame).
+  const alt = frameOf(look)?.furniture ?? null;
   const box = (x: number, y: number, w: number, h: number): void => {
+    f.panels?.push([x, y, w, h]);
+    if (alt?.box?.(env, x, y, w, h)) return;
+    if (panelLine > 0) {
+      const lw = Math.max(0.6, 0.8 * u), a = Math.round(x) + 0.5, b = Math.round(y) + 0.5, c = Math.round(x + w) + 0.5, d = Math.round(y + h) + 0.5;
+      if (panelAlpha > 0) { ctx.fillStyle = rgba(panel, panelAlpha); ctx.fillRect(a, b, c - a, d - b); }
+      ctx.strokeStyle = rgba(ink, panelLine); ctx.lineWidth = lw; ctx.setLineDash([]); ctx.strokeRect(a, b, c - a, d - b);
+      return;
+    }
     if (panelAlpha <= 0) return;
     ctx.fillStyle = rgba(panel, panelAlpha);
     ctx.beginPath();
@@ -847,8 +903,12 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     ctx.fill();
   };
 
+  const env: FurnitureEnv = { ctx, view, f, look, u, scale, pad, font, ink, box, note: (x, y, w, h) => { f.panels?.push([x, y, w, h]); } };
+
   // ---- Title block
-  if (look.on('legend.title') && f.title.trim()) {
+  const ownTitle = look.on('legend.title') ? alt?.title?.(env) : undefined;
+  if (ownTitle) corners[look.str('legend.titlePos')]?.push(ownTitle);
+  else if (ownTitle === undefined && look.on('legend.title') && f.title.trim()) {
     const ts = 34 * u * look.num('legend.titleSize'), ss = ts * 0.46;
     const title = look.on('legend.titleUpper') ? f.title.trim().toUpperCase() : f.title.trim();
     const tf = `700 ${ts.toFixed(1)}px ${fontCss(look.get('legend.titleFont'))}`, sf = `400 ${ss.toFixed(1)}px ${font}`;
@@ -875,7 +935,14 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     const size = LEGEND_TEXT * u * scale, rowH = size * 1.7, sampleW = 34 * u * scale;
     if (look.on('legend.powers') && f.powers.length) {
       rows.push('Powers');
-      for (const p of f.powers) rows.push({ label: p.name, sample: (x, y, w, h) => { ctx.fillStyle = rgba(p.colour, 0.55); ctx.fillRect(x, y + h * 0.2, w, h * 0.6); ctx.strokeStyle = p.colour; ctx.lineWidth = 2 * u; ctx.strokeRect(x, y + h * 0.2, w, h * 0.6); } });
+      const own = territoryOf(look);
+      for (const p of f.powers) rows.push({ label: p.name, sample: (x, y, w, h) => { if (own) { own.swatch(ctx, x, y, w, h, p.colour, look, u); return; } ctx.fillStyle = rgba(p.colour, 0.55); ctx.fillRect(x, y + h * 0.2, w, h * 0.6); ctx.strokeStyle = p.colour; ctx.lineWidth = 2 * u; ctx.strokeRect(x, y + h * 0.2, w, h * 0.6); } });
+    }
+    // (D6009) Where stars are drawn as map signs the key lists the signs.
+    const keyRows = starsOf(look)?.keyRows;
+    if (keyRows && look.on('legend.signs') && f.ranks) {
+      const signs = keyRows(look, f.ranks, u * scale);
+      if (signs.length) { rows.push('Stars'); for (const r of signs) rows.push({ label: r.label, sample: (x, y, w, h) => r.sample(ctx, x, y, w, h) }); }
     }
     if (look.on('legend.routes')) {
       const used = new Set(f.routes.filter((r) => r.visible && openAt(r, f.t)).map((r) => r.type));
@@ -918,7 +985,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
       }
       for (const [k, name] of regionKinds) {
         const colour = look.str(`regions.${k}`);
-        rows.push({ label: name, sample: (x, y, w, h) => { ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
+        rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
       }
     }
     if (rows.length) {
@@ -932,7 +999,8 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
           rows.forEach((r, i) => {
             const ry = y + pad + i * rowH;
             if (typeof r === 'string') {
-              ctx.font = `700 ${(size * 0.82).toFixed(1)}px ${font}`;
+              ctx.font = alt?.heading?.(env) ?? `700 ${(size * 0.82).toFixed(1)}px ${font}`;
+              if (alt?.heading) { ctx.fillStyle = rgba(ink, 0.8); ctx.fillText(r, x + pad, ry + rowH / 2); return; }
               ctx.fillStyle = rgba(ink, 0.7);
               ctx.fillText(r.toUpperCase(), x + pad, ry + rowH / 2);
               return;
@@ -954,7 +1022,9 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     const ly = lengths.find((l) => l * pxPerLy >= 110 * u * scale) ?? lengths[lengths.length - 1];
     const bar = ly * pxPerLy, size = LEGEND_TEXT * u * scale;
     const w = bar + pad * 2, h = scaleBarReach(u, scale, 0);
-    corners[look.str('legend.scalePos')]?.push({
+    const ownScale = alt?.scale?.(env, ly, bar);
+    if (ownScale) corners[look.str('legend.scalePos')]?.push(ownScale);
+    else corners[look.str('legend.scalePos')]?.push({
       w, h, draw: (x, y) => {
         box(x, y, w, h);
         const bx = x + pad, by = y + pad * 0.7 + size * 1.6 + 4 * u;
@@ -973,13 +1043,13 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
   if (look.on('legend.compass')) {
     const size = LEGEND_TEXT * u * scale, r = 22 * u * scale;
     // The direction on screen of the galactic centre: it turns with the camera, and leans as the map is laid back.
-    const cw = f.coreward === undefined ? [0, 1] : f.coreward ?? [0, 1];
-    const o = screenOf(view, 0, 0), up = screenOf(view, cw[0] * 10, cw[1] * 10);
-    const a = o && up ? Math.atan2(up[1] - o[1], up[0] - o[0]) : -Math.PI / 2;
+    const a = compassAngle(view, f.coreward);
     const word = f.real ? 'Galactic centre' : 'Coreward';
+    const ownCompass = alt?.compass?.(env, a, word);
     ctx.font = `600 ${size.toFixed(1)}px ${font}`;
     const w = Math.max(r * 2, ctx.measureText(word).width) + pad * 2, h = r * 2 + size * 1.6 + pad * 1.6;
-    corners.br.push({
+    if (ownCompass) { const at = corners[ownCompass.corner] ?? corners.br; if (ownCompass.first) at.unshift(ownCompass.piece); else at.push(ownCompass.piece); }
+    else corners.br.push({
       w, h, draw: (x, y) => {
         box(x, y, w, h);
         const cx = x + w / 2, cy = y + pad + r;
@@ -1015,7 +1085,8 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     });
   }
 
-  const margin = look.num('legend.margin') * u, gap = 10 * u;
+  // (D6009) Inside the look's frame, where it has one.
+  const room = frameRoom(look), margin = (room > 0 ? room + Math.max(8, look.num('legend.margin')) : look.num('legend.margin')) * u, gap = 10 * u;
   ctx.save();
   for (const [corner, pieces] of Object.entries(corners)) {
     let along = margin;

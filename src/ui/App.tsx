@@ -46,6 +46,8 @@ import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
+import { DiaryDialog } from './panels/Diary.tsx';
+import { FindWindow } from './find/Find.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
@@ -55,7 +57,7 @@ import { AddCitiesDialog } from './components/Cities.tsx';
 import { ImportBordersDialog } from './components/ImportBorders.tsx';
 import { SettingsDialog } from './components/Settings.tsx';
 import { NewLayerDialog } from './components/Features.tsx';
-import { DataExportDialog } from './components/Search.tsx';
+import { DataExportDialog } from './components/DataExport.tsx';
 import { EventTypesDialog } from './components/EventTypes.tsx';
 import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
@@ -64,7 +66,7 @@ import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
-import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
+import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
@@ -194,7 +196,7 @@ export function App() {
       letGo: () => {
         if (!store.world || store.onStarMap || store.globeShown()) return;
         // (D7005) Several designed together: back to the one.
-        if (store.pageNow() === 'looks' && store.multi && store.multi.ids.length > 1 && store.selection) { store.set({ multi: null }); return; }
+        if (store.pageNow() === 'looks' && store.selection && (store.also || (store.multi && store.multi.ids.length > 1))) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
         if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
       },
@@ -286,8 +288,8 @@ export function App() {
         // moved nothing plays or pauses, as before, as it is let go.
         spaceDown();
       }
-      // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
+      // (journeys-25, D497, D678) Alt+← goes back through what was opened, a step at a time, Alt+→ forward again.
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && store.walk(e.key === 'ArrowLeft' ? -1 : 1)) { e.preventDefault(); return; }
       // (present-32, D527) In Presentation the arrows step the shot a frame (with Shift, a second); Home and End go to its ends.
       if (store.mode === 'present' && store.shotId && !mod && !e.altKey && !store.pending && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
         const sh = currentShot();
@@ -338,14 +340,15 @@ export function App() {
         const story = page === 'timeline' && store.timelineView === 'story' && !store.selection && !store.multi;
         if (story && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
         // (No question asked, D376: undo brings it back.)
-        if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
+        if (store.also) { e.preventDefault(); deleteThingsAsked([...ents, ...shapes]); }
+        else if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
         else if (store.selection?.kind === 'chapter') { e.preventDefault(); deleteChapterNow(store.selection.id); }
       }
     };
-    // (input-34, D497) The mouse's Back and Forward side buttons: back after a jump to another page, and forward again.
+    // (input-34, D497, D678) The mouse's Back and Forward side buttons: the same.
     const side = (e: MouseEvent) => {
       if ((e.button !== 3 && e.button !== 4) || somethingOpen()) return;
-      if (e.button === 3 ? store.goBack() : store.goForward()) e.preventDefault();
+      if (store.walk(e.button === 3 ? -1 : 1)) e.preventDefault();
     };
     window.addEventListener('keydown', key);
     const keyUp = (e: KeyboardEvent) => {
@@ -417,6 +420,8 @@ export function App() {
       {s.dialog === 'give-regions' && <GiveRegionsDialog />}
       {s.dialog === 'zones' && <ZonesDialog />}
       {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
+      {s.dialog === 'diary' && sharedLook(<DiaryDialog />)}
+      <FindWindow />
       {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}

@@ -5,11 +5,12 @@
 // setting wins, part by part. Choosing one member and changing it changes that member only.
 // Pure data and functions here: the renderer, the exports and the interface share them.
 import { parseJSON } from '../temporal-engine/engine.ts';
-import { countryLookOf, type CountryLook } from '../render-engine/country-look.ts';
+import { countryLookOf, lookFor, type CountryLook } from '../render-engine/country-look.ts';
 import { ownBorderOf, type OwnBorder } from '../render-engine/border-look.ts';
 import type { CountryLabel } from '../render-engine/label-style.ts';
 import type { EntityGroupRow, EntityRow } from '../world-model/schema.ts';
 import type { World } from '../world-model/world.ts';
+import { groupWithin } from './group-tree.ts';
 import type { CountryFill, EntityStyle } from './commands.ts';
 
 /** What is stored in entity_group.style (JSON). */
@@ -65,11 +66,13 @@ const cache = new WeakMap<object, { g: EntityGroupRow | undefined; out: unknown 
  * elevation and effects, is merged where the layer's look is known: country-look.ts lookFor.) The same row when its
  * group sets none of these; kept per row, rows being replaced, never changed.
  */
-export function withGroupLooks<E extends Looked>(e: E, g: EntityGroupRow | undefined): E {
+export function withGroupLooks<E extends Looked & { type_id?: string }>(e: E, g: EntityGroupRow | undefined): E {
   if (!g || !e.group_id) return e;
   const kept = cache.get(e);
   if (kept && kept.g === g) return kept.out as E;
   const gs = groupStyle(g);
+  // (D7008) A group's lettering is that of its countries' names: its cities and people keep their own.
+  if (gs.label && (e.type_id === 'settlement' || e.type_id === 'character')) delete gs.label;
   let out: E = e;
   if (gs.colorMembers || gs.fill || gs.label) {
     const own = parseJSON<EntityStyle>(e.style || '{}', {}) ?? {};
@@ -82,18 +85,39 @@ export function withGroupLooks<E extends Looked>(e: E, g: EntityGroupRow | undef
   return out;
 }
 
+const merged = new WeakMap<object, { over: EntityGroupRow; out: EntityGroupRow }>();
+/**
+ * (D7009) A group as its look works on its countries: with the looks of the groups it is in laid under its own, the
+ * nearer winning part by part, as a country's own wins over its group's; effects add up. Where no group over it sets
+ * anything: the row itself. (`color` and `name` are those of the group whose colour its members are drawn in.)
+ */
+export function groupLooked(world: World, id: string | null | undefined, depth = 0): EntityGroupRow | undefined {
+  const g = id ? world.get('entity_group', id) : undefined;
+  if (!g?.parent_id || depth > 99 || groupWithin(world, g.id).has(g.parent_id)) return g;
+  const over = groupLooked(world, g.parent_id, depth + 1), os = over && groupStyle(over);
+  if (!over || groupLooksPlain(os!)) return g;
+  const kept = merged.get(g);
+  if (kept?.over === over) return kept.out;
+  const gs = groupStyle(g), label = labelWithGroup(os!.label, gs.label), look = lookFor(gs.look ?? null, null, os!.look ?? null);
+  const { wears: _theirs, ...under } = os!, style: GroupStyle = { ...under, ...gs, ...(label ? { label } : {}), ...(look ? { look } : {}) }, theirs = !gs.colorMembers && !!os!.colorMembers;
+  const out: EntityGroupRow = { ...g, ...(theirs ? { color: over.color, name: over.name } : {}), style: JSON.stringify(style) };
+  merged.set(g, { over, out });
+  return out;
+}
+
 /** An entity of the world as it is drawn: with its group's looks (D237). */
-export function lookedEntity<E extends Looked>(world: World, e: E): E {
-  return e.group_id ? withGroupLooks(e, world.get('entity_group', e.group_id)) : e;
+export function lookedEntity<E extends Looked & { type_id?: string }>(world: World, e: E): E {
+  return e.group_id ? withGroupLooks(e, groupLooked(world, e.group_id)) : e;
 }
 
 /** The look of an entity's group (D237), if it is in one that has one. */
 export function groupLookOf(world: World, e: { group_id?: string | null } | null | undefined): CountryLook | null {
-  const g = e?.group_id ? world.get('entity_group', e.group_id) : undefined;
+  const g = groupLooked(world, e?.group_id);
   return g ? groupStyle(g).look ?? null : null;
 }
 
-/** The members of a group, in the order of their names. */
+/** The countries, cities and people of a group and of the groups in it, by name: those its look is for. */
 export function groupMembers(world: World, groupId: string): EntityRow[] {
-  return world.all('entity').filter((e) => e.group_id === groupId).sort((a, b) => a.name.localeCompare(b.name));
+  const within = groupWithin(world, groupId);
+  return world.all('entity').filter((e) => !!e.group_id && within.has(e.group_id)).sort((a, b) => a.name.localeCompare(b.name));
 }

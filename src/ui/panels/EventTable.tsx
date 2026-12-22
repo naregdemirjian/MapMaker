@@ -16,6 +16,8 @@ import { calendarNow } from '../calendar-now.ts';
 import { DateField } from '../inputs.tsx';
 import { TypeSelect, TypeDot } from '../components/EventTypes.tsx';
 import { openMenu, eventMenu, groupItems } from '../components/ContextMenu.tsx';
+import { statusOf } from '../../domain/status.ts';
+import { StatusMark } from '../status.tsx';
 import { eventFacts, changesText, involvesText, shotsOver, eventsCsv, parseEventsCsv } from '../../domain/event-table.ts';
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -137,13 +139,13 @@ export function EventTablePanel() {
                   <td colSpan={shotsCol ? 9 : 8}><span className="twisty" aria-hidden="true"><Fold open={!shut(c.id)} /></span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
                 </tr>
                 {!shut(c.id) && c.rows.map((e) => {
-                  const f = facts.get(e.id);
+                  const f = facts.get(e.id), said = statusOf(w, 'event', e.id), none = !f && said === 'none';
                   const edit = (col: Cell['col']) => editing?.id === e.id && editing.col === col;
                   return (
                     <tr key={e.id} className={`${chosen.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`et-row-${e.name}`} data-looks="" data-drop={`event:${e.id}`}
                       onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, select, button')) return; s.pick('event', e.id, ev, ids); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
                       onContextMenu={(ev) => { const cur = s.chosen('event'); const sel = cur.includes(e.id) ? cur : [e.id]; if (!cur.includes(e.id)) s.pick('event', e.id, {}, ids); openMenu(ev, eventMenu(store.world!, sel), sel.length === 1 ? e.name : `${sel.length} events`); }}>
-                      <td className="et-drawn">{f ? <span className="et-yes" title={`${f.drawn} change${f.drawn === 1 ? '' : 's'} drawn`}><Icon name="check" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}</td>
+                      <td className="et-drawn">{f ? <span className="et-yes" title={`${f.drawn} change${f.drawn === 1 ? '' : 's'} drawn`}><Icon name="check" size={12} /></span> : none ? <span className="muted" title="Nothing to draw"><Icon name="none" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}</td>
                       <td className="et-date" onDoubleClick={() => setEditing({ id: e.id, col: 'start' })}>
                         {edit('start') ? <DateField value={date(e, false)} onChange={(t) => t && save(e.id, { start: t })} testId="et-edit-start" /> : show(date(e, false), e)}
                       </td>
@@ -154,7 +156,7 @@ export function EventTablePanel() {
                         {edit('name')
                           ? <input autoFocus defaultValue={e.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.name) save(e.id, { name: v }); else setEditing(null); }}
                               onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setEditing(null); }} data-testid="et-edit-name" />
-                          : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
+                          : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null} <StatusMark at={said} /></>}
                       </td>
                       {/* (D576, timeline-128) The type as a word with its colour; its list opens on a click. */}
                       <td className="et-type et-editable" data-looks="no" onClick={() => !edit('type') && setEditing({ id: e.id, col: 'type' })} onBlur={() => edit('type') && setEditing(null)} title="Click to change its type">
@@ -164,7 +166,7 @@ export function EventTablePanel() {
                       <td className="et-groups et-editable" data-looks="no" title="Click to put it in chapters or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a chapter's heading, only its other chapters. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       {/* (D576, timeline-126) How many, the kinds on hover. */}
-                      <td className="et-changes" title={f ? changesText(f.changes) : 'Nothing drawn into it yet'}>{f ? nChanges(e) : <span className="et-todo">to draw</span>}</td>
+                      <td className="et-changes" title={f ? changesText(f.changes) : none ? 'Nothing to draw' : 'Nothing drawn into it yet'}>{f ? nChanges(e) : none ? '' : <span className="et-todo">to draw</span>}</td>
                       {shotsCol && <td className="et-shots">{shotsOver(w, e) || ''}</td>}
                     </tr>
                   );

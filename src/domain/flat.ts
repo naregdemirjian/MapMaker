@@ -26,6 +26,11 @@ export function planOf(lon: number, lat: number, radiusM: number): [number, numb
   const l = lon * RAD, p = lat * RAD, cp = Math.cos(p), k = cp * Math.cos(l);
   return [(radiusM * cp * Math.sin(l)) / k, (radiusM * Math.sin(p)) / k];
 }
+/** A place of a flat map in words, in the map's own lengths: "1.2 km east, 400 m north of the middle". */
+export function whereOnFlat(space: MapSpaceRow, lon: number, lat: number): string {
+  const [x, y] = planOf(lon, lat, radiusOf(space)), u = unitOf(flatOf(space)?.unit);
+  return `${formatLength(Math.abs(x), u)} ${x >= 0 ? 'east' : 'west'}, ${formatLength(Math.abs(y), u)} ${y >= 0 ? 'north' : 'south'} of the middle`;
+}
 /** Plan metres back to the hidden sphere (degrees). */
 export function lonLatOfPlan(x: number, y: number, radiusM: number): [number, number] {
   const X = x / radiusM, Y = y / radiusM, l = Math.atan(X);

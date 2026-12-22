@@ -10,7 +10,8 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, featureMenu, groupMenu } from '../components/ContextMenu.tsx';
 import { showOnMap } from '../go-there.ts';
-import { carryThing } from '../list-drag.ts';
+import { carryThing, intoGroup, takesInto } from '../list-drag.ts';
+import { groupTree, groupWithin, heldWithin, isEmptyGroup } from '../../domain/groups.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
 import { Fold } from '../components/Icon.tsx';
@@ -20,6 +21,8 @@ import { eventsHere } from '../events-here.ts';
 import { landPath, landShort, landUnit, landWords } from '../land.ts';
 import { landAt, spellsOf, standAt, type LandChange, type LandLedger, type LandStand } from '../../domain/land-ledger.ts';
 import { pins } from '../../domain/pins.ts';
+import { statusOf, type Status } from '../../domain/status.ts';
+import { StatusMark } from '../status.tsx';
 import { compare, type Instant } from '../../core-time/index.ts';
 import { featureColor, type FeatureKind } from '../../render-engine/feature-style.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
@@ -55,7 +58,7 @@ export function citiesInCountries(s: ReturnType<typeof useStore>): Map<string, s
 
 export type Ent = ReturnType<World['all']>[number] & { id: string; name: string; type_id: string; group_id?: string | null; color: string; style?: string };
 type EntGroup = { id: string; name: string; color: string; sort_order: number; created_seq: number };
-type OutlinerItem = { kind: 'group'; g: EntGroup; members: string[] } | { kind: 'entity'; e: Ent; depth: number; cities: number };
+type OutlinerItem = { kind: 'group'; g: EntGroup; members: string[]; /** (D7009) How many of them this list shows; how far in it stands. */ shown: number; depth: number } | { kind: 'entity'; e: Ent; depth: number; cities: number };
 
 /**
  * What the lists of countries, characters and cities show, worked out once for each state of it:
@@ -69,7 +72,7 @@ export function outlinerLists(s: ReturnType<typeof useStore>) {
   const cityIn = citiesInCountries(s); // city -> the country holding the place it stands on
   let where = '';
   for (const [city, country] of cityIn) where += `${city}>${country},`;
-  const key = `${w.serial}|${w.tableRevision('entity')}|${w.tableRevision('entity_group')}|${s.collapsed.join(',')}|${where}`;
+  const key = `${w.serial}|${w.tableRevision('entity')}|${w.tableRevision('entity_group')}|${groupTree(w).filter((n) => isEmptyGroup(w, n.id)).map((n) => n.id).join(',')}|${s.collapsed.join(',')}|${where}`;
   if (!outlinerMemo || outlinerMemo.key !== key) outlinerMemo = { key, value: buildOutlinerLists(w, cityIn, s.collapsed, key) };
   return outlinerMemo.value;
 }
@@ -80,9 +83,7 @@ function buildOutlinerLists(w: World, cityIn: Map<string, string>, collapsed: st
   const political = all.filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort(byName);
   const characters = all.filter((e) => e.type_id === 'character').sort(byName);
   const others = all.filter((e) => e.type_id !== 'polity' && e.type_id !== 'faction' && e.type_id !== 'body' && e.type_id !== 'character').sort((a, b) => (a.type_id === 'settlement' ? 0 : 1) - (b.type_id === 'settlement' ? 0 : 1) || byName(a, b));
-  const groups = w.all('entity_group').sort((a, b) => a.sort_order - b.sort_order || a.created_seq - b.created_seq) as EntGroup[];
-  const groupMembers = new Map<string, string[]>();
-  for (const e of all) if (e.group_id) { const l = groupMembers.get(e.group_id); if (l) l.push(e.id); else groupMembers.set(e.group_id, [e.id]); }
+  const groups = groupTree(w);
   const citiesOf = new Map<string, Ent[]>();
   for (const e of all) {
     const owner = e.type_id === 'settlement' ? cityIn.get(e.id) : undefined;
@@ -103,11 +104,16 @@ function buildOutlinerLists(w: World, cityIn: Map<string, string>, collapsed: st
     };
     const inGroup = new Map<string, Ent[]>();
     for (const e of members) if (e.group_id) { const l = inGroup.get(e.group_id); if (l) l.push(e); else inGroup.set(e.group_id, [e]); }
-    for (const g of groups) {
-      const inside = inGroup.get(g.id) ?? [];
-      if (!inside.length && !showEmptyGroups) continue;
-      out.push({ kind: 'group', g, members: groupMembers.get(g.id) ?? [] });
-      if (!collapsed.includes(`grp:${g.id}`)) for (const e of inside) add(e, 1);
+    // (D7009) Under the heading of what it holds: one with nothing of this list in it, nor in the groups in it, is not here,
+    // but for one that holds nothing at all yet. A group in another stands under it, moved in; one folded hides them too.
+    let folded = Infinity;
+    for (const { row: g, depth } of groups) {
+      if (depth > folded) continue;
+      folded = Infinity;
+      const within = groupWithin(w, g.id), shown = [...within].reduce((n, x) => n + (inGroup.get(x)?.length ?? 0), 0);
+      if (!shown && !(showEmptyGroups && isEmptyGroup(w, g.id))) { folded = depth; continue; }
+      out.push({ kind: 'group', g, members: heldWithin(w, g.id).entities, shown, depth });
+      if (collapsed.includes(`grp:${g.id}`)) folded = depth; else for (const e of inGroup.get(g.id) ?? []) add(e, depth + 1);
     }
     for (const e of members) if (!e.group_id || !w.get('entity_group', e.group_id)) add(e, 0);
     return out;
@@ -153,7 +159,7 @@ export function LandMini({ d }: { d: string }) {
 }
 
 /** What stands at the end of a country's row: what it holds at the date viewed, or until or from when it held land. */
-function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
+export function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
   const l = land.lines.get(id), at: LandStand = standAt(l, t);
   if (!l || at.is === 'never') return { d: '', side: '', hint: '', dim: true };
   const by = (c: LandChange | null | undefined) => { const n = c && !isBaseEvent(c.eventId) ? w.get('event', c.eventId)?.name : null; return n ? `: ${n}` : ''; }, all = spellsOf(l);
@@ -175,7 +181,7 @@ function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandS
  * how much it is, or a few words. (D538) One line, a long name cut with … (whole on hover). Drawn again only when something
  * it shows has changed.
  */
-const EntityRow = memo(function EntityRow({ e, at, depth, cities, open, sel, dim, locked, d, side, sideId, hint, order }: { e: Ent; looks: number; at: string | null; depth: number; cities: number; open: boolean; sel: boolean; dim: boolean; locked: boolean; d: string; side: string; sideId?: string; hint: string; order: { current: string[] } }) {
+const EntityRow = memo(function EntityRow({ e, said, at, depth, cities, open, sel, dim, locked, d, side, sideId, hint, order }: { e: Ent; said: Status | null; looks: number; at: string | null; depth: number; cities: number; open: boolean; sel: boolean; dim: boolean; locked: boolean; d: string; side: string; sideId?: string; hint: string; order: { current: string[] } }) {
   const s = store, w = s.world!;
   return (
     <div {...asRow} data-looks="" className={`row one-line cast-row${sel ? ' sel' : ''}${dim ? ' no-land' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`} draggable onDragStart={(ev) => carryThing(ev, e.id)}
@@ -191,6 +197,7 @@ const EntityRow = memo(function EntityRow({ e, at, depth, cities, open, sel, dim
         ? <span className="twisty" title={`${open ? 'Hide' : 'Show'} its ${cities === 1 ? 'city' : `${cities} cities`}`} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}><Fold open={open} /></span>
         : <span className="twisty blank" aria-hidden="true" />}
       <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name" title={at ? `${e.name} (at this date: ${at})` : e.name}>{e.name}{at && <span className="muted" data-testid="name-at-date">{at.startsWith(e.name) ? at.slice(e.name.length) : ` · ${at}`}</span>}</span>
+      <StatusMark at={said} />
       {locked && <LockMark testId={`locked-${e.name}`} />}
       {d && <span className="land-of" style={{ color: e.color }}><LandMini d={d} /></span>}
       {side && <span className={`muted row-count${sideId === 'land-at-date' ? ' land-size' : ''}`} title={hint || undefined} data-testid={sideId}>{side}</span>}
@@ -203,7 +210,7 @@ function rowsWith(land: LandLedger | null, t: Instant, span: LandSpan | null) {
   const s = store, w = s.world!, chosen = new Set(s.chosen('entity')), looks = w.tableRevision('entity_group');
   return (e: Ent, key: string, order: { current: string[] }, o: { depth?: number; cities?: number; dim?: boolean; side?: string; sideId?: string } = {}) => {
     const at = s.engine?.nameAt(e.id, t), country = e.type_id === 'polity' || e.type_id === 'faction', end = country && land ? landEnd(w, land, e.id, t, span) : null;
-    return <EntityRow key={key} e={e} looks={looks} at={at && at !== e.name ? at : null} depth={o.depth ?? 0} cities={o.cities ?? 0} open={s.collapsed.includes(`open:${e.id}`)} sel={chosen.has(e.id)} dim={o.dim ?? end?.dim ?? false} locked={cmd.isLocked(w, e.id)}
+    return <EntityRow key={key} e={e} said={statusOf(w, 'entity', e.id)} looks={looks} at={at && at !== e.name ? at : null} depth={o.depth ?? 0} cities={o.cities ?? 0} open={s.collapsed.includes(`open:${e.id}`)} sel={chosen.has(e.id)} dim={o.dim ?? end?.dim ?? false} locked={cmd.isLocked(w, e.id)}
       d={end?.d ?? ''} side={o.side ?? end?.side ?? ''} sideId={o.sideId ?? (end?.side ? 'land-at-date' : undefined)} hint={end?.hint ?? ''} order={order} />;
   };
 }
@@ -234,11 +241,11 @@ export const EntityRows = memo(function EntityRows({ section, filter, land, span
     if (it.kind === 'group') {
       const folded = s.collapsed.includes(`grp:${it.g.id}`);
       return (
-        <div {...asRow} data-looks="" key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
+        <div {...asRow} {...takesInto(it.g.id)} draggable onDragStart={(ev) => intoGroup(ev, { on: 'group', id: it.g.id })} style={it.depth ? { paddingLeft: 8 + it.depth * 14 } : undefined} data-looks="" key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
           title="The group: its members in Properties, its looks in the Looks panel"
           onClick={() => { if (!s.inHand?.('group', it.g.id)) s.set({ selection: { kind: 'group', id: it.g.id }, multi: null }); }}
           onContextMenu={(ev) => openMenu(ev, groupMenu(w, it.g.id, it.members), it.g.name)}>
-          <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}><Fold open={!folded} /></span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.members.length}</span>
+          <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}><Fold open={!folded} /></span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.shown}</span>
           {it.members.length > 0 && it.members.every((m) => cmd.isLocked(w, m)) && <LockMark testId={`locked-group-${it.g.name}`} />}
         </div>
       );
@@ -285,10 +292,10 @@ export const PinnedRows = memo(function PinnedRows({ land, span }: { sig: string
     }
     const f = w.get('feature', p.id)!, l = w.get('layer', f.layer_id);
     return (
-      <div {...asRow} data-looks="" key={f.id} className={`row one-line cast-row${chosen.has(f.id) ? ' sel' : ''}`} data-testid="pinned-feature" data-drop={`feature:${f.id}`} title={f.name}
+      <div {...asRow} data-looks="" key={f.id} className={`row one-line cast-row${chosen.has(f.id) ? ' sel' : ''}`} draggable onDragStart={(ev) => intoGroup(ev, { on: 'feature', id: f.id })} data-testid="pinned-feature" data-drop={`feature:${f.id}`} title={f.name}
         onClick={(ev) => s.pick('feature', f.id, ev, features)} onDoubleClick={() => showOnMap('feature', f.id)}
         onContextMenu={(ev) => { if (!chosen.has(f.id)) s.pick('feature', f.id, {}, features); openMenu(ev, featureMenu(w, [f.id]), f.name); }}>
-        <span className="twisty blank" aria-hidden="true" /><span className="swatch" style={{ background: l ? featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null) : undefined }} /><span className="row-name">{f.name}</span>
+        <span className="twisty blank" aria-hidden="true" /><span className="swatch" style={{ background: l ? featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null) : undefined }} /><span className="row-name">{f.name}</span><StatusMark at={statusOf(w, 'feature', f.id)} />
         {l && <span className="muted row-count">{l.name}</span>}
       </div>
     );

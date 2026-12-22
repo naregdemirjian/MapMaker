@@ -4,39 +4,58 @@
 // on the map before it is given. Pure but for the store it reads and the camera it sets.
 import { strikeOf } from '../domain/strike-look-commands.ts';
 import { nuclearRings } from '../domain/disasters.ts';
-import type { DisasterThing } from '../domain/disaster-things.ts';
+import { disasterThings, type DisasterThing } from '../domain/disaster-things.ts';
 import { strikesOfThing } from '../render-engine/disaster-draw.ts';
 import { store } from './store.ts';
 import { makeView, type Camera } from '../render-engine/camera.ts';
 import { territoryPolygons } from '../domain/data-export.ts';
+import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import { add, fromStore, compare, toApproxYear, type Instant } from '../core-time/index.ts';
 import { eventsBox } from './event-places.ts';
 import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { countryLookOf, type Effect, type EffectWearer } from '../render-engine/country-look.ts';
 import { bearerOf, setWorn, wornBy, wornFrom, wornable, type Bearer } from '../domain/thing-looks.ts';
-import { parseJSON } from '../temporal-engine/engine.ts';
+import { parseJSON, type Engine } from '../temporal-engine/engine.ts';
 import { pressUnder, type Under } from './look-press.ts';
 import { givenEffect, withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
 import { manyChosen } from './look-edit.ts';
-import { kindsOf, manyWords } from './look-carry.ts';
-import { deleteEntitiesAsked, deleteFeaturesAsked } from './components/ContextMenu.tsx';
+import { kindsOf, manyWords, tableOf } from './look-carry.ts';
+import { deleteThingsAsked } from './components/ContextMenu.tsx';
+import { heldWithin } from '../domain/groups.ts';
+import { groupThings, groupingItems } from './group-things.ts';
+import { thingName, type GroupThing } from '../domain/group-commands.ts';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
+
+/** The points of the land some hold together, worked out once for all of them. */
+function landPoints(w: World, engine: Engine, spaceId: string, layerId: string, t: Instant, keep: (owner: string) => boolean): Array<[number, number]> | null {
+  const arr = w.arrangements.get(spaceId), faces: number[] = [], out: Array<[number, number]> = [];
+  if (!arr) return null;
+  for (const [f, st] of engine.partitionState(spaceId, layerId, t)) if (st.value && keep(st.value)) faces.push(f);
+  if (!faces.length) return null;
+  const rings = parcelGeometry(arr).dissolve(faces);
+  if (rings) for (const ring of rings) for (const p of ring.parts) { const c = p.cycle; for (let i = p.from; i < p.to; i++) out.push([c.lon[i] + p.turn, c.lat[i]]); if (p.toFirst) out.push([c.lon[0] + p.turn + 360 * c.wind, c.lat[0]]); }
+  else for (const f of faces) for (const ring of arr.faceRingsLonLat(f)) for (const q of ring) out.push([q[0], q[1]]);
+  return out.length ? out : null;
+}
+/** (D7009) The points of several things: countries' land, cities and people, areas, lines and points. */
+function pointsOfThings(entities: readonly string[], features: readonly string[], t: Instant): Array<[number, number]> | null {
+  const s = store, w = s.world!, engine = s.engine!, ids = new Set(entities), pts = (ids.size && s.layerId && landPoints(w, engine, s.spaceId, s.layerId, t, (o) => ids.has(o))) || [];
+  if (ids.size) for (const c of engine.charactersAt(s.spaceId, t)) if (ids.has(c.entity)) pts.push([c.lon, c.lat]);
+  for (const id of features) for (const q of pointsAt({ kind: 'feature', id }, t) ?? []) pts.push(q);
+  return pts.length ? pts : null;
+}
 
 /** The points of what is chosen on the map at a date (longitude, latitude), or null where it is not there then. */
 export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
   const s = store, w = s.world, engine = s.engine;
   if (!w || !engine || !sel) return null;
-  const polysOf = (layerId: string, keep: (owner: string) => boolean) => {
-    const out: Array<[number, number]> = [];
-    for (const [owner, polys] of territoryPolygons(w, engine, s.spaceId, layerId, t)) if (keep(owner)) for (const p of polys) for (const ring of p) for (const q of ring) out.push([q[0], q[1]]);
-    return out.length ? out : null;
-  };
+  const polysOf = (layerId: string, keep: (owner: string) => boolean) => landPoints(w, engine, s.spaceId, layerId, t, keep);
   if (sel.kind === 'entity') {
     const e = w.get('entity', sel.id);
     if (!e) return null;
@@ -45,12 +64,9 @@ export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
     return at ? [[at.lon, at.lat]] : null;
   }
   if (sel.kind === 'group') {
-    const ids = new Set(w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id));
-    if (!ids.size || !s.layerId) return null;
-    const land = polysOf(s.layerId, (o) => ids.has(o));
-    if (land) return land;
-    const pts = engine.charactersAt(s.spaceId, t).filter((c) => ids.has(c.entity)).map((c) => [c.lon, c.lat] as [number, number]);
-    return pts.length ? pts : null;
+    // (D7009: everything in it: its countries' land, its cities and people, its areas, lines and points.)
+    const h = heldWithin(w, sel.id);
+    return pointsOfThings(h.entities, h.features, t);
   }
   if (sel.kind === 'layer') {
     const l = w.get('layer', sel.id);
@@ -76,7 +92,7 @@ export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
 function candidateDates(sel: Sel, now: Instant): Instant[] {
   const w = store.world, engine = store.engine;
   if (!w || !engine || !sel) return [];
-  const ids = sel.kind === 'group' ? new Set(w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)) : sel.kind === 'entity' ? new Set([sel.id]) : null;
+  const ids = sel.kind === 'group' ? new Set([...heldWithin(w, sel.id).entities, ...heldWithin(w, sel.id).features]) : sel.kind === 'entity' ? new Set([sel.id]) : null;
   const out: Instant[] = [];
   for (const f of w.all('effect')) {
     if (f.at_day === null || (f.space_id && f.space_id !== store.spaceId)) continue;
@@ -105,15 +121,15 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     const box = eventsBox(w, engine, [ev.id], s.spaceId);
     return box ? { box } : null;
   }
-  // (D7007) A nuclear strike: as far round it as it reaches, on the day it strikes if the date viewed is before.
+  // (D7007) A nuclear strike or another disaster: as far round it as it reaches, on the day it strikes if the date viewed is before.
   if (sel.kind === 'disaster') {
-    const th = strikeOf(w, sel.id);
-    if (!th?.t || th.spaceId !== s.spaceId) return null;
+    const th = disasterThings(w).get(sel.id);
+    if (!th?.t || th.spaceId !== s.spaceId || th.look?.flat) return null;
     if (compare(s.time, th.t) < 0) s.setTime(th.t);
     return strikePoints(th);
   }
   // (D7005) Several chosen: all of them that are there.
-  const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: sel.kind, id } as Sel, s.time) ?? []) : pointsAt(sel, s.time);
+  const many = manyChosen()?.ids, here = many && 'id' in sel ? pointsOfThings(many.filter((id) => tableOf(w, id) === 'entity'), many.filter((id) => tableOf(w, id) === 'feature'), s.time) : pointsAt(sel, s.time);
   if (here?.length) return here;
   for (const t of candidateDates(sel, s.time)) {
     const pts = pointsAt(sel, t);
@@ -154,7 +170,7 @@ function cameraOnPoints(pts: Array<[number, number]>, which: Framing, width: num
   let w0 = Infinity, e0 = -Infinity, s0 = Infinity, n0 = -Infinity;
   // (Across 180°, the narrower way round.)
   const lons = pts.map(([x]) => x), shifted = lons.map((x) => (x < 0 ? x + 360 : x));
-  const span = (a: number[]) => Math.max(...a) - Math.min(...a);
+  const span = (a: number[]) => { let lo = Infinity, hi = -Infinity; for (const x of a) { if (x < lo) lo = x; if (x > hi) hi = x; } return hi - lo; };
   const use = span(shifted) < span(lons) - 1 ? shifted : lons;
   for (let i = 0; i < pts.length; i++) { w0 = Math.min(w0, use[i]); e0 = Math.max(e0, use[i]); s0 = Math.min(s0, pts[i][1]); n0 = Math.max(n0, pts[i][1]); }
   let lon = (w0 + e0) / 2;
@@ -225,9 +241,9 @@ export function frameProject(): boolean {
 export function framable(w: World, sel: Sel): boolean {
   if (!sel) return false;
   if (sel.kind === 'entity') return !!w.get('entity', sel.id);
-  if (sel.kind === 'group') return w.all('entity').some((e) => e.group_id === sel.id);
+  if (sel.kind === 'group') { const h = heldWithin(w, sel.id); return h.entities.length + h.features.length > 0; }
   if (sel.kind === 'layer') { const l = w.get('layer', sel.id); return !!l && l.space_id === store.spaceId && l.kind !== 'field'; }
-  if (sel.kind === 'disaster') return !!strikeOf(w, sel.id);
+  if (sel.kind === 'disaster') { const th = disasterThings(w).get(sel.id); return !!th && !th.look?.flat; }
   return sel.kind === 'feature' || sel.kind === 'event';
 }
 
@@ -296,14 +312,14 @@ function wholeOnto(row: { style: string }, table: 'entity' | 'feature', c: NonNu
 export function pasteMany(): boolean {
   const c = copied, w = store.lookWorld ?? store.world, m = w && manyChosen(w);
   if (!c || !w || !m) { store.toast('Copy a look first (Ctrl+Alt+C).', 'refusal'); return false; }
-  const lands = m.ids.filter((id) => m.table === 'entity' && political(w.get('entity', id)?.type_id)), whole: string[] = [], some: Bearer[] = [];
+  const lands = m.ids.filter((id) => political(w.get('entity', id)?.type_id)), whole: string[] = [], some: Bearer[] = [];
   if (lands.length === m.ids.length) return pasteLook(lands);
-  for (const id of m.ids) { const b = bearerOf(w, { kind: m.table, id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
+  for (const id of m.ids) { const b = bearerOf(w, { kind: tableOf(w, id), id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
   const onLand = lands.length && (c.wearer === 'country' || c.effects.length) ? lands : [], n = whole.length + some.length + onLand.length;
   if (!n) { store.toast(`Nothing in the look of ${c.from} works on what is chosen.`, 'refusal'); return false; }
   const label = `${n === m.ids.length ? manyWords(kindsOf(w, m)) : `${n} things`}: Paste the look of ${c.from}`;
   const r = store.executeLooks((wd) => {
-    const done = cmd.run(wd, label, (tx) => { for (const id of whole) tx.patch(m.table, id, wholeOnto(wd.get(m.table, id)!, m.table, c)); for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
+    const done = cmd.run(wd, label, (tx) => { for (const id of whole) { const t = tableOf(wd, id); tx.patch(t, id, wholeOnto(wd.get(t, id)!, t, c)); } for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
     return { ...done, diffs: [...done.diffs, ...some.flatMap((b) => setWorn(wd, b, label, () => wornable(c.effects, b.wearer)).diffs)] };
   });
   if (r !== undefined) store.toast(`The look of ${c.from} is pasted onto ${n === m.ids.length ? `the ${n} chosen` : `${n} of the ${m.ids.length} chosen: it does not work on the others`}.`, 'done');
@@ -426,11 +442,12 @@ export function lookMenuItems(who: string, ids: string[]): MenuItem[] {
 }
 
 /** A country's menu on the Looks page: design it, its look copied or pasted, it alone. */
-export function looksMenu(who: string, ids: string[]): MenuItem[] {
+export function looksMenu(who: string, ids: string[], group = true): MenuItem[] {
   return [
     { label: 'Looks…', shortcut: 'Ctrl+D', testId: 'menu-design', run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: ids.length > 1 ? { kind: 'entity', ids } : null }); store.design(); } },
     ...lookMenuItems(who, ids),
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
+    ...(group ? groupingItems(ids.map((id) => ({ on: 'entity', id }))) : []),
   ];
 }
 
@@ -443,10 +460,22 @@ export function chosenLookMenu(): MenuItem[] {
     { label: `Copy look of ${w.get(m.table, m.ids[0])?.name}`, shortcut: 'Ctrl+Alt+C', testId: 'menu-copy-look', run: () => { if (lookThing()) copyThing(); else copyLook(m.ids[0]); } },
     { label: from ? `Paste look of ${from} onto the ${n}` : 'Paste look', shortcut: 'Ctrl+Alt+V', testId: 'menu-paste-look', disabled: !from, run: () => pasteMany() },
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
-    { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => (m.table === 'entity' ? deleteEntitiesAsked(m.ids, false) : deleteFeaturesAsked(m.ids)) },
+    ...groupingItems(groupThings()),
+    'divider',
+    { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => deleteThingsAsked(m.ids) },
   ];
 }
 
+/** (D7009) The first place, shape or strike under the pointer, put in a group from the menu: with the others chosen where it is one of them. */
+export function groupHere(list: Under[]): MenuItem[] {
+  for (const u of list) {
+    const o = u.opens.selection;
+    if (o?.kind !== 'entity' && o?.kind !== 'feature' && o?.kind !== 'disaster') continue;
+    const t: GroupThing = { on: o.kind, id: o.id }, items = groupingItems(groupThings(t)), n = groupThings(t).length;
+    return n > 1 ? items : items.map((x) => (x !== 'divider' && 'heading' in x ? { heading: `Group: ${thingName(store.world!, t)}` } : x));
+  }
+  return [];
+}
 /** (D7001) What is here, for a right click on the Looks page: each thing under the pointer, to open it. */
 export function hereMenu(list: Under[]): MenuItem[] {
   return list.map((u, i) => ({ label: u.words, testId: `menu-here-${i}`, run: () => pressUnder([u]) }));

@@ -7,11 +7,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIELDS, FIELD, CATEGORIES, categoryShown } from '../src/star-look/fields.ts';
 import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, themeProblem } from '../src/star-look/themes.ts';
-import { galleryGroups, newMapLook } from '../src/star-look/look.ts';
-import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, deepStandIn } from '../src/star-look/space-fields.ts';
+import { galleryGroups, newMapLook, parseLook, withValues, resolveLook, asTheme, themeFileText, readThemeFile } from '../src/star-look/look.ts';
+import { SPACE_MOODS, MOOD_BY_ID, MOOD_KEYS, moodValues, moodPatch, moodOf } from '../src/star-look/space-moods.ts';
+import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, SPACE_ITEM_DEFAULTS, SPACE_SHORT, REGION_CLOUD, regionFieldFor, cloudSizeFor, nextArrangement, deepStandIn } from '../src/star-look/space-fields.ts';
 import {
   srgbToLinear, linearToSrgb, luminosity, dustLight, lightAt, hollowSize, usualLight, lightHeldBack, starFlux, starReach, asLayer, layOver, pcg, hash2, seedOf, digest,
-  latticeAt, regionMask, autoStep, QUALITY_SCALE, type RGB,
+  latticeAt, regionMask, autoStep, QUALITY_SCALE, generationWeight, generationsAt, type RGB,
 } from '../src/star-look/space-math.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,12 +23,12 @@ test('the template "Deep space": first in the gallery, whole, and new maps still
   assert.ok(!themeProblem(deep));
   assert.deepEqual([deep.values['space.kind'], deep.values['stars.kind'], deep.values['territory.kind']], ['deep', 'lights', 'light']);
   const groups = galleryGroups(THEMES);
-  assert.deepEqual(groups.map((g) => [g.title, g.themes.length]), [['Templates', 1], ['Classic looks', 10]]);
+  assert.deepEqual([groups[0].title, groups[0].themes[0].id, groups[1].title, groups[1].themes.length], ['Templates', 'deep-space', 'Classic looks', 10]);
   assert.equal(DEFAULT_THEME, 'deep-field');
   assert.equal(NEW_MAP_THEME, 'deep-field', 'new maps change only in L5');
   assert.equal(newMapLook(), undefined);
   // No classic look draws Deep space, so none of them changes.
-  for (const t of THEMES.slice(1)) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
+  for (const t of groups[1].themes) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
 });
 
 test('every number of Deep space is a setting with a value, a range and plain words; its pages show only for it', () => {
@@ -35,6 +36,8 @@ test('every number of Deep space is a setting with a value, a range and plain wo
   assert.ok(all.length >= 60);
   for (const f of all) {
     assert.equal(FIELD.get(f.key), f, `${f.key} is in the list of settings`);
+    // (D6012) A region's own settings are no part of a theme: they have a value of their own until the region sets one.
+    if (f.itemOnly) { assert.ok(f.key in SPACE_ITEM_DEFAULTS && !(f.key in SPACE_VALUES), `${f.key} has a value of its own`); continue; }
     assert.ok(f.key in SPACE_VALUES, `${f.key} has a value`);
     assert.ok(f.label && f.hint && !/[a-z][A-Z]|_/.test(f.label), `${f.key} is named in plain words`);
     assert.ok(f.when, `${f.key} shows only where Deep space is chosen`);
@@ -140,4 +143,105 @@ test('a region the user drew becomes a soft mask with no outline left; the quali
   assert.equal(autoStep('coarse', { moving: 80 }), 'carry');
   assert.equal(autoStep('carry', { moving: 80 }), 'carry');
   assert.equal(autoStep('fine', { moving: 10 }), 'fine');
+});
+
+test('far in: the same clouds again, smaller each time; a kept look that names the clumps of an earlier build still opens', () => {
+  // (D6007) A generation counts nothing while its clouds are small on the picture, and comes in smoothly.
+  const from = Number(SPACE_VALUES['dust.againFrom']), to = Number(SPACE_VALUES['dust.againTo']), by = Number(SPACE_VALUES['dust.againStep']);
+  assert.deepEqual([from, to, by, SPACE_VALUES['dust.again'], SPACE_VALUES['dust.againFloor'], SPACE_VALUES['dust.againMost']], [53, 170, 8, 1, 0.12, 5]);
+  assert.equal(generationWeight(from, from, to), 0);
+  assert.equal(generationWeight(to, from, to), 1);
+  let last = 0;
+  for (let p = from; p <= to; p += 1) { const w = generationWeight(p, from, to); assert.ok(w >= last && w - last < 0.02, 'no jump'); last = w; }
+  // The whole trial map (clouds of 24 light-years, 8.84 points to one) and the plan's close-up are the design's own dust.
+  assert.equal(generationWeight((24 * 8.84) / by, from, to), 0);
+  assert.ok(generationWeight((24 * 8.84 * 2.3) / by, from, to) < 0.02);
+  assert.ok(generationWeight((24 * 8.84 * 6.4) / by, from, to) > 0.999);
+  assert.deepEqual([1, 8, 64, 2 ** 11.5].map((z) => generationsAt(24 * 8.84 * z, by, from)), [1, 2, 3, 5]);
+  // No hollow round a star unless the look asks; the two settings of round 2 are gone and are dropped on reading.
+  assert.equal(SPACE_VALUES['light.hollow'], 0);
+  assert.ok(!FIELD.has('dust.clumps') && !FIELD.has('dust.clumpSize'));
+  const kept = parseLook({ theme: 'deep-space', set: { 'dust.clumps': 0.36, 'dust.clumpSize': 1.5, 'dust.amount': 0.8 } });
+  assert.deepEqual(kept.set, { 'dust.amount': 0.8 });
+  for (const f of SPACE_FIELDS.filter((x) => x.key.startsWith('dust.again'))) assert.ok(f.label && f.hint && f.when, f.key);
+});
+
+// ---------------------------------------------------------------- (D6012) adjusted in depth
+
+test('the moods: Natural is the design; choosing one writes all its settings and marks nothing without cause; any adjustment ends it', () => {
+  const deep = THEME_BY_ID.get('deep-space')!;
+  assert.deepEqual(SPACE_MOODS.map((m) => m.name), ['Natural', 'Cold', 'Warm', 'Clear', 'Heavy', 'Dawn']);
+  for (const k of MOOD_KEYS) { const f = FIELD.get(k); assert.ok(f, `${k} is a setting`); assert.ok(!f.itemOnly && k in SPACE_VALUES, k); }
+  for (const m of SPACE_MOODS) {
+    for (const [k, v] of Object.entries(m.values)) {
+      const f = FIELD.get(k)!;
+      if (f.type === 'num') assert.ok((v as number) >= f.min! && (v as number) <= f.max!, `${m.id}: ${k} within its range`);
+      else assert.match(String(v), /^#[0-9a-f]{6}$/, `${m.id}: ${k}`);
+    }
+    // On the theme itself the mood's patch holds its own values and takes every other mood's away.
+    const patch = moodPatch(m, deep.values);
+    assert.deepEqual(Object.keys(patch).sort(), [...MOOD_KEYS].sort());
+    for (const k of MOOD_KEYS) assert.equal(patch[k], k in m.values && String(m.values[k]) !== String(deep.values[k]) ? m.values[k] : undefined, `${m.id}: ${k}`);
+    const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    assert.equal(moodOf((k) => set[k] ?? deep.values[k]), m, `${m.id} is known again`);
+    // One of its settings adjusted: no mood is in use any more.
+    assert.equal(moodOf((k) => (k === 'dust.glow' ? 0.33 : set[k] ?? deep.values[k])), null);
+    // What no mood sets stays the user's: a mood never names it.
+    for (const k of ['dust.size', 'dust.seed', 'sky.seed', 'space.quality', 'lights.brightness', 'lens.exposure']) assert.ok(!(k in patch), k);
+  }
+  assert.deepEqual(moodPatch(MOOD_BY_ID.get('natural')!, deep.values), Object.fromEntries(MOOD_KEYS.map((k) => [k, undefined])), 'Natural takes every mood’s setting back: today’s look');
+  // Each mood is told from every other by at least three settings.
+  for (const a of SPACE_MOODS) for (const b of SPACE_MOODS) if (a !== b) { const va = moodValues(a), vb = moodValues(b); assert.ok(MOOD_KEYS.filter((k) => String(va[k]) !== String(vb[k])).length >= 3, `${a.id} / ${b.id}`); }
+});
+
+test('the short list names settings that exist; the cloud size suits the map; another arrangement is another number', () => {
+  const keys = SPACE_SHORT.flatMap((g) => g.keys.map((k) => k[0]));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const k of keys) assert.ok(FIELD.get(k) && !FIELD.get(k)!.itemOnly, k);
+  assert.deepEqual(SPACE_SHORT.map((g) => g.group), ['Dust', 'Light on the dust', 'The map’s stars', 'Far sky', 'Lens and film']);
+  for (const g of SPACE_SHORT) assert.ok(g.keys.length >= 2 && g.keys.length <= 4, g.group);
+  // 24 light-years at a radius of 50 (the design), in proportion, within the setting's range.
+  const f = FIELD.get('dust.size')!;
+  assert.deepEqual([cloudSizeFor(50), cloudSizeFor(25), cloudSizeFor(100), cloudSizeFor(200)], [24, 12, 48, 96]);
+  assert.equal(cloudSizeFor(50), SPACE_VALUES['dust.size']);
+  for (const r of [1, 5, 50, 200, 5000]) assert.ok(cloudSizeFor(r) >= f.min! && cloudSizeFor(r) <= f.max!, String(r));
+  assert.ok(f.min! <= 2 && f.max! >= 400, 'the range is wide enough for the smallest and the largest map');
+  let n: number = SPACE_VALUES['dust.seed'] as number; const seen = new Set<number>();
+  for (let i = 0; i < 50; i++) { n = nextArrangement(n); assert.ok(n >= FIELD.get('dust.seed')!.min! && n <= FIELD.get('dust.seed')!.max! && !seen.has(n)); seen.add(n); }
+});
+
+test('one region and one star by themselves: their own values are read, the rest follows the look', () => {
+  // A nebula shows all five settings of its cloud, a rift those that mean something for it; other kinds none (and nothing assumes there are only these two kinds).
+  assert.deepEqual(REGION_CLOUD.nebula.length, 5);
+  assert.ok(regionFieldFor('region.glow', 'nebula') && !regionFieldFor('region.glow', 'rift') && regionFieldFor('region.hides', 'rift'));
+  assert.ok(!regionFieldFor('region.strength', 'zone') && regionFieldFor('region.colour', 'zone'));
+  for (const keys of Object.values(REGION_CLOUD)) for (const k of keys) { const f = FIELD.get(k)!; assert.ok(f.itemOnly && f.per === 'region' && k in SPACE_ITEM_DEFAULTS, k); }
+  const base = parseLook({ theme: 'deep-space', set: { 'nebula.ragged': 1.4 } });
+  const mine = withValues(withValues(base, { level: 'region', id: 'r1' }, { 'region.strength': 2, 'region.glow': 0.5, 'region.seed': 9 }), { level: 'star', id: 's1' }, { 'star.dustLight': 3, 'star.colour': '#ff0000' });
+  const look = resolveLook(mine);
+  assert.deepEqual(look.cloud('r1'), { strength: 2, ragged: 1.4, glow: 0.5, hides: 1, seed: 9 });
+  assert.deepEqual(look.cloud('other'), { strength: 1, ragged: 1.4, glow: 1, hides: 1, seed: 0 }, 'a region with nothing of its own is drawn as before');
+  assert.deepEqual([look.star('s1', 0, []).dustLight, look.star('s1', 0, []).colour, look.star('s2', 0, []).dustLight], [3, '#ff0000', 1]);
+  // A region's and a star's own values never go into a theme.
+  const t = asTheme(mine, THEMES, 'x', 'Mine');
+  assert.ok(!themeProblem(t));
+  assert.ok(!Object.keys(t.values).some((k) => k.startsWith('region.')));
+});
+
+test('a look of one’s own: saved as a theme and read from its file it holds the same values; a theme file from before still loads', () => {
+  const cold = MOOD_BY_ID.get('cold')!, deep = THEME_BY_ID.get('deep-space')!;
+  const look = withValues(parseLook({ theme: 'deep-space' }), { level: 'map' }, { ...moodPatch(cold, deep.values), 'dust.size': 61, 'sky.side': 1.2, 'dust.sideMore': 0.4, 'star.dustLight': 2 });
+  const t = asTheme(look, THEMES, 'mine', 'Mine');
+  for (const [k, v] of Object.entries({ ...moodValues(cold), 'dust.size': 61, 'sky.side': 1.2, 'dust.sideMore': 0.4, 'star.dustLight': 2 })) assert.equal(String(t.values[k]).toLowerCase(), String(v).toLowerCase(), k);
+  const back = readThemeFile(themeFileText(t));
+  assert.deepEqual(back.values, t.values);
+  // A file written before this step knows none of the new settings: it loads, and they are the design's (nothing new is seen).
+  const old = JSON.parse(themeFileText(t)) as { values: Record<string, unknown> };
+  for (const k of ['sky.side', 'dust.sideMore', 'star.dustLight']) delete old.values[k];
+  const then = readThemeFile(JSON.stringify(old));
+  assert.ok(!themeProblem(then));
+  assert.deepEqual([then.values['sky.side'], then.values['dust.sideMore'], then.values['star.dustLight'], then.values['dust.size']], [0, 0, 1, 61]);
+  // And a kept look that says nothing of them draws as it did: the new settings rest at nothing.
+  const kept = resolveLook(parseLook({ theme: 'deep-space' }));
+  assert.deepEqual([kept.num('sky.side'), kept.num('dust.sideMore'), kept.num('star.dustLight'), kept.num('dust.size')], [0, 0, 1, 24]);
 });

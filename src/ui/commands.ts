@@ -8,7 +8,7 @@ import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/st
 import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
@@ -141,6 +141,7 @@ export const COMMANDS: Command[] = [
   { id: 'save-now', name: 'Save now (saved as you work)', enabled: world, run: (s) => { void s.flush().then(() => { if (!s.savingStopped) s.result('All saved.'); }); } },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
+  { id: 'diary', name: 'Diary…', enabled: world, run: dialog('diary') },
   // (D11002) Saving online (online-now.ts): now, the project's own switch (both only while a drive is chosen), and the
   // window of the drives and online saves.
   { id: 'online-now', name: 'Save online now', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, run: () => void saveOnlineNow() },
@@ -173,7 +174,7 @@ export const COMMANDS: Command[] = [
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
   { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter'),
-    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
@@ -334,7 +335,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -352,7 +353,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
  */
 export const STAR_MENUS: typeof MENUS = [
-  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -451,9 +452,11 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],
-  ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
+  ['Ctrl+F', 'Find anything (on the Timeline page: find an event)'],
   // (shell-113) Written nowhere before.
-  ['Ctrl+K', 'Search, on every page (the Timeline page too)'],
+  ['Ctrl+K', 'Find anything, on every page (the Timeline page too)'],
+  // (D681)
+  ['F3, Shift+F3', 'With something chosen out of what Find found: the next of them, the one before'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish drawing; in a window, press its blue button'],
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],
@@ -476,7 +479,7 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Ctrl+drag a panel\'s tab', 'Float the panel over the map'],
   // (shell-81) The menus from the keyboard.
   ['Alt+letter', 'Open a menu of the bar (Alt+F File, Alt+E Edit, Alt+V View…); the arrows move, Enter chooses'],
-  ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
+  ['Alt+← and Alt+→', 'Back through what you opened (things, rooms, maps, with their dates), and forward again; the mouse\'s Back and Forward buttons too'],
   // (citybuild-40) A flat or city map's own keys.
   ['I', 'Flat and city maps: pick up the kind of the thing under the pointer (its tool comes in hand)'],
   ['R, Shift+R', 'Flat and city maps: turn the stamp held'],

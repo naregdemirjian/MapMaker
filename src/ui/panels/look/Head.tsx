@@ -13,17 +13,27 @@ import { openMenu } from '../../components/ContextMenu.tsx';
 import { FillSwatch } from '../../components/CountryFill.tsx';
 import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { manyChosen } from '../../look-edit.ts';
-import { kindsOf, manyWords, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
+import { kindsOf, manyWords, tableOf, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
+import { choiceOf } from '../../choose-things.ts';
 import { kindSets, sameIds, setsOf } from '../../look-sets.ts';
 import { citiesInCountries } from '../CastRows.tsx';
 import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
 import { StrikeLookSelect, StrikesGoTo } from './StrikeHead.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { groupsOver, heldWithin, isEmptyGroup } from '../../../domain/groups.ts';
+import { setGroupNote } from '../../../domain/group-commands.ts';
+import { renameEntityGroup, setEntityGroupColor } from '../../../domain/commands.ts';
+import { setLookNote } from '../../../domain/looks-store.ts';
+import type { Thing } from '../../choose-things.ts';
+import { KIND_NAMES, kindOfEntity } from '../../library-source.ts';
+import { chooseStrikes } from '../../strike-stage.ts';
+import { ColourSquare, GrowText, NameInPlace } from '../PropParts.tsx';
+import { useFocusRequest } from '../../keys.ts';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
-export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; /** (D7009) Its name, changed in its place; and what is said and pressed under it. */ named?: ReactNode; below?: ReactNode; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
 
 const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
@@ -35,6 +45,7 @@ export const SIGNS: Record<string, ReactNode> = {
   route: S(<path d="M4 16C4 9 9 13 10 9S13 4 16 4M13 3.5L16.5 4L15.5 7" />), line: S(<path d="M3 15C7 4 12 16 17 5" />), ends: S(<path d="M3 10H16M12 6L16 10L12 14" />), changes: S(<path d="M3 10H9M6.5 7.5L9 10L6.5 12.5M12 3C10 7 14 12 12 17" />), move: S(<path d="M3 10H15M11 6L15 10L11 14M17.5 4V16" />), front: S(<path d="M10 3V17" strokeWidth="2.5" />), edge: S(<path d="M9 3C13 5 6 7 10 10S6 14 11 17" />),
   behind: S(<><path d="M14 3V17" /><path d="M10.5 4V16" opacity="0.6" /><path d="M7 5V15" opacity="0.4" /><path d="M3.5 6V14" opacity="0.25" /></>), strength: S(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5A6.5 6.5 0 0 1 10 16.5Z" fill="currentColor" stroke="none" /></>),
   cities: S(<><circle cx="6" cy="7" r="2" /><circle cx="14" cy="5" r="1.5" /><circle cx="12" cy="14" r="2.5" /></>), shown: S(<><path d="M2.5 10C5 6 7.5 5 10 5S15 6 17.5 10C15 14 12.5 15 10 15S5 14 2.5 10Z" /><circle cx="10" cy="10" r="2" /></>), terrain: S(<path d="M2.5 16L8 6L11 11L13 8.5L17.5 16Z" />),
+  people: S(<><circle cx="10" cy="6.5" r="3" /><path d="M4 17C4 12.5 6.5 11.5 10 11.5S16 12.5 16 17" /></>),
   ready: S(<><rect x="3" y="3" width="6" height="6" /><rect x="11" y="3" width="6" height="6" /><rect x="3" y="11" width="6" height="6" /><rect x="11" y="11" width="6" height="6" /></>), planets: S(<><circle cx="10" cy="10" r="4" /><path d="M3 13C6 14 15 9.5 17 6.5" /></>), seen: S(<path d="M10 3L16.5 6.5V13.5L10 17L3.5 13.5V6.5ZM3.5 6.5L10 10L16.5 6.5M10 10V17" />),
   stars: S(<path d="M10 3V17M3 10H17M6 6L14 14M14 6L6 14" />), sky: S(<path d="M15 12.5A6.5 6.5 0 1 1 8 4.5A5 5 0 0 0 15 12.5Z" />), lines: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3.5" /></>), realms: S(<path d="M3 10C5 5 9 9 10 10S15 15 17 10M10 10V3M10 10V17" />),
   strikes: S(<><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="5" /><circle cx="10" cy="10" r="8" opacity="0.4" /></>), sign: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="2.5" fill="currentColor" stroke="none" /></>), come: S(<path d="M10 3V13M6 9L10 13L14 9M4 17H16" />), waves: S(<><circle cx="10" cy="10" r="2.5" /><circle cx="10" cy="10" r="5" opacity="0.7" /><circle cx="10" cy="10" r="7.5" opacity="0.4" /></>), stays: S(<><circle cx="10" cy="10" r="7" /><path d="M10 6V10L13 12" /></>),
@@ -58,12 +69,12 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
   const to: Array<{ v: string; name: string; go: () => void }> = [];
   const table: ManyTable = sub.kind === 'area' || sub.kind === 'line' || sub.kind === 'point' || (sub.kind === 'mixed' && !!w.get('feature', id)) ? 'feature' : 'entity';
   const kind = sub.kind === 'group' || !sub.ids.length ? null : thingKind(w, table, id);
-  const choose = (ids: string[]) => s.set({ selection: { kind: table, id: ids.includes(id) ? id : ids[0] }, multi: ids.length > 1 ? { kind: table, ids } : null, designAll: null });
+  const choose = (ids: string[]) => s.set(choiceOf(ids.map((x) => ({ on: tableOf(w, x), id: x })), ids.includes(id) ? id : ids[0]));
   let now = 'this';
   if (sub.kind === 'group') {
-    const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === alike[0]).map((e) => e.id);
+    const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === (alike.includes('country') ? 'country' : alike[0])).map((e) => e.id);
     to.push({ v: 'this', name: 'The group: laid over each in it', go: () => undefined });
-    if (of.length > 1) to.push({ v: 'each', name: `Each of the ${of.length} in it, as its own`, go: () => choose(of) });
+    if (of.length > 1) to.push({ v: 'each', name: `Each of the ${of.length}${of.length < members.length && alike.includes('country') ? ' countries' : ''} in it, as its own`, go: () => choose(of) });
   } else if (kind && ['country', 'several', 'mixed', 'city', 'character', 'thing', 'area', 'line', 'point'].includes(sub.kind)) {
     const name = w.get(table, id)?.name || 'this one', many = sub.ids.length > 1, m: Many = { table, ids: sub.ids };
     const sets = setsOf(s, table, id, part, () => citiesInCountries(s)), set = many ? sets.find((x) => sameIds(x.ids, sub.ids)) : undefined;
@@ -74,13 +85,13 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
     // (The looks laid over many, each a look of its own.)
     const g = kind === 'country' ? w.get('entity_group', w.get('entity', id)?.group_id ?? '') : undefined, l = w.get('layer', table === 'feature' ? w.get('feature', id)!.layer_id : s.layerId);
     if (g) to.push({ v: 'group', name: `The look of the group ${g.name}, laid over each`, go: () => s.set({ selection: { kind: 'group', id: g.id }, multi: null }) });
-    if (kind === 'city') to.push({ v: 'cities', name: 'How cities are drawn that have no look of their own', go: () => s.set({ selection: null, multi: null, designAll: 'cities' }) });
+    if (kind === 'city' || kind === 'person') to.push({ v: 'cities', name: `How ${kind === 'city' ? 'cities' : 'people'} are drawn that have no look of their own`, go: () => s.set({ selection: null, multi: null, designAll: kind === 'city' ? 'cities' : 'people' }) });
     else if (l && (table === 'feature' || (kind === 'country' && l.kind === 'partition'))) to.push({ v: 'layer', name: `The look of the layer ${l.name}, for those without their own`, go: () => s.set({ selection: { kind: 'layer', id: l.id }, multi: null }) });
   }
   // (D7006) The look worn in the part that is open, itself: not where the shot open is changed alone.
   const worn = d && !s.looksShot() ? wornNow(s.world!, d) : null, look = worn && !worn.differ ? worn.look : null, n = look ? wearersOf(s.world!, look.id).length : 0;
   if (look) {
-    if (!to.length) to.push({ v: 'this', name: sub.kind === 'map' && d!.at[0].on !== 'layer' ? (d!.at[0].on === 'names' ? 'All names' : 'All cities') : 'Only this layer', go: () => undefined });
+    if (!to.length) to.push({ v: 'this', name: sub.kind === 'cities' ? 'All cities' : sub.kind === 'people' ? 'All people' : sub.kind === 'map' && d!.at[0].on !== 'layer' ? 'All names' : 'Only this layer', go: () => undefined });
     const at = to.findIndex((x) => x.v === 'group' || x.v === 'cities' || x.v === 'layer');
     to.splice(at < 0 ? to.length : at, 0, { v: 'look', name: n > 1 ? `The look itself: all ${n} that wear it` : 'The look itself', go: () => setItself(look.id) });
     if (staged(s)) now = 'look';
@@ -117,11 +128,11 @@ function LookRow({ sub, d, part }: { sub: Subject; d: Designed | null; part: str
     if (look) items.push({ label: 'Its own page', testId: 'look-page', run: () => openLook(look.id) });
     openMenu(e, items);
   };
-  const name = d ? PARTS[d.kind][d.part].name : '', prefix = d?.at[0].on === 'layer' ? 'layer' : d?.at[0].on === 'group' ? 'group' : d?.kind === 'country' && d.at[0].on === 'entity' ? 'country' : d && (d.at[0].on === 'names' || d.at[0].on === 'cities') ? d.at[0].on : 'thing';
-  const none = d?.at[0].on === 'entity' && d.kind === 'country' ? (d.part === 'name' ? 'As all names' : d.part === 'fill' ? 'None of its own' : 'As the layer\'s') : d?.at[0].on === 'entity' && d.kind === 'city' ? 'As all cities' : d?.at[0].on === 'feature' && d.part !== 'name' ? 'As its layer\'s' : 'None of its own';
+  const name = d ? PARTS[d.kind][d.part].name : '', prefix = d?.at[0].on === 'layer' ? 'layer' : d?.at[0].on === 'group' ? 'group' : d?.kind === 'country' && d.at[0].on === 'entity' ? 'country' : d && (d.at[0].on === 'names' || d.at[0].on === 'cities' || d.at[0].on === 'people') ? d.at[0].on : 'thing';
+  const none = d?.at[0].on === 'entity' && d.kind === 'country' ? (d.part === 'name' ? 'As all names' : d.part === 'fill' ? 'None of its own' : 'As the layer\'s') : d?.at[0].on === 'entity' && d.kind === 'city' ? 'As all cities' : d?.at[0].on === 'entity' && d.part === 'name' ? 'As all people' : d?.at[0].on === 'feature' ? 'As its layer\'s' : 'None of its own';
   return (
     <div className="lk-row" title={d ? 'A look of yours, with a name, worn in this part' : undefined}><span className="lk-name">{d ? `${name === 'Ends and marks' ? 'Ends' : name} look` : 'Look'}</span><span className="lk-field">
-      {d ? <LookSelect d={d} none={none} own={partOf(w, d.at[0], d.part) !== null} testId={`${prefix}-preset-use`} /> : <span className="muted">{part === 'border' ? 'one neighbour\'s border has none' : part === 'drawings' ? 'drawings have none' : 'different kinds of things'}</span>}
+      {d ? <LookSelect d={d} none={none} own={Object.keys(partOf(w, d.at[0], d.part) ?? {}).some((k) => k !== 'showName')} testId={`${prefix}-preset-use`} /> : <span className="muted">{part === 'border' ? 'one neighbour\'s border has none' : part === 'drawings' ? 'drawings have none' : 'different kinds of things'}</span>}
       <button type="button" className="small icon-only lk-dots lk-end" onClick={menu} title="Copy, paste, a new look" aria-label="Copy, paste, a new look" data-testid="look-menu"><Icon name="more" size={12} /></button>
     </span></div>
   );
@@ -132,17 +143,48 @@ const EventLookRow = ({ id }: { id: string }) => <label className="lk-row" title
 
 /** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
 export function GroupNote({ id }: { id: string }) {
-  const s = useStore(), w = s.lookWorld!, g = w.get('entity_group', w.get('entity', id)?.group_id ?? '');
-  if (!g || groupLooksPlain(groupStyle(g))) return null;
+  const s = useStore(), w = s.lookWorld!, own = w.get('entity', id)?.group_id;
+  // (D7009: the nearest of the groups it is in that has looks.)
+  const g = groupsOver(w, own).find((x) => !groupLooksPlain(groupStyle(x)));
+  if (!g) return null;
   return <div className="lk-note" data-testid="looks-group-note" title="The group's effects are added to this one's own; a setting of its own wins.">
     <span className="muted">The look of its group is laid over it:</span> <button className="small link" onClick={() => s.set({ selection: { kind: 'group', id: g.id }, multi: null })} data-testid="looks-open-group">{g.name}</button></div>;
+}
+
+/** (D7009) A group's name, changed in its place. */
+const GroupName = ({ id, name }: { id: string; name: string }) => <NameInPlace key={id} value={name} onRename={(n) => store.execute((w) => renameEntityGroup(w, id, n))} testId="looks-group-name" focusKey={useFocusRequest(useStore().focusName)} />;
+/** (D7009) The user's own words on a group or a look, found by the Library's search. */
+export function NoteBox({ value, save, testId }: { value: string; save: (v: string) => void; testId: string }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return <div className="lk-words"><GrowText value={text} onChange={setText} onBlur={() => { if (text !== value) save(text); }} placeholder="Add a note…" testId={testId} /></div>;
+}
+/** A look's note (`below` in the head of its page). */
+export const lookNoteBox = (l: { id: string; note?: string }): ReactNode => <NoteBox key={l.id} value={l.note ?? ''} save={(v) => store.execute((w) => setLookNote(w, l.id, v))} testId="look-note-box" />;
+/** (D7009) A group's note, and all that is in it and in the groups in it: a press chooses those of a kind, or everything, to change together. */
+function GroupIn({ id }: { id: string }) {
+  const s = useStore(), w = s.world!, g = w.get('entity_group', id);
+  if (!g) return null;
+  const h = heldWithin(w, id), kinds = new Map<string, Thing[]>(), put = (k: string, t: Thing) => { const l = kinds.get(k); if (l) l.push(t); else kinds.set(k, [t]); };
+  for (const x of h.entities) put(kindOfEntity(w.get('entity', x)?.type_id ?? ''), { on: 'entity', id: x });
+  for (const x of h.features) put(w.get('layer', w.get('feature', x)?.layer_id ?? '')?.kind ?? 'other', { on: 'feature', id: x });
+  const all = [...kinds.values()].flat(), list = KIND_NAMES.flatMap(([k, name]) => { const of = kinds.get(k); return of ? [{ name, of }] : []; });
+  // (The first of them shown first, as where the first of several is pressed.)
+  const chip = (name: string, of: Thing[], tip = of.length === 1 ? 'Choose it' : 'Choose them, to change together') => <button key={name} type="button" className="small" onClick={() => s.set(choiceOf(of, of[0].id))} title={tip} data-testid={`group-in-${name}`}>{name} <span className="muted">{of.length.toLocaleString('en')}</span></button>;
+  return <>
+    <NoteBox key={id} value={g.notes} save={(v) => s.execute((wd) => setGroupNote(wd, id, v))} testId="looks-group-note-box" />
+    {all.length + h.strikes.length > 0 ? <div className="lk-in" data-testid="looks-group-in">{list.length > 1 && chip('All', all, h.strikes.length ? 'Everything but the strikes, which are changed by themselves' : undefined)}{list.map((x) => chip(x.name, x.of))}
+      {h.strikes.length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(h.strikes[0], h.strikes)} title="Choose them, to change together" data-testid="group-in-Strikes">Strikes <span className="muted">{h.strikes.length}</span></button>}</div>
+      : <p className="muted small-text">Nothing in it yet: drag things onto it in the Library, or right-click them.</p>}
+  </>;
 }
 
 export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick, d = null, more }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void; /** (D7006) What is designed there, as what wears looks. */ d?: Designed | null; more?: ReactNode }) {
   const strike = sub.kind.startsWith('strike-');
   return (
     <div className="lk-headbox">
-      <div className="lk-title">{sub.swatch}{sub.title ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
+      <div className="lk-title">{sub.swatch}{sub.title ?? sub.named ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
+      {sub.below}
       {strike && !sub.title && <><StrikesGoTo strike={sub.ids[0] ?? null} />{sub.ids[0] && <StrikeLookSelect strike={sub.ids[0]} />}</>}
       {!strike && !sub.title && <ChangeRow sub={sub} part={open} d={d} />}
       {strike ? null : sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : !sub.title && <LookRow sub={sub} d={d} part={open} />}
@@ -159,11 +201,16 @@ export function subjectOf(w: World, kind: LookKind, ids: string[]): Subject | nu
   const dot = (color: string, round = false) => <span className={`swatch ${round ? 'round' : ''}`} style={{ background: color }} />;
   const e = w.get('entity', id);
   if (ids.length > 1 && kind !== 'event') {
-    const table: ManyTable = e ? 'entity' : 'feature', names = ids.slice(0, 20).map((x) => w.get(table, x)?.name || 'Unnamed').join(', ');
+    const table: ManyTable = e ? 'entity' : 'feature', names = ids.slice(0, 20).map((x) => w.get(tableOf(w, x), x)?.name || 'Unnamed').join(', ');
     return { kind, ids, ...(kind === 'several' ? { table: 'entity' as const } : {}), name: manyWords(kindsOf(w, { table, ids })), names: ids.length > 20 ? `${names} and ${ids.length - 20} more` : names, word: '', swatch: kind === 'several' ? <span className="look-chips">{ids.slice(0, 5).map((x) => <span key={x} className="swatch" style={{ background: w.get('entity', x)?.color }} />)}</span> : undefined };
   }
   if (e && (kind === 'country' || kind === 'city' || kind === 'character' || kind === 'thing')) return { kind, ids, ...(kind === 'country' ? { table: 'entity' as const } : {}), name: s.engine?.nameAt(id, s.time) ?? e.name, word: kind === 'country' ? (e.type_id === 'faction' ? 'faction' : 'country') : kind === 'city' ? 'city' : kind === 'character' ? 'person' : '', swatch: <FillSwatch entity={e} /> };
-  if (kind === 'group') { const g = w.get('entity_group', id); if (!g) return null; const n = groupMembers(w, id).length; return { kind, ids, table: groupMembers(w, id).every((m) => m.type_id === 'settlement' || m.type_id === 'character') && n ? undefined : 'entity_group', name: g.name, word: `group of ${n}`, swatch: dot(g.color) }; }
+  if (kind === 'group') {
+    const g = w.get('entity_group', id);
+    if (!g) return null;
+    const h = heldWithin(w, id), lands = h.entities.some((x) => { const t = w.get('entity', x)?.type_id; return t !== 'settlement' && t !== 'character'; });
+    return { kind, ids, table: lands || isEmptyGroup(w, id) || !groupLooksPlain(groupStyle(g)) ? 'entity_group' : undefined, name: g.name, word: 'group', swatch: <ColourSquare key={id} color={g.color} onPick={(c) => s.execute((wd) => setEntityGroupColor(wd, id, c))} testId="looks-group-colour" />, named: <GroupName id={id} name={g.name} />, below: <GroupIn id={id} /> };
+  }
   if (kind.startsWith('layer')) { const l = w.get('layer', id); return l ? { kind, ids, ...(kind === 'layer' && l.kind === 'partition' ? { table: 'layer' as const } : {}), name: l.name, word: 'layer' } : null; }
   if (kind === 'area' || kind === 'line' || kind === 'point') { const f = w.get('feature', id); return f ? { kind, ids, name: f.name || 'Unnamed', word: kind, swatch: undefined } : null; }
   if (kind === 'event') { const ev = w.get('event', id); return ev ? { kind, ids, ...(ids.length > 1 ? { name: `${ids.length} events`, names: ids.slice(0, 20).map((x) => w.get('event', x)?.name).join(', ') } : { name: ev.name }), word: 'event' } : null; }

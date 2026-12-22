@@ -50,14 +50,14 @@ export function BorderMoveBox() {
   if (!shown || !box) return null;
   const info = moveInfo(s, ids[0]);
   if (!info) return null;
-  const one = ids.length === 1, lasts = compare(info.end, info.t) > 0;
+  const one = ids.length === 1, lasts = compare(info.end, info.t) > 0, never = !!s.engine?.neverMoves(ids[0]);
   return (
     <div ref={ref} className="context-menu border-move-box" role="menu" style={{ left: at?.left ?? box.x + 14, top: at?.top ?? box.y - 24, visibility: at ? 'visible' : 'hidden' }} data-testid="border-move-box">
       <div className="menu-title" title={one ? describeEffect(s, info.f) : undefined} data-testid="move-title">{one ? describeEffect(s, info.f) : `${ids.length} changes`}</div>
       <div className="menu-heading" data-testid="move-heading">{one ? `Sets off ${fmt(info.t)} · arrives` : 'Arrive'}</div>
       <ArrivalRows ids={ids} />
       <hr />
-      {one && <button disabled={!lasts} onClick={() => { playMove(ids[0]); }} data-testid="move-play">Play this move{!lasts && <span className="menu-why">It arrives at once on its date here; in a film it moves by itself.</span>}</button>}
+      {one && <button disabled={!lasts && never} onClick={() => { playMove(ids[0]); }} data-testid="move-play">Play this move{!lasts && never && <span className="menu-why">It is set to happen at once: it never moves.</span>}</button>}
       {one && <button onClick={() => { store.set({ selection: { kind: 'change', id: ids[0] }, multi: null }); closeMoveBox(); }} data-testid="move-more" title="Its panel: how it moves (a front, an expansion, a dissolve, a fade), where it starts, its border shifts">How it moves, where it starts…</button>}
       {box.at && <button onClick={() => { const at = box.at!; closeMoveBox(); store.set({ selection: { kind: 'point', lon: at[0], lat: at[1] }, multi: null }); }} data-testid="move-place" title="What a click here did before: who holds this place, in Properties">Choose the place clicked instead</button>}
       {one && <MoveNotes id={ids[0]} row />}
@@ -82,7 +82,7 @@ export function MovingStrip() {
   const s = useStore();
   const [drag, setDrag] = useState<{ id: string; t: Instant; from: Instant; to: Instant } | null>(null);
   const axis = useRef<HTMLDivElement>(null);
-  if (s.pageNow() !== 'history' || s.mode !== 'world' || s.timePlaying || !s.engine) return null;
+  if (s.pageNow() !== 'history' || s.mode !== 'world' || s.timePlaying || s.historyPlay.on || !s.engine) return null;
   const all = movesNow(s).filter((m) => m.under || m.id === drag?.id);
   if (!all.length) return null;
   const rows = all.slice(0, 8);

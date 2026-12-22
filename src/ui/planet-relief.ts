@@ -4,6 +4,7 @@
 // Only for planets of the second calculation (D257), whose foundation it is made from.
 import { Api } from './api.ts';
 import { planetPipeline, simParams, simFoundation, simRunoff, foundationProjectNow } from './planet-engine.ts';
+import { wearsColours } from './mapcolour-sim.ts';
 import { foundationKey } from '../planet/foundation.ts';
 import { keyOf } from '../planet/state/hash.ts';
 import { deflateInBrowser, inflateInBrowser } from '../planet/state/codec.ts';
@@ -530,7 +531,8 @@ export function reliefDetailSoon(m: ReliefMap, key: string, view: Bounds, around
   const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover), grain = coloured && fine && !!m.pattern;
   // (One made before the ground's colours came is made again with them, D279; and one with the land's fine pattern
   // or without is made again the other way, D352.)
-  const usable = (g: DetailGrid) => g.key.startsWith(`relief:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain;
+  // (Map Studio, D4009: one wearing the satellite colours has no ground colours of its own.)
+  const usable = (g: DetailGrid) => g.key.startsWith(`relief:${key}:`) && (!!g.colour && !wearsColours(g)) === coloured && g.key.includes(':grain:') === grain;
   if (lastGrid && usable(lastGrid) && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
   const k = `${key}:${coloured ? 'ground:' : ''}${grain ? 'grain:' : ''}${around.west.toFixed(2)},${around.north.toFixed(2)},${around.east.toFixed(2)},${around.south.toFixed(2)}`, have = grids.get(k);
   if (have && have !== 'working') { lastGrid = have; return have; }
@@ -553,6 +555,6 @@ export const lastReliefDetail = (): { key: string; width: number; height: number
 /** The relief's close-up heights for a view, made now (for exports; one that still covers it is used again). */
 export function reliefDetailNow(m: ReliefMap, key: string, view: Bounds, around: Bounds, maxCells = 2048, cover: CoverPicture | null = null, fine = true): DetailGrid {
   const want = cellOf(m, around, maxCells), coloured = !!(m.ground && cover), grain = coloured && fine && !!m.pattern;
-  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && !!lastGrid.colour === coloured && lastGrid.key.includes(':grain:') === grain && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
+  if (lastGrid && lastGrid.key.startsWith(`relief:${key}:`) && (!!lastGrid.colour && !wearsColours(lastGrid)) === coloured && lastGrid.key.includes(':grain:') === grain && covers(lastGrid, view) && lastGrid.dLat <= want * 1.5) return lastGrid;
   return (lastGrid = reliefDetail(m, around, key, maxCells, coloured ? cover : null, fine));
 }

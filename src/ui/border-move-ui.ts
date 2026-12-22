@@ -5,6 +5,7 @@
 // calls `hoverBorder`, `clickBorder`, `drawBorderMoves` and `sawMoveNotes`, one line each.
 import { useSyncExternalStore } from 'react';
 import { store, type AppStore } from './store.ts';
+import { playPlainMove } from './border-play.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON, effectTime, type Resolution, type TransitionSpec } from '../temporal-engine/engine.ts';
 import { compare, diffMs, addMs, type Instant } from '../core-time/index.ts';
@@ -345,6 +346,8 @@ let playFrame = 0;
 /** Play one move on the map: the date runs from the day it sets off to the day it arrives, in a few seconds. */
 export function playMove(id: string): boolean {
   const a = store.engine?.arrivalOf(id, false);
+  // (D9006) A change that arrives on its date moves as it does while History plays, the date standing.
+  if (a && compare(a.end, a.t) <= 0 && !store.engine!.neverMoves(id)) return playPlainMove(id, a.t);
   if (!a || compare(a.end, a.t) <= 0) return false;
   store.stopPlay();
   cancelAnimationFrame(playFrame);
@@ -366,7 +369,9 @@ type Seen = { effectId: string; note: string; by?: string };
 let seen: Seen[] = [], seenSig = '';
 const watchers = new Set<() => void>();
 /** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
-export function sawMoveNotes(notes: readonly Seen[]): void {
+export function sawMoveNotes(all: readonly Seen[]): void {
+  // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user.)
+  const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind');
   const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}`).join(';');
   if (sig === seenSig) return;
   seenSig = sig; seen = notes.map((n) => ({ ...n }));

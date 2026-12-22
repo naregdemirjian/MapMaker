@@ -82,6 +82,27 @@ export function nextFollowing<C extends LaterChange>(rec: MoveRecord<C>, faces: 
 }
 
 /**
+ * (D9006) The next step of the same advance, when it is also the first change to follow on: the same owner gains
+ * land beside this land before anybody takes any of it. A run of steps is a chain of these. Null: none, or another
+ * owner's change (or its own owner's on the same land) comes first or at the same moment.
+ */
+export function nextStep<C extends LaterChange>(rec: MoveRecord<C>, faces: readonly number[], t: Instant, value: string | null): C | null {
+  let taken: Instant | null = null;
+  for (const f of faces) for (const c of rec.laterOn(f, t)) { if (!taken || compare(c.t, taken) < 0) taken = c.t; break; }
+  const own = new Set(faces), seen = new Set<number>();
+  let best: C | null = null;
+  for (const f of faces) for (const n of rec.beside(f)) {
+    if (own.has(n) || seen.has(n)) continue;
+    seen.add(n);
+    for (const c of rec.laterOn(n, t)) {
+      if (best && compare(c.t, best.t) >= 0) break;
+      if (same(c.value, value) && !same(rec.heldBefore(n, c), value)) { best = c; break; }
+    }
+  }
+  return best && (!taken || compare(best.t, taken) < 0) ? best : null;
+}
+
+/**
  * When a stage arrives: a change recorded as moving, with no length of its own, in an event that lasts. It lasts
  * until the next step of its advance (the change that follows on from it), the last until the event ends. In an
  * event without an end it does not move (null), as before: such an event is a moment, not a stretch of time.
@@ -128,4 +149,101 @@ export function filmProgress(seconds: number, c: FilmClock): number {
   const len = filmLength(seconds, { ...c, since: Math.max(c.since, since) });
   if (!(len > 0)) return 1;
   return since / len;
+}
+
+// ---- (D9006) pace: a run of steps keeps a steady pace; fast films in one flow
+
+/** A step in a film lasts until the next step of its advance when that sets off within this many times the film's seconds for a change; beyond that the advance rests, and each step is shown by itself. */
+export const FLOWS_ON = 2.5;
+
+/** How a move eases, as a part of a run: it sets off gently only at the run's start, and comes to rest only at its end. */
+export type PacedEase = 'linear' | 'smooth' | 'in' | 'out' | 'setOff' | 'arrive';
+/** The share of a step's time over which a run gathers speed at its start, and loses it at its end. */
+export const RAMP = 0.3;
+/** How much faster than its mean a step with such a ramp goes when at speed. */
+export const AT_SPEED = 1 / (1 - RAMP / 2);
+
+/**
+ * The easing of a step of a run: `before`, a step of the same advance arrives just as it sets off; `after`, the next
+ * sets off just as it arrives. Only a move that eases in and out by itself ('smooth') is evened; any other is as set.
+ */
+export function pacedEase(own: PacedEase | undefined, before: boolean, after: boolean): PacedEase {
+  const e = own ?? 'linear';
+  if (e !== 'smooth' || (!before && !after)) return e;
+  return before && after ? 'linear' : after ? 'setOff' : 'arrive';
+}
+
+/** The two eases of a run's ends: speed gathered over the first part of the time, then kept; and its mirror. */
+export function easeSetOff(x: number): number { return x < RAMP ? (AT_SPEED * x * x) / (2 * RAMP) : AT_SPEED * (x - RAMP / 2); }
+export function easeArrive(x: number): number { return 1 - easeSetOff(1 - x); }
+export function uneaseSetOff(y: number): number { const knee = (AT_SPEED * RAMP) / 2; return y < knee ? Math.sqrt((2 * RAMP * y) / AT_SPEED) : y / AT_SPEED + RAMP / 2; }
+export function uneaseArrive(y: number): number { return 1 - uneaseSetOff(1 - y); }
+
+/**
+ * How long the last step of a run takes in a film, so that it keeps the run's pace: its land at the rate the step
+ * before took its own (`rate`: land a second), a little longer for coming to rest; between a third of the film's
+ * seconds for a change and twice them.
+ */
+export function lastStepSeconds(seconds: number, land: number, rate: number): number {
+  if (!(rate > 0) || !(land > 0)) return seconds;
+  return Math.min(2 * seconds, Math.max(seconds / 3, (land / rate) * AT_SPEED));
+}
+
+/** Steps that take less than this (seconds of film) are too quick for the eye. */
+export const TOO_FAST = 0.3;
+/** A fast film's steady flow is never further behind the dates than this (seconds of film). */
+export const BEHIND_AT_MOST = 1.5;
+/** How fast the flow catches up with the dates when the steps are over: this much of what it is behind, each second of story shown. */
+const CATCH_UP = 0.5;
+
+/** A move too quick for the eye: where its date falls on a film's clock (seconds), and how long it has on the dates. */
+export interface FastMove { at: number; len: number }
+/** How far behind the dates a film's flow is, at places of the clock the borders are shown by: [place, seconds behind], in order. */
+export type Lag = Array<[number, number]>;
+
+/**
+ * (Plan 4.7) The steady flow of a fast film. Where steps come too quick for the eye, the borders are shown through
+ * a clock that falls behind the film's own: evenly through each crowd of quick steps, so that each takes about half
+ * the film's seconds for a change, never more than `BEHIND_AT_MOST` behind; when the crowd is over it catches up, and
+ * it has caught up by the film's last frame (`end`, on the same clock; absent: no end to mind). Everything that moves
+ * is shown through the same clock, so no move overtakes another: what holds on the dates holds in the flow.
+ */
+export function flowLag(fast: readonly FastMove[], seconds: number, end?: number): Lag {
+  const moves = fast.filter((m) => Number.isFinite(m.at) && m.len >= 0).sort((x, y) => x.at - y.at);
+  const out: Lag = [];
+  let lag = 0, at = -Infinity;
+  const want = Math.max(TOO_FAST, seconds / 2);
+  for (let i = 0; i < moves.length;) {
+    // A crowd: quick steps whose times on the dates touch.
+    const a = moves[i].at;
+    let b = a + moves[i].len, n = 1;
+    for (i++; i < moves.length && moves[i].at <= b + 1e-6; i++, n++) b = Math.max(b, moves[i].at + moves[i].len);
+    const from = Math.max(0, lag - CATCH_UP * (a - at));
+    if (lag > 0 && from === 0) out.push([at + lag / CATCH_UP, 0]);
+    let to = Math.min(BEHIND_AT_MOST, from + Math.max(0, n * want - (b - a)));
+    if (end !== undefined) to = Math.max(0, Math.min(to, CATCH_UP * (end - b)));
+    // (Never so much less behind that the clock shown would run backward.)
+    to = Math.max(to, from - 0.9 * (b - a));
+    out.push([a, from], [b, to]);
+    lag = to; at = b;
+  }
+  if (lag > 0) out.push([at + lag / CATCH_UP, 0]);
+  return out;
+}
+
+/** How far behind the flow is at a place of the film's own clock (seconds). */
+export function lagAt(lag: Lag, x: number): number {
+  if (!lag.length || x <= lag[0][0] + lag[0][1]) return 0;
+  for (let i = 0; i + 1 < lag.length; i++) {
+    const [u0, l0] = lag[i], [u1, l1] = lag[i + 1], x0 = u0 + l0, x1 = u1 + l1;
+    if (x > x1) continue;
+    if (!(x1 > x0)) return l1;
+    return l0 + ((l1 - l0) * (x - x0)) / (x1 - x0);
+  }
+  return 0;
+}
+
+/** Whether a film (`ShotTransitions.fast`) shows steps too quick for the eye in one steady flow (the default), or each exactly on its date. */
+export function inFlow(fast: 'flow' | 'dates' | undefined | null): boolean {
+  return fast !== 'dates';
 }

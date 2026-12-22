@@ -73,6 +73,9 @@ export function borderAt(view: View, p: Pt): { a: string; b: string | null; stat
   return a ? { a, b, states } : b ? { a: b, b: null, states } : null;
 }
 
+/** (D7008) The thing itself pressed, where the name's page is open: its own part; any other part stays open from one to the next. */
+const besideName = (part: string): { lookPart?: string } => (store.lookPart === 'name' ? { lookPart: part } : {});
+
 const drawingMark = (d: Drawing) => (view: View): Mark => {
   const project = (ll: [number, number]) => lonLatToScreen(view, ll[0], ll[1]) as Pt | null, lines: Pt[][] = [];
   for (const sh of d.shapes) {
@@ -83,14 +86,15 @@ const drawingMark = (d: Drawing) => (view: View): Mark => {
   return { lines };
 };
 
-/** (D7007) The disaster under a point: a strike on its sign, its burnt ground, within its rings or its danger zone; another kind on its own. */
+/** (D7007) The disaster under a point: on its sign, a strike's burnt ground, within its rings or its danger zone. */
 function disasterUnder(view: View, p: Pt): DisasterThing | null {
   const w = store.world, sp = w?.get('map_space', store.spaceId), at = sp?.kind === 'sphere' ? screenToLonLat(view, p[0], p[1]) : null;
   if (!w || !sp || !at) return null;
   const R = (sp.radius_m ?? 6371008.8) / 1000, id = disasterAt(w, store.spaceId, strikeDate(), at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare);
-  return id ? disasterThings(w).get(id) ?? null : null;
+  const th = id ? disasterThings(w).get(id) : null;
+  return th && !th.look?.flat ? th : null;
 }
-/** The nuclear strike under a point (what a look of strikes can be given to). */
+/** The nuclear strike under a point. */
 export const strikeUnder = (view: View, p: Pt): DisasterThing | null => { const th = disasterUnder(view, p); return th && strikeOf(store.world!, th.id); };
 
 /** Everything under a point of the map, the topmost first. `river`: a drawn river there, if one is. */
@@ -108,25 +112,36 @@ export function thingsUnder(view: View, p: Pt, river: string | null = null): Und
     key: `name:${l.entityId}`, words: `${nameOf(l.entityId)}: name`, opens: { selection: { kind: 'entity', id: l.entityId }, multi: null, drawingId: null, lookPart: 'name' },
     mark: () => { const [x, y] = turned(l.x, l.y); return { box: { x, y, w: l.w! + 8, h: l.h! + 8, angle: (l.angle ?? 0) + view.rotation } }; },
   });
-  // (D7007) A disaster, drawn over the land and all on it.
-  const th = disasterUnder(view, p);
-  if (th) out.push({
-    key: `strike:${th.id}`, words: th.name, opens: { selection: { kind: 'disaster', id: th.id }, multi: null, drawingId: null },
+  // (D7008) Names of cities and people, areas, lines and points.
+  for (const n of r.lastNames) {
+    if (!onTurnedLabel(ux, uy, n.x, n.y, n.w, n.h, n.angle, 1)) continue;
+    const row = w.get(n.on, n.id);
+    if (row) out.push({
+      key: `name:${n.id}`, words: `${row.name}: name`, opens: { selection: { kind: n.on, id: n.id }, multi: null, drawingId: null, lookPart: 'name' },
+      mark: () => { const [x, y] = turned(n.x, n.y); return { box: { x, y, w: n.w + 6, h: n.h + 4, angle: n.angle + view.rotation } }; },
+    });
+  }
+  // (D7007) A nuclear strike, or another disaster's sign: drawn over the land and all on it. (Another kind shown as its
+  // conditions lies over whole countries: under all else.)
+  const th = disasterUnder(view, p), low = th && th.kind !== 'nuclear' && !th.look?.appearance;
+  const disaster = th && ((): Under => ({
+    key: `disaster:${th.id}`, words: th.name, opens: { selection: { kind: 'disaster', id: th.id }, multi: null, drawingId: null },
     mark: (v) => { const s = strikesOfThing(th); let best: Pt | null = null, d = Infinity; for (let j = 0; j < s.n; j++) { const q = lonLatToScreen(v, s.lon[j], s.lat[j]); if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) < d) { best = q as Pt; d = Math.hypot(q[0] - p[0], q[1] - p[1]); } } return best && { ring: { x: best[0], y: best[1], r: 16 } }; },
-  });
+  }))();
+  if (disaster && !low) out.push(disaster);
   // People, then cities.
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     const q = lonLatToScreen(view, c.lon, c.lat), reach = Math.max(11, 'r' in c ? (c.r as number) * view.unit : 0);
     if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > reach) continue;
     const e = w.get('entity', c.entity);
-    if (e) out.push({ key: `entity:${e.id}`, words: `${e.name}: ${e.type_id === 'settlement' ? 'city' : 'person'}`, opens: { selection: { kind: 'entity', id: e.id }, multi: null, drawingId: null }, mark: (v) => { const at = lonLatToScreen(v, c.lon, c.lat); return at && { ring: { x: at[0], y: at[1], r: reach } }; } });
+    if (e) out.push({ key: `entity:${e.id}`, words: `${e.name}: ${e.type_id === 'settlement' ? 'city' : 'person'}`, opens: { selection: { kind: 'entity', id: e.id }, multi: null, drawingId: null, ...besideName(e.type_id === 'settlement' ? (cmd.entityStyle(e).icon ? 'symbol' : 'dot') : 'marker') }, mark: (v) => { const at = lonLatToScreen(v, c.lon, c.lat); return at && { ring: { x: at[0], y: at[1], r: reach } }; } });
   }
   // An area, a line or a point.
   const f = r.featureAt(ux, uy), row = f ? w.get('feature', f) : undefined;
   if (row) {
     const kind = w.get('layer', row.layer_id)?.kind;
     out.push({
-      key: `feature:${row.id}`, words: `${row.name}: ${kind === 'area' || kind === 'line' ? kind : 'point'}`, opens: { selection: { kind: 'feature', id: row.id }, multi: null, drawingId: null },
+      key: `feature:${row.id}`, words: `${row.name}: ${kind === 'area' || kind === 'line' ? kind : 'point'}`, opens: { selection: { kind: 'feature', id: row.id }, multi: null, drawingId: null, ...besideName(kind === 'area' ? 'fill' : kind === 'line' ? 'line' : 'symbol') },
       mark: () => {
         const at = r.lastFeatures.find((x) => x.id === row.id);
         if (!at) return null;
@@ -164,6 +179,7 @@ export function thingsUnder(view: View, p: Pt, river: string | null = null): Und
       mark: (v) => { const ids: number[] = []; for (const [k, list] of bordersIn(states)) if (k.split('|').includes(land)) for (const i of list) ids.push(i); return { lines: linesOf(v, ids) }; },
     });
   }
+  if (disaster && low) out.push(disaster);
   return out;
 }
 

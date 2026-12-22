@@ -105,7 +105,8 @@ A large task goes to a sub-session, made by the area's parent session with `crea
 repository, `source_revision` and `outcome_branch` the area's branch, the title "<Area> · <step>", and a prompt
 that names the step and tells it to read `CLAUDE.md`, this page and the area's page first. **One session of an
 area works at a time**; two at once only on parts that share no files. A session ends by joining (step 4) and by
-writing where things stand on the area's page.
+writing where things stand on the area's page. **Always pass the effort**: `max`, the user's
+wish for every sub-session (22 December); one started without it ran at low effort, by its own word.
 
 ## The control room
 

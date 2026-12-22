@@ -24,7 +24,8 @@ test('the ten classic looks are as they were on 22 December 2026: every pinned v
     const t = THEME_BY_ID.get(id), pin = PIN[id];
     assert.ok(t && t.builtin, `${id} is still shipped`);
     assert.equal(t.family, 'classic', `${id} is a classic look`);
-    assert.equal(t.name, pin.name);
+    // (D6009) But for its name's ending: since the template "Atlas" exists the classic one is shown as "Atlas (classic)".
+    assert.equal(t.name.replace(/ \(classic\)$/, ''), pin.name);
     assert.ok(Object.keys(pin.values).length >= 170, `${id}: the pin is whole`);
     for (const [key, v] of Object.entries(pin.values)) assert.equal(t.values[key], v, `${id}: ${key} is as it was`);
     assert.deepEqual(t.kinds, pin.kinds, `${id}: its kinds of star are as they were`);

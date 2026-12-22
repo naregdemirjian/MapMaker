@@ -52,24 +52,6 @@ float ridged(uvec2 I, vec2 fr, float octs, uint seed){
   }
   return s;
 }
-// Clumps within clumps: layers of noise all of the same strength, about -0.5 to 0.5 each, so that there is as much
-// contrast at every size, however far the map is zoomed in.
-float clumps(uvec2 I, vec2 fr, float octs, uint seed){
-  float s = 0.0, last = 0.0;
-  for (int i = 0; i < 16; i++){
-    float w = clamp(octs - float(i), 0.0, 1.0);
-    if (w <= 0.0) break;
-    vec2 p = fr * float(1 << i) + vec2(3.7, 11.9) * float(i);
-    vec2 fl = floor(p);
-    last = gnoise((I << uint(i)) + uvec2(ivec2(fl)), p - fl, seed + uint(i) * 131u);
-    s += w * min(1.0, 0.4 + 0.2 * float(i)) * last;   // (the largest clumps gentler: the clouds keep their own shapes)
-  }
-  return s;
-}
-// By how much the dust at a place is thinned or thickened by its clumps (the mean stays about 1).
-float clumped(uvec2 I, vec2 fr, float octs, uint seed, float strength){
-  return exp(strength * 2.6 * clumps(I, fr, octs, seed) - 0.11 * strength * strength * octs);
-}
 float smooth01(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 `;
 
@@ -87,9 +69,9 @@ export const FS_DUST = HEAD + NOISE + `
 uniform uvec2 uI[9]; uniform vec2 uF[9]; uniform uint uSeed[9];
 uniform vec2 uStep;            // cloud sizes to a point of the dust map
 uniform float uOct[9];         // how many layers each lattice gets at this zoom
-uniform float uAmount, uFrom, uTo, uWarp, uThreads, uKnots, uClump;
-uniform vec2 uClumpStep;       // clump sizes to a point of the dust map
-uniform float uClumpFlow;      // a cloud size in clump sizes
+uniform float uAmount, uFrom, uTo, uWarp, uThreads, uKnots;
+uniform float uGen;            // 0: the map's own dust. Above: a smaller generation of the same clouds, and how strongly it counts
+uniform float uGenFloor, uGenMost, uGenMean;
 layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
 void main(){
   vec2 p = gl_FragCoord.xy * uStep;
@@ -98,8 +80,8 @@ void main(){
   float env = fbm(uI[2], uF[2] + q * 0.40, uOct[2], uSeed[2]) + 0.5;
   float E = smooth01(uFrom, uTo, env);
   float Es = smooth01(uFrom - 0.10, uTo, env);
-  float d = 0.0, plain = 0.0;
-  if (Es > 0.0 && uAmount > 0.0) {
+  float d = 0.0;
+  if (Es > 0.0 && (uAmount > 0.0 || uGen > 0.0)) {
     float bil = fbm(uI[3], uF[3] + q * 1.25, uOct[3], uSeed[3]) + 0.5;
     float body = smooth01(0.42, 0.66, bil + 0.22 * (E - 0.5)) * E;
     vec2 f = p + 1.25 * uWarp * w;
@@ -109,12 +91,28 @@ void main(){
     d = body * (0.50 + uThreads * (0.85 * pow(fil, 1.7) + 0.30 * fine * fine * fil)) + Es * (0.05 + uThreads * (0.34 * pow(fil, 2.6) + 0.10 * fine * fine * fine));
     float knot = smooth01(0.68, 0.84, bil) * E * (0.7 + 0.6 * fil);
     d += 1.5 * knot * uKnots;
-    plain = d;
-    if (uClump > 0.0) d *= clumped(uI[8], uF[8] + gl_FragCoord.xy * uClumpStep + 1.25 * uWarp * w * uClumpFlow, uOct[8], uSeed[8], uClump);   // (drawn out along the flow, as the threads are)
   }
-  // (The dust; none of it a rift's; the dust without its clumps, which gives the clouds their relief.)
-  oDust = vec4(d * uAmount, 0.0, plain * uAmount, 0.0);
+  // (D6007) A smaller generation: what the dust and the glow in hand are multiplied by. Thin where these small clouds
+  // have gaps, heaped where they have banks, about 1 on average.
+  // (uGen 2 or more: the generation itself is handed over, to be counted in by FS_GENS at the weight the zoom gives it.)
+  if (uGen > 0.0) { float g = min(uGenMost, uGenFloor + (1.0 - uGenFloor) * d / uGenMean); if (uGen < 1.5) g = 1.0 - uGen + uGen * g; oDust = vec4(g); oEmis = vec4(g); return; }
+  // (The dust; none of it a rift's.)
+  oDust = vec4(d * uAmount, 0.0, d * uAmount, 0.0);
   oEmis = vec4(0.0);
+}
+`;
+
+/**
+ * (D6007) The generations that are coming in or going out near this zoom (uGens: up to four, one a channel), counted
+ * into the dust and the glow at their weights: what both are multiplied by.
+ */
+export const FS_GENS = HEAD + `
+uniform sampler2D uGens; uniform vec4 uW;
+layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
+void main(){
+  vec4 f = 1.0 - uW + uW * texelFetch(uGens, ivec2(gl_FragCoord.xy), 0);
+  float g = f.r * f.g * f.b * f.a;
+  oDust = vec4(g); oEmis = vec4(g);
 }
 `;
 
@@ -136,8 +134,8 @@ uniform uvec2 uI[7]; uniform vec2 uF[7]; uniform uint uSeed[7];
 uniform vec2 uStep;            // region sizes to a point of the dust map
 uniform vec2 uStart;           // the dust-map point at the box's corner
 uniform float uOct[7];
-uniform float uRift, uRagged, uRiftDepth, uClump, uClumpOct;
-uniform uvec2 uClumpI; uniform vec2 uClumpF, uClumpStep; uniform uint uClumpSeed; uniform float uClumpFlow;
+uniform float uRift, uRagged, uRiftDepth;
+uniform float uOwnDust, uOwnGlow;   // (D6012) this region's own: how thick its dust, how strong its glow (1: by the look)
 uniform vec3 uColour, uWarm, uCool;
 in vec2 vUv;
 layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
@@ -151,17 +149,17 @@ void main(){
   float bil = fbm(uI[3], uF[3] + u * 2.1, uOct[3], uSeed[3]) + 0.5;
   float body = smooth01(0.22, 0.95, wide * 1.65 + 0.38 * big + 0.45 * uRagged * (bil - 0.5) - 0.06) * smooth01(0.03, 0.30, wide);
   if (body <= 0.0) discard;
-  float clump = uClump > 0.0 ? clumped(uClumpI, uClumpF + gl_FragCoord.xy * uClumpStep + 0.6 * w * uClumpFlow, uClumpOct, uClumpSeed, uClump) : 1.0;
   // A rift: thick dust that takes hardly any light (the second number says how much of the dust here is a rift's).
-  if (uRift > 0.5) { float rd0 = body * (0.8 + 1.6 * bil) * uRiftDepth, rd = rd0 * (0.55 + 0.45 * min(clump, 2.0)); oDust = vec4(rd, rd, rd0, 0.0); oEmis = vec4(0.0); return; }
+  if (uRift > 0.5) { float rd = body * (0.8 + 1.6 * bil) * uRiftDepth * uOwnDust; oDust = vec4(rd, rd, rd, 0.0); oEmis = vec4(0.0); return; }
   float heart = smooth01(0.30, 1.0, wide * 1.4 + 0.60 * big);
   float thread = ridged(uI[4], uF[4] + u * 3.1 + 0.4 * vec2(w.y, -w.x), uOct[4], uSeed[4]);
   float lane = smooth01(0.52, 0.82, ridged(uI[5], uF[5] + u * 1.5, uOct[5], uSeed[5])) * smooth01(0.42, 0.66, fbm(uI[6], uF[6] + u, uOct[6], uSeed[6]) + 0.5);
-  float dens = pow(body, 1.3) * (0.25 + 1.15 * pow(heart, 1.5)) * (0.70 + 0.45 * smooth01(0.3, 0.8, bil) + 0.30 * pow(thread, 2.4)) * (0.45 + 0.55 * min(clump, 2.5));
+  float dens = pow(body, 1.3) * (0.25 + 1.15 * pow(heart, 1.5)) * (0.70 + 0.45 * smooth01(0.3, 0.8, bil) + 0.30 * pow(thread, 2.4));
   float t = smooth01(0.2, 1.35, dens);
   vec3 col = mix(uColour * 0.62 + uCool * 0.38, uColour * 0.50 + uWarm * 0.16 + 0.34, t);
-  oDust = vec4(body * lane * 1.5, 0.0, body * lane * 1.5, 0.0);
-  oEmis = vec4(col * dens * exp(-0.8 * lane * body), body);
+  float lanes = body * lane * uOwnDust;
+  oDust = vec4(lanes * 1.5, 0.0, lanes * 1.5, 0.0);
+  oEmis = vec4(col * dens * exp(-0.8 * lanes) * uOwnGlow, body);
 }
 `;
 
@@ -176,7 +174,7 @@ void main(){
   for (int i = -R; i <= R; i++){
     vec4 t = texelFetch(uSrc, clamp(at + d * i, ivec2(0), top), 0);
     float x = float(i), ka = exp(-x * x / (2.0 * uS1 * uS1)), kb = exp(-x * x / (2.0 * uS2 * uS2));
-    float first = mix(t.b, t.r, 0.3);   // the relief is that of the clouds, a little of their clumps
+    float first = t.r;   // (D6007) the relief is taken from the whole dust, its smaller generations and all
     a += ka * (uFirst == 1 ? first : t.g); wa += ka;
     b += kb * (uFirst == 1 ? first : t.b); wb += kb;
   }
@@ -247,7 +245,9 @@ void main(){
  * the nebulae's glow. Out: all of it, and the far sky alone.
  */
 export const FS_COMPOSE = HEAD + NOISE + `
-uniform sampler2D uDust, uEmis, uLight, uWay;
+uniform sampler2D uDust, uEmis, uLight, uWay, uGens;
+uniform vec4 uGenMade, uGenNow;      // the weights the dust map was made with, and those of this frame's zoom
+uniform float uGenOn;
 uniform float uH;                       // the picture's height in points
 uniform vec3 uMx, uMy;                  // a point of the picture to light-years on the map
 uniform vec4 uRect;                     // the dust map (light-years)
@@ -258,8 +258,16 @@ uniform vec2 uKey;
 uniform float uGSky, uGDust, uGLight, uGNeb;
 uniform mat2 uSkyM; uniform uvec2 uSkyI[3]; uniform vec2 uSkyF[3]; uniform uint uSkySeed;
 uniform float uSkyShare, uSkyGain, uSkySigma, uDustOn;
+uniform vec2 uSide, uMiddle, uHalf; uniform float uSideSky, uSideDust;   // (D6012) the side the galaxy's light comes from, on the picture
 layout(location = 0) out vec4 oAll; layout(location = 1) out vec4 oSky;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// While the zoom moves the dust map in hand is stretched: its generations are brought to the weights of the zoom
+// as it is now, so that they come in smoothly and nothing jumps when the fine picture follows.
+float genShift(vec2 uv){
+  if (uGenOn < 0.5) return 1.0;
+  vec4 g = texture(uGens, uv), f = (1.0 - uGenNow + uGenNow * g) / max(1.0 - uGenMade + uGenMade * g, vec4(1e-3));
+  return f.r * f.g * f.b * f.a;
+}
 float facing(vec2 g, vec2 l){ return dot(g, l) / ((length(g) + 0.012 * (uMeanDust + 1e-3)) * (length(l) + 1e-12)); }
 vec3 farSky(vec2 o){
   vec2 s = uSkyM * o;
@@ -284,15 +292,21 @@ vec3 farSky(vec2 o){
 }
 void main(){
   vec2 o = vec2(gl_FragCoord.x, uH - gl_FragCoord.y);
-  vec3 sky = farSky(o) * uGSky;
+  // (D6012) How far this point lies towards the side the galaxy's light comes from: -1 at the far edge, 1 at the near one.
+  float toSide = clamp(dot((o - uMiddle) / uHalf, uSide) / (abs(uSide.x) + abs(uSide.y)), -1.0, 1.0);
+  vec3 sky = farSky(o);
+  if (uSideSky > 0.0) { float s = 0.5 + 0.5 * toSide; sky += uSkyGlow * uSideSky * (0.25 * s + 3.2 * s * s * s * s); }
+  sky *= uGSky;
   oSky = vec4(sky, 1.0);
   if (uDustOn < 0.5) { oAll = vec4(sky, 1.0); return; }
   vec2 P = vec2(dot(uMx, vec3(o, 1.0)), dot(uMy, vec3(o, 1.0)));
   vec2 uv = (P - uRect.xy) / uRect.zw;
   vec2 px = 1.0 / vec2(textureSize(uDust, 0));
-  vec4 dd = texture(uDust, uv);
+  float shift = genShift(uv);
+  vec4 dd = texture(uDust, uv) * shift;
   float D = dd.r, Db = dd.b, rift = clamp(dd.a / max(D, 1e-4), 0.0, 1.0) * uRiftDark;
   vec3 l = texture(uDust, uv - vec2(px.x, 0.0)).rgb, r = texture(uDust, uv + vec2(px.x, 0.0)).rgb, b = texture(uDust, uv - vec2(0.0, px.y)).rgb, t = texture(uDust, uv + vec2(0.0, px.y)).rgb;
+  if (uGenOn > 0.5) { l *= genShift(uv - vec2(px.x, 0.0)); r *= genShift(uv + vec2(px.x, 0.0)); b *= genShift(uv - vec2(0.0, px.y)); t *= genShift(uv + vec2(0.0, px.y)); }
   vec2 gs = vec2(r.g - l.g, t.g - b.g) * 0.5 * uGrad, gb = vec2(r.b - l.b, t.b - b.b) * 0.5 * uGrad;
   vec3 I = texture(uLight, uv).rgb; vec2 way = texture(uWay, uv).xy;
   float shade = clamp(1.0 + uRelief * (0.30 * facing(gs, way) + 0.70 * facing(gb, way)), 0.25, 2.1);
@@ -308,11 +322,11 @@ void main(){
   float thick = smooth01(0.15, 1.6, Db);
   vec3 tone = mix(uThin, uThick, thick);
   float lit = (1.0 - exp(-D)) * exp(-0.50 * D), veil = (1.0 - exp(-0.8 * Db)) * exp(-0.35 * Db);
-  vec3 ambient = uAmbient * tone * (0.72 * lit * kshade + 0.26 * veil) * (1.0 - 0.85 * rift);
+  vec3 ambient = uAmbient * tone * (0.72 * lit * kshade + 0.26 * veil) * (1.0 - 0.85 * rift) * max(0.0, 1.0 + uSideDust * toSide);
   vec4 e0 = texture(uEmis, uv);
   vec3 e1 = textureLod(uEmis, uv, uLod1).rgb, e2 = textureLod(uEmis, uv, uLod2).rgb;
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
-  vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * exp(-1.2 * dd.a * uRiftDark);
+  vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * shift * exp(-1.2 * dd.a * uRiftDark);
   oAll = vec4(sky * trans + ambient * uGDust * uTintDust + scatter * uGLight * uTintLight + emis * uGNeb, 1.0);
 }
 `;
@@ -322,15 +336,16 @@ export const VS_STAR = HEAD + `
 layout(location = 0) in vec4 aStar;   // where it is on the picture (points, y down), how bright, how much of the dust lies before it
 layout(location = 1) in vec4 aTone;   // its colour; how strong
 layout(location = 2) in vec2 aUv;     // where it is on the dust map
+layout(location = 3) in vec4 aOwn;    // (D6012) its own look: how much wider its image, how much more halo, its rays (-1 never, 0 by the rule, 1 always)
 uniform sampler2D uDust; uniform vec2 uSize; uniform float uUnit, uDustOn; uniform vec3 uKappa;
-out vec2 vD; out vec2 vC; flat out vec4 vStar; flat out vec3 vCol;
+out vec2 vD; out vec2 vC; flat out vec4 vStar; flat out vec3 vCol; flat out vec3 vOwn;
 void main(){
   vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
   float reach = min(260.0, 10.0 + 46.0 * sqrt(max(aStar.z, 0.0)));
-  vD = c * reach; vC = c; vStar = aStar;
+  vD = c * reach; vC = c; vStar = aStar; vOwn = aOwn.xyz;
   vec3 att = uDustOn > 0.5 ? exp(-textureLod(uDust, aUv, 0.0).r * uKappa * aStar.w * 0.8) : vec3(1.0);
   vCol = aTone.rgb * att * aTone.a;
-  vec2 at = aStar.xy + vD * uUnit;
+  vec2 at = aStar.xy + vD * uUnit * aOwn.x;
   gl_Position = vec4(at.x / uSize.x * 2.0 - 1.0, 1.0 - at.y / uSize.y * 2.0, 0.0, 1.0);
 }
 `;
@@ -338,19 +353,22 @@ void main(){
 /** A star as a telescope shows a point of light: a hot core, a wide soft halo, and fine rays on the brightest. Out: all of it, and the core alone. */
 export const FS_STAR = HEAD + `
 uniform float uCore, uHalo, uHaloSize, uRays, uRaysFrom; uniform vec2 uTurn;
-in vec2 vD; in vec2 vC; flat in vec4 vStar; flat in vec3 vCol;
+in vec2 vD; in vec2 vC; flat in vec4 vStar; flat in vec3 vCol; flat in vec3 vOwn;
 layout(location = 0) out vec4 oAll; layout(location = 1) out vec4 oCore;
 void main(){
+  // (vD: the place within the image, in the design's points of a star of the usual size.)
   float r2 = dot(vD, vD), flux = vStar.z;
   float edge = 1.0 - smoothstep(0.78, 1.0, length(vC));
   float core = exp(-r2 / (2.0 * uCore * uCore)) / (6.2831853 * uCore * uCore);
-  float halo = pow(1.0 + r2 / (uHaloSize * uHaloSize), -1.55) * 0.030 * uHalo;
-  float wide = pow(1.0 + r2 / 676.0, -1.5) * 0.00022 * uHalo;
+  float halo = pow(1.0 + r2 / (uHaloSize * uHaloSize), -1.55) * 0.030 * uHalo * vOwn.y;
+  float wide = pow(1.0 + r2 / 676.0, -1.5) * 0.00022 * uHalo * vOwn.y;
   float hot = min(1.0, core * 6.0);
   vec3 c = vCol * (1.0 - hot * 0.55) + hot * 0.55 * max(max(vCol.r, vCol.g), vCol.b);
   vec3 all = flux * (core + (halo + wide) * edge) * c;
-  if (flux > uRaysFrom && uRays > 0.0) {
-    float k = (flux - uRaysFrom) * 0.0042 * uRays, L = 7.0 + 9.5 * sqrt(flux);
+  // (D6012) A star told always to have light spikes has them however faint it is, and whatever the look's rays are set to.
+  float over = vOwn.z > 0.5 ? max(flux - uRaysFrom, 5.0) : flux - uRaysFrom, rays = vOwn.z > 0.5 ? max(uRays, 1.0) : uRays;
+  if (over > 0.0 && rays > 0.0 && vOwn.z > -0.5) {
+    float k = over * 0.0042 * rays, L = 7.0 + 9.5 * sqrt(max(flux, vOwn.z > 0.5 ? 2.0 : 0.0));
     float u = vD.x * uTurn.x + vD.y * uTurn.y, w = -vD.x * uTurn.y + vD.y * uTurn.x;
     float sp = exp(-(w / 0.72) * (w / 0.72)) * exp(-abs(u) / L) / (1.0 + abs(u) / 6.0) + exp(-(u / 0.72) * (u / 0.72)) * exp(-abs(w) / L) / (1.0 + abs(w) / 6.0);
     all += k * sp * edge * (vCol * 0.7 + 0.3 * max(max(vCol.r, vCol.g), vCol.b));

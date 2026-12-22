@@ -1,38 +1,74 @@
-// The Library (D7004), the first of the lists at the left on the Looks page: the whole map's looks by their parts, and
-// the looks of one's own by kind, each a picture of itself with how many wear it. A press opens one at the right; a look
-// is dragged onto what is to wear it. Only the rows seen are drawn.
-import { useEffect, useRef, useState } from 'react';
-import { useStore, store } from '../store.ts';
-import { openMenu } from '../components/ContextMenu.tsx';
+// The Library (D7004, D7009), the first of the lists at the left on the Looks page: the whole map's looks by their
+// parts, and everything of the project, by the user's own groups, by kind or by the looks it wears, each with a small
+// picture of itself. A press opens a thing, a look or a group at the right, with Ctrl several are chosen; what is dragged
+// onto a group goes into it, a look dragged onto a thing is given to it. Only the rows seen are drawn.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useStore, store, type MenuItem } from '../store.ts';
+import { entityMenu, featureMenu, groupMenu, openMenu } from '../components/ContextMenu.tsx';
 import { ChangePicture } from '../components/ChangePicture.tsx';
+import { FillSwatch } from '../components/CountryFill.tsx';
+import { Fold } from '../components/Icon.tsx';
 import { SIGNS } from './look/Head.tsx';
 import { openWhole, wholeParts } from './look/LookPanel.tsx';
 import { startEffectDrag, startLookDrag } from '../effect-drag.ts';
+import { startThingsDrag } from '../library-drag.ts';
+import { groupThings, groupingItems } from '../group-things.ts';
+import { chosenLookMenu } from '../looks-stage.ts';
+import { showOnMap } from '../go-there.ts';
+import { choiceOf } from '../choose-things.ts';
 import { ownChangeItem, ownStrikeItem } from '../../render-engine/effects-catalogue.ts';
-import { CHANGE_LOOK } from '../../domain/change-look-commands.ts';
-import { lookNamed, looksOf, wearersOf, type NamedLook } from '../../domain/looks-store.ts';
+import { lookNamed, wearersOf, type NamedLook } from '../../domain/looks-store.ts';
 import type { ChangeLook } from '../../presentation/change-look.ts';
-import { PART_LOOKS, isPartLook, wornWords, type LookedKind, type PartLook } from '../../domain/part-looks.ts';
+import { isPartLook, pictured, wearing, wornWords, type LookedKind, type PartLook } from '../../domain/part-looks.ts';
+import { lookedEntity } from '../../domain/group-looks.ts';
+import { heldWithin } from '../../domain/groups.ts';
+import type { GroupThing } from '../../domain/group-commands.ts';
 import { LookPicture } from '../components/LookPicture.tsx';
-import { landEvents, lookMenu, openLook } from '../change-stage.ts';
-import { strikesHere, wornStrikes } from '../strike-stage.ts';
-import { STRIKE_LOOK, isStrikeLook } from '../../domain/strike-look-commands.ts';
-import { strikeCount, strikesOn } from '../../domain/disaster-things.ts';
+import { lookMenu, openLook } from '../change-stage.ts';
+import { chooseStrikes, strikeShown, strikesChosen, wornStrikes } from '../strike-stage.ts';
+import { isStrikeLook, type StrikeLook } from '../../domain/strike-look-commands.ts';
 import { StrikePicture } from './look/StrikeParts.tsx';
-import { ROW, libraryRows, seen, wornBy, type LibraryRow } from '../library-rows.ts';
+import { librarySig, librarySource, strikeWorn } from '../library-source.ts';
+import { ROW, libraryRows, seen, wornBy, type LibraryLook, type LibraryOrder, type LibraryRow, type LibraryThing } from '../library-rows.ts';
 
-const KIND_NAMES: Record<string, string> = { country: 'Countries', city: 'Cities', person: 'People', area: 'Areas', line: 'Lines', point: 'Points' };
+const HERE = ['name', 'cities', 'people', 'border', 'changes', 'strikes'];
+const WHOLE_OPENS: Record<string, string> = { name: 'labels', cities: 'cities', people: 'people', border: 'borders', changes: 'changes', strikes: 'strikes' };
+const ORDERS: Array<[LibraryOrder, string, string]> = [['groups', 'Groups', 'By your own groups'], ['kinds', 'Kinds', 'By what they are'], ['looks', 'Looks', 'By the looks they wear']];
+const keyOf = (t: GroupThing) => `${t.on}:${t.id}`;
 
-/** The parts of the whole map's look that are here (its names, cities, borders and border changes), and how many each holds. */
-function whole(s: typeof store): Array<{ id: string; name: string; note: string }> {
-  const w = s.world!, count = (types: string[]) => w.all('entity').filter((e) => types.includes(e.type_id)).length;
-  const holds: Record<string, () => string> = { name: () => String(count(['polity', 'faction'])), cities: () => String(count(['settlement'])), border: () => '', changes: () => String(landEvents(s).length), strikes: () => strikeCount(strikesOn(w, s.spaceId)).toLocaleString('en') };
-  return wholeParts(s).filter((t) => holds[t.id]).map((t) => ({ id: t.id, name: t.name, note: holds[t.id]() }));
+/** Who wears a look, in words; `short`: for the narrow list. */
+export function wornSaid(look: LibraryLook, short: boolean): string {
+  const w = store.world!, at = wearersOf(w, look.id);
+  if (look.kind === 'change') return wornBy(at, 'change', 'changes', short);
+  if (look.kind === 'strike') return wornStrikes(w, look.id, short);
+  const n = at.length, l = lookNamed(w, look.id);
+  return !n || !l ? 'not used' : short && n === at.filter((a) => a.on === 'entity' || a.on === 'feature').length ? String(n) : wornWords(w, l);
+}
+/** A look's small picture. */
+export function PictureOfLook({ id }: { id: string }) {
+  const l = lookNamed(store.world!, id);
+  return !l ? null : isPartLook(l) ? <LookPicture kind={l.kind as LookedKind} look={l.value as PartLook} /> : isStrikeLook(l) ? <StrikePicture look={l.value as StrikeLook} row /> : <ChangePicture look={(l as NamedLook<ChangeLook>).value} />;
+}
+/** Starts carrying a look: onto what is to wear it, or onto a group. */
+export function carryLook(id: string, e: PointerEvent<HTMLElement>): void {
+  const l = lookNamed(store.world!, id);
+  if (!l) return;
+  if (isPartLook(l)) startLookDrag(l, e); else startEffectDrag(isStrikeLook(l) ? ownStrikeItem(l) : ownChangeItem(l as NamedLook<ChangeLook>), e);
+}
+/** A thing as it is drawn on the map, small. */
+function PictureOf({ t }: { t: LibraryThing }) {
+  const w = store.world!;
+  if (t.on === 'disaster') return <StrikePicture look={strikeShown(w, { strike: t.id }).look} row />;
+  const e = t.on === 'entity' ? w.get('entity', t.id) : undefined, drawn = e && lookedEntity(w, e);
+  if (t.kind === 'other') return drawn ? <FillSwatch entity={drawn} /> : null;
+  return <LookPicture kind={t.kind as LookedKind} look={pictured(w, { on: t.on, id: t.id }, drawn?.color)} thing />;
 }
 
 export function LooksLibrary() {
   const s = useStore(), w = s.world, box = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState(''), [view, setView] = useState({ top: 0, height: 600 });
+  // Looks, strikes and groups marked with Ctrl beside what is chosen, to be carried together: known to the list alone.
+  const [marks, setMarks] = useState<GroupThing[]>([]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -40,43 +76,120 @@ export function LooksLibrary() {
     size.observe(el); el.addEventListener('scroll', look, { passive: true });
     return () => { size.disconnect(); el.removeEventListener('scroll', look); };
   }, []);
-  const at = s.designAll?.startsWith('look:') ? s.designAll.slice(5) : null;
-  const rows = w && s.lookWorld ? libraryRows(whole(s), [
-    ...Object.values(PART_LOOKS).map((k) => ({ id: k.id, name: KIND_NAMES[k.id], looks: looksOf(w, k) as NamedLook[], worn: (id: string, short: boolean) => { const l = lookNamed(w, id)!, n = wearersOf(w, id).length; return !n ? 'not used' : short && n === wearersOf(w, id).filter((a) => a.on === 'entity' || a.on === 'feature').length ? String(n) : wornWords(w, l); }, none: '' })).filter((k) => k.looks.length),
-    { id: 'change', name: 'Border changes', looks: looksOf(w, CHANGE_LOOK), worn: (id, short) => wornBy(wearersOf(w, id), 'change', 'changes', short), none: 'None of your own yet: + New look, at the right.' },
-    ...(strikesHere(s) || looksOf(w, STRIKE_LOOK).length ? [{ id: 'strike', name: 'Nuclear strikes', looks: looksOf(w, STRIKE_LOOK) as NamedLook[], worn: (id: string, short: boolean) => wornStrikes(w, id, short), none: 'None of your own yet: + New look, at the right.' }] : []),
-  ], search) : [];
-  // (A look opened from elsewhere, or just made or renamed, is brought into view.)
-  const index = at ? rows.findIndex((r) => r.id === at) : -1;
-  useEffect(() => { const el = box.current; if (el && index >= 0 && (index * ROW < el.scrollTop || (index + 1) * ROW > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, (index - 3) * ROW); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!w) return null;
+  const at = s.designAll?.startsWith('look:') ? s.designAll.slice(5) : null, grouped = !!w && w.rows('entity_group').length > 0;
+  const by: LibraryOrder = s.libraryBy && (s.libraryBy !== 'groups' || grouped) ? s.libraryBy : grouped ? 'groups' : 'kinds';
+  const parts = w ? wholeParts(s).filter((t) => HERE.includes(t.id)).map((t) => ({ id: t.id, name: t.name, note: '' })) : [], partSig = parts.map((p) => p.id).join(), sig = w ? librarySig(s) : '';
+  const { rows, found } = useMemo(() => (w ? libraryRows(librarySource(store, parts), by, search, (key, first) => store.collapsed.includes(key) !== first) : { rows: [], found: [] }), [sig, partSig, by, search, s.collapsed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = s.selection, strikes = sel?.kind === 'disaster' ? strikesChosen(sel.id).map((th) => th.id) : [];
+  const chosen = useMemo(() => new Set([...s.chosen('entity'), ...s.chosen('feature'), ...strikes, ...(sel?.kind === 'group' ? [sel.id] : []), ...(at ? [at] : []), ...marks.map((m) => m.id)]), [sel, s.multi, s.also, at, marks, strikes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (What was opened from elsewhere, just made or renamed is brought into view.)
+  const shown = at ?? (sel && 'id' in sel ? String(sel.id) : null), index = shown ? rows.findIndex((r) => r.id === shown) : -1;
+  useEffect(() => { const el = box.current; if (el && index >= 0 && (index * ROW < el.scrollTop || (index + 1) * ROW > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, (index - 3) * ROW); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const [from, to] = seen(rows.length, view.top, view.height);
-  const open = (r: LibraryRow) => {
-    if (r.row === 'look') openLook(r.id);
-    else if (r.row === 'whole') { s.set({ selection: null, multi: null }); openWhole(r.id); s.openPanel('looks'); }
+
+  /** What a row taken hold of takes with it: everything chosen and marked, where it is one of them. */
+  const carried = (t: GroupThing): GroupThing[] => {
+    const all = [...(store.selection?.kind === 'group' ? [] : groupThings()), ...marks], open = at ? [{ on: 'look', id: at } as const] : [];
+    const list = [...new Map([...all, ...(marks.length ? [] : open), ...(store.selection?.kind === 'group' ? groupThings() : [])].map((x) => [keyOf(x), x])).values()];
+    return list.some((x) => keyOf(x) === keyOf(t)) ? list : [t];
   };
-  const isOn = (r: LibraryRow) => (r.row === 'look' ? at === r.id : r.row === 'whole' && !s.selection && s.designAll === ({ name: 'labels', cities: 'cities', border: 'borders', changes: 'changes', strikes: 'strikes' } as Record<string, string>)[r.id]);
+  const toggleMark = (t: GroupThing) => setMarks((m) => {
+    const rest = m.filter((x) => keyOf(x) !== keyOf(t)), had = rest.length < m.length;
+    // (The look or the group open is the first of them.)
+    const first: GroupThing[] = m.length || had ? [] : at && at !== t.id ? [{ on: 'look', id: at }] : store.selection?.kind === 'group' && store.selection.id !== t.id ? [{ on: 'group', id: store.selection.id }] : [];
+    return had ? rest : [...first, ...m, t];
+  });
+  const order = useRef<LibraryRow[]>([]);
+  order.current = rows;
+  const pressThing = (t: LibraryThing, e: MouseEvent | KeyboardEvent) => {
+    const many = e.ctrlKey || e.metaKey;
+    if (!many) setMarks([]);
+    if (t.on === 'disaster') {
+      const now = store.selection?.kind === 'disaster' ? strikesChosen(store.selection.id).map((th) => th.id) : null;
+      if (many && now) { const next = now.includes(t.id) ? now.filter((x) => x !== t.id) : [t.id, ...now]; if (next.length) chooseStrikes(next[0], next); } else if (many) toggleMark({ on: 'disaster', id: t.id }); else chooseStrikes(t.id, [t.id]);
+      return;
+    }
+    store.pick(t.on, t.id, e, [...new Set(order.current.flatMap((r) => (r.row === 'thing' && r.thing.on === t.on ? [r.id] : [])))]);
+  };
+  const several = (n: number) => `${n} chosen`;
+  const menuOf = (r: LibraryRow, e: MouseEvent) => {
+    const wd = store.world!, t: GroupThing | null = r.row === 'thing' ? { on: r.thing.on, id: r.id } : r.row === 'look' ? { on: 'look', id: r.id } : r.row === 'group' ? { on: 'group', id: r.id } : null;
+    if (!t) return;
+    const all = carried(t);
+    if (all.length > 1 && !all.every((x) => x.on === 'entity')) {
+      const plain = all.every((x) => x.on === 'entity' || x.on === 'feature');
+      openMenu(e, plain ? chosenLookMenu() : groupingItems(all), several(all.length));
+      return;
+    }
+    if (all.length === 1 && marks.length) setMarks([]);
+    let items: MenuItem[] = [];
+    if (r.row === 'look') items = [...lookMenu(r.id).slice(0, -2), ...groupingItems(all), 'divider', ...lookMenu(r.id).slice(-1)];
+    else if (r.row === 'group') items = groupMenu(wd, r.id, heldWithin(wd, r.id).entities);
+    else if (r.row === 'thing') {
+      if (all.length === 1 && !chosen.has(r.id)) pressThing(r.thing, { ctrlKey: false, metaKey: false, shiftKey: false } as MouseEvent);
+      items = t.on === 'entity' ? entityMenu(wd, all.map((x) => x.id)) : t.on === 'feature' ? featureMenu(wd, [r.id]) : [{ label: 'Show on the map', testId: 'menu-show-on-map', run: () => chooseStrikes(r.id, [r.id]) }, ...groupingItems(all)];
+    }
+    openMenu(e, items, all.length === 1 ? r.name : several(all.length));
+  };
+  const press = (r: LibraryRow, e: MouseEvent | KeyboardEvent) => {
+    const many = e.ctrlKey || e.metaKey;
+    if (r.row === 'head') { if (r.fold) store.toggleCollapsed(r.fold); return; }
+    if (r.row === 'thing') { pressThing(r.thing, e); return; }
+    if (many && (r.row === 'look' || r.row === 'group')) { toggleMark({ on: r.row, id: r.id }); return; }
+    setMarks([]);
+    if (r.row === 'look') openLook(r.id);
+    else if (r.row === 'group') { if (!store.inHand?.('group', r.id)) store.set({ selection: { kind: 'group', id: r.id }, multi: null, designAll: null }); }
+    else if (r.row === 'whole') { store.set({ selection: null, multi: null }); openWhole(r.id); store.openPanel('looks'); }
+  };
+  const chooseFound = () => {
+    const list = found.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = found.map((t) => t.id);
+    setMarks([]);
+    if (list.length) store.set(choiceOf(list)); else if (only.length) chooseStrikes(only[0], only);
+  };
+  const can = found.filter((t) => t.on !== 'disaster').length || found.length;
+
+  const drawn = useMemo(() => {
+    const wd = store.world;
+    if (!wd) return null;
+    return rows.slice(from, to).map((r, i): ReactNode => {
+      const top = (from + i) * ROW, folds = (r.row === 'head' || r.row === 'look') && !!r.fold || (r.row === 'group' && r.holds), depth = 'depth' in r ? r.depth : 0, style = { top, paddingLeft: 8 + depth * 14 }, fold = r.row === 'group' ? `grp:${r.id}` : 'fold' in r ? r.fold : undefined;
+      if (r.row === 'words') return <div key={r.id} className="library-row muted" style={{ top }}>{r.name}</div>;
+      const twisty = folds ? <span className="twisty" title={(r as { open: boolean }).open ? 'Fold it away' : 'Show what is in it'} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); store.toggleCollapsed(fold!); }} data-testid={`library-fold-${r.name}`}><Fold open={(r as { open: boolean }).open} /></span> : <span className="twisty blank" aria-hidden="true" />;
+      const keys = { role: 'button', tabIndex: 0, onClick: (e: MouseEvent) => press(r, e), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(r, e); } } };
+      if (r.row === 'head') return <div key={`h-${r.id}`} {...(r.fold ? keys : {})} className={`library-row head${r.fold ? ' press' : ''}${r.depth ? ' under' : ''}`} style={style} data-drop={r.drop} aria-expanded={r.fold ? r.open : undefined} data-testid={`library-head-${r.id}`}>{twisty}<span className="row-name">{r.name}</span>{r.count !== undefined && <span className="muted">{r.count.toLocaleString('en')}</span>}</div>;
+      if (r.row === 'whole') return <div key={r.id} {...keys} className={`library-row press${!store.selection && store.designAll === WHOLE_OPENS[r.id] ? ' on' : ''}`} style={style} title={r.name} data-testid={`library-${r.id}`}>{twisty}<span className="part-sign">{SIGNS[r.id]}</span><span className="row-name">{r.name}</span></div>;
+      const on = chosen.has(r.id) ? ' on' : '', menu = (e: MouseEvent) => menuOf(r, e);
+      if (r.row === 'group') {
+        const g = wd.get('entity_group', r.id);
+        return <div key={r.id} {...keys} className={`library-row press group${on}`} style={style} title={r.note || r.name} data-drop={`group:${r.id}`} data-plays="" onPointerDown={(e) => startThingsDrag(carried({ on: 'group', id: r.id }), e)} onContextMenu={menu} data-testid={`library-group-${r.name}`}>{twisty}<span className="swatch" style={{ background: g?.color }} /><span className="row-name">{r.name}</span><span className="muted">{r.count.toLocaleString('en')}</span></div>;
+      }
+      if (r.row === 'look') {
+        const full = wornSaid(r.look, false), onto = r.look.kind === 'change' ? 'an event' : r.look.kind === 'strike' ? 'a nuclear strike' : 'what is to wear it';
+        return <div key={r.id} {...keys} className={`library-row press${on}`} style={style} data-plays="" title={`${r.name}: ${full}.${r.look.note ? ` “${r.look.note}”` : ''} Press to change it, or drag it onto ${onto} or a group`}
+          onPointerDown={(e) => { const all = carried({ on: 'look', id: r.id }); if (all.length > 1) startThingsDrag(all, e); else carryLook(r.id, e); }} onContextMenu={menu} data-testid={`library-look-${r.name}`}>{twisty}<span className="part-pic" aria-hidden="true"><PictureOfLook id={r.id} /></span><span className="row-name">{r.name}</span><span className="muted">{said(r.name, r.look.note) ?? wornSaid(r.look, true)}</span></div>;
+      }
+      const t = r.thing, { looks, byHand } = t.on === 'disaster' ? strikeWorn(wd, t.id) : wearing(wd, { on: t.on, id: t.id }), names = looks.filter((l) => l !== r.under).map((l) => lookNamed(wd, l)?.name).filter(Boolean), space = t.on === 'feature' ? wd.get('layer', wd.get('feature', t.id)?.layer_id ?? '')?.space_id : undefined, away = !!space && space !== store.spaceId;
+      return (
+        <div key={`${top}-${r.id}`} {...keys} className={`library-row press thing${on}${away ? ' away' : ''}`} style={style} data-plays="" data-drop={t.on === 'disaster' ? undefined : `${t.on}:${t.id}`} title={[r.name + (names.length ? `: ${names.join(', ')}${byHand ? ', and something set by hand' : ''}` : ''), t.note, away ? `On the map ${wd.get('map_space', space!)?.name}` : ''].filter(Boolean).join('\n')}
+          onDoubleClick={() => { if (t.on !== 'disaster') showOnMap(t.on, t.id); }} onPointerDown={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) startThingsDrag(carried({ on: t.on, id: t.id }), e); }} onContextMenu={menu} data-testid={`library-thing-${r.name}`}>
+          {twisty}<span className="part-pic" aria-hidden="true"><PictureOf t={t} /></span><span className="row-name">{r.name}</span>
+          {said(r.name, t.note, ...(t.also ?? [])) ? <span className="muted">{said(r.name, t.note, ...(t.also ?? []))}</span> : names.length ? <span className="muted">{names[0]}{names.length > 1 ? ` +${names.length - 1}` : ''}</span> : byHand ? <span className="by-hand" title="Something of its looks is set by hand" /> : null}
+        </div>
+      );
+    });
+  }, [rows, from, to, chosen, marks, search, s.designAll, s.selection, sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Found by its note or a name it had: those words, not what it wears. */
+  function said(name: string, ...others: Array<string | undefined>): string | undefined {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return words.length && !words.every((x) => name.toLowerCase().includes(x)) ? others.find((o) => o && words.some((x) => o.toLowerCase().includes(x))) : undefined;
+  }
+  if (!w) return null;
   return (
     <div className="library" data-testid="library">
-      <div className="list-filter"><input type="search" value={search} placeholder="Find a look" aria-label="Find a look" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" /></div>
-      <div className="library-rows" ref={box} data-testid="library-rows">
-        <div style={{ height: rows.length * ROW }}>
-          {rows.slice(from, to).map((r, i) => {
-            const top = { top: (from + i) * ROW };
-            if (r.row === 'head') return <div key={`h-${r.id}`} className="library-row head" style={top}>{r.name}</div>;
-            if (r.row === 'words') return <div key={r.id} className="library-row muted" style={top}>{r.name}</div>;
-            const l = r.row === 'look' ? (r.look as NamedLook<ChangeLook>) : null, thing = isPartLook(r.row === 'look' ? r.look : undefined) && r.row === 'look' ? r.look as NamedLook<PartLook> : null, strike = r.row === 'look' && isStrikeLook(r.look) ? r.look : null;
-            return (
-              <div key={r.id} role="button" tabIndex={0} className={`library-row press ${isOn(r) ? 'on' : ''}`} style={top} data-plays={l ? '' : undefined} title={r.row === 'look' ? `${r.name}: ${r.full}. Press to change it, or drag it onto ${thing ? 'what is to wear it' : strike ? 'a nuclear strike' : 'an event'}` : r.name}
-                onClick={() => open(r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }}
-                onPointerDown={thing ? (e) => startLookDrag(thing, e) : strike ? (e) => startEffectDrag(ownStrikeItem(strike), e) : l ? (e) => startEffectDrag(ownChangeItem(l), e) : undefined} onContextMenu={l ? (e) => openMenu(e, lookMenu(l.id), l.name) : undefined} data-testid={l ? `library-look-${l.name}` : `library-${r.id}`}>
-                {l ? <span className="part-pic" aria-hidden="true">{thing ? <LookPicture kind={thing.kind as LookedKind} look={thing.value} /> : strike ? <StrikePicture look={strike.value} row /> : <ChangePicture look={l.value} />}</span> : <span className="part-sign">{SIGNS[r.id]}</span>}
-                <span className="row-name">{r.name}</span><span className="muted">{r.note}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <div className="list-filter"><input type="search" value={search} placeholder="Find anything" aria-label="Find anything" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" />
+        {can > 1 && <button className="small" onClick={chooseFound} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
+      {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span></div>}
+      <div className="library-rows" ref={box} data-testid="library-rows"><div style={{ height: rows.length * ROW }}>{drawn}</div></div>
     </div>
   );
 }

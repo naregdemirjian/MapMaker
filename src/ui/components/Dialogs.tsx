@@ -31,6 +31,7 @@ import { HelpNote, Help } from './Help.tsx';
 import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { noteStep } from '../diary.ts';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -636,6 +637,7 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
       const r = await call();
       s.world!.applyDiffs(r.diffs);
       s.journal = r.journal;
+      if (r.journal.undoSeq) noteStep(id!, r.journal.undoSeq, r.journal.undoLabel ?? what, r.diffs);
       s.validateSelection();
       s.result(`Restored ${what}: the whole project, every map in it, is back at that moment.`, { label: 'Undo', run: () => s.undo() });
     } catch (e) {

@@ -32,13 +32,15 @@ export interface SpreadRaster {
    * above that ground the water stands before it rises (the sea's level there, if it started in the sea; else 0).
    */
   base?: number; start?: number;
+  /** (D13005) Worked out by the new ways (`spread-ways.ts`) and drawn by their program; absent: as before. */
+  ways?: 4;
 }
 /** The heights a spread reads: a planet's grid, or (D647) heights at a place (metres above the sea; NaN off the map). */
 export type SpreadGround = ElevationGrid | ((lon: number, lat: number) => number);
 export const NEVER = 1e9;
 
 /** A binary heap of cells by a float key, smallest first. */
-class Heap {
+export class Heap {
   keys: Float64Array; items: Int32Array; size = 0;
   constructor(n: number) { this.keys = new Float64Array(n); this.items = new Int32Array(n); }
   push(key: number, item: number): void {
@@ -63,7 +65,7 @@ class Heap {
 }
 
 /** A fixed pseudo-random number (0 to 1) for a cell, from a seed. */
-const hash = (k: number, seed: number) => { let h = (k * 374761393 + seed * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const hash = (k: number, seed: number) => { let h = (k * 374761393 + seed * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** Cells a spread's grid has along each side. */
 export const SPREAD_CELLS = 160;

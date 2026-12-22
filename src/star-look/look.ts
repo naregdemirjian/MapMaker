@@ -12,6 +12,7 @@ import type { MapSpaceRow } from '../world-model/schema.ts';
 import { FIELD, THEME_FIELDS, STAR_FIELDS, POWER_FIELDS, ROUTE_FIELDS, PLACE_FIELDS, REGION_FIELDS, ITEM_DEFAULTS, DRAWINGS, cleanValues, cleanValue, type DrawingPart, type LookValue, type LookValues, type LookField } from './fields.ts';
 import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, STAR_KINDS, themeProblem, derivedValues, routeKindsFor, type Theme, type StarKind } from './themes.ts';
 import { mix, isHex } from './colour.ts';
+import { SPACE_ITEM_DEFAULTS } from './space-fields.ts';
 import { isStarMap } from '../world-model/star-map.ts';
 
 export interface MapLook {
@@ -306,6 +307,8 @@ export function readThemeFile(text: string): Theme {
 /** What is drawn for one star, with everything above it settled. */
 export interface StarLook {
   symbol: string; scale: number; colour: string; symbolColour: string; glow: number; spikes: string;
+  /** (D6012) How strongly it lights the dust of Deep space, against other stars as bright (1: as they do). */
+  dustLight: number;
   nameShow: string; nameScale: number; nameColour: string; nameSide: string; dx: number; dy: number;
 }
 
@@ -314,6 +317,8 @@ export interface PowerLook {
   fill: number; glow: number; glowWidth: number; pattern: string; patternStrength: number; patternSize: number;
   line: string; lineWidth: number; lineTone: number; outer: number; outerWidth: number; nameSize: number;
   colour: string; second: boolean; name: string;
+  /** (D6009) Flat tints: the deeper band along the inside of the border. */
+  band: number; bandWidth: number; bandSoft: number;
 }
 
 /** What is drawn for one route, with everything above it settled. */
@@ -325,6 +330,8 @@ export interface RouteLook {
 /** What is drawn for one place and one region. */
 export interface PlaceLook { colour: string; scale: number; name: string }
 export interface RegionLook { colour: string; fill: number; clouds: number; name: string }
+/** (D6012) One region's own cloud in Deep space: how much of it there is, how ragged, how much it glows and hides, and which lot arranges it. */
+export interface RegionCloud { strength: number; ragged: number; glow: number; hides: number; seed: number }
 
 export interface ResolveOptions {
   /** Draw with this theme instead of the map's (a shot with its own theme, a picture in the gallery): the map's own changes to its theme are then left out; kinds, groups and single items still apply. */
@@ -394,7 +401,7 @@ export class Look {
     };
     return {
       symbol: get('star.symbol') as string, scale: get('star.scale') as number, colour: get('star.colour') as string, symbolColour: get('star.symbolColour') as string,
-      glow: get('star.glow') as number, spikes: get('star.spikes') as string,
+      glow: get('star.glow') as number, spikes: get('star.spikes') as string, dustLight: typeof get('star.dustLight') === 'number' ? get('star.dustLight') as number : 1,
       nameShow: get('name.show') as string, nameScale: get('name.scale') as number, nameColour: get('name.colour') as string, nameSide: get('name.side') as string,
       dx: get('name.dx') as number, dy: get('name.dy') as number,
     };
@@ -433,6 +440,7 @@ export class Look {
       line: get('territory.line') as string, lineWidth: get('territory.lineWidth') as number, lineTone: get('territory.lineTone') as number,
       outer: get('territory.outer') as number, outerWidth: get('territory.outerWidth') as number, nameSize: get('territory.nameSize') as number,
       colour, second, name: get('power.name') as string,
+      band: get('territory.band') as number, bandWidth: get('territory.bandWidth') as number, bandSoft: get('territory.bandSoft') as number,
     };
     this.powerCache.set(ck, hit);
     return hit;
@@ -483,6 +491,13 @@ export class Look {
     };
   }
 
+  /** (D6012) One region's cloud in Deep space: its own values over the look's (its raggedness follows the map's until it sets one). */
+  cloud(id: string): RegionCloud {
+    const mine = this.source.regions[id] ?? {};
+    const own = (key: string, or: number): number => (typeof mine[key] === 'number' ? mine[key] as number : or);
+    return { strength: own('region.strength', 1), ragged: own('region.ragged', this.num('nebula.ragged')), glow: own('region.glow', 1), hides: own('region.hides', 1), seed: Math.round(own('region.seed', 0)) };
+  }
+
   /** The colour of something that is not a power (a neutral zone, an alliance): its own, tinted like the rest. */
   tinted(own: string): string {
     const amount = this.num('territory.tintAmount');
@@ -522,7 +537,7 @@ export interface ShownValue {
 export function shownValue(look: MapLook, library: Theme[], s: LookScope, key: string, star?: { rank?: number; groups?: string[]; type?: string }): ShownValue {
   const theme = findTheme(look.theme, look, library);
   const field = FIELD.get(key);
-  const mapValue = (k: string): ShownValue => (look.set[k] !== undefined ? { value: look.set[k], from: 'map', own: false } : { value: theme.values[k] ?? ITEM_DEFAULTS[k] ?? '', from: theme.values[k] !== undefined ? 'theme' : 'rule', own: false });
+  const mapValue = (k: string): ShownValue => (look.set[k] !== undefined ? { value: look.set[k], from: 'map', own: false } : { value: theme.values[k] ?? ITEM_DEFAULTS[k] ?? SPACE_ITEM_DEFAULTS[k] ?? '', from: theme.values[k] !== undefined ? 'theme' : 'rule', own: false });
   const base = (): ShownValue => (field?.inherit && s.level !== 'map' ? mapValue(field.inherit) : mapValue(key));
   const routeKindOf = (type: string | undefined): ShownValue | null => {
     if (!type) return null;

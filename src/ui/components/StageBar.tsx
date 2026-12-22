@@ -25,7 +25,7 @@ import { useSides } from '../plan/turn.ts';
 import { setStrikeStage, stepStrike, strikeGround, strikePlayed, strikeSettings, strikeShown, strikeSubject, strikesChosen, wornStrikes, type StrikeSubject } from '../strike-stage.ts';
 import { SAMPLE_YIELDS, STRIKE_SAMPLES } from '../strike-samples.ts';
 import { isStrikeLook, strikeOf } from '../../domain/strike-look-commands.ts';
-import { strikeCount } from '../../domain/disaster-things.ts';
+import { disasterThings, strikeCount } from '../../domain/disaster-things.ts';
 import { StrikePicture } from '../panels/look/StrikeParts.tsx';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
@@ -47,7 +47,7 @@ function chosenName(s: ReturnType<typeof useStore>): string | null {
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }
   if (sel?.kind === 'feature') { const f = w.get('feature', sel.id); return f ? f.name || 'Unnamed' : null; }
   if (sel?.kind === 'event') { const e = w.get('event', sel.id); return e ? `Event: ${e.name}` : null; }
-  if (sel?.kind === 'disaster') { const n = strikeCount(strikesChosen(sel.id)), th = strikeOf(w, sel.id); return !th ? null : n > 1 && !(th.set && strikesChosen(sel.id).length === 1) ? `${n.toLocaleString('en')} strikes, shown: ${th.name}` : th.name; }
+  if (sel?.kind === 'disaster') { const n = strikeCount(strikesChosen(sel.id)), th = strikeOf(w, sel.id); return !th ? disasterThings(w).get(sel.id)?.name ?? null : n > 1 && !(th.set && strikesChosen(sel.id).length === 1) ? `${n.toLocaleString('en')} strikes, shown: ${th.name}` : th.name; }
   return null;
 }
 

@@ -66,6 +66,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   close in (the Amazon). Pictures: `pictures/finish-earth-2/`. Left: Alaska's lowlands at 50 km still soft (needs the
   open land at 2.4 km), the fade. **This sub-session has stopped; the planets' detailed land, the globe and the fade
   go to a fresh session.**
+- 22 December 2026: **an invented planet's detailed land done (D4009).** A simulated planet with detailed land is
+  coloured cell by cell as the Earth is close in, from its own heights and climate: snow on its high ranges, woods
+  climbing the wet slopes, deserts bare, from afar and in close-ups. Pictures: `pictures/planets/` (`full-1` to
+  `full-9`, then the sheets).
+- 22 December 2026: **the globe and the fade done (D4010, D4011).** On the globe a planet whose map has the
+  satellite colours is shown in them (one line in the Globe area's `globe-planet.ts`); the Earth's "Your map"
+  already was. Close in, the colours now come in over 0.45 s in place of a pop (a share for each nested grid in the
+  Earth area's `terrain-gl.ts`). Pictures: `pictures/planets/globe-sheet-*.jpg`, `fade-strip-earth.jpg`.
+  **Next in this session**: two Earth faults, the last proofs.
 
 ## What the user asked for
 
@@ -146,6 +155,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   memory here (15 GB): one at a time. NASA GIBS serves one Blue Marble picture only; the months are at
   `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone. Round two's rule (the one to build from) is `kit/step1b_paint.py`.
   The whole world at once needs every second cell only, or memory runs out.
+- **A planet's satellite colours close in** (D4009): its climate becomes a small picture
+  (`src/ui/mapcolour-source.ts`), the Earth's close-in routine colours each cell from it
+  (`src/terrain/mapcolour-climate.ts`, `mapcolour-close.ts`), `src/ui/mapcolour-sim.ts` hands the pictures to the
+  map. Photograph a planet with `kit/planet-close.e2e.ts` (its `README.md`): making a planet with Standard land
+  takes 6 minutes here, a view 30 to 140 s to rest (the relief's detail, in any look). The test browser draws by
+  software: a redraw of the terrain takes seconds, so nothing about smooth motion can be judged here.
 - **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
   mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is

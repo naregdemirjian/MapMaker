@@ -5,6 +5,7 @@ import type { World } from '../world-model/world.ts';
 import { shotWorld, type RestyleRow } from '../presentation/shot-looks.ts';
 import * as cmd from '../domain/commands.ts';
 import { groupStyle } from '../domain/group-looks.ts';
+import { groupsOver, heldWithin } from '../domain/groups.ts';
 
 /** The colour the things not designed are drawn in, alone: (D533, looks-94) pale, and see-through. */
 export const MUTED = '#a3acb5';
@@ -21,7 +22,7 @@ const political = (t: string) => t === 'polity' || t === 'faction';
 export function aloneWorld(world: World, keep: ReadonlySet<string>): World {
   const entity: Record<string, RestyleRow> = {}, entity_group: Record<string, RestyleRow> = {}, feature: Record<string, RestyleRow> = {};
   const keptGroups = new Set<string>();
-  for (const e of world.all('entity')) if (keep.has(e.id) && e.group_id) keptGroups.add(e.group_id);
+  for (const e of world.all('entity')) if (keep.has(e.id) && e.group_id && !keptGroups.has(e.group_id)) for (const g of groupsOver(world, e.group_id)) keptGroups.add(g.id);
   for (const e of world.all('entity')) {
     if (keep.has(e.id)) continue;
     const st = cmd.entityStyle(e);
@@ -48,8 +49,10 @@ export function aloneWorld(world: World, keep: ReadonlySet<string>): World {
  * members, a layer's countries (and areas, lines or points), an area, a line or a point itself, the countries and
  * places an event changes. Nothing chosen: null.
  */
-export function keptBy(world: World, sel: { kind: string; id?: string | number } | null, engine?: { assignmentsOf(id: string): Array<{ value: string | null }> } | null, multi?: { kind: string; ids: string[] } | null): Set<string> | null {
+export function keptBy(world: World, sel: { kind: string; id?: string | number } | null, engine?: { assignmentsOf(id: string): Array<{ value: string | null }> } | null, multi?: { kind: string; ids: string[] } | null, also?: { kind: string; ids: string[] } | null): Set<string> | null {
   if (!sel || typeof sel.id !== 'string') return null;
+  // (D7009) And those of the other table with them.
+  if (also) return new Set([...(keptBy(world, sel, engine, multi) ?? []), ...also.ids]);
   const id = sel.id;
   // (D7005) Several chosen together: each of them.
   if (multi && multi.kind === sel.kind && multi.ids.length > 1) {
@@ -59,7 +62,8 @@ export function keptBy(world: World, sel: { kind: string; id?: string | number }
   }
   if (sel.kind === 'entity') return world.get('entity', id) ? new Set([id]) : null;
   if (sel.kind === 'group') {
-    const ids = world.all('entity').filter((e) => e.group_id === id).map((e) => e.id);
+    // (D7009: everything in it, in the groups in it too.)
+    const h = heldWithin(world, id), ids = [...h.entities, ...h.features];
     return ids.length ? new Set([id, ...ids]) : null;
   }
   if (sel.kind === 'layer') {

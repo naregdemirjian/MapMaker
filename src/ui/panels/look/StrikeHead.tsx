@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useStore, store } from '../../store.ts';
 import { clearChosen, looksUi } from '../../disaster-looks-ui.ts';
-import { chooseStrikes, giveNamedStrike, giveReadyStrike, setStrikesAll, strikeSets, strikeShown, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
+import { chooseStrikes, giveNamedStrike, giveReadyStrike, setStrikesAll, strikeByHand, strikeSets, strikeShown, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
 import { sameIds } from '../../look-sets.ts';
 import { looksOf } from '../../../domain/looks-store.ts';
 import { STRIKE_LOOK, strikeLookOf } from '../../../domain/strike-look-commands.ts';
@@ -46,7 +46,7 @@ export function StrikeLookSelect({ strike }: { strike: string }) {
         {differs && <option value="?">They differ</option>}
         {before && !differs && <option value="">From before the looks</option>}
         {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`look:${l.id}`}>{l.name}{changed && worn?.id === l.id ? ', changed' : ''}</option>)}</optgroup>}
-        <optgroup label="Ready-made">{APPEARANCES.map((a) => <option key={a.id} value={a.id}>{a.name}{!differs && !before && !worn && look.appearance === a.id && (Object.keys(look.style).length || Object.keys(look.extras).length) ? ', changed' : ''}</option>)}</optgroup>
+        <optgroup label="Ready-made">{APPEARANCES.map((a) => <option key={a.id} value={a.id}>{a.name}{!differs && !before && !worn && look.appearance === a.id && strikeByHand(look) ? ', changed' : ''}</option>)}</optgroup>
       </select>
     </span></label>
   );

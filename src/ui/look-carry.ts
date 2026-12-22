@@ -4,17 +4,18 @@
 import type { World } from '../world-model/world.ts';
 import type { AnyRow, RowDiff } from '../world-model/schema.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
-import { run, cityStyle, entityStyle, generalLabelStyle, type CommandResult } from '../domain/commands.ts';
-import { groupStyle } from '../domain/group-looks.ts';
+import { run, cityStyle, entityStyle, type CommandResult } from '../domain/commands.ts';
+import { groupStyle, groupLooked } from '../domain/group-looks.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { effectsFor, layerLookOf, type EffectKind, type EffectWearer } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf } from '../render-engine/border-look.ts';
-import { LABEL_PLACE_KEYS, resolveLabelStyle } from '../render-engine/label-style.ts';
+import { LABEL_PLACE_KEYS } from '../render-engine/label-style.ts';
+import { citySizes, nameSeen, nameShown } from '../domain/name-looks.ts';
 import { featureColor, featureStyle, isFeatureKind } from '../render-engine/feature-style.ts';
 import type { PathStep } from '../presentation/shot-looks.ts';
 
 export type ManyTable = 'entity' | 'feature';
-/** Several things chosen together: `ids[0]` is the one whose settings are shown. */
+/** Several things chosen together: `ids[0]` is the one whose settings are shown, `table` where it is kept; (D7009) the others may be kept in the other. */
 export interface Many { table: ManyTable; ids: string[]; /** The layer whose looks a country without its own is drawn with. */ layerId?: string }
 
 type Obj = Record<string, unknown>;
@@ -24,6 +25,9 @@ const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(sort
 const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : plain(v) ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sorted(v[k])])) : v);
 const styleOf = (row: AnyRow | undefined): Obj => { const v = parseJSON<unknown>((row as { style?: string } | undefined)?.style || '{}', {}); return plain(v) ? v : {}; };
 const rowOf = (w: World, table: ManyTable, id: string) => w.get(table, id) as (AnyRow & { id: string; name: string; color?: string; style: string; type_id?: string; layer_id?: string; entity_id?: string; group_id?: string }) | undefined;
+
+/** (D7009) Where a thing is kept (no id is in both). */
+export const tableOf = (w: World, id: string): ManyTable => (w.get('entity', id) ? 'entity' : 'feature');
 
 /** What kind of thing a row is: a country, a city, a person, an area, a line, a point. */
 export type ThingKind = 'country' | 'city' | 'person' | 'thing' | 'area' | 'line' | 'point';
@@ -36,7 +40,7 @@ export function thingKind(w: World, table: ManyTable, id: string): ThingKind | n
 
 /** The settings of a style each kind of thing has: what is changed on a city and means nothing on a person is not put on it. */
 const TAKES: Record<string, ThingKind[]> = {
-  look: ['country', 'city', 'person', 'line'], fill: ['country'], border: ['country'], coast: ['country'], label: ['country'], ownColor: ['country', 'person', 'thing'],
+  look: ['country', 'city', 'person', 'line'], fill: ['country'], border: ['country'], coast: ['country'], label: ['country', 'city', 'person', 'area', 'line', 'point'], showName: ['area', 'line', 'point'], ownColor: ['country', 'person', 'thing'],
   cityLook: ['city'], alwaysShown: ['city'], icon: ['city', 'person'], markerSize: ['person'], route: ['person'], side: ['person'],
   width: ['area', 'line'], dash: ['area', 'line'], fillOpacity: ['area'], hatch: ['area'], contested: ['area'],
   arrow: ['line'], teeth: ['line'], flow: ['line'], flowSpeed: ['line'], symbol: ['point'], size: ['point'],
@@ -50,9 +54,9 @@ const WHICH: Record<string, string[]> = { fill: ['kind', 'asset'], icon: ['set',
 
 const NO_LOOK = { elevation: 0, opacity: 1, effects: [] };
 /** What the panel starts from when a thing has none of its own of a part (more than one: with and without its layer's). */
-function starts(w: World, m: Many, key: string): Obj[] {
+function starts(w: World, m: Many, key: string, table: ManyTable = m.table): Obj[] {
   const layer = parseJSON<Obj>(w.get('layer', m.layerId ?? '')?.style ?? '{}', {});
-  if (m.table === 'entity' && key === 'look') { const l = layerLookOf(layer.look); return [NO_LOOK, ...(l ? [{ elevation: l.elevation, opacity: l.opacity, effects: l.effects }] : [])]; }
+  if (table === 'entity' && key === 'look') { const l = layerLookOf(layer.look); return [NO_LOOK, ...(l ? [{ elevation: l.elevation, opacity: l.opacity, effects: l.effects }] : [])]; }
   if (key === 'border' || key === 'coast') { const b = layerBordersOf(layer.borders)?.[key === 'border' ? 'between' : 'coast']; return [...(b ? [b as unknown as Obj] : []), DEFAULT_BORDER as unknown as Obj]; }
   return [{}];
 }
@@ -173,6 +177,13 @@ export function changed(style: Obj, ops: Op[], kind: ThingKind): Obj {
     else at[last] = structuredClone(op.value);
     if ((k === 'label' || k === 'cityLook') && plain(out[k]) && !Object.keys(out[k] as Obj).length) delete out[k];
   }
+  // (D7008: a size that says what it is takes the place of one kept beside all cities'.)
+  if (kind === 'city' && plain(out.cityLook) && ops.some((o) => o.path[0] === 'label' || o.path[0] === 'cityLook')) {
+    const c = out.cityLook as Obj;
+    if (plain(out.label) && (out.label as Obj).sizeScale !== undefined) delete c.nameSize;
+    if (c.dotScale !== undefined) delete c.dotSize;
+    if (!Object.keys(c).length) delete out.cityLook;
+  }
   return out;
 }
 
@@ -181,6 +192,38 @@ function coloured(style: Obj, table: ManyTable, kind: ThingKind): Obj {
   if (table === 'feature') return style;
   return kind === 'city' ? { ...style, cityLook: { ...(style.cityLook as Obj ?? {}), colored: true } } : { ...style, ownColor: true };
 }
+
+// ---- (D7009) From a country, a city or a person to an area, a line or a point, and back: the same setting has its own place in each
+
+/** A setting's place in the other table (null: it has none there). A name shown or not is asked for as `hidden` of its letters. */
+function placeIn(table: ManyTable, path: PathStep[]): PathStep[] | null {
+  const [a, b, c] = path;
+  if (table === 'feature') return a === 'color' ? ['style', 'color'] : b === 'look' ? (c === 'effects' ? ['style', 'effects', ...path.slice(3)] : null) : path;
+  if (a === 'style' && b === 'color') return ['color'];
+  if (b === 'effects') return ['style', 'look', ...path.slice(1)];
+  return b === 'showName' ? ['style', 'label', 'hidden'] : b === 'label' ? path : null;
+}
+/** What was changed on the first, as changes of a thing of the other table. */
+function across(w: World, m: Many, id: string, kind: ThingKind, ops: Op[], colour?: string): { ops: Op[]; color?: string } {
+  const feature = m.table === 'entity', out: Op[] = [], had = (op: Op): FxOp[] => op.fx ?? [{ do: 'whole', list: [] }];
+  const none = feature ? undefined : (kind === 'country' ? starts(w, m, 'look', 'entity').at(-1)! : NO_LOOK);
+  let color: string | undefined;
+  const shown = (on: boolean) => { if (feature) out.push({ path: ['showName'], value: on }); else { const is = nameShown(w, { table: 'entity', ids: [id] }); if (is !== on) out.push({ path: ['label', 'hidden'], value: on ? undefined : true, from: {} }, ...(on && styleHidden(w, id) === undefined ? [{ path: ['label', 'hidden'], value: false, from: {} }] : [])); } };
+  for (const op of ops) {
+    const [a, b] = op.path;
+    if (feature) {
+      if (a === 'look') { if (b === 'effects' || op.value === undefined) out.push({ path: ['effects'], fx: had(op) }); }
+      else if (a === 'label' && b === 'hidden') shown(op.value !== true);
+      else if (a === 'label') out.push(op);
+    } else if (a === 'color') color = typeof op.value === 'string' ? op.value : undefined;
+    else if (a === 'effects') out.push({ path: ['look', 'effects'], fx: had(op), from: none });
+    else if (a === 'showName') shown(op.value !== false);
+    else if (a === 'label') out.push(op);
+  }
+  if (feature && colour !== undefined) out.push({ path: ['color'], value: colour });
+  return { ops: out, color };
+}
+const styleHidden = (w: World, id: string) => (styleOf(w.get('entity', id) as AnyRow | undefined).label as Obj | undefined)?.hidden;
 
 // ---- The change carried over
 
@@ -191,10 +234,10 @@ export function manyWords(kinds: Array<ThingKind | null>): string {
   for (const k of kinds) if (k) n.set(k, (n.get(k) ?? 0) + 1);
   return [...n].map(([k, c]) => `${c} ${NOUNS[k][c === 1 ? 0 : 1]}`).join(', ');
 }
-export const kindsOf = (w: World, m: Many): Array<ThingKind | null> => m.ids.map((id) => thingKind(w, m.table, id));
+export const kindsOf = (w: World, m: Many): Array<ThingKind | null> => m.ids.map((id) => thingKind(w, tableOf(w, id), id));
 
-const put = (w: World, m: Many, label: string, next: Map<string, { color?: string; style: string }>): RowDiff[] => run(w, label, (tx) => {
-  for (const [id, n] of next) { const r = rowOf(w, m.table, id); if (r && (r.style !== n.style || (n.color !== undefined && r.color !== n.color))) tx.patch(m.table, id, n.color === undefined ? { style: n.style } : { color: n.color, style: n.style }); }
+const put = (w: World, label: string, next: Map<string, { color?: string; style: string }>): RowDiff[] => run(w, label, (tx) => {
+  for (const [id, n] of next) { const t = tableOf(w, id), r = rowOf(w, t, id); if (r && (r.style !== n.style || (n.color !== undefined && r.color !== n.color))) tx.patch(t, id, n.color === undefined ? { style: n.style } : { color: n.color, style: n.style }); }
 }).diffs;
 
 /**
@@ -212,8 +255,14 @@ export function carried<T>(w: World, e: Engine, fn: (w: World, e: Engine) => Com
   const now = rowOf(w, m.table, id)!, next = new Map<string, { color?: string; style: string }>();
   const ops = changesOf(w, m, styleOf(before), styleOf(now)), colour = now.color !== before.color ? now.color : undefined;
   for (const other of m.ids.slice(1)) {
-    const row = rowOf(w, m.table, other), kind = thingKind(w, m.table, other);
+    const table = tableOf(w, other), row = rowOf(w, table, other), kind = thingKind(w, table, other);
     if (!row || !kind || other === id) continue;
+    if (table !== m.table) {
+      // (D7009: kept in the other table: the same settings, where it has them.)
+      const to = across(w, m, other, kind, ops, colour), st = changed(styleOf(row), to.ops, kind);
+      next.set(other, to.color !== undefined && table === 'entity' ? { color: to.color, style: JSON.stringify(coloured(st, table, kind)) } : { style: JSON.stringify(st) });
+      continue;
+    }
     if (at) {
       // (The other one in the first's place, on a copy: the change is made on it as it is.)
       const there = rowOf(at, m.table, id)!, asIt = { ...row, id } as AnyRow;
@@ -227,7 +276,7 @@ export function carried<T>(w: World, e: Engine, fn: (w: World, e: Engine) => Com
       next.set(other, { ...(colour !== undefined ? { color: colour } : {}), style: JSON.stringify(st) });
     }
   }
-  const more = put(w, m, r.label, next);
+  const more = put(w, r.label, next);
   return { ...r, diffs: [...r.diffs, ...more], label: `${manyWords(kindsOf(w, m))}: ${opt.name || plainLabel(r.label)}` };
 }
 /** A look given whole, as it fits another thing: only what its kind has, only effects that work on it, none doubled. */
@@ -251,27 +300,28 @@ const plainLabel = (l: string) => l.replace(/ of (".*"|\d+ things)$/, '').replac
 // ---- Whether they have the same, and making them alike
 
 /** A row read once, for many settings. */
-export interface Read { id: string; color: string; style: Obj; shown: Obj }
+export interface Read { id: string; table?: ManyTable; color: string; style: Obj; shown: Obj }
 /** Each one's settings: its own (`style`), and as they show with what it takes from its layer, its group or all of its kind (`shown`). */
 export function readMany(w: World, m: Many): Read[] {
-  const labels = generalLabelStyle(w), cities = cityStyle(w);
-  const from = m.table === 'entity' ? { look: starts(w, m, 'look').at(-1)!, border: starts(w, m, 'border')[0], coast: starts(w, m, 'coast')[0] } : null;
+  const cities = cityStyle(w), named = (table: ManyTable, id: string) => ({ hidden: !nameShown(w, { table, ids: [id] }), ...nameSeen(w, { table, ids: [id] }) });
+  const start = { look: starts(w, m, 'look', 'entity').at(-1)!, border: starts(w, m, 'border', 'entity')[0], coast: starts(w, m, 'coast', 'entity')[0] };
   return m.ids.flatMap((id) => {
-    const r = rowOf(w, m.table, id);
+    const table = tableOf(w, id), r = rowOf(w, table, id), from = table === 'entity' ? start : null;
     if (!r) return [];
-    const style = styleOf(r);
+    const style = r.type_id === 'settlement' ? citySizes(cities, styleOf(r)) : styleOf(r);
     if (!from) {
       const l = w.get('layer', r.layer_id ?? ''), kind = l && isFeatureKind(l.kind) ? l.kind : 'area';
       const color = featureColor(kind, l?.style, r.style, w.get('entity', r.entity_id ?? '')?.color);
-      return [{ id, color, style, shown: { ...featureStyle(kind, l?.style, r.style), effects: style.effects, color } as Obj }];
+      return [{ id, table, color, style, shown: { ...featureStyle(kind, l?.style, r.style), effects: style.effects ?? [], color, label: { ...named(table, id), effects: (style.label as Obj | undefined)?.effects } } as Obj }];
     }
-    const g = w.get('entity_group', r.group_id ?? ''), gs = g ? groupStyle(g) : undefined, st = entityStyle(r);
+    const g = groupLooked(w, r.group_id), gs = g ? groupStyle(g) : undefined, st = entityStyle(r);
     const city = r.type_id === 'settlement', color = city && !st.cityLook?.colored ? cities.color : g && gs?.colorMembers && !st.ownColor ? g.color : r.color ?? '';
     const own = (k: string) => (plain(style[k]) ? style[k] as Obj : null);
-    return [{ id, color, style, shown: {
+    return [{ id, table, color, style, shown: {
       ...style, look: own('look') ?? from.look, border: own('border') ?? from.border, coast: own('coast') ?? from.coast,
-      label: { hidden: !!(st.label?.hidden ?? gs?.label?.hidden), ...resolveLabelStyle(labels, gs?.label, st.label), ...(own('label')?.effects ? { effects: own('label')!.effects } : {}) },
-      cityLook: { dotSize: 1, nameSize: 1, ...st.cityLook }, markerSize: st.markerSize ?? 1, alwaysShown: st.alwaysShown === true,
+      // (A city's name in the colour of its dot: the dot's, not the name's own.)
+      label: { ...named(table, id), ...(city && st.cityLook?.colored && own('label')?.color === undefined ? { color: cities.label?.color ?? cities.color } : {}), effects: own('label')?.effects },
+      cityLook: { dotScale: cities.dotSize, ...own('cityLook') }, markerSize: st.markerSize ?? 1, alwaysShown: st.alwaysShown === true,
       icon: st.icon && { size: 1, look: 'plain', turn: 'auto', ...st.icon }, fill: st.fill && { fit: 'fill', pieces: 'auto', play: 'loop', speed: 1, start: 0, gapKm: 500, tileSize: 120, off: false, ...st.fill },
     } }];
   });
@@ -294,9 +344,11 @@ function at(r: Read, path: PathStep[]): unknown {
 /** Whether a setting is not the same on all of them. */
 export function differ(rows: Read[], path: PathStep[]): boolean {
   if (rows.length < 2) return false;
-  const first = JSON.stringify(sorted(at(rows[0], path)) ?? null);
-  if (at(rows[0], path) === NONE) return false;
-  return rows.some((r) => { const v = at(r, path); return v !== NONE && JSON.stringify(sorted(v) ?? null) !== first; });
+  // (D7009: of both tables: each asked where it keeps it; whether a name shows is asked of all alike.)
+  const home = rows[0].table, both = rows.some((r) => r.table !== home), seen = both && path[1] === 'showName' ? ['style', 'label', 'hidden'] as PathStep[] : path;
+  const first = JSON.stringify(sorted(at(rows[0], seen)) ?? null);
+  if (at(rows[0], seen) === NONE) return false;
+  return rows.some((r) => { const p = r.table === home ? seen : placeIn(r.table!, seen), v = p ? at(r, p) : NONE; return v !== NONE && JSON.stringify(sorted(v) ?? null) !== first; });
 }
 
 const raw = (r: Read, path: PathStep[]): unknown => { let v: unknown = r.style; for (const s of path.slice(1)) { if (typeof s === 'string') v = plain(v) ? v[s] : undefined; else v = Array.isArray(v) ? v[findFx(v as Fx[], s.where.kind, s.nth)] : undefined; } return v; };
@@ -305,8 +357,33 @@ const raw = (r: Read, path: PathStep[]): unknown => { let v: unknown = r.style; 
 export function madeAlike(w: World, m: Many, paths: PathStep[][], name: string): CommandResult {
   const rows = readMany(w, m), first = rows[0], next = new Map<string, { color?: string; style: string }>();
   for (const r of rows.slice(1)) {
-    const kind = thingKind(w, m.table, r.id)!;
+    const kind = thingKind(w, tableOf(w, r.id), r.id)!;
     let st = structuredClone(r.style), color: string | undefined;
+    if (r.table !== m.table) {
+      // (D7009) Of the other table: what the first has there, as if just given it.
+      const ops = paths.flatMap((path): Op[] => {
+        const [a, k, x] = path as string[];
+        if (a === 'color' || k === 'color') return m.table === 'feature' ? [{ path: ['color'], value: first.color }] : [];
+        if (k === 'showName' || (k === 'label' && x === 'hidden')) return [m.table === 'feature' ? { path: ['showName'], value: !(first.shown.label as Obj).hidden } : { path: ['label', 'hidden'], value: (first.shown.label as Obj).hidden === true || undefined }];
+        if (k === 'effects' || (k === 'look' && x === 'effects')) {
+          const list = (k === 'effects' ? first.style.effects : (first.shown.look as Obj | undefined)?.effects) as Fx[] | undefined ?? [], step = path[k === 'effects' ? 2 : 3] as Extract<PathStep, object> | undefined, key = path.at(-1) as string;
+          if (!step) return [{ path: k === 'effects' ? ['effects'] : ['look', 'effects'], fx: [{ do: 'whole', list }] }];
+          const i = findFx(list, step.where.kind, step.nth);
+          return i < 0 ? [] : [{ path: k === 'effects' ? ['effects'] : ['look', 'effects'], fx: [{ do: 'set', kind: step.where.kind, nth: step.nth, to: { [key]: list[i][key] } }] }];
+        }
+        if (k !== 'label') return [];
+        const own = (first.style.label ?? {}) as Obj;
+        if (x) return [{ path: ['label', x], value: own[x], from: {} }];
+        const mine = plain(st.label) ? Object.fromEntries(Object.entries(st.label).filter(([y]) => KEEP.label.includes(y))) : {};
+        st.label = { ...(bare('label', own) as Obj), ...mine }; delete (st.label as Obj).hidden;
+        return m.table === 'entity' ? [{ path: ['label', 'hidden'], value: (first.shown.label as Obj).hidden === true || undefined }] : [];
+      }), to = across(w, m, r.id, kind, ops, m.table === 'entity' && paths.some((p) => p[0] === 'color') ? first.color : undefined);
+      st = changed(st, to.ops, kind);
+      if (plain(st.label) && !Object.keys(st.label).length) delete st.label;
+      if (to.color !== undefined && r.table === 'entity') { color = to.color; st = coloured(st, 'entity', kind); }
+      next.set(r.id, { ...(color !== undefined ? { color } : {}), style: JSON.stringify(st) });
+      continue;
+    }
     for (const path of paths) {
       if (path[0] === 'color') {
         // (A city drawn as all cities are: the others too.)
@@ -334,23 +411,23 @@ export function madeAlike(w: World, m: Many, paths: PathStep[][], name: string):
     next.set(r.id, { ...(color !== undefined && m.table === 'entity' ? { color } : {}), style: JSON.stringify(st) });
   }
   const words = manyWords(kindsOf(w, m));
-  return { label: `${words}: ${name} alike`, diffs: put(w, m, name, next), result: undefined };
+  return { label: `${words}: ${name} alike`, diffs: put(w, name, next), result: undefined };
 }
 
 /** What a part shared by different kinds holds. */
-export const sharedPaths = (table: ManyTable, part: string): PathStep[][] => (table === 'entity' ? (part === 'colour' ? [['color']] : part === 'effects' ? [['style', 'look', 'effects']] : part === 'symbol' ? [['style', 'icon']] : [])
-  : part === 'effects' ? [['style', 'effects']] : part === 'name' ? [['style', 'showName']] : part === 'line' ? [['style', 'color'], ['style', 'width'], ['style', 'dash']] : [['style', 'color']]);
+export const sharedPaths = (table: ManyTable, part: string): PathStep[][] => (table === 'entity' ? (part === 'colour' ? [['color']] : part === 'effects' ? [['style', 'look', 'effects']] : part === 'symbol' ? [['style', 'icon']] : part === 'name' ? [['style', 'label']] : [])
+  : part === 'effects' ? [['style', 'effects']] : part === 'name' ? [['style', 'showName'], ['style', 'label']] : part === 'line' ? [['style', 'color'], ['style', 'width'], ['style', 'dash']] : [['style', 'color']]);
 
 /** What a part of the panel holds, for *Make all alike* and for finding those with the same look there. */
 export function partPaths(kind: ThingKind, part: string, border: 'border' | 'coast' = 'border'): PathStep[][] {
   const st = (...keys: string[]): PathStep[][] => keys.map((k) => ['style', k]), look = (...keys: string[]): PathStep[][] => keys.map((k) => ['style', 'look', k]);
-  if (kind === 'country') return part === 'border' ? st(border) : part === 'effects' ? look('effects', 'elevation') : part === 'name' ? st('label') : part === 'fill' ? [['color'], ...look('opacity'), ...st('fill')] : [];
+  if (part === 'name' && kind !== 'thing') return kind === 'country' || kind === 'city' || kind === 'person' ? st('label') : st('showName', 'label');
+  if (kind === 'country') return part === 'border' ? st(border) : part === 'effects' ? look('effects', 'elevation') : part === 'fill' ? [['color'], ...look('opacity'), ...st('fill')] : [];
   if (part === 'effects') return kind === 'city' || kind === 'person' ? look('effects') : st('effects');
-  if (kind === 'city') return part === 'dot' ? [['color'], ['style', 'cityLook', 'dot'], ['style', 'cityLook', 'dotSize'], ...st('alwaysShown')] : part === 'name' ? [['style', 'cityLook', 'nameSize']] : part === 'symbol' ? st('icon') : [];
+  if (kind === 'city') return part === 'dot' ? [['color'], ['style', 'cityLook', 'dot'], ['style', 'cityLook', 'dotScale'], ...st('alwaysShown')] : part === 'symbol' ? st('icon') : [];
   if (kind === 'person') return part === 'marker' ? [['color'], ...st('icon', 'markerSize')] : part === 'route' ? st('route', 'side') : [];
   if (kind === 'thing') return [['color']];
   const colour: PathStep[][] = [['style', 'color']];
-  if (part === 'name') return st('showName');
   if (kind === 'area') return part === 'line' ? [...colour, ...st('width', 'dash')] : [...colour, ...st('fillOpacity', 'hatch', 'contested')];
   if (kind === 'line') return part === 'ends' ? st('arrow', 'teeth', 'flow', 'flowSpeed') : [...colour, ...st('look', 'width', 'dash')];
   return [...colour, ...st('symbol', 'size')];

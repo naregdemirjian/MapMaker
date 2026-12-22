@@ -84,3 +84,46 @@ which; asked where ours is worse than the reference).
 - Verdict: "No… it cannot stand beside the reference without excuse."
 
 One mend round followed (LOG R17); the judges did not see it.
+
+## Round 4 (22 December 2026): the two ways and today's app. `blind-3.jpg`
+
+Ten pictures from above, 800 pixels square, by `kit5/blind5.py`: A (the made history, round 3's last), F (the
+design with shaped random fields, round 4), today's app, and 7 photographs (M51, M83, M101, NGC 2841 and three
+more from the earlier tests). One judge, told only that some are computer-made.
+
+**Result: all three of ours named, no photograph miscalled.** Sure: F 97 % (the easiest to tell), A 93 %, today's
+app 80 % (the hardest). Tells: F "smeared, brush-like streaks around the core and flat white painted arm bands";
+A "hard-edged pasted-looking core and a thin pencil-line dust lane ... like a drawn stroke"; today's "same-sized
+confetti dots sprinkled evenly along every arm". Shared: "perfectly centred, nearly circular face-on framing with
+empty black surround, no background galaxies, no spiked foreground stars, and pink regions all one flat colour".
+Note: the test rewards tidiness less than expected: the app's drawn picture was harder to tell than either new way.
+
+## Round 5 (22 December 2026): two layouts of the new way, the history and today's app. `blind-4.jpg`, `blind-5.jpg`
+
+Eleven pictures, 800 pixels square, by `kit5/blind6.py`: the new way in layout (a) and layout (b), A (the made
+history, `full/r3b-mw-top.jpg`), today's app, and the 7 photographs of round 4. **Three fresh judges each time, the
+same pictures in three orders**, told only that some may be computer-made. Run twice: on the first whole pictures
+(`blind-4.jpg`: a3, b3) and after one round of mends (`blind-5.jpg`: a4, b4; layout (a) from another lot so the two
+do not share a middle).
+
+**Result, both times: all four of ours named by all three judges; no photograph miscalled.** How sure (the three
+judges, then the mean):
+
+| | first pictures | after the mends |
+|---|---|---|
+| Today's app | 85, 80, 85: **83 %** | 80, 80, 88: **83 %** |
+| A, the history | 90, 93, 93: 92 % | 88, 90, 92: 90 % |
+| New way, layout (a) | 92, 95, 94: 94 % | 93, 93, 93: 93 % |
+| New way, layout (b) | 93, 96, 95: 95 % | 93, 93, 93: 93 % |
+
+**The mark (today's app, 80 %) is not beaten.** Tells of the new way, first pictures: "saturated magenta blobs in
+strings", "flat lavender arm patches", "smooth disc with a sharp inner boundary", and the two layouts sharing one
+middle ("a clear generator signature"). After the mends: "identical round hot-pink dots", "brush-stroke dust
+dabs", "soft airbrushed disc", "sharp-edged cream core". Today's app: "same-sized confetti blobs", "neat
+concentric rings". A: "smeared, swirled-paint texture", "hard-edged pasted core". Shared by all of ours, every
+judge: centred, face-on, whole in the frame with a tidy round edge; an empty sky (no far galaxies, no spiked
+stars, equal pin-points); no resolved star grain or sensor noise.
+
+Notes: three judges agree within a few points, so one judge was a fair measure before. Half of what they name is
+not the galaxy at all (framing, sky, grain): no mend of arms or dust moves those. Two of ours in one set tell on
+each other.
