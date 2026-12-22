@@ -3047,7 +3047,7 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .modal.gallery { width: min(1010px, 94vw); }
 /* (start-54) A map card's Beta badge on a line of its own, its note opened by a click. */
 /* (dialogs-20, dialogs-21, D552) The poster's window at the side, its sheet's picture larger. */
-.modal.poster-dialog { width: min(760px, 62vw); }
+.modal.poster-dialog, .modal:has(> .in-out) { width: min(760px, 62vw); } /* (D684) The ways out, or in, are one window: its tabs stand still as one goes from one to another. */
 .poster-preview-side { flex: 0 1 390px; min-width: 200px; text-align: center; }
 .modal-actions .spacer { flex: 1; }
 /* (dialogs-39, D552) The keyboard shortcuts by group, with a search box. */
@@ -3095,6 +3095,7 @@ body:has(.modal-back.see-through) .space-find { right: 420px; }
 @media (min-width: 1000px) {
   body:has(.modal-back.see-through:not(.at-left) > .modal) .toasts { right: 496px; }
   body:has(.modal-back.see-through:not(.at-left) > .modal.wide) .toasts { right: 666px; }
+  body:has(.modal > .in-out) .toasts { right: calc(min(760px, 62vw) + 26px); }
 }
 .dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */

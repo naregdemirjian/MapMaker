@@ -3,7 +3,7 @@ import { featureMenu } from './ContextMenu.tsx';
 
 /** (D537, history-41, history-51) A new city or person, named, placed where the map was clicked (from the date viewed). */
 async function newThingHere(type: 'settlement' | 'character', ll: [number, number]): Promise<void> {
-  const name = await store.askText(type === 'settlement' ? 'New city' : 'New character', 'Its name', '', 'Create');
+  const name = await store.askText(type === 'settlement' ? 'New city' : 'New person', 'Its name', '', 'Create');
   if (!name?.trim()) return;
   const id = store.execute((wd) => cmd.createEntity(wd, { type_id: type, name: name.trim() }));
   if (!id) return;
@@ -1807,7 +1807,7 @@ export function MapView() {
       const ll = screenToLonLat(view, p[0], p[1]);
       if (!ll) return;
       // (D537, history-41) Nothing chosen to place: the click offers a new city or a new character there.
-      if (!s.placeValue) { openMenu(e, [{ label: 'New city here…', testId: 'place-new-city', run: () => void newThingHere('settlement', ll) }, { label: 'New character here…', testId: 'place-new-character', run: () => void newThingHere('character', ll) }], 'Nothing chosen to place'); return; }
+      if (!s.placeValue) { openMenu(e, [{ label: 'New city here…', testId: 'place-new-city', run: () => void newThingHere('settlement', ll) }, { label: 'New person here…', testId: 'place-new-character', run: () => void newThingHere('character', ll) }], 'Nothing chosen to place'); return; }
       const who = s.placeValue;
       placeHere(who, ll);
       store.set({ selection: { kind: 'entity', id: who } });

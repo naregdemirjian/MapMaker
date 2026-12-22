@@ -87,7 +87,7 @@ export const PASS_DEFS: ExportPassDef[] = [
   { name: 'features', label: 'Areas, lines and points', blend: 'Normal', passes: ['features'], overlays: false, background: false, note: 'claims, zones, routes, front lines, battles' },
   { name: 'cities', label: 'Cities', blend: 'Normal', passes: ['cities'], overlays: false, background: false, note: 'city dots and names' },
   { name: 'labels', label: 'Labels', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
-  { name: 'characters', label: 'Characters', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'character markers and names' },
+  { name: 'characters', label: 'People', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'their markers and names' },
   { name: 'overlays', label: 'Texts (the date, title, text boxes and callouts)', blend: 'Normal', passes: [], overlays: true, background: false, note: 'the date, the title, text boxes and callouts' },
 ];
 

@@ -221,7 +221,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
         {busy && <p className="muted" data-testid="library-busy">{busy}</p>}
         <div className="modal-actions">
           <button disabled={!flatNow} onClick={() => void saveAsStart()} title={flatNow ? 'This map, whole, as a start for new maps (New map › Start with); it travels in packs' : 'Open a flat map to save it as a start'} data-testid="library-save-start">Save this map as a start…</button>
-          <label className="file-button" title="Adds what a pack holds; ones this project has are updated">Bring in a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
+          <label className="file-button" title="Adds what a pack holds; ones this project has are updated">Import a pack…<input type="file" accept=".json,application/json" onChange={(e) => { void bring(e.target.files?.[0]); e.target.value = ''; }} data-testid="library-bring" /></label>
           <button disabled={!own || !!busy} onClick={() => void save()} title={own ? 'All of yours (kinds, stamps, layouts, looks, starts, pictures…) in one file with the pictures they use, for other projects' : 'Nothing of your own to save yet'} data-testid="library-save">Save as a pack…</button>
           <button disabled={!own || !!busy} onClick={() => void saveShared()} title={own ? 'All of yours into the shared library, which every project sees' : 'Nothing of your own to save yet'} data-testid="library-save-shared">Save to the shared library…</button>
           <button onClick={close}>Done</button>

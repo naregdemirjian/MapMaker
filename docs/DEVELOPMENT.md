@@ -9,6 +9,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D684** (22 December): `src/ui/in-out.ts` (**a new way out of the app, or in, is a line of `WAYS`**, its window has `<InOutTabs>` on top, `components/InOut.tsx`); `entityTypeName()` in `commands.ts` says a kind's name.
 - **D683** (22 December): the project's home. `src/ui/home/Home.tsx`, `Read.tsx` (the story to read), `left.ts` (where one was: what a room must have back is told to `whereLeft` and `putBack` there). `store.home`,
   `openHome(chapter?)`, `leaveReading()`; `atHome()` and `runCommand()` in `commands.ts` (**a new command that works on the project as a whole goes into `AT_HOME`**; menus run commands by `runCommand`, never `c.run`).
 - **D682** (22 December): saved views. `src/domain/views.ts`: `SavedView`, `savedViews(w)`, `keepView`, `removeView` (one `meta` row each, `view:<id>`); `src/ui/saved-views.ts`: `viewNow()` (**what a room

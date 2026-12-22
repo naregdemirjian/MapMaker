@@ -302,7 +302,7 @@ export function MapGallery() {
   const firstStep = (k: MapKind, first: boolean) => {
     const hist = { label: 'Go to History', run: () => store.jumpTo('history') };
     if (!first) { if (k !== 'customsolar') s.toast('A new map. To reach it from another map, link the two (Map › Link this map to another…).', 'info', { label: 'Link it…', run: () => store.askLink({ mode: 'map', spaceId: store.spaceId }) }); return; }
-    if (k === 'earth') s.toast('Next: draw who holds what with the Territory brush (B), or add today’s countries (Map › Add today’s countries…).', 'info');
+    if (k === 'earth') s.toast('Next: draw who holds what with the Territory brush (B), or add today’s countries (Events › Add today’s countries…).', 'info');
     else if (k === 'round') s.toast('A globe of plain sea: draw countries on it in History.', 'info', hist);
     else if (k === 'planet' || k === 'paleo') s.toast('Next: draw countries and their history in History.', 'info', hist);
     else if (k === 'flat' || k === 'region' || k === 'city') s.toast(k === 'city' ? 'Start with Layout at the left: the streets first.' : 'Start with Ground at the left.', 'info');

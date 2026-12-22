@@ -41,9 +41,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and the camera "Everything
   visible" shows it whole, white to deep red); molten rock's mirror glint of its star is not drawn (step 9). The
   parent's to place: the globe opens in "Your map", lit by a lamp, where a hot planet is painted hot but does not
-  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009). For step 3's first Windows check:
-  read how long each kind of world's drawing takes there ("prepared by the card", D1010). **Next: step 3 (clouds and
-  air).**
+  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009); in Map Studio's satellite colours
+  (D4003) a lava world is a pale desert with nothing molten, on the map and in "Your map" ("Photo" is the same in
+  either colours). For step 3's first Windows check: read how long each kind of world's drawing takes there
+  ("prepared by the card", D1010). **Next: step 3 (clouds and air).**
+- 22 December 2026: an own planet's globe opens where its flat map stood, or at a saved view, as the Earth's (D1011).
 
 ## What the user asked for
 

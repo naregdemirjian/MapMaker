@@ -490,7 +490,7 @@ try {
     /** The three files written from the Export data window; the app's words about them and where they are. */
     const write = async (part: boolean) => {
       await page.getByTestId('menu-file').click(); // (D530: in the File menu)
-      await page.getByTestId('command-data-export').click();
+      await page.getByTestId('command-export').click(); await page.getByTestId('export-data-export').click();
       await page.getByTestId('data-export-dialog').waitFor();
       for (const k of ['map', 'events', 'entities', 'relations', 'features']) await page.getByTestId(`data-${k}`).uncheck();
       for (const k of ['gltf', 'osm', 'gpkg']) await page.getByTestId(`data-${k}`).check();

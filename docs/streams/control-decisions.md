@@ -28,6 +28,16 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
 
 **Looked at in their place** (for the main sessions to look at again):
 
+- **Globe, step 2, heat** (D1007 to D1011; 22 December, 21:55 UTC; its sheets, and a lava world made in the app, the joined copy at
+  `1995fc79`). Good, nothing goes back. Asked for next: the map on the globe follows the date (being built); a hot world's
+  globe opens in "Photo", where the glow is, while nothing is drawn on its map (the session proposes first); whether a
+  planet's globe ever shows the Earth's picture first (a note of Map Studio's; not seen with a new planet). **Step 3, clouds and
+  air, waits for the main session**: the session read "Continue on max effort" as the user's go at 21:44, but it was typed at
+  19:25:39, with the change of model, and had waited behind the running turn. It prepares step 3, builds nothing of it.
+- **Map Studio, satellite colours of planets** (D4014, D4015; 22 December, 22:00 UTC; its sheets and full-size pictures). Good, the best
+  beside the Earth so far. Asked for: a pole that never thaws stays white on a world with seas (planet 11's is bare brown in
+  a white ring). For the main session: the frozen sea ends along an almost ruler-straight line from afar; smooth tubes, the
+  uplift's strokes, on high dry land close in; a dry world's first, coarse land has edges in steps like building blocks.
 - **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
   Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
   the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a

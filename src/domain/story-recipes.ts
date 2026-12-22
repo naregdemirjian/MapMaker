@@ -42,10 +42,10 @@ export const RECIPES: Recipe[] = [
     after: () => 'Right-click an event, "Make it a section", for a heading across all the columns.',
     make: () => base({ theme: 'paper', lines: 'groups', meet: false, ruler: 'time', direction: 'down', style: { layout: { form: 'columns' }, cards: { show: 'all', width: 200, lines: 3 }, names: { stem: 12 } } }) },
   { id: 'journeys', name: 'Journeys', like: 'like the storyline chart',
-    answers: { lines: 'Each character (from the map), or who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' },
+    answers: { lines: 'Each person (from the map), or who takes part; meet', ruler: 'Even, down', sections: 'Chosen events (the three books)', look: 'Plain: thin lines, marks for battles' },
     // (D636) Time down the page now; the sections chosen by the user. (D649) Where characters are placed on the maps,
     // their real journeys: a line for each, meeting where they are at one place; else who takes part, as ticked.
-    after: (c) => (c.travellers ? 'Each character placed on the map has a line; their lines meet where they are at one place at one time. "Make it a section" on an event for a book.'
+    after: (c) => (c.travellers ? 'Each person placed on the map has a line; their lines meet where they are at one place at one time. "Make it a section" on an event for a book.'
       : 'Tick who takes part in each event (its Properties) for their lines; "Make it a section" on an event for a book.'),
     make: (c) => base({ theme: 'paper', lines: c.travellers ? 'characters' : 'takesPart', meet: true, direction: 'down' }) },
   // (D642) Lasting events (a life, a reign) as bars with their names inside, on the lines of who takes part (D648: and

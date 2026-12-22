@@ -61,6 +61,27 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D684. The workflow's last rules: one Export, one Import, one name for each thing (22 December 2026)
+
+**Files of other areas touched:** `FlatSend.tsx`, `FlatBringIn.tsx`, `FlatLibrary.tsx`, `FlatLinked.tsx`, `FlatBuild.tsx` (their words; the first two stand at the side of the map), `ImportBorders.tsx`,
+`PosterDialog.tsx`, `star/StarPanels.tsx` (a tool bar shown nowhere taken out; "People"), `star/Territory.tsx` (a heading).
+
+**Why.** D656, ideas 66 to 70. The File menu had five lines for files going out and coming in ("Import borders", "Bring in drawings", "Export data", "Export a poster", "Send to"), each a window with a name of its own.
+
+**What.**
+- **File › Export… and File › Import…**: one window each, the ways to do it as tabs at its top (Poster, Data, Drawing programs, Shots; Borders, Drawings and data), only those the map viewed can use. The way used last opens. All
+  stand at the right, the map left to be seen (idea 68). Each way is still a command of its own, found by Find, and the buttons elsewhere lead to the same window.
+- **One word for it**: Import and Export; "Bring in" and "Send to" are gone. (The plan said "one Bring in window"; Import is the word every program has beside Export.)
+- **People** everywhere for what was "Characters" in the lists, tools and texts and "People" in Find, Looks, the diary and the home. A kept project says so too; its data and its files' names are as they were.
+- The view is "Plain map" in the View menu too. Two texts named the wrong menu (New map is in Map, Add today's countries in Events).
+- Already so, looked at and left: maps with the chapters told on them (62), shots by chapter (64; from a saved view: D682), a row's ☰ and its right click the same menu (67).
+- The app-wide keys have one meaning in every room; the letters of the tools are those of the tools in front of one (66). Changing them would undo what the hand has learnt: left.
+
+**Left:** where a style is used (63: the Looks area's); the lists at the left on star maps (65: "later" in the plan); a window of shifting borders that nothing opens (the borders' area).
+
+**Checked.** In the app: both windows on the example and on a town, the tabs standing still from one to another, the last way remembered; every label of the five rooms read once for two names of one thing.
+All ordinary tests. The changed lines of the long tests (menu lines that became tabs) were not run.
+
 ### D683. The workflow, stage 8: the project's home, and the story so far to read (22 December 2026)
 
 **Files of other areas touched:** `star/StarPanels.tsx` (the Project tab before Stars), `e2e/star-map.e2e.ts`, `e2e/desktop.e2e.ts` (a project opened by its tile opens on its home: one click more).

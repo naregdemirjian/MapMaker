@@ -2,6 +2,8 @@
 // map (roads, the user's kinds, a new layer…), all of it changeable, where it lands, and brings it in as one undo step.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { InOutTabs } from './InOut.tsx';
+import { wayTitle } from '../in-out.ts';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { flatOf, groupName, thingById, type FlatGroup } from '../../domain/flat.ts';
@@ -33,7 +35,8 @@ function BringChooser({ onClose }: { onClose: () => void }) {
   const [over, setOver] = useState(false);
   const read = (fl: FileList | null) => { if (fl?.length) void bringInFiles([...fl], shownMapView()?.view ?? null); };
   return (
-    <DialogFrame title="Bring in" testId="flat-bring" onClose={onClose}>
+    <DialogFrame title={wayTitle('import', 'Import drawings and data')} label="Import drawings and data" testId="flat-bring" onClose={onClose} wide side>
+      <InOutTabs kind="import" on="flat-bring" />
       <div className={over ? 'drop-over' : ''} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files); }}>
         <p className="muted">GeoJSON, DXF (text), SVG and Photoshop files, as things of this map: roads, land, buildings, names, pictures. Files sent from here (with their where-file) come back in place. You can also drop files on the map.</p>
         <label className="file-button">Choose files… <span className="muted">or drop them here</span><input type="file" multiple accept={BRING_ACCEPT} onChange={(e) => { read(e.target.files); e.target.value = ''; }} data-testid="flat-bring-files" /></label>
@@ -77,7 +80,7 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
       }
       if (pics.length) await preloadImages(pics.map((x) => x.sh.pic?.file).filter((x): x is string => !!x));
       const plan = bringPlan(b, rows, choices, place, f, kinds);
-      const ids = store.execute((w) => bringIn(w, spaceId, plan, `Bring in ${b.file}`, (t) => ontoHere(w, t)));
+      const ids = store.execute((w) => bringIn(w, spaceId, plan, `Import ${b.file}`, (t) => ontoHere(w, t)));
       if (ids) {
         // (D640) A linked file: what came in noted, so that the next time it is not offered again.
         const hooks = bringPending()?.hooks;
@@ -98,7 +101,7 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
     } catch (e) { store.toast(`Could not bring it in: ${(e as Error).message}`, 'error'); } finally { setBusy(false); }
   };
   return (
-    <DialogFrame title={`Bring in ${b.file}`} testId="flat-bring" onClose={onClose} wide>
+    <DialogFrame title={`Import ${b.file}`} testId="flat-bring" onClose={onClose} wide>
       <div className="flat-bring">
         <p className="muted" data-testid="flat-bring-what">{FORMAT[b.format]}{b.unitName ? `, in ${b.unitName}` : ''}: {rows.reduce((n, r) => n + r.count, 0).toLocaleString('en')} shapes in {b.layers.length} layer{b.layers.length === 1 ? '' : 's'}.{more > 0 ? ` Then ${more} more file${more === 1 ? '' : 's'}.` : ''}</p>
         <div className="flat-bring-top">
@@ -145,7 +148,7 @@ function BringOne({ b, more, view, onClose }: { b: Brought; more: number; view: 
         <div className="modal-actions">
           <button onClick={onClose}>Cancel</button>
           {more > 0 && <button onClick={() => { bringNext(); store.set({}); }}>Skip this file</button>}
-          <button className="primary" disabled={busy || !coming} onClick={() => void go()} data-testid="flat-bring-go">{busy ? 'Bringing in…' : coming ? `Bring in ${coming.toLocaleString('en')} shape${coming === 1 ? '' : 's'}` : 'Every layer is left out'}</button>
+          <button className="primary" disabled={busy || !coming} onClick={() => void go()} data-testid="flat-bring-go">{busy ? 'Importing…' : coming ? `Import ${coming.toLocaleString('en')} shape${coming === 1 ? '' : 's'}` : 'Every layer is left out'}</button>
         </div>
       </div>
     </DialogFrame>

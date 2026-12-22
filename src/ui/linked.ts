@@ -94,7 +94,7 @@ async function act(pid: string, list: LinkView[]): Promise<void> {
       if (!(await Api.linkClaim(pid, l.id, l.now!).catch(() => ({ ok: false }))).ok) continue;
       l.seen = l.now;
       if (l.kind === 'edit') await takeIn(pid, l);
-      else if (l.target === 'photoshop' || l.target === 'drawing') store.toast(`${l.file} was saved in another program.`, 'info', { label: 'Bring in what\'s new', run: () => void bringBack(l.id) }, { stay: true });
+      else if (l.target === 'photoshop' || l.target === 'drawing') store.toast(`${l.file} was saved in another program.`, 'info', { label: 'Import what\'s new', run: () => void bringBack(l.id) }, { stay: true });
       continue;
     }
     if (l.kind === 'send' && l.sync && linkState(l) === 'ours' && !busy.has(l.id)) {

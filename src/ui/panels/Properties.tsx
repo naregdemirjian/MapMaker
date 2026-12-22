@@ -333,7 +333,7 @@ function StudioSummary({ kind, id }: { kind: 'entity' | 'event'; id: string }) {
   const w = s.world!;
   const e = kind === 'entity' ? w.get('entity', id) : null, ev = kind === 'event' ? w.get('event', id) : null;
   if (!e && !ev) return null;
-  const type = e ? w.get('entity_type', e.type_id)?.name : ev ? w.get('event_type', ev.type_id)?.name : '';
+  const type = e ? cmd.entityTypeName(w, e.type_id) : ev ? w.get('event_type', ev.type_id)?.name : '';
   const span = ev ? `${fmt(fromStore(ev.start_day, ev.start_ms), 'day')}${ev.end_day !== null && ev.end_day !== undefined ? ` – ${fmt(fromStore(ev.end_day, ev.end_ms ?? 0), 'day')}` : ''}` : '';
   return (
     <div className="panel studio-summary" data-testid="studio-summary">
@@ -617,7 +617,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li><b>Fill</b> a block between streets with streets and buildings, from a recipe.</li>
         <li><b>Names</b> for places, districts, water and heights.</li>
         <li><b>Sheet</b>: frame, title, legend, scale bar and north arrow.</li>
-        <li><b>File › Send to…</b> (or the Sheet panel) for Photoshop, Illustrator, Inkscape or After Effects.</li>
+        <li><b>File › Export…</b> (or the Sheet panel) for Photoshop, Illustrator, Inkscape or After Effects.</li>
       </ol>
       <p className="muted">The building tools are at the left, in any order. Everything is saved as you go. {keyWords('Undo with Ctrl+Z.')}</p>
     </div>
@@ -725,7 +725,7 @@ function EntityPanel({ id }: { id: string }) {
       <h3 className="name-top"><ColourSquare color={e.color} onPick={(c) => s.execute((wd) => cmd.updateEntity(wd, id, { color: c }))} testId="entity-colour" /><NameInPlace value={e.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => cmd.updateEntity(wd, id, { name: n }))} testId="entity-name" />{(() => { const at = s.engine?.nameAt(id, s.time); return at && at !== e.name ? <span className="muted" title="Its name on the date viewed" data-testid="entity-name-at"> · {at}</span> : null; })()}{e.type_id !== 'body' && <button className="icon-btn small icon-only" onClick={() => void renameFromAsked(id)} title="Rename from a date: a new name from then on, the old one kept before" data-testid="entity-rename-from-top"><Icon name="edit" size={12} /></button>}
         {/* (D547, properties-43) Its rarely used settings in one ☰: its type, locked, deleting (also on the right-click menu, and Delete). */}
         <MoreSettings>
-          <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))} data-testid="entity-type">{typesHere(w, s.spaceId, e.type_id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))} data-testid="entity-type">{typesHere(w, s.spaceId, e.type_id).map((t) => <option key={t.id} value={t.id}>{cmd.entityTypeName(w, t.id)}</option>)}</select></label>
           {political && (
             <label className="check" title="Drawing skips its land; it can't gain land, be split, merged, annexed or reshaped">
               <input type="checkbox" checked={cmd.isLocked(w, id)} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, [id], ev.target.checked))} data-testid="entity-locked" /> Lock its land and borders
@@ -737,7 +737,7 @@ function EntityPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
         </MoreSettings>
       </h3>
-      <div className="page-kind"><span className="muted" data-testid="entity-line">{w.get('entity_type', e.type_id)?.name ?? ''}{years && ` · holds land ${years}`}</span>{e.type_id !== 'body' && <StatusButton kind="entity" id={id} />}<DesignButton /></div>
+      <div className="page-kind"><span className="muted" data-testid="entity-line">{cmd.entityTypeName(w, e.type_id)}{years && ` · holds land ${years}`}</span>{e.type_id !== 'body' && <StatusButton kind="entity" id={id} />}<DesignButton /></div>
       {/* (D537, history-53) Its main group straight under its name: a country's Territory, a city's or a person's place;
           its notes after (folded in History), its maps at the end (D547, properties-30). (D539, history-88) Territory only
           for countries and factions: a planet, a moon or a habitat has none. */}

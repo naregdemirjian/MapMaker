@@ -3,7 +3,7 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
 import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
@@ -187,6 +187,17 @@ const DAY_MS = 86400000;
 export const globeViewNow = (): unknown => (host && view ? view.view : keptView);
 let openAt: unknown = null;
 export function globeOpensAt(v: unknown): void { openAt = v; if (view && state.ready) void goOver(); }
+/** (D1011) Where the globe was brought as it opened: to the place its flat map was close over, or to a saved view; null else, and once another world is chosen. */
+let broughtTo: 'map' | 'saved' | null = null;
+/**
+ * (D1011) Whether the globe stays there once an invented planet is laid on it: a saved view's always; its flat map's
+ * place under the lamp, and by day where its star lights it (at night its ground is black: the whole planet instead).
+ */
+function staysThere(v: GlobeView): boolean {
+  if (broughtTo !== 'map' || lampLit(state.settings.mapLook)) return broughtTo !== null;
+  const f = v.frame(64, 36), down = f.planet.c, sun = f.sun.c;
+  return down[0] * sun[0] + down[1] * sun[1] + down[2] * sun[2] < 0;
+}
 
 async function goOver(): Promise<void> {
   const o = openOver, v = view, at = openAt;
@@ -194,7 +205,7 @@ async function goOver(): Promise<void> {
   if (at && v && state.ready) {
     openAt = null;
     const A = await loadApi();
-    if (view === v && A.soundView(at)) { v.goTo(at as View, true); return; }
+    if (view === v && A.soundView(at)) { broughtTo = 'saved'; v.goTo(at as View, true); return; }
   }
   // (planets-12) Over the place the flat map showed in every look, the Sun's too (before, a look the Sun lights opened
   // where it was left, which was often wherever the Sun stood, over open sea).
@@ -202,6 +213,7 @@ async function goOver(): Promise<void> {
   const A = await loadApi();
   if (view !== v) return;
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
+  broughtTo = alt < 16500 ? 'map' : null;
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
 }
 
@@ -343,6 +355,7 @@ export function setGlobe(patch: Partial<GlobeSettings>): void {
   save();
   if (patch.world !== undefined && patch.world !== world) {
     // (D447) Another world: seen whole, at once; the eclipse noted was the Earth's.
+    broughtTo = null;
     view?.goToPreset('photo', true);
     set({ eclipse: null, eclipseNone: null });
     void refreshInvented().then(() => refreshMap());
@@ -431,8 +444,9 @@ async function refreshInvented(): Promise<boolean> {
   // (A still or a film asked for meanwhile waits for it: the same picture every time.)
   heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
-  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile.)
-  if (first) v.goToPreset('photo', true);
+  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile. Not
+  // where the globe was brought to a place as it opened, D1011.)
+  if (first && !staysThere(v)) v.goToPreset('photo', true);
   return true;
 }
 

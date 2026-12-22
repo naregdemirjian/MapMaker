@@ -41,6 +41,7 @@ import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
 import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
+import { wayToOpen } from './in-out.ts';
 
 export interface Command {
   id: string;
@@ -106,7 +107,7 @@ export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terra
 /** A solar system seen with its orbits (not side by side, not on the globe). */
 const solarOrbits = (s: AppStore) => { const st = s.seenSpace(space(s)); return st?.catalogue === 'solar' && st.layout !== 'side-by-side' && s.viewNow() !== 'globe'; };
 const ownHere = (s: AppStore) => spaceSettingsOf(space(s))?.own ?? null;
-const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['flat', 'Flat'], ['light', 'Light terrain'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
+const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Plain map'], ['flat', 'Flat'], ['light', 'Light terrain'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
 export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;
@@ -155,14 +156,17 @@ export const COMMANDS: Command[] = [
   { id: 'online', name: 'Save online…', nameNow: () => (onlineConnected() ? 'Online saving…' : 'Save online…'), run: () => openOnlineWindow() },
   // (dialogs-76) A version kept at once, named after the last change, without opening the window.
   { id: 'save-version', name: 'Keep a version now', shortcut: 'Ctrl+S', enabled: (s) => !!s.projectId && !!s.world, run: (s) => void s.keepVersionNow() },
+  // (D684) One window for all that comes in, one for all that goes out (in-out.ts); each way is a command of its own too, for Find.
+  { id: 'import', name: 'Import…', enabled: (s) => !!wayToOpen('import', s), run: (s) => { const w = wayToOpen('import', s); if (w) command(w.command).run(s); } },
+  { id: 'export', name: 'Export…', enabled: (s) => !!s.world && !!wayToOpen('export', s), run: (s) => { const w = wayToOpen('export', s); if (w) command(w.command).run(s); } },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   // (shell-109) Named for what it does; the window names the files and what they hold.
-  { id: 'data-export', name: 'Export data for other programs…', run: dialog('data-export') },
+  { id: 'data-export', name: 'Export data for other programs…', enabled: (s) => !!s.world, run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
-  { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
+  { id: 'flat-send', name: 'Export for drawing programs…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   // (The flat maps' later step 2) GeoJSON, DXF, SVG and PSD files brought in as the map's things.
-  { id: 'flat-bring', name: 'Bring in drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
+  { id: 'flat-bring', name: 'Import drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
   // (D640) The round trip: pictures edited in other programs and files sent and kept linked.
   { id: 'flat-linked', name: 'Linked files…', enabled: (s) => !!s.projectId && !!s.world, run: dialog('flat-linked') },
   // (D909, the Galaxy Studio's step 6a) Galaxy maps too, where they are drawn in 3D: the galaxy through the final path.
@@ -347,7 +351,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import', 'export', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'save-view', 'saved-views', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -412,7 +416,8 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
     case 'add-countries': case 'add-cities': case 'prepare-heights': case 'guide-countries': return onlyEarth;
     case 'guide-states': return kind === 'planet' ? onlyEarth : 'Only on planet maps';
     case 'statistics': return 'Only on planet maps';
-    case 'import-borders': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
+    case 'import': case 'import-borders': return kind === 'space' ? 'Not on space maps' : s.mode === 'present' ? 'Not in Presentation' : 'Open a map first';
+    case 'export': return 'Open a map first';
     case 'export-poster': return kind !== 'space' ? 'Open a map first' : spaceSettingsOf(sp)?.catalogue === 'galaxy' ? 'Needs the galaxy drawn in 3D' : 'On space maps, only galaxy maps';
     case 'flat-send': case 'flat-bring': case 'flat-library': return 'Only on flat and city maps';
     case 'link-map': return 'Make a second map first';
