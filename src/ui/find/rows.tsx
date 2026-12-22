@@ -13,6 +13,7 @@ import { sentenceAt } from '../../domain/mentions.ts';
 import { sayWhen, sayYears } from '../../domain/plan-time.ts';
 import { drawnTest, statusOf, type StatusKind } from '../../domain/status.ts';
 import { landChangedIn } from '../../domain/thing-history.ts';
+import { savedView } from '../../domain/views.ts';
 import type { Instant } from '../../core-time/index.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
@@ -26,6 +27,7 @@ import { cameraFor, chapterEvents, coverOf, eventsFrame, landFrame, nearAngle, r
 import { citiesInCountries } from '../panels/CastRows.tsx';
 import { Lit } from '../panels/NamedParts.tsx';
 import { plusMinus } from '../panels/PageParts.tsx';
+import { pictureOfView, viewSays } from '../saved-views.ts';
 import { StatusMark } from '../status.tsx';
 import { store } from '../store.ts';
 import { dated, placeOf } from './find.ts';
@@ -38,6 +40,7 @@ function pictureOf(f: Found): PictureOf | null {
   const s = store, w = s.world!, e = s.engine, { w: W, h: H } = PIC, branch = s.branch;
   switch (f.kind) {
     case 'shot': return { shot: f.id };
+    case 'view': { const v = savedView(w, f.id); return v && pictureOfView(v); }
     case 'map': return { space: f.id, t: s.time, branch, camera: s.seenCamera(f.id) };
     case 'chapter': return coverOf(f.id, chapterEvents(f.id), W, H)?.pic ?? null;
     case 'event': {
@@ -103,6 +106,7 @@ function whatOf(f: Found): string {
     // (shell-90: in plain words, "A point in “Battles and sieges”".)
     case 'feature': { const l = w.get('layer', w.get('feature', f.id)?.layer_id ?? ''); return `${LAYER[l?.kind ?? ''] ?? 'A point'} in “${l?.name ?? 'a layer'}”${l && l.space_id !== s.spaceId ? ` · on ${w.get('map_space', l.space_id)?.name ?? 'another map'}` : ''}`; }
     case 'shot': return ['Shot', years(f.start, f.end)].filter(Boolean).join(' · ');
+    case 'view': { const v = savedView(w, f.id); return v ? `Saved view · ${viewSays(v)}` : ''; }
     case 'map': return mapWord(f.id);
     case 'relation': return 'Relationship';
     case 'layer': return `A layer of “${w.get('map_space', w.get('layer', f.id)?.space_id ?? '')?.name ?? 'a map'}”`;
@@ -143,12 +147,12 @@ export function NameLit({ name, words }: { name: string; words: string }) { cons
 
 /** Everything a line says but what depends on the hand: drawn again only when the project or what is asked changes (`sig`). */
 export const FoundSaid = memo(function FoundSaid({ f, words, ago, note, pics }: { sig: string; f: Found; words: string; /** The list has pictures: the room of one is kept. */ pics: boolean; /** Its last change is said too. */ ago: boolean; /** Said under it in place of the rest. */ note?: string }) {
-  const w = store.world!, pic = useMemo(() => (pics && pictured(f) ? pictureOf(f) : null), [f, pics]), t = ago && f.kind !== 'relation' && f.kind !== 'layer' ? timesOf(f.kind, f.id) : null, more = note ?? moreOf(f, words);
+  const w = store.world!, pic = useMemo(() => (pics && pictured(f) ? pictureOf(f) : null), [f, pics]), t = ago && f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' ? timesOf(f.kind, f.id) : null, more = note ?? moreOf(f, words);
   return (
     <>
       {pics && <span className={`find-pic${pic ? '' : ' none'}`}>{pic && <MapPicture id={'shot' in pic ? `shot:${pic.shot}` : `find:${f.kind}:${f.id}`} of={pic} w={PIC.w} h={PIC.h} />}</span>}
       <span className="find-said">
-        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
+        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
         <span className="muted find-line cut">{whatOf(f)}{t ? ` · changed ${sayAgo(t.changed.at, Date.now())}` : ''}</span>
         {more && <span className="find-line cut">{more}</span>}
       </span>

@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D682. The workflow, stage 7d: saved views (22 December 2026)
+
+**Files of other areas touched:** `globe-state.ts` (its camera read, and set as it opens), `map-pictures.tsx` (a picture as Map or Terrain, whatever is on now).
+
+**Why.** D656, idea 35: "Kiev falls, 6 December 1240" is a place, a date, a room and its layers. To return to it one had to set each by hand, or remember.
+
+**What.** "Saved views" in the Maps list, under the maps: "+ View" keeps what is looked at now under a name (what is chosen, the chapter or the country in the middle is offered as one). Each is a row with
+a small picture, its date and its room. A click goes there; a double-click renames it; a right click makes a shot of it, saves it anew as one looks now, or deletes it. They are also in the View menu,
+under the View button (the last five), in Find ("Saved views" is a kind), and in a star map's own View menu.
+- Kept: the map, the date, the timeline (branch), the place and closeness, how the map is seen (Map, Terrain, the globe with its own camera, Orbits...), the room, the chapter and the years its
+  timeline showed, what was chosen, the layers shown; in Presentation the shot and its frame.
+- In a window or a room of another size the whole of what was seen is in view.
+- Going there is one step of the two arrows: ← leads back to where one was.
+- **The layers are the project's own**, so putting them as they were is one step of Undo, said in a note with Undo. A layer made since is left as it is. Everything else moves the user only.
+- In Plan the map and the date go there, no more; nothing is saved from there (Plan's notes keep places of their own).
+- What has gone since is left out: a deleted chapter, event or shot; a view whose map is deleted is not listed until the map is back.
+
+**Kept in the project** as rows of `meta` (`view:<id>`), no new file format.
+
+**Not kept in a view, knowingly:** the event being recorded into (a click on a picture must not decide what the next stroke is written to; Continue on the project's home will offer it).
+
+**Checked.** In the app: every room, the globe, a star map, a city map, a solar system, a galaxy, a shot made of one, Find, Plan, Undo, windows of 1,000 × 640 and 1,916 × 1,118. New `test/views.test.ts` and a step in
+`e2e/workflows.e2e.ts`.
+
 ### D681. The workflow, stage 7c: Find, loose ends and the two arrows (22 December 2026)
 
 **Files of other areas touched:** `link-actions.ts` (an import). `components/Search.tsx` is gone: its box is `src/ui/find/`, going to a result `src/ui/go-there.ts`, the export window

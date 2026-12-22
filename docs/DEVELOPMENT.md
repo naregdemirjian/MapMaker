@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D682** (22 December): saved views. `src/domain/views.ts`: `SavedView`, `savedViews(w)`, `keepView`, `removeView` (one `meta` row each, `view:<id>`); `src/ui/saved-views.ts`: `viewNow()` (**what a room
+  or a kind of map must remember of how it is seen goes in here**), `openView(id)`, `shotOfView`, `viewItems`, `pictureOfView`; `panels/SavedViews.tsx`: the rows. `store.visit(step, there)` goes to a place kept as one step of the
+  trail.
 - **D681** (22 December): Find. `src/domain/find.ts`: `find(on, ask)`, an `Ask` being all that can be asked (also what a saved list keeps: **a new filter is a new optional field there, read by
   `readAsk`, said by `askSays`**); `src/domain/loose.ts`: the loose ends. `src/ui/find/`: `find.ts` (what is open and asked, `openFind(ask)` from anywhere, going there, stepping), `Find.tsx` (the window, the
   bar's box), `Filters.tsx`, `rows.tsx` (a line and its picture), `extras.ts` (**what a kind of map has to find beside the project's own things goes in here**). `shell/WayBack.tsx`: the two arrows.
