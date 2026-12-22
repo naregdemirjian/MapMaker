@@ -23,6 +23,7 @@ import { calendarNow } from './calendar-now.ts';
 import { useStore, store } from './store.ts';
 import { stepChange as stepStarChange, starTimelineSlim } from './star/StarTimeline.tsx';
 import { leaveStage } from './change-stage.ts';
+import { putDown } from './look-hand.ts';
 import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
 import { eventsHere } from './events-here.ts';
 import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
@@ -185,7 +186,7 @@ export function App() {
         if (!store.world || store.onStarMap) return false;
         if (store.mode === 'world' && store.historyPlay.on) { store.set({ historyPlay: { ...store.historyPlay, on: false } }); store.setTime(store.time); return true; }
         // (D7003) Border changes alone on the Looks page's stage: back on the map.
-        if (leaveStage()) return true;
+        if (putDown() || leaveStage()) return true;
         if (store.mode !== 'world' && store.playing) { store.set({ playing: false }); return true; }
         return false;
       },

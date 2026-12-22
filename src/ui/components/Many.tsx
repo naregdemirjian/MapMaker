@@ -2,6 +2,7 @@
 // which setting it is (`set`, LookFields.tsx) shows here that they differ in it, and makes them alike at a press.
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
+import { seenWorld } from '../look-itself.ts';
 import { makeAlike } from '../look-edit.ts';
 import { differ, kindsOf, readMany, type Many, type Read, type ThingKind } from '../look-carry.ts';
 import { usePlace } from './Keyed.tsx';
@@ -14,7 +15,7 @@ export const useMany = (): Together | null => useContext(Ctx);
 
 /** The fields inside are of several things: shown as the first has them, changed on all. */
 export function ManyThings({ many, children }: { many: Many | null; children: ReactNode }) {
-  const w = useStore().lookWorld!, key = many ? many.ids.join() : '';
+  const w = seenWorld(useStore())!, key = many ? many.ids.join() : '';
   const value = useMemo(() => (many ? { many, rows: readMany(w, many), kinds: new Set(kindsOf(w, many).filter((k): k is ThingKind => !!k)), name: w.get(many.table, many.ids[0])?.name ?? '', alike: makeAlike } : null), [key, many?.table, many?.layerId, w, w.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

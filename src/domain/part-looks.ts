@@ -8,7 +8,7 @@ import { cityStyle, generalLabelStyle, run, type CommandResult } from './command
 import { groupStyle } from './group-looks.ts';
 import { countryLookOf, effectListOf, layerLookOf, type CountryLook, type LookPreset } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, type BorderStyle } from '../render-engine/border-look.ts';
-import { LABEL_PLACE_KEYS } from '../render-engine/label-style.ts';
+import { LABEL_PLACE_KEYS, resolveLabelStyle } from '../render-engine/label-style.ts';
 import { featureColor, featureStyle, isFeatureKind, type FeatureKind } from '../render-engine/feature-style.ts';
 import { lookKind, lookNamed, ownOver, wearersOf, type LookKind, type NamedLook, type Settings, type Wearer } from './looks-store.ts';
 
@@ -150,8 +150,10 @@ export function partSeen(w: World, at: Wearer, part: string): Settings {
   if (p.border) return { ...(borderStyleOf((group(w, at)?.[p.border])) ?? layerBordersOf(styleOf(w.get('layer', at.layer ?? '')).borders)?.[p.border === 'border' ? 'between' : 'coast'] ?? DEFAULT_BORDER) };
   if (kind === 'country' && at.on === 'entity' && part === 'effects') return settingsAt({ look: layerBase(w, at.layer) }, p)!;
   if (part === 'fill') return { opacity: (at.on === 'entity' ? layerBase(w, at.layer) : null)?.opacity ?? 1 };
+  // (Letters none of its own: as they are written, so that those given the look are written alike.)
+  if (p.open) { const all = generalLabelStyle(w), from = group(w, at)?.label, fx = (from as Obj | undefined)?.effects ?? all.effects; return settingsAt({ label: { ...resolveLabelStyle(all, from), ...(fx ? { effects: fx } : {}) } }, p) ?? {}; }
   if (part === 'effects') return settingsAt({ look: { effects: kind === 'city' ? cityStyle(w).effects ?? [] : [] } }, p)!;
-  // (All settings that have a usual value, at it; a name says nothing until something is set of it.)
+  // (All settings that have a usual value, at it.)
   return Object.fromEntries((p.keys ?? []).filter((k) => k.def !== undefined).map((k) => [k.n, k.def]));
 }
 const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = id ? w.get('entity_group', id) : undefined; return g && groupStyle(g); };
@@ -285,8 +287,8 @@ function kindOf(id: LookedKind): LookKind<PartLook> {
     parts: parted,
     only: (v, part) => ({ parts: v.parts[part] ? { [part]: v.parts[part] } : {} }),
     takes: (w, at) => (lookedKind(w, at) === id ? partsFor(w, at) : []),
-    // (A picture or a symbol is replaced whole, and effects with their order: nothing of the one there stays with it.)
-    apart: (n) => { const [p, k] = n.split('/'), whole = PARTS[id][p]?.whole?.prefix; return whole && k.startsWith(`${whole}.`) ? `${p}/${whole}.` : k === 'fx' || k.includes(':') ? `${p}/fx` : null; },
+    // (A picture or a symbol is replaced whole, the letters of a name, and effects with their order: nothing of the one there stays with it. Whether a name shows is each one's own.)
+    apart: (n) => { const [p, k] = n.split('/'), whole = PARTS[id][p]?.whole?.prefix; if (PARTS[id][p]?.open) return k === 'hidden' ? null : `${p}/`; return whole && k.startsWith(`${whole}.`) ? `${p}/${whole}.` : k === 'fx' || k.includes(':') ? `${p}/fx` : null; },
     marked(w) {
       const out: Array<{ at: Wearer; look: string }> = [];
       const from = (on: Looked, ids: Iterable<[string, Record<string, string>]>) => { for (const [i, marks] of ids) for (const [part, look] of Object.entries(marks)) if (look) out.push({ at: { on, id: i, part }, look }); };
@@ -328,12 +330,43 @@ function forget(tx: Tx, id: string): void {
 export const PART_LOOKS: Record<LookedKind, LookKind<PartLook>> = { country: lookKind(kindOf('country')), city: lookKind(kindOf('city')), person: lookKind(kindOf('person')), area: lookKind(kindOf('area')), line: lookKind(kindOf('line')), point: lookKind(kindOf('point')) };
 export const isPartLook = (l: NamedLook | undefined): l is NamedLook<PartLook> => !!l && l.kind in PART_LOOKS;
 
+/** A part with nothing of its own, in its settings' usual words. */
+const usualOf = (p: Part): Settings => Object.fromEntries((p.keys ?? []).filter((k) => k.def !== undefined).map((k) => [k.n, k.def]));
 /** The look a thing wears in a part (undefined: none, or one no longer there), and what is otherwise on it. */
 export function wornIn(w: World, at: Wearer, part: string): { look: NamedLook<PartLook>; changed: string[] } | undefined {
   const look = lookNamed<PartLook>(w, marksOf(w, at)[part]), kind = lookedKind(w, at);
   if (!look || look.kind !== kind || !look.value.parts[part]) return undefined;
-  const a = { parts: { [part]: look.value.parts[part] } }, b = { parts: { [part]: partOf(w, at, part) ?? {} } }, k = PART_LOOKS[kind], says = k.settings(a);
-  return { look, changed: Object.keys(ownOver(k, a, b)).filter((n) => says[n] !== undefined || (n.includes(':') && says[`${part}/fx`] !== undefined)) };
+  const a = { parts: { [part]: look.value.parts[part] } }, b = { parts: { [part]: partOf(w, at, part) ?? usualOf(PARTS[kind][part]) } }, k = PART_LOOKS[kind], says = k.settings(a);
+  return { look, changed: Object.keys(ownOver(k, a, b)).filter((n) => { const g = k.apart!(n); return says[n] !== undefined || (!!g && Object.keys(says).some((x) => says[x] !== undefined && k.apart!(x) === g)); }) };
+}
+
+/** Nothing of its own again on things, in some parts (their looks there taken off with it). */
+export function bareParts(w: World, at: Wearer[], parts: string[], name: string): CommandResult {
+  return run(w, `${at.length === 1 ? nameOfThing(w, at[0]) : `${at.length} ${kindWords(lookedKind(w, at[0]) ?? '', at.length)}`}: ${name}`, (tx) => { for (const a of at) for (const p of parts) writePart(tx, a, p, null, null); });
+}
+const nameOfThing = (w: World, at: Wearer) => (at.on === 'names' ? 'All names' : at.on === 'cities' ? 'All cities' : `"${rowOf(w, at)?.name || 'Unnamed'}"`);
+/** A thing's own row as it stands, and one put back so (a look in hand pressed a second time). */
+export interface ThingRow { on: string; row: Record<string, unknown> }
+export const thingRows = (w: World, at: Wearer): ThingRow[] => { const row = rowOf(w, at); return row ? [{ on: at.on, row: { ...row } as Record<string, unknown> }] : []; };
+export function putBack(w: World, rows: ThingRow[], label: string): CommandResult {
+  const table: Record<string, 'entity' | 'entity_group' | 'layer' | 'feature'> = { entity: 'entity', group: 'entity_group', layer: 'layer', feature: 'feature' };
+  // (Its look only: its colour and its style.)
+  return run(w, label, (tx) => { for (const { on, row } of rows) { const now = rowOf(w, { on, id: String(row.id) }) as Record<string, unknown> | undefined; if (table[on] && now) tx.update(table[on], { ...now, ...('color' in row ? { color: row.color } : {}), style: row.style } as never); } });
+}
+/** Things that have in a part what the first of them has (made alike): in the look it wears there, too. */
+export function markedAs(w: World, first: Wearer, others: Wearer[], parts: string[], r: CommandResult): CommandResult {
+  const more = run(w, r.label, (tx) => {
+    for (const p of parts) {
+      const has = partOf(w, first, p), look = marksOf(w, first)[p] ?? null;
+      for (const at of others) if ((marksOf(w, at)[p] ?? null) !== look && JSON.stringify(sorted(partOf(w, at, p))) === JSON.stringify(sorted(has))) writePart(tx, at, p, has, look);
+    }
+  });
+  return { ...r, diffs: [...r.diffs, ...more.diffs] };
+}
+/** A look's parts as they are on a stand-in or on a thing that wears it whole; effects all taken away are none, not those of its layer. */
+export function readParts(w: World, at: Wearer, parts: string[]): PartLook {
+  const kind = lookedKind(w, at);
+  return { parts: Object.fromEntries(parts.map((p) => [p, partOf(w, at, p) ?? (kind && PARTS[kind][p]?.effects && !PARTS[kind][p].open ? { fx: '' } : {})])) };
 }
 
 /** What a change that is no giving of a look leaves of the marks: where a thing has nothing of its own any more in a part, it wears no look there. */

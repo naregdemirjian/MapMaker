@@ -9,7 +9,7 @@ import { GRAPHIC_TEMPLATES } from '../presentation/graphic-style.ts';
 import { TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import type { ChangeLook } from '../presentation/change-look.ts';
 
-export type FolderId = 'countries' | 'borders' | 'labels' | 'graphics' | 'transitions' | 'saved';
+export type FolderId = 'countries' | 'borders' | 'labels' | 'graphics' | 'transitions' | 'saved' | 'named';
 
 /** The folders, in the panel's order: what each holds and what its effects are given to. */
 export const FOLDERS: Array<{ id: FolderId; name: string; note: string }> = [
@@ -30,7 +30,9 @@ export type EffectItem =
   | { id: string; folder: 'labels'; name: string; note: string; patch: CountryLabel }
   | { id: string; folder: 'graphics'; name: string; note: string; template: string }
   | { id: string; folder: 'transitions'; name: string; note: string; look: string; /** (D7004) One's own, with a name. */ own?: { id: string; value: ChangeLook } }
-  | { id: string; folder: 'saved'; name: string; note: string; look: CountryLook };
+  | { id: string; folder: 'saved'; name: string; note: string; look: CountryLook }
+  /** (D7006) A look with a name, of its kind of thing: given with every part it holds. */
+  | { id: string; folder: 'named'; name: string; note: string; named: { id: string; name: string; kind: string } };
 
 const COUNTRY_NOTES: Record<EffectKind, string> = {
   shadow: 'A shadow cast on the land below, away from the light',
@@ -97,6 +99,7 @@ export function catalogue(presets: LookPreset[] = [], changes: Array<{ id: strin
 
 /** What each folder's effects are given to. A border effect given to a country or a group goes to the layer drawn on. */
 const RECEIVERS: Record<FolderId, Receiver[]> = {
+  named: ['country', 'group', 'layer'],
   countries: ['country', 'group', 'layer'],
   borders: ['layer', 'country', 'group'],
   labels: ['country', 'group'],

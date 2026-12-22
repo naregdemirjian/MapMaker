@@ -4288,9 +4288,10 @@ try {
     const motion = (await lookOf(A)).effects[0].motions[0];
     assert.deepEqual([motion.field, motion.from, motion.to], ['opacity', 0.55, 0.1], 'from 55 % to 10 %');
     // Kept under a name, and given to another country from its panel.
-    await page.getByTestId('look-menu').click(); await page.getByTestId('look-save').click();
-    await page.getByTestId('ask-input').fill('Shining');
-    await page.getByTestId('ask-ok').click();
+    // (D7006: a look with a name, made in place in the part that is open.)
+    await page.getByTestId('look-new').click();
+    await page.getByTestId('look-new-name').fill('Shining');
+    await page.getByTestId('look-new-name').press('Enter');
     await h.saved();
     await page.getByTestId(`entity-row-${B}`).click();
     await page.getByTestId('country-preset-use').selectOption({ label: 'Shining' });
@@ -4333,7 +4334,7 @@ try {
     for (let i = 0; i < 20 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.deepEqual([await lookOf(A), await lookOf(B)], [null, null]);
-    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.get('meta', 'look_presets')?.value ?? '[]'), '[]', 'no look kept');
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('meta').filter((m: any) => m.key.startsWith('look:')).length), 0, 'no look kept');
   });
 
   await h.step('SVG frames: the frame shown saved as an SVG file; territories, borders, names and texts as shapes and text in their layers; drawn by the browser it is the exported frame; undone', async () => {
@@ -7660,7 +7661,7 @@ try {
     await page.getByTestId('effects-panel').waitFor();
     for (const f of ['countries', 'borders', 'labels', 'transitions', 'saved']) await page.getByTestId(`effects-folder-${f}`).waitFor();
     assert.equal(await page.getByTestId('effects-folder-graphics').count(), 0, 'graphics only for shots');
-    assert.match((await page.getByTestId('effects-folder-saved').textContent())!, /Looks you save/);
+    assert.match((await page.getByTestId('effects-folder-saved').textContent())!, /Your looks for countries/);
     // Found by name: only the folders with such effects.
     await page.getByTestId('effects-filter').fill('glow');
     assert.deepEqual(await page.locator('.effects-folder').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid'))), ['effects-folder-countries', 'effects-folder-borders']);
@@ -8763,6 +8764,101 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Looks with names for everything (D7006): a border kept as a look, given by its picture, by a drag from the Library and by Give it to…; the look itself changed, one keeping its own; only the part that is worn; its own page and the Library; an old saved look; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await store('s.journal.head') as number;
+    const ids = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, mode = { kind: 'correct', t: { day: -Infinity, ms: 0 } };
+      const make = (type_id: string, name: string) => s.execute((w: any) => cmd.createEntity(w, { type_id, name })) as string;
+      const towns = [0, 1, 2, 3].map((i) => { const id = make('settlement', `Looktown ${i}`); s.execute((w: any) => cmd.placeCharacter(w, { spaceId: s.spaceId, entity: id, lon: -150 + i * 4, lat: -40, mode })); return id; });
+      const lands = [0, 1, 2].map((i) => make('polity', `Lookland ${i}`));
+      s.execute((w: any) => cmd.saveLookPreset(w, 'Old glow', { elevation: 0, opacity: 1, effects: [{ kind: 'outer-glow' }] }));
+      s.set({ selection: { kind: 'entity', id: lands[0] }, multi: null, designAll: null });
+      return { towns, lands };
+    });
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    const style = (id: string) => store(`JSON.parse(s.world.get('entity', '${id}').style || '{}')`) as Promise<any>;
+    const steps = () => store('s.journal.head') as Promise<number>;
+    const choose = async (id: string, part: string) => { await page.evaluate(([x, p]) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: x }, multi: null, designAll: null, lookPart: p, lookBorder: 'all' }), [id, part]); };
+    const make = async (name: string) => { await page.getByTestId('look-new').click(); await page.getByTestId('look-new-name').fill(name); await page.getByTestId('look-new-name').press('Enter'); await page.getByTestId(`look-yours-${name}`).waitFor(); };
+    const [A, B, C] = ids.lands;
+    // Made in place: it holds the border only, and what wears it looks as it did.
+    await choose(A, 'border');
+    await page.getByTestId('own-border-ready-dashed').click();
+    await page.getByTestId('own-border-color').fill('#c02020');
+    await page.waitForFunction((id) => JSON.parse((window as any).__mapmaker.store.world.get('entity', id).style).border?.color === '#c02020', A);
+    const was = (await style(A)).border;
+    await make('Frontier');
+    const look = (await style(A)).wears.border as string;
+    assert.deepEqual([(await style(A)).border, Object.keys((await style(A)).wears)], [was, ['border']]);
+    // Given by its picture, and by a drag from the Library onto a row of the list.
+    await choose(B, 'border');
+    await page.getByTestId('look-yours-Frontier').click();
+    assert.equal((await style(B)).border.color, '#c02020');
+    await page.getByTestId('dock-tab-library').click();
+    const mid = async (id: string) => { const b = (await page.getByTestId(id).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as [number, number]; };
+    await page.mouse.move(...await mid('library-look-Frontier')); await page.mouse.down();
+    await page.mouse.move(...await mid('dock-tab-countries'), { steps: 6 });
+    await page.getByTestId('list-filter-countries').waitFor();
+    await page.getByTestId('entity-row-Lookland 2').scrollIntoViewIfNeeded();
+    await page.mouse.move(...await mid('entity-row-Lookland 2'), { steps: 6 }); await page.mouse.up();
+    await page.waitForFunction(([id, l]) => JSON.parse((window as any).__mapmaker.store.world.get('entity', id).style || '{}').wears?.border === l, [C, look]);
+    // One wider by itself; the look itself in another colour, one step: all follow, the width stays.
+    await choose(B, 'border');
+    await page.getByTestId('own-border-width').fill('6'); await page.getByTestId('own-border-width').press('Enter');
+    await page.getByTestId('look-changed').waitFor();
+    await choose(A, 'border');
+    await page.getByTestId('look-change').selectOption('look');
+    const n = await steps();
+    await page.getByTestId('own-border-color').fill('#20a040');
+    await page.waitForFunction((id) => JSON.parse((window as any).__mapmaker.store.world.get('entity', id).style).border?.color === '#20a040', C);
+    assert.equal(await steps(), n + 1, 'one step');
+    assert.deepEqual([(await style(A)).border.color, (await style(B)).border.color, (await style(B)).border.width], ['#20a040', '#20a040', 6]);
+    await choose(B, 'border');
+    assert.equal(await page.getByTestId('look-change').inputValue(), 'this', 'another thing: it alone again');
+    await page.getByTestId('look-again').click();
+    assert.equal((await style(B)).border.width, (await style(A)).border.width);
+    // The old saved look: there from the start; given, its effects are worn beside the border.
+    await choose(C, 'effects');
+    await page.getByTestId('look-yours-Old glow').click();
+    assert.deepEqual([(await style(C)).look.effects[0].kind, (await style(C)).wears.border, Object.keys((await style(C)).wears).sort()], ['outer-glow', look, ['border', 'effects']]);
+    // Cities: one kept as a look, given to others by pressing them on the map; pressed again, as before; a box; Escape.
+    await choose(ids.towns[0], 'dot');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ stageAlone: false }); s.setCamera({ ...s.camera, lon: -144, lat: -40, zoom: 4.5, rotation: 0, projection: 'equirectangular' }); });
+    await page.getByTestId('city-own-dot-ring').click();
+    await make('Seat');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastCities.filter((c: any) => c.name.startsWith('Looktown')).length === 4);
+    await page.getByTestId('look-yours-Seat').click({ button: 'right' });
+    await page.getByTestId('look-give').click();
+    const at = (i: number) => page.evaluate((lon) => (window as any).__mapmaker.lonLatToPage(lon, -40) as [number, number], -150 + i * 4);
+    await page.mouse.click(...await at(1));
+    assert.equal((await style(ids.towns[1])).cityLook.dot, 'ring');
+    await page.mouse.click(...await at(1));
+    assert.deepEqual(await style(ids.towns[1]), {}, 'as it was');
+    const [x0, y0] = await at(1), [x1, y1] = await at(3);
+    await page.keyboard.down('Shift'); await page.mouse.move(x0 - 20, y0 - 20); await page.mouse.down(); await page.mouse.move(x1 + 20, y1 + 20, { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift');
+    for (const id of ids.towns) assert.equal((await style(id)).cityLook?.dot, 'ring');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByTestId('hand-bar').count(), 0);
+    assert.equal(await store('s.selection.id'), ids.towns[0], 'only put down');
+    // Its own page from the Library: who wears it; one taken off; deleted, the others look the same.
+    await page.getByTestId('dock-tab-library').click();
+    await page.getByTestId('library-look-Seat').click();
+    assert.equal(await page.getByTestId('look-used-entity').count(), 4);
+    await h.screenshot('looks-named-page');
+    await page.getByTestId('look-used-off').first().click();
+    assert.deepEqual(await style(ids.towns[0]), {});
+    await page.getByTestId('look-dots').click(); await page.getByTestId('look-delete').click();
+    assert.deepEqual(await style(ids.towns[2]), { cityLook: { dot: 'ring' } }, 'the same, and no look');
+    for (let i = 0; i < 100 && (await steps()) > before; i++) { await page.evaluate(() => (window as any).__mapmaker.store.undo()); await page.waitForTimeout(40); }
+    assert.equal(await steps(), before, 'all undone');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('Looks of border changes with names (D7004): one made on the page, worn by the whole project and five events, given three ways; changed for all, one keeping its own; as the look again; where it is used; the Library; a shot; deleted; undone, redone, opened again', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await store('s.journal.head')) as number;
@@ -8895,18 +8991,18 @@ try {
     const looks0 = await looks();
     const choose = (id: string) => page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: x }, multi: null }), id);
     await choose(idA);
-    // With no effects of its own, nothing to save.
-    assert.equal(await page.getByTestId('parts-save-effect').count(), 0);  // (D533: shown once there are effects)
-    await page.getByTestId('effect-countries:shadow').click();
+    // (D7006: kept in the Looks panel's Effects, as a look with a name; the Effects window lists it under Saved by you.)
+    await page.getByTestId('part-effects').click();
+    await page.getByTestId('effect-countries:shadow').or(page.getByTestId('add-effect-shadow').last()).first().click();
     await h.saved();
-    assert.equal(await page.getByTestId('parts-save-effect').isDisabled(), false);
-    // Saved under a name: in the Effects panel, under Saved by you.
-    await page.getByTestId('parts-save-effect').click();
-    await page.getByTestId('ask-input').fill('Testa shadow');
-    await page.getByTestId('ask-ok').click();
+    await page.getByTestId('look-new').first().click();
+    await page.getByTestId('look-new-name').fill('Testa shadow');
+    await page.getByTestId('look-new-name').press('Enter');
     await h.saved();
-    const pid = await store(`JSON.parse(s.world.get('meta', 'look_presets').value).find((p) => p.name === 'Testa shadow').id`) as string;
-    const saved = page.getByTestId(`effect-saved:${pid}`);
+    const kept = `s.world.all('meta').filter((m) => m.key.startsWith('look:')).map((m) => [m.key.slice(5), JSON.parse(m.value).name])`;
+    const pid = (await store(kept) as Array<[string, string]>).find(([, name]) => name === 'Testa shadow')![0];
+    if (await store(`s.collapsed.includes('fx:saved')`)) await page.getByTestId('effects-folder-head-saved').click();
+    const saved = page.getByTestId(`effect-named:${pid}`);
     await saved.waitFor();
     await h.screenshot('looks-saved-effect');
     // Given to another country: its own look takes the stack.
@@ -8914,7 +9010,7 @@ try {
     await saved.click();
     await h.saved();
     assert.deepEqual(await store(`JSON.parse(s.world.get('entity', ${JSON.stringify(idB)}).style).look.effects.map((e) => e.kind)`), ['shadow']);
-    // Renamed and forgotten, by its right-click menu.
+    // Renamed and deleted, by its right-click menu: what wears it looks the same.
     await saved.click({ button: 'right' });
     await page.getByTestId('saved-rename').click();
     await page.getByTestId('ask-input').fill('Raised shadow');
@@ -8925,11 +9021,12 @@ try {
     await page.getByTestId('saved-forget').click();
     await h.saved();
     assert.equal(await saved.count(), 0);
+    assert.deepEqual(await store(`JSON.parse(s.world.get('entity', ${JSON.stringify(idB)}).style).look.effects.map((e) => e.kind)`), ['shadow'], 'as it was');
     // Undone, step by step.
     for (let i = 0; i < 10 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.deepEqual(await looks(), looks0, 'both countries\' looks as they were');
-    assert.equal(await store(`JSON.parse(s.world.get('meta', 'look_presets')?.value ?? '[]').some((p) => p.name === 'Testa shadow' || p.name === 'Raised shadow')`), false, 'nothing kept');
+    assert.equal((await store(kept) as Array<[string, string]>).some(([, name]) => name === 'Testa shadow' || name === 'Raised shadow'), false, 'nothing kept');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());

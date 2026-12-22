@@ -104,7 +104,7 @@ export function ownWay<V>(k: LookKind<V>, look: V, has: V): boolean { const a = 
 /** A look put on a thing whole: what the look says nothing of stays as the thing has it. */
 export function putOn<V>(k: LookKind<V>, look: V, has: V | null): V {
   if (!has) return look;
-  const a = k.settings(look), whole = (n: string) => { const g = k.apart?.(n); return !!g && Object.keys(a).some((x) => x.startsWith(g)); };
+  const a = k.settings(look), whole = (n: string) => { const g = k.apart?.(n); return !!g && Object.keys(a).some((x) => x.startsWith(g) && k.apart!(x) === g); };
   const keep = Object.fromEntries(Object.entries(k.settings(has)).filter(([n, v]) => a[n] === undefined && v !== undefined && !whole(n)));
   return Object.keys(keep).length ? k.over(look, keep) : look;
 }

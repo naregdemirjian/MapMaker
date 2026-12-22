@@ -3,6 +3,9 @@ import { Icon } from './Icon.tsx';
 import { ResetButton } from '../shell/Reset.tsx';
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
+import { editWhole } from '../look-edit.ts';
+import { seenWorld } from '../look-itself.ts';
+import { Yours } from '../panels/look/Yours.tsx';
 import { NumberField } from '../inputs.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { resolveLabelStyle, labelFont, labelText, LABEL_FONTS, DEFAULT_LABEL_STYLE, DEFAULT_CITY_STYLE, LABEL_PLACE_KEYS, labelPlaceOf, type LabelStyle, type CountryLabel, type CityStyle } from '../../render-engine/label-style.ts';
@@ -92,15 +95,16 @@ function sampleCountry(): { name: string; color: string } {
 /** The look of all country labels, with a sample of one of the project's countries (in the Looks panel and the window). */
 export function AllLabelsSection() {
   const s = useStore();
-  const w = s.world!;
+  const w = seenWorld(s)!;
   const stored = cmd.generalLabelStyle(w);
   const style = resolveLabelStyle(stored);
   const sample = sampleCountry();
   return (
     <div className="all-labels" data-testid="all-labels">
       <Preview style={style} text={labelText(sample.name, style)} background={sample.color} />
-      <LabelStyleEditor value={style} onChange={(patch) => s.execute((wd) => cmd.setGeneralLabelStyle(wd, patch))} idPrefix="general-label" />
-      <div className="buttons"><button className="small" onClick={() => s.execute((wd) => cmd.setGeneralLabelStyle(wd, Object.fromEntries(Object.keys(stored).map((k) => [k, null]))))} disabled={!Object.keys(stored).length} title="Every country label's look as at first (countries with a look of their own keep it)" data-testid="labels-reset">Reset country labels</button></div>
+      <Yours />
+      <LabelStyleEditor value={style} onChange={(patch) => editWhole((wd) => cmd.setGeneralLabelStyle(wd, patch))} idPrefix="general-label" />
+      <div className="buttons"><button className="small" onClick={() => editWhole((wd) => cmd.setGeneralLabelStyle(wd, Object.fromEntries(Object.keys(stored).map((k) => [k, null]))))} disabled={!Object.keys(stored).length} title="Every country label's look as at first (countries with a look of their own keep it)" data-testid="labels-reset">Reset country labels</button></div>
     </div>
   );
 }
@@ -112,6 +116,7 @@ export function AllCitiesSection({ quiet }: { quiet?: boolean } = {}) {
   return (
     <div className="all-cities" data-testid="all-cities">
       {!quiet && <HelpNote id="label-cities"><p className="muted">As maps online draw them, unless changed here: a small dot (a ring round a dot for a country's capital) and the name beside it, larger and bolder for bigger and more important cities; zoomed out, only the most important show, more appearing as you close in. A city's importance comes from its people, or as rated in its panel.</p></HelpNote>}
+      <Yours />
       {/* (dialogs-29) The cities' overall size beside their dot and name sizes, with how the three work together. */}
       <CityStyleEditor all={<Row label="Size (%)" title="Every city's dot and name together"><Percent value={cmd.pointStyle(w).city} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { city: v }))} testId="city-size" /></Row>} />
       <Row label="All persons (%)" title="The size of every character's marker"><Percent value={cmd.pointStyle(w).character} min={0.25} max={4} def={1} onCommit={(v) => s.execute((wd) => cmd.setPointStyle(wd, { character: v }))} testId="character-size" /></Row>
@@ -142,8 +147,8 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
 /** How cities are drawn (D219): their dots, their names, how much their importance shows, fewer when zoomed out. */
 export function CityStyleEditor({ all }: { all?: React.ReactNode } = {}) {
   const s = useStore();
-  const cs = cmd.cityStyle(s.world!);
-  const set = (patch: Partial<CityStyle>) => s.execute((wd) => cmd.setCityStyle(wd, patch));
+  const cs = cmd.cityStyle(seenWorld(s)!);
+  const set = (patch: Partial<CityStyle>) => editWhole((wd) => cmd.setCityStyle(wd, patch));
   const fonts = LABEL_FONTS.includes(cs.font) ? LABEL_FONTS : [cs.font, ...LABEL_FONTS];
   return (
     <div className="lk-fields city-style" data-testid="city-style">

@@ -2576,6 +2576,17 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-yours button { margin: 0; white-space: nowrap; }
 .lk-yours button.lk-end { margin-left: auto; }
 .lk-yours .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
+.lk-yours .lk-family { flex: none; }
+.lk-maker { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; outline: none; }
+.lk-yours .lk-maker .lk-name-here { flex: none; width: 100%; }
+.lk-yours:has(.lk-maker) { align-items: flex-start; margin-bottom: 12px; }
+.look-alone { position: absolute; inset: 34px 0 0; display: grid; place-items: center; background: var(--bg); z-index: 3; }
+.look-alone .part-pic { width: 58px; height: 34px; display: grid; place-items: center; transform: scale(8); }
+.hand-bar { gap: 8px; }
+.hand-bar .part-pic { flex: none; width: 40px; height: 24px; border-radius: 3px; overflow: hidden; background: var(--input-bg); }
+.hand-bar .hand-words { white-space: nowrap; }
+.lk-holds { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.lk-holds label.check { margin: 0; white-space: nowrap; }
 .lk-title .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
 .stage-plays { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .library { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }

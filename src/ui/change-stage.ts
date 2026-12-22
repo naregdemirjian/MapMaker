@@ -6,6 +6,8 @@ import { store, type AppStore, type MenuItem } from './store.ts';
 import * as cl from '../domain/change-look-commands.ts';
 import { CHANGE_LOOK } from '../domain/change-look-commands.ts';
 import { changeNamedLook, copyNamedLook, deleteNamedLook, lookNamed, looksOf, makeLook, ownWay, wearLook, wearersOf, type NamedLook } from '../domain/looks-store.ts';
+import { isPartLook } from '../domain/part-looks.ts';
+import { takeInHand } from './look-hand.ts';
 import { setEventScreenSeconds } from '../domain/commands.ts';
 import { fullLook, projectChangeLook, type ChangeLook, type ChangeSet } from '../presentation/change-look.ts';
 import { isSpaceMap } from '../world-model/world-settings.ts';
@@ -29,7 +31,7 @@ export interface ChangeSubject { event: string | null; look?: string }
 export function changeSubject(s: AppStore): ChangeSubject | null {
   if (!s.world || !s.engine || s.pageNow() !== 'looks' || isSpaceMap(s.world.get('map_space', s.spaceId))) return null;
   if (s.selection) { const [event] = eventsChosen(s); return event ? { event } : null; }
-  if (s.designAll?.startsWith('look:')) { const look = s.designAll.slice(5); return lookNamed(s.world, look) ? { event: null, look } : { event: null }; }
+  if (s.designAll?.startsWith('look:')) { const look = s.designAll.slice(5); const l = lookNamed(s.world, look); return isPartLook(l) ? null : l ? { event: null, look } : { event: null }; }
   return s.designAll === 'changes' ? { event: null } : null;
 }
 /** (D7005) The events chosen that change a border of this map: the one shown first. Those that change none are left out. */
@@ -186,13 +188,17 @@ export function shotLooks(shotId: string): { looks: Array<{ id: string; name: st
 
 /** A look designed: the stage plays it, its settings at the right. */
 export function openLook(id: string): void {
+  const l = lookNamed(store.world!, id);
+  if (isPartLook(l)) { store.set({ selection: null, multi: null, drawingId: null, designAll: `look:${id}`, lookPart: l.value.parts[store.lookPart] ? store.lookPart : Object.keys(l.value.parts)[0] }); store.openPanel('looks'); return; }
   store.set({ selection: null, multi: null, drawingId: null, designAll: `look:${id}`, lookPart: partOpen('changes', store.lookPart), changeOnMap: false });
   store.openPanel('looks');
 }
 /** The look whose name is being written in the head of the Looks panel. */
 export const naming: { id: string | null } = { id: null };
 export function lookMenu(id: string): MenuItem[] {
+  const part = isPartLook(lookNamed(store.world!, id));
   return [
+    ...(part ? [{ label: 'Give it to…', testId: 'look-give', disabled: !!store.looksShot() || store.pageNow() !== 'looks', why: 'On the Looks page', run: () => takeInHand(id) }, { label: 'Open it', testId: 'look-open', run: () => openLook(id) }, 'divider' as const] : []),
     { label: 'Rename', testId: 'look-rename', run: () => { naming.id = id; openLook(id); store.notify(); } },
     { label: 'Copy as a new look', testId: 'look-copy-new', run: () => { const to = editAll((w) => copyNamedLook(w, id)); if (to) openLook(to); } },
     'divider',
@@ -200,9 +206,9 @@ export function lookMenu(id: string): MenuItem[] {
   ];
 }
 export function dropLook(id: string): void {
-  const name = lookNamed(store.world!, id)?.name, n = editAll((w) => deleteNamedLook(w, id));
+  const l = lookNamed(store.world!, id), part = isPartLook(l), name = l?.name, n = editAll((w) => deleteNamedLook(w, id));
   if (n === undefined) return;
-  if (store.designAll === `look:${id}`) store.set({ designAll: 'changes' });
+  if (store.designAll === `look:${id}`) store.set({ designAll: part ? null : 'changes' });
   store.result(`"${name}" is deleted. ${n ? `${n === 1 ? 'The one that wore it looks' : `The ${n} that wore it look`} the same as before.` : 'Nothing wore it.'}`, { label: 'Undo', run: () => store.undo() });
 }
 

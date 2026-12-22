@@ -619,6 +619,8 @@ export class AppStore {
   collapsed: string[] = [];
   /** An effect being dragged from the Effects panel (D238): the country under it on the map, outlined there. */
   effectHover: string | null = null;
+  /** (D7006) A look in hand (look-hand.ts): what is pressed in a list is given it, not chosen. Whether it took the press. */
+  inHand: ((on: 'entity' | 'feature' | 'group' | 'layer', id: string) => boolean) | null = null;
   /**
    * In Presentation, where a change in the Looks panel goes (D239): everywhere (the project, every shot and the working
    * map) or to the shot open only (kept in its settings, ShotSettings.restyle).
@@ -697,6 +699,7 @@ export class AppStore {
   }
   /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
   pick(kind: 'entity' | 'event' | 'change' | 'feature', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+    if ((kind === 'entity' || kind === 'feature') && this.inHand?.(kind, id)) return;
     if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
       const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
       const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
