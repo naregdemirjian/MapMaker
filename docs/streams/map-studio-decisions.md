@@ -3,6 +3,20 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4006. Satellite colours: three mends to the far picture tried, not kept (22 December 2026)
+
+**Why.** The parent's eye and a second build's notes on step 2's pictures: the north's thin needle woods olive (the
+land cover calls them savanna), white specks by Tibet's salt lakes, forest edges blocky.
+**Tried, one run, the same four regions before and after** (west of Hudson Bay, Tibet, the Amazon's south, east
+Siberia): cold "savanna" turned to needle woods and scrub; ice counted only near other ice (11 cells' mean, twice);
+the woods' shares made firm (`w + 0.6·(ss(w, 0.15, 0.85) − w)`).
+**Seen.** The north became a dark slab with a hard edge (worse than the soft olive the user called good); Tibet's
+white patches are larger than specks and stayed; the Amazon's edge hardly changed. Nothing kept; the script is as
+it was. **Still open**: farmland one flat green (needs a layer of the year's greenness, not at hand here), the
+north's olive, Tibet's lake ice. The first choice was proved unchanged by the second build: pixel for pixel at 13
+of 15 places, the other two one late square of finer heights. Photographs are never asked for with this choice
+(every such check also needs the cover's own photograph mark, which this cover lacks).
+
 ### D4005. Satellite colours, steps 5 to 7: posters and speed, invented planets (22 December 2026)
 
 **Why.** The plan's last steps: the choice must hold in exports and cost little, and invented planets must be
