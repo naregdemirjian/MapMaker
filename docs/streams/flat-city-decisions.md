@@ -253,3 +253,26 @@ near view), and a piece of a small live stroke close in took twice as long.
   scallops along the edge of a shade at 4 notches (the parent's fault 1) are in the heights: a sharp crest of made
   land sampled on cells wanders by a cell, and the smooth surface shows it truly. Less on land made since D8016.
   Only finer shape of the land itself would end it.
+
+## D8019: land made without straight crests (22 December 2026)
+
+The parent's look after D8016: in land made now a crest could run dead straight north-south for 45 cells, and from
+8 notches the shade was a plaid of soft north-south and east-west bands. In the heights, not the drawing.
+
+- **Cause** (the parent's reading, right): the noise by slopes (D8016) is exactly 0.5 at every corner of its grid
+  and near it along the grid's lines; ridged land has its crests where the noise is 0.5, so crests ran along the
+  grid, which lay along the cells.
+- **Mend**, in the noise and the ridges only (`noise`, `ridged` in `flat-ground.ts`): each noise grid is turned by
+  an angle of its seed's own (never near the cells' directions) and shifted, so no two octaves' grids lie alike; a
+  ridge is folded from two such noises together, so the 0.5 leaves the grid's lines; a crest is rounded over about
+  a cell (a knife edge sampled on cells wanders from cell to cell: the scallops of the parent's first look).
+- **What changes**: only land made from now on (starts, builders, rough brushes, Land and Sea edges); the same
+  variant number gives another land than before. **Kept maps are untouched.**
+- **Checked**: a plain shade a cell of the heights, before and after: no line along rows or columns. In the app
+  (`built/land-without-straight-crests.jpg`): Landscape 4 × 3 km at the parent's place, 4 notches, and Landscape
+  500 × 350 km, 8 notches; the Island; all three from afar as calm and coloured. By number (1,000 × 700 cells, two
+  seeds, three starts): lowest, highest, land's share the same to a few in 100; the spread up to a seventh wider.
+  1,789 tests pass.
+- **Met besides**: the 3D file's test asks that no face of the ground turns more than 60° from its corner's
+  direction on a town of 1 m cells; it holds for the test's land and for 6 of 7 other variants tried (all 5 before):
+  crests fold a little sharper in places now that they no longer lie along the grid. Shading of a 3D file only.
