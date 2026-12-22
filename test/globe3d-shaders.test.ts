@@ -1,9 +1,16 @@
 // The globe's shaders within what every graphics card must allow (D437): a program may read 16 pictures at most
 // (WebGL2's least, and all Direct3D gives on Windows). One over, and the globe is not drawn at all there, while the
 // test machines, which draw in software through Vulkan, allow more and show nothing wrong.
+// (D1007) The scene's programs are made by kind of world, from one source with switches: counted for each kind.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { airShader, compositeShader, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS, FULLSCREEN_VS } from '../src/globe3d/shaders.ts';
+import {
+  airShader, compositeShader, scenePictures, switched, SCENE_PARTS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS,
+  METER_FS, FULLSCREEN_VS, type SceneKind,
+} from '../src/globe3d/shaders.ts';
+import { sceneOf } from '../src/globe3d/renderer.ts';
+import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
+import { EARTH, PLANETS, inventedWorld } from '../src/globe3d/worlds.ts';
 
 /** The pictures a shader's source declares (each `uniform sampler… a, b;` counted name by name). */
 function pictures(src: string): string[] {
@@ -11,18 +18,76 @@ function pictures(src: string): string[] {
   for (const m of src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?sampler\w+\s+([^;]+);/g)) names.push(...m[1].split(',').map((n) => n.trim()));
   return names;
 }
+const KINDS = Object.keys(SCENE_PARTS) as SceneKind[];
 
-test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437)', () => {
+test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437): every kind of world\'s', () => {
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
-    air: [FULLSCREEN_VS, airShader()], comp: [FULLSCREEN_VS, compositeShader()], down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS],
-    final: [FULLSCREEN_VS, FINAL_FS], stars: [STARS_VS, STARS_FS],
+    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS],
   };
+  for (const k of KINDS) { programs[`air (${k})`] = [FULLSCREEN_VS, airShader(k)]; programs[`scene (${k})`] = [FULLSCREEN_VS, compositeShader(k)]; }
   for (const [name, [vs, fs]] of Object.entries(programs)) {
     const n = new Set(pictures(fs)).size, v = new Set(pictures(vs)).size;
     assert.ok(n <= 16, `${name} reads ${n} pictures in its fragment shader`);
     assert.ok(v <= 16 && n + v <= 32, `${name}: ${v} in its vertex shader, ${n + v} in all`);
   }
-  // (The scene's own count, so that a picture added is seen here first.)
-  assert.equal(new Set(pictures(compositeShader())).size, 16);
+  // (Each scene's own count, so that a picture added is seen here first: the Earth's with its Moon, city lights and
+  // clouds; a real planet's; an invented planet's, with room for what later steps bring; and everything at once.)
+  const counts = Object.fromEntries(KINDS.map((k) => [k, new Set(pictures(compositeShader(k))).size]));
+  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 10, all: 16 });
+});
+
+test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
+  for (const k of KINDS) {
+    const bound = scenePictures(k);
+    assert.equal(new Set(bound).size, bound.length, `${k}: each picture once`);
+    // (The scene's pass reads the air's two tables, the air's own picture and the stars as points besides.)
+    assert.deepEqual(pictures(compositeShader(k)).sort(), [...bound, 'u_transLUT', 'u_msLUT', 'u_air', 'u_starPts'].sort(), `${k}: the scene's pass`);
+    assert.deepEqual(pictures(airShader(k)).sort(), [...bound, 'u_transLUT', 'u_msLUT'].sort(), `${k}: the air's pass`);
+    // (No switch is left for the card to settle, and no picture is read that was not declared.)
+    for (const src of [airShader(k), compositeShader(k)]) {
+      assert.ok(!/#\s*(ifdef|ifndef|else|endif)/.test(src), `${k}: its switches are settled`);
+      const declared = new Set(pictures(src));
+      for (const m of src.matchAll(/\b(u_(?:day|night|clouds|nrm|overlay|ovDetail|moonCol|moonNrm|stars|sunTex|ringTex|detail))\b(?!\w)/g)) assert.ok(declared.has(m[1]), `${k} reads ${m[1]} without declaring it`);
+    }
+  }
+  // What each kind leaves out: an invented planet's has no Moon, no city lights, no clouds' picture, no photograph of the Sun.
+  const invented = compositeShader('invented');
+  for (const gone of ['u_moonCol', 'u_night', 'u_clouds', 'u_sunTex', 'shadeMoon', 'shadeCloud']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
+  assert.ok(invented.includes('shadeStar') && invented.includes('ringAt'));
+  const earth = compositeShader('earth');
+  for (const gone of ['shadeStar', 'ringAt', 'u_ringTex', 'u_detail', 'madeUpSurface']) assert.ok(!earth.includes(gone), `the Earth's program holds no ${gone}`);
+  for (const kept of ['shadeMoon', 'u_night', 'shadeCloud', 'u_sunTex', 'u_coronaGain > 0.0']) assert.ok(earth.includes(kept), `the Earth's program holds ${kept}`);
+  const planet = compositeShader('planet');
+  for (const gone of ['shadeMoon', 'shadeStar', 'shadeCloud', 'u_nrm', 'u_overlay', 'u_night']) assert.ok(!planet.includes(gone), `a real planet's program holds no ${gone}`);
+  assert.ok(planet.includes('ringAt') && planet.includes('u_sunTex'));
+});
+
+test('the switches of the one source are settled before the card is given it (D1007)', () => {
+  const src = ['a', '#ifdef X', 'x', '#ifdef Y', 'xy', '#else', 'x-not-y', '#endif', '#else', 'not-x', '#endif', '  #ifndef Y', 'not-y', '#endif', 'z'].join('\n');
+  assert.equal(switched(src, []), 'a\nnot-x\nnot-y\nz');
+  assert.equal(switched(src, ['X']), 'a\nx\nx-not-y\nnot-y\nz');
+  assert.equal(switched(src, ['X', 'Y']), 'a\nx\nxy\nz');
+  assert.equal(switched(src, ['Y']), 'a\nnot-x\nz');
+  assert.throws(() => switched('#ifdef X\na', []), /without #endif/);
+  assert.throws(() => switched('a\n#endif', []), /without #ifdef/);
+  // (Other lines the card's own reader takes are left alone.)
+  assert.equal(switched('#version 300 es\n#define PI 3.14\nx', []), '#version 300 es\n#define PI 3.14\nx');
+});
+
+test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real planet\'s, an invented planet\'s (D1007)', () => {
+  const cam = lookAt([0, -30000, 0], [0, 0, 0], [0, 0, 1], 40), date = new Date('2026-06-21T12:00:00Z'), base = { W: 640, H: 360, cam, date, textures: {} };
+  const earth = makeFrame(base);
+  assert.equal(sceneOf(earth), 'earth');
+  // (The Earth's and the real planets' frames say nothing of it: they are as they were, key for key.)
+  assert.ok(!('scene' in earth));
+  for (const w of PLANETS) { const f = makeFrame({ ...base, world: w }); assert.equal(sceneOf(f), 'planet', w.id); assert.ok(!('scene' in f), w.id); }
+  const own = inventedWorld({ name: 'Own', R: 6000, tiltDeg: 10, dayHours: 30, yearDays: 200, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
+  assert.equal(sceneOf(makeFrame({ ...base, world: own })), 'invented');
+  // ...lit by a lamp too (the map's own looks), and the Earth lit by one.
+  assert.equal(sceneOf(makeFrame({ ...base, world: own, sunAt: [0.3, -0.8, 0.5] })), 'invented');
+  assert.equal(sceneOf(makeFrame({ ...base, world: EARTH, sunAt: [0.3, -0.8, 0.5] })), 'earth');
+  // A frame that asks for what only the program with everything holds: a made-up world, the sharper picture of one place.
+  for (const kind of [1, 2, 3, 4]) assert.equal(sceneOf({ ...earth, planet: { ...earth.planet, kind } }), 'all');
+  assert.equal(sceneOf({ ...earth, detail: { box: [0, 0, 10, 10], night: false } }), 'all');
 });

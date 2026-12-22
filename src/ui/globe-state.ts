@@ -251,6 +251,8 @@ async function start(): Promise<void> {
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
+      // (D1007) The card cannot prepare the drawing of a kind of world: said, with the button to try again.
+      onError: (message) => set({ error: message, progress: null }),
       onLost: () => {
         // (The graphics card let go of the drawing, as after a driver reset: the globe is made again. Not without end,
         // D437: a card that lets go three times in a minute is said to, with a button to try again.)

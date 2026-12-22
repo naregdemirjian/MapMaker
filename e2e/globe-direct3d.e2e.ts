@@ -71,7 +71,9 @@ try {
     const p = document.querySelector('[data-testid=globe-panel]') as HTMLElement | null;
     const r = (window as any).__globe?.renderer;
     // (Which of its programs the card has prepared, where it can say.)
-    const progs = r?.progs && r.parallel ? Object.entries(r.progs).filter(([, P]: any) => r.gl.getProgramParameter(P.p, r.parallel.COMPLETION_STATUS_KHR)).map(([n]) => n).join(' ') : r?.progs ? '(cannot say)' : '';
+    // (D1007) The scene's two are made by kind of world, each when first shown.
+    const all: Array<{ name: string; done: boolean | null }> = r?.programs?.() ?? [];
+    const progs = !all.length ? '' : all[0].done === null ? '(cannot say)' : all.filter((P) => P.done).map((P) => P.name).join(', ');
     return { lost: (window as any).__lost?.() ?? 0, ready: p?.dataset.ready ?? '', step: (document.querySelector('.globe-loading div')?.textContent ?? ''), error: document.querySelector('[data-testid=globe-error]')?.textContent ?? '', prepared: progs };
   });
   const until = Date.now() + Number(process.env.GLOBE_WAIT ?? 900) * 1000;

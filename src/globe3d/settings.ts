@@ -176,6 +176,8 @@ export interface Stats {
   drawn: number;
   /** (D1001) The light the world shown gets from its star (the Earth's sunlight 1), and how far the eye has opened in the dark (stops). */
   light: number; eyeStops: number;
+  /** (D1007) The card is preparing the drawing of a kind of world shown for the first time: nothing of it is drawn yet. */
+  preparing?: boolean;
 }
 
 export interface SpeedRow { view: string; size: string; quickMs: number; sharpMs: number; gpuQuickMs: number | null }

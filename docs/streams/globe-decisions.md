@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1007. The scene's programs by kind of world (22 December 2026)
+
+**Why.** The scene program read 16 pictures, the most Direct3D allows (D437): heat needs two more, clouds more.
+And on the Windows check the globe was ready after 6.6 s against 2.2 s (D1006): the one program had grown with
+every world's parts.
+
+**What** (`shaders.ts`, `renderer.ts`, `scene.ts`, `view.ts`; the Earth's and the real planets' frames as they were).
+- **One source, switched.** The scene's source has its parts under names (`MOON`, `LIGHTS`, `CLOUDS`, `RELIEF`,
+  `OVERLAY`, `RINGS`, `SUN_PHOTO`, `STAR_FACE`, `DETAIL`, `MADE_UP`); `switched()` leaves a kind only its parts,
+  before the card sees it. The kinds (`SCENE_PARTS`): `earth` (the Earth with its Moon: 14 pictures), `planet` (a
+  real planet: 8), `invented` (10), `all` (16: every part; frames made by hand and the tests).
+- **Made when first needed.** `sceneOf(frame)` names the kind (`Frame.scene`, set for invented worlds only: the
+  real worlds' frames have no new key). The renderer makes a kind's two programs (the air's and the scene's) when
+  first asked (`prepare`, `ready`) and keeps each kind's own places for its pictures. While a kind is being made
+  the picture before stays and the globe says "Preparing the picture…" (`globe-preparing`); a card that cannot
+  make one says so once (`onError`), also after the start.
+- The test counts each kind's pictures and holds each to 16 (`test/globe3d-shaders.test.ts`).
+
+**Measured.** Pictures at 1,916 × 1,118 from a frozen copy of the app before and from this one, the same moments
+(the test browser, drawing in software). The Earth (12 views; the eye and true brightness) and the real planets
+(Mars, Saturn, Neptune, Mercury, Venus, Jupiter, the far views; the eye and everything visible): **58 of 60 the
+same dot for dot.** The two others are the Moon's eclipse under the eye: taken as stills, the same dot for dot
+(see the fault below). An ordinary invented planet under the three cameras: 15 of 17 the same; one differs by 3
+dots in the panel, one was the run's first shot, taken while the sharp picture still arrived (the same view later
+in the run: the same). The source of `all` is the source before, token for token. Type check; 1,971 tests pass,
+step 1's frozen frames and fingerprints unchanged.
+
+**Reasoned, not measured.** Other graphics cards: a kind's source differs from the one before only by parts that
+never ran for that kind of world. The time to be ready on Windows: measured with the step's Windows check (its
+own entry).
+
+**Fault found** (step 1's, by its design): a picture of the screen of a dim view under the eye depends on when
+the eye's meter last read (its hold of 0.3 stops): two runs of the Moon's eclipse differ by up to 9 of 255. Stills
+and films find the eye's setting anew and are the same every time.
+
+**Not kept.** Preparing every kind at the start: the wait at the start is what was to go.
+
 ### D1006. A star's face: brilliance first, shapes second (22 December 2026)
 
 **Why.** Sheet 1 as joined: the giant star's face was a pale grey wall with a worm pattern, dimmer than the planet

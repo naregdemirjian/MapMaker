@@ -370,6 +370,9 @@ export function makeFrame(o: FrameOptions): Frame {
     curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
     glare, starsTrue, meter: !!light && light.camera === 'eye' && !o.sunHidden,
     light: { camera: light?.camera ?? 'visible', gain, stops: light?.stops ?? 0 },
+    // (D1007) A project's invented planet has the scene's program of its own kind (the Earth's and the real planets'
+    // frames say nothing of it, and are as they were).
+    ...(w.id === 'invented' ? { scene: 'invented' as const } : {}),
   };
 }
 

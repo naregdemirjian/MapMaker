@@ -4,7 +4,8 @@
 // pictures out. Knows nothing of the app: the Globe studio drives it (entry.ts, src/ui/components/Globe*.tsx).
 import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
-import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
+import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
+import type { SceneKind } from './shaders.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type LightOptions } from './scene.ts';
 import { darkTarget, darkMost, easeEye, EYE_HOLDS } from './light.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
@@ -88,6 +89,8 @@ export interface GlobeViewOptions {
   onSpeedChange?: (speed: number) => void;
   /** Called if the graphics card lets go of the drawing (a driver reset): the studio makes the globe again. */
   onLost?: () => void;
+  /** (D1007) Called if the card cannot prepare the drawing of a kind of world first shown after the globe was ready (said to the user). */
+  onError?: (message: string) => void;
   /** Called after each frame drawn on the screen, with where places are on it (D445: the names drawn over it). */
   onFrame?: (at: C.Projector, W: number, H: number, far: FarCamera) => void;
   /** (D448) The camera's path stopped (the camera moved by hand, or another world shown). */
@@ -179,6 +182,8 @@ export class GlobeView {
     host.appendChild(canvas);
     this.canvas = canvas;
     this.renderer = new GlobeRenderer(canvas);
+    // (D1007) The scene's programs for the kind of world shown first are given to the card now, with the others.
+    this.renderer.prepare(this.scene());
     // (Not when the globe itself let go of it, on being put away: D437, a globe that failed was made again without end.)
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!this.disposed) this.o.onLost?.(); });
     this.listen();
@@ -214,7 +219,7 @@ export class GlobeView {
     await loadEarth(this.renderer, frame, (p) => this.o.onProgress?.(p));
     await this.worldPictures();
     // (The shaders were given to the card first; they may still be preparing.)
-    while (!this.disposed && !this.renderer.ready()) await frame();
+    while (!this.disposed && !this.renderer.ready(this.scene())) await frame();
     this.loaded = true;
     this.invalidate();
   }
@@ -268,6 +273,24 @@ export class GlobeView {
   }
   /** (D447) What the invented planet's pictures on the card show ('' none). */
   inventedShown(): string { return this.inventedKey; }
+
+  /** (D1007) The kind of world shown: which of the scene's programs draws it (as `sceneOf` says of its frames). */
+  private scene(): SceneKind { const w = this.world(); return sceneOf({ planet: { kind: w.kind }, scene: w.id === 'invented' ? 'invented' : undefined }); }
+  /**
+   * (D1007) Whether the card has prepared the drawing of the kind of world shown: a kind shown for the first time is
+   * prepared then, and nothing is drawn meanwhile (the picture before stays). A card that cannot is said, once.
+   */
+  private prepared(): boolean {
+    if (this.failed) return false;
+    try { return this.renderer.ready(this.scene()); } catch (e) {
+      this.failed = true;
+      console.error(e);
+      this.o.onError?.(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  }
+  private failed = false;
+  private preparing = false;
 
   /** (D447) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
   /**
@@ -639,7 +662,11 @@ export class GlobeView {
     if (changed) { this.moving = true; this.lastMove = performance.now(); }
     const [W, H] = this.size();
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
-    if (!this.loaded || !this.renderer.ready()) { this.lastFrameAt = now; if (changed) this.invalidate(); return; }
+    if (!this.loaded) { this.lastFrameAt = now; if (changed) this.invalidate(); return; }
+    // (D1007) A kind of world shown for the first time: asked again each frame until the card has prepared it. No
+    // frame of it is drawn yet, and the stats say so.
+    if (!this.prepared()) { this.lastFrameAt = now; this.kind = 'none'; this.preparing = true; if (!this.failed) this.invalidate(); return; }
+    this.preparing = false;
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
@@ -822,7 +849,7 @@ export class GlobeView {
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
-      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops,
+      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
     });
   }
 
