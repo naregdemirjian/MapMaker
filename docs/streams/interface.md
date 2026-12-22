@@ -1,0 +1,41 @@
+# General interface and planning tools (the main line)
+
+Branch `claude/new-features`, the joined copy itself · decisions in `docs/DECISIONS.md` on the main line (the next
+number is in `CLAUDE.md`; after D899 it carries on at D20000) · the rules: `docs/STREAMS.md`
+
+This is the work on the software as a whole: interface faults anywhere, the frame every area sits in, and new
+tools for the whole app such as the planning tools (D660, `docs/IDEAS_PLAN.md`). It is the one line of work that
+keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPMENT.md` kept up to date.
+
+## Where things stand
+
+- 22 December 2026: the streams set up. Before them this line planned, and has not built: the tidy-up (D654),
+  the workflow (D656), ideas and the plan (D660; a second draft in hand). The timeline overhaul (D657 to D659) is
+  area 10's to build.
+
+## What the user asked for
+
+- 22 December 2026: "general UI fixes and stuff like that for the overall software ... some new tools I'm doing
+  like planning tools".
+
+## What is yours
+
+The shared files (`docs/STREAMS.md` lists them) and every file no area's page names: the frame (`src/ui/shell/`),
+the app's state, the map view, the style sheet, commands, keys and help, the projects page, links and views,
+History's lists and panels, Presentation and export.
+
+## Working on the joined copy
+
+- **Small steps, each checked and pushed at once.** The ten areas take the joined copy in before every step: what
+  is pushed here reaches them all within hours. Never push a half-built step.
+- **The areas join under you.** A refused push means one joined: `git fetch --depth=100000 origin
+  claude/new-features`, merge with a `[skip ci]` title, check again as `docs/STREAMS.md` step 4 says, push.
+- **Reshaping a shared file** (moving, renaming, splitting, reordering) is yours alone, and it is what costs the
+  areas most: do it in one small step that changes nothing else, say it in the entry's first line, and tell the
+  user which areas will meet it. The workflow (D656) and the tidy-up (D654) reshape the whole frame: before
+  building either, tell the user that every area's sessions should join first.
+- An area's own files are that area's: a fault there goes to its session (tell the user), but for a plain small mend.
+
+## Notes
+
+Nothing yet.

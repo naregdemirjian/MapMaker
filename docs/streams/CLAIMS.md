@@ -1,0 +1,19 @@
+# Numbers only one may hold
+
+Some numbers in the software can be taken by one change only. Two areas that each take "the next one" on their
+own branches both pass their checks and break a kept project when they join (it happened once: D482). So a number
+is claimed here, on the joined copy, **before** it is used:
+
+1. Take in the joined copy (`docs/STREAMS.md`, step 2).
+2. Add a line to the table below with the next free number.
+3. Commit with `[skip ci]` and join at once (step 4). If the push is refused, take in again and look whether the
+   number is still free.
+4. Only then use the number in the code.
+
+What is claimed here: the project file's format (`SCHEMA_VERSION` in `src/world-model/schema.ts`; each number has
+its own step in `src/server/db.ts`); the versions of a planet's kept stages (`CLAUDE.md`, "In the app now": the
+tectonics stage, the features, the relief, the palette, the ground); any other number a kept file is read by.
+
+| What | Number | Area | For what | Date |
+|---|---|---|---|---|
+| The project file's format | 16 | (before the streams) | the star maps' routes, places and regions (D482) | 14 December 2026 |
