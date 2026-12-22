@@ -61,6 +61,33 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D671. Plan mode, stage 6, first half: writing, arrows and small pictures in every room (22 December 2026)
+
+**Files of other areas touched:** the globe (its hand, one hint of its own hidden in Plan), space maps and star maps (their view tells
+the plan where places are), `drawSpaceFrame` and `cameraOver` (a small picture; a star map's frame), the shots' stepping keys.
+
+**Why**: D662's table of rooms: what one thinks while looking at a galaxy, the globe or a shot is written there, not on another map.
+
+**What it is**: on every kind of map (flat, town, star map with borders, stars in 3D, galaxy, solar system, the globe) and on the
+picture of a shot in Looks and Presentation: a click writes there, a drag is an arrow, both stay at their place as the map is turned,
+leant back or zoomed; the note carries a small picture of it. A shot's words belong to the shot, not to its frame, and stand at the
+same place of the picture at any size of the window; the note's date names the shot. In a shot nothing moves; the arrow keys step its
+frames. A click into a note's words never leaves the room; a click on its picture or beside the words leads to its map, view, date or
+shot, as it stood when it was begun. A shot deleted since: the words stay, and lead to the map at its date. The guide while working
+(only if switched on) shows on these maps and over a shot's picture, never in a film or an export.
+
+**How** (`src/ui/plan/picture.ts`): the plan's hand and pens ask a map two things only, where a place is on its picture and what place
+lies under a point. A place in space is as far in as the star or body beside it, else on the disc, else as far in as what is looked at;
+on the globe it is a longitude and latitude, and hidden behind the rim; on a shot, a share of the picture. In a solar system a place
+belongs to how it is shown (orbits, side by side, true to scale), since its places differ there.
+
+**Not in it yet**: borders on star maps (next). On the globe there are words and arrows, no borders (they are drawn on the flat view
+of the same map, one key away).
+
+**Checked**: 9 tests (there and back on each kind of map), and with the mouse on each: written, dragged, turned, led back to; shots of
+a flat map, a star map and a solar system; Compare on; all earlier checks of Plan again. A word on the globe costs nothing measurable
+(17 ms a frame, as without). Exports take the same path as before with the same values.
+
 ### D670. Plan mode, stage 5: a plan put into the project, and as a guide while working (22 December 2026)
 
 **Files of other areas touched:** the Timeline (area 10: the planned rows may stand under the tracks in Work too; one way, `barOn`, to

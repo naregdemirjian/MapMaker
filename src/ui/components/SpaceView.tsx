@@ -40,6 +40,10 @@ import { AU_KM } from '../../space/solar.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import { useMapBox, useSides } from '../plan/turn.ts';
+import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame } from '../plan/map-hand.ts';
+import { shotPicture, spacePicture } from '../plan/picture.ts';
+import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { PlanGuide } from '../plan/PlanGuide.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 import { Icon } from './Icon.tsx';
@@ -82,7 +86,8 @@ export function SpaceView() {
   // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan), as on every map.
   const size = useMapBox(wrapRef, 800, 600), plan = useSides().on;
   const [, force] = useState(0);
-  const drag = useRef<{ kind: 'none' } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }
+  // ((D671) `plan`, `press`: in Plan, the hand that writes and draws, and the right button pressed on a shot's picture.)
+  const drag = useRef<{ kind: 'none' } | { kind: 'plan' } | { kind: 'press'; at: [number, number] } | { kind: 'orbit' | 'pan' | 'dolly' | 'slide' | 'turn'; x: number; y: number; moved: number; start: Camera; menu?: boolean } | { kind: 'overlay'; id: string; x: number; y: number; from: { x: number; y: number } } | { kind: 'box'; x: number; y: number; cx: number; cy: number }
     | { kind: 'body'; x: number; y: number; moved: number; from: BodyDrag; view: View3; way: DragWay | null; orbit: OwnOrbit | null }>({ kind: 'none' });
   // (space-38, D572) A planet or moon being dragged: the orbit it would have, shown at once and kept when let go; the
   // map's reach as it was when the drag began, and where the pointer is, for the note beside it.
@@ -155,6 +160,17 @@ export function SpaceView() {
   const drawn = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, at: '' }, pictureCamera(), own.w, own.h, scene.radius)
     : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, reach(camera.rotation), chart);
   const view = shot ? drawn : widerSpace(drawn, { left, top, right: size.w - own.w - left, bottom: size.h - own.h - top });
+  // (D671) In Plan the map, or the shot's picture, is written and drawn on (not the Timeline's small one, nor a render being made).
+  const planDraws = plan && !lookOnly && !rendering;
+  const planPic = shot ? shotPicture(frame, s.shotId!)
+    : spacePicture(view, JSON.stringify([s.spaceId, picture?.file, picture ? stored : camera, chart, size.w, size.h, left, top, scene.radius]), nearBody, settings?.catalogue === 'solar' || settings?.catalogue === 'galaxy' ? 1.6 * scene.radius : null);
+  /** The place of the star or body drawn beside a point (none in a galaxy, whose disc says where a place is). */
+  function nearBody(x: number, y: number): [number, number, number] | null {
+    let best: DrawnStar | null = null, near = 100;
+    if (!galaxy) for (const st of renderer.current.lastStars) { const d = Math.hypot(st.x - x, st.y - y); if (d < near) { near = d; best = st; } }
+    const st = best && cat?.byId.get(best.id);
+    return st ? placeOf(st) : null;
+  }
   const volumeOk = !!galaxy && !picture && !!galaxyVolume();
   // (D909) A poster of a galaxy, or another map's render, being made: this map's 3D view waits for it (the card is the
   // final picture's), its latest picture held; said at the foot of the map.
@@ -224,6 +240,7 @@ export function SpaceView() {
       ctx.lineWidth = 1;
       ctx.strokeRect(frame.x - 0.5, frame.y - 0.5, frame.w + 1, frame.h + 1);
     } else overlayRects = [];
+    planFrame(planDraws ? { pic: planPic, moves: shot ? 'still' : chart || picture ? undefined : 'turns' } : null, canvasRef);
     shown = { view, frame, stars: renderer.current.lastStars, names: renderer.current.lastNames, arms: renderer.current.lastArms, volume: renderer.current.lastVolume, picture: !!picture };
   });
 
@@ -233,6 +250,9 @@ export function SpaceView() {
     const r = canvasRef.current!.getBoundingClientRect();
     return [e.clientX - r.left - frame.x, e.clientY - r.top - frame.y];
   };
+  /** (D671) ... and where the plan's hand is: on the whole box, a shot's picture lying in it. */
+  const onPlan = (e: { clientX: number; clientY: number }): [number, number] => { const p = local(e); return [p[0] + frame.x, p[1] + frame.y]; };
+  useEffect(() => () => planFrame(null, canvasRef), []);
   const commitShotCamera = () => {
     const sh = currentShot(), cam = store.presentCamera, id = store.shotId;
     if (!sh || !cam || !id) return;
@@ -260,10 +280,14 @@ export function SpaceView() {
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
     if (plan) {
-      // (D666) In Plan the hand only looks: round, along, forward; and a shot's picture stays as it is.
+      // (D666, D671) In Plan the left button writes and draws; the right one does as the left one in Work, turned round in
+      // three dimensions and moved along when flat (with Shift the other of the two), and asks for the menu if it did not
+      // move; the middle one goes forward and back. A shot's picture stays as it is.
+      const menu = asksMenu(e), other = e.shiftKey;
       if (e.button === 1) e.preventDefault();
-      const other = e.button === 2 || e.shiftKey;
-      if (!shot && !rendering) drag.current = { kind: picture ? (other ? 'turn' : 'slide') : chart ? (other ? 'orbit' : 'pan') : e.button === 1 ? 'dolly' : other ? 'pan' : 'orbit', x: p[0], y: p[1], moved: 0, start: picture ? stored : camera };
+      if (planDraws && e.button === 0 && !menu) { drag.current = { kind: 'plan' }; handDown(onPlan(e)); }
+      else if (shot) drag.current = menu ? { kind: 'press', at: onPlan(e) } : { kind: 'none' };
+      else if (!rendering) drag.current = { kind: picture ? (other ? 'turn' : 'slide') : chart ? (other ? 'orbit' : 'pan') : e.button === 1 ? 'dolly' : other ? 'pan' : 'orbit', x: p[0], y: p[1], moved: 0, start: picture ? stored : camera, menu };
       return;
     }
     if (presentation && e.button === 0) {
@@ -313,6 +337,7 @@ export function SpaceView() {
   };
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current, p = local(e);
+    if (planDraws && (d.kind === 'plan' || d.kind === 'none')) { handMove(onPlan(e)); e.currentTarget.style.cursor = cursorNow(); }
     if (d.kind === 'overlay') { store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } }); return; }
     if (d.kind === 'box') { d.cx = p[0]; d.cy = p[1]; force((n) => n + 1); return; }
     if (d.kind === 'body') {
@@ -325,7 +350,7 @@ export function SpaceView() {
       return;
     }
     // ((space-38) The pointer says what can be dragged.)
-    if (d.kind === 'none' && scene.own) e.currentTarget.style.cursor = draggableAt(p) !== null ? 'move' : 'grab';
+    if (d.kind === 'none' && scene.own && !plan) e.currentTarget.style.cursor = draggableAt(p) !== null ? 'move' : 'grab';
     if (d.kind !== 'orbit' && d.kind !== 'pan' && d.kind !== 'dolly' && d.kind !== 'slide' && d.kind !== 'turn') return;
     const dx = p[0] - d.x, dy = p[1] - d.y;
     d.moved = Math.max(d.moved, Math.hypot(dx, dy));
@@ -341,7 +366,12 @@ export function SpaceView() {
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
     const d = drag.current, p = local(e);
     drag.current = { kind: 'none' };
-    if (plan) return;
+    if (plan) {
+      const q = onPlan(e);
+      if (d.kind === 'plan') { handUp(q); e.currentTarget.style.cursor = cursorNow(); }
+      else if (planDraws && (d.kind === 'press' ? Math.hypot(q[0] - d.at[0], q[1] - d.at[1]) < 3 : 'menu' in d && d.menu && d.moved < 3)) handMenu(e, q);
+      return;
+    }
     if (d.kind === 'overlay') {
       const o = store.presentOverlay, sh = currentShot(), id = store.shotId;
       store.set({ presentOverlay: null });
@@ -403,8 +433,8 @@ export function SpaceView() {
     store.set({ selection: star !== null ? { kind: 'star', id: star } : null });
   }
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
-    // A star double-clicked: the view turns around it.
-    if (plan && shot) return;
+    // A star double-clicked: the view turns around it. (In Plan a click writes.)
+    if (plan) return;
     const p = local(e);
     const star = renderer.current.starAt(p[0], p[1]);
     const st = star !== null ? cat?.byId.get(star) : null;
@@ -482,10 +512,12 @@ export function SpaceView() {
 
   return (
     <div className="map-wrap" ref={wrapRef}>
-      <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: "grab" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars"
+      <canvas ref={canvasRef} className="map-canvas" style={{ width: size.w, height: size.h, cursor: planDraws ? cursorNow() : 'grab' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()} data-testid="map-canvas" data-space="stars"
         // (D618, views-100) A map from the Maps list dropped on a planet, moon, star or star system: linked as that one.
         onDragOver={(e) => { if (plan || presentation || lookOnly || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE)) return; e.preventDefault(); const p = local(e); e.dataTransfer.dropEffect = renderer.current.starAt(p[0], p[1]) !== null ? 'link' : 'none'; }}
-        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || plan || presentation || lookOnly) return; e.preventDefault(); const p = local(e), hit = renderer.current.starAt(p[0], p[1]), st = hit !== null ? cat?.byId.get(hit) : undefined; if (st) linkDropped(id, { thing: { body: st.id, name: st.name }, name: st.name }); else store.toast('Drop the map on a planet, a moon or a star to link it there.', 'refusal'); }} />
+        onDrop={(e) => { const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || plan || presentation || lookOnly) return; e.preventDefault(); const p = local(e), hit = renderer.current.starAt(p[0], p[1]), st = hit !== null ? cat?.byId.get(hit) : undefined; if (st) linkDropped(id, { thing: { body: st.id, name: st.name }, name: st.name }); else store.toast('Drop the map on a planet, a moon or a star to link it there.', 'refusal'); }} onPointerLeave={() => { if (plan) handLeaves(); }} onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }} />
+      {!lookOnly && <PlanOnMap pic={planPic} w={size.w} h={size.h} />}
+      {(bare || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} />}
       {!bare && <QuietMenu>
         {noteLine}
         {quiet && finder}

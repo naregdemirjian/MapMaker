@@ -604,9 +604,11 @@ let spaceRenderer: SpaceRenderer | null = null;
 /**
  * A frame of a space map (D110): the stars from the shot's camera (`finish`: with the look's finish). "All" draws everything; the
  * background pass the dark sky, the far stars and the rings; the labels pass the names; the texts
- * pass the texts. Other passes are empty on a space map.
+ * pass the texts. Other passes are empty on a space map. (D671) `small`: a little picture of it (a note's, in Plan), its
+ * stars and lines this much larger than so small a frame would have them, and a galaxy by the small pictures' own lane.
+ * Told back: where places are on it.
  */
-export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true, frames: GalaxyFrames | null = null, bare = false): void {
+export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true, frames: GalaxyFrames | null = null, bare = false, small = 0): SpaceView {
   const t = timeAt(shot, frame);
   const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
@@ -617,14 +619,15 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
   const flat = render && isPictureCamera(camera) ? render : null;
-  const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row);
+  const view: SpaceView = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row);
+  if (small) view.unit *= small;
   const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
   const transparent = bare || (all ? shot.transparent : !def.background);
   // (bare, D910: an SVG frame's marks over its picture of the galaxy: no sky and no galaxy.)
   const photo = flat && !bare ? imageNow(flat.file) : null;
   const need = galaxy && !flat && !bare && frames ? galaxyNeedOf(galaxy, look, view, transparent) : null;
-  const final = need ? frames!.pictureOf(need) : null;
-  const volume = galaxy && !flat && !bare && galaxyVolume() ? (final ? { galaxy, look: need!.look, picture: final } : { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES }) : undefined;
+  const final = need ? frames!.pictureOf(need) : small && galaxy && !flat && !bare ? galaxyVolume()?.thumb(galaxy, appearanceOf(galaxy.appearance), view) ?? null : null;
+  const volume = galaxy && !flat && !bare && galaxyVolume() ? (final ? { galaxy, look: appearanceOf(galaxy.appearance), picture: final } : { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES }) : undefined;
   const realms = !all && def.passes.includes('fills'), lanes = !all && def.passes.includes('features');
   ctx.clearRect(0, 0, width, height);
   if (all || back || (names && shot.labels) || realms || lanes) {
@@ -641,6 +644,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
     if (finish && ls?.finish) finishLook(ctx, 0, 0, width, height, ls.look, width / 1920);
   }
   if (def.overlays) drawShotOverlays(ctx, width, height, world, shot, frame, t, undefined, engine);
+  return view;
 }
 
 /** Two 32-bit hashes of a frame's pixels: frames with the same pair are taken to be the same picture. */
