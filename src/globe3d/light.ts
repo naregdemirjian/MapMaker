@@ -82,6 +82,20 @@ export const DARK_BELOW = 0.05, DARK_STOPS = { look: 8, trueSky: 18 };
 export function darkMost(trueSky: boolean, solar: number): number {
   return (trueSky ? DARK_STOPS.trueSky : DARK_STOPS.look) * (1 - clamp(solar, 0, 1));
 }
+/**
+ * (D1008) Before a world whose ground glows the eye may open further, by as much as its day's setting lies under
+ * the Earth's: with the star behind the planet an eye sees the dark as it would anywhere, and ground at a thousand
+ * degrees glows in it. (Eight stops from the setting for a day 300,000 times the Earth's left such a night black.)
+ */
+export function darkMore(S: number, solar: number): number {
+  return clamp(-Math.log2(eyeGain(Math.max(S, 1))), 0, 30) * (1 - clamp(solar, 0, 1));
+}
+/**
+ * (D1008) What the eye takes glowing ground toward, in the picture's numbers: what white ground under the world's
+ * star is drawn at. With the dark's own rule (nine tenths of the way) the eye then takes ground that glows exactly
+ * as it takes white ground under a star that gives the same light: dull red ground dim, white-hot ground dazzling.
+ */
+export const glowSeen = (S: number): number => (eyeGain(S) * clamp(S, 1e-12, 1e12)) / Math.PI;
 /** How far the eye should open (stops) for a meter's reading `peak` taken with the eye open by `used` stops. */
 export function darkTarget(peak: number, used: number, most: number): number {
   const p0 = Math.max(peak, 0) / Math.pow(2, used);

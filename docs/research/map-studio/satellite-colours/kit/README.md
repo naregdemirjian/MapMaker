@@ -164,3 +164,30 @@ NOW_TIMES=1 NOW_OUT=$W/times NOW_LOOKS=mapcolour NOW_VIEWS='[["himalaya",85,28.5
   second run before believing a difference there.
 - Without `MAPMAKER_TILES_ONLINE=1` the app runs offline, with nothing but what it ships.
 
+## The rule tried outside the app (D4015)
+
+`planet-bench.ts` colours a planet kept by `planet-close.e2e.ts` (`KEEP`) with the app's own rule and shades it about
+as the map does: four seconds for a few views, where the app takes minutes. For trying a rule; the app judges the look.
+
+```sh
+V='[["world",0,0,0],["continent",8,22,3],["range",-81.5,-22.5,5.3]]'
+node --disable-warning=ExperimentalWarning $K/planet-bench.ts $W/kept11 $W/bench "$V" stats
+# The real Earth's land as if it were a planet's (the engine's own climate over it): beside the Earth's own picture
+node --disable-warning=ExperimentalWarning $K/planet-bench.ts earth $W/bench-earth '[["world",0,0,0],["himalaya",86.5,28,4]]' stats dump
+```
+
+- Views closer than the planet's cells (`crest`, `close`) need its close-ups: made once in some minutes, or copied from
+  a run of the app (`cp -r .tmp/planetclose11-projects/.planet-closeups $W/kept11/`); a run of the app then uses them
+  too (not when timing: `TIMES=1` with a kept folder without them).
+- `dump` writes what the rule reads (heights, warmth, rain, snow line) as raw numbers, 2,048 × 1,024.
+
+The pictures of D4015 (`pictures/planets-2/`): the views of both planets as above, by the app before (`$W/before11`,
+`$W/before23`) and now, then
+
+```sh
+python3 -I $K/planet_sheets.py $W/now11 $W/before11 docs/research/map-studio/satellite-colours/pictures/planets-2 pair
+python3 -I $K/planet_sheets.py $W/now23 $W/before23 docs/research/map-studio/satellite-colours/pictures/planets-2 pair second
+```
+
+- Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
+  browsers open the one app, and one planet is photographed under the other's name.

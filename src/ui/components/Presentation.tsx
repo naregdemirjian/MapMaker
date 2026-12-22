@@ -792,7 +792,7 @@ export function useShotOnArrival(): void {
   useEffect(() => {
     if (!present || s.shotId || !s.world) return;
     const id = shotToOpen(s.world);
-    if (id) chooseShot(id);
+    if (id) store.underHome(() => chooseShot(id));
   }, [present, s.shotId, s.world?.all('sequence').length]);
 }
 
