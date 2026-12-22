@@ -8,9 +8,9 @@ what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.
 **Why.** Beside the Earth's pictures a planet still showed (the main session's look): snow on smooth high deserts as
 white ovals with a halo; dry land one sand colour; little between desert and forest; snow nearly unshaded.
 
-**What** (`src/terrain/mapcolour*.ts`, `src/ui/mapcolour-source.ts`; a simulated planet's only: the Earth's rule and the
-quick planets' give the same 9.6 million numbers as before). The marks came from the Earth: its picture in this look
-read by slope, warmth and rain, and the planets' rule run over its land (`kit/planet-bench.ts`).
+**What** (`src/terrain/mapcolour*.ts`, `src/ui/mapcolour-source.ts`; a simulated planet's only: the Earth's rule gives
+the same 9.6 million numbers as before). The marks came from the Earth: its picture in this look read by slope, warmth
+and rain, and the planets' rule run over its land (`kit/planet-bench.ts`).
 - **The snow line** counts the snow that dry air takes back unmelted, and the snow high ranges catch beyond the land
   they stand in; smooth high ground catches less. Set on real mountains (a test: Tibet, Peru, the Khumbu, the Alps
   within 350 m). Polar land whose warmest month stays below freezing keeps its snow: it was bare beside a white sea.
@@ -20,8 +20,8 @@ read by slope, warmth and rain, and the planets' rule run over its land (`kit/pl
 - **Its shapes**: a soft shadow in the hollows, as the Earth's richer relief has (D359) and a planet's drawing not.
 - **Bare ground** by its causes: pale where flat, darker the steeper, grey in the cold, redder and darker where the
   first shrubs grow. **The belts**: woods begin at more rain, the cool steppe is thinner grown.
-- **Quicker**: a planet's 21 history pictures, coloured on the page itself for each small picture of its map and on the
-  globe, took 0.4 s each (since D4005); now 0.06 s, from a table of the rule, a step of 255 off at most (a test).
+- **Quicker**: a planet's 21 history pictures, coloured on the page for each small picture of its map, took 0.4 s each;
+  now 0.04 s, from a table of the rule, one step of 255 off at most (a test). A quick planet's: 0.8 s, 2 before.
 
 **Measured** (bare land's lowest and highest tenth; the belt from bare ground to closed forest, its middle width):
 

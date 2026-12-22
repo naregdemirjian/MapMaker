@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { landFromClimate, climateMapColour, mapColour, moistureOf, snowCover, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
-import { planetMapColours, climateMapColours, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
+import { planetMapColours, climateMapColours, tableColour, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
 import { biomeColours, climateOf, BIOMES } from '../src/terrain/biomes.ts';
 import { paintedCover, coverNow } from '../src/terrain/cover.ts';
 import { generatePlanet, type PlanetParams } from '../src/terrain/planet.ts';
@@ -60,7 +60,7 @@ test('satellite colours, planets: a simulated planet from its climate model\'s p
   assert.ok(near([...out.slice(12, 15)], MAP_COLOURS.snow.map((v) => v * 255), 3), 'ice nearly all year: white');
 });
 
-test('satellite colours, planets: (D4015) a history\'s pictures, read from a table, are the rule\'s own colours to one step', () => {
+test('satellite colours, planets: (D4015) the pictures read from a table have the rule\'s own colours to one step', () => {
   // Every climate from a frozen world to a hot one, dry to wet, past the table's ends; with plants and without.
   const temp: number[] = [], rain: number[] = [];
   for (let t = -70; t <= 60; t += 0.37) for (const r of [0, 3, 7, 12, 40, 110, 190, 270, 350, 480, 640, 900, 1400, 2600, 9000]) { temp.push(t); rain.push(r); }
@@ -74,5 +74,10 @@ test('satellite colours, planets: (D4015) a history\'s pictures, read from a tab
       mapColour(l, c);
       assert.ok(near([...out.slice(4 * k, 4 * k + 3)], c.map((v) => v * 255), 1.5), `${temp[k].toFixed(2)} °C, ${rain[k]} mm, plants ${plants}: ${out.slice(4 * k, 4 * k + 3)} for ${c.map((v) => (v * 255).toFixed(1))}`);
     }
+  }
+  // A quick planet's low ground, by its own rule.
+  for (let t = -12; t <= 40; t += 0.37) for (let m = 0; m <= 1; m += 0.0131) {
+    mapColour(landFromClimate(t, m), c);
+    assert.ok(near(tableColour('quick', t, m), c.map((v) => v * 255), 1.5), `${t.toFixed(2)} °C, moisture ${m.toFixed(3)}: ${tableColour('quick', t, m)} for ${c.map((v) => (v * 255).toFixed(1))}`);
   }
 });
