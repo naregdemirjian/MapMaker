@@ -9,7 +9,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -229,12 +229,12 @@ export function visibleLayers(world: World, shot: ShotSettings): string[] {
 }
 
 /** Text overlays and the current-events box of a shot frame (the same in the preview and exports). */
-export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine, full = false): OverlayRect[] {
+export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, world: World, shot: ShotSettings, frame: number, t: Instant, view?: View, engine?: Engine, full = false, keep?: KeepClear | null): OverlayRect[] {
   // (Callouts point at places on the map: where the frame's view shows them, D107.)
   const project = view ? (lon: number, lat: number) => lonLatToScreen(view, lon, lat) as [number, number] | null : undefined;
   // (Dates in the calendar of the shot's map, D149.)
   const cal = calendarOfSpace(world.get('map_space', shot.spaceId));
-  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId)), full), width / 1920, DEFAULT_STYLE.font, project);
+  const rects = drawOverlays(ctx, width, height, overlaysAt(shot, frame, t, cal, statisticsOf(world.get('map_space', shot.spaceId)), full), width / 1920, DEFAULT_STYLE.font, project, keep);
   const box = eventsBoxOf(shot.eventsBox);
   if (!box.show) return rects;
   const groups = box.groups ? new Set(box.groups) : null;
@@ -366,7 +366,8 @@ function drawStarFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer, wor
   const passes = shotPasses(shot, def.passes, all && shot.transparent);
   const { t, opts } = shotFrame(world, shot, frame, passes, transparent);
   if (passes.size) renderer.render(ctx, view, world, engine, shot.spaceId, t, def.matte ? { ...opts, matte: def.matte } : opts);
-  if (def.overlays) drawShotOverlays(ctx, view.width, view.height, world, shot, frame, t, view, engine);
+  // (D6009) The date keeps clear of a look's frame and of its panels, whichever layers this picture holds.
+  if (def.overlays) drawShotOverlays(ctx, view.width, view.height, world, shot, frame, t, view, engine, false, shot.overlays.some((o) => o.kind === 'date') ? renderer.stars.keepClear(view, world, engine, shot.spaceId, t, opts) : null);
 }
 
 /** Whether a shot's star map shows stars that came from the catalogue of real stars (its exports then credit the catalogue). */
