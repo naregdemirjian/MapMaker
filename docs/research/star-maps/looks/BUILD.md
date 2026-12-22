@@ -95,7 +95,8 @@ The far sky is today's all-round sky in the new stars' look; a band of glow alon
 Borders in motion (`drawFillsMoving`), shots with cues, `lookPreview`, hidden stars, the look of single stars, groups
 and powers (a star's own colour or size must reach its light), `depth.tint`, maps of thousands of stars, the Mac and
 Windows builds. In the plan's pictures the territory is today's drawing with its fill at 22 % of its strength, the
-nebula's name was written by the trial, and the 3D dust is softer than a build should leave it.
+nebula's name was written by the trial (and is missing in 3D), today's table under the map in 3D is left out, and the
+3D dust is softer than a build should leave it.
 
 ## 5. Tests, step by step
 
