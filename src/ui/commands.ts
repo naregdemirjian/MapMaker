@@ -141,6 +141,7 @@ export const COMMANDS: Command[] = [
   { id: 'save-now', name: 'Save now (saved as you work)', enabled: world, run: (s) => { void s.flush().then(() => { if (!s.savingStopped) s.result('All saved.'); }); } },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
+  { id: 'diary', name: 'Diary…', enabled: world, run: dialog('diary') },
   // (D11002) Saving online (online-now.ts): now, the project's own switch (both only while a drive is chosen), and the
   // window of the drives and online saves.
   { id: 'online-now', name: 'Save online now', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, run: () => void saveOnlineNow() },
@@ -334,7 +335,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -352,7 +353,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
  */
 export const STAR_MENUS: typeof MENUS = [
-  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -451,9 +452,11 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],
-  ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
+  ['Ctrl+F', 'Find anything (on the Timeline page: find an event)'],
   // (shell-113) Written nowhere before.
-  ['Ctrl+K', 'Search, on every page (the Timeline page too)'],
+  ['Ctrl+K', 'Find anything, on every page (the Timeline page too)'],
+  // (D681)
+  ['F3, Shift+F3', 'With something chosen out of what Find found: the next of them, the one before'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish drawing; in a window, press its blue button'],
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],

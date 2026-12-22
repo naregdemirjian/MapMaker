@@ -2286,10 +2286,16 @@ export function createEvent(world: World, e: EventInput & { presentation?: strin
   });
 }
 
+/** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */
+function partChanged(patch: object, words: Record<string, string>): string | null {
+  const said = new Set(Object.keys(patch).map((k) => words[k] ?? ''));
+  return said.size === 1 ? [...said][0] || null : null;
+}
+
 export function updateEvent(world: World, id: string, patch: Partial<EventInput> & { variant_group?: string | null; variant_active?: number }): CommandResult {
   if (isBaseEvent(id) && (patch.start || patch.end)) throw new Error('The starting map has no date.');
-  const was = world.get('event', id);
-  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the event "${was?.name ?? ''}"`, (tx) => {
+  const was = world.get('event', id), part = partChanged(patch, { description: 'notes', start: 'dates', end: 'dates', precision: 'dates', type_id: 'type' });
+  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the ${part ? `${part} of` : 'event'} "${was?.name ?? ''}"`, (tx) => {
     const ev = world.get('event', id);
     if (!ev) throw new Error('Unknown event');
     const next: EventRow = { ...ev };
@@ -2802,8 +2808,8 @@ export function updateEventGroup(world: World, id: string, patch: ChapterPatch):
   if (next.from && next.to && compare(fromStore(...next.to), fromStore(...next.from)) < 0) throw new Error('A chapter cannot end before it starts.');
   if (patch.summary !== undefined) { if (patch.summary?.trim()) next.summary = patch.summary; else delete next.summary; }
   if (patch.cover !== undefined) { if (patch.cover) next.cover = patch.cover; else delete next.cover; }
-  const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next);
-  const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${word} "${g.name}"`;
+  const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next), part = partChanged(patch, { color: 'colour', from: 'years', to: 'years', summary: 'text', cover: 'cover' });
+  const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${part ? `${part} of` : word} "${g.name}"`;
   return run(world, label, (tx) => {
     // (A theme holds no chapters and is in none: those inside it take its place.)
     if (theme && !was) for (const x of world.all('event_group')) if (x.parent_id === id) tx.patch('event_group', x.id, { parent_id: g.parent_id });
@@ -4556,7 +4562,14 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const f = tx.world.get('feature', p.featureId);
       const k = plan.sources.findIndex((x, i) => !done.has(i) && named(x.name) === named(p.name));
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
-      if (!f || at < 0) continue;
+      if (!f) continue;
+      if (at < 0) {
+        // (D13005) A condition the plan has no longer (a ready-made look's fallout on the ground and thin smoke, the
+        // look taken off): it takes the thing's tag as the others do, and is not shown, as nothing plans it.
+        const off = !!disasterTagOf(f.style)?.look?.appearance && !look?.appearance && !p.source.hidden;
+        tx.patch('feature', f.id, { style: restyle(f, off ? fieldSourceOf({ ...p.source, hidden: true }, p.type) : null, tag) });
+        continue;
+      }
       done.add(at);
       const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);

@@ -5,13 +5,14 @@ import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterFacts, chapterNode, chapterSettings, chapterTree, chapterWithin, inChapter } from '../../domain/chapters.ts';
-import { chapterProgress, progressSays } from '../../domain/status.ts';
+import { chapterProgress, progressParts } from '../../domain/status.ts';
 import { StatusButton } from '../status.tsx';
 import { sayWhen } from '../../domain/plan-time.ts';
 import { chapterNow, enterChapter, fitChapter } from '../chapter.ts';
 import { deleteChapterNow } from '../chapter-acts.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { eventsHere } from '../events-here.ts';
+import { openFind } from '../find/find.ts';
 import { DateField } from '../inputs.tsx';
 import { useFocusRequest } from '../keys.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -21,6 +22,7 @@ import { settingsOf, shotIn, shotsInOrder } from '../shot-actions.ts';
 import { ChapterCover, LandChanged, ShotLines, WhoIsIn } from './PageParts.tsx';
 import { ColourSquare, NameInPlace } from './PropParts.tsx';
 import { NamedIn, OwnText } from './NamedParts.tsx';
+import { ItsDiary } from './Diary.tsx';
 import { compare, instant } from '../../core-time/index.ts';
 
 export function ChapterPage({ id }: { id: string }) {
@@ -29,14 +31,14 @@ export function ChapterPage({ id }: { id: string }) {
   useEffect(() => setText(words), [id, words]);
   if (!n) return null;
   const g = n.row, set = chapterSettings(g), what = n.theme ? 'theme' : 'chapter', here = chapterNow() === id;
-  const events = eventsHere(), facts = chapterFacts(w, events).get(id), mine = events.filter((e) => inChapter(w, e.id, id)), far = progressSays(chapterProgress(w, events, s.branch).get(id));
+  const events = eventsHere(), facts = chapterFacts(w, events).get(id), mine = events.filter((e) => inChapter(w, e.id, id)), far = progressParts(chapterProgress(w, events, s.branch).get(id));
   const who = whoIsIn(w, land, mine), changed = land ? landChangedIn(land, mine) : [], shots = shotsInOrder(w).map((x) => ({ id: x.id, name: x.name, st: settingsOf(x) })).filter((x) => shotIn(w, x.st, id));
   const change = (p: cmd.ChapterPatch) => s.execute((wd) => cmd.updateEventGroup(wd, id, p));
   const within = chapterWithin(w, id), others = chapterTree(w).filter((x) => !x.theme && !within.has(x.id)), from = set.from && instant(...set.from), to = set.to && instant(...set.to), own = !!from && !!to;
   return (
     <div className="panel" data-testid="chapter-panel">
       <h3 className="name-top"><ColourSquare color={g.color} onPick={(color) => change({ color })} testId="chapter-colour" /><NameInPlace value={g.name} focusKey={focusKey} onRename={(name) => change({ name })} testId="chapter-name" /></h3>
-      <div className="page-kind"><span className="muted" data-testid="chapter-line">{[n.theme ? 'Theme' : 'Chapter', facts?.from && facts.to ? sayWhen(facts.from, facts.to, calendarNow(), true) : null, `${facts?.count ?? 0} ${facts?.count === 1 ? 'event' : 'events'}`, ...far].filter(Boolean).join(' · ')}</span><StatusButton kind="chapter" id={id} /></div>
+      <div className="page-kind"><span className="muted" data-testid="chapter-line">{[n.theme ? 'Theme' : 'Chapter', facts?.from && facts.to ? sayWhen(facts.from, facts.to, calendarNow(), true) : null, `${facts?.count ?? 0} ${facts?.count === 1 ? 'event' : 'events'}`].filter(Boolean).join(' · ')}{far.map((x) => <span key={x.status}> · <button className="link" data-looks="" onClick={() => openFind({ chapter: id, kind: 'event', status: x.status })} title="Which they are" data-testid={`chapter-far-${x.status}`}>{x.says}</button></span>)}</span><StatusButton kind="chapter" id={id} /></div>
       <div className="chapter-go">
         <button className="small" onClick={() => enterChapter(here ? null : id)} title={here ? 'Every event again, the date and the map as they are' : `The timeline and the lists show only this ${what}; the date goes into it`} data-testid="chapter-page-enter">{here ? 'Back to the whole story' : 'Go into it'}</button>
         <button className="small" onClick={() => fitChapter(id)} disabled={!facts?.from} title="The timeline shows its years" data-testid="chapter-page-years">Its years on the timeline</button>
@@ -63,6 +65,7 @@ export function ChapterPage({ id }: { id: string }) {
         <label className="check" title="On the timeline a short event stands inside the longer one that holds it (off: each in a row of its own)"><input type="checkbox" checked={!cmd.groupsApart(w).has(id)} onChange={(e) => { const apart = !e.target.checked; store.execute((wd) => cmd.setGroupApart(wd, id, apart)); }} data-testid="chapter-nesting" /> Events inside longer ones</label>
         <label className="check" title="A theme runs through the chapters: an event can be under it and stay in its own chapter"><input type="checkbox" checked={n.theme} onChange={(e) => change({ theme: e.target.checked })} data-testid="chapter-is-theme" /> A theme, through every chapter</label>
       </PropGroup>
+      <ItsDiary kind="chapter" id={id} />
       {/* (D547, properties-49) Deleting looks the same everywhere: a red button at the foot. */}
       <button className="danger" onClick={() => deleteChapterNow(id)} title={n.parent && !n.theme ? `Its events go into “${w.get('event_group', n.parent)?.name}”` : 'Its events stay, unsorted'} data-testid="chapter-delete">Delete {what} only</button>
     </div>

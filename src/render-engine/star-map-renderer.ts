@@ -24,7 +24,7 @@ import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
-import { drawGround, frameOf, frameRoom, framed, starsKeyed } from './star-templates.ts';
+import { drawGround, frameOf, frameRoom, framed, starsKeyed, dateHand, type DateHand } from './star-templates.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { corewardOnMap } from '../world-model/star-frame.ts';
 import { starScene } from '../world-model/stars.ts';
@@ -153,13 +153,13 @@ export class StarMapRenderer {
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
   /** (D6009) Of the last picture with its key: the frame's room and the panels inside it; null when the look has no frame. */
-  lastPanels: { inset: number; panels: Array<[number, number, number, number]> } | null = null;
+  lastPanels: { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null = null;
   private probe: { renderer: StarMapRenderer; ctx: CanvasRenderingContext2D } | null = null;
   /**
    * (D6009) What a shot's date keeps clear of in this view: found by laying out the key alone, apart from the picture
    * (so it is the same whichever layers a picture holds). Null when the look has no frame, or nothing can be measured.
    */
-  keepClear(view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): { inset: number; panels: Array<[number, number, number, number]> } | null {
+  keepClear(view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null {
     if (typeof OffscreenCanvas === 'undefined') return null;
     const space = world.get('map_space', spaceId), stored = space ? opts.lookPreview ?? mapLook(space) : null;
     if (!space || !stored) return null;
@@ -609,7 +609,7 @@ export class StarMapRenderer {
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);
-      this.lastPanels = framed(look) ? { inset: frameRoom(look) * view.unit, panels: furniture.panels } : null;
+      this.lastPanels = framed(look) ? { inset: frameRoom(look) * view.unit, panels: furniture.panels, hand: dateHand(look) } : null;
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);

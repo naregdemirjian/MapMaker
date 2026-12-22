@@ -554,6 +554,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     if (action === 'undo' && method === 'POST') return send(res, 200, db.undo() ?? { diffs: [], journal: db.journalState() });
     if (action === 'redo' && method === 'POST') return send(res, 200, db.redo() ?? { diffs: [], journal: db.journalState() });
     if (action === 'history' && method === 'GET') return send(res, 200, db.history());
+    // (D680) The steps with what each touched, for the diary: the newest first, a part at a time.
+    if (action === 'diary' && method === 'GET') { const before = Number(url.searchParams.get('before')); return send(res, 200, db.diary(before > 0 ? before : undefined)); }
     if (action === 'versions') {
       if (parts.length === 4 && method === 'GET') return send(res, 200, db.versions());
       if (parts.length === 4 && method === 'POST') {

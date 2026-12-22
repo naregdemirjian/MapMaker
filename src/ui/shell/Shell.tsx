@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
-import { SearchBox } from '../components/Search.tsx';
+import { FindBox } from '../find/Find.tsx';
+import { WayBack } from './WayBack.tsx';
 import { MapChooser, CurrentDate } from './Bars.tsx';
 import { MapCrumb } from '../components/Links.tsx';
 import { visiblePanels } from './dock.ts';
@@ -58,8 +59,7 @@ export function StudioBar() {
       </div>
       {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
           and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
-      {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
-        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button, goes back a step at a time)`}><Icon name="arrow-left" size={12} /> Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
+      <WayBack />
       {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
       {page !== 'map' && <MapChooser />}
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
@@ -73,7 +73,7 @@ export function StudioBar() {
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
-      <SearchBox />
+      <FindBox />
       <UndoButtons icons />
       {/* (flatcity-19, D553) The panel layout's three lines behind one small button (and in the Window menu), not two
           buttons on every page's bar. */}

@@ -152,6 +152,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   coast nor heights. `domain/fields.ts` is the reference for the shaders of `fields-gl.ts`: change both alike.
 - **After the join of 22 December (evening)** the map is 1,916 × 868 in `lib.mjs`'s window (a strip below the map
   came in with the joined copy): make the window 250 points taller there before the next photographs.
+- **The long test's steps of ours** (8 in `e2e/workflows.e2e.ts`; list them by `tool-disaster`): run alone or together with
+  `MAPMAKER_E2E_FROM=none MAPMAKER_E2E_ALSO="<how a name begins>|<another>"`. Several at once: each from a scratch copy
+  `e2e/_wN.e2e.ts` with a harness name and port of its own. A kept disaster is made by the command with the look before.
 - **Photograph with one test browser at a time**: two starve each other and frames are photographed before they are
   drawn. A build before D13005 does not know the new look words (`BEFORE=1` in `step-4/spread.mjs`).
 - **A brushed attack (D13002)** is three conditions for all its strikes, with one `disaster` tag that names the set
@@ -205,7 +208,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   be changed after placing (no panel) and has no name label; 1,000 strikes with smoke and fallout still take 98 to
   158 ms in software drawing (re-measured, no plain mend). (Mended in step 4: signs of land kinds on the sea, the
   flood's round limit, brushed floods as one area, no outline in a drought's first weeks.)
-- **Faults known after step 4**: a fire can cross narrow water where the Earth's base heights are coarse (the coast
+- **Faults known after step 4**: a large meteor's crater (4 km deep) is drawn as a lake
+  from the moment it strikes, as before step 4, and its burnt land now stops at that shore; a fire can cross narrow water where the Earth's base heights are coarse (the coast
   cut is right, the far shore burns); as a Symbol a fire shows no bright front; a new moment of 300 brushed droughts
   takes 1.0 s to sum in software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is
   plain, the dashed way is in the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`).
