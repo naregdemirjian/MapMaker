@@ -142,6 +142,10 @@ summary:hover { color: var(--text); }
 .studio-bar button.view-button .view-caret { margin-left: auto; }
 .project-name { flex: 0 1 auto; display: inline-flex; align-items: center; max-width: 40vw; min-width: 0; padding: 2px 8px; border: none; background: none; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .project-name:hover:not(:disabled) { background: none; color: var(--text); }
+.online-cloud { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border: none; background: none; color: var(--muted); font-size: 12px; }
+.online-cloud:hover:not(:disabled) { background: none; color: var(--text); }
+.online-cloud.warn { color: var(--text); }
+.online-cloud.off { opacity: .6; }
 .topbar.one-row > .project-name::before { margin-left: 0; }
 /* The tool in hand: its name, how it is used, its choices. Choices that need a second line lie over the top of the map
    (which keeps its size and place), and what the panels either side hold moves down below them, so that nothing of theirs
@@ -1096,6 +1100,8 @@ label.indent { margin-left: 24px; }
 /* The Looks studio's stage (D249): the thing designed over the map, alone or on it, far, middle or near. */
 .stage-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
 .stage-bar button { white-space: nowrap; }
+/* (D7004) A narrow window: the name gives way first, the two ways to see it never wrap out of sight. */
+.stage-bar .seg { flex: none; flex-wrap: nowrap; }
 .stage-bar .stage-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* The Looks studio's Parts panel (D248): the thing designed, its parts top to bottom, something else to design. */
 .parts-save { margin-top: 8px; }
@@ -1544,7 +1550,8 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-online.warn { color: var(--text); }
 .pp-cloud { display: flex; align-items: center; color: var(--muted); flex: none; }
 .pp-cloud.same { opacity: .55; }
-.pp-cloud.both, .pp-cloud.gone-online, .pp-cloud.newer-app { color: var(--danger-text); }
+.pp-cloud.both, .pp-cloud.gone-online, .pp-cloud.newer-app, .pp-cloud.open, .pp-cloud.arriving { color: var(--text); }
+.pp-cloud.off { opacity: .45; }
 .pp-online-note { display: flex; align-items: center; gap: 16px; padding: 12px; margin: 0 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; line-height: 1.45; }
 .pp-online-note > div { flex: 1; min-width: 0; }
 .pp-online-drives { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -1624,6 +1631,29 @@ button.pp-more { flex: none; }
 .disaster-part-life { flex: none; font-size: 11px; }
 .disaster-stage { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
 .disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }
+/* A disaster's ready-made looks (D13001): what a change goes to, the row of pictures, the look's few settings. */
+.disaster-looks { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; }
+.disaster-looks .dlook-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.disaster-looks .dlook-line > button { flex: none; white-space: nowrap; }
+.disaster-looks .dlook-label { flex: none; width: 48px; font-size: 12px; color: var(--muted); }
+.disaster-looks .seg { display: flex; min-width: 0; }
+.disaster-looks .seg > button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.place-looks { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px; }
+.dlook-row { display: flex; gap: 4px; flex-wrap: wrap; }
+button.dlook-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; font-size: 11px; line-height: 14px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
+button.dlook-tile:hover:not(:disabled) { border-color: var(--line-strong); background: var(--tint); }
+button.dlook-tile.on { border-color: var(--accent); background: var(--sel); color: var(--on-accent); }
+.dlook-picture { display: block; border-radius: 3px; }
+.dlook-signs { display: flex; gap: 4px; }
+button.dlook-sign { display: flex; padding: 2px; background: transparent; border: 1px solid var(--line); border-radius: 3px; }
+button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
+.disaster-looks input[type="range"] { flex: 1; min-width: 0; }
+.disaster-looks input[type="color"] { width: 30px; height: 20px; padding: 0; border: 1px solid var(--line-strong); background: none; }
+.disaster-looks .dlook-value { flex: none; width: 40px; text-align: right; font-size: 12px; color: var(--muted); }
+.disaster-looks .dlook-note { font-size: 11px; }
+.disaster-looks .dlook-also { margin-top: 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.disaster-looks .dlook-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.disaster-looks .dlook-kept { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
 .story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
@@ -1822,6 +1852,7 @@ button.pp-more { flex: none; }
 .globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .globe-where { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-box { position: absolute; inset: 0; }
+.globe-plan { position: absolute; pointer-events: none; }
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 260px); }
@@ -2507,6 +2538,7 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 input[type=color] { outline: 1px solid var(--line-strong); outline-offset: -1px; }
 .swatch { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .drop-while-dragging { display: none; }
+body.effect-dragging { user-select: none; }
 body.effect-dragging .drop-while-dragging { display: block; }
 /* looks-35: the foot of a country's look in one column, its buttons in line. */
 /* looks-127: a layer's fields from the same left edge as a country's. */
@@ -2540,6 +2572,28 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .stage-ground.on { box-shadow: 0 0 0 2px var(--accent); }
 .change-picture { display: block; width: 100%; height: 100%; }
 .lk-changes .lk-card-name { white-space: normal; min-height: 34px; display: flex; align-items: center; justify-content: center; }
+/* (D7004) One's own looks beside them, a name written in place, and the Library: rows all as high, only those seen drawn. */
+.lk-changes .lk-card { touch-action: none; }
+.lk-changes .lk-card-name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.lk-yours { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0 0 4px; }
+.lk-yours button { margin: 0; white-space: nowrap; }
+.lk-yours button.lk-end { margin-left: auto; }
+.lk-yours .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
+.lk-title .lk-name-here { flex: 1 1 0; min-width: 0; margin: 0; }
+.stage-plays { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.library { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.library > .library-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; position: relative; padding: 0; }
+.library-rows > div { position: relative; }
+.library-row { position: absolute; left: 0; right: 0; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12px; cursor: default; }
+.library-row[data-plays] { touch-action: none; }
+.library-row.press:hover { background: var(--tint); }
+.library-row.on { background: var(--sel); }
+.library-row.head { font-weight: 600; }
+.library-row .part-sign { flex: none; width: 40px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.library-row .part-sign svg { width: 20px; height: 20px; }
+.library-row .part-pic { flex: none; width: 40px; height: 24px; border-radius: 3px; overflow: hidden; background: var(--input-bg); }
+.library-row .row-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-row > .muted { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-changes-name { display: none; margin: 0 0 12px; font-size: 12px; text-align: center; color: var(--muted); }
 .loop-bar { position: absolute; z-index: 3; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-small); }
 .loop-bar input[type=range] { width: 200px; }
@@ -2569,6 +2623,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-num > :last-child { flex: none; }
 .lk-num input[type=number], .lk-num input[type=text], .lk-num input:not([type]) { width: 64px; margin: 0; }
 .lk-end { margin-left: auto; }
+.list-panel .row { user-select: none; } /* (D7005: a run chosen with Shift, not its words) */
+.lk-differ { flex: none; white-space: nowrap; } /* (D7005) */
 .lk-dots { flex: none; min-width: 28px; }
 .lk-note { font-size: 12px; margin: 4px 0; }
 .lk-head { font-weight: 600; font-size: 12px; margin: 12px 0 4px; }
@@ -2983,9 +3039,17 @@ html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); c
 .plan-stamp { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .plan-stamp > :last-child:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* (Its map, small: only where something is planned on one.) */
-.plan-small { display: block; width: 100%; max-width: 284px; height: auto; aspect-ratio: 284 / 100; margin: 4px 0 8px; border-radius: 3px; background: var(--bg); cursor: pointer; }
+.plan-small { display: block; width: 100%; height: auto; margin: 4px 0 8px; border-radius: 3px; background: var(--bg); cursor: pointer; }
 .plan-small[hidden] { display: none; }
 .plan-note textarea { display: block; width: 100%; min-height: 20px; margin: 0; padding: 0; border: none; border-radius: 0; outline: none; background: none; color: var(--text); font-size: 13px; line-height: 20px; tab-size: 3; resize: none; overflow: hidden; field-sizing: content; }
+/* What is planned in time, under the words: when (a column as wide as a year or a stretch of years; a full date takes its own), and what. */
+.plan-dates { margin: 4px 0 0; }
+.plan-date { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 20px; padding: 2px 0; border: none; border-radius: 0; background: none; font-size: 12px; line-height: 16px; text-align: left; color: var(--text); }
+.plan-date:hover:not(:disabled) { background: none; color: var(--on-accent); }
+.plan-date > :first-child { flex: 0 0 auto; min-width: 72px; color: var(--muted); }
+.plan-date > :last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* (A note that holds a map or dates alone has an empty line for its words; that one can write there is said in the note in hand and in the one that waits.) */
+.plan-note:not(.on):not(:last-child) textarea::placeholder { color: transparent; }
 .plan-none { margin: 0; padding: 12px; color: var(--muted); }
 .pulling, .pulling * { cursor: col-resize !important; user-select: none; }
 /* On the map (D668): the note's words, the box they and a country's name are written in, a name on its way. The mouse is the map's. */
@@ -2995,6 +3059,23 @@ html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); c
 .plan-write { width: auto; min-width: 40px; min-height: 0; margin: 0; outline: none; border-color: var(--accent); resize: none; overflow: hidden; field-sizing: content; pointer-events: auto; }
 .plan-write:focus-visible { outline: none; }
 .plan-write.name { max-width: none; line-height: 1.2; text-align: center; white-space: pre; }
+/* (D669) Planned events on the timeline: rows of their own under the tracks; the grid and the date's line run through them. */
+.plan-times { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.plan-times-top { position: absolute; left: 0; right: 0; height: 1px; background: var(--line-strong); }
+.tl-heads-cut { border-top: 1px solid var(--line-strong); }
+.plan-when { position: absolute; left: 0; top: 0; border-left: 1px dashed var(--on-accent); opacity: 0.3; }
+.plan-event { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 20px; font-size: 12px; line-height: 16px; white-space: pre; color: var(--on-accent); }
+.plan-event > i { flex: none; height: 14px; border: 1px dashed currentColor; border-radius: 3px; background: var(--tint); }
+.plan-event > span { max-width: 360px; padding: 0 4px; border: 1px solid transparent; border-radius: 3px; background: var(--over); overflow: hidden; text-overflow: ellipsis; }
+.plan-event.in > span { position: absolute; padding: 0; border: none; background: none; }
+.plan-event.other { opacity: 0.5; }
+.plan-event.lit { opacity: 1; }
+.plan-event.lit > i { background: var(--sel-over); }
+.plan-event.lit > span { border-color: var(--line-strong); }
+/* (D670) "Show the plan while working": the same, faint, over the map and the timeline worked on. (On the timeline one note's events are as good as another's: none is in hand.) */
+.plan-guide, html:not(.planning) .plan-times { opacity: 0.6; }
+html:not(.planning) .plan-event.other { opacity: 1; }
+.plan-times .plan-write { height: 20px; min-width: 80px; max-width: 360px; padding: 0 4px; font-size: 12px; line-height: 16px; white-space: pre; }
 .plan-carried { position: absolute; left: 0; top: 0; line-height: 1.1; text-align: center; white-space: pre; paint-order: stroke fill; opacity: 0.85; }
 .menu-colours { display: grid; grid-template-columns: repeat(12, 16px); gap: 2px; padding: 4px 12px; }
 .context-menu .menu-colours button { width: 16px; height: 16px; min-height: 0; padding: 0; border-radius: 3px; }

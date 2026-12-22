@@ -29,8 +29,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
     (the Alps) and none at all in Alaska: round one's snow, laid out by height, looked better; the Amazon close in
     speckled with cleared land (man-made, reads as grain); forest edges blocky from afar in places (the Amazon's
     south edge); farmland one flat green (India, northern China, the Po plain); white specks on salt pans.
-  - **One sub-session a step, one at a time**, made by the parent, which looks at each step's pictures before the
-    next and shows them to the user:
+  - **One sub-session carried on through all the steps** (on the user's word to it, 22 December; the plan had been
+    one a step), the parent showing each step's pictures to the user:
 
     | Step | What | Model, effort |
     |---|---|---|
@@ -47,6 +47,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   "Satellite colours": the Earth's land by the app's own rule, the picture shipped (4.9 km), more snow on the high
   ranges. Pictures: `docs/research/map-studio/satellite-colours/pictures/step2/`. **Next**: steps 3 and 4 (middle
   distance and close in: colour from the fine heights), 5 (exports, speed, tests), 6 and 7 (invented planets).
+- 22 December 2026: **steps 3 and 4 done (D4004): middle distance and close in.** Where the Earth's finer heights
+  are drawn, every cell is coloured by rule from its height and slope: woods to the tree line, meadow, rock, snow above
+  the snow line (lower in shade). 32 data tiles, 5.8 MB more in the installer. Pictures: `pictures/step3-4/`.
+- 22 December 2026: **steps 5 to 7 done (D4005): posters and speed; quick planets, painted land and simulated
+  planets by the same rule from their own climate.** Pictures: `pictures/step6-7/`. **The plan's seven steps are
+  built.** **Left, for a later task if the user wants it**: a simulated planet's detailed land is coloured from its
+  climate at 40 km (no snow by its own height, no woods by slope yet); the globe shows the present satellite land;
+  the colours arrive a second or two after the map rests, without a fade; Everest's north side too white, New
+  Zealand's snow line too high.
+- 22 December 2026: **the Earth's finishing round done (D4007)**, on the parent's review: woods at 2.4 km so that
+  wooded hills read at middle distance; farmland by the year's greenness; less snow on walls and dry valleys at
+  Everest, New Zealand's line lower. Pictures: `pictures/finish-earth/`. Three mends to the far picture tried and
+  not kept (D4006). **Next, by the parent's plan**: one fresh session for the invented planets' detailed land and the
+  globe. Left on the Earth: no fade as the colours arrive; soft blotches in Alaska's lowlands and the Amazon close in.
 
 ## What the user asked for
 

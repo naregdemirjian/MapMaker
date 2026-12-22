@@ -4,10 +4,12 @@
 // and coasts are the real Earth's); (D447) maps of an invented planet on that planet. In the app's own bundle: the
 // globe's knows nothing of the app.
 import { store } from './store.ts';
-import { MapRenderer, EXPORT_QUALITY, type PassName } from '../render-engine/map-renderer.ts';
+import { MapRenderer, EXPORT_QUALITY, type PassName, type RenderOptions } from '../render-engine/map-renderer.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { defaultShot } from '../presentation/sequence.ts';
 import { basemapFor, terrainFor, frameSetup, preloadShot, type ExportPassDef } from '../presentation/export-driver.ts';
+import type { Engine } from '../temporal-engine/engine.ts';
+import type { World } from '../world-model/world.ts';
 import { terrainSourceOf } from '../world-model/world-settings.ts';
 import type { MapPicture } from '../globe3d/settings.ts';
 import { pictureSize } from './globe-boxes.ts';
@@ -35,11 +37,19 @@ export function globeMapProblem(world: 'earth' | 'invented' = 'earth'): string |
   return null;
 }
 
+/** (D672) In Plan: the map as the note in hand has it, where that has changed its countries. */
+export interface MapPlanned { key: string; world: World; engine: Engine; plan: RenderOptions['plan'] }
+let planned: MapPlanned | null = null;
+/** Is it another than before? */
+export function setMapPlanned(p: MapPlanned | null): boolean { const other = p?.key !== planned?.key; planned = p; return other; }
+
 /** What the map shows now: its pictures are drawn again when this changes. */
 export function mapContentKey(): string {
   const e = store.engine;
-  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}`;
+  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}`;
 }
+/** The key of the same map in Work, without the note in hand. */
+export const unplanned = (key: string): string => key.replace(/\|plan-[^|]*/, '');
 
 /** A flat picture of the map (equirectangular): what it shows, its pixels and where they lie, and its names. */
 export interface FlatMap {
@@ -61,7 +71,7 @@ export interface FlatMap {
 export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, renderer = new MapRenderer()): Promise<FlatMap | null> {
   if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
-  const key = mapContentKey();
+  const key = mapContentKey(), noted = planned;
   const world = store.world!, engine = store.engine!, spaceId = store.spaceId, time = store.time;
   const size = pictureSize(box, round, perRad, most);
   const b: [number, number, number, number] = round ? [-180, box[1], 180, box[3]] : box;
@@ -84,6 +94,6 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'off';
-  renderer.render(ctx, view, world, engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true });
+  renderer.render(ctx, view, noted?.world ?? world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, plan: noted?.plan });
   return { key, kind, canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0 };
 }

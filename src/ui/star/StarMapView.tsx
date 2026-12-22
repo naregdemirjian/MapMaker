@@ -20,7 +20,7 @@ import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
 import { powersOf, powerKeys, deleteNow } from './StarPanels.tsx';
 import { BASE_EVENT_ID } from '../../world-model/schema.ts';
-import type { PassName } from '../../render-engine/map-renderer.ts';
+import type { PassName, RenderOptions } from '../../render-engine/map-renderer.ts';
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
@@ -40,9 +40,17 @@ import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from '../components/Icon.tsx';
 import { useMapBox, useSides } from '../plan/turn.ts';
+import { countriesOf, mapHere } from '../plan/ground.ts';
+import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
+import { planNow, usePlanPart } from '../plan/plan.ts';
+import { mapPicture, shotPicture } from '../plan/picture.ts';
+import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { PlanGuide } from '../plan/PlanGuide.tsx';
 
 type Drag =
   | { kind: 'none' }
+  /** (D671) In Plan: the hand that writes and draws (plan/map-hand.ts), or the right button pressed on a shot's picture. */
+  | { kind: 'plan' } | { kind: 'press'; at: Pt }
   | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number; button: number; add: boolean; /** (D6000) In 3D the hand turns the map, moves it, or flies into it. */ how: 'move' | 'turn' | 'fly' }
   /** A star map being turned (sideways) and leant back into 3D (up and down). */
   | { kind: 'orbit'; x: number; y: number }
@@ -140,6 +148,12 @@ export function MapView() {
   const camera: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   const view: View = shot ? makeView(camera, frame.w, frame.h) : widerView(makeView(camera, fw, fh), { left, top, right: size.w - fw - left, bottom: mapH - fh - top });
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
+  // (D671) In Plan the map, or the shot's picture, is written and drawn on (not the Timeline's small one); (D672) it shows the
+  // powers of the note in hand where that has changed them.
+  const canPlan = s.pageNow() !== 'timeline', planDraws = plan && canPlan, planPic = shot ? shotPicture(frame, s.shotId!) : mapPicture(view);
+  const writtenName = useHand((h) => (h.box?.kind === 'name' ? h.box.id : null));
+  usePlanPart(mapHere);
+  useEffect(() => () => planFrame(null, canvasRef), []);
   // (D6000) In 3D, what lies on the map may be shown from the last sheets drawn while the view moves; a calm frame follows.
   const drawnFor = useRef<Camera | null>(null), calm = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => { clearTimeout(calm.current); endGlide(); }, []);
@@ -161,27 +175,31 @@ export function MapView() {
     const moving = !!view.deep && ((!!drawnFor.current && drawnFor.current !== camera) || (!!shot && s.playing));
     drawnFor.current = camera;
     clearTimeout(calm.current);
+    let opts: RenderOptions | undefined;
     try {
       if (shot) {
-        // A shot is drawn exactly as it is exported: its layers, look and cues for this frame.
+        // A shot is drawn exactly as it is exported: its layers, look and cues for this frame, on its own timeline.
         const plan = shotFrame(s.world, shot, s.shotFrame, shotPasses(shot, ALL_PASSES, shot.transparent), shot.transparent);
-        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
+        s.renderer.render(ctx, view, s.world, s.engineFor(shot.branch), s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
       } else {
         const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
         const picked = s.selection?.kind === 'handle' || s.selection?.kind === 'treaty' ? s.selection.id : null;
-        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, {
+        const planned = planDraws ? countriesOf(mapHere(planNow())) : null;
+        opts = {
           passes: new Set<PassName>(ALL_PASSES.filter((p) => p !== 'callouts')), transparent: false, layerIds: layers, basemap,
           showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: s.referenceBorders,
-          borderPreview: s.borderPreview, borderAids: territoryMode ? { selected: picked } : null,
-          borderPlan: s.planView,
+          borderPreview: s.borderPreview, borderAids: territoryMode && !plan ? { selected: picked } : null,
+          borderPlan: planDraws ? null : s.planView,
           borderGhost: s.starCompare.ghost ? s.starCompare.at : null,
           borderCompare: s.starCompare.gains && s.starCompare.at ? { since: s.starCompare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
-          lookPreview: s.lookPreview, moving,
-        });
+          lookPreview: s.lookPreview, moving, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? writtenName : null,
+        };
+        s.renderer.render(ctx, view, planned?.world ?? s.world, planned?.engine ?? s.engine, s.spaceId, time, opts);
       }
     } catch (e) {
       console.error(e);
     }
+    planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts, moves: in3D(camera) ? 'turns' : undefined }) } : null, canvasRef);
     if (moving && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => force((n) => n + 1), 160);
     if (shot) {
       drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font);
@@ -582,6 +600,8 @@ export function MapView() {
     const r = canvasRef.current!.getBoundingClientRect();
     return [e.clientX - r.left - frame.x, e.clientY - r.top - frame.y];
   };
+  /** (D671) ... and where the plan's hand is: on the whole box, a shot's picture lying in it. */
+  const onPlan = (e: { clientX: number; clientY: number }): Pt => { const p = local(e); return [p[0] + frame.x, p[1] + frame.y]; };
 
   function finishShape(screenRings: Pt[][], originScreen: Pt) {
     const w = store.world!;
@@ -761,12 +781,16 @@ export function MapView() {
     if (s.contextMenu) store.set({ contextMenu: null });
     endGlide();
     // (D6000) In 3D the hand does as on the map of the stars around the Sun: the left button turns, the right one (or Shift) moves, the middle one flies in and out.
-    const deep = in3D(camera), how = !deep ? 'move' : e.button === 1 ? 'fly' : e.button === 0 && !e.shiftKey ? 'turn' : 'move';
+    const deep = in3D(camera), how = !deep ? 'move' : e.button === 1 ? 'fly' : (plan || e.button === 0) && !e.shiftKey ? 'turn' : 'move';
     const pan = (): Drag => ({ kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1], button: e.button, add: e.shiftKey || e.ctrlKey || e.metaKey, how });
     // The flat map is leant back into 3D by dragging with the middle button, or with Alt and the right button.
     if (starCfg && !(plan && shot) && ((e.button === 1 && !deep) || (e.button === 2 && e.altKey))) { e.preventDefault(); drag.current = { kind: 'orbit', x: e.clientX, y: e.clientY }; return; }
     // (D666) In Plan no tool of Work's is in hand, nor does a shot's picture move.
-    if (plan) { if (!shot) drag.current = pan(); return; }
+    // (D671) The left button writes and draws, the others move the map, and the right one, if it did not move, asks for the menu.
+    if (plan) {
+      if (planDraws && e.button === 0 && !asksMenu(e)) { drag.current = { kind: 'plan' }; handDown(onPlan(e)); } else drag.current = !shot ? pan() : asksMenu(e) ? { kind: 'press', at: onPlan(e) } : { kind: 'none' };
+      return;
+    }
     if (starsMode && e.button === 0) {
       const star = starAt(p);
       if (s.starTool === 'select' && e.shiftKey) { drag.current = { kind: 'starSelect', shape: s.selectShape, points: [p, p] }; return; }
@@ -832,6 +856,7 @@ export function MapView() {
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = local(e);
     const d = drag.current;
+    if (planDraws && (d.kind === 'plan' || d.kind === 'none')) { handMove(onPlan(e)); e.currentTarget.style.cursor = cursorNow(); }
     if (d.kind === 'pan') {
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
@@ -1049,7 +1074,12 @@ export function MapView() {
     drag.current = { kind: 'none' };
     // (D6000) Leant back by hand, the map is remembered as seen in 3D (or flat again), and stands fully in it.
     if (d.kind === 'orbit' && !shot) { store.leantStars(); return; }
-    if (plan) return;
+    if (plan) {
+      const p = onPlan(e);
+      if (d.kind === 'plan') { handUp(p); e.currentTarget.style.cursor = cursorNow(); }
+      else if (planDraws && ((d.kind === 'pan' && d.moved < 4 && asksMenu(e)) || (d.kind === 'press' && Math.hypot(p[0] - d.at[0], p[1] - d.at[1]) < 4))) handMenu(e, p);
+      return;
+    }
     const p = local(e);
     if (d.kind === 'pan' && d.moved < 4 && !presentation && d.button === 2 && starCfg && (starsMode || s.starMode === 'territory')) {
       // A right-click that did not drag: the menu for the star (or the empty place) under the pointer.
@@ -1313,7 +1343,7 @@ export function MapView() {
   const changing = territoryMode && s.claimWhen === 'change' && !s.recordEventId;
   const starCursor = s.starTool === 'select' ? (hoverStar ? 'pointer' : 'grab') : s.starTool === 'add' ? (hoverStar ? 'pointer' : 'crosshair') : s.starTool === 'move' ? (hoverStar ? 'move' : 'grab')
     : s.starTool === 'group' ? (hoverStar ? 'cell' : 'grab') : s.starTool === 'text' ? 'text' : s.starTool === 'region' && s.newRegion.how === 'wrap' ? (hoverStar ? 'cell' : 'default') : 'crosshair';
-  const cursorStyle = plan ? (presentation ? 'default' : drag.current.kind === 'pan' ? 'grabbing' : 'grab') : presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
+  const cursorStyle = plan ? (drag.current.kind === 'pan' ? 'grabbing' : planDraws ? cursorNow() : 'grab') : presentation ? (s.shotTool === 'camera' || !starCfg ? 'grab' : 'crosshair') : starsMode ? starCursor : tool === 'select' ? (hoverStar ? 'pointer' : 'grab') : tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default')
     : tool === 'claim' ? (hoverStar || s.claim.brush > 0 ? 'cell' : 'grab') : 'crosshair';
   return (
     <div className={`map-wrap${changing ? ' changing' : ''}`} ref={wrapRef} onPointerDownCapture={(e) => { store.mapPointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }}>
@@ -1328,9 +1358,12 @@ export function MapView() {
         onPointerUp={onPointerUp}
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={() => { setHover(null); if (plan) handLeaves(); }}
+        onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }}
         data-testid="map-canvas"
       />
+      {canPlan && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={mapH} />}
+      {canPlan && <PlanGuide pic={planPic} w={size.w} h={mapH} />}
       {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && (!busyTool || rested === hoverStar.id) && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
       {!plan && spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
       {s.contextMenu && !plan && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}

@@ -83,8 +83,18 @@ export const SYMBOLS: Array<[string, string]> = [
 
 const pc = { min: 0, max: 1, step: 0.01, percent: true } as const;
 
+/**
+ * (D6004) The parts of a star map that a look can have drawn in another way, each with the drawing of the ten
+ * classic looks. A part's setting is `<part>.kind`; a new drawing is one more of its options and one more
+ * branch where that part is drawn (`Look.kind`). Never change these five values: a kept map draws by them.
+ */
+export const DRAWINGS = { space: 'plain', stars: 'dots', territory: 'glow', routes: 'lines', frame: 'none' } as const;
+export type DrawingPart = keyof typeof DRAWINGS;
+export const DRAWING_PARTS = Object.keys(DRAWINGS) as DrawingPart[];
+
 export const FIELDS: LookField[] = [
   // ---- Background
+  { key: 'space.kind', cat: 'background', group: 'Space', label: 'Drawn as', hint: 'How space itself is drawn', type: 'pick', options: [['plain', 'Plain space']] },
   { key: 'background.colour', cat: 'background', group: 'Colours', label: 'Middle', hint: 'The colour of space at the middle of the picture', type: 'color' },
   { key: 'background.edge', cat: 'background', group: 'Colours', label: 'Edges', hint: 'The colour towards the edges. The same as the middle gives a flat background', type: 'color' },
   { key: 'background.nebula', cat: 'background', group: 'Nebula clouds', label: 'Clouds', hint: 'Soft clouds of colour behind the stars. They belong to the map: they move with it when the camera moves', type: 'num', ...pc },
@@ -117,6 +127,7 @@ export const FIELDS: LookField[] = [
   { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
 
   // ---- Stars
+  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots']] },
   { key: 'stars.size', cat: 'stars', group: 'Size', label: 'Size', hint: 'How large every star is drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
   { key: 'stars.contrast', cat: 'stars', group: 'Size', label: 'Bright against faint', hint: 'How much larger a truly bright star is drawn than a faint one. At 0 all stars are the same size', type: 'num', min: 0, max: 2, step: 0.05 },
   { key: 'stars.faint', cat: 'stars', group: 'Size', label: 'Faint stars', hint: 'How strongly the faintest stars show. Lower is calmer: they fall back and the bright stars stand out', type: 'num', ...pc },
@@ -154,6 +165,7 @@ export const FIELDS: LookField[] = [
   { key: 'name.dy', cat: 'names', group: 'This name', label: 'Moved down', hint: 'How far the name has been moved by hand, downwards', type: 'num', min: -400, max: 400, step: 1, per: 'star', itemOnly: true, more: true },
 
   // ---- Territory
+  { key: 'territory.kind', cat: 'territory', group: 'Drawing', label: 'Drawn as', hint: 'How the territory of a power is drawn', type: 'pick', options: [['glow', 'Glowing borders']] },
   { key: 'territory.colours', cat: 'territory', group: 'Colour', label: 'Coloured by', hint: 'Each power in its own colour, or every power in one colour (with a second colour for the powers you mark)', type: 'pick', options: [['own', 'Each power’s own colour'], ['one', 'One colour for all']] },
   { key: 'territory.colour', cat: 'territory', group: 'Colour', label: 'The colour', hint: 'The colour of every territory', type: 'color', when: ['territory.colours', ['one']] },
   { key: 'territory.colour2', cat: 'territory', group: 'Colour', label: 'The second colour', hint: 'The colour of the powers marked "second colour" in their own panel: the enemy, say', type: 'color', when: ['territory.colours', ['one']] },
@@ -187,6 +199,7 @@ export const FIELDS: LookField[] = [
   { key: 'territory.sphere', cat: 'territory', group: 'Statuses', label: 'Spheres of influence', hint: 'How strongly the outline of a sphere of influence shows', type: 'num', ...pc, more: true },
 
   // ---- Routes (the keys keep the word "lanes", as written by earlier versions)
+  { key: 'routes.kind', cat: 'routes', group: 'Drawing', label: 'Drawn as', hint: 'How routes are drawn', type: 'pick', options: [['lines', 'Lines']] },
   { key: 'lanes.colour', cat: 'routes', group: 'Line', label: 'Colour', hint: 'The colour of the line and of what is written on it', type: 'color', per: 'route' },
   { key: 'lanes.width', cat: 'routes', group: 'Line', label: 'Width', hint: 'How heavy the line is', type: 'num', min: 0.4, max: 8, step: 0.1, per: 'route' },
   { key: 'lanes.dash', cat: 'routes', group: 'Line', label: 'Line', hint: 'Solid, dashed or dotted', type: 'pick', options: ROUTE_DASHES, per: 'route' },
@@ -244,6 +257,7 @@ export const FIELDS: LookField[] = [
   { key: 'region.name', cat: 'places', group: 'This region', label: 'Its name', hint: 'Whether its name is written', type: 'pick', options: [['auto', 'Shown'], ['never', 'Not shown']], per: 'region', itemOnly: true },
 
   // ---- Legend and titles
+  { key: 'frame.kind', cat: 'legend', group: 'Frame', label: 'Frame', hint: 'A frame round the whole picture', type: 'pick', options: [['none', 'None']] },
   { key: 'legend.title', cat: 'legend', group: 'Title block', label: 'Title block', hint: 'The map’s title and the line under it (written in the box above), in a corner of the frame', type: 'bool' },
   { key: 'legend.titlePos', cat: 'legend', group: 'Title block', label: 'Sits', hint: 'Which corner the title block sits in', type: 'pick', options: CORNERS, when: ['legend.title', []] },
   { key: 'legend.titleFont', cat: 'legend', group: 'Title block', label: 'Typeface', hint: 'The typeface of the title', type: 'font', when: ['legend.title', []] },
@@ -342,6 +356,11 @@ export function fieldInUse(field: LookField, get: (key: string) => LookValue | u
   if (!field.when) return true;
   const [key, values] = field.when, v = get(key);
   return values.length ? values.includes(v as LookValue) : typeof v === 'number' ? v > 0 : !!v;
+}
+
+/** Whether a setting gives a choice at all: a list with a single entry (a way of drawing with no other built yet) is not shown. */
+export function fieldOffered(field: LookField): boolean {
+  return field.type !== 'pick' || (field.options?.length ?? 0) > 1;
 }
 
 /** A value as it is shown beside its control. */

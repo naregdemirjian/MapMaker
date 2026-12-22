@@ -55,4 +55,94 @@ chose it last"; and: "remove the whole tilt and turn thing, the camera should be
 drawn from above and from below, only what is inside the line); by hand a shape corner by corner, a border point dragged
 (lands where it is dropped) and one added.
 
-**Kept, knowingly**: a shot's camera still has its two numbers, Turn and Tilt: they set a film's view exactly, beside the hand.
+**Kept, knowingly** (until D6002): a shot's camera still has its two numbers, Turn and Tilt.
+
+## D6002 (22 December 2026): a star map's shot has no Turn and Tilt boxes either
+
+**Why.** The user, asked whether the two boxes in Shots should go as well: "yep do what you must".
+
+**What.** The Turn and Tilt boxes are gone from a star map's shot: its view is set by hand on the picture (drag turns, right-drag
+moves, the wheel zooms, the middle button flies), then stored at a key. Map puts a turned view straight again. The quick moves
+(Turn left, Lay back, ...) stay, and the keys' words still say how each view is turned. A shot of the Earth or of another planet
+opened on this screen keeps its Turn box: there it is the only way to turn. Shots kept with their numbers play as they did.
+
+## D6003 (22 December 2026): the looks' overhaul planned; nothing built
+
+**Why.** The user: "I also want a big overhaul on the actual appearance of star maps. But first just plan it out. [...]
+we see dust and there's great realistic lighting [...] almost completely different looks for the set purpose. Ok but
+the big priority here is the aesthetic realistic view - which is a new main view of star maps." (In full on the
+area's page.)
+
+**What was found.** Today's ten looks are one drawing in other colours and typefaces: a theme is a set of values over
+`BASE` (`themes.ts`), and the photographs of all ten on one map show the same shapes, dots and names. Space is a colour
+with a haze that knows nothing of the stars; stars are dots; nothing is lit.
+
+**What is planned** (`docs/research/star-maps/looks/PLAN.md`, the builders' notes in `BUILD.md`):
+
+- A new main view, working name **Deep space**: stars as lights, dust lit by the map's own stars (with shadows), the
+  user's nebulae and rifts as real glowing and dark dust, a far sky, a lens and film; the map's lines thin over it.
+  The same dust in the flat map and in 3D. The default of new maps.
+- Its controls in six short groups (dust, light, stars, far sky, lens, mood), the full list behind as today.
+- **Templates as different drawings**: a look chooses the drawing of space, stars, territory, routes and the frame.
+  Proposed: Atlas, Antique chart, Command table, Route diagram, Survey chart; Plain White and Bare kept.
+- Today's ten stay as "Classic looks", drawn exactly as now.
+- Steps, each a sub-session after the user's go: groundwork; Deep space on the flat map; its controls and the
+  regions; 3D; shots, exports, posters; then the other templates one by one.
+
+**What was measured.**
+
+- The design pictures were worked out in numpy by the arithmetic a graphics card would do, on a map made in the app
+  (120 stars, three powers, a route, a nebula) with the app's own borders and names laid over: the flat map, a
+  close-up, 3D, six settings. The copy in the repository gives the same picture (largest difference 1 of 255).
+- The stars' light as an ordinary layer, laid over space, gives the same picture exactly (difference 0): the export's
+  layers can be kept.
+- The app's 3D camera, found from where it drew the stars, is a true camera (misses of 0.000 points).
+- A kept map in the default look stores no theme (`storedLook`), and `createStarMap` writes no look: changing
+  `DEFAULT_THEME` would change every such map. The plan writes the new theme into new maps instead.
+
+**Tried and not kept** (in the trial). Dust as flowing marble (two strong bends of the noise): reads as paint, not
+cloud. A thick layer of dust in 3D with the same dust at every height: smears into curtains seen from the side; a thin
+wavy layer does not. A nebula as a filled outline: looks pasted on; it must thin out raggedly.
+
+**Not known.** Speed on a real graphics card (the test browser has none); the cost of the dust in 3D; maps of
+thousands of stars. The four template sketches are drawn by script, not by the app.
+
+## D6004 (22 December 2026): the looks' overhaul, step L1: a look chooses its drawings; the ten classic looks pinned
+
+**Why.** The overhaul (D6003) adds looks that are different drawings. Until now a look was one drawing with other
+values. This step makes the room and changes nothing that is seen.
+
+**What.**
+- **Five choosers**, ordinary settings of a look (`fields.ts`, `DRAWINGS`): `space.kind` plain, `stars.kind` dots,
+  `territory.kind` glow, `routes.kind` lines, `frame.kind` none. Each has today's drawing as its only value; `BASE`
+  holds them, so all ten shipped themes do. `Look.kind(part)` answers, and a look that names none (a theme from
+  before) gets today's drawing.
+- **Asked where each drawing starts**, as a `switch` whose only case is today's drawing, moved whole into a routine
+  of its own: space in `StarMapRenderer.drawSpace` (flat and 3D), stars in `drawStars` (now `drawStarDots`),
+  territory in `StarBorderPainter.drawFills` and `drawLines` (`fillsGlow`, `linesGlow`; the moving ones go through
+  them), routes in `drawRoutes` (`drawRouteLines`), the frame in a new `drawFrame`, called just before the
+  furniture in the `legend` pass (it draws nothing yet).
+- **A chooser with a single value is not shown** (`fieldOffered`): not in the Style panel, not in a shot's list.
+- **A theme has a family**: the ten are `classic`; a theme of the user's own has none. `galleryGroups` lists
+  templates first, then "Classic looks", then "Your themes"; with no template it is one list without headings.
+- **New maps**: `NEW_MAP_THEME` beside `DEFAULT_THEME` (still `deep-field`). `createStarMap` writes
+  `newMapLook()` into the new map: nothing while the two are the same, else the theme's name. `DEFAULT_THEME` is
+  marked never to change. `createStarMap` also takes a `theme` (used by the test).
+**Chosen where the notes were silent.** The territory's chooser is for the whole map, not for one power (two
+drawings of territory side by side would not meet at a border); the frame belongs to the `legend` pass; the pin
+is a file of values, not a stored picture (typefaces differ between computers, values do not).
+**Measured.**
+- **The pin**: `test/star-look-classic.json`, taken from the code before any change: every value of the ten
+  themes (170 each), their kinds of star and of route, their palette. `test/star-look-drawings.test.ts` fails if
+  a pinned value changes or goes; a new setting may be added.
+- **Pictures, before and after**, in the test browser at 1,916 × 1,118: one map (three powers, two routes, a
+  nebula, a rift) in each of the ten looks on the flat map, and Deep Field, Old Chart and Command Display in 3D;
+  each both drawn through the renderer and photographed from the screen (26 pictures). **Largest difference: 0**
+  (no point differs). Two takes of the old code also differ by 0, once ids are fixed: a region's clouds are
+  arranged by its id, and with chance ids two takes differed in 45,000 points. The sheet:
+  `docs/research/star-maps/looks/L1-classic-before-after.jpg`; the tools: `trial/before-after.e2e.ts.txt`,
+  `trial/compare.py`.
+- Type check clean; `npm test` 1,803 of 1,803; build; `e2e/star-map.e2e.ts` 20 of 20 steps (with two new checks:
+  no chooser shown, no heading in the gallery).
+**Changed in an older test.** `test/star-look.test.ts` asked every list setting for two choices; a chooser may now
+hold one. Shared file touched: `src/domain/commands.ts` (three lines in `createStarMap`).

@@ -61,6 +61,124 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D672. Plan mode, stage 6, second half: borders on star maps, and the note's borders on the globe (22 December 2026)
+
+**Files of other areas touched:** star maps (their view and renderer: the note's powers, its dashes, where each power's name was
+written; `starScene` and `borderScene` serve a look at a project from the project's own caches; the borders' quick key), the engine
+(`through` may give who claims the stars), the globe (its flat map may be the note's), `insertClaimEffect` opened.
+
+**Why**: D662's table: "borders where the map has countries". A star map has powers, and their borders follow from their stars.
+
+**What it is**: on a star map, flat, leant back or in 3D, the same hand as on a flat map. A line from edge to edge of a power parts its
+stars: the fewer become a new power, asked its name where the map would write it. A closed line makes a power of the stars within it. A
+click on a border takes it away; a name dragged onto another power takes that whole; right click: the name, the colour, "Stars only", "As
+in the project again", "Put into the project". A line that parts no stars is an arrow. What is planned is dashed.
+
+**How** (`src/domain/plan-stars.ts`): the note keeps which stars each power holds beyond its own (`stars`) and whose way of holding
+space a new one has (`like`: reach, roundness and so on, of the one it was cut from). The borders are worked out by the map's own rules
+from those stars. A line parts a power by the ground it covers, not by the stars' sides of the line, so a line past all its stars parts
+nothing. Planned are the stretches of outline that had one holder on both sides before; short dents where a new border meets an old edge
+are left out. Into the project it goes as one event: who holds which stars, and the areas drawn by hand of a power taken whole; a power
+locked in the list neither gains nor loses, with "Unlock and apply" as elsewhere.
+
+**On the globe** the note's borders are seen while planning (they are drawn on the flat view). Both sides' pictures are kept, so that
+the turn does not draw the map again.
+
+**Also changed**: of two countries or powers made one by a click on the border between, one with a name stays before one the plan made
+that nobody has named; it was the larger alone, and a cut taken back could cost a name.
+
+**Faults found and mended**: on a star map two timelines at the same date showed the borders of whichever was asked first; a star map's
+shot of another timeline was drawn in the window with the timeline in view (exports were right). Since (seen on an
+invented planet): a note's date there said "1 January 2000" where the map says "Today".
+
+**Checked**: 15 new tests (the rules, into the project and one step back, areas drawn by hand, locks, two timelines at one date); all
+1,539 ordinary tests; with the mouse: made, cut, joined, carried, named, put in, taken back, locked, "Stars only", the guide, two
+timelines, flat, leant back and 3D; the globe with a cut in Rus'. A plan's borders on 120 stars take under 2 ms. **Not checked**: a star
+map of several hundred powers.
+
+### D671. Plan mode, stage 6, first half: writing, arrows and small pictures in every room (22 December 2026)
+
+**Files of other areas touched:** the globe (its hand, one hint of its own hidden in Plan), space maps and star maps (their view tells
+the plan where places are), `drawSpaceFrame` and `cameraOver` (a small picture; a star map's frame), the shots' stepping keys.
+
+**Why**: D662's table of rooms: what one thinks while looking at a galaxy, the globe or a shot is written there, not on another map.
+
+**What it is**: on every kind of map (flat, town, star map with borders, stars in 3D, galaxy, solar system, the globe) and on the
+picture of a shot in Looks and Presentation: a click writes there, a drag is an arrow, both stay at their place as the map is turned,
+leant back or zoomed; the note carries a small picture of it. A shot's words belong to the shot, not to its frame, and stand at the
+same place of the picture at any size of the window; the note's date names the shot. In a shot nothing moves; the arrow keys step its
+frames. A click into a note's words never leaves the room; a click on its picture or beside the words leads to its map, view, date or
+shot, as it stood when it was begun. A shot deleted since: the words stay, and lead to the map at its date. The guide while working
+(only if switched on) shows on these maps and over a shot's picture, never in a film or an export.
+
+**How** (`src/ui/plan/picture.ts`): the plan's hand and pens ask a map two things only, where a place is on its picture and what place
+lies under a point. A place in space is as far in as the star or body beside it, else on the disc, else as far in as what is looked at;
+on the globe it is a longitude and latitude, and hidden behind the rim; on a shot, a share of the picture. In a solar system a place
+belongs to how it is shown (orbits, side by side, true to scale), since its places differ there.
+
+**Not in it yet**: borders on star maps (next). On the globe there are words and arrows, no borders (they are drawn on the flat view
+of the same map, one key away).
+
+**Checked**: 9 tests (there and back on each kind of map), and with the mouse on each: written, dragged, turned, led back to; shots of
+a flat map, a star map and a solar system; Compare on; all earlier checks of Plan again. A word on the globe costs nothing measurable
+(17 ms a frame, as without). Exports take the same path as before with the same values.
+
+### D670. Plan mode, stage 5: a plan put into the project, and as a guide while working (22 December 2026)
+
+**Files of other areas touched:** the Timeline (area 10: the planned rows may stand under the tracks in Work too; one way, `barOn`, to
+ask what lies under the mouse) and `commands.ts` (three functions opened to be used inside another change, `renameIn` beside them).
+
+**Why**: D662, sections 6 and 8: what is planned goes into the project only when the user says so, and then without drawing it again.
+
+**What it is**: "Put into the project" (right click on the map; on a note; the notes' menu): what the note's map shows becomes one
+event at its date: who holds what, the new countries, other names from that date on. The note's first line is the event's name (a long
+one cut at its first sentence or a word), the whole its text. A planned event becomes an ordinary one, its date a year where a year was
+meant. The window turns to Work with the event chosen; one Ctrl+Z takes all of it back; the note stays as it is. "Show the plan while
+working" (the notes' menu; View › Guides: the plan): the planned borders, arrows, words and events, faint, over the map and the
+timeline worked on, never in the mouse's way, never in a picture, a film or an export.
+
+**How** (`src/domain/plan-into.ts` the rules, `src/ui/plan/{into,guide}.ts`, `PlanGuide.tsx`): the note's outlines are cut into the
+project's own parcels by the same function that cut them into the plan's copy, and who holds each parcel is asked of the same rules
+(`cutLands`, `beforeOn`, `ownersOn` in `plan-map.ts`): the project then holds just what the note shows. Only what differs is written,
+one change for each country that gains. A country of the plan has the same number in the project: put in twice there is nothing to do,
+and a later note begun with the same map adds what is new in it. Of several events at one moment this one counts last. A colour has no
+date in the app: it changes at every date, and that is said. Locked countries neither gain nor lose, as everywhere. The guide's borders
+are worked out at the turn to Work, on the copy Plan has at hand; not after every change (the copy takes 0.25 s for 1,000 parcels), so
+that they stay while the real ones are drawn along them.
+
+**A fault of the whole app found and mended**: "Unlock and apply" unlocked a country but never made the change again.
+
+**Checked**: 8 tests (parcel by parcel against the note's map, also on many plans by lot; one step back gives the very same project) and
+with the mouse: from the map, from a note at another date, twice, a locked country, a map of coasts only, a planned stretch of years,
+the guide on the map, on the Timeline page and in History's low timeline.
+
+### D669. Plan mode, stage 4: planned events on the timeline (22 December 2026)
+
+**Files of other areas touched:** the Timeline (area 10: its drawing cut off above the planned rows in Plan, its mouse there, names'
+widths moved to `src/ui/label-width.ts`) and `timeline-layout.ts` (three functions more).
+
+**Why**: D662, section 7: "Click a time and type: an event, dashed, with nothing but its words. Drag: a stretch of time." An idea of
+when has no date form, no group, no type to fill in; the project's history stays as it is.
+
+**What it is**: in Plan the timeline has rows of its own under the last track. A click at a time and words: an event; a drag: a
+stretch. A planned event is dragged to another time or row, its ends are pulled, a click changes its words, without words it is
+gone; right click: Change the words, Remove, "Write at 1307". All of it goes into the note in hand, one step each for Ctrl+Z; the
+events of the other notes are greyer, a click on one leads to its note. The note lists its own by time under its words; a click there
+leads to the timeline. The ruler is the date; the right button, Shift or Space moves the years; Fit holds what is planned too.
+The tracks do not move at the turn; where they fill their room the planned rows take its foot (half of it at most, two at least).
+
+**How** (`src/domain/plan-time.ts` the rules, `src/ui/plan/{time-hand,PlanOnTimeline}.ts(x)`): the time meant is no finer than the zoom
+shows (years, months once they are 5 pixels wide, days, hours) and a rounder one within 4 pixels is taken, in the map's own calendar;
+nothing about it is kept beside the date: the beginning of a year is said as that year. A row is a wish: where another event stands
+there at this zoom the next free one is taken, then names are cut short, then events joined. The timeline's picture is not drawn
+again for any of it.
+
+**Measured** (test browser): moving along the years is as fast as in Work (90 ms a step there, the timeline's own). **Checked**: every
+act above with the mouse; Escape in a drag and in a box; a turn in the middle of a word; the small timeline in History; from another
+room; the project's changes counted before and after: none. Also a border drawn on the round view, open since D668: right.
+
+**Open**: in History with the timeline open the time bar below it stands nearly empty, in Work too: with the workflow (D656).
+
 ### D668. Plan mode, stage 3: words, arrows, borders and countries drawn on a note's own map (22 December 2026)
 
 **Shared files reshaped, for every area:** the map's renderer (`RenderOptions.plan`, `naming`, `caching`; how names find their

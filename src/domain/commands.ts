@@ -38,8 +38,8 @@ import { relationKind, isRelationKind, type RelationKind } from './relations.ts'
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
-import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook } from './disasters.ts';
-import { disasterThings, disasterTagOf, type DisasterTag, type DisasterThing } from './disaster-things.ts';
+import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, strikeLookAfter, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
+import { disasterThings, disasterTagOf, strikeCount, type DisasterTag, type DisasterThing } from './disaster-things.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
@@ -72,7 +72,7 @@ import {
 } from '../star-borders/settings.ts';
 import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
 import {
-  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, THEMES,
+  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, newMapLook, THEMES,
   type MapLook, type LookScope, type Theme,
 } from '../star-look/look.ts';
 import { FIELD, type LookValue } from '../star-look/fields.ts';
@@ -545,6 +545,8 @@ export interface StarMapOptions {
   /** For stars from a spreadsheet: the names of the groups each star belongs to, in the same order as the stars. */
   groupsOf?: ReadonlyArray<readonly string[] | undefined>;
   settings?: Partial<Omit<StarMapSettings, 'radiusLy' | 'lanes'>>;
+  /** The theme it starts in (the one new star maps start in, when left out). */
+  theme?: string;
 }
 
 /** The most stars one map can hold. */
@@ -566,7 +568,7 @@ export function createStarMap(world: World, name: string, options: StarMapOption
     const root = w.ids.next('face');
     tx.insert('map_space', {
       id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
-      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy } }),
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy }, look: newMapLook(options.theme) }),
     });
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {
@@ -2254,7 +2256,8 @@ export interface EventInput {
   name: string; type_id?: string; start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
 }
 
-function insertEventIn(tx: Tx, e: EventInput): string {
+/** A new event, within a change being made (also by a plan put into the project, D670). */
+export function insertEventIn(tx: Tx, e: EventInput): string {
   if (!e.name.trim()) throw new Error('Give the event a name.');
   if (e.end && compare(e.end, e.start) < 0) throw new Error('An event cannot end before it starts.');
   const id = newId('evt');
@@ -2751,6 +2754,7 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
   // (D7003: `lookSet`, what is set by hand over it; none of it left by a look given whole.)
   delete p.lookSet;
+  delete p.wears;
   if (!l) delete p.look; else { p.look = l.id; p.lookSet = {}; }
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
@@ -3333,6 +3337,9 @@ export function takeLockedSkipped(): string[] {
 /** The same, by id, without taking them (D499: the note names each by the name it has at the date). */
 export function lockedSkippedIds(): string[] { return [...lockedLeftOut.keys()]; }
 
+/** (D670) A locked country's land left as it was, to be named as the others are. */
+export function leaveLocked(world: World, id: string): void { lockedLeftOut.set(id, world.get('entity', id)!.name); }
+
 /** Refuse an edit that would change a locked country. */
 function refuseLocked(world: World, ids: Iterable<string | null | undefined>): void {
   for (const id of ids) if (id && isLocked(world, id)) throw new Error(`"${world.get('entity', id)!.name}" is locked: unlock it to change its land.`);
@@ -3449,7 +3456,7 @@ function nextOrdinal(world: World, eventId: string): number {
   return world.all('effect').filter((f) => f.event_id === eventId).reduce((m, f) => Math.max(m, f.ordinal), 0) + 1;
 }
 
-function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
+export function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   recordable(tx.world, o.eventId, at);
@@ -4161,25 +4168,27 @@ export function setPlacementArrival(world: World, effectId: string, arrive: 'tra
 export function renameFrom(world: World, o: { entity: string; name: string; mode: EditMode }): CommandResult<string> {
   const e = world.get('entity', o.entity);
   if (!e) throw new Error('That no longer exists.');
-  const name = o.name.trim();
-  if (!name) throw new Error('Give the new name.');
-  return run(world, `${e.name} is called ${name}`, (tx) => {
-    if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
-    const eventId = eventForMode(tx, o.mode);
-    const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
-    const at = t && t.day !== -Infinity ? toStore(t) : null;
-    recordable(world, eventId, at);
-    const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
-      && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
-    const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
-    if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
-    const id = newId('eff');
-    tx.insert('effect', {
-      id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
-      at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
-    });
-    return id;
+  if (!o.name.trim()) throw new Error('Give the new name.');
+  return run(world, `${e.name} is called ${o.name.trim()}`, (tx) => renameIn(tx, o));
+}
+/** The same within a change being made (also by a plan put into the project, D670). */
+export function renameIn(tx: Tx, o: { entity: string; name: string; mode: EditMode }): string {
+  const world = tx.world, name = o.name.trim();
+  if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
+  const eventId = eventForMode(tx, o.mode);
+  const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
+  const at = t && t.day !== -Infinity ? toStore(t) : null;
+  recordable(world, eventId, at);
+  const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
+    && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
+  const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
+  if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
+  const id = newId('eff');
+  tx.insert('effect', {
+    id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
+    at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
   });
+  return id;
 }
 
 /** A placement made without an event holds from the beginning instead of from its date (the starting map). */
@@ -4417,6 +4426,7 @@ function adopt(tx: Tx, th: DisasterThing): void {
  */
 export function updateDisaster(world: World, id: string, patch: { size?: number; windDeg?: number; wind?: DisasterLook['wind']; ground?: DisasterLook['ground']; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean; stages?: boolean; tsunami?: boolean }): CommandResult {
   const th = thingOf(world, id), t0 = DISASTERS.find((d) => d.id === th.kind)!;
+  if (th.set) throw new Error('Many strikes brushed at once keep their sizes and wind: brush them anew to change those.');
   // (D647: one placed on a flat map keeps the flat map's sizes.)
   const range = th.look?.flat && t0.flat ? t0.flat.size : t0.size;
   const size = patch.size === undefined ? th.size : Math.max(range.min, Math.min(range.max, Number.isFinite(patch.size) ? patch.size : th.size));
@@ -4429,14 +4439,23 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
   const tsunamiChanged = patch.tsunami !== undefined && patch.tsunami !== !!th.look?.tsunami;
-  const space = world.get('map_space', th.spaceId);
+  return run(world, `Change "${th.name}"`, (tx) => replanDisaster(tx, th, size, windDeg, look, plan, (type) => ringsChanged || (airChanged && type === 'airborne') || (tsunamiChanged && type === 'wave')));
+}
+
+/**
+ * A disaster's conditions brought in line with a plan (D363), within a step: each planned afresh (matched by its
+ * name), keeping its shape and, unless `asPlanned` says so of its kind, whether it is shown; those the plan has and
+ * the disaster lacks placed as its others are; its crater made, resized or taken away; its own event renamed.
+ */
+function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number, look: DisasterLook | undefined, plan: ReturnType<typeof planDisaster>, asPlanned: (type: FieldType) => boolean): void {
+  const space = tx.world.get('map_space', th.spaceId);
   const tag = { size, windDeg, ...(look ? { look } : {}) };
-  return run(world, `Change "${th.name}"`, (tx) => {
+  {
     adopt(tx, th);
     // Each condition planned afresh (matched by its name), keeping its shape and, unless the rings were switched,
     // whether it is shown.
@@ -4448,7 +4467,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
       if (!f || at < 0) continue;
       done.add(at);
-      const planned = plan.sources[at].source, hidden = ringsChanged || (airChanged && plan.sources[at].type === 'airborne') || (tsunamiChanged && plan.sources[at].type === 'wave') ? planned.hidden : p.source.hidden;
+      const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);
       tx.patch('feature', f.id, { style: restyle(f, source, tag) });
     }
@@ -4490,6 +4509,30 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
       const settings = worldSettings(sp), all = cleanStamps(settings.sculpt);
       if (all.some((st) => st.id === craterId)) tx.update('map_space', { ...sp, settings: JSON.stringify({ ...settings, sculpt: all.map((st) => (st.id === craterId ? cleanStamps([{ ...st, radiusKm: plan.crater!.radiusKm, strength: plan.crater!.depthM, rev: (st.rev ?? 0) + 1 }])[0] ?? st : st)) }) });
     }
+  }
+}
+
+/**
+ * Nuclear strikes given a ready-made look, or a change to it (D13001): this one, all on the map, or those chosen, in
+ * one undoable step. A look is a whole: a strike kept from before takes all of it (its conditions of before kept, not
+ * shown); one that has a look keeps what was switched on by hand. Strikes on flat maps and other kinds are left as
+ * they are. Returns how many were changed.
+ */
+export function setDisasterLooks(world: World, ids: string[], change: LookChange): CommandResult<number> {
+  const things = [...new Set(ids)].map((id) => disasterThings(world).get(id)).filter((th): th is DisasterThing => !!th && th.kind === 'nuclear' && !th.look?.flat);
+  if (!things.length) throw new Error('No nuclear strike to change the look of.');
+  const jobs = things.map((th) => {
+    const look = lookOf(strikeLookAfter(th, change))!, was = th.look?.extras ?? {};
+    const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke, whole = !th.look?.appearance;
+    return { th, look, plan: planDisaster(th.kind, th.size, th.windDeg, look), asPlanned: (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') };
+  });
+  return run(world, things.length === 1 ? `Look of "${things[0].name}"` : `Look of ${strikeCount(things).toLocaleString('en')} nuclear strikes`, (tx) => {
+    for (const j of jobs) {
+      // (D13002) A set brushed at once: its sources keep their recipe; they take the look in their tags and are not shown.
+      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } continue; }
+      replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
+    }
+    return jobs.length;
   });
 }
 
@@ -4506,6 +4549,7 @@ function fieldLayerFor(tx: Tx, spaceId: string, type: FieldType) {
 /** A disaster moved as one thing (D363): its conditions and its crater to another place. One undoable step. */
 export function moveDisaster(world: World, id: string, at: [number, number]): CommandResult {
   const th = thingOf(world, id);
+  if (th.set) throw new Error('Many strikes brushed at once stay where they were brushed.');
   if (!Number.isFinite(at[0]) || !Number.isFinite(at[1]) || Math.abs(at[1]) > 90) throw new Error('That place is not on the map.');
   const lon = Math.round((((at[0] + 540) % 360) - 180) * 1e5) / 1e5, lat = Math.round(at[1] * 1e5) / 1e5;
   const space = world.get('map_space', th.spaceId);
@@ -4606,6 +4650,8 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
   const sizes = least === most ? planDisaster(o.disaster, least, wind).name.replace(/^[^(]*\(|\)$/g, '') : `${lo.name.replace(/^[^(]*\(|\)$/g, '')} to ${hi.name.replace(/^[^(]*\(|\)$/g, '')}`;
   const name = `${count.toLocaleString('en')} × ${t0.name.toLowerCase()} (${sizes})`;
   const seed = Math.round(o.seed ?? 1);
+  // (D13002) Nuclear strikes brushed with a ready-made look are one thing: each of its sources carries its tag.
+  const setTag = o.disaster === 'nuclear' && look?.appearance ? { id: newId('dis'), kind: o.disaster, size: mid, windDeg: wind, look, set: { least, most }, ...(ev ? {} : { own: true as const }) } : null;
   return run(world, name, (tx) => {
     const eventId = ev ? ev.id : insertEventIn(tx, { name: name[0].toUpperCase() + name.slice(1), start: o.t, end: null });
     const at = ev && compare(o.t, fromStore(ev.start_day, ev.start_ms)) > 0 ? o.t : null;
@@ -4620,7 +4666,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
       const l = lo.sources[i]?.source ?? p.source, h = hi.sources[i]?.source ?? p.source;
       const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
       const id = newId('feat');
-      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter } }), notes: '', created_seq: tx.world.nextSeq('feature') });
+      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature') });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
     });
     return eventId;
@@ -5021,7 +5067,7 @@ function appendClaims(tx: Tx, effectId: string, entries: ClaimResolution['stars'
   tx.patch('effect', effectId, { resolution: JSON.stringify({ ...res, stars: [...stars, ...entries] } satisfies ClaimResolution) });
 }
 
-function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
+export function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   tx.insert('effect', {

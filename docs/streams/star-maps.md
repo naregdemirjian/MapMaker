@@ -7,7 +7,26 @@ Branch `claude/star-maps` · decisions in `docs/streams/star-maps-decisions.md`,
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: **the star map with borders is seen flat or in 3D** (D6000): done, joined in. Next: whatever the user asks.
-- 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001).
+- 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001),
+  **nor Turn and Tilt boxes in its shots** (D6002).
+- 22 December 2026: **the looks' overhaul is being built** (planned in D6003; the user's go the same day: all the
+  proposed templates, Deep space to be adjustable in depth, no questions until the whole is done). A new main view
+  "Deep space" (stars as lights, dust lit by the map's stars) and templates that are different drawings. The plan
+  with its pictures: `docs/research/star-maps/looks/PLAN.md`; what each step must deliver: `BUILD.md` there, "The
+  steps". One sub-session a step, one after another; each keeps its line of this table true when it ends:
+
+  | Step | What | State |
+  |---|---|---|
+  | L1 | Groundwork: a look chooses its drawings; the classic looks pinned | done (D6004): nothing seen changes; pictures before and after differ by 0 |
+  | L2 | Deep space on the flat map | to do |
+  | L3 | Deep space adjustable in depth; moods | to do |
+  | L4 | Deep space in 3D | to do |
+  | L5 | Shots, exports, posters, small pictures; then new maps start in Deep space | to do |
+  | L6 | Atlas | to do |
+  | L7 | Antique chart | to do |
+  | L8 | Command table | to do |
+  | L9 | Route diagram | to do |
+  | L10 | Survey chart | to do |
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
 
 ## What the user asked for
@@ -20,13 +39,24 @@ In the user's words, added to as they give the tasks.
   generated star maps." (D6000)
 - 22 December 2026: "the default should be 3d, but it remains as how they chose it last"; "and remove the whole tilt and
   turn thing, the camera should be hand controlled". (D6001)
+- 22 December 2026: "I also want a big overhaul on the actual appearance of star maps. But first just plan it out. And
+  I'm talking about the looks itself. Very important is the 2d maps. The default templates. They need to be greatly
+  enhanced. Sure have a default realistic view, but also views that are extremely good looking and stuff like that. All
+  for aesthetics. ANd then we can adjust those aesthetics. I'm talking like we see dust and there's great realistic
+  lighting in some of these viewing settings. And these default templates for other stuff as well not just being basic
+  tweaks of adjustments and stuff like that, I mean complete new potentials and almost completely different looks for
+  the set purpose. Ok but the big priority here is the aesthetic realistic view - which is a new main view of star
+  maps. So plan and design how this will work out" (D6003)
+- 22 December 2026, on the plan: "Yes do the templates you did. And ok the deep space looks good in the pictures but
+  also, maybe after you first build it, I want to be able to fully customise it in depth. Do not ask anymore questions
+  or stop until you're done the entire thing or if you really need to. Just do what you recommend."
 
 ## What is yours
 
 `src/ui/star/`; `src/star-borders/`; `src/star-look/`; `src/render-engine/star-*.ts`, `stars.ts`;
 `src/world-model/star-*.ts`, `stars.ts`, `routes.ts`; `src/space/catalogue.ts`, `invented.ts`, `territory.ts`,
 `realms.ts`; `src/ui/components/Stars.tsx`; `data/stars/`; `test/star-*`, `stars`, `invented`; `e2e/star-map.e2e.ts`;
-`docs/star-maps-plan/`.
+`docs/star-maps-plan/`; `docs/research/star-maps/`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -56,3 +86,13 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - `src/ui/star/depth-view.ts`: into 3D, back to flat, the glide between, and how each map was last seen
   (3D when nothing was chosen yet, D6001). A test that reads places off the screen chooses the flat map first.
 - `e2e/star-map.e2e.ts` takes some 4 minutes; `MAPMAKER_E2E_KEEP_GOING=1` runs past a failure.
+- **The looks' overhaul (D6003)**: pictures and the trial in `docs/research/star-maps/looks/` (the area's research
+  folder). A map in the default look stores no theme: never change what `DEFAULT_THEME` means for reading.
+  `setLook` throws on a setting it does not know or a value it cannot take, and the store does not pass that on to
+  the caller: a test that sets a look must read the look back.
+- **A look's drawings (D6004)**: `Look.kind('space' | 'stars' | 'territory' | 'routes' | 'frame')` is asked where each
+  drawing starts (`drawSpace`, `drawStars`, `drawFills` and `drawLines`, `drawRoutes`, `drawFrame`). A new drawing: one
+  more option of the part's `.kind` setting in `fields.ts`, one more `case`. The classic drawing stays the `default`.
+- **The ten classic looks are pinned** (`test/star-look-classic.json`): add settings to them freely, never change a
+  pinned value. To prove a step leaves them as they were: `looks/trial/before-after.e2e.ts.txt` (it fixes the ids:
+  a region's clouds are arranged by its id, so two runs with chance ids never agree).

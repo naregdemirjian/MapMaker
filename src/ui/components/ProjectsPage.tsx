@@ -18,6 +18,7 @@ import { startJob, jobFor, useJobs } from '../jobs.ts';
 import { Icon } from './Icon.tsx';
 import { NotesCell, SideSwitch } from '../plan/PlanNotes.tsx';
 import { useOnline, OnlineLine, OnlineMark, OnlineNotices, OnlineDialog } from './OnlineSaving.tsx';
+import { onlineAsked } from '../online-now.ts';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -119,8 +120,10 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     setDeleted(gone);
   };
   // (D11000) Saving online: done by itself each time this window is looked at (the open project's last changes first).
-  const online = useOnline(refresh, async () => { if (openId) await s.flush(); });
-  const [onlineOpen, setOnlineOpen] = useState(false);
+  // (What a project just closed still has to write is written first: closing a project saves it online at once.)
+  const online = useOnline(refresh, async () => { await s.flush(); }, openId);
+  // (D11002) Its window open at once when File › Online saving… asked for it.
+  const [onlineOpen, setOnlineOpen] = useState(() => onlineAsked());
   useEffect(() => {
     Api.examples().then(setExamples).catch(() => setExamples([]));
     Api.deletedProjects().then(setDeleted).catch(() => setDeleted([]));
@@ -234,6 +237,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
     { label: 'Information', shortcut: 'Ctrl+I', checked: infoOn, run: () => setInfoOn(!infoOn), testId: 'pm-info' },
     // (D498, continuity-14) Information counts them; here they are, also of a project that is not open.
     { label: 'Versions and backups…', run: () => setAsking({ versions: p }), testId: 'pm-versions' },
+    // (D11002) The project's own switch, while online saving is on.
+    ...(online.status?.connected && online.of(p.id) ? [{ label: 'Save online automatically', checked: online.of(p.id)?.state !== 'off', run: () => void online.auto(p.id, online.of(p.id)?.state === 'off'), testId: 'pm-online-auto' }] : []),
     'divider',
     { label: p.id === openId ? 'Delete… (close it first)' : 'Delete…', shortcut: 'Del', danger: true, disabled: p.id === openId, run: () => void askDelete(p), testId: 'pm-delete' },
   ];

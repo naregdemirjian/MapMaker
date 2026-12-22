@@ -134,10 +134,10 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
                   const put = (x: unknown) => setEffect(i, { [f.key]: x } as Partial<Effect>);
                   const tid = `${idPrefix}-${e.kind}-${f.key}`, def = (EFFECT_DEFAULTS[e.kind] as unknown as Record<string, number>)[f.key];
                   if (f.type === 'choice') return (
-                    <Row key={f.key} label={f.label}><select value={v as string} onChange={(ev) => put(ev.target.value)} data-testid={tid}>{f.choices.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Row>
+                    <Row key={f.key} label={f.label} set={[f.key]}><select value={v as string} onChange={(ev) => put(ev.target.value)} data-testid={tid}>{f.choices.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Row>
                   );
                   return (
-                    <Row key={f.key} label={f.label}><Keyed path={[f.key]} value={v} label={f.label} testId={tid}>
+                    <Row key={f.key} label={f.label} set={[f.key]}><Keyed path={[f.key]} value={v} label={f.label} testId={tid}>
                       {f.type === 'colour' ? <input type="color" value={v as string} onChange={(ev) => put(ev.target.value)} data-testid={tid} />
                         : f.type === 'percent' ? <Percent value={v as number} def={def ?? 0} onCommit={put} testId={tid} />
                         : <Num min={f.min} max={f.max} step={f.step} top={REACH[f.key] ?? undefined} value={v as number} def={def} onCommit={put} testId={tid} />}
@@ -172,7 +172,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
             </select>
           </Row>
         )}
-        {land && <Row label="Elevation" title="Higher countries lie over lower ones and cast their shadows on them.">
+        {land && <Row label="Elevation" title="Higher countries lie over lower ones and cast their shadows on them." set={['elevation']}>
           <Keyed path={['elevation']} value={value.elevation} label="Elevation" testId={`${idPrefix}-elevation`}><Num min={-100} max={100} step={1} top={20} value={value.elevation} def={0} onCommit={(n) => set({ elevation: Math.round(n) })} testId={`${idPrefix}-elevation`} /></Keyed>
         </Row>}
         {land && strength && <Row label="Fill (%)" title="How strongly the fill shows; its effects keep their own strength">

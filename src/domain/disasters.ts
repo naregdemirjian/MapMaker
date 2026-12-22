@@ -4,6 +4,7 @@
 // recorded), undone in one step. Temporary conditions and permanent changes stay apart: the conditions
 // fade by themselves, the crater stays. The sizes are rough rules for a map, not physics.
 import type { FieldSource, FieldType } from './fields.ts';
+import { appearanceChecked, type Appearance, type ExtraId, type LookExtras, type LookStyle } from './disaster-looks.ts';
 
 export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident' | 'bombardment';
 
@@ -62,7 +63,15 @@ export interface DisasterLook {
   tsunami?: boolean;
   /** Placed on a flat map (D647): its size is the flat map's (in metres; a flood's the height its water rises to). */
   flat?: true;
+  /**
+   * Its ready-made look (D13001: `disaster-looks.ts`): a sign, as it looks from above, or rings; what is shown with it
+   * only when chosen (smoke, fallout, a danger zone, its name); the look's few settings. Absent: one kept from before,
+   * drawn as before.
+   */
+  appearance?: Appearance; extras?: LookExtras; style?: LookStyle;
 }
+/** A change to a strike's ready-made look (D13001): the look named, what is shown with it, its settings (undefined: back to the usual value). */
+export interface LookChange { appearance?: Appearance; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: LookStyle[K] | undefined } }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
 export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
 /**
@@ -85,7 +94,30 @@ export function lookChecked(v: unknown): DisasterLook | null {
     ...(typeof o.zones === 'boolean' ? { zones: o.zones } : {}), ...(typeof o.air === 'boolean' ? { air: o.air } : {}),
     ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
     ...(o.flat === true ? { flat: true as const } : {}),
+    // (D13001: a look named, on round maps; flat maps keep theirs.)
+    ...(o.flat === true ? {} : appearanceChecked(o)),
   };
+}
+/**
+ * The look a strike placed with the Disasters tool gets (D13001): the staged strike of D364 with a ready-made look
+ * named, a Symbol unless another is chosen; nothing shown with it unless chosen.
+ */
+export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle): DisasterLook {
+  // (What the look before named is left behind: a setting back at its usual value is not stored.)
+  const { appearance: _a, extras: _e, style: _s, ...rest } = base;
+  return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style }) };
+}
+
+/**
+ * The look a strike has after a change to it (D13001): the look named (or kept; for one kept from before, Rings if it
+ * was drawn as map rings, else a Symbol), what is shown with it switched on or off, its settings changed. One kept from
+ * before keeps its wind, its burst and its danger zone.
+ */
+export function strikeLookAfter(th: { kind: DisasterId; look: DisasterLook | null }, change: LookChange): DisasterLook {
+  const base = th.look ?? oldLook(th.kind), named = !!th.look?.appearance;
+  const extras: Record<string, boolean | undefined> = { ...(named ? th.look!.extras : base.zones ? { zone: true } : {}), ...change.extras };
+  const style: Record<string, unknown> = { ...(named ? th.look!.style : {}), ...change.style };
+  return strikeLook(base, change.appearance ?? th.look?.appearance ?? (base.rings ? 'rings' : 'symbol'), extras as LookExtras, style as LookStyle);
 }
 
 /**
@@ -258,7 +290,20 @@ function planNuclear(x: number, windDeg: number, look: DisasterLook): DisasterPl
     { type: 'airborne', name: 'Radiation in the air', source: { shape: 'plume', radiusKm: 2 * rb, intensity: 40 * Math.sqrt(x / 1000) * (ground ? 1 : 0.3), rise: 0.05, hold: 0.5, decay: 2, windDeg, windKmPerDay: 700, bend: 1, patchy: 0.5, hidden: true } },
   ];
   // (Drawn as map rings: the rings say what the blast, the heat and the fireball do; the fallout and smoke stay.)
-  if (look.rings) for (const [i, p] of sources.entries()) if (i !== 2 && i !== 3) sources[i] = { ...p, source: { ...p.source, hidden: true } };
+  if (look.rings && !look.appearance) for (const [i, p] of sources.entries()) if (i !== 2 && i !== 3) sources[i] = { ...p, source: { ...p.source, hidden: true } };
+  if (look.appearance) {
+    // (D13001) A ready-made look: the map draws the sign, the seconds from above, the burnt ground and the rings itself
+    // (`render-engine/disaster-draw.ts`), so the conditions of before are kept but not shown (they can be switched on
+    // one by one, as ever); its radiation in the air as chosen. What is shown with it only when chosen: fallout lying on
+    // the land downwind, a faint streak (a ground burst's longer and stronger), and thin smoke drifting for a day or
+    // two. Both keep the wind's direction and kind; the fallout keeps to the land.
+    for (const [i, p] of sources.entries()) if (p.type !== 'airborne') sources[i] = { ...p, source: { ...p.source, hidden: true } };
+    const shown = (on: boolean | undefined) => (on ? {} : { hidden: true as const });
+    sources.push(
+      { type: 'fallout', name: 'Fallout on the ground', source: { shape: 'plume', radiusKm: 0.55 * rb, intensity: ground ? 1 : 0.62, rise: 0.08, hold: 3, decay: 30, windDeg, windKmPerDay: 90, most: (ground ? 16 : 9) * rb, patchy: 0.75, widen: 0.2, ground: 'land', ...shown(look.extras?.fallout) } },
+      { type: 'haze', name: 'Thin smoke', source: { shape: 'plume', radiusKm: 0.6 * rb, intensity: 0.9, rise: 0.06, hold: 1, decay: 0.8, windDeg, windKmPerDay: 160, patchy: 0.5, widen: 0.22, ...shown(look.extras?.smoke) } },
+    );
+  }
   return { name: before.name, sources, crater: ground ? { radiusKm: 0.03 * c, depthM: 6 * c } : null };
 }
 /** What a disaster drawn the way before D362 amounts to: over land and sea, its plume carried by a steady wind. */
@@ -319,6 +364,10 @@ export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: 
     return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
   }
   const plan = planOf(id, size, windDeg);
+  // (D13002) Many strikes at once, placed with a look named: one thing, drawn by the map itself from its recipe
+  // (`render-engine/disaster-draw.ts`), its smoke and fallout too when chosen. Its three conditions of before are kept,
+  // not shown, as a single strike's are.
+  if (id === 'nuclear' && look?.appearance) plan.sources = plan.sources.map((p) => ({ ...p, source: { ...p.source, hidden: true as const } }));
   return look ? withLook(plan, look) : plan;
 }
 

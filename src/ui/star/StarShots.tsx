@@ -12,9 +12,9 @@ import {
 import { passDefsFor, runExport, runStill, shotTheme, mattePowers } from '../../presentation/export-driver.ts';
 import { isStarMap, starMapSettings } from '../../world-model/star-map.ts';
 import { themeList, themeLibrary, resolveLook, mapLook } from '../../star-look/look.ts';
-import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
+import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, fieldOffered, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { isPower } from '../../star-borders/settings.ts';
-import { PROJECTIONS, MAX_TILT, tiltOf, in3D, eyeFor, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
+import { PROJECTIONS, tiltOf, in3D, eyeFor, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
 import type { PassName } from '../../render-engine/map-renderer.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { DateField, NumberField, deleteNow } from './StarPanels.tsx';
@@ -219,11 +219,8 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
         <button className={in3D(live) ? '' : 'on'} aria-pressed={!in3D(live)} title="The flat map, seen from straight above" onClick={() => s.set({ presentCamera: toFlat(live) })} data-testid="shot-map">Map</button>
         <button className={in3D(live) ? 'on' : ''} aria-pressed={in3D(live)} title="The stars where they stand in space" onClick={() => s.set({ presentCamera: to3D(live, radius) })} data-testid="shot-3d">3D</button>
       </div>}
-      {/* (starmap-57) Turn and tilt first, then the buttons that store them; a view not yet stored says so. */}
-      <div className="two">
-        <label>Turn (degrees)<input type="number" value={Math.round(live.rotation)} onChange={(e) => s.set({ presentCamera: { ...live, rotation: Number(e.target.value) } })} data-testid="shot-rotation" /></label>
-        {starMap && <label title={in3D(live) ? 'From where the map is seen: 0 is straight above, 90 from the side, 180 straight below.' : 'Lays the map back like a table top; 0 is straight above.'}>Tilt (degrees)<input type="number" min={0} max={in3D(live) ? 180 : MAX_TILT} value={Math.round(tiltOf(live))} onChange={(e) => s.set({ presentCamera: { ...live, tilt: Math.max(0, Math.min(in3D(live) ? 180 : MAX_TILT, Number(e.target.value) || 0)) } })} data-testid="shot-tilt" /></label>}
-      </div>
+      {/* (D6002) A star map's camera is moved by hand alone; another map has its Turn (starmap-57: before the buttons that store the view). */}
+      {!starMap && <label>Turn (degrees)<input type="number" value={Math.round(live.rotation)} onChange={(e) => s.set({ presentCamera: { ...live, rotation: Number(e.target.value) } })} data-testid="shot-rotation" /></label>}
       {s.presentCamera && <p className="hint unstored" data-testid="camera-unstored">This view is not stored yet: store it at a key below, or it is lost when the shot moves.</p>}
       <div className="buttons">
         <button onClick={() => store_(0)} data-testid="set-start-view">Set start view</button>
@@ -469,7 +466,7 @@ function ShotSettingsList({ shot, id }: { shot: ShotSettings; id: string }) {
   // (starmap-110) One list to search, every setting in it as "Section › Group: Setting".
   const catName = new Map(CATEGORIES.map((c) => [c.id, c.name]));
   const words = (f: (typeof THEME_FIELDS)[number]) => `${catName.get(f.cat) ?? f.cat} › ${f.group}: ${f.label}`;
-  const fields = THEME_FIELDS.filter((f) => set[f.key] === undefined);
+  const fields = THEME_FIELDS.filter((f) => set[f.key] === undefined && fieldOffered(f));
   const add = (text: string) => {
     const f = fields.find((x) => words(x) === text || x.key === text);
     if (f && base) { write(f.key, base.get(f.key)); setFind(''); } else setFind(text);

@@ -24,6 +24,8 @@ export interface FrontField {
   inside: Uint8Array;
   /** The farthest the front travels, in degrees of arc (how big the change is, for its pace). */
   travel: number;
+  /** (D9003) Some of the change is its new owner's from the first moment (land it still stood on): reached at 0. */
+  still?: boolean;
 }
 
 /** Where a front starts. */
@@ -37,7 +39,15 @@ export type FrontSource =
   /** From the place farthest from every edge (a country that held no land before). */
   | { kind: 'heart' }
   /** No front: the land changes hands in patches, in a pattern of smooth noise. */
-  | { kind: 'scatter' };
+  | { kind: 'scatter' }
+  /**
+   * (D9003, where a border move starts) From these lines as `lines`, and from the land of the change `held` says its
+   * new owner still stands on when it sets off (its from the first moment). With `times` (two for each line, one for
+   * each end, 0 to 1 within the change): the front waits at each place of a line until its time (the border of
+   * land the owner is still taking, reached when the front there arrives), and its pace is solved so that the last
+   * place is still reached at 1.
+   */
+  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean };
 
 export interface FrontShape {
   /** How ragged the front is: 0 clean, 1 long fingers. */
@@ -144,6 +154,7 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
   } else {
     const seeds: Array<[number, number]> = [];
     const offer = (c: number, t: number) => { if (c >= 0 && t < T[c]) T[c] = t; };
+    if (source.kind === 'seeds') return seededField();
     if (source.kind === 'lines') {
       const L = source.lonlat;
       const lines: Array<[number, number, number, number]> = [];
@@ -229,10 +240,96 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
   for (let c = 0; c < N; c++) if (inside[c] && T[c] < Infinity) { if (T[c] > tmax) tmax = T[c]; if (T[c] < tmin) tmin = T[c]; }
   if (!(tmax < Infinity)) return null;
   const base = source.kind === 'scatter' ? tmin : 0, span = tmax - base;
+  return finish(span, base, source.kind === 'scatter' ? (size * cells) / 2 : tmax, source.kind === 'scatter');
+
+  /**
+   * (D9003) The field from lines that may carry times, and from land held from the first moment. Without times: as
+   * from lines, the held land reached at 0. With times: a cell is reached at the earliest of each line's time and
+   * the way from it at a pace; the pace is found (by halving, a march each) so that the last cell is reached at 1.
+   * A place that no line can reach before 1 is reached at 1: it shows when the change is over.
+   */
+  function seededField(): FrontField | null {
+    if (source.kind !== 'seeds') return null;
+    const L = source.lonlat, times = source.times ?? null;
+    const lines: Array<[number, number, number, number, number, number]> = [];
+    for (let q = 0; q + 3 < L.length; q += 4) lines.push([near(L[q], west, east), L[q + 1], near(L[q + 2], west, east), L[q + 3], times ? Math.max(0, times[q / 2]) : 0, times ? Math.max(0, times[q / 2 + 1]) : 0]);
+    const heldCells: number[] = [];
+    if (source.held) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = j * nx + i; if (inside[c] && source.held(lonOf(i), latOf(j))) heldCells.push(c); }
+    if (!lines.length && !heldCells.length) return null;
+    /** The times at a pace (level for a degree of arc); the latest among the change's cells. */
+    const run = (pace: number): number => {
+      T.fill(Infinity);
+      const offer = (c: number, t: number) => { if (c >= 0 && t < T[c]) T[c] = t; };
+      for (const c of heldCells) offer(c, 0);
+      for (const [ax, ay, bx, by, ta, tb] of lines) {
+        const len = Math.hypot((bx - ax) * k, by - ay) || 1;
+        walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
+          const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat);
+          const tl = ta + ((tb - ta) * Math.hypot((x - ax) * k, y - ay)) / len;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const i = i0 + di, j = j0 + dj;
+            if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+            offer(j * nx + i, tl + pace * (times ? arc(lonOf(i), latOf(j), x, y) : arcToSegment(lonOf(i), latOf(j), ax, ay, bx, by)));
+          }
+        });
+      }
+      const seeds: Array<[number, number]> = [];
+      for (let c = 0; c < N; c++) if (T[c] < Infinity) seeds.push([c, T[c]]);
+      if (!seeds.length) return Infinity;
+      const paced = pace === 1 ? slow : slow.map((v) => v * pace);
+      march(T, seeds, inside, nx, ny, hx, dlat, paced);
+      crossGaps(T, pace === 1 ? null : new Float32Array(N).fill(pace), paced);
+      let latest = 0;
+      for (let c = 0; c < N; c++) if (inside[c] && T[c] > latest) latest = T[c];
+      return latest;
+    };
+    if (!times) {
+      const far = run(1);
+      if (!(far < Infinity)) return null;
+      return finish(far, 0, far, false, heldCells.length > 0);
+    }
+    let first = Infinity;
+    for (const l of lines) first = Math.min(first, l[4], l[5]);
+    if (heldCells.length) first = 0;
+    if (!(first < 1)) { for (let c = 0; c < N; c++) T[c] = inside[c] ? 1 : Infinity; return finish(1, 0, (size * cells) / 2, false); }
+    // A pace too fast (the last cell before 1) and one too slow, then halved between.
+    let lo = 0, hi = 1 / Math.max(size, 1e-9) / cells;
+    let far = run(hi);
+    if (!(far < Infinity)) return null;
+    for (let i = 0; i < 40 && far < 1; i++) { lo = hi; hi *= 2; far = run(hi); }
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (run(mid) < 1) lo = mid; else hi = mid; }
+    // (The faster of the two: no cell later than 1 but those no line reaches in time.)
+    far = run(lo > 0 ? lo : hi);
+    for (let c = 0; c < N; c++) if (T[c] < Infinity && T[c] > 1) T[c] = 1;
+    return finish(1, 0, lo > 0 ? (1 - first) / lo : (size * cells) / 2, false, heldCells.length > 0);
+  }
+
+  /** Step 5 above for any times: the pieces not reached, from the nearest land reached (`air`: how slowly the gap is crossed; null: at 1). */
+  function crossGaps(T: Float64Array, airSlow: Float32Array | null, landSlow: Float32Array): void {
+    let missing = false;
+    for (let c = 0; c < N; c++) if (inside[c] && T[c] === Infinity) { missing = true; break; }
+    if (!missing) return;
+    const air = new Float64Array(N).fill(Infinity), from: Array<[number, number]> = [];
+    for (let c = 0; c < N; c++) if (T[c] < Infinity) { air[c] = T[c]; from.push([c, T[c]]); }
+    march(air, from, null, nx, ny, hx, dlat, airSlow);
+    // Each piece not reached is landed on all along its coast, each place as the crossing gets there (a straight
+    // front stays straight across a strait; as before, it landed at one point and spread from there).
+    const entries: Array<[number, number]> = [];
+    for (let c = 0; c < N; c++) {
+      if (!inside[c] || T[c] < Infinity || !(air[c] < Infinity)) continue;
+      const i = c % nx;
+      if ((i > 0 && !inside[c - 1]) || (i < nx - 1 && !inside[c + 1]) || (c >= nx && !inside[c - nx]) || (c + nx < N && !inside[c + nx]) || i === 0 || i === nx - 1 || c < nx || c + nx >= N) entries.push([c, air[c]]);
+    }
+    for (const [c, t] of entries) T[c] = t;
+    if (entries.length) march(T, entries, inside, nx, ny, hx, dlat, landSlow);
+  }
+
+  /** Steps 6 and 7: the times scaled by `span` from `base`, carried beyond the change, and the field. */
+  function finish(span: number, base: number, travel: number, patches: boolean, still = false): FrontField {
   const at = new Float32Array(N).fill(Infinity);
   for (let c = 0; c < N; c++) {
     if (T[c] === Infinity) continue;
-    if (!inside[c] && source.kind === 'scatter') continue;
+    if (!inside[c] && patches) continue;
     at[c] = span > 0 ? Math.max(0, (T[c] - base) / span) : 0;
   }
   for (let c = 0; c < N; c++) if (inside[c] && !(at[c] < Infinity)) at[c] = 1;
@@ -254,7 +351,8 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     ring = next;
   }
   // (Patches have no front: as if one crossed half the change, for sizes on screen.)
-  return { west: gw, north: gn, dlon, dlat, nx, ny, at, inside, travel: source.kind === 'scatter' ? (size * cells) / 2 : tmax };
+  return { west: gw, north: gn, dlon, dlat, nx, ny, at, inside, travel, ...(still ? { still: true } : {}) };
+  }
 }
 
 /**
@@ -500,6 +598,21 @@ export function reachedAt(f: FrontField, lon: number, lat: number, level: number
   const i = Math.round(x), j = Math.round(y);
   if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) return false;
   return f.at[j * f.nx + i] <= level;
+}
+
+/** (D9003) When a place is reached (0 to 1; the nearest cell's time); Infinity outside the field's reach. */
+export function levelAt(f: FrontField, lon: number, lat: number): number {
+  const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
+  const i = Math.round(x), j = Math.round(y);
+  if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) return Infinity;
+  return f.at[j * f.nx + i];
+}
+
+/** (D9003) Whether a place lies in a cell of the change. */
+export function insideAt(f: FrontField, lon: number, lat: number): boolean {
+  const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
+  const i = Math.round(x), j = Math.round(y);
+  return i >= 0 && j >= 0 && i < f.nx && j < f.ny && f.inside[j * f.nx + i] === 1;
 }
 
 // ---- the fast marching method

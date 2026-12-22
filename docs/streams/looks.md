@@ -23,6 +23,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   then step 3 (a detonation, on the same stage: give `SampleStage` an `Example`, and `LoopBar` its clock).
 - 22 December 2026: step 2 checked in the app by the parent session: it holds, with three things mended (D7003): the change
   now moves on the map too, a front that runs can be pressed, the part's name is whole. **Step 2b is being built.**
+- 22 December 2026: **step 2b built** (D7004; pictures: `docs/research/looks/step-2b/`): border-change looks of the user's own, with
+  names, worn by the whole map, events and shots, changed for all at once; the Library, first form. Next: step 3 (a
+  detonation on the stage; area 12's step 1 is in the joined copy now, D13001), its looks kept through `src/domain/looks-store.ts`.
+- 22 December 2026: step 2b checked in the app by the parent session: it holds. Step 3 waits for area 12, which builds how a
+  strike plays (the first part of its own step 3) and says when that has joined. **Step 4 is being built** (many at once;
+  its looks with names are step 4b).
+- 22 December 2026: **step 4 built** (D7005; pictures: `docs/research/looks/step-4/`): cities, people, countries, areas, lines, points and
+  events chosen together and changed at once; the sets in *Change*, *they differ*, *Make all alike*. Next: step 4b (looks with
+  names for everything), and step 3 once area 12 says so.
 
 ## What the user asked for
 
@@ -43,6 +52,8 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, on the Effects menu: "And especially the effects it's so disorganised like it almost feels pointless
   for the entire effects menu to be there, that needs to change abit, especially because most effects don't work with what
   I've got selected so what's the point."
+- 22 December 2026, on the way of working: "Just confirming, you are doing all the steps automatically right without my
+  intervention? Because that's what you should be doing."
 
 ## What is yours
 

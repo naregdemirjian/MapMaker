@@ -34,6 +34,7 @@ test('what a thing keeps on the stage: a country or a city itself, a group with 
   const { world, a, c } = project();
   assert.deepEqual([...keptBy(world, { kind: 'entity', id: a })!], [a]);
   assert.deepEqual([...keptBy(world, { kind: 'entity', id: c })!], [c], 'a city alone too (D533)');
+  assert.deepEqual([...keptBy(world, { kind: 'entity', id: a }, null, { kind: 'entity', ids: [a, c] })!].sort(), [a, c].sort(), 'several chosen: each of them (D7005)');
   assert.equal(keptBy(world, null), null);
 });
 

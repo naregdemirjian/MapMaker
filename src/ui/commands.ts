@@ -1,13 +1,14 @@
 // Every command of the interface in one list (D197): its name, its shortcut, when it can be used, what it
 // does. The menu bar is drawn from it, the keyboard runs it, and the list of shortcuts is read from it, so a
 // command has one home and one description.
+import { manyChosen } from './look-edit.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
 import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
@@ -29,8 +30,10 @@ import { copyLook, pasteLook, lookCopied, copyThing, pasteThing, lookThing, fram
 import { changeSubject } from './change-stage.ts';
 import { arrangementsOf, applyArrangement, keepArrangementAsked } from './shell/arrangements.ts';
 import { sideColumn } from './shell/Dock.tsx';
+import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
+import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
 
 export interface Command {
   id: string;
@@ -136,6 +139,11 @@ export const COMMANDS: Command[] = [
   { id: 'save-now', name: 'Save now (saved as you work)', enabled: world, run: (s) => { void s.flush().then(() => { if (!s.savingStopped) s.result('All saved.'); }); } },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
+  // (D11002) Saving online (online-now.ts): now, the project's own switch (both only while a drive is chosen), and the
+  // window of the drives and online saves.
+  { id: 'online-now', name: 'Save online now', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, run: () => void saveOnlineNow() },
+  { id: 'online-auto', name: 'Save online automatically', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, checked: () => onlineAuto(), run: () => void setOnlineAuto(!onlineAuto()) },
+  { id: 'online', name: 'Save online…', nameNow: () => (onlineConnected() ? 'Online saving…' : 'Save online…'), run: () => openOnlineWindow() },
   // (dialogs-76) A version kept at once, named after the last change, without opening the window.
   { id: 'save-version', name: 'Keep a version now', shortcut: 'Ctrl+S', enabled: (s) => !!s.projectId && !!s.world, run: (s) => void s.keepVersionNow() },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
@@ -162,8 +170,8 @@ export const COMMANDS: Command[] = [
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => planning() ? planNow().line.future.length > 0 : s.undoNow().canRedo || (!inStudio(s) && penInHand(s)), run: (s) => { if (planning()) planBack(true); else if (!inStudio(s) && penInHand(s)) s.penRedoPiece(); else s.redo(); } },
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
-  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0),
-    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); } },
+  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0),
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
@@ -174,7 +182,7 @@ export const COMMANDS: Command[] = [
   { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
   { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)), run: (s) => { if (lookThing(s)) copyThing(); else copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
-  { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)) && !!lookCopied(), run: (s) => { if (lookThing(s)) pasteThing(); else pasteLook(politicalChosen(s)); } },
+  { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)) && !!lookCopied(), run: (s) => { if (lookThing(s) || manyChosen()) pasteThing(); else pasteLook(politicalChosen(s)); } },
   { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && (framable(s.world, s.selection) || !!changeSubject(s)), run: (s) => s.set(changeSubject(s) ? { changeOnMap: !s.changeOnMap } : { stageAlone: !s.stageAlone }) },
   { id: 'stage-frame', name: 'Frame what is designed', shortcut: 'F', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: () => { frameThing('middle'); } },
   { id: 'design-next', name: 'Looks of the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
@@ -221,6 +229,8 @@ export const COMMANDS: Command[] = [
   // (D549, shell-107) The same name as in Properties.
   { id: 'guide-countries', name: 'Guides: present-day borders', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
   { id: 'guide-states', name: 'Guides: today\'s states and provinces', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
+  // (D670) The same as "Show the plan while working" in the notes' own menu.
+  { id: 'guide-plan', name: 'Guides: the plan', enabled: world, checked: () => guiding(), run: () => guide() },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', shortcut: 'Ctrl+Alt+M', run: (s) => s.openGallery() },
@@ -322,9 +332,9 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
   { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
@@ -340,7 +350,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
  */
 export const STAR_MENUS: typeof MENUS = [
-  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'settings'] },
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -349,10 +359,10 @@ export const STAR_MENUS: typeof MENUS = [
  * (D666) What the menus and the keys do in Plan: all that looks, goes somewhere or sets the window; nothing that changes
  * the project. (In Presentation a view is what the shots show, kept with the map.)
  */
-const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states',
+const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
   'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
 // (A window left open in Work keeps its place: none is opened over it.)
-const WINDOWS = new Set(['new-project', 'projects', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
+const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);
 
 export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && (!c.enabled || c.enabled(s));

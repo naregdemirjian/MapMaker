@@ -58,7 +58,10 @@ export interface Scenario {
   edits?: Edit[];
   /** Its box lies across the 180th meridian. */
   dateLine?: boolean;
-  /** Nothing in it follows on from anything closely: the planner must leave its picture as it was, to the pixel. */
+  /**
+   * Nothing in it follows on from anything closely, and its fronts start from a plain border with their owners' land:
+   * the planner (D9002) and the new starts (D9003) must leave its picture as it was, to the pixel.
+   */
   pin?: boolean;
 }
 
@@ -117,7 +120,7 @@ export function named(): Scenario[] {
     changes: [{ at: 0, owner: 'W', land: [], ev: 0, tr: STAGE, divide: { from: 'M', zones: [{ owner: 'W', land: [R(2, 0, 4.5, 4)] }, { owner: 'N', land: [R(4.5, 0, 7.5, 4)] }, { owner: 'E', land: [R(7.5, 0, 10, 4)] }] } }],
     plays: [WORK, film(SLOW)],
   });
-  add({ name: 'A far colony overseas (found by reading: from a corner)', kind: 'Fault', pin: true, start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(7, 1, 10, 4)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(7, 1, 10, 4)], ev: 0, tr: STAGE }], plays: [WORK, film(SLOW)] });
+  add({ name: 'A far colony overseas (found by reading: from a corner)', kind: 'Fault', start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(7, 1, 10, 4)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(7, 1, 10, 4)], ev: 0, tr: STAGE }], plays: [WORK, film(SLOW)] });
   add({ name: 'Two far islands in one change (found by reading: the front crosses the gap)', kind: 'Fault', start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(4, 1, 6, 4), R(9, 1, 11, 4)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(4, 1, 6, 4), R(9, 1, 11, 4)], ev: 0, tr: STAGE }], plays: [WORK] });
   add({ name: 'The film ends inside its last change (found by reading)', kind: 'Fault', start: ROW, changes: steps(30).slice(0, 2), plays: [film(SLOW, { from: -40, to: 40 })] });
   add({ name: 'A move drawn into an event without an end (found by reading: dropped)', kind: 'Fault', start: ROW, events: [{ start: 0, end: null }], changes: [{ at: 0, owner: 'W', land: [strip(1, 2)], ev: 0, tr: STAGE }], plays: [WORK] });
@@ -130,7 +133,7 @@ export function named(): Scenario[] {
   add({ name: 'Two steps far apart, a film', kind: 'Timing', pin: true, start: ROW, changes: steps(200).slice(0, 2), plays: [film(SLOW)] });
   add({ name: 'Two steps closer than the film\'s seconds', kind: 'Timing', start: ROW, changes: steps(20).slice(0, 2), plays: [film(SLOW)] });
   add({ name: 'A run of six quick steps', kind: 'Timing', start: ROW, changes: [0, 1, 2, 3, 4, 5].map((k) => ({ at: k * 12, owner: 'W', land: [R(2 + k * 8 / 6, 0, 2 + (k + 1) * 8 / 6, 5)] })), plays: [film(SLOW)] });
-  add({ name: 'Two touching pieces on one day, one owner', kind: 'Timing', pin: true, start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 0, owner: 'W', land: [strip(2)] }], plays: [film(SLOW)] });
+  add({ name: 'Two touching pieces on one day, one owner', kind: 'Timing', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 0, owner: 'W', land: [strip(2)] }], plays: [film(SLOW)] });
   add({ name: 'Two changes on one day, two owners', kind: 'Timing', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 0, owner: 'E', land: [strip(4)] }, { at: 30, owner: 'W', land: [strip(2)] }, { at: 30, owner: 'E', land: [strip(3)] }], plays: [film(SLOW)] });
   add({ name: 'The next step of an advance before a set arrival', kind: 'Timing', hand: true, start: ROW, events: [{ start: 0, end: 180 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 2)], ev: 0, tr: { ...LIN, forDays: 90 } }, { at: 30, owner: 'W', land: [strip(3)], ev: 0, tr: { ...LIN, forDays: 30 } }], plays: [WORK] });
   add({ name: 'Another owner from another side before a set arrival', kind: 'Timing', hand: true, start: ROW_N, events: [{ start: 0, end: 180 }], changes: [{ at: 0, owner: 'W', land: [R(2, 0, 10, 4)], ev: 0, tr: { ...LIN, forDays: 120 } }, { at: 30, owner: 'N', land: [R(5, 2, 9, 4)], ev: 0, tr: { ...LIN, forDays: 30 } }], plays: [WORK] });
@@ -203,6 +206,17 @@ export function named(): Scenario[] {
   add({ name: 'The event\'s end moved before its last stage is done', kind: 'Editing', start: ROW, events: [{ start: 0, end: 120 }], changes: steps(30, 'W', STAGE, 0), plays: [WORK], edits: [{ op: 'eventEnd', ev: 0, to: 100 }] });
   add({ name: 'A step put in, then undone', kind: 'Editing', start: ROW, events: [{ start: 0, end: 120 }], changes: [{ at: 0, owner: 'W', land: [strip(1)], ev: 0, tr: STAGE }, { at: 60, owner: 'W', land: [strip(2)], ev: 0, tr: STAGE }], plays: [WORK], edits: [{ op: 'insert', change: { at: 30, owner: 'E', land: [strip(1)], ev: 0, tr: STAGE } }, { op: 'undo' }] });
   add({ name: 'The next step moved before a set arrival', kind: 'Editing', hand: true, start: ROW, events: [{ start: 0, end: 200 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 2)], ev: 0, tr: { ...LIN, forDays: 60 } }, { at: 90, owner: 'W', land: [strip(3)] }], plays: [WORK], edits: [{ op: 'move', change: 1, to: 30 }] });
+
+  // ---- where a front starts (the plan's section 5; D9003). Put last, so that the scenarios above keep their land and dates.
+  add({ name: 'A counter-attack during a slow advance', kind: 'Owners', hand: true, start: ROW, events: [{ start: 0, end: 180 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 4)], ev: 0, tr: { ...LIN, forDays: 120 } }, { at: 45, owner: 'M', land: [strip(2, 4)], ev: 0, tr: { ...LIN, forDays: 40 } }], plays: [WORK] });
+  add({ name: 'A counter-attack on land the advance had not reached', kind: 'Owners', hand: true, start: ROW, events: [{ start: 0, end: 180 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 4)], ev: 0, tr: { ...LIN, forDays: 120 } }, { at: 45, owner: 'M', land: [strip(4)], ev: 0, tr: { ...LIN, forDays: 40 } }], plays: [WORK] });
+  add({ name: 'The next step leans on a move still under way', kind: 'Timing', hand: true, start: ROW, events: [{ start: 0, end: 180 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 2)], ev: 0, tr: { ...LIN, forDays: 60 } }, { at: 30, owner: 'W', land: [strip(3)], ev: 0, tr: { ...LIN, forDays: 60 } }], plays: [WORK] });
+  add({ name: 'The mainland and a near island in one change', kind: 'Land', start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(2, 0, 7, 5), R(7.4, 1, 10, 4)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(2, 0, 7, 5), R(7.4, 1, 10, 4)], ev: 0, tr: STAGE }], plays: [WORK, film(SLOW)] });
+  add({ name: 'A colony whose nearest coast is a corner', kind: 'Land', start: [{ owner: 'W', land: [R(0, 0, 2, 2)] }, { owner: 'M', land: [R(6, 2.5, 10, 5)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(6, 2.5, 10, 5)], ev: 0, tr: STAGE }], plays: [WORK] });
+  add({ name: 'A far colony overseas, plain, a film', kind: 'Land', start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(7, 1, 10, 4)] }], changes: [{ at: 0, owner: 'W', land: [R(7, 1, 10, 4)] }], plays: [film(SLOW)] });
+  add({ name: 'Two touching pieces on one day, one owner, stages', kind: 'Land', start: ROW, events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [strip(1)], ev: 0, tr: STAGE }, { at: 0, owner: 'W', land: [strip(2)], ev: 0, tr: STAGE }], plays: [WORK] });
+  add({ name: 'Two countries take a third on one day, the second beside the first\'s gain only', kind: 'Owners', start: ROW_N, events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(2, 0, 6, 4)], ev: 0, tr: STAGE }, { at: 0, owner: 'E', land: [R(6, 0, 10, 4)], ev: 0, tr: STAGE }], plays: [WORK, film(SLOW)] });
+  add({ name: 'Three divide a fourth, one of them with no border on it', kind: 'Owners', start: [{ owner: 'W', land: [R(0, 0, 2, 3.5)] }, { owner: 'M', land: [R(2, 0, 10, 3.5)] }, { owner: 'E', land: [R(10, 0, 12, 3.5)] }, { owner: 'N', land: [R(0, 4.5, 12, 5)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [], ev: 0, tr: STAGE, divide: { from: 'M', zones: [{ owner: 'W', land: [R(2, 0, 4.5, 3.5)] }, { owner: 'N', land: [R(4.5, 0, 7.5, 3.5)] }, { owner: 'E', land: [R(7.5, 0, 10, 3.5)] }] } }], plays: [WORK] });
   return s;
 }
 

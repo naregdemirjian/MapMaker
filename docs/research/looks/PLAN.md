@@ -105,7 +105,8 @@ way: where a choice comes up, take the plainer one and write it down.
 | **2** | The stage alone, with the loop: an example of a border change on a plain background, played again and again, every setting beside it; for the whole project and for one event | the first wish: a straight line on a dark background, played again and again, every setting beside it |
 | **2b** | Border-change looks of one's own, with names, worn by many events and shots; the Library's first, plain form (the whole map's looks, the looks by kind) as the way to them | a look made once, named, and given to as many changes as wanted |
 | **3** | The nuclear detonation alone on the stage, played again and again, in the looks area 12 draws: its symbol, its animation, its rings, each part's settings beside it; looks of one's own | the second wish |
-| **4** | Many at once; looks of one's own for everything, that stay linked; give a look by pressing things | change 6 or 300 countries in one go |
+| **4** | Many at once: every kind of thing chosen together, in a list, on the map or by a set ("All 36 cities"); a change goes to all of them, only the setting changed | change 6 or 300 things in one go |
+| **4b** | Looks with names for everything (a country's border, a city's dot, an area…), that stay linked; given by pressing things | one look, worn by many, changed in one place |
 | **5** | The Library in full: folders, notes, search, by kind, group, look; opened wide, with large pictures | the user's own order |
 | **6** | A project with hundreds of things tried through; the long test's Looks steps brought up to date and run; faults mended | all of it, quick with hundreds |
 
@@ -125,7 +126,8 @@ part, which border, how a change is carried over to many), not for how it looks.
 2. The example plays without a stutter to the eye at the user's size, and the slider follows the hand. The ten built-in
    looks draw a shot's frames as before.
 3. A film's frame is the same whenever it is made. A strike without a look is drawn as before.
-4. 300 countries changed in one undo step, under half a second. Undo brings back exactly what was.
+4. 300 countries, 300 cities, 300 areas: one setting changed in one undo step, under half a second. Undo brings back exactly
+   what was; what was not touched is as it was on each.
 5. 1,000 rows open in under 0.2 s and scroll smoothly.
 
 ## 5. Notes for building
@@ -288,10 +290,14 @@ Line numbers as of `e14fafbd`; they move.
 
 **Step 3: the detonation on the stage** (written anew on 22 December: the Disasters area, 12, builds how a strike looks and
 draws it, for every kind; the user gave that area its go. `docs/research/disasters/OVERHAUL_PLAN.md` §4, §7, §9)
-- **Begins when that area's step 1 has joined** (D13001 in `docs/streams/disasters-decisions.md`: Symbol, Realistic, Rings;
-  smoke and fallout off). Not joined when 2b is done: step 4 goes first. None of its files is changed here.
-- **The stage**: one strike alone on the plain backgrounds, again and again: `SampleStage` given an `Example` that draws with
-  theirs; `LoopBar` its clock. Examples: *One strike*, *Several, one after another*. Its size in the bar.
+- **Begins when area 12 has built how a strike plays** (its step 1 has joined, D13001; it wrote on 22 December that these
+  settings come first in its step 3, joined on their own, and that it will say so): Symbol (how it comes, in how many
+  seconds, shake, waves, flash, glow, disc), Realistic (length, each part on or off with its strength, colours), Rings
+  (which, colours, width, running out), and a mark `wears` let through. Until then the other steps go on. None of its files
+  is changed here.
+- **No second drawing**: the stage gives the map's own `MapRenderer` a small world with one strike (as `look-samples.ts` does
+  for border changes): `passes: fields`, `transitions.secondsSince`, a changing `mediaSeconds`; `drawDisasterLooks` does the rest.
+- **The stage**: one strike alone on the plain backgrounds, again and again: an `Example` for `SampleStage`; `LoopBar` its clock. Examples: *One strike*, *Several, one after another*. Its size in the bar.
 - **At the right**: the look's parts on the strip (*Symbol · Realistic · Rings · What stays*), one at a time, their pictures and
   settings in our panel. A setting they have not built and the user named (the symbol's own animation: how it comes, waves
   going out) is asked of that area or built with it, not drawn here a second time.
@@ -300,19 +306,49 @@ draws it, for every kind; the user gave that area its go. `docs/research/disaste
   store (`look:<id>`, kind `strike`). The other disasters come with it where it costs nothing more.
 - A strike's facts (yield, height, wind) stay in Properties.
 
-**Step 4: many, and linked looks**
-- `editLook(fn)`: run on the first thing only to see what it changes (as `executeLooks` does for a shot, `store.ts` 659),
-  take the settings changed (the difference of the two JSONs, inside the open part; effects matched by kind and place among
-  their kind), put those on all the others in the same undo step. *Make all alike* copies the whole part. Where they
-  differ, the setting says so.
-- **Change** offers: this one · all that wear the look · the ones chosen · its group · all like it (same look, colour,
-  kind) · all on the map now · all. A set picked there becomes what is chosen, so it is seen on the map.
-- A look (in `looks-store.ts`) holds any of: colour, fill, effects, border, coast, name; or a city's, a marker's, an
-  area's, a change's, a strike's. The wearer keeps its values and `wears: { part: look }`, so drawing and older code see
-  nothing new. A look changed: every wearer follows in the same undo step, setting by setting as in step 2b; what
-  was set by hand on one stays, with *As the look again*.
-- Today's saved looks (`look_presets`) are shown as looks with effects only and moved over when first changed.
-- *Give it to…*: with a look in hand, each thing pressed on the map wears it; a box takes many.
+**Step 4: many at once** (written anew after step 2b, 22 December)
+- **Today** (seen in the app): several countries chosen: every part goes to all of them. Several cities, people or events
+  (the lists take Ctrl and Shift): only the first is shown and changed, **and nothing says so**. Areas, lines and points
+  cannot be chosen together at all (`store.multi` knows entities, events, changes).
+- **Choosing many, alike for every kind.** On the map: Ctrl and a press adds a thing or takes it out; Shift and a drag draws
+  the box (D189, countries): it takes what lies in it of the kind in hand (a city chosen: cities; an area: areas; nothing:
+  countries). In every list: Ctrl and a press, Shift and a press (the run between), Ctrl+A (all the rows shown, so a word
+  typed in the filter and Ctrl+A chooses what was found; a small *Choose all 5* beside the filter says it). All that are chosen
+  are lit on the map and in the lists.
+- **Change** (the head's row) takes a whole set at one press; the set is then what is chosen, so it is seen. Each says how many:
+  *Only this one* · *The 6 chosen* · *All 12 with this border* (the same settings in the part open; fill, effects, name, dot…
+  likewise) · its own company (*Its group: Khanates (4)* · *The 10 cities of Khwarazm* · *Its group of events (12)*) · *All 23 on
+  the map in 1206* · *All 41 countries* (36 cities, 9 people, 80 changes, 85 areas on its layer). **All means all**: those with a
+  setting of their own too; and where there is a usual look for new ones (all cities, all names, all changes) it is set
+  with them. The rows of today that lay a look over many (*Its group*, *The layer itself*) stay, last, saying what they are.
+- **A change goes to each of them, and only the setting changed.** No part gets code for many: `editLook(fn)` runs on the first
+  one on a copy (as `wouldBe` does), takes the settings changed (the difference of the two JSONs; effects matched by kind and
+  place among their kind; a look that changes through history: at the date viewed), puts those on all the others in the same undo
+  step, named by it: "36 cities: Size". A look given whole is given whole. In a shot ("This shot only") likewise.
+- **Where they differ**: the row of that setting shows the first one's value and *they differ*; a press on that gives all of them
+  the first one's; *Make all alike* at the part's foot does it for the whole part. A row says which setting it is by one property
+  on `Line` (`LookFields.tsx`): from it come the mark, the press and the undo step's name.
+- The head of several says what they are: "6 cities", their names in the tooltip; ✕ or Escape: back to the one. Of different
+  kinds ("2 cities, 1 person"): the parts they share, and *Change* takes one kind of them. *Alone* on the stage shows all that
+  are chosen.
+- **Nothing acts on the first alone unsaid**: Delete, copy and paste of looks, the right click's menu, the Effects window and
+  Properties with several chosen do it to all, or say whom they mean.
+- Dragging a slider with 300 chosen stays smooth, measured; if it cannot, the first follows the hand and the rest when let go.
+- Strikes chosen together are area 12's (`disaster-looks-ui.ts`, `ctrlClickStrike`): the same ways of choosing, not one built anew.
+
+**Step 4b: looks with names for everything; given by pressing**
+- `looks-store.ts` gets the kinds country (and group), city, person, area, line, point. **A look holds one or more parts** (Fill,
+  Border, Coast, Effects, Name; a city's Dot, Name, Effects): ticks when it is made, first those set by hand. The mark is
+  kept by part (`wears: { border: <id> }`), so a country can wear *Khanates* in its fill and *Contested frontier* in its
+  border. The wearer keeps whole values, as in 2b; a look changed goes on setting by setting; what was set by hand stays,
+  with *As the look again*.
+- The head's *Look* row speaks of the part open: *Look of its border: Contested frontier*; *+ New look* named in place. *Change*
+  gains *All 9 with the look Contested frontier*.
+- Today's saved looks (`look_presets`: effects, elevation, strength) are shown as such looks and moved over when first changed.
+- **Give it to…**: in the Library and at a look's foot: the look in hand, a line says so, each thing pressed on the map or in a
+  list wears it, a box takes many, Escape ends it.
+- The Library lists the kinds (one without looks is not shown); a look pressed there shows on the stage one that wears it. A
+  look the whole map wears too says so in its row (today "3 changes" beside "all 4 that wear it").
 - "This shot only": a change goes on the things, never on the look.
 
 **Step 5: the Library** (`src/ui/panels/LooksLibrary.tsx`, `src/domain/thing-folders.ts`)
@@ -341,8 +377,9 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 1 | done, 22 December (D7001) | `step-1/`; `effectsFor` is beside `EFFECTS`, ready for 1b; the rows "Change" and "Look" stand in `panels/look/Head.tsx`, every change goes through `look-edit.ts` |
 | 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
-| 2b | being built, 22 December | |
-| 3 | waits for area 12's step 1 | it draws the strikes' looks; this step puts them on the stage (22 December) |
-| 4 | – | |
+| 2b | done, 22 December (D7004), checked in the app | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
+| 3 | waits for area 12 | it builds the settings of how a strike plays (first part of its step 3) and says when they have joined (22 December) |
+| 4 | done, 22 December (D7005) | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
+| 4b | – | |
 | 5 | – | |
 | 6 | – | |

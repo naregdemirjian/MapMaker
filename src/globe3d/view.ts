@@ -96,8 +96,16 @@ export interface GlobeViewOptions {
   reach?: Reach;
 }
 
+/**
+ * (D671) Another hand on the globe, where something else than turning it is done there (the plan): it has the left button,
+ * and the pointer while no button is down, and the keyboard stays where it is. The other buttons move the camera: the right
+ * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
+ */
+export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
+
 export class GlobeView {
   readonly canvas: HTMLCanvasElement;
+  hand: GlobeHand | null = null;
   readonly renderer: GlobeRenderer;
   private host: HTMLElement;
   private o: GlobeViewOptions;
@@ -118,7 +126,7 @@ export class GlobeView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private keys = new Set<string>();
-  private pointer: { id: number; x: number; y: number; look: boolean } | null = null;
+  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean } | null = null;
   private anim: { from: C.View; to: C.View; t0: number; ms: number } | null = null;
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
@@ -681,24 +689,31 @@ export class GlobeView {
   private listen() {
     const c = this.canvas;
     const at = (e: MouseEvent) => { const r = c.getBoundingClientRect(); const k = c.width / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
+    const own = (e: MouseEvent) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('mousedown', (e) => { if (this.hand) e.preventDefault(); });
     c.addEventListener('pointerdown', (e) => {
       if (this.pointer) return;
-      c.focus();
+      const hand = this.hand, menu = e.button === 2 || (e.ctrlKey && /mac/i.test(navigator.platform));
+      if (!hand) c.focus();
       c.setPointerCapture(e.pointerId);
       const [x, y] = at(e);
+      if (hand && e.button === 0 && !menu) { this.pointer = { id: e.pointerId, x, y, look: false, hand: true }; hand.down(...own(e)); c.style.cursor = hand.cursor(); return; }
       this.anim = null;
-      const look = e.button === 2 || e.shiftKey;
+      const look = hand ? e.button === 1 || e.shiftKey : e.button === 2 || e.shiftKey;
       // (On the station's orbit, looking around turns the way the camera looks, and the station flies on.)
       if (!(look && this.path?.start.station)) this.stopPath();
-      this.pointer = { id: e.pointerId, x, y, look };
+      this.pointer = { id: e.pointerId, x, y, look, still: !!hand && menu };
       c.style.cursor = this.pointer.look ? 'move' : 'grabbing';
       this.touch();
     });
     c.addEventListener('pointermove', (e) => {
+      if (this.hand && (!this.pointer || this.pointer.hand)) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
       const p = this.pointer;
+      // (A press that asks for the menu moves nothing until it has gone a few pixels.)
+      if (p.still) { if (Math.hypot(x - p.x, y - p.y) < 4) return; p.still = false; }
       const seen = this.seen();
       this.view = { ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov };
       const st = this.path?.start.station;
@@ -709,16 +724,23 @@ export class GlobeView {
     });
     const up = (e: PointerEvent) => {
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
+      const was = this.pointer, hand = this.hand, gone = e.type === 'pointercancel';
       this.pointer = null;
-      c.style.cursor = 'grab';
+      c.style.cursor = hand ? hand.cursor() : 'grab';
+      if (was.hand || was.still) {
+        if (gone) hand?.stops(); else if (was.hand) hand?.up(...own(e)); else hand?.still(e, ...own(e));
+        if (hand) c.style.cursor = hand.cursor();
+        return;
+      }
       this.viewMoved();
       this.touch();
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerleave', () => { if (this.hand && !this.pointer) this.hand.leaves(); });
     // (input-29, D497) A double-click flies closer to the place under the pointer: it comes to the middle, at half the height.
     c.addEventListener('dblclick', (e) => {
-      if (e.button !== 0 || e.shiftKey) return;
+      if (e.button !== 0 || e.shiftKey || this.hand) return;
       const [x, y] = at(e);
       this.goTo(C.zoom({ ...C.drag(this.seen(), c.width, c.height, x, y, c.width / 2, c.height / 2), fov: this.view.fov }, 4, this.topAlt()), false, 700);
     });

@@ -2,15 +2,15 @@
 // loading, the frame meter and the speed test show. Kept apart from the app's store, so that the meter's readings,
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
-import type { GlobeView } from '../globe3d/view.ts';
+import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './globe-map.ts';
+import { drawFlatMap, globeMapProblem, mapContentKey, setMapPlanned, unplanned, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
@@ -195,6 +195,28 @@ async function goOver(): Promise<void> {
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
 }
 
+// (D671) Where places are on the globe as it stands, for what the page lays over it (the plan's words and arrows): only
+// worked out while somebody asks, and said only as it changes. Null: no globe yet, or so far out that no place is seen.
+export interface GlobeSeen { at: Projector; W: number; H: number; /** Its pixels to one of the page's. */ k: number }
+let seenNow: GlobeSeen | null = null;
+const seeing = new Set<() => void>();
+function see(at: Projector, W: number, H: number, far: FarCamera): void {
+  const k = Math.min(window.devicePixelRatio || 1, 2), next = tooFar(far) ? null : { at, W, H, k };
+  if (next?.at.key === seenNow?.at.key && next?.k === seenNow?.k) return;
+  seenNow = next;
+  for (const f of seeing) f();
+}
+const hearSeen = (f: () => void) => { seeing.add(f); return () => { seeing.delete(f); }; }, deaf = () => () => undefined;
+const seenHere = () => seenNow, unseen = () => null;
+export function useGlobeSeen(on: boolean): GlobeSeen | null {
+  const ready = state.ready;
+  useLayoutEffect(() => { if (on && ready && view) see(...view.projectorNow(), view.farCamera()); }, [on, ready]);
+  return useSyncExternalStore(on ? hearSeen : deaf, on ? seenHere : unseen);
+}
+let hand: GlobeHand | null = null;
+/** (D671) The plan's hand on the globe, or none. */
+export function globeHand(h: GlobeHand | null): void { hand = h; if (view) view.hand = h; }
+
 /** (D666) The view's own frame in the middle of the globe's box, where the box shows more round it (Plan's). */
 let ownFrame: [number, number] | null = null;
 export function globeFrame(own: [number, number] | null): void { ownFrame = own; view?.setOwnFrame(own); }
@@ -222,7 +244,7 @@ async function start(): Promise<void> {
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
       onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
-      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); },
+      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); if (seeing.size) see(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
@@ -240,6 +262,7 @@ async function start(): Promise<void> {
       },
     });
     view.setOwnFrame(ownFrame);
+    view.hand = hand;
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
@@ -334,7 +357,7 @@ export function forgetLook(name: string): void {
 
 // ---------------------------------------------------------------- the project's map on the globe (D445)
 /** The map's flat pictures on the globe: the whole world's, and the sharper one of what was in view when it rested. */
-const flat: { base: FlatMap | null; detail: FlatMap | null } = { base: null, detail: null };
+const flat: { base: FlatMap | null; detail: FlatMap | null; /** (D672) ... of the project, while a note in hand has borders of its own; in Work, the note's. */ turned: FlatMap | null } = { base: null, detail: null, turned: null };
 /** The canvas the names are drawn on, over the globe. */
 let names: HTMLCanvasElement | null = null;
 /** (D448) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
@@ -387,6 +410,9 @@ async function refreshInvented(): Promise<boolean> {
   return true;
 }
 
+/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's). */
+export function globePlanned(p: MapPlanned | null): void { if (setMapPlanned(p) && view && state.ready) void refreshMap(); }
+
 /** The date the map is shown at: History's, in the map's own calendar. */
 function mapDate(): string {
   try { return calendarNow().format(store.time, 'day'); } catch { return ''; }
@@ -404,7 +430,7 @@ async function refreshMap(): Promise<void> {
   const kind = mapPictureOf(drawn().mapLook);
   const job = ++mapJob;
   if (!kind) {
-    flat.base = flat.detail = null;
+    flat.base = flat.detail = flat.turned = null;
     void v.setMapPicture('base', null, '', '');
     void v.setMapPicture('detail', null, '', '');
     clearNames();
@@ -414,7 +440,7 @@ async function refreshMap(): Promise<void> {
   const problem = globeMapProblem(state.settings.world === 'invented' ? 'invented' : 'earth');
   setMap({ problem, date: problem ? '' : mapDate() });
   if (problem) {
-    flat.base = flat.detail = null;
+    flat.base = flat.detail = flat.turned = null;
     void v.setMapPicture('base', null, '', '');
     void v.setMapPicture('detail', null, '', '');
     clearNames();
@@ -422,14 +448,21 @@ async function refreshMap(): Promise<void> {
   }
   const key = `${mapContentKey()}|${kind}`;
   if (flat.base?.key !== key) {
-    setMap({ drawing: true });
-    // (A moment for the panel to say so before the drawing holds the page.)
-    await new Promise((r) => setTimeout(r, 30));
-    if (job !== mapJob) return;
-    const [W] = v.shownSize();
-    const m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, new MapRenderer());
-    if (job !== mapJob || view !== v) return;
-    if (!m) { setMap({ drawing: false }); return; }
+    // (D672) Turned over between Work and Plan where the note has borders of its own: the other side's picture is at hand.
+    const was = flat.base, there = flat.turned?.key === key ? flat.turned : null;
+    let m = there;
+    if (!m) {
+      setMap({ drawing: true });
+      // (A moment for the panel to say so before the drawing holds the page.)
+      await new Promise((r) => setTimeout(r, 30));
+      if (job !== mapJob) return;
+      const [W] = v.shownSize();
+      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, new MapRenderer());
+      if (job !== mapJob || view !== v) return;
+      if (!m) { setMap({ drawing: false }); return; }
+    }
+    const work = unplanned(key), sides = [flat.turned, was].filter((x) => x && x.key !== key && unplanned(x.key) === work);
+    flat.turned = sides.find((x) => x!.key === work) ?? sides.pop() ?? null;
     flat.base = { ...m, key };
     if (flat.detail && flat.detail.key !== key) flat.detail = null;
     const bmp = await createImageBitmap(m.canvas);

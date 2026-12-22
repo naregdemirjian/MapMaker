@@ -21,3 +21,26 @@ folder, ending in `/`):
 | `sheet.py out.jpg columns "title" a.png "caption" …` | a sheet of several photographs |
 
 `lib.mjs` opens the app at the user's size and holds the helpers.
+
+## Step 1 (D13001): `step-1/`
+
+Photographs of the app after the step (`1-before-after.jpg` to `8-editing.jpg`), and its scripts:
+
+| Script | Makes |
+|---|---|
+| `step-1/kept.mjs 4317` | 13 photographs of disasters kept from before; `--compare <before> <after>` says whether two runs are the same to the pixel |
+| `step-1/looks.mjs 4317` | one strike and 42 in each look, at three sizes, the seconds of the Realistic look, the extras, a coast town; prints frame times |
+| `step-1/film.mjs 4317` | five frames of a film made twice by two fresh drawings and compared; a strip of its frames |
+
+## Step 2 (D13002): `step-2/`
+
+Pictures `1-` to `14-`: the same 300 before and after; 1,000 and 5,000 in each look at four sizes, playing and after;
+through time; a film's strip; the map view; the globe; the panel.
+
+| Script | What it makes |
+|---|---|
+| `step-2/war.mjs 4317 --count 1000 [--looks ...] [--views ...] [--when during,after,h3,d7] [--extras smoke,fallout] [--mode map] [--time]` | a war placed on 130 cities and bases over six hours, photographed in each look and size; `--time` prints frame times |
+| `step-2/before-after.mjs 4317 <tag>` | the same 300 single strikes over Europe in each look (run on the build before and after) |
+| `step-2/film.mjs 4317 [look] [count]` | five frames of a war's film made three times and compared; a strip of its frames |
+| `step-2/ui.mjs 4317` | the brush, the attack's panel, a look and its undo, a kept attack given the new look |
+| `step-2/globe.mjs 4317 <look> <lon> <lat> <km up> <name>` | the war on the globe (a fresh visit a picture) |

@@ -53,6 +53,10 @@ pl = world['plants']; bad = gaussian_filter(np.maximum(half(water.astype(np.floa
 ok = (~np.isnan(pl)).astype(np.float32) * (1 - ss(bad, 0.08, 0.3)) + 1e-5; pl = np.nan_to_num(pl)
 p1 = filled(pl, ok, 0.6); p3 = blur(pl * ok, 2.0) / np.maximum(blur(ok, 2.0), 1e-6); t = ss(F['crop'] + F['town'], 0.2, 0.7)
 save('plants.u8', to_target(np.clip((p1 + (p3 - p1) * t - 0.12) / 0.62, 0, 1)))
+# (D4007) the year's mean greenness as a share of the green season's (year_green.py makes l1/year.npy), calm over farmland
+if os.path.exists(W + '/l1/year.npy'):
+    yr = np.load(W + '/l1/year.npy'); oky = (~np.isnan(yr)).astype(np.float32) * (1 - ss(bad, 0.08, 0.3)) + 1e-5
+    save('year.u8', to_target(filled(np.nan_to_num(yr), oky, 2.5)))
 del world, kind, F
 # the bare ground's tone
 b = half(np.load(W + '/l1/bare.npy', mmap_mode='r')[:, :, :].astype(np.float32) / 255)       # 10,800 x 5,400

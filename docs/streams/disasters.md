@@ -11,6 +11,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   photographs of today and designs in `docs/research/disasters/overhaul/`. Nothing built yet. **Next: its step 1** (the
   nuclear strike's looks: Symbol, Realistic, Rings; the row of pictures that picks them), once the user has said yes
   to the three questions at the end of the plan's §9 (the usual look; the split with the Looks page; coast towns).
+- 22 December 2026: **step 1 is built and joined** (D13001): the nuclear strike's three ready-made looks (Symbol, the
+  usual one; Realistic, which plays from above; Rings), their few settings, and the row of pictures that picks them,
+  in the strike's panel and the tool, for one, all on the map or the chosen. Smoke, fallout, danger zone and name are
+  off unless chosen. Strikes kept from before are drawn as before until "Give them the new look" is pressed.
+  Pictures: `docs/research/disasters/overhaul/step-1/`. **Next: step 2** (many at once: a brushed set as one thing
+  with a look, thousands that read far and near). Nothing waits for the user.
+- 22 December 2026, the user, asked outright: **"Symbol as usual look"** (as built).
+- 22 December 2026: **step 2 is built and joined** (D13002): a brushed attack is one thing with a look (chosen as
+  one, the same row of pictures, one press, one undo); hundreds and thousands read together in every look, far and
+  near, drawn on the graphics card; Rings far out are the joined reach; on the globe they are true to the ground.
+  Kept maps the same to the pixel. Pictures: `docs/research/disasters/overhaul/step-2/`. **Next: step 3** of the
+  plan. Nothing waits for the user.
 
 ## What the user asked for
 
@@ -37,6 +49,12 @@ In the user's words, added to as they give the tasks.
   coast and into the sea which is really strange. And the animation of stuff like that looks really horrible. So yeah
   plan and design and truly think how this will be done. As appearance of these, especially when a lot of them is
   happening, is a top priority."
+- 22 December 2026, after seeing the plan and its pictures: "Ok build all the steps with utmost quality, do it
+  automatically". The plan's three questions, taken as it recommended since the user gave the go without changing
+  them: (1) a new disaster's usual look is **Symbol**, for every kind; (2) the split with the Looks area as the plan's
+  §7 says: this area builds what every disaster's looks are, how they are drawn and the row of pictures that picks
+  them, in its own files, and the Looks page only shows that row through one small seam of its own; (3) a strike on a
+  coast town: the burnt ground keeps to the land.
 
 ## What is yours
 
@@ -45,7 +63,10 @@ fallout and radiation, fire, smoke, floods, lava, earthquakes, waves, missiles, 
 
 `src/domain/disasters.ts`, `disaster-things.ts`, `fields.ts`, `scatter.ts`; `src/world-model/view-fields.ts`;
 `src/ui/components/Disasters.tsx`, `Fields.tsx`; `src/render-engine/fields-gl.ts`; `test/disasters`, `fields`,
-`missiles`, `view-fields`; `docs/research/disasters/`.
+`missiles`, `view-fields`; `docs/research/disasters/`. Since D13001 also `src/domain/disaster-looks.ts`,
+`src/render-engine/disaster-draw.ts`, `src/ui/disaster-looks-ui.ts`, `src/ui/components/DisasterLooks.tsx`,
+`test/disaster-looks`. Since D13002 also `src/domain/disaster-sets.ts`, `disaster-many.ts`,
+`src/render-engine/disaster-stamps.ts`, `test/disaster-sets`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -60,6 +81,22 @@ New files of the area are yours too: name them so that it shows.
   drawing as that plan says. Before changing how a strike is drawn, read that plan's progress table (§6): while its
   step 3 runs, work elsewhere; after it has joined, build on it. Choosing a look on the Looks page is theirs; what
   a disaster is and does is yours.
+  **The seam the Looks page needs (theirs to put in; D13001; none of their files is changed by us)**: a strike
+  pressed on the map is the selection `{ kind: 'disaster', id }`. (a) In `src/ui/looks-parts.ts`, `lookKindOf`: a
+  `'disaster'` in `LookKind`, and `case 'disaster': return disasterThings(w).has(id) ? 'disaster' : null;`
+  (`disasterThings` from `src/domain/disaster-things.ts`). (b) In `src/ui/panels/look/LookPanel.tsx`, for that kind:
+  `const th = disasterThings(w).get(id); return th ? <DisasterLooks th={th} /> : null;` (`DisasterLooks` from
+  `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step, and shows
+  itself for nuclear strikes on round maps only for now). The looks' names for a list: `APPEARANCES` in
+  `src/domain/disaster-looks.ts`; a small picture of one: `LookPicture` in `DisasterLooks.tsx`.
+  **Asked by the Looks area (22 December, for their step 3: one strike alone on a plain stage, played again and
+  again, its settings beside it), not built yet; for the parent to place (our step 6 holds the seam)**: (1) the
+  drawing without a map: one strike in a given look at a given second, in the middle of a plain canvas at so many
+  pixels a kilometre. Today `drawLookPicture` draws a still only (Realistic at one fixed moment); the parts it would
+  be made of are there (`strikeMoment`, `strikeLot`, `signArrival`, `STRIKE_SECONDS` = 26 in `disaster-looks.ts`;
+  `drawBurn`, `drawFires`, `drawShock`, `drawCloud`, `drawLight` inside `disaster-draw.ts`), and the same second is
+  always the same picture. (2) `DisasterLooks` taking a look and an `onChange`, its settings in parts shown one at a
+  time. Today it takes a strike (`th`), not the selection, and writes by its own command.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -90,10 +127,38 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   only" (`defaultLook` in `disasters.ts`); a thing without a look (kept from before D362, or made by the Conditions
   tool) lies on everything. `fieldLand()` in `map-renderer.ts` gives the land's picture, and none where a map has
   neither an Earth coast nor heights.
-- **A brushed set** (`addDisasterScatter`) is three conditions for all its strikes and carries no `disaster` tag: it
-  cannot be chosen. The plan's step 2 makes it one thing.
+- **A brushed attack (D13002)** is three conditions for all its strikes, with one `disaster` tag that names the set
+  and its look: one thing (`DisasterThing.set`), chosen and changed as one. Its strikes are worked out from the
+  brush's recipe (`setStrikes` in `disaster-sets.ts`, kept ready by the recipe). The app's brush names no burst.
 - **The globe** shows conditions only in its "Map" look (it lays the map's picture over the sphere).
 - `src/world-model/view-fields.ts`, listed above as this area's, is about how maps are seen, not about conditions:
   left alone until the parent says whose it is.
-- With the Looks area: the split recommended in the plan's §7 waits for the user's yes. Until then change none of
-  their files and do not build the strike's looks.
+- With the Looks area: the split of the plan's §7 stands (taken as recommended, 22 December). Change none of their
+  files; what they need for the seam is under "Neighbours".
+- **How a look is built (D13001)**. A strike's look is named in its tag (`DisasterLook.appearance`, `extras`,
+  `style`, checked by `appearanceChecked`); none named = kept from before, and nothing of the new code touches it.
+  With one, `planNuclear` hides every condition of the strike and adds two (`fallout`, `haze`) shown only when chosen;
+  the picture is drawn by `drawDisasterLooks` in `disaster-draw.ts`, called once from the map's frame after the
+  conditions (in `fieldsNow()` of `map-renderer.ts`: one line of ours). A new kind's looks go the same way: its
+  looks in `disaster-looks.ts`, its drawing in `disaster-draw.ts`, its settings in `DisasterLooks.tsx`.
+- **The clocks**: seconds come from a film's clock where a film is made (`transitions.secondsSince`), else from the
+  working map's own (`playLooks`, `liveSeconds` in `disaster-draw.ts`; `playStrikes` and the watcher in
+  `disaster-looks-ui.ts`); standing still, only what stays is drawn. All chance comes from the strike's own number
+  (`strikeLot`), never from the clock: a film's frame is the same whenever made.
+- **How many are drawn (D13002)**: `drawDisasterLooks` gathers every strike in view into rows of numbers
+  (`StampLayers`), and `disaster-stamps.ts` draws them on the graphics card in one go: ready pictures on one sheet;
+  what lies on the ground summed apart (so it joins) and cut by the map's land picture; then one picture laid on the
+  map's. Crowding (`disaster-many.ts`) decides sizes far out. A new kind's stamps go the same way. Make room for
+  what is summed before the sheet is bound (a film's frame differed once for that).
+- **On the globe** the map tells us so (`onSphere`, from the map's `textsApart`): round things are laid true to the
+  ground. The globe draws the map's picture when it is entered and when it rests.
+- **Proofs to run again after any change to drawing**: `step-1/kept.mjs` before and after (kept pictures the same to
+  the pixel), `step-1/film.mjs` (a frame made twice), `step-1/looks.mjs` (every look, with frame times), `step-2/film.mjs` (a war's frames made three times),
+  `step-2/war.mjs --time` (frame times at 1,000 and 5,000). A test
+  browser reads counts and our own drawing time from `window.__disasterLooks.lastLooks`.
+- **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
+  page's.
+- **Faults known after step 2**: a strike cannot be taken out of an attack; an attack's strikes are air bursts
+  and get no names; Rings close in with the screen covered take 74 ms a frame at 1,000 in software drawing (mark
+  60); with smoke and fallout chosen a thousand take 100 to 137 ms at country size and nearer; a picture wider than
+  4,096 points is drawn softer; the globe keeps its picture after a look is changed while it is open.

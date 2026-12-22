@@ -43,6 +43,8 @@ export interface CompiledTransition {
   /** Wipe direction in degrees (shot-level wipes). */ angle?: number; /** Made by a shot's transition settings, not recorded. */ shot?: boolean;
   /** Its length was set by hand (until a date, for a while; D86): the planner of border moves leaves it alone (D9002). */
   byHand?: boolean;
+  /** New work (D9002, D9003; `inTurn` in domain/border-moves.ts): drawn by the routines of the overhaul. Absent: as before. */
+  inTurn?: boolean;
 }
 
 /** The distance (radians) from the nearest of an expansion's starting points. */
@@ -384,9 +386,9 @@ export class Engine {
    * engine's world whose parcels were split further, never otherwise), except that who holds the parcels of `layer` on
    * `spaceId` is what `states` says, and the names are `nameAt`'s. For looking only; it never compiles anything itself, so
    * it is of use only while this engine's own history stays as it is. `kept`: what is worked out for the other layers, to
-   * be shared by the looks at one copy.
+   * be shared by the looks at one copy. (D672) `claims`: on a star map, who holds its stars; none of that is on the move.
    */
-  through(o: { world: World; spaceId: string; layer: string; states: () => Map<number, FaceState>; delta: (states: Map<number, FaceState>) => StateDelta | null; nameAt: (entity: string, t: Instant) => string | null | undefined; kept: EngineKept }): Engine {
+  through(o: { world: World; spaceId: string; layer: string; states: () => Map<number, FaceState>; delta: (states: Map<number, FaceState>) => StateDelta | null; nameAt: (entity: string, t: Instant) => string | null | undefined; kept: EngineKept; claims?: () => ClaimState }): Engine {
     this.ensure();
     const plan = Object.create(this) as Engine, stamp = ++Engine.serial, base = Engine.prototype;
     const here = (spaceId: string, layerId: string) => spaceId === o.spaceId && layerId === o.layer;
@@ -398,6 +400,10 @@ export class Engine {
       latest: (s: string, l: string, f: number, t: Instant, before?: Assignment) => (here(s, l) ? null : base.latest.call(plan, s, l, f, t, before)),
       valueAtPoint: (s: string, l: string, p: Vec3, t: Instant, inFace?: number) => (here(s, l) ? o.states().get(inFace ?? o.world.arrangement(s).locate(p))?.value ?? null : base.valueAtPoint.call(plan, s, l, p, t, inFace)),
       nameAt: (entity: string, t: Instant) => { const n = o.nameAt(entity, t); return n === undefined ? base.nameAt.call(plan, entity, t) : n; },
+      ...(o.claims ? {
+        claimState: (l: string, t: Instant, without?: string) => (l === o.layer ? o.claims!() : base.claimState.call(plan, l, t, without)),
+        claimChanges: (l: string) => (l === o.layer ? [] : base.claimChanges.call(plan, l)),
+      } : {}),
     };
     for (const [k, value] of Object.entries(own)) Object.defineProperty(plan, k, { value, writable: true, configurable: true });
     Object.defineProperty(plan, 'revision', { get: () => stamp });
@@ -562,7 +568,7 @@ export class Engine {
     const lasts = !!end && compare(end, t) > 0;
     const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
-      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}) }
+      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}), ...(inTurn(spec.inTurn) ? { inTurn: true } : {}) }
       : null;
     if (compiled && staged) this.staged.add(ef.id);
     const res = resolutionOf(ef);
@@ -1208,6 +1214,36 @@ export class Engine {
       this.followers.set(key, next);
     }
     return next;
+  }
+
+  /** (D9003) The parcels each gainer of each change asked about takes. Kept for one state of history. */
+  private lands = new Map<string, number[]>();
+  private landsFor = -1;
+
+  /**
+   * (D9003, where a border move starts) The land of a change's move for the gainer of the assignment given: the
+   * parcels that are that gainer's by this change from its moment and were another's just before. In order.
+   */
+  landOf(spaceId: string, layerId: string, a: Assignment): number[] {
+    this.ensure();
+    if (this.landsFor !== this.compiledRevision) { this.lands.clear(); this.landsFor = this.compiledRevision; }
+    const key = `${a.effectId}|${a.value ?? ''}`;
+    let faces = this.lands.get(key);
+    if (!faces) {
+      faces = [];
+      const arr = this.world.arrangements.get(spaceId);
+      if (arr) {
+        const roots = (this.effectAssignments.get(a.effectId) ?? [a]).filter((x) => (x.value ?? '') === (a.value ?? ''));
+        for (const leaf of leafDescendants(arr, roots.map((x) => x.face))) {
+          const now = this.latest(spaceId, layerId, leaf, a.t);
+          if (!now || now.effectId !== a.effectId) continue;
+          if ((this.latest(spaceId, layerId, leaf, a.t, now)?.value ?? '') !== (a.value ?? '')) faces.push(leaf);
+        }
+        faces.sort((x, y) => x - y);
+      }
+      this.lands.set(key, faces);
+    }
+    return faces;
   }
 
   /**
