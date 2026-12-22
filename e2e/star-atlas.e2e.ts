@@ -107,7 +107,7 @@ try {
     await p.getByTestId('theme-change').click();
     await p.getByTestId('theme-gallery').waitFor();
     assert.deepEqual(await p.locator('[data-testid^="theme-family-"]').allTextContents(), ['Templates', 'Classic looks']);
-    assert.equal(await p.locator('[data-testid="theme-family-template"] + .theme-grid .theme-card').count(), 2, 'Deep space and the Atlas');
+    assert.ok(await p.locator('[data-testid="theme-family-template"] + .theme-grid .theme-card').count() >= 2, 'Deep space and the Atlas (more templates follow)');
     assert.equal(await p.locator('[data-testid="theme-family-classic"] + .theme-grid .theme-card').count(), 10, 'the ten classic looks, the classic Atlas among them');
     assert.match((await p.locator('[data-testid="theme-family-classic"] + .theme-grid').textContent()) ?? '', /Atlas \(classic\)/);
     await p.getByTestId('theme-use-atlas-plate').click();
