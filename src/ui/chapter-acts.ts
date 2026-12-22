@@ -4,6 +4,7 @@ import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { chapterNode, chapterTree, isTheme, UNSORTED } from '../domain/chapters.ts';
 import { chapterNow, enterChapter, fitChapter, leaveDeleted } from './chapter.ts';
+import { statusItem } from './status.tsx';
 
 /** A new chapter, its name asked: inside the one given, else inside the one entered (undefined: that; '': on top). */
 export async function newChapterAsked(parent?: string, theme = false): Promise<string | null> {
@@ -62,6 +63,7 @@ export function chapterMenu(id: string, more: MenuItem[] = []): MenuItem[] {
     'divider',
     { label: 'Rename…', testId: 'track-rename', run: () => void renameChapterAsked(id) },
     { label: 'Colour…', testId: 'track-colour', run: () => askColour(n.row.color, (color) => store.execute((wd) => cmd.updateEventGroup(wd, id, { color }))) },
+    statusItem('chapter', [id]),
     { label: 'Move up', disabled: i <= 0, testId: 'track-move-up', run: () => stepChapter(id, -1) },
     { label: 'Move down', disabled: i >= beside.length - 1, testId: 'track-move-down', run: () => stepChapter(id, 1) },
     ...(over ? [{ label: `Put it inside “${w.get('event_group', over)!.name}”`, testId: 'chapter-in', run: () => store.execute((wd) => cmd.moveChapter(wd, id, over)) } satisfies MenuItem] : []),
