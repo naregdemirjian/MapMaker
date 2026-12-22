@@ -26,8 +26,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **the settings of how a strike plays are built and joined** (D13003; step 3's part A, agreed
   with the Looks area): how the sign comes, its waves, flash, glow, disc and own picture; the Realistic play's length,
   parts, colours and size; which rings, their colours, width, tint and running out; behind "More" in the strike's
-  panel, and for the Looks page's stage. All absent = as before, to the pixel. **Next: step 3's part B** (the Symbol
-  look for every other kind).
+  panel, and for the Looks page's stage. All absent = as before, to the pixel.
+- 22 December 2026: **step 3 is built and joined** (D13004): every other kind has its Symbol look (a sign each; a
+  flood, wildfire and drought also a thin outline of their true extent, kept to the land), the usual look for new
+  ones, with the same row of pictures and "This one / All / Chosen"; "Conditions" gives one its colours as before;
+  kept ones are drawn as before, to the pixel. The Conditions tool can place a condition as an outline. Pictures:
+  `docs/research/disasters/overhaul/step-3/b-*.jpg`. **Next: step 4** of the plan (land and sea as each part's
+  nature; spreading by arrival time). Nothing waits for the user.
 
 ## What the user asked for
 
@@ -91,9 +96,11 @@ New files of the area are yours too: name them so that it shows.
   `'disaster'` in `LookKind`, and `case 'disaster': return disasterThings(w).has(id) ? 'disaster' : null;`
   (`disasterThings` from `src/domain/disaster-things.ts`). (b) In `src/ui/panels/look/LookPanel.tsx`, for that kind:
   `const th = disasterThings(w).get(id); return th ? <DisasterLooks th={th} /> : null;` (`DisasterLooks` from
-  `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step, and shows
-  itself for nuclear strikes on round maps only for now). The looks' names for a list: `APPEARANCES` in
-  `src/domain/disaster-looks.ts`; a small picture of one: `LookPicture` in `DisasterLooks.tsx`.
+  `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step; since
+  D13004 it serves every kind of disaster on a round map: do not mount it for one on a flat map). The looks' names
+  for a list: `APPEARANCES` in `src/domain/disaster-looks.ts` (other kinds than the strike have Symbol alone for now;
+  each kind's sign, colour and words: `KIND_LOOKS`); a small picture of one: `LookPicture` in `DisasterLooks.tsx`
+  (it takes `kind`).
   **Asked by the Looks area (22 December, for their step 3: one strike alone on a plain stage, played again and
   again, its settings beside it), not built yet; for the parent to place (our step 6 holds the seam)**: (1) the
   drawing without a map: one strike in a given look at a given second, in the middle of a plain canvas at so many
@@ -130,7 +137,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The plan of the overhaul** is `docs/research/disasters/OVERHAUL_PLAN.md` (D13000): its steps table and its
   progress table say what is next. Build one step a sub-session.
 - **Photographing the app**: `docs/research/disasters/overhaul/README.md`; `lib.mjs` there opens an Earth map at the
-  user's size (the window must be 2,552 × 1,308 for a map of 1,916 × 1,118) and holds the helpers. A photograph in
+  user's size (the window must be 2,582 × 1,308 for a map of 1,916 × 1,118; 2,552 before the join of 22 December) and holds the helpers. A photograph in
   software drawing takes 10 to 90 seconds; a thousand strikes placed one by one take 3 seconds, by the brush 10 ms.
 - **Where things lie on the sea today**: only drought, earthquake, wildfire and bombardment are placed with "land
   only" (`defaultLook` in `disasters.ts`); a thing without a look (kept from before D362, or made by the Conditions
@@ -170,9 +177,20 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`PLAY_KEYS` lists each look's, for "Back to the usual"). A new setting: all three places, a test that absent is as
   before, and `step-3/same.mjs` on the build before and after (`same.py` compares). `a.run` of `lib.mjs` drops
   `undefined`: take a setting off with `null`.
+- **Another kind's Symbol (D13004)**: its table is `KIND_LOOKS` (`disaster-looks.ts`): sign, colour, whether it
+  covers ground, its words. `planDisaster` with a look named hides every condition but the area's
+  (`asSymbol`, `areaPart`), which carries `outline` (a colour) and `ground: 'land'`. Other kinds have the Symbol
+  alone until step 5: `appearanceChecked(o, kind)` turns any other look into it. Their signs go through the strike's
+  rows with the size as a yield (`sizeAsYield`). The outline is drawn in `fields-gl.ts` (`OUTLINE`, `sum`); a
+  strike's sheet of pictures must stay as it was (no new picture for strikes), or `same.mjs` differs by a rounding.
+  Proofs to add to the list above: `step-3/same-kinds.mjs` before and after, `step-3/kinds.mjs`, `step-3/hand.mjs`.
 - **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
   page's.
 - **Faults known after step 2**: a strike cannot be taken out of an attack; an attack's strikes are air bursts
   and get no names; Rings close in with the screen covered take 74 ms a frame at 1,000 in software drawing (mark
   60); with smoke and fallout chosen a thousand take 100 to 137 ms at country size and nearer; a picture wider than
   4,096 points is drawn softer; the globe keeps its picture after a look is changed while it is open.
+- **Faults known after step 3**: a brush puts signs of land kinds (wildfire, drought) on the sea; a flood's outline
+  shows the round limit of its reach, and brushed floods are one very large area; the outline is coarse close in on
+  the globe; a placed condition cannot be changed after placing (no panel) and has no name label; 1,000 strikes
+  with smoke and fallout still take 98 to 158 ms in software drawing (re-measured, no plain mend).

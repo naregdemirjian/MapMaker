@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planDisaster, DISASTERS, defaultLook, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
-import { appearanceChecked, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
+import { appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
 import { disasterThings, disasterAt, strikesOn, burntKm } from '../src/domain/disaster-things.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
 
@@ -113,11 +113,12 @@ test('the look changes in one command and one undo: for one strike, for all on t
   cmd.updateDisaster(world, a, { size: 300 });
   const a2 = disasterThings(world).get(a)!;
   assert.deepEqual([a2.size, a2.look!.appearance, a2.look!.extras, shown(a)], [300, 'realistic', { smoke: true }, ['haze']]);
-  assert.throws(() => cmd.setDisasterLooks(world, ['nothing'], { appearance: 'symbol' }), /No nuclear strike/);
-  // Another kind is left alone.
+  assert.throws(() => cmd.setDisasterLooks(world, ['nothing'], { appearance: 'symbol' }), /No disaster/);
+  // Another kind takes its own Symbol (D13004; its test is below), and "all on the map" stays of one kind.
   cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, at: [20, 40], t });
   const drought = [...disasterThings(world).values()].at(-1)!;
-  assert.throws(() => cmd.setDisasterLooks(world, [drought.id], { appearance: 'symbol' }), /No nuclear strike/);
+  assert.deepEqual(strikesOn(world, spaceId).map((th) => th.id).sort(), [a, b, c].sort());
+  assert.deepEqual(strikesOn(world, spaceId, 'drought').map((th) => th.id), [drought.id]);
 });
 
 test('a strike kept from before is stored and found as before until it is given a look by its one command, and one undo brings it back', async () => {
@@ -334,4 +335,71 @@ test("a named look's mark is let through where a look is checked, and handed on 
   cmd.setDisasterLooks(world, [id], { wears: 'look:def' });
   assert.equal(look().wears, 'look:def');
   world.applyDiffs(invertDiffs(worn.diffs));
+});
+
+test('every other kind has a Symbol look: a sign, its area as an outline kept to the land, and its conditions again (D13004)', async () => {
+  const { world, cmd, invertDiffs, spaceId, t, shown } = await project();
+  // As planned: the same conditions in the same order, none drawn as colours; a kind that covers ground keeps one, as an outline on the land.
+  for (const d of DISASTERS) {
+    if (d.id === 'nuclear') continue;
+    const base = defaultLook(d.id), look = strikeLook(base, 'symbol', undefined, undefined, undefined, d.id), K = KIND_LOOKS[d.id];
+    assert.equal(look.appearance, 'symbol');
+    assert.equal(look.zones ?? false, false, 'no danger zone unless chosen');
+    const plan = planDisaster(d.id, d.size.value, 60, look), before = planDisaster(d.id, d.size.value, 60, base);
+    assert.deepEqual(plan.sources.map((p) => [p.type, p.name]), before.sources.map((p) => [p.type, p.name]), d.id);
+    const lined = plan.sources.filter((p) => p.source.outline);
+    assert.equal(lined.length, K.area ? 1 : 0, d.id);
+    for (const p of lined) assert.deepEqual([p.source.outline, p.source.ground, p.source.hidden], [K.colour, 'land', undefined]);
+    for (const p of plan.sources) if (!p.source.outline) assert.equal(p.source.hidden, true, `${d.id}: ${p.name}`);
+    // Its settings: its own sign and colour are the usual ones, so not stored; another kind's are.
+    assert.equal(appearanceChecked({ appearance: 'symbol', style: { sign: K.sign, colour: K.colour } }, d.id).style, undefined);
+    assert.deepEqual(appearanceChecked({ appearance: 'rings', style: { sign: 'dot', colour: '#ffd23c', area: false } }, d.id), { appearance: 'symbol', style: { sign: 'dot', ...(d.id === 'accident' ? {} : { colour: '#ffd23c' }), ...(K.area ? { area: false as const } : {}) } });
+    assert.equal(signsOf(d.id)[0].id, K.sign);
+    assert.deepEqual(extrasOf(d.id).map((x) => x.id), d.id === 'accident' ? ['zone', 'name'] : ['name']);
+    // Sizes: a larger one's sign is larger, between the strikes' least and most.
+    assert.ok(sizeAsYield(d.id, d.size.min) >= 5 && sizeAsYield(d.id, d.size.max) <= 20000.001 && sizeAsYield(d.id, d.size.value) > sizeAsYield(d.id, d.size.min));
+    assert.ok(signSize(undefined, sizeAsYield(d.id, d.size.max)) > signSize(undefined, sizeAsYield(d.id, d.size.min)));
+  }
+  assert.deepEqual([sizeText('earthquake', 7.5), sizeText('volcano', 5), sizeText('flood', 8), sizeText('wildfire', 60), sizeText('meteor', 500), sizeText('meteor', 1500), sizeText('drought', 500), sizeText('accident', 5200), sizeText('nuclear', 1000)],
+    ['Magnitude 7.5', 'Explosivity 5', 'Water up 8 m', 'Spreads 60 km', '500 m across', '1.5 km across', 'Reaches 500 km', '5,200 PBq', '1 Mt']);
+  // A drought kept from before is drawn by its conditions; given the look in one step, it is a sign and an outline.
+  cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, at: [20, 40], t, look: defaultLook('drought') });
+  const id = [...disasterThings(world).values()].at(-1)!.id, thing = () => disasterThings(world).get(id)!;
+  const kept = JSON.stringify(thing().parts.map((p) => p.source));
+  assert.equal(thing().look!.appearance, undefined);
+  const step = cmd.setDisasterLooks(world, [id], { appearance: 'symbol' });
+  assert.deepEqual([thing().look!.appearance, thing().parts[0].source.outline, thing().parts[0].source.hidden, shown(id)], ['symbol', '#f0d98c', undefined, ['drought']]);
+  world.applyDiffs(invertDiffs(step.diffs));
+  assert.equal(JSON.stringify(thing().parts.map((p) => p.source)), kept, 'one undo: as before');
+  cmd.setDisasterLooks(world, [id], { appearance: 'symbol', style: { colour: '#ff0000' } });
+  assert.equal(thing().parts[0].source.outline, '#ff0000', 'the outline takes the sign\'s colour');
+  cmd.setDisasterLooks(world, [id], { style: { area: false } });
+  assert.deepEqual(shown(id), [], 'its area not outlined: a sign alone');
+  cmd.setDisasterLooks(world, [id], { style: { area: undefined, colour: undefined } });
+  assert.deepEqual([shown(id), thing().parts[0].source.outline, thing().look!.style], [['drought'], '#f0d98c', undefined]);
+  // Pressed on its sign; its size changed keeps the look.
+  assert.equal(disasterAt(world, spaceId, t, 20, 40, 30, 6371, compare), id);
+  cmd.updateDisaster(world, id, { size: 800 });
+  assert.deepEqual([thing().size, thing().look!.appearance, thing().parts[0].source.outline], [800, 'symbol', '#f0d98c']);
+  // Its conditions again: stored as one placed without a look.
+  cmd.updateDisaster(world, id, { size: 500 });
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.equal(thing().look!.appearance, undefined);
+  assert.equal(JSON.stringify(thing().parts.map((p) => p.source)), kept);
+  // An earthquake placed with its Symbol: nothing drawn as colours; an accident's danger zone only when chosen.
+  cmd.addDisaster(world, { spaceId, disaster: 'earthquake', size: 7.5, at: [10, 45], t, look: strikeLook(defaultLook('earthquake'), 'symbol', undefined, undefined, undefined, 'earthquake') });
+  const quake = [...disasterThings(world).values()].at(-1)!;
+  assert.deepEqual([quake.look!.appearance, shown(quake.id)], ['symbol', []]);
+  cmd.addDisaster(world, { spaceId, disaster: 'accident', size: 5200, at: [30, 51], t, look: strikeLook(defaultLook('accident'), 'symbol', { zone: true }, undefined, undefined, 'accident') });
+  const acc = [...disasterThings(world).values()].at(-1)!;
+  assert.deepEqual([acc.look!.zones, acc.look!.extras, shown(acc.id)], [false, { zone: true }, []]);
+  // Many of a kind brushed at once with the look: one thing, its outline's places those of its signs.
+  cmd.addDisasterScatter(world, { spaceId, disaster: 'wildfire', least: 20, most: 200, windDeg: 60, path: [[0, 45], [8, 47]], widthKm: 200, count: 300, spreadDays: 2, t, seed: 5, look: { ...defaultLook('wildfire'), appearance: 'symbol' } });
+  const fires = [...disasterThings(world).values()].at(-1)!;
+  assert.deepEqual([fires.kind, fires.set?.count, fires.set?.least, fires.set?.most, fires.look?.appearance], ['wildfire', 300, 20, 200, 'symbol']);
+  assert.equal(new Set(fires.parts.map((p) => p.source.scatter!.seed)).size, 1, 'its conditions lie at the same places');
+  assert.deepEqual(fires.parts.filter((p) => !p.source.hidden).map((p) => !!p.source.outline), [true]);
+  const all = cmd.setDisasterLooks(world, [fires.id], { appearance: null });
+  assert.equal(all.result, 1);
+  assert.ok(disasterThings(world).get(fires.id)!.parts.every((p) => !p.source.outline));
 });

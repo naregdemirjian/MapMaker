@@ -13,7 +13,7 @@ export type RegionLevel = 'regions' | 'countries';
 const loaded = new Map<RegionLevel, RegionIndex>();
 const loading = new Map<RegionLevel, Promise<RegionIndex>>();
 
-function load(level: RegionLevel): Promise<RegionIndex> {
+export function loadRegions(level: RegionLevel): Promise<RegionIndex> {
   let p = loading.get(level);
   if (!p) {
     p = (level === 'regions'
@@ -29,7 +29,7 @@ function load(level: RegionLevel): Promise<RegionIndex> {
 /** The regions of a level, once loaded (asking for them starts loading; the map is drawn again when they arrive). */
 export function regionIndex(level: RegionLevel): RegionIndex | null {
   const ix = loaded.get(level);
-  if (!ix) void load(level).catch(() => {});
+  if (!ix) void loadRegions(level).catch(() => {});
   return ix ?? null;
 }
 
