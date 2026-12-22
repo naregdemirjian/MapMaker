@@ -23,9 +23,21 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **round 2 is done (D3001)**; nothing in the app changed. The gas now moves by real forces
   (`kit2/`). Pictures: `docs/research/galaxy-look/r2-1-milky-way.jpg` to `r2-4-kinds.jpg`. **Plainly better than
   today's, by a fresh critic; not beside the reference, and a blind judge named 7 of 7** (`BLIND.md`). `PLAN.md` is
-  rewritten whole. **Waits for the user** (its section 10): the Milky Way's arms (strengths or courses), build the
-  engine now or study a third round, whether a wait of up to three minutes is acceptable. Nothing is to be built
-  before the user answers.
+  rewritten whole. Its section 10 put three things to the user (the Milky Way's arms, build now or a third round,
+  the wait); the next line settles them.
+- **The parent session's verdict on round 2** (the same places at the same size beside the reference:
+  `docs/research/galaxy-look/trials/R2-06-pieces-beside-the-reference.jpg`, made by `kit2/pieces.py`): agreed,
+  better than today's and not beside the reference. In the reference the picture is carried by **light** (broad
+  mottled arm bands of fine wisps, small sharp pink knots of very unequal size) and the dust is a brown see-through
+  mottling; in ours it is carried by chains of black lumps on airbrushed bands. The reference is drawn from the
+  same tight measured arms, so the rings are not the courses' fault. The lumps and the softness have one cause
+  (read in `kit2/dyn.py`): the forces live on cells of 39 pc, smoothed, in steps during which the gas crosses 3 to
+  6 cells, so nothing under some 150 pc can form, and the gas's own gravity gathers it at the smallest size it can.
+  **The plan's three decisions are settled from the user's own words, not asked**: the wait is accepted ("taking
+  as long as it needs"); the Milky Way follows the reference, so two arms get far more strength and the courses
+  stay (no star system moves); **nothing is built yet**. **Round 3** (a sub-session, "Galaxy · the new look:
+  round 3") works on the Milky Way from above alone: a finer history, the arms' light from points, pink of very
+  unequal size, the bar, the colour, the rim, with a fresh critic after every kept change.
 
 ## What the user asked for
 
