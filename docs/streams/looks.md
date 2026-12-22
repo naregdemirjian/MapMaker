@@ -41,6 +41,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   step 5 (the Library whole). A new part or kind: `src/domain/part-looks.ts` and its table in the test.
 - 22 December 2026: step 4b checked in the app by the parent session: it holds (three small things mended: D7006). Area 12 has
   joined the settings of how a strike plays (D13003): **step 3 is being built** (the detonation on the stage), then 4c, 5, 6.
+- 22 December 2026: **step 3 built** (D7007; pictures: `docs/research/looks/step-3/`): a nuclear detonation alone on the stage, looped,
+  its three looks set part by part; a strike pressed on the map; looks with names; what every new strike gets. Next: step 4c.
 
 ## What the user asked for
 

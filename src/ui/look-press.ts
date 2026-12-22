@@ -10,6 +10,11 @@ import { onTurnedLabel, turnHandleAt } from '../render-engine/label-style.ts';
 import { lonLatToVec, vecToLonLat } from '../geo-kernel/vec.ts';
 import type { FaceState } from '../temporal-engine/engine.ts';
 import { pairKey } from '../render-engine/border-look.ts';
+import { strikesOfThing } from '../render-engine/disaster-draw.ts';
+import { disasterAt, type DisasterThing } from '../domain/disaster-things.ts';
+import { strikeOf } from '../domain/strike-look-commands.ts';
+import { strikeDate } from './strike-stage.ts';
+import { compare } from '../core-time/index.ts';
 import type { WhichBorder } from './looks-parts.ts';
 
 /** How near a border the pointer must be, in pixels. */
@@ -78,6 +83,14 @@ const drawingMark = (d: Drawing) => (view: View): Mark => {
   return { lines };
 };
 
+/** (D7007) The nuclear strike under a point: on its sign, its burnt ground, within its rings or its danger zone. */
+export function strikeUnder(view: View, p: Pt): DisasterThing | null {
+  const w = store.world, sp = w?.get('map_space', store.spaceId), at = sp?.kind === 'sphere' ? screenToLonLat(view, p[0], p[1]) : null;
+  if (!w || !sp || !at) return null;
+  const R = (sp.radius_m ?? 6371008.8) / 1000, id = disasterAt(w, store.spaceId, strikeDate(), at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare);
+  return id ? strikeOf(w, id) : null;
+}
+
 /** Everything under a point of the map, the topmost first. `river`: a drawn river there, if one is. */
 export function thingsUnder(view: View, p: Pt, river: string | null = null): Under[] {
   const s = store, w = s.world, r = s.renderer;
@@ -92,6 +105,12 @@ export function thingsUnder(view: View, p: Pt, river: string | null = null): Und
   for (const l of labels) out.push({
     key: `name:${l.entityId}`, words: `${nameOf(l.entityId)}: name`, opens: { selection: { kind: 'entity', id: l.entityId }, multi: null, drawingId: null, lookPart: 'name' },
     mark: () => { const [x, y] = turned(l.x, l.y); return { box: { x, y, w: l.w! + 8, h: l.h! + 8, angle: (l.angle ?? 0) + view.rotation } }; },
+  });
+  // (D7007) A nuclear strike, drawn over the land and all on it.
+  const th = strikeUnder(view, p);
+  if (th) out.push({
+    key: `strike:${th.id}`, words: th.name, opens: { selection: { kind: 'disaster', id: th.id }, multi: null, drawingId: null },
+    mark: (v) => { const s = strikesOfThing(th); let best: Pt | null = null, d = Infinity; for (let j = 0; j < s.n; j++) { const q = lonLatToScreen(v, s.lon[j], s.lat[j]); if (q && Math.hypot(q[0] - p[0], q[1] - p[1]) < d) { best = q as Pt; d = Math.hypot(q[0] - p[0], q[1] - p[1]); } } return best && { ring: { x: best[0], y: best[1], r: 16 } }; },
   });
   // People, then cities.
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
