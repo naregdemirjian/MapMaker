@@ -10,6 +10,7 @@ import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../compon
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
 import { entityMenu, eventMenu, featureMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
+import { isPinned, setPinned } from '../../domain/pins.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -747,6 +748,8 @@ function EntityPanel({ id }: { id: string }) {
               <input type="checkbox" checked={cmd.isLocked(w, id)} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, [id], ev.target.checked))} data-testid="entity-locked" /> Lock its land and borders
             </label>
           )}
+          {/* (D675) On the right-click menu too. */}
+          {e.type_id !== 'body' && <label className="check"><input type="checkbox" checked={isPinned(w, 'entity', id)} onChange={(ev) => s.execute((wd) => setPinned(wd, 'entity', [id], ev.target.checked))} data-testid="entity-pinned" /> Pinned to the top of the Cast</label>}
           {/* (D547, properties-16) The right-click menu's question and words; (D537, history-90) at once, with "Deleted … · Undo". */}
           <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
         </MoreSettings>

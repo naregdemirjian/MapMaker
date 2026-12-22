@@ -7,6 +7,7 @@ import type { Instant } from '../core-time/index.ts';
 import { screenToLonLat, lonLatToScreen, type View } from '../render-engine/camera.ts';
 import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import { lonLatToVec } from '../geo-kernel/vec.ts';
+import type { Arrangement } from '../geo-kernel/arrangement.ts';
 
 export interface MapAt { engine: Engine; world: World; spaceId: string; layerId: string; t: Instant; view: View }
 
@@ -14,6 +15,22 @@ export interface MapAt { engine: Engine; world: World; spaceId: string; layerId:
 export function ownerAtScreen(m: MapAt, x: number, y: number): string | null {
   const ll = screenToLonLat(m.view, x, y);
   return ll ? m.engine.valueAtPoint(m.spaceId, m.layerId, lonLatToVec(ll[0], ll[1]), m.t) : null;
+}
+
+/** Parcels, and all that touch them held by the same owner (land drawn in several parcels is still one piece). */
+export function wholePieces(arr: Arrangement, ownerOf: (face: number) => string | null, from: Iterable<number>): Set<number> {
+  const take = new Set(from), stack = [...take], beside = new Map<number, number[]>();
+  for (const sg of arr.segments.values()) {
+    const l = sg.left_face, r = sg.right_face;
+    if (l === r || (ownerOf(l) ?? '') !== (ownerOf(r) ?? '')) continue;
+    (beside.get(l) ?? beside.set(l, []).get(l)!).push(r);
+    (beside.get(r) ?? beside.set(r, []).get(r)!).push(l);
+  }
+  while (stack.length) {
+    const f = stack.pop()!;
+    for (const g of beside.get(f) ?? []) if (!take.has(g) && ownerOf(g) !== null) { take.add(g); stack.push(g); }
+  }
+  return take;
 }
 
 /** The countries a box on the view touches (x0, y0, x1, y1 in either order), in the order found. */

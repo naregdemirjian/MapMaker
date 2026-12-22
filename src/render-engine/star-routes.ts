@@ -643,7 +643,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 /** A region as it was last drawn, for picking it with the mouse (its outline on screen). */
 export interface DrawnRegion { id: string; ring: P[] }
 
-export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6005) Deep space draws nebulae and rifts itself, as dust: only their names are written here. */ asDust?: boolean; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
+export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6005) Deep space draws nebulae and rifts itself, as dust: only their names are written here. */ asDust?: boolean; /** (D6006) With `asDust`: 'shapes' leaves the names of the dust regions out, 'dustNames' writes those alone (over the stars' light). */ part?: 'shapes' | 'dustNames'; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
 
 /** Distance from a point to the nearest edge of a ring, positive inside. */
 function signedDistance(x: number, y: number, ring: P[]): number {
@@ -732,6 +732,8 @@ export class RegionPainter {
       const rl = look.region(region.id, region.kind);
       const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}`;
       const dust = !!d.asDust && (region.kind === 'nebula' || region.kind === 'rift');
+      const namesOnly = d.part === 'dustNames';
+      if (namesOnly && !dust) continue;
       const body = dust ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
       if (body) {
         ctx.save();
@@ -743,7 +745,7 @@ export class RegionPainter {
       const path = new Path2D();
       ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
       path.closePath();
-      if (region.kind === 'hazard') {
+      if (region.kind === 'hazard' && !namesOnly) {
         // Warning stripes across a hazard.
         ctx.save();
         ctx.clip(path);
@@ -768,7 +770,7 @@ export class RegionPainter {
           ctx.restore();
         }
       }
-      if (rl.name !== 'never' && region.name.trim()) {
+      if (rl.name !== 'never' && region.name.trim() && !(dust && d.part === 'shapes')) {
         const [cx, cy] = outlineCentre(ring);
         const size = 18 * u * look.num('regions.nameSize');
         const text = region.name.trim();

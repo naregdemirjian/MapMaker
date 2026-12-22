@@ -8,6 +8,7 @@
 // are alike, and each is the same in every frame); the seconds of the Realistic look as plain arithmetic (the drawing,
 // `render-engine/disaster-draw.ts`, follows it; the tests check it).
 import { seedNumber } from './fields.ts';
+import type { DisasterId } from './disasters.ts';
 
 export type Appearance = 'symbol' | 'realistic' | 'rings';
 export const APPEARANCES: Array<{ id: Appearance; name: string; about: string }> = [
@@ -27,12 +28,66 @@ export const EXTRAS: Array<{ id: ExtraId; name: string; about: string }> = [
   { id: 'name', name: 'Its name and date', about: "Its event's name and the day it struck, under it" },
 ];
 
-/** The signs of the Symbol look. */
-export type StrikeSign = 'trefoil' | 'cloud' | 'burst' | 'target' | 'dot';
+/** The signs of the Symbol look: a strike's five, then (D13004) one for each other kind of disaster. */
+export type StrikeSign = 'trefoil' | 'cloud' | 'burst' | 'target' | 'dot' | 'quake' | 'cone' | 'water' | 'flame' | 'falling' | 'sun' | 'warning' | 'bombs';
 export const STRIKE_SIGNS: Array<{ id: StrikeSign; name: string }> = [
   { id: 'trefoil', name: 'Radiation sign' }, { id: 'cloud', name: 'Mushroom cloud' }, { id: 'burst', name: 'Burst' }, { id: 'target', name: 'Target' }, { id: 'dot', name: 'Dot' },
 ];
-const isSign = (v: unknown): v is StrikeSign => STRIKE_SIGNS.some((s) => s.id === v);
+export const SIGNS: Array<{ id: StrikeSign; name: string }> = [
+  ...STRIKE_SIGNS,
+  { id: 'quake', name: 'Shaking ground' }, { id: 'cone', name: 'Volcano' }, { id: 'water', name: 'Water' }, { id: 'flame', name: 'Flame' }, { id: 'falling', name: 'Falling body' },
+  { id: 'sun', name: 'Dry sun' }, { id: 'warning', name: 'Radiation warning' }, { id: 'bombs', name: 'Bombs' },
+];
+const isSign = (v: unknown): v is StrikeSign => SIGNS.some((s) => s.id === v);
+
+/**
+ * (D13004) The Symbol look of each kind of disaster: its own sign and colour (what a new one gets; absent in its
+ * settings), whether it covers ground (then its true area is shown as a quiet outline, kept to the land), what one is
+ * called in a sentence, and its size's range (for a sign larger for a larger one; `log`: sizes run over many tens).
+ * A strike's are those of D13001.
+ */
+export const KIND_LOOKS: Record<DisasterId, { sign: StrikeSign; colour: string; area: boolean; one: string; many: string; range: [number, number]; log: boolean }> = {
+  nuclear: { sign: 'trefoil', colour: '#ffd23c', area: false, one: 'strike', many: 'strikes', range: [1, 100000], log: true },
+  earthquake: { sign: 'quake', colour: '#f1f1ee', area: false, one: 'earthquake', many: 'earthquakes', range: [4.5, 9.5], log: false },
+  volcano: { sign: 'cone', colour: '#ff8a3c', area: false, one: 'eruption', many: 'eruptions', range: [1, 8], log: false },
+  flood: { sign: 'water', colour: '#62b8f2', area: true, one: 'flood', many: 'floods', range: [0.5, 50], log: true },
+  wildfire: { sign: 'flame', colour: '#ff9a2e', area: true, one: 'wildfire', many: 'wildfires', range: [2, 1000], log: true },
+  meteor: { sign: 'falling', colour: '#f1f1ee', area: false, one: 'impact', many: 'impacts', range: [10, 15000], log: true },
+  drought: { sign: 'sun', colour: '#f0d98c', area: true, one: 'drought', many: 'droughts', range: [10, 5000], log: true },
+  accident: { sign: 'warning', colour: '#ffd23c', area: false, one: 'accident', many: 'accidents', range: [10, 20000], log: true },
+  bombardment: { sign: 'bombs', colour: '#ff7a66', area: false, one: 'bombardment', many: 'bombardments', range: [20, 50000], log: true },
+};
+/** The signs a kind's Symbol can be given: its own first (a strike's five). */
+export const signsOf = (kind: DisasterId): Array<{ id: StrikeSign; name: string }> => (kind === 'nuclear' ? STRIKE_SIGNS : [SIGNS.find((g) => g.id === KIND_LOOKS[kind].sign)!, ...STRIKE_SIGNS.filter((g) => g.id === 'burst' || g.id === 'target' || g.id === 'dot')]);
+export const signOfKind = (kind: DisasterId, style?: LookStyle): StrikeSign => style?.sign ?? KIND_LOOKS[kind].sign;
+export const colourOfKind = (kind: DisasterId, style?: LookStyle): string => style?.colour ?? KIND_LOOKS[kind].colour;
+/** What can be shown with a kind's look (each off unless chosen): a strike's four; an accident's danger zone; every kind's name. */
+export const extrasOf = (kind: DisasterId): typeof EXTRAS => (kind === 'nuclear' ? EXTRAS : EXTRAS.filter((x) => x.id === 'name' || (x.id === 'zone' && kind === 'accident')));
+/**
+ * A disaster's size as the yield whose sign is as large (D13004): so that signs of every kind are sized, ordered and
+ * thinned out together by the one rule of the strikes. The least of a kind as 5 kt, the most as 20 Mt.
+ */
+export function sizeAsYield(kind: DisasterId, size: number): number {
+  if (kind === 'nuclear') return size;
+  const k = KIND_LOOKS[kind], [lo, hi] = k.range, x = Math.max(lo, Math.min(hi, Number.isFinite(size) ? size : lo));
+  const share = k.log ? Math.log(x / lo) / Math.log(hi / lo) : (x - lo) / (hi - lo);
+  return 10 ** (0.7 + 3.6 * share);
+}
+/** A disaster's size in the words under its sign ("Magnitude 7.5", "Reaches 500 km", "1 Mt"). */
+export function sizeText(kind: DisasterId, size: number): string {
+  const n = (v: number) => (+v.toFixed(v < 10 ? 1 : 0)).toLocaleString('en'), across = (m: number) => (m >= 1000 ? `${n(m / 1000)} km across` : `${n(m)} m across`);
+  switch (kind) {
+    case 'nuclear': return yieldText(size);
+    case 'earthquake': return `Magnitude ${size.toFixed(1)}`;
+    case 'volcano': return `Explosivity ${Math.round(size)}`;
+    case 'flood': return `Water up ${n(size)} m`;
+    case 'wildfire': return `Spreads ${n(size)} km`;
+    case 'meteor': return across(size);
+    case 'drought': return `Reaches ${n(size)} km`;
+    case 'accident': return `${Math.round(size).toLocaleString('en')} PBq`;
+    case 'bombardment': return across(size);
+  }
+}
 
 /**
  * The few settings of a look; each absent where it has its usual value. `size`: the sign's width on the screen for a
@@ -53,6 +108,8 @@ const isSign = (v: unknown): v is StrikeSign => STRIKE_SIGNS.some((s) => s.id ==
  */
 export interface LookStyle {
   sign?: StrikeSign; size?: number; byYield?: false; colour?: string; stays?: number; yieldText?: false; trueSize?: true; ringNames?: false;
+  /** (D13004) A kind that covers ground (a drought, a flood, a wildfire): false, its area is not outlined. */
+  area?: false;
   arrive?: Exclude<SignArrive, 'grow'>; arriveSeconds?: number; shake?: number; waves?: number; waveReach?: number; waveColour?: string; flash?: number; glow?: number; disc?: false; faint?: number; image?: string;
   playSeconds?: number; parts?: Partial<Record<RealPart, number>>; fireColour?: string; cloudColour?: string; larger?: number;
   ringsShown?: Partial<Record<RingKey, false>>; ringColours?: Partial<Record<RingKey, string>>; ringWidth?: number; ringTint?: number; ringSeconds?: number;
@@ -89,16 +146,19 @@ export const SIGN_COLOUR = '#ffd23c';
 export const STAYS: Array<[number | null, string]> = [[null, 'for good'], [3652.5, 'ten years'], [365.25, 'a year'], [30.44, 'a month'], [7, 'a week'], [1, 'a day']];
 
 /** A look's part of a stored look, checked: nothing for a disaster kept from before (no look named). */
-export function appearanceChecked(o: Record<string, unknown>): { appearance?: Appearance; extras?: LookExtras; style?: LookStyle; wears?: string } {
+/** (D13004: `kind`, whose usual sign and colour are not stored; a kind other than a strike has the Symbol look alone so far.) */
+export function appearanceChecked(o: Record<string, unknown>, kind: DisasterId = 'nuclear'): { appearance?: Appearance; extras?: LookExtras; style?: LookStyle; wears?: string } {
   if (!isAppearance(o.appearance)) return {};
+  const usual = KIND_LOOKS[kind] ?? KIND_LOOKS.nuclear;
   const e = (o.extras && typeof o.extras === 'object' ? o.extras : {}) as Record<string, unknown>, s = (o.style && typeof o.style === 'object' ? o.style : {}) as Record<string, unknown>;
   const extras: LookExtras = {};
-  for (const x of EXTRAS) if (e[x.id] === true) extras[x.id] = true;
+  for (const x of extrasOf(kind)) if (e[x.id] === true) extras[x.id] = true;
   const style: LookStyle = {};
-  if (isSign(s.sign) && s.sign !== 'trefoil') style.sign = s.sign;
+  if (isSign(s.sign) && s.sign !== usual.sign) style.sign = s.sign;
+  if (s.area === false && usual.area) style.area = false;
   if (typeof s.size === 'number' && Number.isFinite(s.size) && Math.round(s.size) !== SIGN_SIZE) style.size = Math.max(SIGN_SIZES[0], Math.min(SIGN_SIZES[1], Math.round(s.size)));
   if (s.byYield === false) style.byYield = false;
-  if (typeof s.colour === 'string' && /^#[0-9a-f]{6}$/i.test(s.colour) && s.colour.toLowerCase() !== SIGN_COLOUR) style.colour = s.colour.toLowerCase();
+  if (typeof s.colour === 'string' && /^#[0-9a-f]{6}$/i.test(s.colour) && s.colour.toLowerCase() !== usual.colour) style.colour = s.colour.toLowerCase();
   if (typeof s.stays === 'number' && s.stays > 0 && s.stays < 1e7) style.stays = s.stays;
   if (s.yieldText === false) style.yieldText = false;
   if (s.trueSize === true) style.trueSize = true;
@@ -140,7 +200,7 @@ export function appearanceChecked(o: Record<string, unknown>): { appearance?: Ap
   put('ringSeconds', num(s.ringSeconds, RING_SECONDS, 0, RING_SECONDS_MOST, 0.1));
   // (A look with a name: the mark of whose it is, kept by the Looks page's store; nothing here reads it.)
   const wears = typeof o.wears === 'string' && o.wears && o.wears.length <= 120 ? o.wears : undefined;
-  return { appearance: o.appearance, ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
+  return { appearance: kind === 'nuclear' ? o.appearance : 'symbol', ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
 }
 
 /** A yield in words ("1 Mt", "150 kt"). */

@@ -64,6 +64,9 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'nebula.ragged', cat: 'dust', group: 'Nebulae and rifts', label: 'Raggedness', hint: 'How far a nebula or rift strays from the outline you drew', ...n(0, 2, 0.05), ...deep },
   { key: 'nebula.warm', cat: 'dust', group: 'Nebulae and rifts', label: 'Colour of the hearts', hint: 'The bright hearts of a nebula lean to this colour', type: 'color', more: true, ...deep },
   { key: 'nebula.cool', cat: 'dust', group: 'Nebulae and rifts', label: 'Colour of the edges', hint: 'The thin edges of a nebula lean to this colour', type: 'color', more: true, ...deep },
+  { key: 'dust.clumps', cat: 'dust', group: 'Clouds', label: 'Clumps within clumps', hint: 'How strongly the dust is gathered into clumps with gaps between, at every size: what is seen when the map is zoomed far in', ...n(0, 2, 0.05), ...deep },
+  { key: 'dust.clumpSize', cat: 'dust', group: 'Clouds', label: 'Largest clumps', hint: 'The size of the largest clumps, in light-years; smaller ones lie within them', ...n(0.2, 40, 0.1), unit: 'ly', more: true, ...deep },
+  { key: 'rift.dark', cat: 'dust', group: 'Nebulae and rifts', label: 'Darkness of rifts', hint: 'How little light the dust of a rift takes: at 1 a rift stays a dark lane even among bright stars', ...n(0, 1, 0.02), ...deep },
   { key: 'rift.depth', cat: 'dust', group: 'Nebulae and rifts', label: 'Thickness of rifts', hint: 'How thick the dust of a rift is', ...n(0, 6, 0.1), ...deep },
 
   // ---- Light
@@ -77,6 +80,11 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'light.blue', cat: 'light', group: 'Colour', label: 'How blue', hint: 'Dust scatters blue light most: star light on dust is bluer than the star', ...n(0, 2, 0.05), ...deep },
   { key: 'light.tint', cat: 'light', group: 'Colour', label: 'Tint', hint: 'A colour cast on the star light on dust. White leaves it as it is', type: 'color', more: true, ...deep },
   { key: 'light.depth', cat: 'light', group: 'Colour', label: 'Depth', hint: 'How quickly thin dust catches light', ...n(0.1, 3, 0.05), more: true, ...deep },
+  { key: 'light.hollow', cat: 'light', group: 'Star light on dust', label: 'Hollow round a star', hint: 'Each star has blown the dust round itself clear, the further the brighter it is: the size of the hollow, in light-years, round a faint star; round the Sun it is nearly twice as wide, round Sirius nearly four times', ...n(0, 4, 0.05), unit: 'ly', ...deep },
+  { key: 'light.rim', cat: 'light', group: 'Star light on dust', label: 'Rim of the hollow', hint: 'How much dust is heaped up at the rim of a star\'s hollow, where it is lit', ...n(0, 2, 0.05), more: true, ...deep },
+  { key: 'light.hollowLeft', cat: 'light', group: 'Star light on dust', label: 'Wisps left in the hollow', hint: 'How much of the dust is left inside a star\'s hollow', ...n(0, 1, 0.01), more: true, ...deep },
+  { key: 'light.floor', cat: 'light', group: 'Star light on dust', label: 'Where a star\'s light ends', hint: 'A star\'s light ends where it has become this faint: higher, and faint stars light only their near surroundings', ...n(0.00005, 0.01, 0.00005), more: true, ...deep },
+  { key: 'light.redden', cat: 'light', group: 'Colour', label: 'Warmth of thick dust', hint: 'Light that comes back out of thick dust has lost its blue: thick banks warm, thin veils bluish', ...n(0, 2, 0.05), ...deep },
   { key: 'light.even', cat: 'light', group: 'Brightness', label: 'Balance to the map', hint: 'A map of many bright stars throws more light on its dust than one of few faint ones. At 1 the light is held back to the usual level below; at 0 it is left as it is', ...n(0, 1, 0.05), ...deep },
   { key: 'light.level', cat: 'light', group: 'Brightness', label: 'Usual level', hint: 'The star light on the dust that the balance brings a bright map down to', ...n(0.02, 3, 0.01), more: true, ...deep },
   { key: 'light.most', cat: 'light', group: 'Brightness', label: 'Brightest the dust gets', hint: 'Where many bright stars stand together their light on the dust rolls off towards this, so the dust is never washed out', ...n(0.5, 40, 0.5), ...deep },
@@ -85,6 +93,8 @@ export const SPACE_FIELDS: LookField[] = [
 
   // ---- Lens and film
   { key: 'lens.exposure', cat: 'lens', group: 'Lens', label: 'Exposure', hint: 'The whole picture brighter or darker', ...n(0.2, 4, 0.02), ...deep },
+  { key: 'lens.auto', cat: 'lens', group: 'Lens', label: 'Expose bright views lower', hint: 'A view that is mostly lit dust is exposed lower, as a camera would. At 0 every view has the same exposure', ...n(0, 1, 0.05), ...deep },
+  { key: 'lens.autoLevel', cat: 'lens', group: 'Lens', label: 'Brightness kept', hint: 'The mean brightness of a view above which it is exposed lower', ...n(0.005, 1, 0.005), more: true, ...deep },
   { key: 'lens.bloom', cat: 'lens', group: 'Lens', label: 'Glow', hint: 'The soft glow round bright lights', ...n(0, 4, 0.05), ...deep },
   { key: 'lens.bloomSize', cat: 'lens', group: 'Lens', label: 'Glow reaches', hint: 'How wide that glow is', ...n(0.3, 3, 0.05), more: true, ...deep },
   { key: 'lens.saturation', cat: 'lens', group: 'Lens', label: 'Colour strength', hint: 'How strong the colours are', ...n(0, 2, 0.02), ...deep },
@@ -107,15 +117,15 @@ export const SPACE_VALUES: LookValues = {
   'sky.stars': 1, 'sky.gain': 1, 'sky.glow': 1, 'sky.glowColour': '#ccd8ff', 'sky.seed': 4,
   'lights.brightness': 1, 'lights.contrast': 0.42, 'lights.floor': 0.55, 'lights.colour': 1, 'lights.halo': 1, 'lights.haloSize': 2.6, 'lights.core': 0.85,
   'lights.rays': 1, 'lights.raysFrom': 9, 'lights.raysTurn': 0, 'lights.zoom': 0.6,
-  'dust.amount': 1, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
+  'dust.amount': 1.2, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
   'dust.billows': 0.55, 'dust.threads': 1, 'dust.knots': 1, 'dust.fine': 0, 'dust.opacity': 1.25, 'dust.redden': 1,
   'dust.glow': 1.5, 'dust.glowColour': '#fffaf7', 'dust.side': 135, 'dust.relief': 0.62, 'dust.thin': '#bfd9ff', 'dust.thick': '#f0e2d5',
-  'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 2.5,
-  'light.strength': 1, 'light.contrast': 0.36, 'light.reach': 40, 'light.clear': 1.25, 'light.shadow': 1, 'light.shadowStars': 12, 'light.slab': 5,
-  'light.blue': 1, 'light.tint': '#ffffff', 'light.depth': 0.9, 'light.albedo': 1, 'light.most': 1.5, 'light.even': 1, 'light.level': 0.2, 'light.relief': 0.6,
-  'lens.exposure': 1, 'lens.bloom': 1, 'lens.bloomSize': 1, 'lens.saturation': 1.08, 'lens.corners': 0.22, 'lens.grain': 1,
+  'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 2.5, 'rift.dark': 0.92, 'dust.clumps': 0.36, 'dust.clumpSize': 1.5,
+  'light.strength': 1, 'light.contrast': 0.36, 'light.reach': 60, 'light.clear': 1.25, 'light.shadow': 1, 'light.shadowStars': 12, 'light.slab': 5,
+  'light.blue': 1, 'light.tint': '#ffffff', 'light.depth': 0.9, 'light.albedo': 1, 'light.most': 1.5, 'light.hollow': 0.5, 'light.rim': 0.35, 'light.hollowLeft': 0.015, 'light.floor': 0.0004, 'light.redden': 0.3, 'light.even': 1, 'light.level': 0.2, 'light.relief': 0.6,
+  'lens.exposure': 1, 'lens.auto': 0.7, 'lens.autoLevel': 0.05, 'lens.bloom': 1, 'lens.bloomSize': 1, 'lens.saturation': 1.08, 'lens.corners': 0.22, 'lens.grain': 1,
   'mood.shadows': '#e6edff', 'mood.lights': '#fffcf8', 'mood.amount': 1,
-  'mix.sky': 1, 'mix.dust': 1, 'mix.dustTint': '#ffffff', 'mix.light': 1.2, 'mix.nebulae': 1, 'mix.stars': 1,
+  'mix.sky': 1, 'mix.dust': 1, 'mix.dustTint': '#ffffff', 'mix.light': 1.6, 'mix.nebulae': 1, 'mix.stars': 1,
 };
 
 /**

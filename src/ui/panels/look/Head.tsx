@@ -15,7 +15,7 @@ import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, past
 import { manyChosen } from '../../look-edit.ts';
 import { kindsOf, manyWords, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
 import { kindSets, sameIds, setsOf } from '../../look-sets.ts';
-import { citiesInCountries } from '../Lists.tsx';
+import { citiesInCountries } from '../CastRows.tsx';
 import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
 import { StrikeLookSelect, StrikesGoTo } from './StrikeHead.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';

@@ -11,7 +11,7 @@
 // Sliding the map costs only the putting together, the stars and the lens.
 // Design and trial: docs/research/star-maps/looks/ (PLAN.md, BUILD.md, trial/space.py, trial/flat.py).
 import type { Look } from '../star-look/look.ts';
-import { hexLinear, castOf, dustLight, starFlux, starReach, luminosity, usualLight, lightHeldBack, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
+import { hexLinear, castOf, dustLight, starFlux, starReach, luminosity, hollowSize, usualLight, lightHeldBack, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
 import * as SH from './star-space-shaders.ts';
 
 /** One of the map's stars, as Deep space needs it. */
@@ -53,8 +53,8 @@ interface Target { fbo: WebGLFramebuffer; tex: WebGLTexture[]; w: number; h: num
 interface Program { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }
 
 /** The settings each kept picture is made from: a change of any other setting leaves it. */
-const DUST_KEYS = ['dust.amount', 'dust.size', 'dust.seed', 'dust.dx', 'dust.dy', 'dust.from', 'dust.to', 'dust.billows', 'dust.threads', 'dust.knots', 'dust.fine', 'nebula.ragged', 'nebula.warm', 'nebula.cool', 'rift.depth'];
-const LIGHT_KEYS = ['light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour'];
+const DUST_KEYS = ['dust.amount', 'dust.size', 'dust.seed', 'dust.dx', 'dust.dy', 'dust.from', 'dust.to', 'dust.billows', 'dust.threads', 'dust.knots', 'dust.fine', 'nebula.ragged', 'nebula.warm', 'nebula.cool', 'rift.depth', 'dust.clumps', 'dust.clumpSize', 'light.hollow', 'light.rim', 'light.hollowLeft', 'light.contrast'];
+const LIGHT_KEYS = ['light.floor', 'light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour'];
 const valuesOf = (look: Look, keys: string[]): string => keys.map((k) => look.get(k)).join('|');
 
 /** The colour of a star's light in a look. */
@@ -239,6 +239,18 @@ export class StarSpace {
       if (dustOn) this.maps(card, frame, look, stars, regions, W, H, moving, starKey, regionKey);
       this.compose(card, frame, look, W, H, dustOn);
       this.bloom(card, 'b', card.target('all', W, H, 2).tex[0], W, H, frame.unit * (W / frame.w), look);
+      // The picture's mean light, for the film's own exposure: the widest glow halved down to a point or two.
+      { const b3 = card.targets.get('b3');
+        if (b3) {
+          let from = b3.tex[0], w = b3.w, h = b3.h, i = 0;
+          const half = card.program('half', SH.VS_FULL, SH.FS_HALF);
+          while (Math.max(w, h) > 2 && i < 12) {
+            w = Math.max(1, Math.ceil(w / 2)); h = Math.max(1, Math.ceil(h / 2)); i++;
+            const t = card.target(Math.max(w, h) > 2 ? `mean${i}` : 'mean', w, h);
+            card.into(t); const u = card.use(half); card.bind(0, from); gl.uniform1i(u('uSrc'), 0); card.full();
+            from = t.tex[0];
+          }
+        } }
       const layers: SpaceLayers = { sky: this.canvas(0, W, H), dust: this.canvas(1, W, H), glow: null, cores: null, lay: [frame.w / W, 0, 0, frame.h / H, 0, 0], w: W, h: H, approximate: this.lastApproximate };
       if (dustOn) { this.lens(card, frame, look, W, H, 0, false, dustOn); this.take(card, layers.sky, W, H); this.lens(card, frame, look, W, H, 1, false, dustOn); this.take(card, layers.dust, W, H); }
       if (gl.isContextLost()) { this.forget(); return null; }
@@ -351,7 +363,7 @@ export class StarSpace {
       const dx = px - m[4], dy = py - m[5], x = inv[0] * dx + inv[2] * dy, y = inv[1] * dx + inv[3] * dy;
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
-    const dustKey = `${valuesOf(look, DUST_KEYS)}|${regionKey}|${look.region('', 'nebula').colour}`, lightKey = `${valuesOf(look, LIGHT_KEYS)}|${starKey}`;
+    const dustKey = `${valuesOf(look, DUST_KEYS)}|${regionKey}|${look.region('', 'nebula').colour}|${look.num('light.hollow') > 0 ? starKey : ''}`, lightKey = `${valuesOf(look, LIGHT_KEYS)}|${starKey}`;
     let d = this.dust;
     const holds = !!d && d.key === dustKey && d.x <= x0 && d.y <= y0 && d.x + d.w >= x1 && d.y + d.h >= y1;
     const fits = holds && (moving ? d!.ppl > ppl * 0.45 && d!.ppl < ppl * 2.4 : Math.abs(d!.ppl / ppl - 1) < 0.002);
@@ -364,7 +376,7 @@ export class StarSpace {
       const over = Math.max(cols / card.most, rows / card.most, 1);
       if (over > 1) { p = ppl / over; mx = Math.round(w * room * p); my = Math.round(h * room * p); cols = Math.max(4, Math.round(w * p) + 2 * mx); rows = Math.max(4, Math.round(h * p) + 2 * my); }
       d = this.dust = { x: x0 - mx / p, y: y0 - my / p, w: cols / p, h: rows / p, ppl: p, cols, rows, key: dustKey, lightKey: '' };
-      this.makeDust(card, look, regions, d, frame.unit * k);
+      this.makeDust(card, look, regions, stars, d, frame.unit * k);
       spaceMeter.dustMade = true;
     }
     if (d!.lightKey !== lightKey) {
@@ -375,9 +387,10 @@ export class StarSpace {
     gl.disable(gl.BLEND);
   }
 
-  private makeDust(card: Card, look: Look, regions: SpaceRegion[], d: NonNullable<StarSpace['dust']>, unit: number): void {
+  private makeDust(card: Card, look: Look, regions: SpaceRegion[], stars: SpaceStar[], d: NonNullable<StarSpace['dust']>, unit: number): void {
     const gl = card.gl, raw = card.target('dustRaw', d.cols, d.rows, 2, true);
     const S = Math.max(1, look.num('dust.size')), seed = Math.round(look.num('dust.seed')), fine = look.num('dust.fine');
+    const CS = Math.max(0.2, look.num('dust.clumpSize')), clump = look.num('dust.clumps');
     /** How many layers a noise of `f` waves to a cloud size gets, so that its finest waves are a little over two points wide. */
     const layers = (size: number, f: number, most: number, least = 1): number => Math.max(least, Math.min(most, Math.log2((size * d.ppl) / f / 2.2) + 1 + fine));
     card.into(raw);
@@ -385,13 +398,17 @@ export class StarSpace {
       const u = card.use(card.program('dust', SH.VS_FULL, SH.FS_DUST));
       // The eight grids of noise (their waves to a cloud size, where each starts): see FS_DUST.
       const L: Array<[number, number, number, number]> = [[0.5, 11.3, 4.1, 3], [0.5, -7.1, 23.7, 3], [0.4, 5.5, -2.5, 4], [1.25, 0, 0, 13], [1.6, 3.3, -1.7, 3], [1.6, 17.9, 6.2, 3], [2.3, 0, 0, 13], [6.1, 0, 0, 11]];
+      // The ninth: clumps within clumps, in sizes of their own (light-years), as many layers as the zoom shows.
+      const clumpAt = latticeAt(d.x / CS + 71.3, d.y / CS - 29.1), clumpOct = Math.max(0, Math.min(16, Math.log2((CS * d.ppl) / 9) + 1));
       const px = d.x / S + look.num('dust.dx'), py = d.y / S + look.num('dust.dy');
-      const I = new Uint32Array(16), F = new Float32Array(16), O = new Float32Array(8), seeds = new Uint32Array(8);
+      const I = new Uint32Array(18), F = new Float32Array(18), O = new Float32Array(9), seeds = new Uint32Array(9);
       L.forEach(([f, ox, oy, most], i) => {
         const at = latticeAt(px * f + ox, py * f + oy);
         I.set(at.cell, i * 2); F.set(at.part, i * 2);
         O[i] = layers(S, f, most, i < 3 || i === 4 || i === 5 ? Math.min(most, 2) : 1); seeds[i] = pcg(seed * 8 + i);
       });
+      I.set(clumpAt.cell, 16); F.set(clumpAt.part, 16); O[8] = clumpOct; seeds[8] = pcg(seed * 8 + 8);
+      gl.uniform1f(u('uClump'), clump); gl.uniform2f(u('uClumpStep'), 1 / (d.ppl * CS), 1 / (d.ppl * CS)); gl.uniform1f(u('uClumpFlow'), S / CS);
       gl.uniform2uiv(u('uI'), I); gl.uniform2fv(u('uF'), F); gl.uniform1fv(u('uOct'), O); gl.uniform1uiv(u('uSeed'), seeds);
       gl.uniform2f(u('uStep'), 1 / (d.ppl * S), 1 / (d.ppl * S));
       gl.uniform1f(u('uAmount'), look.num('dust.amount')); gl.uniform1f(u('uFrom'), look.num('dust.from')); gl.uniform1f(u('uTo'), Math.max(look.num('dust.from') + 0.01, look.num('dust.to')));
@@ -434,6 +451,8 @@ export class StarSpace {
         gl.uniform2f(u('uStart'), (box[0] - d.x) * d.ppl, (box[1] - d.y) * d.ppl);
         gl.uniform4f(u('uBox'), (box[0] - d.x) / d.w, (box[1] - d.y) / d.h, box[2] / d.w, box[3] / d.h);
         gl.uniform1f(u('uRift'), r.kind === 'rift' ? 1 : 0); gl.uniform1f(u('uRagged'), look.num('nebula.ragged')); gl.uniform1f(u('uRiftDepth'), look.num('rift.depth'));
+        { const at = latticeAt(d.x / CS + 71.3, d.y / CS - 29.1); gl.uniform2ui(u('uClumpI'), at.cell[0], at.cell[1]); gl.uniform2f(u('uClumpF'), at.part[0], at.part[1]); }
+        gl.uniform1f(u('uClump'), clump); gl.uniform1f(u('uClumpOct'), Math.max(0, Math.min(16, Math.log2((CS * d.ppl) / 9) + 1))); gl.uniform2f(u('uClumpStep'), 1 / (d.ppl * CS), 1 / (d.ppl * CS)); gl.uniform1ui(u('uClumpSeed'), pcg(seed * 8 + 8)); gl.uniform1f(u('uClumpFlow'), R / CS);
         gl.uniform3f(u('uColour'), ...hexLinear(r.colour)); gl.uniform3f(u('uWarm'), ...warm); gl.uniform3f(u('uCool'), ...cool);
         card.bind(0, mask.tex); gl.uniform1i(u('uMask'), 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -441,6 +460,30 @@ export class StarSpace {
       gl.disable(gl.BLEND);
     }
     for (const [id, mk] of card.masks) if (!seen.has(id) && card.masks.size > 80) { gl.deleteTexture(mk.tex); card.masks.delete(id); }
+    // Each star has blown a hollow clear round itself, the larger the brighter it is.
+    const hollow = look.num('light.hollow');
+    if (hollow > 0 && stars.length) {
+      const contrast = look.num('light.contrast'), data = new Float32Array(stars.length * 10);
+      let n = 0;
+      for (const s of stars) {
+        const r = hollowSize(s.absMag, hollow, contrast), reach = 2.3 * r;
+        if (!(r > 0) || s.x + reach < d.x || s.x - reach > d.x + d.w || s.y + reach < d.y || s.y - reach > d.y + d.h) continue;
+        data.set([s.x, s.y, s.height, r, 0, 0, 0, reach, 0, 0], n * 10); n++;
+      }
+      if (n) {
+        card.into(raw);
+        const u = card.use(card.program('hollow', SH.VS_LIGHT, SH.FS_HOLLOW));
+        gl.bindVertexArray(card.stars);
+        gl.bindBuffer(gl.ARRAY_BUFFER, card.starData);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * 10), gl.DYNAMIC_DRAW);
+        gl.uniform4f(u('uRect'), d.x, d.y, d.w, d.h);
+        gl.uniform1f(u('uRim'), look.num('light.rim')); gl.uniform1f(u('uLeft'), look.num('light.hollowLeft'));
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        gl.disable(gl.BLEND);
+        gl.bindVertexArray(null);
+      }
+    }
     // The nebulae's glow at every size (for its soft part), then the dust blurred two ways.
     card.bind(0, raw.tex[1]); gl.generateMipmap(gl.TEXTURE_2D);
     const tmp = card.target('dustTmp', d.cols, d.rows), out = card.target('dust', d.cols, d.rows);
@@ -456,14 +499,14 @@ export class StarSpace {
     const t = card.target('light', cols, rows, 2);
     card.into(t);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const strength = look.num('light.strength'), contrast = look.num('light.contrast'), most = Math.max(1, look.num('light.reach')), casts = Math.round(look.num('light.shadowStars'));
+    const strength = look.num('light.strength'), contrast = look.num('light.contrast'), most = Math.max(1, look.num('light.reach')), casts = Math.round(look.num('light.shadowStars')), floor = Math.max(1e-5, look.num('light.floor'));
     // Those whose light reaches the dust map, the brightest first: these cast the shadows.
     const lit: Array<{ s: SpaceStar; L: number; reach: number }> = [];
-    const all = stars.map((s) => { const L = dustLight(s.absMag, strength, contrast); return { x: s.x, y: s.y, height: s.height, L, reach: Math.min(most, Math.sqrt(L / 0.0012)) }; });
+    const all = stars.map((s) => { const L = dustLight(s.absMag, strength, contrast); return { x: s.x, y: s.y, height: s.height, L, reach: Math.min(most, Math.sqrt(L / floor)) }; });
     const usual = usualLight(all, look.num('light.clear')), held = lightHeldBack(usual, look.num('light.level'), look.num('light.even'));
     spaceMeter.usualLight = usual;
     for (const s of stars) {
-      const L0 = dustLight(s.absMag, strength, contrast), reach = Math.min(most, Math.sqrt(L0 / 0.0012)), L = L0 * held;
+      const L0 = dustLight(s.absMag, strength, contrast), reach = Math.min(most, Math.sqrt(L0 / floor)), L = L0 * held;
       if (L > 0 && s.x + reach > d.x && s.x - reach < d.x + d.w && s.y + reach > d.y && s.y - reach < d.y + d.h) lit.push({ s, L, reach });
     }
     lit.sort((a, b) => b.L - a.L || a.s.x - b.s.x || a.s.y - b.s.y);
@@ -504,7 +547,7 @@ export class StarSpace {
     gl.uniform3f(u('uAmbient'), ...scaled(hexLinear(look.str('dust.glowColour')), 0.0215 * look.num('dust.glow')));
     gl.uniform3f(u('uTintDust'), ...castOf(look.str('mix.dustTint'))); gl.uniform3f(u('uTintLight'), ...castOf(look.str('light.tint')));
     gl.uniform3f(u('uSkyGlow'), ...scaled(hexLinear(look.str('sky.glowColour')), 0.0108 * look.num('sky.glow')));
-    gl.uniform1f(u('uDepth'), look.num('light.depth')); gl.uniform1f(u('uAlbedo'), look.num('light.albedo')); gl.uniform1f(u('uMost'), Math.max(0.05, look.num('light.most'))); gl.uniform1f(u('uRelief'), look.num('light.relief')); gl.uniform1f(u('uKeyRelief'), look.num('dust.relief'));
+    gl.uniform1f(u('uDepth'), look.num('light.depth')); gl.uniform1f(u('uAlbedo'), look.num('light.albedo')); gl.uniform1f(u('uMost'), Math.max(0.05, look.num('light.most'))); gl.uniform1f(u('uRedden'), look.num('light.redden')); gl.uniform1f(u('uRiftDark'), look.num('rift.dark')); gl.uniform1f(u('uRelief'), look.num('light.relief')); gl.uniform1f(u('uKeyRelief'), look.num('dust.relief'));
     gl.uniform1f(u('uMeanDust'), 0.3 * Math.max(0.2, look.num('dust.amount')));
     gl.uniform1f(u('uNebGlow'), 0.082 * look.num('nebula.glow')); gl.uniform1f(u('uNebLit'), look.num('nebula.lit'));
     gl.uniform1f(u('uLod1'), Math.max(0, Math.log2(0.45 * d.ppl * 1.4))); gl.uniform1f(u('uLod2'), Math.max(0, Math.log2(1.8 * d.ppl * 1.4)));
@@ -557,7 +600,9 @@ export class StarSpace {
     const tex = (n: string): WebGLTexture => card.targets.get(n)?.tex[0] ?? none;
     const units: Array<[string, WebGLTexture]> = [['uAll', all.tex[0]], ['uSky', all.tex[1]], ['uB0', tex('b0')], ['uB1', tex('b1')], ['uB2', tex('b2')], ['uB3', tex('b3')],
       ['uStars', stars ? stars.tex[0] : none], ['uCores', stars ? stars.tex[1] : none], ['uS0', stars ? tex('s0') : none], ['uS1', stars ? tex('s1') : none], ['uS2', stars ? tex('s2') : none], ['uS3', stars ? tex('s3') : none]];
+    units.push(['uMean', tex('mean')]);
     units.forEach(([n, t], i) => { card.bind(i, t); gl.uniform1i(u(n), i); });
+    gl.uniform1f(u('uAuto'), dustOn && card.targets.has('mean') ? look.num('lens.auto') : 0); gl.uniform1f(u('uAutoLevel'), Math.max(1e-4, look.num('lens.autoLevel')));
     gl.uniform1i(u('uWhich'), which); gl.uniform2f(u('uSize'), W, H); gl.uniform4f(u('uBloomW'), 0.10, 0.07, 0.05, 0.035);
     gl.uniform1f(u('uBloom'), look.num('lens.bloom')); gl.uniform1f(u('uExposure'), look.num('lens.exposure')); gl.uniform1f(u('uSaturation'), look.num('lens.saturation'));
     gl.uniform1f(u('uCorners'), dustOn ? look.num('lens.corners') : 0); gl.uniform1f(u('uGrain'), dustOn ? 0.006 * look.num('lens.grain') : 0);

@@ -10,7 +10,7 @@ import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, themeProblem } from 
 import { galleryGroups, newMapLook } from '../src/star-look/look.ts';
 import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, deepStandIn } from '../src/star-look/space-fields.ts';
 import {
-  srgbToLinear, linearToSrgb, luminosity, dustLight, lightAt, usualLight, lightHeldBack, starFlux, starReach, asLayer, layOver, pcg, hash2, seedOf, digest,
+  srgbToLinear, linearToSrgb, luminosity, dustLight, lightAt, hollowSize, usualLight, lightHeldBack, starFlux, starReach, asLayer, layOver, pcg, hash2, seedOf, digest,
   latticeAt, regionMask, autoStep, QUALITY_SCALE, type RGB,
 } from '../src/star-look/space-math.ts';
 
@@ -76,6 +76,9 @@ test('light: the inverse square with clear space by the star, an end, and the br
   assert.ok(Math.abs(lightHeldBack(bright, 0.2, 1) * bright - 0.2) < 1e-12);
   assert.equal(lightHeldBack(bright, 0.2, 0), 1);
   assert.equal(usualLight(ring(400, 1), 1.25), bright, 'the same map, the same number');
+  // (D6006) A star has blown a hollow clear round itself: wider the brighter it is, none where the setting is 0.
+  assert.ok(hollowSize(1.42, 0.5, 0.36) > 1.5 * hollowSize(4.83, 0.5, 0.36) && hollowSize(4.83, 0.5, 0.36) > 2 * hollowSize(12, 0.5, 0.36));
+  assert.equal(hollowSize(1.42, 0, 0.36), 0);
 });
 
 test('stars as lights: brightness from true brightness, a floor for the faint, more when zoomed in', () => {

@@ -13,7 +13,7 @@ export type StoryRow =
   | { kind: 'year' | 'head' | 'empty'; key: string; text: string; depth: number; /** (An empty chapter's.) */ chapter?: string };
 /** Events in the order of time, each at its row: the date viewed is a line among them. */
 export interface StoryRun { events: EventRow[]; at: number[]; /** The end of the chapter they are of: past it there is no line (null: always one). */ until: Instant | null }
-export interface StoryRows { rows: StoryRow[]; runs: StoryRun[]; /** The events listed, each once, in their order. */ order: string[] }
+export interface StoryRows { rows: StoryRow[]; runs: StoryRun[]; /** The events listed, each once, in their order. */ order: string[]; /** How many answer what is asked for, also in chapters that are folded. */ found: number }
 
 export interface StoryAsk {
   /** The events of the timeline viewed, in the order of time. */
@@ -43,7 +43,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
       rows.push({ kind: 'event', key: e.id, ev: e, chapter: null, depth: 0, away: false, say: 'day' });
     }
     if (events.length) runs.push({ events, at, until: null });
-    return { rows, runs, order: events.map((e) => e.id) };
+    return { rows, runs, order: events.map((e) => e.id), found: events.length };
   }
   // The events each chapter lists itself; those of the chapters inside it stand under them.
   const under = new Map<string, EventRow[]>(), listed = o.wants || o.finds ? o.events.filter(wanted) : o.events;
@@ -88,7 +88,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
     rows.push({ kind: 'head', key: 'themes', text: 'Themes', depth: 0 });
     for (const n of themes) walk(n);
   }
-  return { rows, runs, order: [...order] };
+  return { rows, runs, order: [...order], found: listed.length };
 }
 
 /** The row a line for the date stands over (`rows.length`: under the last), in a run; null where the date is not in it. */

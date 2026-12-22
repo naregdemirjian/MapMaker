@@ -193,3 +193,33 @@ faint); a rift reads as darker cloud, not as a marked gap; a region's name can s
 left the trial map as designed.
 **Shared files touched**: `map-renderer.ts` (one option), `main.tsx` (three test hooks, one import).
 
+## D6006: Deep space, round 2: the look (22 December)
+
+**Why.** Round 1 drew the design's pipeline, but its pictures fell short: the whole map grey and dim, a flat veil
+far in, dense maps white marble, rifts only darker cloud, region names under the stars' light.
+**What changed** (the template's values and five new parts; classic looks untouched).
+- **Clumps within clumps**: the dust is multiplied by up to 16 layers of equal strength, each half the size of the
+  last, down to 9 points on screen, drawn out along the dust's own flow. The clouds' relief follows the dust without
+  its clumps (else every clump is embossed: a dimpled skin).
+- **A hollow round each star**, wider the brighter it is (`hollowSize`: a faint dwarf 0.2 light-years, the Sun 0.9,
+  Sirius 1.9), with a lit rim outside it. Close to a bright star: dark space, the star, the far sky, lit wisps.
+- **A rift's dust is kept apart** (the dust map's fourth number): it takes almost no light, hides the far sky and
+  dims the glow behind it.
+- **Colour**: the star light's far reach is kept (it ends at a floor of 0.0004, not 0.0012; reach 60 light-years:
+  the faint orange stars' summed light was cut by 10 to 40 %), and light scattered deep in thick dust reddens.
+  The balance of round 1 changes strength only; each star's colour reaches the dust.
+- **The film exposes lower where the view is mostly lit dust**, from the picture's own mean (the widest blur halved
+  down to one point): the same view gives the same picture.
+- **Region names of dust regions** are written in the `labels` pass, above the stars' light.
+- Values: star light 1.6 (was 1.2), dust 1.2, clumps 0.36 of size 1.5 light-years.
+**Measured** (1,916 by 1,118; pictures `looks/L2b-*.jpg`). Share of dark space and the dust's contrast (light tenth
+less dark tenth, of 255): real stars round Sirius 8 times closer 0.31 and 116, 64 times 0.37 and 72 (round 1: a veil,
+no dark space); trial map round Khasia 0.07 and 89, 0.24 and 105. A rift among bright stars: 13 against 106 beside it.
+Held by `e2e/star-space.e2e.ts` (5 steps) and the new `e2e/star-space-real.e2e.ts`; the marks sit well under these.
+Classic looks before and after: largest difference 0. Layers stacked: largest 3 of 255. `npm test` 1,892 of 1,892.
+**Where it still falls short of the design**: the clouds are finer-grained and less smoothly billowed than the
+design's, with a faint ripple far in; the whole trial map is a little dimmer in the Karaz League; a bright star's
+lit rim can show as a thin ring (Rigil Kentaurus).
+**Tried and not kept.** Clumps at strength 0.6 down to 2 points: sand. Each clump layer bent by the one before:
+a crinkled skin. Relief from the clumped dust: dimples. Hollow of one size for all stars: Sirius sat in fog.
+**For L5**: tiles and posters must take the exposure from the whole picture's mean, not each tile's.
