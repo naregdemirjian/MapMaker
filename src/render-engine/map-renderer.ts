@@ -1072,6 +1072,7 @@ export class MapRenderer {
       if (j) j.items.push(it); else jobs.set(key, { e, height, line, items: [it] });
     }
     if (!jobs.size) return;
+    const cm = c.getTransform(), U = u * (Math.hypot(cm.a, cm.b) || 1); // (pixels of the canvas: a sharper screen has more of them)
     const region = this.region, whole = this.regionWhole, W = c.canvas.width, H = c.canvas.height;
     const paint = (g: CanvasRenderingContext2D, items: Item[]) => {
       g.fillStyle = g.strokeStyle = '#000';
@@ -1082,7 +1083,7 @@ export class MapRenderer {
     };
     // (Outside lines over the casts, whatever their countries' heights.)
     for (const j of [...jobs.values()].sort((a, b) => Number(a.line) - Number(b.line))) {
-      const reach = Math.ceil(reachOf(j.e) * u) + 2;
+      const reach = Math.ceil(reachOf(j.e) * U) + 2;
       // The part of the canvas it can touch, and that is being drawn.
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
       for (const it of j.items) { const b = o.faces(it.set.faces); if (b[2] > 0 && b[3] > 0) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); } }
@@ -1099,12 +1100,12 @@ export class MapRenderer {
         paint(sil, j.items);
         if (j.line) {
           const e = j.e as StrokeEffect;
-          this.casts.line(out, sil, e.color, 1, e.width * u, box);
+          this.casts.line(out, sil, e.color, 1, e.width * U, box);
           this.casts.cut(out, sil, box);
           // (Between two countries that both wear it, the line of each on the other's land.)
           if (j.items.length > 1) { const on = this.casts.canvas(0, c, box, true); for (const it of j.items) this.strokeCountry(on, it.shape, { ...e, opacity: 1 }, u); o.trim?.(on); this.casts.lay(out, on, box); }
         } else {
-          this.casts.cast(out, sil, j.e, u, box);
+          this.casts.cast(out, sil, j.e, U, box);
           this.casts.cut(out, sil, box);
           const higher = order.filter((it) => (it.look?.elevation ?? 0) >= j.height && !j.items.includes(it));
           if (higher.length) { const by = this.casts.canvas(3, c, box, true); paint(by, higher); this.casts.cut(out, by, box); }

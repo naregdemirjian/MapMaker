@@ -2575,7 +2575,7 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .lk-body .terrain-section label { margin: 0; }
 .looks-panel > .lk-body .panel { padding: 0; }
 @container (max-width: 330px) { .lk-strip button { font-size: 11px; letter-spacing: 0; padding: 4px 0 8px; } }
-@container (max-width: 300px) { .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 345px) { .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 270px) { .lk-row { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* ---- History page, stage 3b (D537 to D539) ---- */
 .fold-out { position: fixed; z-index: 400; min-width: 220px; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }

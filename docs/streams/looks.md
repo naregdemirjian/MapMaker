@@ -14,6 +14,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   then step 2.
 - 22 December 2026: step 1 checked in the app by the parent session: it holds. What it still showed (effects hardly seen,
   the separate Effects window as before, and small things) is written at the head of step 1b in the plan.
+- 22 December 2026: **step 1b built** (D7002; pictures: `docs/research/looks/step-1b/`): effects strong as first given, on
+  cities, people, areas, lines, points and names; the Effects window the same list as the Effects part. Next: step 2.
 
 ## What the user asked for
 

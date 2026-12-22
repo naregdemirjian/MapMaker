@@ -293,7 +293,7 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 |---|---|---|
 | Plan | done, 22 December (D7000) | the page looked at in the app, the code read, the pictures drawn |
 | 1 | done, 22 December (D7001) | `step-1/`; `effectsFor` is beside `EFFECTS`, ready for 1b; the rows "Change" and "Look" stand in `panels/look/Head.tsx`, every change goes through `look-edit.ts` |
-| 1b | – | |
+| 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
 | 2 | – | |
 | 3 | – | |
 | 4 | – | |
