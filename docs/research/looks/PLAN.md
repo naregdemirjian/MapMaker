@@ -119,8 +119,8 @@ part, which border, how a change is carried over to many), not for how it looks.
 1. For every kind of thing in section 3, each part fits its panel with *More* closed. Over 40 places on the example's
    borders the pair named is the pair the map holds. Moving the pointer costs under 4 ms a move. Maps without the new
    settings: the same pixels as before.
-   1b. Every kind of thing has effects and each shown one is seen on the map when given. 300 cities with a glow cost a
-   frame under 3 ms more. Maps without them: the same pixels.
+   Step 1b: every kind of thing has effects, and each one shown is seen on the map when given. 300 cities with a glow
+   cost a frame under 3 ms more. Maps without them: the same pixels.
 2. The example plays without a stutter to the eye at the user's size, and the slider follows the hand. The ten built-in
    looks draw a shot's frames as before.
 3. A film's frame is the same whenever it is made. A strike without a look is drawn as before.
@@ -156,19 +156,6 @@ Line numbers as of `e14fafbd`; they move.
 - `StageBar.tsx`: no empty band over the map (the tidy-up's rule 17): the bar lies over the map's top edge and takes no
   room, so the map does not jump when something is chosen. Keep the date, Far / Middle / Near, Alone.
 
-**Step 1b: effects on everything**
-- Kept as countries' are (`Effect[]`): `entity.style.look` for cities and people, `effects` in a feature's style (its `look`
-  is taken: line, arrow, missile), `effects` in a name's settings. No new file format.
-- Areas: the routines that draw a country's effects take any shape already (`map-renderer.ts` `castShadow` 888,
-  `insideEffect` 945, `strokeCountry` 1037, `drawSlab`; used ~2774 to 2895): give them the area's path (`drawFeatures`
-  3516, `drawFeatureShape`).
-- The others: a new `src/render-engine/thing-effects.ts`: the thing drawn once into a small canvas (its box and the
-  effect's reach), shadow and glow from its silhouette, the outline by widening it; the picture kept by look, colour, size
-  and symbol, so hundreds of alike cities cost one. Called where a dot, a symbol (`drawSymbol`), a marker
-  (`drawCharacterIcon`), a line and a name are drawn. Pulses, changes through history and shots' keys as for countries
-  (`lookAt`).
-- The globe, films, posters: the same code path; look at each once.
-
 **Step 1: pressing**
 - `MapView.tsx` (shared: few lines, the work in `look-press.ts`): the press with Select on this page (~1729 to 1763, a
   label or the drawing picked up), the click (~2228 to 2250, a drawing, else the country), the pointer's move, the right
@@ -191,6 +178,19 @@ Line numbers as of `e14fafbd`; they move.
   line). Lines with a style of their own must be taken out of the plain ones (`borderPaths` 1329, `bordersOf` 1301), one
   path for each different style. A pair kept from before keeps its old drawing until it is changed (a mark on the pair).
   `bordersMove` must know them (marching dashes). Where nobody has an own style: the code path of today.
+
+**Step 1b: effects on everything**
+- Kept as countries' are (`Effect[]`): `entity.style.look` for cities and people, `effects` in a feature's style (its `look`
+  is taken: line, arrow, missile), `effects` in a name's settings. No new file format.
+- Areas: the routines that draw a country's effects take any shape already (`map-renderer.ts` `castShadow` 888,
+  `insideEffect` 945, `strokeCountry` 1037, `drawSlab`; used ~2774 to 2895): give them the area's path (`drawFeatures`
+  3516, `drawFeatureShape`).
+- The others: a new `src/render-engine/thing-effects.ts`: the thing drawn once into a small canvas (its box and the
+  effect's reach), shadow and glow from its silhouette, the outline by widening it; the picture kept by look, colour, size
+  and symbol, so hundreds of alike cities cost one. Called where a dot, a symbol (`drawSymbol`), a marker
+  (`drawCharacterIcon`), a line and a name are drawn. Pulses, changes through history and shots' keys as for countries
+  (`lookAt`).
+- The globe, films, posters: the same code path; look at each once.
 
 **Step 2: the stage**
 - The model is `TransitionPreview` (`TransitionLook.tsx`, area 9's; do not reshape it): a private `World`, its own
