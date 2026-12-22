@@ -230,3 +230,26 @@ km). A brush smaller than a few cells could only make blobs of the cells' size, 
 - **Guesses**: speeds on the user's computers; a very large screen (over 6 million finer cells in view at the
   least nearness) falls back to the map's cells without saying so.
 - **Not kept**: none tried and dropped beyond the two ways above, on paper.
+
+## D8018: zooming from near as quick as it was (22 December 2026)
+
+After the parent's own look at D8015: turning the wheel close in had frames of 167 to 200 ms (50 to 67 before the
+near view), and a piece of a small live stroke close in took twice as long.
+
+- **Cause** (a profile): drawing pictures, not making them. Under the near pictures lay the picture of a pixel a
+  cell, enlarged at the best quality, and the near pictures of every other fineness met on the way: the view drawn
+  three to five times over.
+- **Mend**: the picture of a pixel a cell is drawn under the near ones only while some are not made and nothing
+  else covers the view (then quickly, not at the best quality: it is a stand-in); stand-ins of one other fineness
+  only, the nearest; near pictures are made 170 ms after the wheel rests (110 before: a notch every 120 ms set the
+  making off between notches).
+- **Measured** (test browser, the parent's way: 4 notches out and 4 in, one every 120 ms, from 8 notches; Island
+  500 × 350 and Landscape 4 × 3 km): worst frame 71 to 90 ms (107 to 152 before the mend by the same script), 9 in
+  10 under 21 to 28 ms, 121 to 126 frames. A move of a small live stroke 8 notches in: 33 to 52 ms by the test's
+  clock (50 to 54 before the mend; the parent's 52 to 63 before the near view). Sharp 0.2 s after the wheel rests.
+  Looked at mid-zoom (eight pictures): no holes, no flicker. 1,786 tests pass.
+- **Not mended, and why**: the worst frame is still some 20 ms over what it was before the near view (pictures
+  are drawn in software in the test browser; a guess that the user's graphics card makes it nothing). The faint
+  scallops along the edge of a shade at 4 notches (the parent's fault 1) are in the heights: a sharp crest of made
+  land sampled on cells wanders by a cell, and the smooth surface shows it truly. Less on land made since D8016.
+  Only finer shape of the land itself would end it.

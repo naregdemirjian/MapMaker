@@ -904,7 +904,7 @@ export class FlatPainter {
    * other finenesses standing in meanwhile. Where the heights change, only the pixels round the change are made again.
    * For a picture made of the map: all at once. Gives the pictures in view (null: the map is not seen from near).
    */
-  private drawFine(c: CanvasRenderingContext2D, x: PlanXform, vb: BBox, hs: Heights, gp: GroundPicture, slot: string, pixels: boolean): { L: number; list: FineTile[]; fs: FineSet } | null {
+  private drawFine(c: CanvasRenderingContext2D, x: PlanXform, vb: BBox, hs: Heights, gp: GroundPicture, slot: string, pixels: boolean, under?: (fine: boolean) => void): { L: number; list: FineTile[]; fs: FineSet } | null {
     const m = typeof c.getTransform === 'function' ? c.getTransform() : null, dev = m ? Math.hypot(m.a, m.b) || 1 : 1;
     const ppc = hs.cell * x.a * dev;
     let fs = this.fineSets.get(slot);
@@ -972,7 +972,7 @@ export class FlatPainter {
     if (zooming) { fs.before = fs.L; fs.L = L; }
     this.lastFine.level = L;
     const list: FineTile[] = [];
-    if (i1 < i0 || j1 < j0 || (i1 - i0 + 1) * (j1 - j0 + 1) > 20000) return { L, list, fs };
+    if (i1 < i0 || j1 < j0 || (i1 - i0 + 1) * (j1 - j0 + 1) > 20000) { under?.(true); return { L, list, fs }; }
     // (The middle of the view first.)
     const mi = (i0 + i1) / 2, mj = (j0 + j1) / 2, order: Array<[number, number]> = [];
     for (let J = j0; J <= j1; J++) for (let I = i0; I <= i1; I++) order.push([I, J]);
@@ -1001,6 +1001,9 @@ export class FlatPainter {
     }
     set.drawn = performance.now();
     this.lastFine.ms += performance.now() - t0; this.lastFine.pending = set.wanted.size; this.lastFine.shown = list.length;
+    // (The picture of a pixel a cell lies under them only while some are not made: enlarging it is the dearest part of
+    // a drawing from near, and under pictures all made it is not seen.)
+    if (!(pixels && gp.fine)) under?.(false);
     if (pixels && gp.fine) {
       const turned = !!m && Math.abs(m.b) > 1e-6, edge = (v: number) => (turned ? v : Math.round(v * dev) / dev), grow = turned ? 0.5 / dev : 0;
       const lay = (t: FineTile) => {
@@ -1019,8 +1022,24 @@ export class FlatPainter {
           const r = cell / 2 ** (t.L / 2), X0 = x0 + t.I * FINE * r, Y0 = y0 - t.J * FINE * r;
           if (X0 <= vb[2] && X0 + FINE * r >= vb[0] && Y0 >= vb[1] && Y0 - FINE * r <= vb[3]) others.push(t);
         }
-        others.sort((p, q) => p.L - q.L);
-        if (others.length <= 600) for (const t of others) lay(t);
+        // (Of one other fineness only, the nearest to this one: every layer more is the whole view drawn once more.)
+        let best = -1;
+        for (const t of others) if (best < 0 || Math.abs(t.L - L) < Math.abs(best - L) || (Math.abs(t.L - L) === Math.abs(best - L) && t.L < best)) best = t.L;
+        let k = 0;
+        for (const t of others) if (t.L === best) k++;
+        // (Do they cover the view, as the pictures of a view just zoomed into do? Then nothing need lie under them.)
+        let covered = best >= 0 && k <= 600;
+        if (covered) {
+          const Tb = FINE * (cell / 2 ** (best / 2));
+          const a0 = Math.max(0, Math.floor((vb[0] - x0) / Tb)), a1 = Math.min(Math.ceil((hs.cols * cell) / Tb) - 1, Math.floor((vb[2] - x0) / Tb)), b0 = Math.max(0, Math.floor((y0 - vb[3]) / Tb)), b1 = Math.min(Math.ceil((hs.rows * cell) / Tb) - 1, Math.floor((y0 - vb[1]) / Tb));
+          if ((a1 - a0 + 1) * (b1 - b0 + 1) > k) covered = false;
+          else for (let J = b0; J <= b1 && covered; J++) for (let I = a0; I <= a1; I++) if (!set.tiles.get(`${best}|${I}|${J}`)?.made) { covered = false; break; }
+        }
+        c.restore();
+        if (!covered) under?.(false);
+        c.save();
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low';
+        if (k <= 600) for (const t of others) if (t.L === best) lay(t);
       }
       for (const t of list) lay(t);
       c.restore();
@@ -1044,7 +1063,7 @@ export class FlatPainter {
         if ((set.wanted.size || set.ring.size) && !set.timer) set.timer = setTimeout(step, set.wanted.size ? 0 : rested ? 4 : 40);
       };
       set.told = performance.now();
-      set.timer = setTimeout(step, zooming ? 110 : 0);
+      set.timer = setTimeout(step, zooming ? 170 : 0);
     }
     // (The pictures longest unused go when there are many: each is a quarter of a megabyte.)
     const most = Math.max(260, list.length * 4);
@@ -1064,10 +1083,13 @@ export class FlatPainter {
     let near: { L: number; list: FineTile[]; fs: FineSet } | null = null;
     if (gp.canvas && (!part || part === 'colours' || part === 'shading')) {
       c.save();
-      c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(gp.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
-      near = this.drawFine(c, x, vb, hs, gp, slot, true);
+      const base = (fine: boolean) => {
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = fine ? 'high' : 'low';
+        c.drawImage(gp!.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      };
+      near = this.drawFine(c, x, vb, hs, gp, slot, true, base);
+      if (!near) base(true);
       // (D8010) A mild paper grain, in the screen's pixels (it holds to the map as it is moved).
       if (f.marks.grain && !part) { const pt = c.createPattern(grainTile() as CanvasImageSource, 'repeat'); if (pt) { pt.setTransform(new DOMMatrix([1, 0, 0, 1, x.e, x.f])); c.fillStyle = pt; c.fillRect(x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a); } }
       c.restore();
