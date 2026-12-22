@@ -58,6 +58,8 @@ Pictures: `L7-whole`, `-whole-large`, `-closer`, `-3d`, `-real-stars`, `-real-3d
   - its values: one `theme(...)` in `themes.ts` (the eighth argument sets the route kinds' own values).
 - Tests that count templates were not touched and still pass: none pins the number.
 - `regions.style: engraved` and `names.capitalUpright` are general switches any template may use.
+- A new kind of region gets its ink drawing in `drawInkRegion` and its key sample in `inkRegionSample`
+  (`star-antique.ts`, `INK_KINDS`); a kind they do not know is drawn as a nebula is (stippled), never left out.
 
 ## Corrections to BUILD.md
 
