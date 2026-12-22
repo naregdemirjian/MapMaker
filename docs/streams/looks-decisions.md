@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7008: names in a style of their own (step 4c, built, 22 December 2026)
+
+**Why.** The user's wish: press the thing itself on the map and customise it, one or many at once. A country's name had a whole page; a city's only a
+size, an area's, a line's and a point's only whether it shows, a person's nothing. Step 4c of `docs/research/looks/PLAN.md`; pictures:
+`docs/research/looks/step-4c/`.
+
+**What.**
+- **Any name pressed** opens *Name*, its dot, marker or shape its own part. One page for every kind (`NamePart`, `look/CountryParts.tsx`): shown or
+  not, its text, the eight ready-made letters, *Yours*, font, size, colour, capitals, italic, spacing, *More*, effects.
+- **For many**: several chosen, also of different kinds (they share *Name*); a layer's areas, lines or points; **all cities** (*Dot, Effects, Name*) and
+  **all people** (new: *Marker, Name*) in the Library. A row of more than six parts (the whole map's, now eight)
+  stands in two lines of four, each word whole at 380 px and at 290.
+- **Looks with names** take names in for every kind; neither the text nor the place is part of a look.
+- **Sizes say what is seen**: 200 % is the same for all cities and for one, for the name and the dot. A size set before this stays as it was seen
+  until it is moved (`nameSize`, `dotSize` are still read; new ones are `label.sizeScale`, `dotScale`).
+- **Kept** in `label` of the thing's or layer's style, all cities' in the city style, all people's in the row `people_style`. No new file format.
+- **Drawn** by `writeLabel` (`src/render-engine/own-name.ts` says from which letters each kind starts) and placed by the size it is written in: on the
+  map, the round Earth, the Globe view, shots, films, SVG.
+
+**Measured** (no graphics card). Nine views of the Mongols example without such names: the same to the pixel before and after. 500 cities, 234 names in
+view, a picture: dragged 40 ms before, 39 after; zoomed 56 and 45; all 500 in letters of their own 51 and 61. 300 names changed at once: 0.15 to 0.2 s.
+Names crowded at three zooms (189, 172 and 42 names): none in letters of its own over another, none over its own dot.
+
+**Found on the way and mended.** A city's dot pressed on the Looks page chose the city without opening *Dot*: what is marked under the pointer opens now.
+
+**Chosen, the plainer way.** A look belongs to its kind, as D7006 has it: an area's look dropped on a city is refused in words. A city's old size that a
+look held is read as it was seen.
+
+**Left out.** A road or a sea chosen together with a city: the app's choice holds things of one kind of table, and changing that touches some forty files,
+other areas' among them (countries, cities and people do go together). Dragging and turning other names than countries' by hand; smallest and largest size
+for them. People's, areas', lines' and points' names are part of the picture in the Globe view, so they lie on the ground there (people are not drawn in it at all), as before.
+
+**Not mended, as before**: the plain name of a point and of a person can lie over one another ("Iron Gate", "Genghis Khan", zoomed out).
+
+**Tests.** `test/own-name.test.ts`, `test/name-looks.test.ts`, more in `test/part-looks.test.ts` and `test/look-carry.test.ts`, one step of the long test.
+Seventeen steps of the long test run one by one: fourteen pass. *Groups' looks*, *The Effects panel* and *What is shown* do not, and stop at the same place
+without this work (the first two wait for a group that a step before them makes). A group's name was tried in the app by hand instead.
+
 ## D7007: a nuclear detonation on the stage (step 3, built, 22 December 2026)
 
 **Why.** The user's wish: customise what a detonation looks like, seen all the while, looped, "or even just the symbol animation". Step 3 of
