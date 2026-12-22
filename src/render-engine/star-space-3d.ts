@@ -155,8 +155,8 @@ export class Ground3D {
     const from = Math.max(0.1, look.num('deep3d.endFrom')) * cam.radius * grow, to = Math.max(look.num('deep3d.endTo') * cam.radius * grow, from * 1.02);
     gl.uniform1f(u('uWaveAmt'), waveAmt); gl.uniform1f(u('uThick'), thick); gl.uniform1f(u('uBump'), look.num('deep3d.relief') * S);
     gl.uniform1f(u('uStrideMost'), 4 * S); gl.uniform1f(u('uPart'), 0.6);
-    // (The usual thickness on the plan's map as it opens is some two points of the design; four are the most.)
-    gl.uniform1f(u('uThinTo'), 4 * unit);
+    // (The usual thickness on the plan's map as it opens is some two points of the design; two and a half are the most.)
+    gl.uniform1f(u('uThinTo'), 2.5 * unit);
     gl.uniform1f(u('uEndFrom'), from); gl.uniform1f(u('uEndTo'), to);
     gl.uniform1f(u('uGraze'), 0.16); gl.uniform1f(u('uFold'), Math.max(0, Math.min(1, look.num('deep3d.fold'))));
     gl.uniform1f(u('uZr'), 7.5 * Math.abs(waveAmt) + 1.5 * Math.abs(look.num('deep3d.relief')) * S + 6 * thick + 0.05); gl.uniform1f(u('uCover'), cover * 0.998);
