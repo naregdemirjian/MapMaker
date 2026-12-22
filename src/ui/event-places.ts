@@ -3,7 +3,7 @@
 // History ↗" and "Make a shot ↗" frame what an event changes when it is out of view.
 import type { World } from '../world-model/world.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
-import { type Camera, makeView, viewBounds } from '../render-engine/camera.ts';
+import { keptOnMap, type Camera, makeView, viewBounds } from '../render-engine/camera.ts';
 
 export interface PlaceBox { west: number; south: number; east: number; north: number }
 
@@ -69,7 +69,7 @@ export function cameraOn(cam: Camera, box: PlaceBox, width: number, height: numb
   if (cam.projection === 'globe') return { ...cam, lon, lat, zoom: Math.max(0, Math.min(4, Math.log2(70 / Math.max(dLon, dLat)))) };
   // (At zoom 0 the whole world is 96 % of the width; a degree of latitude is about one of longitude.)
   const k = Math.min((room * 360) / (0.96 * dLon), (room * height * 360) / (0.96 * width * dLat));
-  return { ...cam, lon, lat, zoom: Math.max(-0.5, Math.min(8, Math.log2(k))), meridian: undefined };
+  return keptOnMap({ ...cam, lon, lat, zoom: Math.max(-0.5, Math.min(8, Math.log2(k))), meridian: undefined }, width, height);
 }
 
 /** Whether a box lies in a camera's view as it is. */

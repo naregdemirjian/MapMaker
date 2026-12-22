@@ -3,6 +3,7 @@
 // as an adjustment layer (D237); a layer's fill, look, borders and front lines; an area's, a line's or a point's look;
 // an event's changes as they animate. The one place looks are set: Properties says what a thing is. "Design" (a button
 // in Properties, and Ctrl+D) brings it to the front.
+import { Icon, signed } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -29,7 +30,7 @@ export function DesignButton() {
   // where it goes to the Looks page, it says so.
   const page = s.pageNow();
   if (page !== 'map' && s.mode === 'world' && visiblePanels(s.dockNow()).includes('looks')) return null;
-  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{page === 'map' ? 'Looks ↗' : 'Looks…'}</button>;
+  return <button className="small design-button" onClick={() => store.design()} title={keyWords('How it is drawn: in the Looks panel (Ctrl+D)')} data-testid="open-looks">{signed(page === 'map' ? 'Looks ↗' : 'Looks…')}</button>;
 }
 
 /** (D533, looks-82, -74, -121) Nothing chosen: one short line, said here only. */
@@ -49,7 +50,7 @@ function Hint() {
 function StudioLink() {
   const s = useStore();
   if (s.pageNow() === 'looks') return null;
-  return <div className="looks-studio-link"><button className="small link" onClick={() => s.jumpTo('looks')} title="Every setting of its looks, its effects and drawings, in the Looks studio" data-testid="looks-open-studio">Open in the Looks studio ↗</button></div>;
+  return <div className="looks-studio-link"><button className="small link" onClick={() => s.jumpTo('looks')} title="Every setting of its looks, its effects and drawings, in the Looks studio" data-testid="looks-open-studio">Open in the Looks studio <Icon name="open" size={12} /></button></div>;
 }
 
 // ---- History and the Timeline: the quick looks

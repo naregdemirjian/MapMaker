@@ -28,6 +28,7 @@ import { plainFailure } from '../messages.ts';
 import { HelpNote, Help } from './Help.tsx';
 import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.ts';
 import { openMenu } from './ContextMenu.tsx';
+import { Icon } from './Icon.tsx';
 
 /**
  * A dialog over the app; `side`: at the right, the map left to be seen (what it asks about is drawn on the map, D222).
@@ -40,7 +41,7 @@ export function Modal({ title, children, onClose, wide, side, stay, through, tes
     // (D598) `through`: the map beside the window still takes clicks (the smart brush's pins while its line is asked about).
     <div className={`modal-back${side ? ' side' : ''}${through ? ' through' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && !stay && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-label={title} data-testid={testId}>
-        <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{title}</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         {children}
       </div>
     </div>
@@ -401,7 +402,7 @@ export function PlanetChooser({ value, onChange, radius }: { value: PlanetParams
       <div className="planet-seed">
         {/* (mapstudio-129) "Variation" with ⟳ for another; the same number and settings always make the same planet. */}
         <label title="The same variation and settings always make the same planet">Variation<input type="number" min={1} value={value.seed} onChange={(e) => Number.isFinite(Number(e.target.value)) && set({ seed: Number(e.target.value) })} data-testid="planet-seed" /></label>
-        <button className="small" onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings" aria-label="Another variation">⟳</button>
+        <button className="small icon-only" onClick={() => set({ seed: newSeed() })} data-testid="planet-another" title="Another planet with these settings" aria-label="Another variation"><Icon name="again" /></button>
       </div>
       {!gas && <>
         {slider('sea', 'Sea', 0.98)}
@@ -514,7 +515,7 @@ export function NewEventDialog() {
       {/* (D537, history-29) Enter in the name makes the event. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); create(); } }} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
-      {part && <div className="row-inline" data-testid="event-takes-part"><span className="field-label">Who takes part</span><span className="group-tag">{partName}<button className="remove-x" title={`${partName} does not take part`} aria-label={`${partName} does not take part`} onClick={() => setPart(null)}>×</button></span></div>}
+      {part && <div className="row-inline" data-testid="event-takes-part"><span className="field-label">Who takes part</span><span className="group-tag">{partName}<button className="remove-x icon-only" title={`${partName} does not take part`} aria-label={`${partName} does not take part`} onClick={() => setPart(null)}><Icon name="close" size={12} /></button></span></div>}
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
       {/* (D538, history-66) The type, the words and the groups under "More" (open again once opened). */}
       <details className="more-fold" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="event-more">
@@ -526,7 +527,7 @@ export function NewEventDialog() {
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
       {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
-        {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History ↗</button>}
+        {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History <Icon name="open" size={12} /></button>}
         <button onClick={() => create(false, true)} title="Make this event and open the window again for the next one" data-testid="event-create-another">Create and add another</button>
         <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>
@@ -693,8 +694,8 @@ export function VersionsDialog({ project, onClose }: { project?: { id: string; n
         <button onClick={backUp}>Back up now</button>
         <button onClick={() => void copyElsewhere()} title="Copy the whole project, with its versions and backups, into a folder elsewhere: a USB stick or a synced folder, so that a broken disk does not take every copy" data-testid="versions-copy">Save a copy elsewhere…</button>
         {/* (dialogs-77, dialogs-127) The folder in a small ⋯ menu, named as everywhere: Show in folder. */}
-        <button className="small" aria-label="More" title="More" data-testid="versions-more"
-          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, [{ label: 'Show in folder', run: () => void showFolder(), testId: 'versions-show-folder' }]); }}>⋯</button>
+        <button className="small icon-only" aria-label="More" title="More" data-testid="versions-more"
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => undefined }, [{ label: 'Show in folder', run: () => void showFolder(), testId: 'versions-show-folder' }]); }}><Icon name="more" /></button>
         <span className="spacer" />
         <button onClick={close}>Close</button>
       </div>
@@ -755,7 +756,7 @@ export function HealthDialog() {
   const live = all.length - meantCount;
   return (
     <Modal title="History health" onClose={close} wide side testId="health-dialog">
-      <Help text="Problems are listed here, never fixed silently: you decide. Point at a problem to see its land on the map." />
+      <Help said label="About these checks" text="Problems are listed here, never fixed silently: you decide. Point at a problem to see its land on the map." />
       {live === 0 && <div className="ok-box">No problems found.</div>}
       {/* (D580, feedback-37) Only for changes that name deleted countries or characters. */}
       {conflicts.some((c) => c.kind === 'broken' && /someone who no longer exists/.test(c.message)) && (

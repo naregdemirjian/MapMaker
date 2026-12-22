@@ -6,6 +6,7 @@ import { store, useStore } from '../store.ts';
 import { keyWords } from '../keys.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { undoStep, redoStep, undoWords, type UndoState, type UndoEntry } from '../undo.ts';
+import { Icon } from './Icon.tsx';
 
 /** (shell-49, D553) A quiet "Saved" in the status line for a moment once each change has been written. */
 export function SavedMark() {
@@ -63,14 +64,14 @@ export function UndoButtons({ ids = ['undo', 'redo'], className, arrows = false,
   const list = (e: React.MouseEvent) => openMenu(e, steps.slice(0, 12).map((label, i) => ({ label: i ? `${label} (and the ${i === 1 ? 'step' : `${i} steps`} after it)` : label, run: () => { for (let k = 0; k <= i; k++) s.undo(); }, testId: `undo-list-${i}` })), 'Undo back to');
   // (shell-96) In the bars: small arrows alone, the step named on hover; (shell-37, D553) the last steps in a list.
   if (icons) return <>
-    <button className={`undo-icon ${className ?? ''}`} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} aria-label="Undo" onClick={() => s.undo()} data-testid={ids[0]}>↶</button>
-    {main && steps.length > 1 && <button className={`undo-icon ${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list">▾</button>}
-    <button className={`undo-icon ${className ?? ''}`} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} aria-label="Redo" onClick={() => s.redo()} data-testid={ids[1]}>↷</button>
+    <button className={`icon-only undo-icon ${className ?? ''}`} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} aria-label="Undo" onClick={() => s.undo()} data-testid={ids[0]}><Icon name="undo" /></button>
+    {main && steps.length > 1 && <button className={`icon-only undo-icon ${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list"><Icon name="down" /></button>}
+    <button className={`icon-only undo-icon ${className ?? ''}`} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} aria-label="Redo" onClick={() => s.redo()} data-testid={ids[1]}><Icon name="redo" /></button>
   </>;
   return <>
-    <button className={className} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} onClick={() => s.undo()} data-testid={ids[0]}>{arrows ? '↶ ' : ''}Undo</button>
-    {main && steps.length > 1 && <button className={`${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list">▾</button>}
-    <button className={className} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} onClick={() => s.redo()} data-testid={ids[1]}>{arrows ? '↷ ' : ''}Redo</button>
+    <button className={className} disabled={!now.canUndo} title={keyWords(undoWords(now, 'undo'))} onClick={() => s.undo()} data-testid={ids[0]}>{arrows && <Icon name="undo" size={14} />}{arrows ? ' ' : ''}Undo</button>
+    {main && steps.length > 1 && <button className={`icon-only ${className ?? ''} undo-list`} onClick={list} title="The last steps: undo several at once" aria-label="The last steps" data-testid="undo-list"><Icon name="down" /></button>}
+    <button className={className} disabled={!now.canRedo} title={keyWords(undoWords(now, 'redo'))} onClick={() => s.redo()} data-testid={ids[1]}>{arrows && <Icon name="redo" size={14} />}{arrows ? ' ' : ''}Redo</button>
   </>;
 }
 

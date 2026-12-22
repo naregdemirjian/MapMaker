@@ -183,7 +183,7 @@ const ICONS: Record<string, string> = {
   // (D522, storyline-58) Open: the shackle lifted to one side.
   unlock: 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 7 0',
 };
-export const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
+export const StoryIcon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 export const STORY_ICONS = ICONS;
@@ -1739,13 +1739,13 @@ export function StoryLine() {
       {!exp && bottom - top > vh + 1 && scrollBar(false, bottom - top, oy - top, (p, d) => ({ ...p, y: oy + PY + d }))}
       {!exp && maxX > 1 && scrollBar(true, laid.width + lead, ox + lead, (p, d) => ({ ...p, x: ox + lead + d }))}
       <div className="sl-tools" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-        {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><Icon d={d} /></button>)}
+        {tools.map(([id, d, tip]) => <button key={id} className={`small ${tool === id ? 'on' : ''}`} title={tip} aria-label={tip} aria-pressed={tool === id} onClick={() => store.set({ storyTool: id })} data-testid={`sl-tool-${id}`}><StoryIcon d={d} /></button>)}
         {/* (D523, storyline-62) The tools that stay in hand, then the two that open a file window at once. */}
         <hr />
-        <button className="small" title="Add a picture (with a caption)" aria-label="Add a picture" onClick={() => { setPictureRef(false); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-picture"><Icon d={ICONS.picture} /></button>
-        <button className="small" title="Add a reference picture: faint, behind everything, only for working (never exported)" aria-label="Add a reference picture" onClick={() => { setPictureRef(true); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-reference"><Icon d={ICONS.reference} /></button>
+        <button className="small" title="Add a picture (with a caption)" aria-label="Add a picture" onClick={() => { setPictureRef(false); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-picture"><StoryIcon d={ICONS.picture} /></button>
+        <button className="small" title="Add a reference picture: faint, behind everything, only for working (never exported)" aria-label="Add a reference picture" onClick={() => { setPictureRef(true); placeAt.current = null; files.current?.click(); }} data-testid="sl-add-reference"><StoryIcon d={ICONS.reference} /></button>
         {/* (D523, storyline-61) An on/off switch apart from the tools; (timeline-117) the Design button above opens the design. */}
-        {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><Icon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
+        {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><StoryIcon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
       </div>
       {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.min(size.w - 240, moving.px * z + 16), top: Math.max(4, moving.py * z - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}

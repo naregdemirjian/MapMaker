@@ -32,6 +32,8 @@ import { typeColor } from '../../domain/event-types.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
+import { Icon, Fold, signed } from '../components/Icon.tsx';
+import { asRow } from '../rows.ts';
 
 /**
  * `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right.
@@ -41,8 +43,8 @@ function Section({ title, onAdd, addLabel, addHint, addOff, addTestId, quiet, me
   return (
     <section className="section">
       {/* (D538, history-98) The heading on one line, cut with … where it must be (whole on hover). */}
-      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span className="list-title" title={title}>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addHint} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {addLabel ?? 'New'}</button>}
-        {menu && <button className="small list-more" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, menu(), title); }} aria-haspopup="menu" title="More for this list" data-testid={menuTestId}>▾</button>}</div>
+      <div className={`section-head list-head${quiet ? ' quiet' : ''}`}><span className="list-title" title={title}>{quiet ? '' : title}</span>{onAdd && <button className="small" onClick={onAdd} disabled={!!addOff} title={addOff ?? addHint} data-testid={addTestId ?? (quiet ? `add-${title.toLowerCase()}` : undefined)}>+ {signed(addLabel ?? 'New')}</button>}
+        {menu && <button className="small list-more icon-only" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, menu(), title); }} aria-haspopup="menu" title="More for this list" data-testid={menuTestId}><Icon name="down" size={12} /></button>}</div>
       <div className="section-body">{children}</div>
     </section>
   );
@@ -181,11 +183,11 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
     if (it.kind === 'group') {
       const folded = s.collapsed.includes(`grp:${it.g.id}`);
       return (
-        <div key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
+        <div {...asRow} key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
           title="The group: its members in Properties, its looks in the Looks panel"
           onClick={() => s.set({ selection: { kind: 'group', id: it.g.id }, multi: null })}
           onContextMenu={(ev) => openMenu(ev, groupMenu(w, it.g.id, it.members), it.g.name)}>
-          <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}>{folded ? '▸' : '▾'}</span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.members.length}</span>
+          <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}><Fold open={!folded} /></span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.members.length}</span>
           {it.members.length > 0 && it.members.every((m) => cmd.isLocked(w, m)) && <LockMark testId={`locked-group-${it.g.name}`} />}
         </div>
       );
@@ -193,7 +195,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
     const e = it.e;
     const open = s.collapsed.includes(`open:${e.id}`);
     return (
-      <div key={e.id} className={`row one-line ${chosen.has(e.id) ? 'sel' : ''}${land && !land.has(e.id) ? ' no-land' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
+      <div {...asRow} key={e.id} className={`row one-line ${chosen.has(e.id) ? 'sel' : ''}${land && !land.has(e.id) ? ' no-land' : ''}`} style={{ paddingLeft: 8 + it.depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
         onClick={(ev) => s.pick('entity', e.id, ev, order)}
         // (D537, history-47) A double-click goes there, and to a date when it is there.
         onDoubleClick={() => showOnMap('entity', e.id)}
@@ -203,7 +205,7 @@ const EntityRows = memo(function EntityRows({ section, filter }: { sig: string; 
           if (!cur.includes(e.id)) s.pick('entity', e.id, {}, order);
           openMenu(ev, entityMenu(s.world!, ids), ids.length === 1 ? e.name : `${ids.length} chosen`);
         }}>
-        {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}>{open ? '▾' : '▸'}</span>}
+        {it.cities > 0 && <span className="twisty" title={open ? 'Hide its cities' : 'Show its cities'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}><Fold open={open} /></span>}
         {it.cities === 0 && <span className="twisty blank" aria-hidden="true" />}
         {/* (D538, history-100) One line: the name cut with … (whole on hover), the count of cities in grey at the right;
             (D539, history-57) in Places, a city's country in grey. */}
@@ -240,7 +242,7 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
     return full.endsWith(y) ? full.slice(0, -y.length).replace(/[\s,]+$/, '') : full;
   };
   return <>{shown.map((e, i) => [i === after ? nowLine : null, (i === 0 || headOf(years[i]) !== headOf(years[i - 1])) ? <div key={`y-${i}`} className="events-year" data-testid="events-year">{headOf(years[i])}</div> : null, (
-    <div key={e.id} className={`row one-line event-row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
+    <div {...asRow} key={e.id} className={`row one-line event-row ${chosenEv.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
       onClick={(ev) => { s.pick('event', e.id, ev, order); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
       onDoubleClick={() => showOnMap('event', e.id)}
       onContextMenu={(ev) => {
@@ -337,7 +339,7 @@ export function ListPanel({ list }: { list: ListKind }) {
               ...groups.map((g): MenuItem => ({ label: g.name, checked: chosen.has(g.id), run: () => toggle(g.id), testId: `events-group-${g.name}` })),
               { label: 'Events in no group', checked: chosen.has(cmd.UNGROUPED), run: () => toggle(cmd.UNGROUPED), testId: 'events-group-none' },
             ], 'Groups shown');
-          }} title="Show only some groups of events (as the Timeline page's Groups do)" data-testid="events-groups">Groups ▾</button>}
+          }} title="Show only some groups of events (as the Timeline page's Groups do)" data-testid="events-groups">Groups <Icon name="down" size={12} /></button>}
         </div>
       )}
       {/* (D519, scale-9) Events hidden by the group filter said under the filter box, not after the last event. */}
@@ -449,7 +451,7 @@ function MapRows() {
     const note = linkOf(w, sp) ? { short: LINK_KIND_NAMES[linkOf(w, sp)!.link.kind], long: `${sp.name} is ${linkText(w, sp)}` } : mapKindNote(sp);
     const over = drag && drag.over === sp.id && drag.id !== sp.id ? ` drop-${drag.where}` : '';
     return (
-      <div key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
+      <div {...asRow} key={sp.id} className={`row map-row ${sp.id === s.spaceId ? 'sel' : ''}${depth ? ' map-under' : ''}${over}`} style={depth ? { paddingLeft: 10 + 14 * depth } : undefined} data-depth={depth} data-testid={`map-row-${sp.name}`}
         onContextMenu={(ev) => openMenu(ev, mapMenuItems(sp.id), sp.name)} title={`${note.long}. A click views it; a double-click renames it; drag it to put it in order, onto another map to link it there, or onto a city, country or area on the map to link it as that place`}
         onClick={() => { if (editing !== sp.id) view(sp.id); }} onDoubleClick={() => setEditing(sp.id)}
         draggable={editing !== sp.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', sp.name); e.dataTransfer.setData(MAP_DRAG_TYPE, sp.id); setDrag({ id: sp.id, over: null, where: 'on' }); }}
@@ -461,7 +463,7 @@ function MapRows() {
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = sp.name; (e.target as HTMLInputElement).blur(); } }}
               onBlur={(e) => { const v = e.target.value.trim(); setEditing(null); if (v && v !== sp.name) s.execute((wd) => renameMap(wd, sp.id, v)); }} />
           : <span className="map-row-name">{sp.name}{note.short && <span className="muted"> · {note.short}</span>}</span>}
-        <button className="row-more" onClick={(e) => { e.stopPropagation(); openMenu(e, mapMenuItems(sp.id), sp.name); }} title="This map's menu: rename, copy, link, delete…" aria-label={`Menu of ${sp.name}`} data-testid={`map-more-${sp.name}`}>⋯</button>
+        <button className="row-more icon-only" onClick={(e) => { e.stopPropagation(); openMenu(e, mapMenuItems(sp.id), sp.name); }} title="This map's menu: rename, copy, link, delete…" aria-label={`Menu of ${sp.name}`} data-testid={`map-more-${sp.name}`}><Icon name="more" /></button>
       </div>
     );
   })}</>;
@@ -518,7 +520,7 @@ function LayerRow({ id }: { id: string }) {
     ], l.name);
   };
   return (
-    <div className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to unselect' : `Choose this layer (shown in Properties)${history ? '; Draw to draw on it' : ''}; a double-click renames it; right-click for more`}
+    <div {...asRow} className={`row layer-row ${chosen ? 'sel' : ''} ${here ? 'drawing' : ''}`} data-testid="layer-row" data-drop={`layer:${l.id}`} title={s.pageNow() === 'looks' ? (chosen ? 'Click again to let it go' : 'Design its looks') : chosen ? 'Click again to unselect' : `Choose this layer (shown in Properties)${history ? '; Draw to draw on it' : ''}; a double-click renames it; right-click for more`}
       onClick={() => { if (!editing) choose(); }} onContextMenu={menu} onDoubleClick={(e) => { if ((e.target as HTMLElement).tagName !== 'INPUT') setEditing(true); }}>
       <input type="checkbox" checked={!!l.visible} title="Show or hide (Alt+click: this layer alone; again: the others back)" onClick={(e) => { e.stopPropagation(); if (e.altKey) { e.preventDefault(); solo(); } }} onChange={(e) => { if (!(e.nativeEvent as MouseEvent).altKey) s.execute((wd) => cmd.updateLayer(wd, l.id, { visible: e.target.checked ? 1 : 0 })); }} data-testid="layer-visible-box" />
       {editing

@@ -10,6 +10,7 @@ import { visibleMessages } from '../messages.ts';
 import { KeptNote } from './Kept.tsx';
 import { useEscapeCloses } from '../keys.ts';
 import { JobsPlace, JobQuestionWindow } from './Jobs.tsx';
+import { Icon } from './Icon.tsx';
 
 const KIND_WORD: Record<Toast['kind'], string> = { info: 'Note', refusal: 'Not done', done: 'Done', error: 'Failed' };
 
@@ -21,7 +22,7 @@ function MessageCard({ t }: { t: Toast }) {
         {t.details && <span className="toast-details" data-testid="toast-details">Details: {t.details}</span>}
       </div>
       {t.action && <button className="small toast-do" onClick={() => { t.action!.run(); store.dropToast(t.id); }} data-testid="toast-do">{t.action.label}</button>}
-      <button className="toast-close" onClick={() => store.dropToast(t.id)} aria-label="Close this message" title="Close (it stays in the list of messages, on the bottom line)" data-testid="toast-close">×</button>
+      <button className="toast-close icon-only" onClick={() => store.dropToast(t.id)} aria-label="Close this message" title="Close (it stays in the list of messages, on the bottom line)" data-testid="toast-close"><Icon name="close" size={12} /></button>
     </div>
   );
 }
@@ -36,12 +37,12 @@ function MessageList() {
   if (!s.messagesOpen) return null;
   return (
     <div className="messages-list" role="log" aria-label="The last messages" data-testid="messages-list">
-      <div className="messages-head"><b>The last messages</b><button className="toast-close" onClick={() => store.showMessages(false)} aria-label="Close the list" data-testid="messages-list-close">×</button></div>
+      <div className="messages-head"><b>The last messages</b><button className="toast-close icon-only" onClick={() => store.showMessages(false)} aria-label="Close the list" data-testid="messages-list-close"><Icon name="close" size={12} /></button></div>
       {!s.messageLog.length ? <p className="muted">No messages yet.</p> : <ol>
         {s.messageLog.map((m) => (
           <li key={m.id} className={m.kind} data-testid={`messages-row-${m.kind}`}>
             <span className="messages-when">{clock(m.at)}</span>
-            <span className="messages-mark" title={KIND_WORD[m.kind]}>{m.kind === 'error' ? '!' : m.kind === 'refusal' ? '–' : m.kind === 'done' ? '✓' : '·'}</span>
+            <span className="messages-mark" title={KIND_WORD[m.kind]}><Icon name={m.kind === 'error' ? 'warning' : m.kind === 'refusal' ? 'minus' : m.kind === 'done' ? 'check' : 'info'} size={12} /></span>
             <span className="messages-text">{m.text}{m.count > 1 && <span className="toast-count"> ×{m.count}</span>}{m.details && <span className="toast-details">Details: {m.details}</span>}</span>
           </li>
         ))}
@@ -82,7 +83,7 @@ function WindowComplaint({ t }: { t: Toast }) {
     setHost(el);
     return () => { el.remove(); };
   }, [t.win]);
-  return host ? createPortal(<><span>{t.text}{t.count > 1 && <span className="toast-count"> ×{t.count}</span>}</span><button className="toast-close" onClick={() => store.dropToast(t.id)} aria-label="Close" data-testid="window-complaint-close">×</button></>, host) : null;
+  return host ? createPortal(<><span>{t.text}{t.count > 1 && <span className="toast-count"> ×{t.count}</span>}</span><button className="toast-close icon-only" onClick={() => store.dropToast(t.id)} aria-label="Close" data-testid="window-complaint-close"><Icon name="close" size={12} /></button></>, host) : null;
 }
 
 /** The messages shown, the kept-work note among them, and the list of the last ones. */

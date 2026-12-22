@@ -10,6 +10,7 @@ import { assetUrl } from '../../render-engine/assets.ts';
 import { editLook, type LookChange } from '../look-edit.ts';
 import { Row, Check, Num, ReadyRow } from './LookFields.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
+import { Icon } from './Icon.tsx';
 
 interface Flag { code: string; name: string }
 let flagList: Promise<Flag[]> | null = null;
@@ -30,7 +31,7 @@ export function FillSwatch({ entity }: { entity: { color: string; style?: string
   if (icon?.asset) return <span className="swatch picture" style={{ backgroundImage: `url("${assetUrl(icon.asset)}")` }} />;
   if (fill?.off) return <span className="swatch" style={{ background: entity.color }} />;
   if (fill?.kind === 'image' && fill.asset) return <span className="swatch picture" style={{ backgroundImage: `url("${assetUrl(fill.asset)}")` }} />;
-  if (fill?.kind === 'video') return <span className="swatch video" style={{ background: entity.color }} title="Video">▶</span>;
+  if (fill?.kind === 'video') return <span className="swatch video" style={{ background: entity.color }} title="Video"><Icon name="play" size={12} /></span>;
   return <span className="swatch" style={{ background: entity.color }} />;
 }
 
@@ -44,7 +45,7 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
     // (D533, looks-103) Beside the map, which is not dimmed: a flag clicked shows on the country at once; Done closes.
     <div className="modal-back see-through at-left">
       <div className="modal flag-picker-side" role="dialog" aria-label="Choose a flag" data-testid="flag-picker">
-        <div className="modal-head"><h2>Flags of today's nations</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Flags of today's nations</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <input autoFocus placeholder="Search, e.g. Japan" value={q} onChange={(e) => setQ(e.target.value)} data-testid="flag-search" />
         <div className="flag-grid">
           {!flags && <p className="muted">Loading…</p>}

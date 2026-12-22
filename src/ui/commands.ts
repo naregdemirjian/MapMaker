@@ -248,7 +248,7 @@ export const COMMANDS: Command[] = [
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
-  { id: 'branches', name: '⑂ Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
+  { id: 'branches', name: 'Branches (alternative timelines)…', enabled: world, run: (s) => s.panelOrDialog('branches', 'branches') },
   { id: 'play', name: 'Play or pause', shortcut: 'Space', keyedElsewhere: true, run: (s) => {
     if (world(s)) { const p = s.historyPlay; s.set({ historyPlay: { ...p, on: !p.on } }); if (p.on) s.setTime(s.time); } else if (s.shotId) s.set({ playing: !s.playing });
   } },

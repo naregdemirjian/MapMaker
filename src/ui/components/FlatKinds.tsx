@@ -134,7 +134,7 @@ function KindEditor<B extends KindBlock>({ block, id, onChoose }: { block: B; id
         {e.starter && e.changed && <button className="small link" onClick={() => { s.execute((w) => resetKind(w, block, k.id)); onChoose(kindsOf(s.world!).get(block, k.id)); }} title="This kind as it came with Map Maker" data-testid="kind-reset">As it came</button>}
       </div>
       {joining && <label>Join {k.name} into<select value="" onChange={(ev) => { const into = ev.target.value; if (!into) return; s.execute((w) => joinKind(w, block, k.id, into)); setJoining(false); onChoose(kindsOf(s.world!).get(block, into)); }} data-testid="kind-join-into"><option value="">choose a kind…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
-      <p className="muted small">Changes here reach everything of this kind. <Help text="Changes reach everything of this kind; a thing's own settings still win." /></p>
+      <p className="muted small">Changes here reach everything of this kind.{'\u00a0'}<Help text="Changes reach everything of this kind; a thing's own settings still win." /></p>
     </div>
   );
 }

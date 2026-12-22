@@ -15,9 +15,10 @@ import { effectsFor } from '../../render-engine/country-look.ts';
 import { EffectPicture } from '../components/EffectPicture.tsx';
 import { startEffectDrag } from '../effect-drag.ts';
 import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
+import { Icon, Fold, type IconName } from '../components/Icon.tsx';
 
 /** A small sign for each folder's effects. */
-const SIGN: Record<FolderId, string> = { countries: '◧', borders: '┅', labels: 'Aa', graphics: '▭', transitions: '⇢', saved: '★' };
+const SIGN: Record<FolderId, IconName> = { countries: 'half', borders: 'dashed', labels: 'text', graphics: 'frame', transitions: 'shift', saved: 'star' };
 
 function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids: string[] }) {
   const timer = useRef(0);
@@ -25,7 +26,6 @@ function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids
   const rest = () => { window.clearTimeout(timer.current); if (!ids.length || !takes) return; timer.current = window.setTimeout(() => store.set({ fxPreview: { item, ids } }), 220); };
   const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const label = item.folder === 'labels' ? 'Aa' : item.folder === 'transitions' ? '⇢' : item.folder === 'graphics' ? '▭' : '';
   return (
     <div className={`effect-item fx-${item.folder} ${takes ? '' : 'cannot'}`} tabIndex={0} role="button" data-testid={`effect-${item.id}`}
       title={`${item.note}. Drag it onto a country on the map, into the Looks panel or onto a row of the lists; double-click to give it to what is chosen.`}
@@ -42,7 +42,7 @@ function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids
       } : undefined}
       onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveToChosen(item); } }}>
       {item.folder === 'countries' ? <span className="fx-pic" data-testid="fx-pic"><EffectPicture kind={item.kind} /></span>
-        : <span className="fx-sign" aria-hidden="true">{label || SIGN[item.folder]}</span>}
+        : <span className="fx-sign" aria-hidden="true">{item.folder === 'labels' ? 'Aa' : <Icon name={SIGN[item.folder]} />}</span>}
       <span className="fx-name">{item.name}</span><span className="fx-note">{item.note}</span>
     </div>
   );
@@ -148,8 +148,8 @@ export function EffectsPanel() {
           return (
             <div key={f.id} className="effects-folder" data-testid={`effects-folder-${f.id}`}>
               <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(foldKey(f.id))} data-testid={`effects-folder-head-${f.id}`}>
-                <span className="twisty">{folded ? '▸' : '▾'}</span><b>{f.id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts' : f.name}</b><span className="muted"> {list.length}</span>
-                {f.id === 'saved' && <button className="small link fx-folder-menu" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu">☰</button>}
+                <span className="twisty"><Fold open={!folded} /></span><b>{f.id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts' : f.name}</b><span className="muted"> {list.length}</span>
+                {f.id === 'saved' && <button className="small link fx-folder-menu icon-only" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu"><Icon name="menu" /></button>}
               </div>
               {!folded && list.map((it) => <EffectRow key={it.id} item={it} takes={takes(it)} ids={countries} />)}
               {!folded && !list.length && f.id === 'saved' && <p className="muted small-text">Looks you save (Save this look…, in a country's Looks) are here, to give at once.</p>}

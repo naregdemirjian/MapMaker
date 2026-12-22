@@ -15,6 +15,7 @@ import { lineFromMapPoints } from '../../render-engine/stroke.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { TypeDot, TypeSelect } from './EventTypes.tsx';
 import { defaultEnd } from '../../domain/event-types.ts';
+import { Icon } from './Icon.tsx';
 
 export interface When { choice: 'change' | 'correct' | 'event'; target: string; evName: string; evType: string; end: Instant | null }
 
@@ -87,7 +88,7 @@ export function Frame({ title, testId, onClose, children, side, stay }: { title:
   return (
     <div className={`modal-back${side ? ' side' : ''}`} onPointerDown={(ev) => ev.target === ev.currentTarget && !stay && onClose()}>
       <div className="modal" role="dialog" aria-label={title} data-testid={testId}>
-        <div className="modal-head"><h2>{title}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{title}</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         {children}
       </div>
     </div>
@@ -192,7 +193,7 @@ export function MergeDialog() {
         </select>
       </label>
       {into === 'new' && <label>Name of the new country<input autoFocus value={newName} onChange={(ev) => setNewName(ev.target.value)} data-testid="merge-new-name" /></label>}
-      <Help text="The others keep their names and history, but no land from then on." />
+      <Help said label="What becomes of the others" text="The others keep their names and history, but no land from then on." />
       <h4>When</h4>
       <WhenChooser when={when} setWhen={setWhen} />
       <div className="modal-actions"><button onClick={close}>Cancel</button><button className="primary" onClick={confirm} data-testid="confirm-merge">Merge <span className="key">Enter</span></button></div>

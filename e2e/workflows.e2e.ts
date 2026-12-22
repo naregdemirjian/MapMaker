@@ -536,7 +536,7 @@ try {
     // (The side drawn beside the river: what lies near it, away from the corners.)
     const eastSide = (line: number[][]) => line.filter((p) => p[1] > 48.45 && p[1] < 48.85 && distToRhine(p) < 0.12);
     await page.getByTestId('paint-owner').selectOption({ label: A });
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText().then((x) => x.trim()), 'Brush');
     await page.getByTestId('smart-brush').locator('summary').click();
     await page.getByTestId('smart-on').check();
     await page.getByTestId('smart-geography').check();
@@ -544,7 +544,7 @@ try {
     for (const k of ['coasts', 'ridges', 'borders', 'lines']) await page.getByTestId('smart-brush').getByTestId(`smart-${k}`).fill('0');
     await page.getByTestId('smart-brush').getByTestId('smart-rivers').fill('80');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush · Smart: Geography ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText().then((x) => x.trim()), 'Brush · Smart: Geography');
     await h.drawLasso(stroke);
     // Shown adjusted, the stroke beside it; (D589, dialogs-43) the question of what it means asked at once beside it,
     // the adjusted line chosen there.
@@ -635,7 +635,7 @@ try {
     await page.getByTestId('smart-brush').getByTestId('smart-towns').fill('100');
     await page.getByTestId('smart-brush').getByTestId('smart-radius').fill('24');
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Smart brush: Strategic ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText().then((x) => x.trim()), 'Smart brush: Strategic');
     const { cx, cy } = await h.centre();
     await drawLine([cx - 200, cy], [cx + 200, cy]);
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.adjust?.result);
@@ -669,7 +669,7 @@ try {
     await page.getByTestId('smart-geography').check();
     await page.getByTestId('smart-on').uncheck();
     await page.getByTestId('smart-brush').locator('summary').click();
-    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText(), 'Brush ▾');
+    assert.equal(await page.getByTestId('smart-brush').locator('summary').innerText().then((x) => x.trim()), 'Brush');
     await page.getByTestId('tool-select').click();
     await page.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), keep);
   });
@@ -7267,14 +7267,14 @@ try {
     await page.getByTestId('dock-close-properties').click();
     assert.equal(await page.locator('.properties-panel').count(), 0);
     await page.getByTestId('menu-window').click();
-    assert.doesNotMatch((await page.getByTestId('command-panel-properties').textContent())!, /✓/);
+    assert.equal(await page.getByTestId('command-panel-properties').getAttribute('aria-checked'), 'false');
     assert.equal(await page.getByTestId('command-panel-shots').count(), 0, 'only the panels this page can hold');
     await page.getByTestId('command-panel-properties').click();
     await page.locator('.properties-panel').waitFor();
     assert.equal(await sig(), FIRST);
     // Chosen in the Window menu, a panel behind another tab comes to the front; in front, it closes.
     await page.getByTestId('menu-window').click();
-    assert.match((await page.getByTestId('command-panel-places').textContent())!, /✓/);
+    assert.equal(await page.getByTestId('command-panel-places').getAttribute('aria-checked'), 'true');
     await page.getByTestId('command-panel-places').click();
     await page.locator('.list-panel[data-list="places"]').waitFor();
     await page.getByTestId('menu-window').click();
@@ -8176,7 +8176,7 @@ try {
     await page.getByTestId('studio-history').click();
     // The full timeline opened from the Window menu: under the map, over the time bar.
     await page.getByTestId('menu-window').click();
-    assert.doesNotMatch((await page.getByTestId('command-panel-timeline').textContent())!, /✓/);
+    assert.equal(await page.getByTestId('command-panel-timeline').getAttribute('aria-checked'), 'false');
     await page.getByTestId('command-panel-timeline').click();
     await page.locator('.timeline').waitFor();
     const tl = (await page.getByTestId('dock-stack-timeline').boundingBox())!, bar2 = (await page.getByTestId('dock-stack-timebar').boundingBox())!;
@@ -9162,7 +9162,7 @@ try {
     assert.equal(await store('s.menu'), null, 'a second click closes it');
     // A ticked command: the timeline closed from the Window menu and opened again there.
     await page.getByTestId('menu-window').click();
-    assert.match((await page.getByTestId('command-panel-timeline').textContent())!, /✓/);
+    assert.equal(await page.getByTestId('command-panel-timeline').getAttribute('aria-checked'), 'true');
     await page.getByTestId('command-panel-timeline').click();
     assert.equal(await page.locator('.timeline').count(), 0);
     await page.getByTestId('menu-window').click();
@@ -9177,7 +9177,7 @@ try {
     await page.waitForTimeout(1500);
     await h.screenshot('guides-states');
     await page.getByTestId('menu-view').click();
-    assert.match((await page.getByTestId('command-guide-states').textContent())!, /✓/);
+    assert.equal(await page.getByTestId('command-guide-states').getAttribute('aria-checked'), 'true');
     await page.getByTestId('command-guide-states').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.guideStates), false);
     // The keyboard: studios, the next and the previous change, a new event.
@@ -9208,7 +9208,7 @@ try {
     const folded = await page.getByTestId('history-play-more').isVisible();
     if (folded) await page.getByTestId('history-play-more').click();
     if (folded && await page.getByTestId('history-speed-more').count()) await page.getByTestId('history-speed-more').click();
-    const speeds = folded ? await page.locator('[data-testid="context-menu"] [role="menuitem"]').allTextContents() : await page.getByTestId('history-speed').locator('option').allTextContents();
+    const speeds = folded ? await page.locator('[data-testid="context-menu"] [role^="menuitem"]').allTextContents() : await page.getByTestId('history-speed').locator('option').allTextContents();
     assert.ok(folded ? speeds[0].includes('Real time') : speeds.some((x) => x.includes('Real time')), speeds.join(' | '));
     assert.ok(speeds.some((x) => x.includes('1 day a second')));
     if (folded) await page.keyboard.press('Escape');

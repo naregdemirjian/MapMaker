@@ -2,6 +2,7 @@
 import { createContext, useContext } from 'react';
 import { useEscapeCloses } from '../keys.ts';
 import { Help } from '../components/Help.tsx';
+import { Icon } from '../components/Icon.tsx';
 
 // Escape closes a dialog (the one on top; a prompt that cancels or a date picker that shuts in it goes first): one of
 // the app's shared keys (keys.ts, D497), still found here by the windows that use it.
@@ -27,7 +28,7 @@ function FloatingDialog({ title, label, testId, wide, className, help, beside, s
   return (
     <div className={`modal-back${beside ? ' see-through beside' : side ? ' see-through' : ''}`} onPointerDown={(ev) => !beside && ev.target === ev.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''} ${className ?? ''}`} role="dialog" aria-label={label ?? (typeof title === 'string' ? title : undefined)} data-testid={testId}>
-        <div className="modal-head"><h2>{title}{help != null && <Help label="What this window is for">{help}</Help>}</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{title}{help != null && <Help label="What this window is for">{help}</Help>}</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         {children}
       </div>
     </div>

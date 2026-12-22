@@ -16,10 +16,11 @@ import {
 import { shownStars } from '../../render-engine/stars.ts';
 import { finishRoute, finishRegion, wrapRegion } from './tools.ts';
 import * as cmd from '../../domain/commands.ts';
+import { Icon, type IconName } from '../components/Icon.tsx';
 
 /** A small sign for each kind of place and region, for lists and headings. */
-export const PLACE_ICONS: Record<PlaceKind, string> = { station: '■', battle: '✸', fleet: '▲', anomaly: '@', marker: '◆', text: 'T', range: '◯' };
-export const REGION_ICONS: Record<RegionKind, string> = { nebula: '☁', hazard: '⚠', rift: '◐', zone: '▭' };
+export const PLACE_ICONS: Record<PlaceKind, IconName> = { station: 'square', battle: 'burst', fleet: 'triangle', anomaly: 'at', marker: 'key', text: 'text', range: 'ring' };
+export const REGION_ICONS: Record<RegionKind, IconName> = { nebula: 'cloud', hazard: 'warning', rift: 'half', zone: 'frame' };
 
 export function useThings() {
   const s = useStore();
@@ -205,7 +206,7 @@ export function RoutePanel({ route }: { route: Route }) {
   };
   return (
     <div className="panel" data-testid="route-panel">
-      <h3><span className="icon">⌒</span> {routeTitle(route, scene.byId)}</h3>
+      <h3><span className="icon"><Icon name="curve" size={12} /></span> {routeTitle(route, scene.byId)}</h3>
       <label>Name<TextField key={route.id} value={route.name} allowEmpty placeholder="No name: called after its ends" onCommit={(name) => up({ name })} testId="route-name" focusKey={focusKey} /></label>
       <div className="two">
         <label>Kind<select value={route.type} onChange={(e) => up({ type: e.target.value })} data-testid="route-panel-type">{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -221,8 +222,8 @@ export function RoutePanel({ route }: { route: Route }) {
           <div key={i} className="row nowrap" data-testid="route-stop">
             <span className="grow ellipsis" onClick={() => 'star' in st && scene.byId.get(st.star) && s.centreOn(scene.byId.get(st.star)!)} title="Click to bring it to the middle of the map">{i + 1}. {stopName(st, scene.byId)}</span>
             {i > 0 && <span className="muted">{legs[i - 1].toFixed(1)} ly</span>}
-            <button className="small stop-move" disabled={i === 0} title="Earlier" onClick={() => moveStop(i, -1)}>↑</button>
-            <button className="small stop-move" disabled={i === route.stops.length - 1} title="Later" onClick={() => moveStop(i, 1)}>↓</button>
+            <button className="small stop-move icon-only" disabled={i === 0} title="Earlier" onClick={() => moveStop(i, -1)}><Icon name="arrow-up" size={12} /></button>
+            <button className="small stop-move icon-only" disabled={i === route.stops.length - 1} title="Later" onClick={() => moveStop(i, 1)}><Icon name="arrow-down" size={12} /></button>
             <button className="small stop-move" disabled={route.stops.length <= 2} title="Take this stop out" onClick={() => setStops(route.stops.filter((_, j) => j !== i))} data-testid="route-stop-remove">×</button>
           </div>
         ))}
@@ -246,7 +247,7 @@ export function RoutePanel({ route }: { route: Route }) {
           <label>Sets off<DateField value={route.travel.from} onChange={(t) => t && moveDeparture(t)} testId="route-depart" /></label>
           <label>Arrives<DateField value={route.travel.to} onChange={(t) => t && moveArrival(t)} testId="route-arrive" /></label>
         </div>
-        <p className="muted small"><Help text="Moves from first to last stop. Marker and line: Style mode › Routes." label="About the journey" /></p>
+        <p className="muted small"><Help said text="Moves from first to last stop. Marker and line: Style mode › Routes." label="About the journey" /></p>
       </>}
       <label className="check"><input type="checkbox" checked={route.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="route-visible" /> Show it on the map</label>
       <Notes value={route.notes} onCommit={(notes) => up({ notes })} testId="route-notes" />
@@ -276,7 +277,7 @@ export function PlacePanel({ place }: { place: Place }) {
   const saveBend = () => setBend(null);
   return (
     <div className="panel" data-testid="place-panel">
-      <h3><span className="icon">{PLACE_ICONS[place.kind]}</span> {placeTitle(place)}</h3>
+      <h3><Icon name={PLACE_ICONS[place.kind]} /> {placeTitle(place)}</h3>
       {isText
         ? <label>Words<textarea key={place.id} rows={3} value={text} autoFocus={!!focusKey} onFocus={(e) => focusKey && e.currentTarget.select()} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() && text !== place.text ? up({ text }) : setText(place.text)} data-testid="place-text" /></label>
         : <label>Name<TextField key={place.id} value={place.name} allowEmpty placeholder={`No name: an unnamed ${kindName.toLowerCase()}`} onCommit={(name) => up({ name })} testId="place-name" focusKey={focusKey} /></label>}
@@ -311,7 +312,7 @@ export function PlacePanel({ place }: { place: Place }) {
           <label title="Across the map: right is positive">Across (ly)<NumberField value={place.x} step={0.5} onCommit={(n) => up({ x: n })} testId="place-x" /></label>
           <label title="Up the map: up is positive">Up (ly)<NumberField value={place.y} step={0.5} onCommit={(n) => up({ y: n })} testId="place-y" /></label>
         </div>}
-      <p className="muted small"><Help text="Drag it with the Move tool (M); drop it on a star to attach it." label="About placing it" /></p>
+      <p className="muted small"><Help said text="Drag it with the Move tool (M); drop it on a star to attach it." label="About placing it" /></p>
       <h4>When it is there</h4>
       <div className="two">
         <label title={place.kind === 'battle' ? 'Battle day: shown from then, with its year.' : 'Not on the map before this date.'}>{place.kind === 'battle' ? 'Fought on' : 'Appears'}<DateField value={place.opens} allowEmpty placeholder="Always" onChange={(t) => up({ opens: t })} testId="place-opens" /></label>
@@ -336,7 +337,7 @@ export function RegionPanel({ region }: { region: Region }) {
   const members = (region.stars ?? []).map((id) => scene.byId.get(id)).filter((x): x is Star => !!x);
   return (
     <div className="panel" data-testid="region-panel">
-      <h3><span className="icon">{REGION_ICONS[region.kind]}</span> {regionTitle(region)}</h3>
+      <h3><Icon name={REGION_ICONS[region.kind]} /> {regionTitle(region)}</h3>
       <label>Name<TextField key={region.id} value={region.name} allowEmpty placeholder={`No name: an unnamed ${kindName.toLowerCase()}`} onCommit={(name) => up({ name })} testId="region-name" focusKey={focusKey} /></label>
       <label>What it is<select value={region.kind} onChange={(e) => up({ kind: e.target.value as RegionKind })} data-testid="region-panel-kind">
         {REGION_KINDS.map((k) => <option key={k[0]} value={k[0]} title={k[2]}>{k[1]}: {k[2].toLowerCase()}</option>)}
@@ -418,7 +419,7 @@ export function NetworkDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Join stars with routes" data-testid="network-dialog">
-        <div className="modal-head"><h2>Join stars with routes</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Join stars with routes</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <label>Which stars
           <select value={which} onChange={(e) => setWhich(e.target.value as 'selected' | 'shown')} data-testid="network-which">
             <option value="selected" disabled={s.starIds.length < 2}>The {s.starIds.length} selected stars</option>
@@ -430,7 +431,7 @@ export function NetworkDialog() {
             {HOW_WORDS.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
           </select>
         </label>
-        <p className="muted small"><Help text={HOW_WORDS.find((h) => h.id === how)!.note} label="About this way of joining" /></p>
+        <p className="muted small"><Help said text={HOW_WORDS.find((h) => h.id === how)!.note} label="About this way of joining" /></p>
         {how === 'within' && <label>No further apart than (light-years)<NumberField value={distance} min={0.5} max={200} step={0.5} onCommit={setDistance} testId="network-distance" /></label>}
         {how === 'nearest' && <label>How many neighbours each<NumberField value={count} min={1} max={6} step={1} onCommit={(n) => setCount(Math.round(n))} testId="network-count" /></label>}
         <label>Kind of route

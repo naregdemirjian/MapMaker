@@ -10,6 +10,7 @@ import { useStore, store } from '../store.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { listedHere } from '../events-here.ts';
 import { drawsOn, type Page } from '../shell/studios.ts';
+import { Icon } from './Icon.tsx';
 
 /** How a map's own controls are shown on the page in hand. */
 export interface MapCalm {
@@ -68,7 +69,7 @@ export function QuietMenu({ children, title = 'This map’s own choices: how it 
   return (
     <div className="quiet-menu" onPointerDown={(e) => e.stopPropagation()}>
       <button ref={button} className={`quiet-toggle ${open ? 'on' : ''}`} aria-haspopup="true" aria-expanded={open} title={title}
-        onClick={() => setOpen(!open)} data-testid="quiet-menu">☰</button>
+        onClick={() => setOpen(!open)} data-testid="quiet-menu"><Icon name="menu" /></button>
       {createPortal(
         <div ref={panel} className="quiet-panel" hidden={!open} style={at ? { left: at.left, top: at.top, maxHeight: at.maxHeight } : undefined}
           onPointerDown={(e) => e.stopPropagation()} data-testid="quiet-panel">{children}</div>,
@@ -99,7 +100,7 @@ export function PreviewChoices() {
   return (
     <div className="quiet-preview">
       <label className="check" title="When an event is chosen, the small map moves to the land and places it changes"><input type="checkbox" checked={s.previewFollow} onChange={(e) => s.set({ previewFollow: e.target.checked })} data-testid="preview-follow" /> Follow the chosen event</label>
-      <button className="small" onClick={() => s.openInHistory()} title="History at this date and this place (a double-click on the small map does the same)" data-testid="preview-open-history">Open in History ↗</button>
+      <button className="small" onClick={() => s.openInHistory()} title="History at this date and this place (a double-click on the small map does the same)" data-testid="preview-open-history">Open in History <Icon name="open" size={12} /></button>
     </div>
   );
 }

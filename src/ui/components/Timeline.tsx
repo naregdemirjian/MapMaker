@@ -26,6 +26,7 @@ import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
 import { uiFont } from '../ui-font.ts';
+import { Icon, Fold } from './Icon.tsx';
 
 /** Widths of event names on the timeline (one font), measured once each. */
 const labelWidths = new Map<string, number>();
@@ -178,7 +179,7 @@ function ticks(start: number, end: number, u: Unit, cal: Calendar = gregorian): 
 
 /** (D518) Where the tracks were scrolled, by page. */
 const tracksScrolled = new Map<string, number>();
-const HEADS = 150, OTHER_FOLDED = 12;
+const HEADS = 150, OTHER_FOLDED = 24;
 /** The strip of every change (D376): its lanes of labelled marks, and a row for where branches split off. */
 const CH_LANE = 16, CH_LANES = 3, CH_TOP = 3, BRANCH_ROW = 18, OTHER_OPEN = CH_TOP + CH_LANES * CH_LANE + BRANCH_ROW;
 
@@ -656,8 +657,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       ctx.fillRect(0, oy, w, 1);
       if (!otherOpen) {
         ctx.fillStyle = 'rgba(255,209,102,0.8)';
-        for (const m of marks) if (m.x >= 0 && m.x <= w) ctx.fillRect(m.x - 0.5, oy + 3, 1.5, otherH - 5);
-        for (const m of marks) if (chosenChangeSet.has(m.id) && m.x >= -2 && m.x <= w + 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(m.x - 1.5, oy + 2, 3, otherH - 3); }
+        for (const m of marks) if (m.x >= 0 && m.x <= w) ctx.fillRect(m.x - 0.5, oy + 6, 1.5, otherH - 12);
+        for (const m of marks) if (chosenChangeSet.has(m.id) && m.x >= -2 && m.x <= w + 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(m.x - 1.5, oy + 4, 3, otherH - 8); }
       } else {
         // Every change, labelled with its event (D376): a mark at its date, its label after it, in lanes.
         ctx.save();
@@ -1223,7 +1224,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       { label: 'Their group', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
       'divider',
       { label: 'Show the strip of changes', checked: otherOpen, disabled: !roomy, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: toggleOther },
-      { label: 'Show the ⑂ Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+      { label: 'Show the Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
     ];
   }
   /** Closer in or further out about a place along the timeline (its middle, from the buttons). */
@@ -1252,8 +1253,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
           title="Matching events stand out; the rest are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
         {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${foundAt >= 0 ? `${foundAt + 1} of ` : ''}${found.length}` : 'none'}</span>}
         {find && !story && <button className={`small ${findOnly ? 'on' : ''}`} onClick={() => setFindOnly((v) => !v)} aria-pressed={findOnly} title="Show only the events found, so they get the rows and their names" data-testid="timeline-find-only">Only these</button>}
-        <button className="small" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out">−</button>
-        <button className="small" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in">+</button>
+        <button className="small icon-only" onClick={() => (story ? storyZoom(1 / 1.3) : zoomBy(1.6))} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
+        <button className="small icon-only" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
         <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
         {!story && s.chosen('event').length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
         {!story && <span className="tl-wide-only"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
@@ -1262,8 +1263,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
           title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></span>}
         {/* (D575, timeline-51) Hidden while the Groups tab beside it is in front: it shows the same. */}
         {!groupsInFront && <GroupFilter />}
-        {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none">×</button></span>}
-        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording">● Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
+        {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small icon-only" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none"><Icon name="close" size={12} /></button></span>}
+        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording"><Icon name="record" size={12} /> Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
         <div className="spacer" />
         {!view && <span className="tl-views" role="group" aria-label="How the timeline is shown">
           <button className={`small ${story ? '' : 'on'}`} onClick={() => { store.set({ timelineView: 'tracks' }); if (studio && store.panelOpen('story-design')) store.openPanel('properties'); }} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
@@ -1279,7 +1280,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             {!(studio && (() => { const g = holderOf(s.dockNow(), 'story-design'); return !!g && g.active === 'story-design'; })()) && <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>}
           </>;
         })()}
-        <button className={`small tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more">☰</button>
+        <button className={`icon-only small tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>
       </div>
       {story && <StoryLine />}
       <div className="tl-body" style={story ? { display: 'none' } : undefined}>
@@ -1305,13 +1306,13 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
                   onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('.twisty') || t.id === cmd.UNGROUPED) return; const g = world.get('event_group', t.id); if (!g) return; void store.askText('Rename group', 'New name of the group', g.name, 'Rename').then((n) => { if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, t.id, { name: n.trim() })); }); }}
                   onContextMenu={(e) => openMenu(e, trackMenu(t.id), lay.info.get(t.id)?.name)}
                   title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. The arrow ${t.folded ? 'opens' : 'folds'} the track${t.id === cmd.UNGROUPED ? '' : '; double-click to rename the group'}.`} data-testid={`track-${info.name}`}>
-                  <span className="twisty" aria-hidden="true" data-testid={`track-fold-${info.name}`}>{t.folded ? '▸' : '▾'}</span><span className="swatch" style={{ background: info.color }} /><span className="tl-track-name">{info.name}</span><span className="muted">{info.total}</span>
+                  <span className="twisty" aria-hidden="true" data-testid={`track-fold-${info.name}`}><Fold open={!t.folded} /></span><span className="swatch" style={{ background: info.color }} /><span className="tl-track-name">{info.name}</span><span className="muted">{info.total}</span>
                 </button>
               );
             })}
           </div>
           <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other">
-            <span className="twisty" aria-hidden="true">{otherOpen ? '▾' : '▸'}</span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
+            <span className="twisty" aria-hidden="true"><Fold open={otherOpen} /></span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
         </div>
         <div className="tl-canvas" ref={wrap}>
@@ -1482,7 +1483,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
     s.set({ historyPlay: { ...p, on: !p.on, ...(fit ? { yearsPerSecond: fit } : {}) } });
     if (p.on) s.setTime(s.time);
   };
-  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}{p.on ? '⏸ Pause' : s.globeShown() ? '⏵ Play history' : '⏵ Play'}</button>;
+  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}<Icon name={p.on ? 'pause' : 'play'} size={12} /> {p.on ? 'Pause' : s.globeShown() ? 'Play history' : 'Play'}</button>;
   // (D537, history-27) In History's Time bar the speed and the loop wait in a small ▾ beside Play.
   if (folded) {
     const fit = fitSpeed, i = fit ? HISTORY_SPEEDS.findIndex((x) => x.yps === fit) : -1;
@@ -1495,7 +1496,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
       'divider',
       { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
     ]);
-    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years a second`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop ? '⟳ ' : ''}▾</button></>;
+    return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years a second`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop && <Icon name="again" size={12} />}<Icon name="down" size={12} /></button></>;
   }
   return (
     <>
@@ -1511,7 +1512,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
         })()}
       </select>
       {/* (D539, history-118) Its word on it: a bare ⟳ read as 'reload'. */}
-      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="Play in a loop: at the end of the timeline, start again from its beginning" aria-pressed={p.loop} data-testid="history-loop">⟳ Loop</button>
+      <button className={p.loop ? 'on small' : 'small'} onClick={() => s.set({ historyPlay: { ...p, loop: !p.loop } })} title="Play in a loop: at the end of the timeline, start again from its beginning" aria-pressed={p.loop} data-testid="history-loop"><Icon name="again" size={12} /> Loop</button>
     </>
   );
 }

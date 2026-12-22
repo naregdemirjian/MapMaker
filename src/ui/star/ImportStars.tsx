@@ -13,6 +13,7 @@ import {
 import type { World } from '../../world-model/world.ts';
 import { FieldPreview } from './FieldPreview.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** Save every star of a map as a CSV spreadsheet, which Excel, Numbers and Google Sheets open. */
 export function saveStarList(world: World, spaceId: string, mapName: string): void {
@@ -92,7 +93,7 @@ export function ListChoices({ reader, mapRadius, children }: { reader: ListReade
       {reader.problem && <p className="error" data-testid="list-problem">{reader.problem}</p>}
       {table && settings && <>
         <label className="check"><input type="checkbox" checked={settings.header} onChange={(e) => set({ header: e.target.checked })} data-testid="list-header" /> The first row holds headings</label>
-        <p className="muted small-note"><Help text="Pick what each column holds (guessed from its heading); “(not used)” is skipped." label="About the columns" /></p>
+        <p className="muted small-note"><Help said text="Pick what each column holds (guessed from its heading); “(not used)” is skipped." label="About the columns" /></p>
         <div className="list-table-wrap">
           <table className="list-table" data-testid="list-table">
             <thead>
@@ -123,7 +124,7 @@ export function ListChoices({ reader, mapRadius, children }: { reader: ListReade
             <option value="degrees">degrees (0 to 360)</option>
           </select></label>
         )}
-        {settings.position !== 'map' && <p className="muted small-note"><Help text="Positions from the Sun are fitted to this map's centre and direction." label="About positions" /></p>}
+        {settings.position !== 'map' && <p className="muted small-note"><Help said text="Positions from the Sun are fitted to this map's centre and direction." label="About positions" /></p>}
         <div className="generator">
           <div className="generator-form">
             {missing.length ? <p className="error" data-testid="list-summary">Say which column holds: {missing.join(', ')}.</p> : (
@@ -186,7 +187,7 @@ export function ImportStarsDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wider" role="dialog" aria-label="Import a star list" data-testid="import-stars-dialog">
-        <div className="modal-head"><h2>Import a star list</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Import a star list</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <p className="muted">Stars from a spreadsheet of your own: names, positions, types, groups and notes. They are added to the {s.scene.stars.length.toLocaleString()} {s.scene.stars.length === 1 ? 'star' : 'stars'} on “{space.name}” as one step you can undo. A list saved from a map (Stars mode, map panel, “Save the star list”) reads back without any choices.</p>
         <ListChoices reader={reader} mapRadius={cfg.radiusLy}>
           {same > 0 && (

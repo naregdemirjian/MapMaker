@@ -1,6 +1,7 @@
 // The small "?" and help that folds (D500): one piece for every explanation, used anywhere.
-//  <Help text="…" /> (or <Help>…</Help>): a faint ? that shows the words on hover or focus, and holds them open on a
+//  <Help text="…" /> (or{'\u00a0'}<Help>…</Help>): a faint ? that shows the words on hover or focus, and holds them open on a
 //    click (for touch and the keyboard; Escape, another click or a click elsewhere closes them).
+//    Alone on its line (`said`) its label stands beside it.
 //  <HelpNote id="…">…</HelpNote>: a panel's or a window's long explanation (or first-day help, `times={1}`): in full the
 //    first few times it is shown, with a small ▴ that folds it; then one line, its ? holding all of it, and a click on
 //    the line shows it in full again. Settings › Show help texts folds them all, or brings every one back (help.ts).
@@ -8,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { useEscapeCloses } from '../keys.ts';
 import { TIMES, foldNote, fullOnShow, useHelp, visitNote } from '../help.ts';
+import { Icon } from './Icon.tsx';
 
 /** The words of a "?", shown over everything beside it (kept within the window). */
 function HelpPop({ anchor, children }: { anchor: React.RefObject<HTMLElement | null>; children: ReactNode }) {
@@ -26,7 +28,7 @@ function HelpPop({ anchor, children }: { anchor: React.RefObject<HTMLElement | n
 }
 
 /** A faint "?" whose words show on hover or focus, and stay open on a click. */
-export function Help({ text, children, label = 'What this is', className }: { text?: ReactNode; children?: ReactNode; label?: string; className?: string }) {
+export function Help({ text, children, label = 'What this is', className, said }: { text?: ReactNode; children?: ReactNode; label?: string; className?: string; said?: boolean }) {
   const [hover, setHover] = useState(false), [pinned, setPinned] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const open = hover || pinned;
@@ -39,7 +41,7 @@ export function Help({ text, children, label = 'What this is', className }: { te
     return () => window.removeEventListener('pointerdown', away, true);
   }, [pinned]);
   const toggle = (e: React.SyntheticEvent) => { e.preventDefault(); e.stopPropagation(); setPinned(!pinned); };
-  return (
+  const q = (
     <span ref={ref} className={`help-q ${pinned ? 'on' : ''} ${className ?? ''}`} role="button" tabIndex={0} aria-label={label} aria-expanded={open}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
       onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); }} data-testid="help-q">
@@ -47,6 +49,8 @@ export function Help({ text, children, label = 'What this is', className }: { te
       {open && <HelpPop anchor={ref}>{text ?? children}</HelpPop>}
     </span>
   );
+  // (D665) Alone on its line, a ? says what it is about, and its words open it too.
+  return said ? <span className="help-said">{q}<span onClick={toggle} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>{label}</span></span> : q;
 }
 
 /**
@@ -63,7 +67,7 @@ export function HelpNote({ id, times = TIMES, children, className, testId }: { i
       <div className={`help-note ${className ?? ''}`} data-help="full" data-testid={t}>
         {children}
         <button type="button" className="help-fold" onClick={() => foldNote(id, true)} aria-label="Fold this help" data-testid={`${t}-fold`}
-          title="Fold this help to one line: its ? keeps all of it (Settings › Show help texts brings every help back)">▴</button>
+          title="Fold this help to one line: its ? keeps all of it (Settings › Show help texts brings every help back)"><Icon name="up" size={12} /></button>
       </div>
     );
   }

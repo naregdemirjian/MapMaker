@@ -26,6 +26,8 @@ import { RouteOptions, PlaceOptions, RegionOptions, useThings, useRouteTypes, pl
 import { routeTitle, routeTypeName, routeLength, stopPoints, dateText } from '../../world-model/routes.ts';
 import { gregorian } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
+import { ToolIcon } from '../shell/ToolIcon.tsx';
+import { Icon } from '../components/Icon.tsx';
 
 export function StarWorkspace() {
   const s = useStore();
@@ -80,7 +82,7 @@ export const starFoldClass = (f: { left: boolean; right: boolean }): string => `
 function FoldEdge({ side }: { side: 'left' | 'right' }) {
   const s = useStore();
   if (s.starFold[side]) return side === 'left' ? <Grip side="bottom" /> : null;
-  return <><Grip side={side} />{side === 'left' && <Grip side="bottom" />}<button className={`star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}>{side === 'left' ? '‹' : '›'}</button></>;
+  return <><Grip side={side} />{side === 'left' && <Grip side="bottom" />}<button className={`icon-only star-fold-edge ${side}`} onClick={() => s.setStarFold(side, true)} title="Fold this panel to a thin strip; a click on the strip opens it again" aria-label={`Fold the ${side} panel`} data-testid={`star-fold-${side}`}><Icon name={side === 'left' ? 'left' : 'right'} size={12} /></button></>;
 }
 
 /** (starmap-1) A side column's edge, or the timeline's top edge, dragged to make it wider or narrower (kept between
@@ -114,7 +116,7 @@ function FoldStrip({ side, names }: { side: 'left' | 'right'; names: string }) {
   const s = useStore();
   return (
     <button className={`${side} star-fold-strip`} onClick={() => s.setStarFold(side, false)} title={`Open again: ${names}`} aria-label={`Open ${names}`} data-testid={`star-folded-${side}`}>
-      <span aria-hidden="true">{side === 'left' ? '›' : '‹'}</span><span>{names}</span>
+      <span aria-hidden="true"><Icon name={side === 'left' ? 'right' : 'left'} size={12} /></span><span>{names}</span>
     </button>
   );
 }
@@ -139,7 +141,7 @@ function ToolRail() {
         const button = (x: typeof t) => (
           <button key={x.id} className={current === x.id ? 'on' : ''} title={keyWords(`${x.name} (${x.key})\n${x.hint}`)} onClick={() => pick(x.id)}
             data-testid={s.starMode === 'stars' ? `star-tool-${x.id}` : `tool-${x.id}`}>
-            <span className="icon">{x.icon}</span><span className="name">{x.name}</span><span className="kbd">{x.key}</span>
+            <ToolIcon id={x.id} /><span className="name">{x.name}</span><span className="kbd">{x.key}</span>
           </button>
         );
         if (!AREA_TOOLS.includes(t.id)) return button(t);
@@ -222,7 +224,7 @@ function ToolOptions() {
         ? <span data-testid="measure-result">{a.name} to {b.name}: {a.star && b.star ? <><b>{starDistance(a.star, b.star).toFixed(2)} light-years</b> in space · </> : null}{Math.hypot(a.x - b.x, a.y - b.y).toFixed(2)} light-years on the map <button className="small" onClick={() => s.set({ measure: [] })}>Clear</button></span>
         : a && <span className="muted">From {a.name}</span>)}
       <span className="spacer" />
-      {sel.length > 0 && <span className="chip" data-testid="selection-count">{sel.length} {sel.length === 1 ? 'star' : 'stars'} selected <button className="x" title="Clear the selection (Esc)" onClick={() => s.set({ selection: null })}>×</button></span>}
+      {sel.length > 0 && <span className="chip" data-testid="selection-count">{sel.length} {sel.length === 1 ? 'star' : 'stars'} selected <button className="x icon-only" title="Clear the selection (Esc)" onClick={() => s.set({ selection: null })}><Icon name="close" /></button></span>}
     </div>
   );
 }
@@ -288,11 +290,11 @@ function StarLists() {
   const tab = s.starList;
   return (
     <aside className="left star-lists" data-testid="star-lists">
-      <div className="tabs">
-        <button className={tab === 'stars' ? 'on' : ''} onClick={() => s.set({ starList: 'stars' })} data-testid="list-stars">Stars <span className="count">{scene.stars.length.toLocaleString()}</span></button>
-        <button className={tab === 'groups' ? 'on' : ''} onClick={() => s.set({ starList: 'groups' })} data-testid="list-groups">Groups <span className="count">{scene.groups.length}</span></button>
-        <button className={tab === 'routes' ? 'on' : ''} onClick={() => s.set({ starList: 'routes' })} data-testid="list-routes">Routes <span className="count">{things.routes.length}</span></button>
-        <button className={tab === 'places' ? 'on' : ''} onClick={() => s.set({ starList: 'places' })} data-testid="list-places" title="Places, text and regions">Places, regions <span className="count">{things.places.length + things.regions.length}</span></button>
+      <div className="list-tabs">
+        <button className={`list-tab ${tab === 'stars' ? 'on' : ''}`} onClick={() => s.set({ starList: 'stars' })} data-testid="list-stars">Stars{scene.stars.length > 0 && <span className="count"> {scene.stars.length.toLocaleString()}</span>}</button>
+        <button className={`list-tab ${tab === 'groups' ? 'on' : ''}`} onClick={() => s.set({ starList: 'groups' })} data-testid="list-groups">Groups{scene.groups.length > 0 && <span className="count"> {scene.groups.length}</span>}</button>
+        <button className={`list-tab ${tab === 'routes' ? 'on' : ''}`} onClick={() => s.set({ starList: 'routes' })} data-testid="list-routes">Routes{things.routes.length > 0 && <span className="count"> {things.routes.length}</span>}</button>
+        <button className={`list-tab ${tab === 'places' ? 'on' : ''}`} onClick={() => s.set({ starList: 'places' })} data-testid="list-places" title="Places, text and regions">Places, regions{things.places.length + things.regions.length > 0 && <span className="count"> {things.places.length + things.regions.length}</span>}</button>
       </div>
       {tab === 'stars' && <StarList />}
       {tab === 'groups' && (
@@ -355,7 +357,7 @@ function RouteList() {
         <div className={`row nowrap ${r.id === selId ? 'sel' : ''} ${r.visible ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'route', id: r.id } })} title={`${routeTypeName(types, r.type)} · ${r.stops.length} stops${whenText(r) ? ` · ${whenText(r)}` : ''}`} data-testid="route-row">
           <input type="checkbox" checked={r.visible} title="Show or hide this route" onClick={(e) => e.stopPropagation()} onChange={(e) => s.execute((w) => cmd.updateRoute(w, r.id, { visible: e.target.checked }))} />
           <span className="grow ellipsis">{routeTitle(r, scene.byId)}</span>
-          {r.travel && <span className="mark" title="A traveller moves along it">➤</span>}
+          {r.travel && <span className="mark" title="A traveller moves along it"><Icon name="arrow-right" size={12} /></span>}
           <span className="muted">{routeLength(stopPoints(r, scene.byId)).toFixed(1)} ly</span>
         </div>
       )} />
@@ -380,8 +382,8 @@ function RouteKinds({ counts }: { counts: Map<string, number> }) {
           <span className="muted">{counts.get(t.id) ?? 0}</span>
           <button className="small" title={`Change how every ${t.name.toLowerCase()} looks`} onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'routes', styleRouteKind: t.id }); }}>Style</button>
           {!t.builtin && <>
-            <button className="small" title="Rename this kind" aria-label="Rename this kind" onClick={() => setNaming(t.id)} data-testid="route-kind-rename">✎</button>
-            <button className="small" disabled={!!counts.get(t.id)} title={counts.get(t.id) ? 'Give its routes another kind first' : 'Delete this kind'} aria-label="Delete this kind" onClick={() => s.execute((w) => cmd.deleteRouteType(w, s.spaceId, t.id))} data-testid="route-kind-delete">×</button>
+            <button className="small icon-only" title="Rename this kind" aria-label="Rename this kind" onClick={() => setNaming(t.id)} data-testid="route-kind-rename"><Icon name="edit" size={12} /></button>
+            <button className="small icon-only" disabled={!!counts.get(t.id)} title={counts.get(t.id) ? 'Give its routes another kind first' : 'Delete this kind'} aria-label="Delete this kind" onClick={() => s.execute((w) => cmd.deleteRouteType(w, s.spaceId, t.id))} data-testid="route-kind-delete"><Icon name="close" size={12} /></button>
           </>}
         </div>
       ))}
@@ -423,7 +425,7 @@ function PlaceList() {
       <h4 className="pad">Places <span className="count">{things.places.length}</span></h4>
       {things.places.map((p) => (
         <div key={p.id} className={`row nowrap ${sel?.kind === 'place' && sel.id === p.id ? 'sel' : ''} ${p.visible ? '' : 'dim'}`} onClick={() => pick('place', p.id)} data-testid="place-row">
-          <span className="mark">{PLACE_ICONS[p.kind]}</span>
+          <span className="mark"><Icon name={PLACE_ICONS[p.kind]} size={12} /></span>
           <span className="grow ellipsis">{placeTitle(p)}</span>
           <span className="muted ellipsis">{[p.kind === 'text' ? '' : where(p), whenText(p)].filter((x) => x).join(' · ')}</span>
         </div>
@@ -432,7 +434,7 @@ function PlaceList() {
       <h4 className="pad">Regions <span className="count">{things.regions.length}</span></h4>
       {things.regions.map((r) => (
         <div key={r.id} className={`row nowrap ${sel?.kind === 'region' && sel.id === r.id ? 'sel' : ''} ${r.visible ? '' : 'dim'}`} onClick={() => pick('region', r.id)} data-testid="region-row">
-          <span className="mark">{REGION_ICONS[r.kind]}</span>
+          <span className="mark"><Icon name={REGION_ICONS[r.kind]} size={12} /></span>
           <span className="grow ellipsis">{regionTitle(r)}</span>
           <span className="muted">{whenText(r)}</span>
         </div>
@@ -497,8 +499,8 @@ function StarList() {
         <div className={`row star-row ${selected.has(star.id) ? 'sel' : ''} ${star.visibility === 2 ? 'hidden-star' : star.visibility === 1 ? 'dim' : ''}`} onClick={(e) => click(star, i, e)} onDoubleClick={() => s.centreOn(star, 1.5)} onContextMenu={(e) => starRowMenu(e, star)} title="Double-click to centre it on the map; right-click for its quick menu" data-testid="star-row">
           <span className="dot" style={{ background: STAR_COLOURS[star.cls] }} />
           <span className="grow name">{star.name}</span>
-          {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}>{star.rank === 2 ? '★' : '◆'}</span>}
-          {star.visibility > 0 && <span className="mark" title={STAR_VISIBILITY[star.visibility]}>{star.visibility === 2 ? '⦸' : '◌'}</span>}
+          {star.rank > 0 && <span className="mark" title={STAR_RANKS[star.rank]}><Icon name={star.rank === 2 ? 'star' : 'key'} size={12} /></span>}
+          {star.visibility > 0 && <span className="mark" title={STAR_VISIBILITY[star.visibility]}><Icon name={star.visibility === 2 ? 'eye-off' : 'hidden'} size={12} /></span>}
           {(scene.groupsOf.get(star.id) ?? []).slice(0, 3).map((g) => <span key={g.id} className="pip" style={{ background: g.color }} title={g.name} />)}
           <span className="muted dist">{star.distance.toFixed(1)} ly</span>
         </div>

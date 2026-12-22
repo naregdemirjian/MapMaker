@@ -31,6 +31,8 @@ event no pictures yet (step 3). The yellow line round the country chosen is not 
 open: it hid what was being designed. The Glow border has a thin pale line under it, or it did not show on the terrain. A
 shadow, glow or raised block lifts its country by one level: at the same level its neighbours were drawn over the effect.
 
+**Checked** on the joined copy (with the tidy-up, D665): type check, 1,623 unit tests, build, the Looks steps of the long test.
+
 **Faults found, not mended.** A shadow or glow also tints the country's own lakes; both are faint as first given in the
 terrain view (step 1b).
 

@@ -24,7 +24,7 @@ export function YearsOptions() {
     <div className="layout-options strip-options" data-testid="years-options">
       <HelpNote id="tool-years" times={0}><span data-testid="years-hint">{place
         ? 'Draw another outline, or change a date below.'
-        : <>Click round the town's edge at a date; Enter closes it. <Help text="Things inside get that year; between outlines the years are spread. Nothing is moved." /></>}</span></HelpNote>
+        : <>Click round the town's edge at a date; Enter closes it.{'\u00a0'}<Help text="Things inside get that year; between outlines the years are spread. Nothing is moved." /></>}</span></HelpNote>
       <div className="strip-band">
         <b>The next outline</b>
         <label className="inline sky-num" title="Year of the next outline. Empty: the timeline's year"><span>Its year</span> <input type="number" value={t.year ?? ''} placeholder={String(nextYear())} onChange={(e) => set({ year: e.target.value.trim() === '' ? null : yearOf(e.target.value, nextYear()) })} data-testid="years-year" /></label>

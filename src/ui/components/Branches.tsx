@@ -11,6 +11,7 @@ import { DateField } from '../inputs.tsx';
 import { calendarNow } from '../calendar-now.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 const indent = (depth: number) => '   '.repeat(depth);
 
@@ -32,7 +33,7 @@ export function BranchSwitcher() {
           Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
           on the Looks page, which designs looks, not history. */}
       {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: alternative timelines that split off at a date">⑂ Branches</button>}
+        title="Branches: alternative timelines that split off at a date"><Icon name="branch" size={14} /> Branches</button>}
     </span>
   );
 }
@@ -45,7 +46,7 @@ export function BranchesDialog() {
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal wide branches-dialog" role="dialog" aria-label="Branches" data-testid="branches-dialog">
-        <div className="modal-head"><h2>⑂ Branches</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2><Icon name="branch" size={14} /> Branches</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <BranchesBody onDone={close} />
       </div>
     </div>

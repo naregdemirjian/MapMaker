@@ -12,6 +12,7 @@ import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { BorderShiftsDialog } from './BorderShifts.tsx';
 import { ChangeLength } from './RecordLength.tsx';
 import { fmt } from '../inputs.tsx';
+import { Icon } from './Icon.tsx';
 
 type S = ReturnType<typeof useStore>;
 
@@ -224,7 +225,7 @@ export function ChangePanel({ id }: { id: string }) {
   const choose = (g: EffectRow | undefined) => g && s.set({ selection: { kind: 'change', id: g.id } });
   return (
     <div className="panel" data-testid="change-panel">
-      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} title={base ? 'The map before any event, plus changes made without an event.' : undefined} data-testid="change-back">← {base ? 'The starting map' : ev.name}</button>
+      <button className="link back" onClick={() => s.set({ selection: { kind: 'event', id: ev.id } })} title={base ? 'The map before any event, plus changes made without an event.' : undefined} data-testid="change-back"><Icon name="arrow-left" size={12} /> {base ? 'The starting map' : ev.name}</button>
       <h3 data-testid="change-title">{describeEffect(s, f)}</h3>
       <PropGroup id="change:change" title="Change">
         <div className="muted" data-testid="change-when">{i >= 0 ? `Change ${i + 1} of ${list.length}` : 'A change'}{at ? ` · ${fmt(at)}` : ''}</div>

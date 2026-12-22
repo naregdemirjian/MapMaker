@@ -9,6 +9,7 @@ import { useLive, store, type Selection } from '../store.ts';
 import { openMenu } from './ContextMenu.tsx';
 import { tracksOf, trackIdOf, movedKey, withoutKey, easedKey, withoutTrack, KEY_EASES, type LookTrack, type KeyEase, type KeyValue } from '../../presentation/shot-looks.ts';
 import type { World } from '../../world-model/world.ts';
+import { Icon } from './Icon.tsx';
 
 const thingName = (w: World, t: LookTrack): string => (w.get(t.table, t.id) as { name?: string } | undefined)?.name ?? '(gone)';
 const selectionOf = (t: LookTrack): Selection => ({ kind: t.table === 'entity' ? 'entity' : t.table === 'entity_group' ? 'group' : t.table === 'layer' ? 'layer' : 'feature', id: t.id } as Selection);
@@ -38,7 +39,7 @@ export function ShotKeys() {
           <div key={id} className="key-track" data-testid="key-track" data-name={name}>
             <div className="key-track-head">
               <button className="link key-track-name" onClick={() => store.set({ selection: selectionOf(t), multi: null })} title={`${name}: ${t.keys.length} key${t.keys.length === 1 ? '' : 's'} (choose it: its looks in the Looks panel)`} data-testid="key-track-name">{name}</button>
-              <button className="small key-track-remove" onClick={() => store.setShotKeys(withoutTrack(tracks, id), `Stop animating ${name}`)} title="Stop animating it: all its keys removed (it keeps its value at the frame shown)" data-testid="key-track-remove">✕</button>
+              <button className="small key-track-remove icon-only" onClick={() => store.setShotKeys(withoutTrack(tracks, id), `Stop animating ${name}`)} title="Stop animating it: all its keys removed (it keeps its value at the frame shown)" data-testid="key-track-remove"><Icon name="close" size={12} /></button>
             </div>
             <div className="key-lane" data-testid="key-lane"
               onPointerDown={(e) => { if (e.button !== 0 || e.target !== e.currentTarget) return; e.currentTarget.setPointerCapture(e.pointerId); go(frameAt(e.currentTarget, e.clientX)); }}

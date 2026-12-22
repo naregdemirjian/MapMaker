@@ -15,6 +15,7 @@ import {
 import { buildPlan, parseRecipe, storedAt, type Recipe, type StoredAt } from '../../star-borders/plan.ts';
 import { waveRecipe, retreatRecipe } from './territory.ts';
 import * as cmd from '../../domain/commands.ts';
+import { Icon } from '../components/Icon.tsx';
 
 const STYLE_WORDS: Record<ChangeStyle, { name: string; says: string }> = {
   flow: { name: 'Flow', says: 'The border slides from its old shape to the new.' },
@@ -171,11 +172,11 @@ export function GenPanel() {
           <span className="muted">Preview only, until you accept</span>
         </div>}
       <div className="buttons">
-        <button disabled={!!plan.problem} onClick={() => (s.timePlaying ? s.stopPlay() : s.playPreview())} data-testid="plan-play">{s.timePlaying ? '■ Stop' : '▶ Play it'}</button>
+        <button disabled={!!plan.problem} onClick={() => (s.timePlaying ? s.stopPlay() : s.playPreview())} data-testid="plan-play"><Icon name={s.timePlaying ? 'stop' : 'play'} size={12} /> {s.timePlaying ? 'Stop' : 'Play it'}</button>
         <button className="primary" disabled={!!plan.problem} onClick={() => s.acceptGen()} data-testid="plan-accept">{g.replaces ? 'Write it again' : 'Accept'} <span className="kbd">Enter</span></button>
         <button onClick={() => s.cancelGen()} data-testid="plan-cancel">Cancel <span className="kbd">Esc</span></button>
       </div>
-      <p className="muted small-note"><Help text="Writes one event; star dates stay changeable, and the tool can run again." label="About accepting" /></p>
+      <p className="muted small-note"><Help said text="Writes one event; star dates stay changeable, and the tool can run again." label="About accepting" /></p>
     </div>
   );
 }
@@ -264,7 +265,7 @@ export function EventChanges({ id }: { id: string }) {
           </select>
         </label>
       </div>}
-      {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset" title="Reset: back to how the map plays its changes">↺ Reset</button>}
+      {(own.days !== undefined || own.style !== undefined || own.ease !== undefined) && <button className="link" onClick={() => set({ style: null, days: null, ease: null })} data-testid="event-change-reset" title="Reset: back to how the map plays its changes"><Icon name="reset" size={12} /> Reset</button>}
       {recipe && (
         <div className="buttons"><button onClick={() => { if (!s.rerun(id)) s.toast('The tool that wrote this event cannot be opened again.', 'refusal'); }} title="Reopen the tool with this event's settings to rewrite it" data-testid="event-rerun">Run the tool again…</button></div>
       )}

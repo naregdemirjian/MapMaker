@@ -15,6 +15,7 @@ import { MapCrumb } from '../components/Links.tsx';
 import { DateField, yearSizer } from '../inputs.tsx';
 import { useEffect, useState } from 'react';
 import { StudioBar } from './Shell.tsx';
+import { Icon, type IconName } from '../components/Icon.tsx';
 
 /**
  * (shell-19, D553) On a wide window (1,880 points or more: the user's 1,916) the studios' bar goes up into the empty
@@ -50,9 +51,9 @@ export function DateBar() {
   return (
     <div className="datebar">
           {/* (D539, history-25) |◀ and ▶|: steps to a change, not Play. */}
-          <button className="step-change" onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back">|◀</button>
+          <button className="step-change icon-only" onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back"><Icon name="to-start" /></button>
           <CurrentDate />
-          <button className="step-change" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on">▶|</button>
+          <button className="step-change icon-only" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on"><Icon name="to-end" /></button>
           {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
           {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
             title="Compare two dates, one each side of a line you drag" data-testid="compare-toggle">Compare</button>}
@@ -62,11 +63,11 @@ export function DateBar() {
 }
 
 /** (shell-97) A small sign of a map's kind, with its words on hover. */
-export function mapSign(sp: Pick<MapSpace, 'kind' | 'unit'>): { sign: string; words: string } {
-  if (sp.kind === 'space') return { sign: '☉', words: 'A map of space' };
-  if (isStarMap(sp)) return { sign: '✦', words: 'A star map' };
-  if (sp.kind === 'plane') return { sign: '▭', words: 'A flat map' };
-  return { sign: '◍', words: 'A map of a planet' };
+export function mapSign(sp: Pick<MapSpace, 'kind' | 'unit'>): { sign: IconName; words: string } {
+  if (sp.kind === 'space') return { sign: 'sun', words: 'A map of space' };
+  if (isStarMap(sp)) return { sign: 'stars', words: 'A star map' };
+  if (sp.kind === 'plane') return { sign: 'sheet', words: 'A flat map' };
+  return { sign: 'globe', words: 'A map of a planet' };
 }
 
 /** Which map is viewed, and which timeline of it (in the studios bar, D203, D234). */
@@ -82,7 +83,7 @@ export function MapChooser() {
   // (scale-17) Long names cut with '…', the whole name on hover.
   return (
     <span className="map-chooser">
-      {sign && <span className="map-sign" title={sign.words} data-testid="map-sign">{sign.sign}</span>}
+      {sign && <span className="map-sign" title={sign.words} data-testid="map-sign"><Icon name={sign.sign} size={14} /></span>}
       {/* (shell-98) One map: its name alone, no list of one; (shell-97) '+ New map…' at the foot of the list. (D551,
           views-101) Linked maps under their wider map, as in the Maps list. */}
       {spaces.length === 1 ? <span className="map-only" title={`${spaces[0].name}: the project's one map; File › New map… adds another`} data-testid="map-only">{spaces[0].name}</span>

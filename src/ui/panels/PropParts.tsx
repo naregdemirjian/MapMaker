@@ -2,6 +2,7 @@
 // where it is, the ☰ with a thing's rarely used settings, and a note box as tall as its text.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { settled } from '../keep-typed.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /**
  * (properties-27, mapstudio-104) The name at the top of the panel, typed in place: a click (or F2, or a double-click
@@ -62,7 +63,7 @@ export function MoreSettings({ children, testId = 'thing-more' }: { children: Re
   }, [open]);
   return (
     <span className="more-settings" ref={box}>
-      <button className="small more-button" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)} title="More: its type, locking, deleting" data-testid={testId}>☰</button>
+      <button className="small more-button icon-only" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)} title="More: its type, locking, deleting" data-testid={testId}><Icon name="menu" /></button>
       {open && <div className="more-pop" data-testid={`${testId}-pop`}>{children}</div>}
     </span>
   );

@@ -1,8 +1,8 @@
 // The tools' icons (D198): plain line drawings, coloured as the text around them.
-import type { Tool } from '../store.ts';
+import type { StarTool, Tool } from '../store.ts';
 
 export const TOOL_ICONS: Record<Tool, string> = {
-  // (D482) A star map's Territory tools (its own screen shows them with its own symbols; these are for completeness).
+  // (D482) A star map's Territory tools (D664: its own screen shows these too).
   claim: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
   handle: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/>',
   treaty: '<path d="M4 18L20 6" stroke-dasharray="3 2.5"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
@@ -33,10 +33,20 @@ export const TOOL_ICONS: Record<Tool, string> = {
   shape: '<rect x="3.5" y="4" width="10" height="8" rx="0.5"/><ellipse cx="15" cy="15" rx="5.5" ry="4.5"/>',
 };
 
+/** (D664) The tools of a star map's Stars page, drawn alike. */
+const STAR_TOOL_ICONS: Record<StarTool, string> = {
+  select: TOOL_ICONS.select, place: TOOL_ICONS.place, text: TOOL_ICONS['draw-text'], measure: TOOL_ICONS.measure,
+  add: '<path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.9-5.1L3 11l5.1-1.9z"/><path d="M18.5 15.5v5M16 18h5"/>',
+  move: '<path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>',
+  group: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" stroke-dasharray="3.4 2.6"/><circle cx="9.5" cy="11" r="1.3"/><circle cx="14.5" cy="13.5" r="1.3"/>',
+  route: '<path d="M5 18C6 8 18 16 19 6"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="19" cy="5.5" r="1.8"/>',
+  region: '<path d="M7 18a4 4 0 01-.5-8 5.6 5.6 0 0110.8-.9A4.5 4.5 0 0117 18z"/>',
+};
+
 // (One object per icon, kept: given a new one at every drawing, React would put the icon's drawing in again,
 // and a click whose press landed on the old drawing would be lost.)
-const HTML = Object.fromEntries(Object.entries(TOOL_ICONS).map(([id, html]) => [id, { __html: html }])) as Record<Tool, { __html: string }>;
+const HTML = Object.fromEntries(Object.entries({ ...STAR_TOOL_ICONS, ...TOOL_ICONS }).map(([id, html]) => [id, { __html: html }])) as Record<Tool | StarTool, { __html: string }>;
 
-export function ToolIcon({ id, size = 18 }: { id: Tool; size?: number }) {
+export function ToolIcon({ id, size = 16 }: { id: Tool | StarTool; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" dangerouslySetInnerHTML={HTML[id]} />;
 }

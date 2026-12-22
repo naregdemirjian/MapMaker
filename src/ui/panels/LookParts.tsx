@@ -19,6 +19,7 @@ import { recentDesigned } from '../looks-stage.ts';
 import type { World } from '../../world-model/world.ts';
 import type { MenuItem } from '../store.ts';
 import { isSpaceMap, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** A part of a thing's design: its Looks panel group (and the place in it), and what it holds now. */
 export interface Part { id: string; name: string; group: string; inner?: string; holds: string; drawing?: string; chip?: string; shown?: boolean; toggle?: (on: boolean) => void }
@@ -230,7 +231,7 @@ export function LookPartsPanel() {
           <ul className="parts-list">
             {what.parts.map((p) => (
               <li key={p.id} className="part-li" onPointerEnter={() => lite(p)} onPointerLeave={() => lite(null)}>
-                {p.toggle ? <button className={`part-eye ${p.shown ? 'on' : ''}`} onClick={() => p.toggle!(!p.shown)} title={p.shown ? `Hide ${p.name.toLowerCase()}` : `Show ${p.name.toLowerCase()}`} aria-pressed={!!p.shown} data-testid={`parts-eye-${p.id}`}>{p.shown ? '◉' : '○'}</button> : <span className="part-eye none" aria-hidden="true" />}
+                {p.toggle ? <button className={`part-eye ${p.shown ? 'on' : ''}`} onClick={() => p.toggle!(!p.shown)} title={p.shown ? `Hide ${p.name.toLowerCase()}` : `Show ${p.name.toLowerCase()}`} aria-pressed={!!p.shown} data-testid={`parts-eye-${p.id}`}><Icon name={p.shown ? 'eye' : 'eye-off'} size={14} /></button> : <span className="part-eye none" aria-hidden="true" />}
                 <button className={`part-row ${p.drawing && p.drawing === s.drawingId ? 'on' : ''}`} onClick={() => focusPart(p)} title={`${p.name}: its settings in the Looks panel`} data-testid={`parts-row-${p.id}`}>
                   <span className="part-name">{p.name}</span>
                   <span className="part-holds muted">{p.chip && <span className="swatch part-chip" style={{ background: p.chip }} data-testid="part-chip" />}{p.holds}</span>
@@ -260,7 +261,7 @@ export function LookPartsPanel() {
         <div className="parts-title" data-testid="parts-title"><b>{whole.name}</b> <span className="muted">{whole.holds}</span></div>
       ) : nothingYet ? (
         // (looks-97) Nothing yet to design: where things are made.
-        <p className="muted" data-testid="parts-none">Countries, cities and areas are made in History. <button className="small link" onClick={() => s.jumpTo('history')} data-testid="parts-to-history">History ↗</button></p>
+        <p className="muted" data-testid="parts-none">Countries, cities and areas are made in History. <button className="small link" onClick={() => s.jumpTo('history')} data-testid="parts-to-history">History <Icon name="open" size={12} /></button></p>
       ) : (
         <p className="muted" data-testid="parts-none">Nothing chosen.</p>
       )}

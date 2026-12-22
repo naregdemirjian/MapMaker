@@ -1,6 +1,7 @@
 // The parts of everything that is not a country or a group (D7001): a city's dot, name and symbol; a person's marker
 // and route; a layer's fill, borders, coasts and effects; the looks shared by a layer's areas, lines or points; an
 // event's changes; and the drawings of a country or a layer.
+import { Icon } from '../../components/Icon.tsx';
 import { useStore, store } from '../../store.ts';
 import * as cmd from '../../../domain/commands.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
@@ -220,7 +221,7 @@ export function EventPart({ id }: { id: string }) {
       </Row>
       <TransitionPreview tr={own ? withTransitionLook(base, own) : base} />
       <p className="muted small-text" data-testid="event-look-note">{note}</p>
-      <div className="lk-foot"><button className="small" onClick={() => playEvent(id)} title="Its changes played on the map, then back to the date viewed" data-testid="event-play">▶ Play it on the map</button></div>
+      <div className="lk-foot"><button className="small" onClick={() => playEvent(id)} title="Its changes played on the map, then back to the date viewed" data-testid="event-play"><Icon name="play" size={12} /> Play it on the map</button></div>
     </div>
   );
 }
@@ -256,7 +257,7 @@ export function DrawingsPart({ owner }: { owner: string }) {
       {list.length ? <ul className="parts-list">
         {list.map((d) => (
           <li key={d.id} className="part-li">
-            <button className={`part-eye ${d.on ? 'on' : ''}`} onClick={() => editLook((wd) => cmd.updateDrawing(wd, owner, d.id, { on: !d.on }))} title={d.on ? `Hide ${d.name}` : `Show ${d.name}`} aria-pressed={d.on} data-testid={`part-eye-drawing:${d.id}`}>{d.on ? '◉' : '○'}</button>
+            <button className={`icon-only part-eye ${d.on ? 'on' : ''}`} onClick={() => editLook((wd) => cmd.updateDrawing(wd, owner, d.id, { on: !d.on }))} title={d.on ? `Hide ${d.name}` : `Show ${d.name}`} aria-pressed={d.on} data-testid={`part-eye-drawing:${d.id}`}><Icon name={d.on ? 'eye' : 'eye-off'} size={14} /></button>
             <button className="part-row" onClick={() => s.set({ drawingId: d.id })} data-testid={`part-drawing:${d.id}`}><span className="part-name">{(d.fill ?? d.stroke?.color) && <span className="swatch part-chip" style={{ background: d.fill ?? d.stroke?.color }} />}{d.name}</span></button>
           </li>
         ))}

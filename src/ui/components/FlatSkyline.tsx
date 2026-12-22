@@ -23,8 +23,8 @@ export function SkylineOptions() {
   return (
     <div className="layout-options strip-options" data-testid="skyline-options">
       <HelpNote id="tool-skyline" times={0}><span data-testid="skyline-hint">{place
-        ? <>Click adds a peak; drag a peak or its ring. <Help text="Click adds a peak; drag a peak to move it, its ring to resize." /></>
-        : <>Click where the city peaks, then drag outwards. <Help text="Click the city's peak, drag out to where heights fade. Only heights change." /></>}</span></HelpNote>
+        ? <>Click adds a peak; drag a peak or its ring.{'\u00a0'}<Help text="Click adds a peak; drag a peak to move it, its ring to resize." /></>
+        : <>Click where the city peaks, then drag outwards.{'\u00a0'}<Help text="Click the city's peak, drag out to where heights fade. Only heights change." /></>}</span></HelpNote>
       <div className="strip-band">
         <b>A new peak</b>
         <label className="inline sky-num" title="How high the tallest building stands at a peak you place next"><span>High</span> <input type="number" min={3} max={2000} value={t.height} onChange={(e) => set({ height: num(e.target.value, 3, 2000, t.height) })} data-testid="skyline-height" /><span className="unit">m</span></label>

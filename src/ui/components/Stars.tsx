@@ -14,6 +14,8 @@ import { PropGroup } from '../shell/Group.tsx';
 import { outlinerLists } from '../panels/Lists.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
+import { asRow } from '../rows.ts';
 
 /** (properties-95) A star's brightness against the Sun's, in words. */
 function brightWords(absmag: number, sun: boolean): string {
@@ -77,10 +79,10 @@ export function StarPanel({ id }: { id: number }) {
           <div key={p.name} className="row" data-testid="star-planet" title={p.year ? `Found in ${p.year}${p.method ? ` ${foundBy(p.method)}` : ''}` : ''}>
             <b>{p.name}</b> <span className="muted">· {p.days !== null ? (p.days < 2 ? `round its star in ${(p.days * 24).toFixed(1)} hours` : p.days < 1000 ? `round its star in ${p.days < 20 ? p.days.toFixed(1) : Math.round(p.days)} days` : `round its star in ${(p.days / 365.25).toFixed(1)} years`) : 'its year not known'}{p.au !== null ? `, ${p.au < 0.1 ? p.au.toFixed(3) : p.au.toFixed(2)} au out` : ''} · {planetSize(p)}{p.year ? ` · found ${p.year}` : ''}</span>
           </div>))}</div>
-        <p className="muted">Source <Help text="Planets from the Open Exoplanet Catalogue (MIT licence)." /></p>
+        <p className="muted">Source{'\u00a0'}<Help text="Planets from the Open Exoplanet Catalogue (MIT licence)." /></p>
       </PropGroup>}
       {system.length > 1 && <PropGroup id="star:system" title="Its system">
-        {system.map((x) => <div key={x.id} className={`row ${x.id === id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'star', id: x.id } })}><span className="swatch" style={{ background: starColour(x.spect) }} />{x.name} <span className="muted">· {starKind(x.spect).toLowerCase()}</span></div>)}
+        {system.map((x) => <div {...asRow} key={x.id} className={`row ${x.id === id ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'star', id: x.id } })}><span className="swatch" style={{ background: starColour(x.spect) }} />{x.name} <span className="muted">· {starKind(x.spect).toLowerCase()}</span></div>)}
       </PropGroup>}
       <PropGroup id="star:held" title="Held by">
       <div data-testid="star-holder">{holder ? <><span className="swatch" style={{ background: holder.color }} />{s.engine!.nameAt(holder.id, s.time) ?? holder.name} <span className="muted">on {fmt(s.time)}</span></> : <span className="muted">Nobody on {fmt(s.time)}</span>}</div>
@@ -90,7 +92,7 @@ export function StarPanel({ id }: { id: number }) {
             <span className="date">{x.t.day === -Infinity ? 'From the beginning' : fmt(x.t)}</span> {e ? <><span className="swatch" style={{ background: e.color }} />{e.name}</> : 'nobody'}{ev && !isBaseEvent(ev.id) ? <span className="muted"> · {ev.name}</span> : null}
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
-              <button className="remove-x" title="Take this change back out" aria-label="Take this change back out" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>
+              <button className="remove-x icon-only" title="Take this change back out" aria-label="Take this change back out" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}><Icon name="close" size={12} /></button>
             </span>
           </div>
         ); })}
@@ -118,7 +120,7 @@ export function StarPanel({ id }: { id: number }) {
       {/* (space-102, D546) The source folded to one word. */}
       {(() => {
         const src = galaxy ? (st.minor || spaceSettingsOf(s.world?.get('map_space', s.spaceId))?.galaxy?.kind === 'invented' ? 'Invented for this map from its seed; not a real star.' : 'Real position, rounded distance; spiral arms after Reid et al. (2014).') : scene.own ? null : solar ? 'Positions for the date viewed, from JPL orbital elements (Standish).' : 'Star positions: HYG database v4.1 (CC BY-SA 4.0).';
-        return src && <div className="star-source muted">Source <Help text={src} /></div>;
+        return src && <div className="star-source muted">Source{'\u00a0'}<Help text={src} /></div>;
       })()}
     </div>
   );

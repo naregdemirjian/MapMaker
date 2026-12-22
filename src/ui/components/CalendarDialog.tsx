@@ -11,6 +11,7 @@ import { calendarDefOf } from '../../world-model/world-settings.ts';
 import { gregorian, instant, calendarOf, calendarProblems, CALENDAR_TEMPLATES, type CalendarDef } from '../../core-time/index.ts';
 import { DateField, NumberField } from '../inputs.tsx';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 const copy = (d: CalendarDef): CalendarDef => JSON.parse(JSON.stringify(d)) as CalendarDef;
 
@@ -126,7 +127,7 @@ function CalendarBody({ onDone, onClose = { current: null } }: { onDone?: () => 
                 <input className="short" value={e.abbr} placeholder="Abbr." onChange={(ev) => era(i, { abbr: ev.target.value })} data-testid={`calendar-era-abbr-${i}`} />
                 <span>from year</span><input className="short" value={String(e.start)} onChange={(ev) => era(i, { start: Math.round(Number(ev.target.value)) || 0 })} data-testid={`calendar-era-start-${i}`} />
                 <label className="check" title="Its years written without the abbreviation (as 1203 for 1203 CE)"><input type="checkbox" checked={!!e.quiet} onChange={(ev) => era(i, { quiet: ev.target.checked || undefined })} /> Leave out {e.abbr.trim() || 'its short name'} after the year</label>
-                <button className="small cal-remove" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })} title={`Remove ${e.name}`} aria-label={`Remove ${e.name}`}>×</button>
+                <button className="small cal-remove icon-only" onClick={() => set({ eras: draft.eras.filter((_, j) => j !== i) })} title={`Remove ${e.name}`} aria-label={`Remove ${e.name}`}><Icon name="close" size={12} /></button>
               </div>
             ))}
             <button className="small" onClick={() => set({ eras: [...draft.eras, { name: 'A new era', abbr: 'NE', start: (draft.eras[draft.eras.length - 1]?.start ?? 0) + 100 }] })} data-testid="calendar-add-era">Add an era</button>

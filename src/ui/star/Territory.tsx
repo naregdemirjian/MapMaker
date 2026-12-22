@@ -18,6 +18,7 @@ import { TERRITORY_TOOLS, SLOT_WORDS, zonesOf, claimOf, giveStars, newEntity, pr
 import { GenPanel, MapChangeLook, EventChanges } from './Changes.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { Help, HelpNote } from '../components/Help.tsx';
+import { Icon } from '../components/Icon.tsx';
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
@@ -46,7 +47,7 @@ export function TerritoryLists() {
       {/* (starmap-36) With one layer, Layers is folded into a small ☰ at the top; a second layer brings the section back. */}
       {layers.length <= 1 && (
         <details className="list-menu" data-testid="territory-list-menu">
-          <summary title="Layers: more than one drawing of who holds what (religion, trade…)">☰</summary>
+          <summary className="button-like icon-only" title="Layers: more than one drawing of who holds what (religion, trade…)"><Icon name="menu" /></summary>
           <div className="popover"><LayersSection /></div>
         </details>
       )}
@@ -61,7 +62,7 @@ export function TerritoryLists() {
               <span className="swatch" style={{ background: e.color }} />
               <span className="grow ellipsis">{e.name}</span>
               {pb?.locked && <span className="tag" title="Locked until it is unlocked in its panel">locked</span>}
-              <span className="muted" title={`Stars held on ${fmt(s.time)}`} data-testid="power-stars">{held.get(e.id) ?? 0} ★</span>
+              <span className="muted" title={`Stars held on ${fmt(s.time)}`} data-testid="power-stars">{held.get(e.id) ?? 0} <Icon name="star" size={12} /></span>
               {keyOf.has(e.id) && <span className="kbd" title={`Press ${keyOf.get(e.id)} to claim stars for ${e.name}`}>{keyOf.get(e.id)}</span>}
             </div>
           );
@@ -87,12 +88,12 @@ export function TerritoryLists() {
       <Section title="Lines and handles" extra={<button className="small" onClick={() => s.set({ tool: 'handle', treatyDraft: [] })} title="Pick the Border handle tool (H), then click empty space" data-testid="new-handle">+ Handle</button>} onAdd={() => s.set({ tool: 'treaty', treatyDraft: [] })} addLabel="Line" help="A treaty line (L) is a line borders may not cross. A handle (H) pulls a border out into empty space, or pushes it back.">
         {b.lines.map((l) => (
           <div key={l.id} className={`row nowrap ${selected('treaty', l.id) ? 'sel' : ''} ${inForce(l, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'treaty', id: l.id } })} data-testid="treaty-row">
-            <span className="glyph">╱</span><span className="grow ellipsis">{l.name}</span>
+            <span className="glyph"><Icon name="line" size={12} /></span><span className="grow ellipsis">{l.name}</span>
           </div>
         ))}
         {b.handles.map((h) => (
           <div key={h.id} className={`row nowrap ${selected('handle', h.id) ? 'sel' : ''} ${inForce(h, s.time) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'handle', id: h.id } })} data-testid="handle-row">
-            <span className="glyph">◈</span><span className="grow ellipsis">{handleName(w, h)}</span>
+            <span className="glyph"><Icon name="handle" size={12} /></span><span className="grow ellipsis">{handleName(w, h)}</span>
           </div>
         ))}
       </Section>
@@ -152,7 +153,7 @@ const SWEEPS: Array<[number, string]> = [[0, 'One star'], [22, 'Narrow sweep'], 
 export function WhenSwitch() {
   const s = useStore();
   const ev = s.recordEventId ? s.world!.get('event', s.recordEventId) : null;
-  if (ev) return <span className="chip when-rec" data-testid="claim-when" title="Every star given or taken goes into the event being recorded">● Into <b>{ev.name}</b></span>;
+  if (ev) return <span className="chip when-rec" data-testid="claim-when" title="Every star given or taken goes into the event being recorded"><Icon name="record" size={12} /> Into <b>{ev.name}</b></span>;
   return (
     <span className={`seg when-switch${s.claimWhen === 'change' ? ' changing' : ''}`} data-testid="claim-when">
       <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
@@ -282,7 +283,7 @@ function Slide({ label, title, value, min, max, sliderMax, step, unit, own, onTr
       <div className="slide-head">
         <span>{label}</span>
         {own === false && <span className="muted">the map's value</span>}
-        {own === true && onReset && <button className="link" onClick={onReset} title="Reset: back to the map's value" data-testid={`${testId}-reset`}>↺ Reset</button>}
+        {own === true && onReset && <button className="link" onClick={onReset} title="Reset: back to the map's value" data-testid={`${testId}-reset`}><Icon name="reset" size={12} /> Reset</button>}
       </div>
       <div className="slide-row">
         <input type="range" min={min} max={top} step={step} value={Math.min(shown, top)}
@@ -339,7 +340,7 @@ function BordersPanel() {
           <Slide key={d.key} label={d.label} title={d.title} value={b.defaults[d.key]} min={LIMITS[d.key][0]} max={LIMITS[d.key][1]} sliderMax={d.sliderMax} step={d.step} unit={d.unit}
             onTry={(v) => previewBorders((x) => { x.defaults = { ...x.defaults, [d.key]: v }; })} onSave={(v) => set({ [d.key]: v })} testId={`map-${d.key}`} />
         ))}
-        <div className="muted small-note"><Help text="Each power can change these in its own panel." label="About these settings" /></div>
+        <div className="muted small-note"><Help said text="Each power can change these in its own panel." label="About these settings" /></div>
         <h4>Between neighbours</h4>
         <Slide label="Gap" title="Empty strip between neighbouring powers, unless a pair sets its own. 0: borders touch." value={b.gap} min={LIMITS.gap[0]} max={LIMITS.gap[1]} sliderMax={6} step={0.1} unit="ly"
           onTry={(v) => previewBorders((x) => { x.gap = v; })} onSave={(v) => set({ gap: v })} testId="map-gap" />
@@ -360,7 +361,7 @@ function BordersPanel() {
         {b.known && !powers.some((p) => (b.powers[p.id]?.known ?? 0) > 0 && (b.known === 'all' || b.known === p.id)) && <div className="muted small-note">Set a power's Known space distance first.</div>}
         <h4>How changes of border look</h4>
         <MapChangeLook />
-        <div className="muted small-note"><Help text="Each event can have its own look: select it on the timeline." label="About this setting" /></div>
+        <div className="muted small-note"><Help said text="Each event can have its own look: select it on the timeline." label="About this setting" /></div>
       </> : <p className="muted">Only hand-drawn areas show. Stars keep their holders; borders return when switched on.</p>}
     </>
   );
@@ -545,7 +546,7 @@ function PlacePanel({ lon, lat }: { lon: number; lat: number }) {
             {isPower(paint) && <button onClick={() => addHandle('pull', paint!.id)} data-testid="place-pull">Pull the chosen power’s border ({paint!.name}) out to here</button>}
             <button onClick={() => addHandle('push', null)} data-testid="place-push">Push every border away from here</button>
           </div>
-          {!isPower(paint) && <div className="muted small-note"><Help text="Choose a power on the left first." label="About pulling a border" /></div>}
+          {!isPower(paint) && <div className="muted small-note"><Help said text="Choose a power on the left first." label="About pulling a border" /></div>}
         </>}
       </div>
     );
@@ -611,7 +612,7 @@ function HandlePanel({ id }: { id: string }) {
   const powers = powersOf(w);
   return (
     <div className="panel" data-testid="handle-panel">
-      <h3>◈ Border handle</h3>
+      <h3><Icon name="handle" /> Border handle</h3>
       <div className="muted small-note">{handleName(w, h)}. {inForceText(h, s.time)} Drag it on the map to move it.</div>
       <label>What it does</label>
       <div className="seg fill">
@@ -651,7 +652,7 @@ function TreatyPanel({ id }: { id: string }) {
   for (let i = 1; i < l.points.length; i++) length += Math.hypot(l.points[i][0] - l.points[i - 1][0], l.points[i][1] - l.points[i - 1][1]);
   return (
     <div className="panel" data-testid="treaty-panel">
-      <h3>╱ {l.name}</h3>
+      <h3><Icon name="line" /> {l.name}</h3>
       <label>Name<TextField value={l.name} onCommit={(name) => up({ name })} testId="treaty-name" focusKey={focusKey} /></label>
       <div className="muted small-note">{l.points.length} points, {length.toFixed(1)} light-years long. {inForceText(l, s.time)} Drag its points on the map to reshape it.</div>
       <h4>Who may not cross it</h4>
@@ -665,7 +666,7 @@ function TreatyPanel({ id }: { id: string }) {
         <StoredDate label="From" value={l.from} onChange={(v) => up({ from: v })} testId="treaty-from" />
         <StoredDate label="Until" value={l.until} onChange={(v) => up({ until: v })} testId="treaty-until" />
       </div>
-      <div className="muted small-note"><Help text="Before this date, borders ignore the line." label="About the date" /></div>
+      <div className="muted small-note"><Help said text="Before this date, borders ignore the line." label="About the date" /></div>
       <div className="buttons"><button onClick={() => startCession(id)} title="Every star on one side passes to another power on a date." data-testid="treaty-cede">Hand over the stars across this line…</button></div>
       <button className="danger" onClick={() => { s.execute((wd) => cmd.deleteTreatyLine(wd, s.layerId, id)); }} data-testid="treaty-delete">Delete this treaty line</button>
     </div>
@@ -752,7 +753,7 @@ export function ClaimContextMenu() {
       <div className="ctx-scroll">
         {powers.map((p, i) => (
           <button key={p.id} onClick={act(() => giveStars([star.id], p.id))} data-testid="menu-give">
-            <span className="tick">{c.owner === p.id ? '✓' : ''}</span><span className="swatch" style={{ background: p.color }} /> <span className="grow">{p.name}</span>{i < 9 && <span className="kbd">{i + 1}</span>}
+            <span className="tick">{c.owner === p.id && <Icon name="check" size={12} />}</span><span className="swatch" style={{ background: p.color }} /> <span className="grow">{p.name}</span>{i < 9 && <span className="kbd">{i + 1}</span>}
           </button>
         ))}
       </div>

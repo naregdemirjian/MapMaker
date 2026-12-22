@@ -6,6 +6,7 @@ import { useStore } from '../store.ts';
 import * as types from '../../domain/event-types.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 /** The colour of a type as a small square (nothing when the type has no colour of its own). */
 export function TypeDot({ typeId }: { typeId: string }) {
@@ -68,17 +69,17 @@ export function EventTypesBody({ compact }: { compact?: boolean }) {
           // (D576, timeline-78) In the Types tab each type is one line, its colour and name; a click opens its settings.
           if (compact && !openIds.includes(t.id)) return (
             <button key={t.id} className="type-line" onClick={() => setOpenIds([...openIds, t.id])} title="Its settings: colour, name, spreading, length" aria-expanded="false" data-testid={`type-row-${t.name}`}>
-              <span className={`swatch${types.typeColor(w, t.id) ? '' : ' unset'}`} style={{ background: types.typeColor(w, t.id) ?? 'transparent' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true">▸</span>
+              <span className={`swatch${types.typeColor(w, t.id) ? '' : ' unset'}`} style={{ background: types.typeColor(w, t.id) ?? 'transparent' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true"><Icon name="right" size={12} /></span>
             </button>
           );
           return (
             <div key={t.id} className={`type-row ${compact ? 'open' : ''}`} data-testid={`type-row-${t.name}`}>
               {compact && <button className="type-line" onClick={() => setOpenIds(openIds.filter((x) => x !== t.id))} aria-expanded="true" title="Fold its settings" data-testid={`type-fold-${t.name}`}>
-                <span className={`swatch${types.typeColor(w, t.id) ? '' : ' unset'}`} style={{ background: types.typeColor(w, t.id) ?? 'transparent' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true">▾</span>
+                <span className={`swatch${types.typeColor(w, t.id) ? '' : ' unset'}`} style={{ background: types.typeColor(w, t.id) ?? 'transparent' }} /><span className="type-line-name">{t.name}</span><span className="muted">{n}</span><span className="muted" aria-hidden="true"><Icon name="down" size={12} /></span>
               </button>}
               <span className="type-color">
                 <input type="color" className={types.typeColor(w, t.id) ? '' : 'unset'} value={types.typeColor(w, t.id) ?? '#4f7ca8'} title={types.typeColor(w, t.id) ? 'Colour on the timeline and in the lists' : 'No colour of its own yet (drawn in the usual blue): click to choose one'} onChange={(e) => s.execute((wd) => types.updateEventType(wd, t.id, { color: e.target.value }))} data-testid={`type-color-${t.name}`} />
-                {st.color && <button className="small link" title={types.BUILTIN_TYPE_COLORS[t.id] ? 'Back to its ready-made colour' : 'No colour of its own (the usual blue)'} onClick={() => s.execute((wd) => types.updateEventType(wd, t.id, { color: null }))}>×</button>}
+                {st.color && <button className="small link icon-only" title={types.BUILTIN_TYPE_COLORS[t.id] ? 'Back to its ready-made colour' : 'No colour of its own (the usual blue)'} onClick={() => s.execute((wd) => types.updateEventType(wd, t.id, { color: null }))}><Icon name="close" size={12} /></button>}
               </span>
               <input key={t.name} defaultValue={t.name} onBlur={(e) => { const v = e.target.value; if (v.trim() && v.trim() !== t.name) { if (s.execute((wd) => types.updateEventType(wd, t.id, { name: v })) === undefined) e.target.value = t.name; } else e.target.value = t.name; }}
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid={`type-name-${t.name}`} />
@@ -116,7 +117,7 @@ export function EventTypesDialog() {
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal wide types" role="dialog" aria-label="Event types" data-testid="event-types-dialog">
-        <div className="modal-head"><h2>Event types</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Event types</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <EventTypesBody />
         <div className="modal-actions"><button onClick={close}>Close</button></div>
       </div>

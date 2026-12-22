@@ -1,5 +1,6 @@
 // The head of the Looks panel (D7001), which never scrolls: what is designed and what a change here goes to, its look,
 // and the strip of its parts.
+import { Icon } from '../../components/Icon.tsx';
 import { useStore, store, type MenuItem } from '../../store.ts';
 import { keyWords } from '../../keys.ts';
 import * as cmd from '../../../domain/commands.ts';
@@ -115,7 +116,7 @@ function LookRow({ sub }: { sub: Subject }) {
         {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
       {same && own && !wears && <button type="button" className="small" onClick={() => void save()} title="Its effects, elevation and strength saved under a name, to give to anything" data-testid="parts-save-effect">Save…</button>}
-      <button type="button" className="small lk-dots" onClick={menu} title="Copy, paste, save" aria-label="Copy, paste, save" data-testid="look-menu">⋯</button>
+      <button type="button" className="small icon-only lk-dots" onClick={menu} title="Copy, paste, save" aria-label="Copy, paste, save" data-testid="look-menu"><Icon name="more" size={12} /></button>
     </span></div>
   );
 }

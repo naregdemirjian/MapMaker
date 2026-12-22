@@ -7,6 +7,7 @@ import { flatOf, setFlat, MARK_NAMES, type FlatLookId } from '../../domain/flat.
 import { LOOK_PARTS, myLook, myLooks, makeLookFor, changeLook, deleteLook, type MyLook } from '../../domain/flat-looks.ts';
 import { PALETTES, paletteOf } from '../../render-engine/flat-draw.ts';
 import { hexOf } from './FlatKinds.tsx';
+import { Icon } from './Icon.tsx';
 
 export const APP_LOOKS: Array<{ id: FlatLookId; name: string }> = [
   { id: 'topographic', name: 'Topographic' }, { id: 'old', name: 'Old map' }, { id: 'blueprint', name: 'Blueprint' }, { id: 'film', name: 'Film (dark)' }, { id: 'plain', name: 'Plain (as before)' },
@@ -64,7 +65,7 @@ export function FlatLookDialog() {
     // (D536, flatcity-99) Kept within the map's own height, so it never covers the timeline below the map.
     <div className="modal-back see-through" style={viewerBox()}>
       <div className="modal flat-look" role="dialog" aria-label="The look's colours" data-testid="flat-look-dialog">
-        <div className="modal-head"><h2>The look's colours</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>The look's colours</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         {!mine && <>
           <p className="muted" data-testid="look-auto-note">{baseName} is one of the app's looks and stays as it is: the first colour you change makes a look of your own from it, and this map is drawn in yours.{myLooks(w).length > 0 ? ' Yours are under Look.' : ''}</p>
           <div className="look-actions"><button className="small" onClick={() => void make()} data-testid="look-make">Make a look of my own from {baseName}…</button></div>

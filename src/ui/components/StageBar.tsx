@@ -11,6 +11,7 @@ import { stepChange } from './Timeline.tsx';
 import { fromApproxYear, toApproxYear } from '../../core-time/index.ts';
 import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
 import type { Framing } from '../stage.ts';
+import { Icon } from './Icon.tsx';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
 export function frameThing(which: Framing): boolean { return frameAny(which); }
@@ -40,9 +41,9 @@ function StageDate() {
   const year = Number.isFinite(s.time.day) ? toApproxYear(s.time) : lo;
   return (
     <span className="stage-date" data-testid="stage-date">
-      <button className="small" onClick={() => stepChange(-1)} title="To the change before" data-testid="stage-date-back">◀</button>
+      <button className="small icon-only" onClick={() => stepChange(-1)} title="To the change before" data-testid="stage-date-back"><Icon name="back" /></button>
       <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="stage-date-field" />
-      <button className="small" onClick={() => stepChange(1)} title="To the next change" data-testid="stage-date-on">▶</button>
+      <button className="small icon-only" onClick={() => stepChange(1)} title="To the next change" data-testid="stage-date-on"><Icon name="play" /></button>
       <input type="range" min={lo} max={hi} step={Math.max(0.01, (hi - lo) / 600)} value={Math.min(hi, Math.max(lo, year))}
         onChange={(e) => s.setTime(fromApproxYear(Number(e.target.value)), true)} onPointerUp={() => s.notify()}
         title="Drag through the history" aria-label="The date viewed" data-testid="stage-date-slider" />

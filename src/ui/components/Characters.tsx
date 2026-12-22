@@ -12,6 +12,7 @@ import { UnitSection } from './CharacterIcons.tsx';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { placeMetaOf } from '../../domain/places.ts';
 import { cityImportance, CITY_RANKS } from '../../render-engine/label-style.ts';
+import { Icon } from './Icon.tsx';
 
 /** How a character placement is recorded: into the event being recorded, or as a change without an event. */
 export function placementMode(): cmd.EditMode {
@@ -67,7 +68,7 @@ export function CharacterSection({ id }: { id: string }) {
         On {fmt(s.time)}: {now ? <><PlaceWords lon={now.lon} lat={now.lat} t={s.time} self={id} />{now.moving ? ' (travelling)' : ''}</> : 'not on the map'}
       </div>
       <div className="buttons">
-        <button onClick={() => s.takeTool({ tool: 'place', placeValue: id })} title={s.pageNow() === 'history' ? undefined : 'History, with the tool to place it in hand'} data-testid="place-character-button">Place on the map…{s.pageNow() === 'history' ? '' : ' ↗'}</button>
+        <button onClick={() => s.takeTool({ tool: 'place', placeValue: id })} title={s.pageNow() === 'history' ? undefined : 'History, with the tool to place it in hand'} data-testid="place-character-button">Place on the map…{s.pageNow() !== 'history' && <> <Icon name="open" size={12} /></>}</button>
         {now && <button onClick={() => s.execute((wd) => cmd.characterLeaves(wd, { spaceId: s.spaceId, entity: id, mode: placementMode() }))} data-testid="character-leaves">{city ? 'Abandon it' : 'Take it off the map'} on {fmt(s.time)}</button>}
         {/* (D549, properties-38) The help in full only while it is not on the map; after, behind a ?. */}
         {track.length > 0 && <Help label="How it is placed">{help}</Help>}
@@ -84,7 +85,7 @@ export function CharacterSection({ id }: { id: string }) {
             <div className="change-line">
               <span className="change-row"><span className="date">{when(wp.t)}</span> · {wp.off ? (city ? 'abandoned' : 'leaves the map') : <PlaceWords lon={wp.lon} lat={wp.lat} t={wp.t.day === -Infinity ? s.time : wp.t} self={id} />}{wp.eventId !== 'evt_base' ? <span className="muted"> · {w.get('event', wp.eventId)?.name}</span> : null}</span>
               {wp.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(wp.t)}>Go to</button>}
-              <button className="remove-x" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, wp.effectId))} title="Remove this place" aria-label="Remove this place">×</button>
+              <button className="remove-x icon-only" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, wp.effectId))} title="Remove this place" aria-label="Remove this place"><Icon name="close" size={12} /></button>
             </div>
             <div className="effect-tools">
               {!city && !wp.off && prev && !prev.off && (

@@ -14,6 +14,7 @@ import { makeView, lonLatToScreen, screenToLonLat } from '../../render-engine/ca
 import { territoryPolygons } from '../../domain/data-export.ts';
 import { boxOf, middleOf } from '../stage.ts';
 import { toPattern, toLand, DRAWING_EFFECTS, type Drawing, type DrawStroke, type TextShape, type Pt } from '../../domain/drawings.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** The drawing designed: of the country chosen, the one chosen in its parts (null: none, or no longer there). */
 export function drawingNow(s = store): { owner: string; drawing: Drawing } | null {
@@ -114,7 +115,7 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
         <div key={k} className="drawing-effect" data-testid={`drawing-effect-${k}`}>
           <div className="drawing-effect-head">
             <label className="check"><input type="checkbox" checked={e.on} onChange={(ev) => setAt(k, { on: ev.target.checked })} data-testid={`drawing-effect-${k}-on`} /> {EFFECTS[e.kind].name}</label>
-            <button className="small danger" onClick={() => put(d.effects.filter((_, j) => j !== k))} title="Take this effect away" data-testid={`drawing-effect-${k}-remove`}>×</button>
+            <button className="small danger icon-only" onClick={() => put(d.effects.filter((_, j) => j !== k))} title="Take this effect away" data-testid={`drawing-effect-${k}-remove`}><Icon name="close" size={12} /></button>
           </div>
           <div className="two">
             {EFFECTS[e.kind].fields.filter((f) => f.key !== 'light' && f.key !== 'spread').map((f) => {
@@ -148,7 +149,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
   const set = (patch: Partial<Omit<Drawing, 'id' | 'shapes'>>) => editLook((wd) => cmd.updateDrawing(wd, owner, d.id, patch));
   return (
     <div className="lk-fields" data-testid="looks-drawing">
-        <div className="lk-foot"><button className="small" onClick={() => s.set({ drawingId: null, lookPart: 'drawings' })} title={`All the drawings of ${e.name}`} data-testid="drawing-owner">‹ All its drawings</button></div>
+        <div className="lk-foot"><button className="small" onClick={() => s.set({ drawingId: null, lookPart: 'drawings' })} title={`All the drawings of ${e.name}`} data-testid="drawing-owner"><Icon name="left" size={12} /> All its drawings</button></div>
         <Row label="Name"><input defaultValue={d.name} key={d.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== d.name) set({ name: v }); }} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} data-testid="drawing-name" /></Row>
         <LineAndFill stroke={d.stroke} fill={d.fill} onStroke={(stroke) => set({ stroke })} onFill={(fill) => set({ fill })} prefix="drawing" />
         <Row label="Strength (%)"><Percent value={d.opacity} def={1} step={1} onCommit={(v) => set({ opacity: v })} testId="drawing-opacity" /></Row>
@@ -166,7 +167,7 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
           {d.shapes.map((sh, k) => sh.kind !== 'text' ? null : (
             <div key={k} className="drawing-text" data-testid={`drawing-text-${k}`}>
               <TextFields t={sh} prefix={`drawing-text-${k}`} set={(patch) => editLook((wd) => cmd.updateDrawingShape(wd, owner, d.id, k, { ...sh, ...patch }))} />
-              <button className="small danger" onClick={() => editLook((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}>×</button>
+              <button className="icon-only small danger" onClick={() => editLook((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}><Icon name="close" size={12} /></button>
             </div>
           ))}
           <Help text="Fill colour, outlined by the line. With Select: drag to move, double-click to edit." />

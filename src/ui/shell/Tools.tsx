@@ -34,6 +34,7 @@ import { ToolIcon } from './ToolIcon.tsx';
 import { fmt } from '../inputs.tsx';
 import { outlinerLists } from '../panels/Lists.tsx';
 import { DrawToolOptions } from '../panels/DrawingLooks.tsx';
+import { Icon } from '../components/Icon.tsx';
 
 /** The biomes a brush can paint (D169), by their names. */
 const BIOME_NAMES: Record<Biome, string> = { ice: 'Ice', tundra: 'Tundra', boreal: 'Northern forest', forest: 'Forest', grass: 'Grassland', steppe: 'Steppe', desert: 'Desert', savanna: 'Savanna', rainforest: 'Rainforest', rock: 'Bare rock' };
@@ -55,7 +56,7 @@ function PenControls() {
         <button className="small primary" disabled={d.points.length < 3} onClick={() => s.finishDraft()} data-testid="draft-finish">Finish <span className="key">Enter</span></button>
         {/* (D537, history-90, D539 history-107) At once, with Undo in the note; called Delete, as everywhere. */}
         <button className="small danger" onClick={() => { const copy = d; s.discardDraft(d.id); s.result(`Deleted “${copy.name}”`, { label: 'Undo', run: () => s.restoreDraft(copy) }); }} data-testid="draft-discard">Delete draft</button>
-        <FoldOut label={<>Drafts{others.length ? ` (${others.length + 1})` : ''} ▾</>} title="This draft's name, Put back, a new draft, the other drafts" testId="draft-more">
+        <FoldOut label={<>Drafts{others.length ? ` (${others.length + 1})` : ''}</>} title="This draft's name, Put back, a new draft, the other drafts" testId="draft-more">
           <div className="pen-drafts">
             <label>Name <input className="draft-name" value={d.name} onChange={(e) => s.renameDraft(d.id, e.target.value)} title="Name of this draft" data-testid="draft-name" /></label>
             <span className="muted">{d.points.length} points</span>
@@ -346,9 +347,9 @@ export function ToolOptions() {
     {rec && !(s.pageNow() === 'history' && s.panelOpen('timebar')) && (
       <div className="record-banner" data-testid="recording">
         {/* (D499, scale-19) The name first, all of it on hover; the explanation gives way. */}
-        <span className="rec-text" title={`Recording into “${rec.name}”`}>● Recording into “{rec.name}”</span>
+        <span className="rec-text" title={`Recording into “${rec.name}”`}><Icon name="record" size={12} /> Recording into “{rec.name}”</span>
         <RecordWords rec={rec} />
-        <FoldOut label="Each change ▾" title="How long each change you record takes" testId="record-length-more"><RecordLengthControls /></FoldOut>
+        <FoldOut label="Each change" title="How long each change you record takes" testId="record-length-more"><RecordLengthControls /></FoldOut>
         <button onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop <span className="key">{keyWords('Ctrl+Shift+E')}</span></button>
       </div>
     )}
@@ -412,7 +413,7 @@ function SculptToolOptions() {
           <option value="dated">from {fmt(s.time)} on</option>
         </select>
       </label>
-      <button className="small row-more" onClick={clearAll} title="More: remove all strokes" aria-label="More for Terrain" data-testid="sculpt-more">⋯</button>
+      <button className="small row-more icon-only" onClick={clearAll} title="More: remove all strokes" aria-label="More for Terrain" data-testid="sculpt-more"><Icon name="more" /></button>
     </div>
   );
 }

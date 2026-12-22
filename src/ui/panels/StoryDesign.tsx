@@ -19,7 +19,7 @@ import type { World } from '../../world-model/world.ts';
 import { storyNow, storyIdOf, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
 import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
 import { PicturesSection } from '../components/Pictures.tsx';
-import { Icon, STORY_ICONS, storyExport, addSection } from '../components/StoryLine.tsx';
+import { StoryIcon, STORY_ICONS, storyExport, addSection } from '../components/StoryLine.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { holderOf } from '../shell/dock.ts';
 import { RECIPES, readyRecipes, waitingRecipes } from '../../domain/story-recipes.ts';
@@ -29,6 +29,7 @@ import { eventTypes, eventsByType, typeColor } from '../../domain/event-types.ts
 import { newItem } from '../../domain/story.ts';
 import { titleBox } from '../components/StoryDesignItems.tsx';
 import { isPartLine, partLineName } from '../../domain/takes-part.ts';
+import { Icon, Fold } from '../components/Icon.tsx';
 
 // (D523, timeline-138) Sizes as plain numbers: 'px' is screen talk; other units (°, %) stay.
 const fmt = (v: number, unit?: string) => `${Math.round(v * 100) / 100}${unit && unit !== 'px' ? unit : ''}`;
@@ -111,7 +112,7 @@ function Row({ label, changed, reset, tip, children }: { label: string; changed?
     <label className={`sd-field ${changed ? 'changed' : ''}`} title={tip}>
       <span>{label}</span>
       <span className="sd-colour">{children}</span>
-      {reset ? <button type="button" className="small" disabled={!changed} title="Back to the theme's" aria-label={`${label}: back to the theme's`} onClick={(e) => { e.preventDefault(); reset(); }} style={{ visibility: changed ? 'visible' : 'hidden' }}>↺</button> : <span />}
+      {reset ? <button type="button" className="small icon-only" disabled={!changed} title="Back to the theme's" aria-label={`${label}: back to the theme's`} onClick={(e) => { e.preventDefault(); reset(); }} style={{ visibility: changed ? 'visible' : 'hidden' }}><Icon name="reset" size={12} /></button> : <span />}
     </label>
   );
 }
@@ -219,7 +220,7 @@ export function StoryDesignPanel() {
         ...(id ? [{ label: 'Rename…', run: async () => { const n = await store.askText('Rename the story line', 'New name', all.find((x) => x.id === id)?.name ?? '', 'Rename'); if (n) store.execute((w) => renameStory(w, id, n)); } },
           // (D524, timeline-119) Said, with Undo.
           { label: 'Delete this story line', run: () => { const name = all.find((x) => x.id === id)?.name ?? 'The story line'; store.execute((w) => deleteStory(w, id)); store.set({ storyId: null, storyItem: null }); store.result(`"${name}" deleted`, { label: 'Undo', run: () => store.undo() }); } }] : []),
-      ])} data-testid="sd-more">⋯</button>
+      ])} data-testid="sd-more"><Icon name="more" /></button>
     </div>
   );
 
@@ -258,7 +259,7 @@ export function StoryDesignPanel() {
       <input type="search" className="sd-find" placeholder="Find a setting" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} data-testid="sd-find" />
       {!q && (
         <section className="sd-sec">
-          <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span>{open.shown ? '▾' : '▸'}</span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
+          <header onClick={() => setOpen((o) => ({ ...o, shown: !o.shown }))}><span><Fold open={open.shown} /></span><b>What is shown <small>lines, spacing, hidden events</small></b></header>
           {open.shown && <div className="sd-fields">
             <Row label="A line for" tip="Each who takes part: a line for each country, character or name ticked in an event's Properties (Who takes part); an event with several is on each of their lines, joined. Each country: a line for each country of the map, from its first land to its last. Each character: a line for each character placed on the map, the lines meeting where they are at one place at one time, the place named. Each branch: the main timeline and each branch, a branch forking off dashed at its date"><select value={settings.lines} onChange={(e) => { const v = e.target.value as StorySettings['lines']; changeStory((x) => ({ ...x, lines: v, ...(v === 'takesPart' || v === 'characters' ? { meet: x.meet ?? true } : v === 'countries' || v === 'branches' ? { meet: false } : {}) }), v === 'takesPart' ? 'A line for each who takes part' : v === 'countries' ? 'A line for each country' : v === 'characters' ? 'A line for each character' : v === 'branches' ? 'A line for each branch' : 'A line per group'); }} data-testid="sd-lines"><option value="one">The whole story</option><option value="groups">Each group</option><option value="takesPart">Each who takes part</option><option value="countries">Each country (from the map)</option><option value="characters">Each character (from the map)</option><option value="branches">Each branch (what-ifs)</option></select></Row>
             {settings.lines === 'countries' && <Row label="Countries" tip="Each country's line runs from its first land on the map to its last, bending off the one it broke away from and into the one it joined; an event is on the lines of the countries ticked as taking part and of those its changes name"><select value={settings.allCountries ? 'all' : 'events'} onChange={(e) => { const all = e.target.value === 'all'; changeStory((x) => { const { allCountries: _a, ...rest } = x; return all ? { ...rest, allCountries: true } : rest; }, all ? 'Every country on the story line' : 'Only countries with events'); }} data-testid="sd-countries"><option value="events">Those with events</option><option value="all">Every country of the time shown</option></select></Row>}
@@ -279,13 +280,13 @@ export function StoryDesignPanel() {
       )}
       {!q && (
         <section className="sd-sec" data-testid="sd-sec-list">
-          <header onClick={() => setOpen((o) => ({ ...o, secList: !o.secList }))}><span>{open.secList ? '▾' : '▸'}</span><b>Sections{settings.sections.length ? ` (${settings.sections.length})` : ''} <small>ages, books: bands across all lines</small></b></header>
+          <header onClick={() => setOpen((o) => ({ ...o, secList: !o.secList }))}><span><Fold open={open.secList} /></span><b>Sections{settings.sections.length ? ` (${settings.sections.length})` : ''} <small>ages, books: bands across all lines</small></b></header>
           {open.secList && <SectionList world={world} settings={settings} st={st} />}
         </section>
       )}
       {!q && (
         <section className="sd-sec" data-testid="sd-sec-icons">
-          <header onClick={() => setOpen((o) => ({ ...o, icons: !o.icons }))}><span>{open.icons ? '▾' : '▸'}</span><b>Icons for types <small>a mark on the stops of each type of event</small></b></header>
+          <header onClick={() => setOpen((o) => ({ ...o, icons: !o.icons }))}><span><Fold open={open.icons} /></span><b>Icons for types <small>a mark on the stops of each type of event</small></b></header>
           {open.icons && <div className="sd-fields">
             {(() => {
               const counts = eventsByType(world), list = eventTypes(world).filter((t) => (counts.get(t.id) ?? 0) > 0);
@@ -308,7 +309,7 @@ export function StoryDesignPanel() {
       )}
       {!q && (
         <section className="sd-sec" data-testid="sd-sec-page">
-          <header onClick={() => setOpen((o) => ({ ...o, page: !o.page }))}><span>{open.page ? '▾' : '▸'}</span><b>Saving <small>the page for "On the page"</small></b></header>
+          <header onClick={() => setOpen((o) => ({ ...o, page: !o.page }))}><span><Fold open={open.page} /></span><b>Saving <small>the page for "On the page"</small></b></header>
           {open.page && <div className="sd-fields">
             {(() => {
               const pg = settings.page, set = (patch: Partial<typeof pg>, label: string) => changeStory((x) => ({ ...x, page: { ...x.page, ...patch } }), label);
@@ -332,7 +333,7 @@ export function StoryDesignPanel() {
         return (
           <section key={sec.id} className="sd-sec" data-testid={`sd-sec-${sec.id}`}>
             <header onClick={() => setOpen((o) => ({ ...o, [sec.id]: !o[sec.id] }))}>
-              <span>{isOpen ? '▾' : '▸'}</span><b>{sec.name} <small>{sec.hint}</small></b>
+              <span><Fold open={isOpen} /></span><b>{sec.name} <small>{sec.hint}</small></b>
               {changed && <span className="sd-changed" title="Changed from the theme" />}
               {changed && <button className="small" title={`${sec.name}: all back to the theme's`} onClick={(e) => { e.stopPropagation(); changeStory((x) => { const rest = { ...x.style }; delete rest[sec.id]; return { ...x, style: rest }; }, `${sec.name}: back to the theme's`); }}>Reset</button>}
             </header>
@@ -494,23 +495,23 @@ export function StoryDesignPanel() {
   const added = (
     <>
       <div className="sd-add">
-        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-picture"]')?.click())} data-testid="sd-add-picture"><Icon d={STORY_ICONS.picture} /> Picture</button>
-        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click())} title="Faint, behind everything, only for working: never exported"><Icon d={STORY_ICONS.reference} /> Reference picture</button>
-        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'note' }))} title="Then click on the story line where it goes"><Icon d={STORY_ICONS.note} /> Note</button>
-        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'text' }))} title="Then click on the story line where they go"><Icon d={STORY_ICONS.text} /> Words</button>
-        <button className="small" onClick={() => addDesign('title')} title="A heading that says the story line's name and years, and follows them" data-testid="sd-add-title"><Icon d={STORY_ICONS.title} /> Title</button>
-        <button className="small" onClick={() => addDesign('key')} title="A key of the lines and types of events, which follows them" data-testid="sd-add-key"><Icon d={STORY_ICONS.key} /> Key</button>
-        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'link' }))} title="Then drag from an event, a picture or a note to another"><Icon d={STORY_ICONS.link} /> Line</button>
-        <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><Icon d={STORY_ICONS.eye} /> Show reference pictures</button>
+        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-picture"]')?.click())} data-testid="sd-add-picture"><StoryIcon d={STORY_ICONS.picture} /> Picture</button>
+        <button className="small" onClick={() => onStory(() => document.querySelector<HTMLInputElement>('[data-testid="sl-add-reference"]')?.click())} title="Faint, behind everything, only for working: never exported"><StoryIcon d={STORY_ICONS.reference} /> Reference picture</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'note' }))} title="Then click on the story line where it goes"><StoryIcon d={STORY_ICONS.note} /> Note</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'text' }))} title="Then click on the story line where they go"><StoryIcon d={STORY_ICONS.text} /> Words</button>
+        <button className="small" onClick={() => addDesign('title')} title="A heading that says the story line's name and years, and follows them" data-testid="sd-add-title"><StoryIcon d={STORY_ICONS.title} /> Title</button>
+        <button className="small" onClick={() => addDesign('key')} title="A key of the lines and types of events, which follows them" data-testid="sd-add-key"><StoryIcon d={STORY_ICONS.key} /> Key</button>
+        <button className="small" onClick={() => onStory(() => store.set({ storyTool: 'link' }))} title="Then drag from an event, a picture or a note to another"><StoryIcon d={STORY_ICONS.link} /> Line</button>
+        <button className={`small ${s.storyRefs ? 'on' : ''}`} onClick={() => store.set({ storyRefs: !s.storyRefs })} aria-pressed={s.storyRefs}><StoryIcon d={STORY_ICONS.eye} /> Show reference pictures</button>
       </div>
       {!settings.items.length && <p className="sd-note">Nothing added yet. Use the buttons above to add a picture, a note, words or a line.</p>}
       <div className="sd-list">
         {[...settings.items].reverse().map((it) => (
           <div key={it.id} className={`sd-row ${s.storyItem === it.id ? 'on' : ''}`} onClick={() => show(it)} onDoubleClick={() => store.set({ storyTab: 'chosen' })} data-testid="sd-item-row">
-            <Icon d={STORY_ICONS[it.kind === 'picture' ? (it.reference ? 'reference' : 'picture') : it.kind]} size={14} />
+            <StoryIcon d={STORY_ICONS[it.kind === 'picture' ? (it.reference ? 'reference' : 'picture') : it.kind]} size={14} />
             <span>{itemName(world, settings.items, it)}</span>
-            {it.kind !== 'link' && <button className={`small ${it.locked ? 'on' : ''}`} title={it.locked ? 'Unlock' : 'Lock in place'} onClick={(e) => { e.stopPropagation(); changeStory(setItem(it.id, { locked: !it.locked } as Partial<StoryItem>), it.locked ? 'Unlock' : 'Lock in place'); }}><Icon d={it.locked ? STORY_ICONS.lock : STORY_ICONS.unlock} size={13} /></button>}
-            <button className="small" title="Delete" onClick={(e) => { e.stopPropagation(); removeItems([it.id]); }}>×</button>
+            {it.kind !== 'link' && <button className={`small ${it.locked ? 'on' : ''}`} title={it.locked ? 'Unlock' : 'Lock in place'} onClick={(e) => { e.stopPropagation(); changeStory(setItem(it.id, { locked: !it.locked } as Partial<StoryItem>), it.locked ? 'Unlock' : 'Lock in place'); }}><StoryIcon d={it.locked ? STORY_ICONS.lock : STORY_ICONS.unlock} size={13} /></button>}
+            <button className="small icon-only" title="Delete" onClick={(e) => { e.stopPropagation(); removeItems([it.id]); }}><Icon name="close" size={12} /></button>
           </div>
         ))}
       </div>
@@ -549,7 +550,7 @@ function SectionList({ world, settings, st }: { world: World; settings: StorySet
         return (
           <div key={sec.id} className="sd-section" data-testid="sd-section">
             <div className="sd-section-head"><Words value={sec.name} placeholder={ev?.name ?? 'A name'} testId="sd-section-name" onCommit={(v) => set(sec.id, { name: v.trim() }, 'Rename a section')} />
-              <button className="small" title={sec.event ? 'Remove the section (its event is shown again)' : 'Remove the section'} aria-label="Remove the section" onClick={() => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Remove a section')} data-testid="sd-section-remove">✕</button></div>
+              <button className="small icon-only" title={sec.event ? 'Remove the section (its event is shown again)' : 'Remove the section'} aria-label="Remove the section" onClick={() => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Remove a section')} data-testid="sd-section-remove"><Icon name="close" size={12} /></button></div>
             {sec.event ? <Row label="Follows" tip="The section has the event's dates, and is drawn instead of it"><span className="sd-follows">{ev ? ev.name : 'An event no longer there'}</span></Row> : <>
               <Row label="From"><DateField value={sec.start !== undefined ? instant(sec.start) : null} onChange={(t) => t && set(sec.id, { start: t.day }, 'A section\'s start')} testId="sd-section-start" /></Row>
               <Row label="To" tip="Left empty: until the next section begins (or the story ends)"><DateField value={sec.end !== undefined ? instant(sec.end) : null} allowEmpty placeholder="Until the next" onChange={(t) => set(sec.id, { end: t ? t.day : undefined }, 'A section\'s end')} testId="sd-section-end" /></Row>

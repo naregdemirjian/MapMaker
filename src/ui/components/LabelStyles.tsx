@@ -1,4 +1,5 @@
 // Editing the look of country labels: the general style (all labels) and each country's own.
+import { Icon } from './Icon.tsx';
 import { ResetButton } from '../shell/Reset.tsx';
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
@@ -125,7 +126,7 @@ export function LabelStyleDialog({ onClose }: { onClose: () => void }) {
     // (dialogs-8, D552) At the right, the map left clear: the labels are judged on it while they are set.
     <div className="modal-back see-through">
       <div className="modal" role="dialog" aria-label="Names and labels" data-testid="label-style-dialog">
-        <div className="modal-head"><h2>Names and labels</h2><button className="close" onClick={onClose} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Names and labels</h2><button className="close icon-only" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <Help text="One country's own look: select it, then open Label in Looks." />
         <AllLabelsSection />
         <h4>Cities</h4>

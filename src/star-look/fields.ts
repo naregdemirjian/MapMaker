@@ -8,20 +8,20 @@ export type LookValues = Record<string, LookValue>;
 
 export type CategoryId = 'background' | 'grid' | 'stars' | 'names' | 'territory' | 'routes' | 'places' | 'legend' | 'depth' | 'motion';
 
-export interface Category { id: CategoryId; name: string; icon: string; note: string }
+export interface Category { id: CategoryId; name: string; note: string }
 
 /** The categories of Style mode, in the order they are listed. */
 export const CATEGORIES: Category[] = [
-  { id: 'background', name: 'Background', icon: '▧', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
-  { id: 'grid', name: 'Grid and guides', icon: '◎', note: 'Distance rings or a square or hexagon grid, its labels, the compass' },
-  { id: 'stars', name: 'Stars', icon: '✦', note: 'Size, colour, glow and symbols; which stars show' },
-  { id: 'names', name: 'Star names', icon: 'Aa', note: 'Typeface, size, outline; which names show and where they sit' },
-  { id: 'territory', name: 'Territory', icon: '▰', note: 'Fill, pattern, glows, border lines, the lettering of names' },
-  { id: 'routes', name: 'Routes', icon: '⌒', note: 'For each kind of route: line, dashes, arrows, glow, arcs, labels, the traveller' },
-  { id: 'places', name: 'Places and regions', icon: '◆', note: 'Symbols of places, free text, range rings, the clouds and edges of regions' },
-  { id: 'legend', name: 'Legend and titles', icon: '▤', note: 'Title block, legend, scale bar, compass, date stamp' },
-  { id: 'depth', name: 'Depth', icon: '⇅', note: 'Heights, stalks, tilt view' },
-  { id: 'motion', name: 'War fronts', icon: '▶', note: 'The colour and glow of a sweeping war front (how a change plays is chosen in Territory)' },
+  { id: 'background', name: 'Background', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
+  { id: 'grid', name: 'Grid and guides', note: 'Distance rings or a square or hexagon grid, its labels, the compass' },
+  { id: 'stars', name: 'Stars', note: 'Size, colour, glow and symbols; which stars show' },
+  { id: 'names', name: 'Star names', note: 'Typeface, size, outline; which names show and where they sit' },
+  { id: 'territory', name: 'Territory', note: 'Fill, pattern, glows, border lines, the lettering of names' },
+  { id: 'routes', name: 'Routes', note: 'For each kind of route: line, dashes, arrows, glow, arcs, labels, the traveller' },
+  { id: 'places', name: 'Places and regions', note: 'Symbols of places, free text, range rings, the clouds and edges of regions' },
+  { id: 'legend', name: 'Legend and titles', note: 'Title block, legend, scale bar, compass, date stamp' },
+  { id: 'depth', name: 'Depth', note: 'Heights, stalks, tilt view' },
+  { id: 'motion', name: 'War fronts', note: 'The colour and glow of a sweeping war front (how a change plays is chosen in Territory)' },
 ];
 
 export type FieldType = 'color' | 'num' | 'bool' | 'pick' | 'font';

@@ -1,7 +1,7 @@
 // The Timeline page's small map (timeline-93, -94): folded down to its tab there, and filled from top to bottom.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillingCamera, defaultCamera, makeView } from '../src/render-engine/camera.ts';
+import { fillingCamera, keptOnMap, defaultCamera, makeView } from '../src/render-engine/camera.ts';
 import { canFoldGroup, VIEWER } from '../src/ui/shell/dock.ts';
 
 test('the small map of the Earth fills its panel from top to bottom, and goes no further than a pole (timeline-94)', () => {
@@ -28,4 +28,15 @@ test('only on the Timeline page can the small map fold down to its tab (timeline
   assert.equal(canFoldGroup([VIEWER], 'timeline'), true);
   assert.equal(canFoldGroup([VIEWER], 'history'), false);
   assert.equal(canFoldGroup(['groups', 'types'], 'history'), true);
+});
+
+test('(D665) a view brought to a place leaves no empty band over a pole, at the zoom it has', () => {
+  const W = 1280, H = 928, cam = { ...defaultCamera(), lat: 35, lon: 84, zoom: 1.19 };
+  const c = keptOnMap(cam, W, H), top = makeView(c, W, H).projection([84, 90])!;
+  assert.equal(c.zoom, cam.zoom);
+  assert.ok(top[1] <= 0.5 && top[1] > -1, `the pole at the frame's edge (${top[1]})`);
+  // A place far from the poles, and a map less tall than the frame: as they are.
+  const mid = { ...cam, lat: 5 }, whole = { ...cam, zoom: 0 };
+  assert.equal(keptOnMap(mid, W, H), mid);
+  assert.equal(keptOnMap(whole, W, H), whole);
 });

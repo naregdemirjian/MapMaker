@@ -6,6 +6,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
 import { isKeyValue, tracksOf, trackIdOf, withKey, withoutKey, writeRow, type PathStep, type RestyleTable, type TrackAt } from '../../presentation/shot-looks.ts';
+import { Icon } from './Icon.tsx';
 
 /** The row whose looks the fields inside set, the way from it to them, and the name of that part ("Drop shadow"). */
 export interface KeyPlace { table: RestyleTable; id: string; base: PathStep[]; label: string; make?: boolean }
@@ -58,7 +59,7 @@ export function Keyed({ path, value, label, testId, children }: { path: PathStep
   return (
     <span className="keyed" onFocusCapture={mark} onPointerDownCapture={mark} onChangeCapture={mark} onKeyDownCapture={mark} onBlur={() => { if (s.keyEditing === id) s.keyEditing = null; }}>
       {children}
-      <button type="button" className={`key-button ${track ? 'animated' : ''} ${here ? 'here' : ''}`} onClick={press} title={title} aria-label={title} data-testid={`${testId ?? `key-${pathName(full)}`}-key`}>{here ? '◆' : '◇'}</button>
+      <button type="button" className={`icon-only key-button ${track ? 'animated' : ''} ${here ? 'here' : ''}`} onClick={press} title={title} aria-label={title} data-testid={`${testId ?? `key-${pathName(full)}`}-key`}><Icon name={here ? 'key' : 'key-empty'} size={12} /></button>
     </span>
   );
 }

@@ -24,6 +24,7 @@ import { saveShot, withCue } from '../shot-edit.ts';
 import { startShotExport, ShotExportPlace, exportUnits, exportGuessWords } from '../components/ExportJob.tsx';
 import { JobBar } from '../components/Jobs.tsx';
 import { progressWords } from '../jobs.ts';
+import { Icon, Fold } from '../components/Icon.tsx';
 
 export function ShotsPanel() {
   const s = useStore();
@@ -65,12 +66,12 @@ export function ShotsPanel() {
 const closed = new Set<string>(['look-settings']);
 
 /** A part of the panel that can be folded away (remembered while the program runs). */
-function Fold({ id, title, children, extra, help }: { id: string; title: string; children: ReactNode; extra?: ReactNode; help?: ReactNode }) {
+function Part({ id, title, children, extra, help }: { id: string; title: string; children: ReactNode; extra?: ReactNode; help?: ReactNode }) {
   const [, force] = useState(0);
   const open = !closed.has(id);
   return (
     <div className={`fold ${open ? 'open' : ''}`} data-testid={`fold-${id}`}>
-      <h4 className="fold-head" onClick={() => { if (open) closed.add(id); else closed.delete(id); force((n) => n + 1); }}><span>{open ? '▾' : '▸'} {title}</span>{help && <span onClick={(e) => e.stopPropagation()}><Help text={help} label={`About ${title}`} /></span>}{extra}</h4>
+      <h4 className="fold-head" onClick={() => { if (open) closed.add(id); else closed.delete(id); force((n) => n + 1); }}><span><Fold open={open} /> {title}</span>{help && <span onClick={(e) => e.stopPropagation()}><Help text={help} label={`About ${title}`} /></span>}{extra}</h4>
       {open && <div className="fold-body">{children}</div>}
     </div>
   );
@@ -92,7 +93,7 @@ function StarChooser({ ids, onChange, testId }: { ids: string[]; onChange: (ids:
   const named = s.scene.stars.filter((x) => x.name && !x.numbered).sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
   return (
     <div className="chips">
-      {ids.map((id) => <span key={id} className="chip">{s.scene.byId.get(id)?.name ?? id}<button className="link" onClick={() => onChange(ids.filter((x) => x !== id))} title="Leave this star out">×</button></span>)}
+      {ids.map((id) => <span key={id} className="chip">{s.scene.byId.get(id)?.name ?? id}<button className="link icon-only" onClick={() => onChange(ids.filter((x) => x !== id))} title="Leave this star out"><Icon name="close" size={12} /></button></span>)}
       <select value="" onChange={(e) => e.target.value && onChange([...ids, e.target.value])} data-testid={testId}>
         <option value="">Add a star…</option>
         {named.filter((x) => !ids.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -164,7 +165,7 @@ function HistoryKeys({ shot, id }: { shot: ShotSettings; id: string }) {
   const eases = new Set(keys.slice(0, last).map((k) => k.ease ?? 'glide'));
   const pace: Ease | '' = eases.size === 1 ? [...eases][0] : '';
   return (
-    <Fold id="history" title="History shown" help={'Each key fixes the date shown then; history runs between keys, a hold pauses it.'}>
+    <Part id="history" title="History shown" help={'Each key fixes the date shown then; history runs between keys, a hold pauses it.'}>
       <label title="Sets how history moves between every pair of keys at once">Pacing
         <select value={pace} onChange={(e) => { if (e.target.value) setKeys(keys.map((k, i) => (i < last ? { ...k, ease: e.target.value as Ease } : k))); }} data-testid="time-pacing">
           {pace === '' && <option value="">Mixed</option>}
@@ -177,7 +178,7 @@ function HistoryKeys({ shot, id }: { shot: ShotSettings; id: string }) {
             <button className="link key-time" onClick={() => s.set({ shotFrame: k.frame, presentCamera: null, playing: false })} title="Go to this key">{i === 0 ? 'From' : i === last ? 'To' : secs(k.frame, shot.fps)}</button>
             <DateField value={fromJSONValue(k.at)} onChange={(t) => setAt(k.frame, t)} testId={i === 0 ? 'shot-from' : i === last ? 'shot-to' : `time-key-${i}`} />
             {i < last ? <EaseSelect value={k.ease} onChange={(e) => setKeys(keys.map((x) => (x.frame === k.frame ? { ...x, ease: e } : x)))} testId={`time-ease-${i}`} /> : <span />}
-            {i > 0 && i < last ? <button className="link" title="Take this key out" onClick={() => setKeys(withoutKey(keys, k.frame))}>×</button> : <span />}
+            {i > 0 && i < last ? <button className="link icon-only" title="Take this key out" onClick={() => setKeys(withoutKey(keys, k.frame))}><Icon name="close" size={12} /></button> : <span />}
             {i < last && <div className="key-speed muted">{speedText(shot, i)}</div>}
           </div>
         ))}
@@ -186,7 +187,7 @@ function HistoryKeys({ shot, id }: { shot: ShotSettings; id: string }) {
         <button onClick={() => setKeys(withKey(keys, { frame: here, at: toJSONValue(timeAt(shot, here)) }))} disabled={here === 0 || here === shot.frames - 1} title="Adds a key here; change its date to speed history up or slow it down." data-testid="add-time-key">Add a key here</button>
         <button onClick={() => setKeys(holdAt(shot, here, shot.fps))} disabled={here >= shot.frames - 2} title="History pauses here 1 s; the rest plays faster to arrive on time." data-testid="hold-time">Hold here for 1 s</button>
       </div>
-    </Fold>
+    </Part>
   );
 }
 
@@ -209,7 +210,7 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
   const setKeys = (camera: ShotSettings['camera']) => saveShot(id, { ...shot, camera });
   const store_ = (frame: number) => { setKeys(withKey(keys, { frame, camera: { ...live } })); s.set({ presentCamera: null, shotFrame: frame }); };
   return (
-    <Fold id="camera" title="Camera" help={<>Drag to pan, scroll to zoom{starMap ? '; middle button or Alt+right-drag turns and tilts' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
+    <Part id="camera" title="Camera" help={<>Drag to pan, scroll to zoom{starMap ? '; middle button or Alt+right-drag turns and tilts' : ''}, then store it at a key. The camera moves from key to key: pan, zoom, turn{starMap ? ' and tilt' : ''}.</>}>
       {/* (starmap-57) Turn and tilt first, then the buttons that store them; a view not yet stored says so. */}
       <div className="two">
         <label>Turn (degrees)<input type="number" value={Math.round(live.rotation)} onChange={(e) => s.set({ presentCamera: { ...live, rotation: Number(e.target.value) } })} data-testid="shot-rotation" /></label>
@@ -227,7 +228,7 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
             <button className="link key-time" onClick={() => s.set({ shotFrame: k.frame, presentCamera: null, playing: false })} title="Go to this key">{i === 0 ? 'Start' : i === last ? 'End' : secs(k.frame, shot.fps)}</button>
             <span className="key-words">{cameraWords(k.camera, starMap)}</span>
             {i < last ? <EaseSelect value={k.ease} onChange={(e) => setKeys(keys.map((x) => (x.frame === k.frame ? { ...x, ease: e } : x)))} testId={`camera-ease-${i}`} /> : <span />}
-            {i > 0 && i < last ? <button className="link" title="Take this key out" onClick={() => setKeys(withoutKey(keys, k.frame))}>×</button> : <span />}
+            {i > 0 && i < last ? <button className="link icon-only" title="Take this key out" onClick={() => setKeys(withoutKey(keys, k.frame))}><Icon name="close" size={12} /></button> : <span />}
           </div>
         ))}
       </div>
@@ -238,7 +239,7 @@ function CameraKeys({ shot, id, starMap }: { shot: ShotSettings; id: string; sta
       {!starMap && <label>Projection<select value={shot.camera[0].camera.projection} onChange={(e) => setKeys(shot.camera.map((k) => ({ ...k, camera: { ...k.camera, projection: e.target.value as ProjectionName } })))}>
         {PROJECTIONS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>}
-    </Fold>
+    </Part>
   );
 }
 
@@ -263,7 +264,7 @@ function Cues({ shot, id }: { shot: ShotSettings; id: string }) {
   };
   const chosen = cues.find((c) => c.id === s.cueId) ?? null;
   return (
-    <Fold id="cues" title="Cues" help={'Cues bring things on at set moments; border changes follow their own events.'}>
+    <Part id="cues" title="Cues" help={'Cues bring things on at set moments; border changes follow their own events.'}>
       <div className="buttons">
         <button className="small" onClick={() => addCue('focus')} data-testid="add-focus">+ Focus</button>
         <button className="small" onClick={() => addCue('draw')} data-testid="add-draw">+ Draw routes on</button>
@@ -275,11 +276,11 @@ function Cues({ shot, id }: { shot: ShotSettings; id: string }) {
           <span className={`cue-kind ${c.kind}`}>{CUE_NAMES[c.kind]}</span>
           <span className="cue-words">{cueWords(c, nameOf)}</span>
           <span className="muted">{(c.inFrame / shot.fps).toFixed(1)}–{(c.outFrame / shot.fps).toFixed(1)} s</span>
-          <button className="link" title="Take this cue out" onClick={(e) => { e.stopPropagation(); saveShot(id, { ...shot, cues: cues.filter((x) => x.id !== c.id) }); if (s.cueId === c.id) s.set({ cueId: null }); }}>×</button>
+          <button className="link icon-only" title="Take this cue out" onClick={(e) => { e.stopPropagation(); saveShot(id, { ...shot, cues: cues.filter((x) => x.id !== c.id) }); if (s.cueId === c.id) s.set({ cueId: null }); }}><Icon name="close" size={12} /></button>
         </div>
       ))}
       {chosen && <CueEditor shot={shot} id={id} cue={chosen} />}
-    </Fold>
+    </Part>
   );
 }
 
@@ -383,7 +384,7 @@ function TextOverlays({ shot, id }: { shot: ShotSettings; id: string }) {
   const startT = fromJSONValue(shot.time[0].at), endT = fromJSONValue(shot.time[shot.time.length - 1].at);
   const live = s.presentCamera ?? cameraAt(shot, s.shotFrame);
   return (
-    <Fold id="text" title="Text">
+    <Part id="text" title="Text">
       <label className="check"><input type="checkbox" checked={!!dateOverlay} onChange={(e) => update({ overlays: e.target.checked ? [...shot.overlays, defaultShot(shot.spaceId, live, startT, endT, shot.fps, shot.frames / shot.fps).overlays[0]] : shot.overlays.filter((o) => o.kind !== 'date') })} /> Show the date</label>
       {dateOverlay && <label>Date detail<select value={dateOverlay.datePrecision} onChange={(e) => update({ overlays: shot.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: e.target.value as Precision } : o)) })}>
         <option value="year">Year</option><option value="month">Month</option><option value="day">Day</option><option value="minute">Hour and minute</option><option value="second">Seconds</option>
@@ -393,7 +394,7 @@ function TextOverlays({ shot, id }: { shot: ShotSettings; id: string }) {
         const rest = shot.overlays.filter((o) => o.id !== 'title');
         update({ overlays: text ? [...rest, { id: 'title', kind: 'text', text, x: 0.5, y: 0.1, size: 56, color: '#f4efe6', background: null, align: 'center', inFrame: 0, outFrame: shot.frames - 1, fade: Math.round(shot.fps / 2), datePrecision: 'day' }] : rest });
       }} data-testid="shot-title" data-keep="" /></label>
-    </Fold>
+    </Part>
   );
 }
 
@@ -425,7 +426,7 @@ function ShotLook({ shot, id, starMap }: { shot: ShotSettings; id: string; starM
     update({ hide: next.size ? [...next] : undefined });
   };
   return (
-    <Fold id="look" title="Look for this shot">
+    <Part id="look" title="Look for this shot">
       {starMap && (
         <label title="A theme for this shot only; own looks of stars, groups and powers still apply.">Theme
           <select value={shot.theme && themes.some((t) => t.id === shot.theme) ? shot.theme : ''} onChange={(e) => update({ theme: e.target.value || undefined })} data-testid="shot-theme">
@@ -440,7 +441,7 @@ function ShotLook({ shot, id, starMap }: { shot: ShotSettings; id: string; starM
       </div>
       <label className="check"><input type="checkbox" checked={shot.transparent} onChange={(e) => update({ transparent: e.target.checked })} /> Transparent background (beauty pass)</label>
       {starMap && <ShotSettingsList shot={shot} id={id} />}
-    </Fold>
+    </Part>
   );
 }
 
@@ -493,7 +494,7 @@ function ShotSetting({ field, value, onChange }: { field: LookField; value: Look
     <div className={`look-row own ${field.type}`} title={field.hint}>
       <span className="look-label">{CATEGORIES.find((c) => c.id === field.cat)?.name ?? ''}: {field.label}</span>
       {body}
-      <button className="look-reset" title="Back to the map’s own setting" onClick={() => onChange(undefined)}>↺</button>
+      <button className="look-reset icon-only" title="Back to the map’s own setting" onClick={() => onChange(undefined)}><Icon name="reset" /></button>
     </div>
   );
 }
@@ -522,7 +523,7 @@ function ShotExport({ shot, name, format }: { shot: ShotSettings; name: string; 
     });
   };
   return (
-    <Fold id="export" title="Export in layers for video editing" help={'Each layer is a picture sequence of its own; stacked in this order they give back the full picture.'}>
+    <Part id="export" title="Export in layers for video editing" help={'Each layer is a picture sequence of its own; stacked in this order they give back the full picture.'}>
       {format}
       <div className="checks">
         {passDefs.map((d) => (
@@ -538,7 +539,7 @@ function ShotExport({ shot, name, format }: { shot: ShotSettings; name: string; 
           <button className="primary" onClick={() => void doExport(1)} data-testid="export-full">Export</button>
         </div>}
         resultText={(r) => <>Wrote {r.frames} frames in {r.seconds.toFixed(1)} s.</>} />
-    </Fold>
+    </Part>
   );
 }
 
@@ -580,7 +581,7 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
     setProgress(null);
   };
   return (
-    <Fold id="still" title="Still picture" help={'One poster-size picture of the frame shown; a taller shape shows more above and below.'}>
+    <Part id="still" title="Still picture" help={'One poster-size picture of the frame shown; a taller shape shows more above and below.'}>
       <label>Size<select value={size} onChange={(e) => setSize(e.target.value)} data-testid="still-size">{STILL_SIZES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <div className="two">
         {size !== 'shot' && <label>Turned<select value={landscape ? 'wide' : 'tall'} onChange={(e) => setLandscape(e.target.value === 'wide')} data-testid="still-shape"><option value="wide">Lying across</option><option value="tall">Upright</option></select></label>}
@@ -592,7 +593,7 @@ function ShotStill({ shot, name }: { shot: ShotSettings; name: string }) {
         <JobBar share={progress.done / Math.max(1, progress.total)} words={stillWords(progress.done / Math.max(1, progress.total), started.current)} onStop={() => (cancel.current = true)} testId="still-progress" />
       ) : <button onClick={doStill} data-testid="export-still">Make a still of this frame</button>}
       {result && <div className="ok-box" data-testid="still-result">Wrote {(result.bytes / 1e6).toFixed(1)} MB in {result.seconds.toFixed(1)} s.<br /><span className="path">{result.file}</span><br /><button onClick={() => Api.showFolder(s.projectId!, 'exports', result.file.replace(/[\\/][^\\/]*$/, ''))}>Show in folder</button> <button onClick={() => void Api.openFile(s.projectId!, result.file).catch((e: Error) => s.toast(e.message, 'refusal'))}>Open it</button></div>}
-    </Fold>
+    </Part>
   );
 }
 
@@ -683,9 +684,9 @@ export function ShotTimeline() {
     <div className="timeline shot-timeline">
       <div className="shot-grid">
         <div className="shot-left">
-          <button onClick={() => s.set({ playing: !s.playing })} data-testid="play">{s.playing ? '■ Stop' : '▶ Play'}</button>
-          <button onClick={() => go(0)} title="Go to the shot's first frame">⏮</button>
-          <button onClick={() => go(shot.frames - 1)} title="Go to the shot's last frame">⏭</button>
+          <button onClick={() => s.set({ playing: !s.playing })} data-testid="play"><Icon name={s.playing ? 'stop' : 'play'} size={12} /> {s.playing ? 'Stop' : 'Play'}</button>
+          <button className="icon-only" onClick={() => go(0)} title="Go to the shot's first frame"><Icon name="to-start" /></button>
+          <button className="icon-only" onClick={() => go(shot.frames - 1)} title="Go to the shot's last frame"><Icon name="to-end" /></button>
         </div>
         <span className="frame-info" data-testid="frame-info">Frame {s.shotFrame + 1} / {shot.frames} · {(s.shotFrame / shot.fps).toFixed(2)} s · <b>{gregorian.format(t, 'minute')}</b></span>
         <div className="shot-left muted" />

@@ -10,6 +10,7 @@ import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 // A small picture of each layout (48 by 32, in lines; the wide roads heavier).
 const PICTURES: Record<LayoutId, string> = {
@@ -51,7 +52,7 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
           <span key={m.id} className="layout-mine" data-testid="layout-mine">
             {/* (flatcity-115) Own layouts with the picture of the layout they are made from, as the app's. */}
             <button className="layout-item" onClick={() => set({ id: m.ask.id, numbers: { ...t.numbers, [m.ask.id]: { ...t.numbers[m.ask.id], ...m.ask.numbers } }, main: m.ask.main, wide: m.ask.wide, cover: m.ask.cover, steep: m.ask.steep, seed: m.ask.seed })} title={`Yours: ${layoutKind(m.ask.id).name} with the numbers and kinds you saved`}><svg aria-hidden="true" width={39} height={26} viewBox="0 0 48 32" dangerouslySetInnerHTML={{ __html: PICTURES[m.ask.id] }} /><b>{m.name}</b></button>
-            <button className="small link" aria-label={`Delete the layout ${m.name}`} title="Delete this layout of yours (what it laid stays)" onClick={() => s.execute((w) => deleteLayout(w, m.id))}>×</button>
+            <button className="small link icon-only" aria-label={`Delete the layout ${m.name}`} title="Delete this layout of yours (what it laid stays)" onClick={() => s.execute((w) => deleteLayout(w, m.id))}><Icon name="close" size={12} /></button>
           </span>
         ))}
       </div>
@@ -71,7 +72,7 @@ export function LayoutOptions({ f }: { f: FlatSettings }) {
         <span className="muted" data-testid="layout-count">{tried && (tried.made.roads.length || tried.made.greens.length)
           ? `${tried.made.roads.length.toLocaleString('en')} road${tried.made.roads.length === 1 ? '' : 's'}, ${formatLength(tried.km * 1000, f.unit)}${tried.made.greens.length ? `, ${tried.made.greens.length} greens` : ''}`
           : tried?.made.note || 'Nothing fits: draw larger or use smaller distances.'}</span>
-        {kind.centre && <span className="muted">Click or drag to move the centre. <Help text="Click or drag on the map to move the layout's centre." /></span>}
+        {kind.centre && <span className="muted">Click or drag to move the centre.{'\u00a0'}<Help text="Click or drag on the map to move the layout's centre." /></span>}
         <MakerFoot id="layout" onKeep={keepLayout} keepTitle="Lay these roads on the map (Enter). One Undo takes the whole layout back." onAnother={() => set({ seed: t.seed + 1 })} anotherOff={!lot} anotherTitle={lot ? 'Same layout, bent and joined another way' : 'Nothing here varies by chance'} onBack={t.seed > 1 ? () => set({ seed: t.seed - 1 }) : null} onCancel={() => s.set({ flatLayout: null })} cancelTitle="Give this outline up (Esc); nothing is laid" />
       </>}
     </div>

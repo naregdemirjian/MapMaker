@@ -27,6 +27,7 @@ import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { COMMANDS, canRun, type Command } from '../commands.ts';
 import { toolsFor } from '../tools.ts';
 import type { AppStore } from '../store.ts';
+import { Icon } from './Icon.tsx';
 
 function presentResult(r: SearchResult): void {
   const s = store, w = s.world!, e = s.engine!;
@@ -284,7 +285,8 @@ export function SearchBox() {
   const wide = open || !!q;
   return (
     <div className={`search${wide ? ' wide' : ''}`} ref={box}>
-      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : '⌕'} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
+      <Icon name="search" size={14} />
+      <input value={q} placeholder={wide ? keyWords(settings ? (settings.catalogue === 'solar' ? 'Search, also planets and moons… (Ctrl+F)' : 'Search, also stars… (Ctrl+F)') : 'Search… (Ctrl+F)') : ''} aria-label="Search" title={keyWords('Search the countries, places, events, layers, maps and commands (Ctrl+F or Ctrl+K)')} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} data-testid="search"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(results.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
@@ -293,7 +295,7 @@ export function SearchBox() {
           else if (e.key === 'Escape') { setQ(''); setOpen(false); (e.target as HTMLInputElement).blur(); }
         }} />
       {/* (shell-92) A small × clears the words. */}
-      {q && <button className="search-clear" aria-label="Clear the search" title="Clear" onPointerDown={(e) => e.preventDefault()} onClick={() => { setQ(''); box.current?.querySelector('input')?.focus(); }} data-testid="search-clear">×</button>}
+      {q && <button className="search-clear icon-only" aria-label="Clear the search" title="Clear" onPointerDown={(e) => e.preventDefault()} onClick={() => { setQ(''); box.current?.querySelector('input')?.focus(); }} data-testid="search-clear"><Icon name="close" size={12} /></button>}
       {open && !q.trim() && recent.length > 0 && (
         <div className="search-results" data-testid="search-recent">
           <div className="muted pad small-note">Recent searches</div>
@@ -400,7 +402,7 @@ export function DataExportDialog() {
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="Export data" data-testid="data-export-dialog">
-        <div className="modal-head"><h2>Export data</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Export data</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         {/* (shell-109) The files named, with what they hold. */}
         <p className="muted">Files other programs open: the map as GeoJSON (for QGIS, ArcGIS and other map programs), and the events, countries and relationships as tables (CSV, for spreadsheets). The project itself stays the authoritative copy.</p>
         {box('map', `The map “${space?.name ?? ''}” on the date below (GeoJSON)`, 'Territories by owner, areas, lines, points, cities and characters at that date.')}

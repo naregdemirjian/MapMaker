@@ -40,6 +40,7 @@ import { openMenu } from './ContextMenu.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import type { OverlayRect } from '../../presentation/sequence.ts';
 import type { Camera } from '../../render-engine/camera.ts';
+import { Icon } from './Icon.tsx';
 
 let shown: { view: View3; frame: { x: number; y: number; w: number; h: number }; stars: DrawnStar[]; names: string[]; arms: string[]; volume: { samples: number; done: boolean; ready: boolean } | null; picture: boolean } | null = null;
 let overlayRects: OverlayRect[] = [];
@@ -435,9 +436,9 @@ export function SpaceView() {
   const noteLine = <div className="scalebar space-note" data-testid="space-note" data-seed={settings?.invented?.seed ?? settings?.galaxy?.seed ?? ''}>{note}</div>;
   const caption = <div className="scalebar space-note" title={note} data-testid="space-caption">{short}</div>;
   const zoom = <div className="hud-buttons">
-    <button title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}>+</button>
-    <button title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}>−</button>
-    <button title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home">⌂</button>
+    <button className="icon-only" title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}><Icon name="plus" /></button>
+    <button className="icon-only" title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, frame.w, frame.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}><Icon name="minus" /></button>
+    <button className="icon-only" title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home"><Icon name="home" /></button>
   </div>;
   // (space-28, D542) Held stars keep their numbers when the stars are made again, so other stars become theirs: said
   // on the button before, and after with Undo at hand.
@@ -626,7 +627,7 @@ function StarFinder({ cat, kind, folded, onPick }: { cat: StarCatalogue; kind: F
   };
   return (
     <div className={`space-find ${folded ? 'folded' : ''} ${q ? 'has-text' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
-      {folded && <span className="space-find-glass" aria-hidden="true">⌕</span>}
+      {folded && <span className="space-find-glass" aria-hidden="true"><Icon name="search" size={12} /></span>}
       <input value={q} placeholder={FIND_HINT[kind]} title={folded ? FIND_HINT[kind] : undefined} onChange={(e) => { setQ(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(found.length - 1, i + 1)); }
@@ -634,7 +635,7 @@ function StarFinder({ cat, kind, folded, onPick }: { cat: StarCatalogue; kind: F
           else if (e.key === 'Enter') pick(found[at]);
           else if (e.key === 'Escape') setQ('');
         }} data-testid="space-find" />
-      {q && <button className="space-find-clear" onClick={() => setQ('')} title="Empty the box" aria-label="Empty the box" data-testid="space-find-clear">×</button>}
+      {q && <button className="space-find-clear icon-only" onClick={() => setQ('')} title="Empty the box" aria-label="Empty the box" data-testid="space-find-clear"><Icon name="close" size={12} /></button>}
       {q.trim() && (
         <div className="space-find-results" role="listbox">
           {found.map((st, i) => (
