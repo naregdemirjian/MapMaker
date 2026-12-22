@@ -27,6 +27,8 @@ coloured by the same rule from their own climate.
 
 **Checked.** In the app: a quick planet and a simulated planet, the present satellite colours beside the new choice,
 from afar and at middle distance (`pictures/step6-7/`; `kit/planets.e2e.ts`). `test/mapcolour-planet.test.ts` (3).
+Type check, build, `npm test` 1,764 of 1,765 after the joined copy was taken in (the one: the plate history's "fast
+enough for a preview", by the clock under load; it passes alone).
 **A poster** of the Alps with the new choice (A4 across at 300 dots an inch, 3,508 × 2,480; `poster-alps-a4.jpg`):
 the close-in colours are in it; 52 s here; no outside host asked during it. **Speed, measured in the test browser**
 (the Alps and the Caucasus at 20 km to the scale bar, heights already downloaded): the first choice is at rest after
