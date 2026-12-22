@@ -13,9 +13,9 @@ AGES = [0, 4, 8, 14, 22, 35, 55, 85, 130, 200, 300]          # the groups by age
 SUN = (-8.18, 0.0)                                           # the Sun's place in the app's Milky Way, kpc
 
 F6 = dict(
-    layout='a', old_arm=0.3, v_cross=0.008, star_lum=0.32, gen_lum=0.35, old_gain=0.9, sf_out=20.0, dust_out=19.0,
+    layout='a', old_arm=0.3, v_cross=0.008, star_lum=0.36, gen_lum=0.28, old_gain=0.9, sf_out=20.0, dust_out=19.0,
     haze_arm=0.35, haze_mottle=0.3, haze_hR=1.25, slice_thin=0.13, shear_age=20.0,
-    in_dust=0.0, in_pitch=14.0, in_r=2.6, bar_lane=4.5, rag=0.0)
+    in_dust=0.5, in_pitch=14.0, in_r=2.6, bar_lane=0.0, rag=0.5, sf_in=3.5, sf_in_w=2.5, hii_gain5=3.0, hii_reach=0.006, hii_gas5=1.3, hii_least=1.5, hii_cap=1.6, bay=0.2)
 # layout a: the app's seven courses, cast as round 4's last trial (few bright arms, widths by the room)
 # the ring at 6 to 7 kpc undone: Sagittarius (all but a circle there) faint, Perseus bright only from 7.5 kpc out
 CAST_A = dict(weights=[1.1, 1.25, 0.3, 1.0, 0.25, 0.25, 0.25], wold=[1.2, 1.3, 0.3, 1.1, 0.3, 0.3, 0.3], sigma=[0.6, 0.8, 0.3, 0.6, 0.25, 0.25, 0.25],
@@ -31,7 +31,7 @@ def layout_a(K):
     return st, bar, rmax
 # layout b: two like great arms from the bar's tips, two lesser between them, a spur at the Sun
 CAST_B = dict(weights=[1.25, 1.25, 0.6, 0.6, 0.3], wold=[1.3, 1.3, 0.6, 0.6, 0.3], sigma=[0.8, 0.8, 0.35, 0.35, 0.25], sig_old=[0.9, 0.9, 0.4, 0.4, 0.3],
-              arm_end=[0, 0, 0, 0, 0], b_pitch=11.2, b_r0=5.0, b_r1=19.0, b_less=6.6, b_less_r=(5.3, 12.5), b_great_at_sun=10.2)
+              arm_end=[0, 0, 0, 0, 0], v_cross=0.014, star_lum=0.38, b_pitch=11.2, b_r0=5.0, b_r1=19.0, b_less=6.6, b_less_r=(5.3, 12.5), b_great_at_sun=10.2)
 
 
 def layout_b(K, seed):
@@ -128,6 +128,28 @@ def stars6(C, Sm, K, rng, F, Sb, N):
     gc = (1 - tw) * np.array(K['gen_warm'], np.float32) + tw * np.array(K['gen_col'], np.float32)
     return dict(x=np.concatenate([sx, gx]).astype(np.float32), y=np.concatenate([sy, gy]).astype(np.float32), z=np.concatenate([sz, gz]).astype(np.float32),
                 lum=np.concatenate([lum, gl]).astype(np.float32), col=np.concatenate([col, gc]).astype(np.float32))
+
+
+def hii6(G, sig, box, N):
+    """Glowing gas as make5's, but each knot's reach smaller and its shape taken more from the gas round it: many small
+    sharp knots of very unequal size; only the few heaviest young clusters make a large one."""
+    K = G['K']; C = G['C']; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
+    y = C['age'] < 10.0; a = C['age'][y]; m = C['mass'][y]
+    on = (m > K['hii_least']); fade = np.clip(1.0 - a / 10.0, 0, 1) ** 0.7
+    rs = K['hii_reach'] * m ** 0.45 * (0.4 + a / 8.0)                   # kpc: 4 pc for the least, 80 for the heaviest
+    out = np.zeros((N, N), np.float32); edges = [0, 0.006, 0.012, 0.024, 0.05, 0.1, 9]
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        b = (rs >= lo) & (rs < hi) & on
+        if not b.any(): continue
+        rr = max(float(np.average(rs[b])) * pxk, 0.45)
+        flux = (fade[b] * (rs[b] * pxk) ** 2 * 2 * np.pi).astype(np.float32)          # the same glow a square parsec: a heavier cluster lights a wider knot, not a fiercer one
+        out += ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][b] - cx) * f, (C['y'][y][b] - cy) * f, flux), rr)
+    out = K['hii_cap'] * (1 - np.exp(-out / K['hii_cap']))               # where knots overlap the gas is lit once
+    tex = sig / (ndi.gaussian_filter(sig, 0.06 * pxk) + 1.0)
+    return (K['hii'] * K['hii_gain5'] * out * np.clip(tex, 0.02, 5.0) ** K['hii_gas5']).astype(np.float32)
+
+
+make5.hii5 = hii6          # close views (make5.local) draw the same glowing gas
 
 
 def middle(K, F, N, seed):

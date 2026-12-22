@@ -11,10 +11,10 @@ def amounts(im):
     """Mean colours in rings from the middle outward (the reference: 221/194/176, 134/118/123, 76/75/93), the share of
     the disc's pixels near white, and the gaps against the arms (the 15th and 85th hundredths of brightness, 5 to 12 kpc)."""
     H, W = im.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; r = np.hypot(xx - W / 2, yy - H / 2) / (440.0 * W / 1916) * 18.4          # kpc
-    v = im.max(2); disc = r < 16
+    v = im.min(2); disc = r < 16
     b = ndi_blur(im.mean(2), 0.25 / (18.4 / (440.0 * W / 1916)))
     m = (r > 5) & (r < 12); lo, hi = np.percentile(b[m], [15, 85])
-    return 'rings %s | over 240: %.2f %% of the disc | gaps %.0f, arms %.0f (%.2f)' % (look4.rings(im), 100 * (v[disc] > 240).mean(), lo, hi, lo / hi)
+    return 'rings %s | white (all three colours over 235): %.2f %% of the disc | gaps %.0f, arms %.0f (%.2f)' % (look4.rings(im), 100 * (v[disc] > 235).mean(), lo, hi, lo / hi)
 
 
 def ndi_blur(a, s):
