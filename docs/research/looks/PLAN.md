@@ -70,7 +70,7 @@ they want to remember their project; one search; everything else a click away by
 | An area, line or point | Line · Fill · Name (what it has) · Effects (from step 1b) |
 | An event | Change (its border changes) |
 | A border-change look | Movement · Front line · Edge · Land behind |
-| A strike, a detonation look | Animation · Symbol · Rings |
+| A strike, a detonation look | Symbol · Realistic · Rings · What stays |
 | The whole map | Names · Cities · Borders · Border changes · Detonations · the map's own colours |
 | A sun, planet, moon; star and galaxy maps | what the panel shows today, cut into parts where it is long |
 
@@ -102,8 +102,9 @@ way: where a choice comes up, take the plainer one and write it down.
 |---|---|---|
 | **1** | One part at a time; press the thing itself; the effects in order, only those that work; a country's own border and coast | press a border, a name, a city: its settings, nothing else, no scroll |
 | **1b** | Effects that work on whatever is chosen: all of them on areas; shadow, glow, outline on cities, people, points, lines, names | press a city or a road: its effects, and each one works |
-| **2** | The stage alone, with the loop; border-change looks of one's own; the Library's first, plain form (the whole map's looks, the looks by kind) as the way to them | the first wish: a straight line on a dark background, played again and again, every setting beside it |
-| **3** | The nuclear detonation: Animation, Symbol, Rings; looks of one's own; strikes on the map wear them | the second wish |
+| **2** | The stage alone, with the loop: an example of a border change on a plain background, played again and again, every setting beside it; for the whole project and for one event | the first wish: a straight line on a dark background, played again and again, every setting beside it |
+| **2b** | Border-change looks of one's own, with names, worn by many events and shots; the Library's first, plain form (the whole map's looks, the looks by kind) as the way to them | a look made once, named, and given to as many changes as wanted |
+| **3** | The nuclear detonation alone on the stage, played again and again, in the looks area 12 draws: its symbol, its animation, its rings, each part's settings beside it; looks of one's own | the second wish |
 | **4** | Many at once; looks of one's own for everything, that stay linked; give a look by pressing things | change 6 or 300 countries in one go |
 | **5** | The Library in full: folders, notes, search, by kind, group, look; opened wide, with large pictures | the user's own order |
 | **6** | A project with hundreds of things tried through; the long test's Looks steps brought up to date and run; faults mended | all of it, quick with hundreds |
@@ -191,43 +192,113 @@ Line numbers as of `e14fafbd`; they move.
   (`drawCharacterIcon`), a line and a name are drawn. Pulses, changes through history and shots' keys as for countries
   (`lookAt`).
 - The globe, films, posters: the same code path; look at each once.
+- **Seen when step 1 was checked in the app (22 December); mended here, first of all:**
+  - **An effect as first given is hardly seen.** A glow on the Mongol Empire changes the picture by 3.3 (ΔE, the middle of
+    the pixels it touches; an eye notices about 2.3), a glow and a shadow together by the same. Three causes: the whole
+    layer, effects too, is laid on the map at the layer's strength (`fillOpacity`, 0.5 in the examples), so an effect is
+    thinned twice; half of a blurred edge lies under the country itself; the glow's first colour is pale sand on sand. A
+    way that is right: what a country casts (shadow, glow) goes into a picture of its own, laid on the map at the effect's
+    own strength, with the shapes of its own height and higher cut out of it (so it never tints the country's own fill or
+    its lakes, nor a higher country). The glow's first colour from the thing's own colour, made lighter or stronger until
+    it stands out. **The mark: in the first 4 pixels outside the edge a middle change of 15 or more**, for the shadow, the
+    glow and the outline, as first given, in the terrain view, from space and on the plain map, light and dark; and every
+    other card (inner shadow, raised edge, slab, gradient, pattern, texture, light sweep) plainly seen in a photograph at
+    the middle distance. Effects kept in projects before stay as they were (a mark on those given from now on, as D7001
+    did for borders).
+  - **The separate Effects window** (Window menu) still lists all 49, for a city too, undimmed: the very thing the user
+    wrote about. It becomes the same list as the Effects part (one piece of code): what is on the thing, and the cards
+    that work on it, in the three groups; for a name, a border, an event, a shot: theirs. With nothing chosen: every card
+    in its group, to drag onto something, one line above saying so. Nothing that can be done with it today is lost
+    (dragging onto the map and the lists, finding by name, saved looks).
+  - After "+ Drawing" the drawing tool stays in hand when another part is opened: a press on the map then draws instead of
+    choosing. Leaving Drawings puts Select back.
+  - On the round Earth people and their names are squeezed sideways (`step-1/3-border-lit-under-the-pointer.jpg`): they are
+    painted on the flat picture that is wrapped on the sphere. Drawn upright over it, as names and cities are.
+  - Small: the eye before a drawing's name is cut off at the panel's edge; "With Jin dynasty ·" (the dot means it has a
+    look of its own: say it in words); the card "Cased" shows a red casing and gives a white one (a card shows what it
+    gives); "On it: as its layer's" in plainer words; at 1,366 wide "On the map" breaks into two lines above the stage.
 
 **Step 2: the stage**
+- **How it is (photographed on 22 December, after step 1b)**: an event chosen shows a list of ten names, an example 356
+  pixels wide and "Play it on the map". *Alone* shows the terrain with its neighbours pale: no change is seen at all. In
+  the Effects window the ten looks are ten cards with the same arrow. An event that changes no border shows all that too.
+  "Like the rest of the shot" says nothing to someone who has no shot.
+- **The way there, one press each**: nothing chosen, *The whole map* gets the part *Border changes*: the look of every change
+  without its own. An event chosen: its parts *Movement · Front line · Edge · Land behind*. Opening either puts the stage
+  on *Alone* and the example plays at once; *On the map* and Escape bring the map back. The map is not drawn meanwhile.
 - The model is `TransitionPreview` (`TransitionLook.tsx`, area 9's; do not reshape it): a private `World`, its own
   `MapRenderer`, the change drawn by `transitions: { ...look, mode: 'recorded', restyleRecorded: true, timing: 'event',
-  secondsSince: () => 0 }`. Ours is `src/ui/components/SampleStage.tsx` and `LoopBar.tsx`, `src/ui/look-samples.ts`: the
-  examples *A straight line* (first), *A ragged border*, *A bay and an island*, *Over mountains*, and for an event *Its own
-  change*. One renderer kept for the stage (a program holds few graphics contexts); the map under it is not drawn
-  meanwhile. Lines in the size a film draws them (`unit` = the stage's width over 1,920).
-- **Pressing works there too**: the front line, the land behind, the land ahead open their part.
+  secondsSince: () => 0 }`. **Always through the map's own renderer, never a drawing of the stage's own**: area 9 plans to
+  make the moves anew (D9000), and the stage must then show the new ones by itself. Ours is
+  `src/ui/components/SampleStage.tsx` and `LoopBar.tsx`, `src/ui/look-samples.ts`: the examples *A straight line* (first),
+  *A ragged border*, *A bay and an island*, *Over mountains*, and for an event *Its own change* (its land, its countries'
+  colours). The two countries' colours can be chosen. One renderer kept for the stage (a program holds few graphics
+  contexts). Lines in the size a film draws them (`unit` = the stage's width over 1,920).
+- **The bar under it**: play and pause, loop, a slider through the change that follows the hand, the time ("0.7 s of 1.5"),
+  the speed. Backgrounds: near-black (first), black, grey, white, a pale map. Step 3 puts a detonation on the same stage
+  with the same bar: build both for any kind of example.
+- **Pressing works there too**: the front line, the land behind, the land ahead open their part, lit under the pointer.
 - An event chosen, *On the map*: its real change played again and again **in its look** (extends `playEvent`).
-- Looks of one's own: a row in the `meta` table for each (`look:<id>`: name, kind, value), read and written by a new
-  `src/domain/looks-store.ts`. Everything that looks a border-change look up by its id in `TRANSITION_LOOKS` must find these
-  too: `sequence.ts` 272, 286, 305, 313; `TransitionLook.tsx` 142 to 158; `Looks.tsx` 416 to 431; `LookParts.tsx` 111;
-  `Properties.tsx` 1027; `ui/effects.ts` 153; `map-renderer.ts` 363, 366, 2504, 4012, 6888; `effects-catalogue.ts` 86;
-  `domain/commands.ts` 2738 (`setEventLook`). A look deleted: its events and shots keep what they had, as their own.
-- One event's own change of a look ("This one"): its values in the event's `presentation`, beside `look`.
-- *For every change without its own*: the project's usual look, for shots that set none (none set: as today).
 - Settings: Movement (how, direction, easing, minds the ground, how long), Front line (shown, colour, width, glow), Edge
-  (rough, soft), Land behind (the wake). They are `ShotTransitions`' own.
+  (rough, soft), Land behind (the wake). They are `ShotTransitions`' own. More only where the drawing takes it cheaply and
+  a person would look for it: the front line dashed, dotted or double as a border is; its glow, and the land behind, in a
+  colour of their own; how long the land behind keeps its glow.
+- Each part opens with ready-made pictures: the ten looks as small pictures of themselves, moving under the pointer. The
+  same pictures replace the ten arrows in the Effects window.
+- *The whole project's look*: one row in the `meta` table; a project without it is drawn as today, to the pixel. A shot
+  that sets a look of its own keeps it. One event's own values lie in its `presentation`, beside `look`.
+- Small, seen in the same look round: with the map far out, the yellow line round the country chosen is drawn a second time
+  beside the map, over nothing (`drawEditingOverlay`, the world's copies).
 
-**Step 3: the detonation**
-- Today a strike (`disasters.ts` `planNuclear`) is ten sources of conditions drawn by `drawFields` (3148) and
-  `drawStrikeRings` (3339); the flash and fireball last seconds of history, so a film never shows them. No symbol exists.
-- A `StrikeLook` (new `src/render-engine/strike-look.ts`, pure, with its tests; drawing in `strike-draw.ts`): **seconds on
-  screen**; **Animation** (each stage on or off, colour, strength, size; larger than life ×); **Symbol** (trefoil, cloud,
-  burst, target, dot, own picture; size, by its yield, colour, edge, disc; how it comes: at once, grows, drops, fades,
-  flashes; shake; waves going out: how many, how far, colour; what stays: always, fainter, some seconds, nothing); **Rings**
-  (which, colours, line, fill, names, legend, spreading out). Any of the three on or off.
-- **Time**: seconds on screen since the strike. In shots `secondsSince` (`screenSecondsSince`), so a frame is the same
-  whenever made; on the working map from the moment the date passes it going forward; not known: what stays. While it plays,
-  each stage is drawn at a stretched age (every tenfold of time as long on screen, from a tenth of the pulse to a day or
-  history's own age), then at history's age.
-- Colours by look: `FieldPictures.image` keeps one picture a layer: one a layer and look, with its colour ramp.
-- Which look: the strike's own (in its `disaster` tag, `cmd.updateDisaster`), else the project's usual, else none (as
-  today). The Symbol part serves the other disasters too where it costs nothing more; the rest is for the nuclear one.
-- A strike is pressed on this page (its symbol, else `disasterAt`). Its facts (yield, height, wind) stay in Properties.
-- Examples on the stage: *One strike*, *Several, one after another*.
+**Step 2b: looks of one's own, the first Library** (written anew after step 2, 22 December)
+- **One way for every kind of look, now and in steps 3 to 5**: a row `look:<id>` in the `meta` table (name, kind, value), read
+  and written by a new `src/domain/looks-store.ts`. **What wears a look keeps its whole values and a mark of whose they are**
+  (`wears: <id>`): an event in its `presentation` beside `look` and `lookSet`, the project in `change_look`, a shot in its
+  `transitions`. So the drawing, films and older versions see nothing new, and nothing that looks a look up in
+  `TRANSITION_LOOKS` has to change.
+- **A look changed**: all that wear it follow in the same undo step, **setting by setting**: what was set by hand on one of
+  them stays there, everything else follows the look (its own = where its whole values differ from the look's old ones; new =
+  the look's new values and its own over them). Such a one says "Slow advance, changed", with *As the look again*. A look
+  deleted: what wore it keeps what it had, as its own; the message says how many. Every place that gives a ready-made look or
+  sets a value by hand on an event, the project or a shot keeps or takes off the mark rightly (`setEventLook` in
+  `commands.ts`, `Properties.tsx` 1028, `shotOwnLook`, `giveLook`).
+- **Made where one is**: under the ten pictures a row *Yours*, the same small pictures of themselves, moving under the pointer
+  (two rows at most, the last used first; the rest in the Library), and *+ New look*: what is set now, named in place, no
+  window. The new look is worn at once by what was being designed.
+- **Changed from two places, always clear which**: an event chosen that wears a look: the head's row *Change*: *Only this
+  event* (first) · *All 7 with the look Slow advance*. The look itself pressed in the Library: the stage plays it on the
+  examples, the same four parts beside it, every change goes to all that wear it.
+- *Where it is used*: under the settings of a look, the events, shots and the project that wear it; a press goes there, ✕
+  takes it off. *Copy as a new look*, *Rename*, *Delete* behind its dots and by a right click.
+- **The Library's first form**: a tab *Library*, the first of the lists at the left on this page (the countries stay in front
+  until step 5; an arrangement the user has changed gets the tab too and is else left alone, as step 1 did). *The whole map*:
+  Names, Cities, Borders, Border changes, each with a small sign and how many it holds; a press opens it at the right. *Border
+  changes*: the looks of one's own, picture, name, "7 changes". One search over them. Step 5 makes it whole (folders, notes):
+  build it so that rows of other kinds only need adding, and only the rows seen are drawn.
+- **On the map with nothing chosen** the stage's *On the map* shows a still map today (seen on 22 December). It plays a real
+  change of the project in the look designed: the next one after the date viewed, named in the bar; the arrows beside the date
+  go to the one before and after.
+- Small, seen on 22 December: the country's own dark border runs inside a whole front line, over its colour, and nothing takes
+  it away. In *Front line* a check *The country's border along it*, on as today; off, the line is clean (as dashes are
+  already).
+- A look dragged onto an event that changes no border of the map is taken today, though it does nothing: refuse it, in the
+  head's words ("This event changes no border of this map.").
+- The shot's list of looks (`TransitionLook.tsx`, area 9's) offers one's own looks too: the smallest change, from one function
+  of ours, named in the entry.
+
+**Step 3: the detonation on the stage** (written anew on 22 December: the Disasters area, 12, builds how a strike looks and
+draws it, for every kind; the user gave that area its go. `docs/research/disasters/OVERHAUL_PLAN.md` §4, §7, §9)
+- **Begins when that area's step 1 has joined** (D13001 in `docs/streams/disasters-decisions.md`: Symbol, Realistic, Rings;
+  smoke and fallout off). Not joined when 2b is done: step 4 goes first. None of its files is changed here.
+- **The stage**: one strike alone on the plain backgrounds, again and again: `SampleStage` given an `Example` that draws with
+  theirs; `LoopBar` its clock. Examples: *One strike*, *Several, one after another*. Its size in the bar.
+- **At the right**: the look's parts on the strip (*Symbol · Realistic · Rings · What stays*), one at a time, their pictures and
+  settings in our panel. A setting they have not built and the user named (the symbol's own animation: how it comes, waves
+  going out) is asked of that area or built with it, not drawn here a second time.
+- **Whose**: a strike pressed on the map or in a list on this page: *Only this one* · *All 12 with this look* · *All*; nothing
+  chosen: *Nuclear detonations* in the Library's *The whole map*, the usual look of every new one. Looks with names by 2b's
+  store (`look:<id>`, kind `strike`). The other disasters come with it where it costs nothing more.
+- A strike's facts (yield, height, wind) stay in Properties.
 
 **Step 4: many, and linked looks**
 - `editLook(fn)`: run on the first thing only to see what it changes (as `executeLooks` does for a shot, `store.ts` 659),
@@ -238,8 +309,8 @@ Line numbers as of `e14fafbd`; they move.
   kind) · all on the map now · all. A set picked there becomes what is chosen, so it is seen on the map.
 - A look (in `looks-store.ts`) holds any of: colour, fill, effects, border, coast, name; or a city's, a marker's, an
   area's, a change's, a strike's. The wearer keeps its values and `wears: { part: look }`, so drawing and older code see
-  nothing new. A look changed: every wearer whose part still equals the look's old value is written anew in the same undo
-  step; one changed by hand stays, shown as "its own", with *As the look again*.
+  nothing new. A look changed: every wearer follows in the same undo step, setting by setting as in step 2b; what
+  was set by hand on one stays, with *As the look again*.
 - Today's saved looks (`look_presets`) are shown as looks with effects only and moved over when first changed.
 - *Give it to…*: with a look in hand, each thing pressed on the map wears it; a box takes many.
 - "This shot only": a change goes on the things, never on the look.
@@ -268,9 +339,10 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 |---|---|---|
 | Plan | done, 22 December (D7000) | the page looked at in the app, the code read, the pictures drawn |
 | 1 | done, 22 December (D7001) | `step-1/`; `effectsFor` is beside `EFFECTS`, ready for 1b; the rows "Change" and "Look" stand in `panels/look/Head.tsx`, every change goes through `look-edit.ts` |
-| 1b | – | |
-| 2 | – | |
-| 3 | – | |
+| 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
+| 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
+| 2b | being built, 22 December | |
+| 3 | waits for area 12's step 1 | it draws the strikes' looks; this step puts them on the stage (22 December) |
 | 4 | – | |
 | 5 | – | |
 | 6 | – | |

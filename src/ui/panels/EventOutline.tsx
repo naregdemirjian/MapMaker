@@ -92,15 +92,15 @@ export function EventOutlinePanel() {
   return (
     <div className="event-outline-panel" data-testid="outline" ref={box} tabIndex={0} onKeyDown={onKey}>
       <div className="et-tools">
-        <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="ol-new" title="A new event (its changes are drawn in History)">+ Event</button>
-        <button className="small" onClick={() => all(false)} data-testid="ol-open-all" title="Every event opened, showing those it holds">Open all</button>
-        <button className="small" onClick={() => all(true)} data-testid="ol-fold-all" title="Every event folded over those it holds">Fold all</button>
-        <input type="search" className="et-find" placeholder="Filter by name" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="ol-filter" aria-label="Filter the outline by name" />
+        <button className="small plan-hide" onClick={() => s.set({ dialog: 'new-event' })} data-testid="ol-new" title="A new event (its changes are drawn in History)">+ Event</button>
+        <button className="small" data-looks="" onClick={() => all(false)} data-testid="ol-open-all" title="Every event opened, showing those it holds">Open all</button>
+        <button className="small" data-looks="" onClick={() => all(true)} data-testid="ol-fold-all" title="Every event folded over those it holds">Fold all</button>
+        <input type="search" data-looks="" className="et-find" placeholder="Filter by name" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="ol-filter" aria-label="Filter the outline by name" />
       </div>
       <div className="ol-scroll">
         {shown.map((c) => (
           <Fragment key={c.id || 'none'}>
-            <div className="ol-chapter" data-testid={`ol-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
+            <div className="ol-chapter" data-looks="" data-testid={`ol-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
               <span className="twisty" aria-hidden="true"><Fold open={!shut(c.id)} /></span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {c.count} event{c.count === 1 ? '' : 's'}</span>
             </div>
             {c.rows.map((n) => {
@@ -108,7 +108,7 @@ export function EventOutlinePanel() {
               const held = n.kids.length ? heldCount(n) : 0;
               const open = !!keep || !folded(n.id);
               return (
-                <div key={n.id} className={`ol-row ${chosen.has(n.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} style={{ paddingLeft: 8 + n.depth * 18 }} data-ol={n.id} data-testid={`ol-row-${e.name}`} data-depth={n.depth} data-drop={`event:${e.id}`}
+                <div key={n.id} className={`ol-row ${chosen.has(n.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} style={{ paddingLeft: 8 + n.depth * 18 }} data-ol={n.id} data-testid={`ol-row-${e.name}`} data-depth={n.depth} data-looks="" data-drop={`event:${e.id}`}
                   onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, button')) return; choose(e, ev); box.current?.focus(); }}
                   onDoubleClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) setRenaming(e.id); }}
                   onContextMenu={(ev) => { const cur = s.chosen('event'); const sel = cur.includes(e.id) ? cur : [e.id]; if (!cur.includes(e.id)) s.pick('event', e.id, {}, ids); openMenu(ev, eventMenu(store.world!, sel), sel.length === 1 ? e.name : `${sel.length} events`); }}>

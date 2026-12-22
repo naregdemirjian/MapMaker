@@ -12,13 +12,8 @@
 .star-screen .right { grid-area: right; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); }
 .star-screen .center { grid-area: center; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .star-screen .bottom { grid-area: bottom; border-top: 1px solid var(--line); min-height: 0; }
-.star-screen .hud-depth { pointer-events: auto; display: flex; flex-direction: column-reverse; gap: 4px; font-size: 11px; }
+.star-screen .hud-depth { pointer-events: auto; font-size: 11px; }
 .star-screen .hud-depth .row { display: flex; gap: 4px; }
-.star-screen .hud-depth .sliders { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; }
-.star-screen .hud-depth .sliders label { display: grid; grid-template-columns: 30px 130px 34px; align-items: center; gap: 8px; color: var(--text); margin: 0; }
-.star-screen .hud-depth .sliders input[type=range] { width: 130px; margin: 0; }
-.star-screen .hud-depth .sliders span { text-align: right; font-variant-numeric: tabular-nums; }
-.star-screen .hud-depth .sliders select { grid-column: 2 / span 2; min-width: 0; }
 .star-screen .side-strip { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line-strong); background: var(--input-bg); }
 .star-screen .side-strip canvas { display: block; cursor: crosshair; }
 .star-screen .timeline { height: 100%; background: var(--input-bg); position: relative; }
@@ -247,7 +242,7 @@
 .app.star-screen.fold-right { --rw: 22px; }
 .app.star-screen.bare { --lw: 0px; --rw: 0px; --railw: 0px; --bh: 0px; }
 .app.star-screen.bare .left, .app.star-screen.bare .right, .app.star-screen.bare .rail, .app.star-screen.bare .bottom,
-.app.star-screen.bare .star-fold-edge, .app.star-screen.bare .center > .options, .app.star-screen.bare .center > .hintbar { display: none; }
+.app.star-screen.bare .star-fold-edge, .app.star-screen.bare .options-slot, .app.star-screen.bare .center > .hintbar { display: none; }
 .star-screen .star-fold-strip { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; border-radius: 0; border: none; background: var(--panel); color: var(--muted); overflow: hidden; }
 .star-screen .star-fold-strip.left { border-right: 1px solid var(--line); }
 .star-screen .star-fold-strip.right { border-left: 1px solid var(--line); }
@@ -383,3 +378,7 @@
 .star-screen h3.name-head input { flex: 1; min-width: 0; height: 28px; margin: 0 0 0 -4px; padding: 2px 4px; border-color: transparent; background: none; font-size: 15px; font-weight: 600; }
 .star-screen h3.name-head input:hover { border-color: var(--line); }
 .star-screen h3.name-head input:focus { border-color: var(--accent); background: var(--input-bg); }
+/* (D666) In Plan: the tools, the lists and the settings go, the map has their room, the notes stand at the right. */
+.planning .app.star-screen { grid-template-columns: 0 0 minmax(0, 1fr) auto !important; grid-template-areas: "top top top top" "rail left center right" "bottom bottom bottom bottom" !important; }
+.planning .app.star-screen > :is(.rail, .left, .right, .star-fold-edge, .col-grip) { display: none; }
+.star-notes { grid-area: right; position: relative; display: flex; min-height: 0; }

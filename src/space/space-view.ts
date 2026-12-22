@@ -3,7 +3,7 @@
 // plane (90: straight down from the north), its zoom how close, its rotation a turn of the picture;
 // `target` is the point it circles (light-years; the Sun when absent). Gentle perspective: the nearest
 // stars of the sphere shown are drawn half as large again as those at its far side.
-import type { Camera } from '../render-engine/camera.ts';
+import type { Camera, Room } from '../render-engine/camera.ts';
 
 export type Vec3 = [number, number, number];
 
@@ -23,6 +23,19 @@ export interface SpaceView {
   /** Where the camera is (light-years) and how many pixels a radian spans at the middle of the picture (not on a chart): for drawing the galaxy in three dimensions (D434). */
   eye?: Vec3;
   focal?: number;
+  /** The camera's own frame in the view, whose middle is the picture's: all of it, unless more shows round it (`widerSpace`). */
+  own?: Frame;
+}
+interface Frame { x: number; y: number; w: number; h: number }
+/** The camera's own frame in a view. */
+export const ownFrame = (v: SpaceView): Frame => v.own ?? { x: 0, y: 0, w: v.width, h: v.height };
+
+/** (D666) The same view with more of space round it: every star stays where it is, as large as it is (camera.ts, `widerView`). */
+export function widerSpace<V extends SpaceView>(v: V, room: Room): V {
+  const { left, top, right, bottom } = room;
+  if (!left && !top && !right && !bottom) return v;
+  const project = (p: Vec3): [number, number, number] | null => { const q = v.project(p); return q && [q[0] + left, q[1] + top, q[2]]; };
+  return { ...v, width: v.width + left + right, height: v.height + top + bottom, own: { x: left, y: top, w: v.width, h: v.height }, project };
 }
 
 /** How far the camera stands from what it circles, in radii of the space shown. */
@@ -86,6 +99,14 @@ export function cameraToStar(cam: Camera, p: Vec3, closeness = 0.12): Camera {
   return { ...cam, target: [p[0], p[1], p[2]], zoom: Math.max(cam.zoom, Math.log2(1 / closeness)) };
 }
 
+/** Where the view looks for a star or body: at its place; at the rim of a Sun of which only the edge is in the picture (D208). */
+export const placeOf = (st: { x: number; y: number; z: number; radius?: number; limb?: boolean }): Vec3 => [st.x + (st.limb ? st.radius ?? 0 : 0), st.y, st.z];
+/** The camera brought to a star or body (as cameraToStar), no nearer than it says the view may come (D5000). */
+export function cameraToBody(cam: Camera, st: Parameters<typeof placeOf>[0] & { close?: number }): Camera {
+  const c = cameraToStar(cam, placeOf(st));
+  return st.close ? { ...c, zoom: Math.min(c.zoom, Math.log2(1 / st.close)) } : c;
+}
+
 /** The camera turned by a drag of (dx, dy) pixels: around the pole sideways, up and down over the plane. */
 export function orbitCamera(cam: Camera, dx: number, dy: number): Camera {
   const lon = ((((cam.lon - dx * 0.35) % 360) + 540) % 360) - 180;
@@ -94,7 +115,7 @@ export function orbitCamera(cam: Camera, dx: number, dy: number): Camera {
 
 /** A chart (D131) turned about its middle by a drag from (x0, y0) to (x1, y1): as far round as the pointer went round the middle. */
 export function turnChart(cam: Camera, view: SpaceView, x0: number, y0: number, x1: number, y1: number): Camera {
-  const cx = view.width / 2, cy = view.height / 2;
+  const o = ownFrame(view), cx = o.x + o.w / 2, cy = o.y + o.h / 2;
   const a = (Math.atan2(y1 - cy, x1 - cx) - Math.atan2(y0 - cy, x0 - cx)) * (180 / Math.PI);
   return { ...cam, rotation: ((((cam.rotation + a) % 360) + 540) % 360) - 180 };
 }

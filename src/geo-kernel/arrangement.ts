@@ -76,6 +76,25 @@ export interface Topology {
 
 const pairKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
+/** The lowest `n` of some numbers, in order. */
+function lowest(ids: Iterable<number>, n: number): number[] {
+  const out: number[] = [];
+  for (const id of ids) {
+    if (out.length === n && id > out[n - 1]) continue;
+    let i = out.length;
+    while (i && out[i - 1] > id) i--;
+    out.splice(i, 0, id);
+    if (out.length > n) out.pop();
+  }
+  return out;
+}
+
+/**
+ * (D668) The numbers of outlines and of their states are given once for all maps: a map and the copies made of it to try
+ * things on share what is kept for an outline neither has changed, and never take one's outline for the other's.
+ */
+let cycleIds = 0, stamps = 0;
+
 export class Arrangement {
   readonly spaceId: string;
   rootFace: number;
@@ -84,8 +103,8 @@ export class Arrangement {
   readonly faces = new Map<number, FaceRow>();
   private readonly ids: IdSource;
   private readonly vec = new Map<number, Vec3>();
-  private readonly vgrid = new SpatialGrid();
-  private readonly sgrid = new SpatialGrid();
+  private vgrid = new SpatialGrid();
+  private sgrid = new SpatialGrid();
   private readonly incident = new Map<number, Set<number>>();
   private readonly pairIndex = new Map<string, number>();
   private log: Map<string, RowChange> | null = null;
@@ -152,6 +171,31 @@ export class Arrangement {
     arr.touched = [];
     arr.touchedBase = 0;
     return arr;
+  }
+
+  /**
+   * (D666) A copy to try changes on, which this map never learns of: made from what this one has already worked out,
+   * several times quicker than reading the rows again. Rows are shared (they are replaced, never changed in place), as is
+   * every list that is only ever made anew; what is changed in place is copied. `ids` numbers what is made in the copy.
+   */
+  clone(ids: IdSource): Arrangement {
+    const t = this.topology(), to = new Arrangement(this.spaceId, this.rootFace, ids);
+    const fill = <K, V>(from: Map<K, V>, into: Map<K, V>, own?: (v: V) => V) => { if (own) for (const [k, v] of from) into.set(k, own(v)); else for (const [k, v] of from) into.set(k, v); };
+    fill(this.vertices, to.vertices); fill(this.segments, to.segments); fill(this.faces, to.faces);
+    fill(this.vec, to.vec); fill(this.pairIndex, to.pairIndex);
+    fill(this.incident, to.incident, (s) => new Set(s));
+    fill(this.kids, to.kids, (l) => l.slice());
+    for (const f of this.leaves) to.leaves.add(f);
+    to.leafList = this.leafList;
+    to.vgrid = this.vgrid.clone(); to.sgrid = this.sgrid.clone();
+    to.topo = {
+      next: new Map(t.next), cycleOf: new Map(t.cycleOf), cycles: new Map(t.cycles), minHE: new Map(t.minHE), cycleLabel: new Map(t.cycleLabel), outgoing: new Map(t.outgoing),
+      facesCycles: new Map([...t.facesCycles].map(([k, v]) => [k, new Set(v)])), faceStamps: new Map(t.faceStamps), version: t.version,
+    };
+    to.holeFlag = new Map(this.holeFlag); to.holes = new Set(this.holes);
+    to.cycleData = new Map(this.cycleData);
+    to.revision = to.changedFrom = this.revision;
+    return to;
   }
 
   // ---------------------------------------------------------------- parcels: rows, lineage, what was touched
@@ -721,16 +765,17 @@ export class Arrangement {
 
   /**
    * Insert several polylines, then rebuild the faces once (much faster than one at a time on a large
-   * map). Returns each inserted path, expressed in the segments that exist at the end.
+   * map). Returns each inserted path, expressed in the segments that exist at the end. `budget`: how long a firm attempt
+   * may take (pieces made, over 40 for each point) before a finer one follows.
    */
-  insertPaths(lines: Vec3[][], opts: { closed: boolean; snap: number; dropTooSmall?: boolean }): PathStep[][] {
+  insertPaths(lines: Vec3[][], opts: { closed: boolean; snap: number; dropTooSmall?: boolean; budget?: number }): PathStep[][] {
     // (D482, after the star maps' D460) A stroke that crossed itself comes as several loops: with `dropTooSmall`, a
     // loop too small to hold anything at this zoom is left out instead of refusing the whole stroke. (Then the paths
     // returned are those of the loops kept, in order.)
     if (opts.dropTooSmall && opts.closed && lines.length > 1) {
       const sp = this.savepoint();
       try {
-        return this.insertPaths(lines, { closed: true, snap: opts.snap });
+        return this.insertPaths(lines, { closed: true, snap: opts.snap, budget: opts.budget });
       } catch (e) {
         if (!(e instanceof TooSmallError)) throw e;
         this.rollbackTo(sp);
@@ -747,7 +792,7 @@ export class Arrangement {
         }
       });
       if (keep.length === 0) throw new TooSmallError('The shape is too small to form an area at this zoom level.');
-      return this.insertPaths(keep, { closed: true, snap: opts.snap });
+      return this.insertPaths(keep, { closed: true, snap: opts.snap, budget: opts.budget });
     }
     // Firm snapping (zoomed far out) can re-route new borders through points far enough away that
     // they cross other borders. Such an attempt is wound back and tried again with a quarter of the
@@ -756,7 +801,7 @@ export class Arrangement {
     for (;;) {
       const sp = this.savepoint();
       try {
-        const paths = this.insertPathsOnce(lines, opts.closed, tol);
+        const paths = this.insertPathsOnce(lines, opts.closed, tol, opts.budget);
         this.rebuildFaces();
         return paths;
       } catch (e) {
@@ -767,7 +812,7 @@ export class Arrangement {
     }
   }
 
-  private insertPathsOnce(lines: Vec3[][], closed: boolean, tol: number): PathStep[][] {
+  private insertPathsOnce(lines: Vec3[][], closed: boolean, tol: number, budget = 10000): PathStep[][] {
     const raws: PathStep[][] = [];
     this.splitLog = new Map();
     // Segments made by this insertion (checked for crossings at the end), and a limit on how many:
@@ -775,7 +820,7 @@ export class Arrangement {
     this.created = new Set();
     // Firm attempts stop early (a cleaner one follows); the finest snapping, where insertion was always
     // reliable, has no limit (large imports need the room).
-    this.insertBudget = tol <= MIN_SNAP * 1.0001 ? Infinity : 10000 + 40 * lines.reduce((n, l) => n + l.length, 0);
+    this.insertBudget = tol <= MIN_SNAP * 1.0001 ? Infinity : budget + 40 * lines.reduce((n, l) => n + l.length, 0);
     try {
       for (const points of lines) {
         const ids: number[] = [];
@@ -921,7 +966,6 @@ export class Arrangement {
     return this.topo;
   }
 
-  private nextCycleId = 1;
   /** Per-cycle geometry (area on its left, bounding cap), valid while the cycle exists unchanged. */
   private cycleData = new Map<number, { area: number; cap: { c: Vec3; r: number } | null }>();
 
@@ -985,7 +1029,7 @@ export class Arrangement {
       t.cycles.delete(c);
       t.minHE.delete(c);
       const l = t.cycleLabel.get(c);
-      if (l !== undefined) { t.facesCycles.get(l)?.delete(c); if (t.facesCycles.get(l)?.size === 0) t.facesCycles.delete(l); t.faceStamps.set(l, ++this.stampSeq); this.touch1(l); }
+      if (l !== undefined) { t.facesCycles.get(l)?.delete(c); if (t.facesCycles.get(l)?.size === 0) t.facesCycles.delete(l); t.faceStamps.set(l, ++stamps); this.touch1(l); }
       t.cycleLabel.delete(c);
     }
     for (const h of gone) if (!this.segments.has(h >> 1) || (newNext.has(h) === false && !this.halfEdgeExists(h))) { t.next.delete(h); loose.delete(h); }
@@ -993,7 +1037,7 @@ export class Arrangement {
     // 3. The loose edges are walked into new cycles.
     for (const h0 of [...loose].sort((a, b) => a - b)) {
       if (t.cycleOf.has(h0) || !this.halfEdgeExists(h0)) continue;
-      const id = this.nextCycleId++;
+      const id = ++cycleIds;
       const c: number[] = [];
       let x = h0, min = h0, guard = 0;
       while (!t.cycleOf.has(x)) {
@@ -1018,7 +1062,7 @@ export class Arrangement {
       const label = this.he(t.cycles.get(c)![0]).label;
       if (t.cycleLabel.get(c) === label) continue;
       const old = t.cycleLabel.get(c);
-      if (old !== undefined) { t.facesCycles.get(old)?.delete(c); if (t.facesCycles.get(old)?.size === 0) t.facesCycles.delete(old); t.faceStamps.set(old, ++this.stampSeq); this.touch1(old); }
+      if (old !== undefined) { t.facesCycles.get(old)?.delete(c); if (t.facesCycles.get(old)?.size === 0) t.facesCycles.delete(old); t.faceStamps.set(old, ++stamps); this.touch1(old); }
       this.fileCycle(t, c);
     }
     t.version++;
@@ -1032,11 +1076,9 @@ export class Arrangement {
     let set = t.facesCycles.get(label);
     if (!set) t.facesCycles.set(label, (set = new Set()));
     set.add(id);
-    t.faceStamps.set(label, ++this.stampSeq);
+    t.faceStamps.set(label, ++stamps);
     this.touch1(label);
   }
-
-  private stampSeq = 0;
 
   /**
    * A number that changes whenever a face's outline does (its cycles are remade when any of their
@@ -1854,10 +1896,11 @@ export class Arrangement {
 
   private locateExact(p: Vec3): number {
     const t = this.topology();
-    for (let r = 2e-4; r < 4; r *= 4) {
+    // (Further out by half steps: far from any border the last look round would else take in sixteen times the ground it needs.)
+    for (let r = 2e-4; r < 4; r *= r < 3e-3 ? 4 : 2) {
       const [lo, hi] = pointBox(p, r);
-      const cands = [...this.sgrid.query(lo, hi)].sort((a, b) => a - b);
-      for (const sid of cands.slice(0, 8)) {
+      // (Far out at sea there may be ten thousands of borders within reach by then: only the first few are looked for.)
+      for (const sid of lowest(this.sgrid.query(lo, hi), 8)) {
         const res = this.locateVia(p, sid);
         if (res !== null) return res;
       }
@@ -1868,6 +1911,13 @@ export class Arrangement {
       if (res !== null) return res;
     }
     throw new TopologyError('Point location failed (degenerate geometry)');
+  }
+
+  /** (D668) The parcel a place lies in, that of another close by being known: the same one, unless a border lies between them. */
+  locateBeside(p: Vec3, near: Vec3, face: number): number {
+    const [lo, hi] = arcBox(p, near, 1e-9);
+    for (const id of this.sgrid.query(lo, hi)) { const s = this.segments.get(id); if (s && arcsCross(p, near, this.v(s.a), this.v(s.b)) !== 'none') return this.locate(p); }
+    return face;
   }
 
   private locateVia(p: Vec3, targetSeg: number): number | null {

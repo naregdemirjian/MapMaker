@@ -9,14 +9,18 @@ import { groupMembers, groupLooksPlain, groupStyle } from '../../../domain/group
 import { countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
 import { openMenu } from '../../components/ContextMenu.tsx';
 import { FillSwatch } from '../../components/CountryFill.tsx';
-import { copyLook, pasteLook, lookCopied, LOOK_PARTS } from '../../looks-stage.ts';
+import { Line } from '../../components/LookFields.tsx';
+import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { editLook } from '../../look-edit.ts';
+import { TRANSITION_LOOKS } from '../../../presentation/sequence.ts';
+import { setLook } from '../../change-stage.ts';
+import { lookNow } from '../../look-samples.ts';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
 import type { ReactNode } from 'react';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
-export interface Subject { kind: LookKind; name: string; word: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+export interface Subject { kind: LookKind; name: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
 
 const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
@@ -25,7 +29,8 @@ const SIGNS: Record<string, ReactNode> = {
   fill: S(<path d={LAND} fill="currentColor" fillOpacity="0.45" stroke="none" />), border: S(<path d={LAND} />), coast: S(<><path d="M3 7C6 5 8 9 11 7S15 5 17 7" /><path d="M3 11C6 9 8 13 11 11S15 9 17 11" opacity="0.6" /><path d="M3 15C6 13 8 17 11 15S15 13 17 15" opacity="0.35" /></>),
   effects: S(<><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" fillOpacity="0.3" stroke="none" /><rect x="3" y="3" width="10" height="10" rx="1" /></>), name: S(<path d="M4 16L10 4L16 16M6.2 12H13.8" />), drawings: S(<path d="M4 16L5 12L13.5 3.5L16.5 6.5L8 15Z" />),
   dot: S(<><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="6.5" /></>), symbol: S(<path d="M10 3L12 8H17L13 11.2L14.5 16.5L10 13.3L5.5 16.5L7 11.2L3 8H8Z" />), marker: S(<path d="M10 17.5C10 17.5 4.5 11.5 4.5 7.8A5.5 5.5 0 0 1 15.5 7.8C15.5 11.5 10 17.5 10 17.5Z" />),
-  route: S(<path d="M4 16C4 9 9 13 10 9S13 4 16 4M13 3.5L16.5 4L15.5 7" />), line: S(<path d="M3 15C7 4 12 16 17 5" />), ends: S(<path d="M3 10H16M12 6L16 10L12 14" />), change: S(<path d="M3 10H9M6.5 7.5L9 10L6.5 12.5M12 3C10 7 14 12 12 17" />), strength: S(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5A6.5 6.5 0 0 1 10 16.5Z" fill="currentColor" stroke="none" /></>),
+  route: S(<path d="M4 16C4 9 9 13 10 9S13 4 16 4M13 3.5L16.5 4L15.5 7" />), line: S(<path d="M3 15C7 4 12 16 17 5" />), ends: S(<path d="M3 10H16M12 6L16 10L12 14" />), changes: S(<path d="M3 10H9M6.5 7.5L9 10L6.5 12.5M12 3C10 7 14 12 12 17" />), move: S(<path d="M3 10H15M11 6L15 10L11 14M17.5 4V16" />), front: S(<path d="M10 3V17" strokeWidth="2.5" />), edge: S(<path d="M9 3C13 5 6 7 10 10S6 14 11 17" />),
+  behind: S(<><path d="M14 3V17" /><path d="M10.5 4V16" opacity="0.6" /><path d="M7 5V15" opacity="0.4" /><path d="M3.5 6V14" opacity="0.25" /></>), strength: S(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5A6.5 6.5 0 0 1 10 16.5Z" fill="currentColor" stroke="none" /></>),
   cities: S(<><circle cx="6" cy="7" r="2" /><circle cx="14" cy="5" r="1.5" /><circle cx="12" cy="14" r="2.5" /></>), shown: S(<><path d="M2.5 10C5 6 7.5 5 10 5S15 6 17.5 10C15 14 12.5 15 10 15S5 14 2.5 10Z" /><circle cx="10" cy="10" r="2" /></>), terrain: S(<path d="M2.5 16L8 6L11 11L13 8.5L17.5 16Z" />),
   ready: S(<><rect x="3" y="3" width="6" height="6" /><rect x="11" y="3" width="6" height="6" /><rect x="3" y="11" width="6" height="6" /><rect x="11" y="11" width="6" height="6" /></>), planets: S(<><circle cx="10" cy="10" r="4" /><path d="M3 13C6 14 15 9.5 17 6.5" /></>), seen: S(<path d="M10 3L16.5 6.5V13.5L10 17L3.5 13.5V6.5ZM3.5 6.5L10 10L16.5 6.5M10 10V17" />),
   stars: S(<path d="M10 3V17M3 10H17M6 6L14 14M14 6L6 14" />), sky: S(<path d="M15 12.5A6.5 6.5 0 1 1 8 4.5A5 5 0 0 0 15 12.5Z" />), lines: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3.5" /></>), realms: S(<path d="M3 10C5 5 9 9 10 10S15 15 17 10M10 10V3M10 10V17" />),
@@ -82,7 +87,14 @@ const lookOf = (w: World, sub: Subject, id: string): CountryLook | null => {
 /** The saved looks (D185, D250): the one it wears, another given, its own saved under a name; copying and pasting. */
 function LookRow({ sub }: { sub: Subject }) {
   const s = useStore(), w = s.lookWorld!, presets = cmd.lookPresets(s.world!);
-  if (!sub.table) return null;
+  if (!sub.table) {
+    // (D7002) A city, a person, an area, a line, a point: its look copied, and one pasted.
+    const b = lookThing(s), how = b && pastes(b.wearer), from = lookCopied();
+    return b && <Line label="Look">
+      <button className="small" onClick={() => { copyThing(); s.notify(); }} title={keyWords('Copy its look (Ctrl+Alt+C)')} data-testid="thing-copy">Copy</button>
+      <button className="small" disabled={!how} onClick={() => { pasteThing(); }} title={keyWords(how === 'all' ? `The look of ${from} (Ctrl+Alt+V)` : how ? `The effects of ${from} (Ctrl+Alt+V)` : from ? `Nothing in the look of ${from} works on it` : 'Copy a look first')} data-testid="thing-paste">{how === 'effects' ? 'Paste its effects' : 'Paste'}</button>
+    </Line>;
+  }
   const own = lookOf(w, sub, sub.ids[0]), same = sub.ids.every((id) => JSON.stringify(lookOf(w, sub, id)) === JSON.stringify(own));
   const bare = (l: CountryLook | null) => l && JSON.stringify({ elevation: l.elevation, opacity: l.opacity, effects: l.effects });
   const wears = same && own ? presets.find((p) => bare(p.look) === bare(own)) : undefined;
@@ -121,6 +133,17 @@ function LookRow({ sub }: { sub: Subject }) {
   );
 }
 
+/** (D7003) An event's changes: as the whole project's, or in a look of their own. */
+function EventLookRow({ id }: { id: string }) {
+  const { look, own } = lookNow(useStore().world!, id), changed = !!look && Object.keys(look.set).length > 0;
+  return <label className="lk-row" title="How its changes look when they move, on the map and in every film"><span className="lk-name">Look</span><span className="lk-field">
+    <select value={!own ? '' : changed ? 'own' : look!.look} onChange={(e) => { if (e.target.value !== 'own') setLook(id, e.target.value ? { look: e.target.value, set: {} } : null); }} data-testid="event-look">
+      <option value="">As the whole project's</option>
+      {own && changed && <option value="own">Its own, from {TRANSITION_LOOKS.find((l) => l.id === look!.look)?.name}</option>}
+      {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select></span></label>;
+}
+
 /** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
 export function GroupNote({ id }: { id: string }) {
   const s = useStore(), w = s.lookWorld!, g = w.get('entity_group', w.get('entity', id)?.group_id ?? '');
@@ -132,9 +155,10 @@ export function GroupNote({ id }: { id: string }) {
 export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void }) {
   return (
     <div className="lk-headbox">
-      <div className="lk-title">{sub.swatch}<h3 title={sub.name} data-testid={sub.kind === 'several' ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3><span className="muted">{sub.word}</span></div>
+      <div className="lk-title">{sub.swatch}<h3 title={sub.name} data-testid={sub.kind === 'several' ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>{sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
       <ChangeRow sub={sub} />
-      <LookRow sub={sub} />
+      {sub.kind === 'event' ? tabs.length > 0 && <EventLookRow id={sub.ids[0]} /> : <LookRow sub={sub} />}
+      {sub.kind === 'changes' && <p className="muted small-text lk-note">Every change without a look of its own.</p>}
       {sub.kind === 'country' && <GroupNote id={sub.ids[0]} />}
       <Strip tabs={tabs} open={open} pick={pick} />
     </div>

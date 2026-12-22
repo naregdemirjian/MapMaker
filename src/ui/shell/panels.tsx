@@ -20,6 +20,10 @@ import { CalendarPanel } from '../components/CalendarDialog.tsx';
 import { EventOutlinePanel } from '../panels/EventOutline.tsx';
 import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { StageBar } from '../components/StageBar.tsx';
+import { ChangeStage } from '../components/SampleStage.tsx';
+import { MapLoop } from '../components/LoopBar.tsx';
+import { changeSubject, stageShown } from '../change-stage.ts';
+import { stageClock } from '../stage-clock.ts';
 import { TimeBar } from '../components/TimeBar.tsx';
 import { GlobePanel } from '../components/Globe.tsx';
 import { presents } from './studios.ts';
@@ -34,7 +38,7 @@ function Viewer() {
   if (s.globeShown()) return <div className="viewer-panel"><GlobePanel /></div>;
   // (Effects let go over the map go to the country there, D238; space maps take none.)
   // (In the Looks studio, the map is the stage, D249: over it, the thing designed, alone or on the map, far, middle, near.)
-  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}</div>;
+  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}{/* (D7003) Border changes alone on the stage, or an event's played on the map. */}{stageShown(s) ? <ChangeStage /> : s.changeOnMap && changeSubject(s)?.event ? <MapLoop clock={stageClock} /> : null}</div>;
 }
 
 /** A project with no map yet (D235): its first is chosen in Map Studio's gallery. */

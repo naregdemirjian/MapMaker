@@ -9,9 +9,44 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: set up. The branch starts from the joined copy at D660.
 - 22 December 2026: **satellite colours for the terrain view: planned, nothing built (D4000).** The plan, its
   pictures and the tools that made them: `docs/research/map-studio/satellite-colours/` (`PLAN.md` first).
-  **Next**: step 1, the look on paper (sample sheets for the user to pick from), in a sub-session.
-  **Waits for the user**: the go for step 1; then, from its sheets, the look and whether the Earth is shown as it
-  is today or without people; later the name, whether new maps start with it, and the installer's size.
+  **Waits for the user**: from step 1's sheets, the look and whether the Earth is shown as it is today or without
+  people; later the name, whether new maps start with it, and the installer's size.
+- 22 December 2026: **step 1 done (D4001): the look on paper.** Six sample sheets and four full-size pictures in
+  `docs/research/map-studio/satellite-colours/pictures/step1/` (sheet 1 first): today's terrain view beside three
+  looks (A Quiet, B Full, C Warm) from afar, at middle distance and close in; other kinds of land close in; the Earth
+  as it is today beside without people. Nothing changed in the app. Recommended: A, today's Earth.
+  The user: "it could be a little bit better"; "Make better samples".
+- 22 December 2026: **step 1, round two done (D4002): the improved look.** Eight full-size pictures and three sheets
+  in `docs/research/map-studio/satellite-colours/pictures/step1b/` (`full-1-world.jpg` first): a colour for each kind
+  of land, far less smoothing, varied deserts, cautious snow. Two versions: D Clear (recommended), E Rich.
+- 22 December 2026: **the user's go for all the building, steps 2 to 7**: "Ok build them all, you don't need me, just
+  do what you recommend for all of them. Change the effort and model for what you recommend for each one, I do not
+  care if you use a lot of usage as well, so if you want to, do it on fast mode as well." So these stand, as the
+  parent recommended, and no step waits for the user:
+  - **the look: D Clear** (`kit/step1b_paint.py`); the Earth as it is today; the name in the list "Satellite colours";
+    a new map does not start with it; the installer may grow by what the data needs (measured and said).
+  - **Faults of round two to mend while building** (the parent's eye): close in, snow in hard-edged white patches
+    (the Alps) and none at all in Alaska: round one's snow, laid out by height, looked better; the Amazon close in
+    speckled with cleared land (man-made, reads as grain); forest edges blocky from afar in places (the Amazon's
+    south edge); farmland one flat green (India, northern China, the Po plain); white specks on salt pans.
+  - **One sub-session a step, one at a time**, made by the parent, which looks at each step's pictures before the
+    next and shows them to the user:
+
+    | Step | What | Model, effort |
+    |---|---|---|
+    | 2 | From afar, in the app: the choice in the list, the whole Earth's picture | the most able model, high |
+    | 3 | Middle distance: finer data, no steps or seams while zooming | the most able model, very high |
+    | 4 | Close in: the colour laid out by the fine heights | the most able model, very high |
+    | 5 | Finish: posters and exports, speed, offline, tests, sources | the most able model, high |
+    | 6 | Simulated planets by the same rule from their own climate | the most able model, very high |
+    | 7 | Quick planets and land painted by hand | the most able model, high |
+  The user: "Only problem I have right now is that the highest mountain ranges don't seem like they have the snow
+  that they should have. Other than that, it looks all good. Continue with the next steps and keep continuing until
+  you are done."
+- 22 December 2026: **step 2 done (D4003): in the app, from afar.** A new choice in the terrain view's Colours list,
+  "Satellite colours": the Earth's land by the app's own rule, the picture shipped (4.9 km), more snow on the high
+  ranges. Pictures: `docs/research/map-studio/satellite-colours/pictures/step2/`. **Next**: steps 3 and 4 (middle
+  distance and close in: colour from the fine heights), 5 (exports, speed, tests), 6 and 7 (invented planets).
 
 ## What the user asked for
 
@@ -28,6 +63,11 @@ In the user's words, added to as they give the tasks.
   enough to be a believable map. Extremely high quality, but without the imperfections of the satellite map. [...]
   you don't need to do the details like grain and individual stuff. It needs to give the illusion [...] But first
   plan it out, don't start yet and then report back".
+- 22 December 2026, on step 1's samples: "I feel like it could be a little bit better"; then, on round two and the
+  seven steps: "Ok build them all, you don't need me, just do what you recommend for all of them."
+- 22 December 2026, on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't
+  seem like they have the snow that they should have. Other than that, it looks all good. Continue with the next
+  steps and keep continuing until you are done."
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
@@ -82,5 +122,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The colour choices today**: the list "Colours" (`PALETTES` in `look.ts`) has eight. "Satellite" draws the
   Earth's photographs unless "Photographs from space" is unticked; then it draws a coarse picture of ten kinds of
   land (D100). The satellite colours of D4000 are a ninth entry, not a change to any of these.
+- **Step 1's tools** (D4001): `kit/step1_*` make layer 1 roughly from public data and paint a view in a palette
+  outside the app; the palettes are `PALETTES` in `kit/step1_paint.py`. Two heavy Python jobs at once run out of
+  memory here (15 GB): one at a time. NASA GIBS serves one Blue Marble picture only; the months are at
+  `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone. Round two's rule (the one to build from) is `kit/step1b_paint.py`.
+  The whole world at once needs every second cell only, or memory runs out.
+- **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
+  mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.

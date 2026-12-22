@@ -2,3 +2,132 @@
 
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D8000. The rules: `docs/STREAMS.md`.
+
+### D8000. Flat landscape maps: the overhaul planned, with pictures (22 December 2026; nothing built)
+
+**Why.** The user (22 December): flat maps, city and landscape, are "extremely bad" and inconvenient: a lake only with
+a straight tool, everything manual, and "whenever I change some parts of the land, the quality of the actual map drops
+down severely". Wanted: a plan for a big improvement, landscapes first: how good the maps look, their views
+("especially a terrain view"), the in between (decent terrain yet very minimal), colours and mild textures, and how
+land is adjusted. The words in full: the area's page.
+
+**What.** A plan and six sheets in `docs/research/flat-maps/landscape-quality/` (`PLAN.md`, `sheets/`, `CAUSES.md`,
+`RESEARCH.md`, `kit/`). Nothing in `src/` changed.
+
+**Seen in the app** (a Region of 500 × 350 km at 1,916 × 1,118; `kit/tour2.mjs` to `tour5.mjs`; pictures in `app/`):
+- No terrain view: the View button gives a flat map "Plain map" alone; the five themes change colours only.
+- **The quality drop, reproduced**: one raised peak far away turns a whole island flat green. The land's colours are
+  stretched from the map's lowest to its highest height; the Auto height lines (25 m → 100 m) and the spot heights
+  follow the same range. A stroke also replaces the land's fine shape with its own smooth tube.
+- Relief hardly shows before any change: shading is true to scale (no exaggeration at 500 m cells); one pixel a cell,
+  enlarged soft.
+- Lakes, woods, areas: clicked corners, straight sides; no free hand anywhere. Rivers: straight pieces, under a
+  pixel wide at this scale, run on into the sea.
+- The brush starts 150 m wide, 10 m strong on any map (nothing shows on a region); a stroke leaves a chain of rings
+  (the largest of round dabs).
+- Rivers and lakes do not follow a change of the ground. A river found downhill can run along the map's edge.
+
+**Planned** (`PLAN.md`): three views of one flat map (Flat, Light terrain, Terrain); colours, lines and spot heights
+tied to real heights; relief drawn for the zoom, light from the upper left, warm and cool; water lighter at the
+shore, rivers that widen and end at the shore; free-hand and curved drawing; a land and sea brush with a roughness;
+a ridge line that builds a range; brushes without rings at sizes that fit the map; finer ground where worked; mild
+textures; a mark where water and ground disagree. Twelve steps, about 11 sessions; the first three (2½) end the
+quality drop and give the terrain view. All in the area's own files but the view list (shared).
+
+**The aim, sketched** (`kit/land.py`, `looks.py`; two tries each, as budgeted): a test land built from six strokes,
+drawn in the three looks, beside the app today with the same land and beside real maps (US National Park Service,
+Natural Earth: public domain; `refs/SOURCES.md`). Sketches, not the app.
+
+**For the user to decide** (recommended: yes to each): the three views and their names; a ridge line may build ridges
+and valleys not drawn one by one (near D387; a detail setting, 0 = plain); mild textures on flat maps (D194 was
+written for planets); kept flat maps take the new drawing at once (the land itself unchanged); a little coast
+roughness by default.
+
+**Checked.** The faults and their causes, in the app and in the code. **Guesses.** The costs; that the new relief
+draws fast enough while brushing (to measure before step 2); that finer ground fits memory and kept projects
+(before step 9); the colours of the sketches.
+
+## D8001 to D8004: the overhaul's first four steps, built (22 December 2026)
+
+The user: "start the steps and do them all automatically". The five decisions of D8000 taken as recommended.
+
+- **D8001, colours, lines and spot heights tied to real heights.** Land colours run by the height above the sea on a
+  scale the map's size alone sets (`heightScale`: 3,000 m for a region, 150 m for a town; even steps a doubling),
+  the sea's by real depth. The Auto height lines follow the relief most of the map has (2nd to 98th hundredth,
+  `reliefOf`), not lowest to highest; spot heights likewise, up to 120. Checked in the app: the far mountain of
+  D8000 no longer recolours the island nor changes its lines (`built/steps1-3-c1.jpg`).
+- **D8002, relief that reads.** Slopes steepened for the cell (4 to 16 times, 0.6·√cell), the steepest held back;
+  lit sides a little warm, shaded darker and cool; hollows darker, tops lighter (a box mean of 15 cells). Drawn in
+  one pass without per-pixel lists. Still one pixel a cell (finer ground is step 9).
+- **D8003, three views**: Flat, Light terrain, Terrain at the View button (keys 1 to 3), kept with the map, no step
+  of Undo (`view-fields.ts`). A kept map opens in Terrain. Flat has no heights; Light has the colours at 0.3, the
+  relief at 0.45, lines faint without numbers. Shared files touched: `ui/map-views.ts` (the list), `ui/store.ts`
+  (the choice), `ui/commands.ts` and `Shell.tsx` (names, icons), `world-model/view-fields.ts` (one line).
+- **D8004, water and woods.** A river is drawn to the shore only (the river kept whole); far out it is a line that
+  widens from 0.7 to 2.4 px. The sea is lighter at the shore. A wood too far out for trees is a tint of its trees.
+- Tests: 1,638 pass (one changed: a flat map's views). Not kept: nothing tried.
+
+## D8005 to D8008: brushes mended, free hand, land and sea, ranges (22 December 2026)
+
+- **D8005, brushes.** A cell has of the brush what its distance to the stroke's line gives (no chain of rings).
+  Size and strength fit the map until the user sets them (`brushFor`: a 25th of the map wide; 20 km and 200 m on a
+  region, where 150 m and 10 m showed nothing). Smooth takes the mean of a box that grows with the brush.
+- **D8006, free hand.** In Water (river along my line, Draw a lake) and Land a drag draws the thing along the hand
+  (thinned to 1.5 px, a ring rounded); a click is a point as before. A tick Curved rounds a clicked lake (on) or
+  area (off at first: fields have straight sides).
+- **D8007, Land and Sea brushes.** They paint to and from the sea level by the highest (lowest) of ground and
+  stroke, so strokes join without tubes; the edge moved by Roughness (0.3 at first; 0: as drawn).
+- **D8008, Mountain range and Hills brushes** (the user's decision 2, taken as recommended). A line becomes a range:
+  the brush's body times ridged noise, bent; Detail 0.7 at first (0: plain), "Another shape" for other ridges; the
+  same stroke gives the same land. Instant (no flow worked out: valleys are the noise's, not carved by water).
+- Checked in the app on an Empty region, by hand (`kit/tour7.mjs`, `built/steps5-8.jpg`). Not kept: nothing tried.
+
+## D8009 to D8012: the last steps; finer ground measured, not built (22 December 2026)
+
+- **D8009, finer ground: not built.** Measured in the test browser on a region (700,000 cells): the whole ground
+  picture is drawn again in 60 to 210 ms after a change. The next finer round cell (200 m for 500 m) is 6 times the
+  cells: about 0.4 to 1.3 s a stroke, and what it does to memory, saving and kept projects is not measured. It needs
+  a session of its own (finer cells only where worked, or the picture made in parts). Near in, relief stays soft.
+- **D8010, paper grain** (decision 3 as recommended): a mild grain over the ground in the screen's pixels, up to 5
+  in 100, a tick in the look's drawn parts ("Paper grain", on unless turned off; kept through a change of look).
+  Woods, rock and water textures of their own: not built.
+- **D8011, waters that fit.** In the Water step a ring marks a lake with ground above its water or a river that
+  would climb (more than a 150th of the map's height scale); "Fit the ground" levels under the lake and gives the
+  river a bed that never climbs, one Undo. The waters stay as drawn; nothing is done unasked.
+- **D8012, the starts remade.** Rolling hills, Hills and ridges and An island are built with ridged noise, with
+  plains between the heights (before: soft lumps). Kept maps are untouched (a start is only made when asked).
+- Checked in the app (`kit/tour8.mjs`, `built/steps10-12.jpg`); 1,638 tests pass, type check and build pass.
+
+## D8013: the ground brushes work as paint (22 December 2026)
+
+The user: "It should apply on the fly so you could circle around the same place and it goes higher and higher".
+
+- A stroke is applied while it is drawn and seen at once; let go, it is kept as one step of Undo. Each cell gathers
+  of the brush by the way the brush travels past it (the fall-off summed along the line: one straight pass gives
+  the Strength under its middle), so one pass is even, a second pass adds as much again, and the amount does not
+  depend on the hand's speed or the computer's. Flatten, Terrace and Smooth go no further than fully done; Land and
+  Sea go by the distance to the line (painting twice does not raise twice). A press without a drag: one dab.
+- While held, only the cells the last move changed are drawn again; height lines and spot heights stay as they
+  were until the stroke is kept. `sculptGround` runs the same routine.
+- **Checked** in the test browser on a region (`kit/tour9.mjs`, `built/live-brush.jpg`): one pass 200 m; the same
+  place circled three times in one stroke 610 m, seen growing while held; a slow and a fast hand both 200 m; one
+  Undo takes the whole stroke back. About 20 ms more a move for the drawing (700,000 cells, the test browser).
+  **A guess**: that it keeps up as well on the user's computer and with the widest brushes; not measured there.
+
+## D8014: mends after the parent's look: small maps, the grain, a stroke's landing (22 December 2026)
+
+Faults against the plan's own marks, found by the area's parent at 8397f92 and seen again here (`kit/tour10.mjs`).
+
+- **Small maps were dark and rough in Terrain** (4 × 3 km, start Landscape: crumpled brown badlands; 40 × 30 km
+  nearly even ground). Causes: slopes steepened 4 times at least; made land 60 m high on every map up to 60 km; the
+  colours' scale 150 m with 20 m of base already a third up. Now three rules by the root of the size: steepening
+  0.6·√cell from 1.5; made land 30·√km high (60, 190, 670 m at 4, 40, 500 km); colours to 147·√km (270, 870,
+  3,000 m), less bent. The darkest shade half the colour (was 0.4); made land with four ridge octaves (was six).
+  **Checked**: the same start at 4, 40 and 500 km, whole map, Terrain, Light terrain and Flat, alike and calm
+  (`built/three-sizes.jpg`; before: `three-sizes-before.jpg`).
+- **The paper grain was blotchy**: specks a pixel or two fine at up to 3.5 in 100, no blots (`grain-before-after.png`).
+- **A stroke took 0.6 to 1.2 s to land**: the height lines went over the whole ground once for every level. One pass
+  now, each square asked for the levels that cross it; ends found by number. The same lines (3,560 compared with
+  the routine before, to 5e-14 of a cell), 4 to 12 times faster; letting go to picture 0.3 to 0.43 s.
+- A kept map's ground is unchanged; its look follows (hills on a kept town are fainter than at D8002).
+- **Guesses**: the looks on the user's own maps and screen; the four other colour themes and city maps not looked at.

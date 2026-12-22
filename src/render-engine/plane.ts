@@ -541,7 +541,7 @@ export function viewRect(view: View, lonRef: number): [number, number, number, n
   const shift = isCylindrical(view.camera.projection) ? (view.camera.lon - lonRef) * RAD : 0;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [sx, sy] of [[0, 0], [view.width, 0], [0, view.height], [view.width, view.height]]) {
-    const [ux, uy] = rotatePoint(sx, sy, view.width / 2, view.height / 2, -view.rotation);
+    const [ux, uy] = rotatePoint(sx, sy, view.cx, view.cy, -view.rotation);
     const x = (ux - tx) / s + shift, y = (uy - ty) / s;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }

@@ -6,12 +6,12 @@
 import { locatorNow, type Locator } from './locator-cache.ts';
 import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
-import type { View } from './camera.ts';
+import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
 import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { gridStep } from '../domain/flat-marks.ts';
@@ -102,8 +102,8 @@ export function planXform(view: View, radiusM: number): PlanXform {
 }
 /** The plan box in view (plan metres), with a margin of `pad` pixels. */
 export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
-  const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0;
-  const cx = view.width / 2, cy = view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
+  const r = view.rotation ? cornerReach(view) : 0;
+  const cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
@@ -142,13 +142,56 @@ function eachBox(c: CanvasRenderingContext2D, boxes: Array<{ vb: BBox; cut: numb
   }
 }
 
+let grainCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
+/**
+ * (D8010, D8014) The paper grain: 256 pixels square, each pixel white or black at up to 3.5 in 100 (1.5 on average),
+ * a pixel or two fine; the same every time. (At first it had soft blots of 8 pixels under the specks, at up to 5.5
+ * in 100: they showed at a glance as mottling on plain land.)
+ */
+function grainTile(): HTMLCanvasElement | OffscreenCanvas {
+  if (grainCanvas) return grainCanvas;
+  const N = 256, cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+  const cc = cv.getContext('2d') as CanvasRenderingContext2D, img = cc.createImageData(N, N), d = img.data;
+  let a = 12345;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const w = new Float32Array(N * N).map(() => rnd() * 2 - 1);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    // A speck, with a little of its right and lower neighbours (the fibre of paper: a pixel or two, never a blot).
+    const g = 0.7 * w[y * N + x] + 0.15 * w[y * N + ((x + 1) & 255)] + 0.15 * w[((y + 1) & 255) * N + x], o = (y * N + x) * 4, k = g > 0 ? 255 : 0;
+    d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = Math.abs(g) * 255 * 0.035;
+  }
+  cc.putImageData(img, 0, 0);
+  return (grainCanvas = cv);
+}
+
+const shoreCache = new WeakMap<Thing, { key: string; geom: number[] }>();
+/** (D8004) A river's line to the shore: cut where it first runs into the sea after having been on land. */
+function riverToShore(t: Thing, hs: Heights, sea: number): number[] {
+  const key = `${hs.key}|${sea}`, was = shoreCache.get(t);
+  if (was && was.key === key) return was.geom;
+  const g = t.geom, out: number[] = [];
+  let land = false;
+  for (let i = 0; i < g.length; i += 2) {
+    if (i) {
+      // Along the piece in steps of a cell.
+      const ax = g[i - 2], ay = g[i - 1], bx = g[i], by = g[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / hs.cell));
+      let cut = -1;
+      for (let k = 1; k <= n; k++) { const wet = heightAt(hs, ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n) < sea; if (!wet) land = true; else if (land) { cut = k; break; } }
+      if (cut >= 0) { out.push(ax + ((bx - ax) * cut) / n, ay + ((by - ay) * cut) / n); break; }
+    } else land = heightAt(hs, g[0], g[1]) >= sea;
+    out.push(g[i], g[i + 1]);
+  }
+  shoreCache.set(t, { key, geom: out });
+  return out;
+}
+
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
-  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}|${strokeEpoch()}`;
 }
 /** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
 export function flatMoves(world: World, spaceId: string): boolean {
@@ -461,7 +504,7 @@ export class FlatPainter {
       const far = chunkFar(r), rest = far.rest.filter((t) => shows(t.layer) && mine(t));
       if (rest.length) {
         any = true;
-        if (group === 'under') { if (passes.has('flat-water')) this.drawWater(cc, rest, pal, x, vb); if (passes.has('flat-land')) this.drawLand(cc, world, spaceId, rest, pal, x, vb); }
+        if (group === 'under') { if (passes.has('flat-water')) this.drawWater(cc, rest, pal, x, vb, world, spaceId); if (passes.has('flat-land')) this.drawLand(cc, world, spaceId, rest, pal, x, vb); }
         else if (passes.has('flat-roads')) this.drawRoads(cc, world, spaceId, rest, pal, x, vb);
       }
     }
@@ -517,7 +560,7 @@ export class FlatPainter {
     eachBox(c, boxes, (vb) => {
       const scene = this.scene(world, spaceId, f, x, vb, boxes[0].cut ? whole : vb);
       if (scene.far && (passes.has('flat-water') || passes.has('flat-land'))) this.drawFar(c, world, spaceId, f, pal, x, vb, 'under', passes);
-      if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb));
+      if (passes.has('flat-water')) this.eachLevel(c, f, scene.lists, (things) => this.drawWater(c, things, pal, x, vb, world, spaceId));
       if (passes.has('flat-land')) this.eachLevel(c, f, scene.lists, (things) => this.drawLand(c, world, spaceId, things, pal, x, vb));
       if (passes.has('flat-pictures')) this.drawPictures(c, this.shownOf(world, spaceId, f).filter((t) => this.draws(t)), x, vb, 'ground', view, seconds);
     });
@@ -532,20 +575,24 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}`;
+    const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
-    if (gp && gp.key === key) return gp;
+    if (gp && gp.key === key) {
+      // (D8013) A stroke under way: only the cells it changed are drawn again.
+      if (hs.live && gp.repaint && gp.liveN !== hs.live.n) { gp.repaint(hs.live.box); gp.liveN = hs.live.n; }
+      return gp;
+    }
     // (The pictures before are kept, three of them: going back and forth between years of another ground, D426,
     // or another sea, D424, shows each at once after its first time. Not for the largest grounds: their memory.)
     const back = this.groundKept.get(key);
     if (gp && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
     if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
-    const same = gp && gp.key.startsWith(`${hs.key}|`);
+    const same = gp && (gp.key.startsWith(`${hs.key}|`) || (!!hs.live && gp.key.startsWith(`${hs.key.replace(/\|live$/, '')}|`)));
     gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
     this.ground.set(slot, gp);
-    if (!g.colours && !g.shading && hs.min >= g.sea && part === 'both') return gp;
+    if (!g.colours && (!g.shading || f.view === 'flat') && hs.min >= g.sea && part === 'both') return gp;
     const { cols, rows } = hs;
     const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cols, rows) : Object.assign(document.createElement('canvas'), { width: cols, height: rows });
     const cc = cv.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
@@ -553,31 +600,76 @@ export class FlatPainter {
     const img = cc.createImageData(cols, rows), d = img.data;
     const rgb = (h: string) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
     const ramp = pal.land.map(rgb), paper = rgb(pal.paper.startsWith('#') ? pal.paper : '#f4f0e4'), shallow = rgb(pal.sea[0]), deep = rgb(pal.sea[1]);
-    const landLo = Math.max(g.sea, hs.min), landHi = Math.max(landLo + 1, hs.max), seaLo = Math.min(g.sea - 1, hs.min);
-    // Hill shading: the light from `light` degrees (clockwise from north), 45° up; steeper for small cells.
-    const az = (g.light * Math.PI) / 180, lx = Math.sin(az) * Math.SQRT1_2, ly = Math.cos(az) * Math.SQRT1_2, lz = Math.SQRT1_2;
-    const ex = Math.max(1, Math.min(4, 20 / Math.sqrt(hs.cell)));
-    for (let r = 0; r < rows; r++) for (let cI = 0; cI < cols; cI++) {
-      const i = r * cols + cI, v = hs.h[i];
-      let col: number[];
-      if (v < g.sea) { const t = Math.min(1, (g.sea - v) / Math.max(1, g.sea - seaLo)); col = shallow.map((s, k) => s + (deep[k] - s) * Math.sqrt(t)); }
-      else if (g.colours && hs.max - hs.min >= 0.5) { const t = Math.min(0.9999, (v - landLo) / (landHi - landLo)) * (ramp.length - 1), k = Math.floor(t), u = t - k; col = ramp[k].map((s, j) => s + (ramp[k + 1][j] - s) * u); }
-      else col = paper;
-      let sh = 1;
-      if ((g.shading || part === 'shading') && v >= g.sea) {
-        const l = hs.h[r * cols + Math.max(0, cI - 1)], rr = hs.h[r * cols + Math.min(cols - 1, cI + 1)], up = hs.h[Math.max(0, r - 1) * cols + cI], dn = hs.h[Math.min(rows - 1, r + 1) * cols + cI];
-        const dzdx = ((rr - l) / (2 * hs.cell)) * ex, dzdy = ((up - dn) / (2 * hs.cell)) * ex;
-        const nl = Math.hypot(dzdx, dzdy, 1), lam = (-dzdx * lx - dzdy * ly + lz) / nl;
-        // (Flat ground keeps its colour; slopes facing the light are lighter, away from it darker.)
-        sh = 1 + (lam - lz) * 1.6 * pal.shade;
-        sh = Math.max(0.35, Math.min(1.25, sh));
-      }
-      const o = i * 4;
-      if (part === 'colours') sh = Math.max(1, sh);
-      else if (part === 'shading') { const k = Math.min(1, sh) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; continue; }
-      d[o] = Math.min(255, col[0] * sh); d[o + 1] = Math.min(255, col[1] * sh); d[o + 2] = Math.min(255, col[2] * sh); d[o + 3] = 255;
+    // (D8001) Colours by real heights above the sea, on a scale that the map's size alone sets (a region to 3,000 m, a
+    // town to some 150 m; even steps of colour for each doubling of height): a change in one place recolours nothing
+    // elsewhere. Before, the colours ran from the map's lowest to its highest point.
+    const view = part === 'both' ? f.view : 'terrain';
+    // (D8014) Less bent than at first (a ninth of the scale's top counts as one, not a thirtieth): a small map's land, 20 m
+    // and more above the sea from its start, is not a third up the colours before it has risen at all.
+    const top = heightScale(f), k0 = top / 8, lg = 1 / Math.log(9), nR = ramp.length - 1;
+    const tint = view === 'terrain' ? 1 : view === 'light' ? 0.3 : 0;
+    const calm = [0, 1, 2].map((j) => (ramp[0][j] + ramp[Math.min(1, nR)][j]) / 2);
+    const coloured = g.colours;
+    // (D8002) Relief that reads: slopes steepened for the cell (a region's are gentle on the map: before, none of it
+    // showed), the steepest held back so that mountains keep their forms; lit sides a little warm, shaded sides
+    // darker and cool; hollows a touch darker and tops lighter. The Light terrain view has it at under half.
+    const az = (g.light * Math.PI) / 180, lz = Math.SQRT1_2, lx = Math.sin(az) * lz * 0.88, ly = Math.cos(az) * lz * 0.88;
+    // (D8014) No less than 1.5 times (it was 4: on cells of 5 m, where slopes are steep as they are, a start of 60 m of
+    // relief was crumpled badlands with near-black shade).
+    const ex = Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
+    const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
+    const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
+    const H = hs.h, n = cols * rows;
+    let sky: Float32Array | null = null;
+    if (shadeOn && n <= 6e6) {
+      // The mean height around each cell (a box of 15 cells, by running sums).
+      const R = 7, tmp = new Float32Array(n); sky = new Float32Array(n);
+      for (let r = 0; r < rows; r++) { let sum = 0; const o = r * cols; for (let q = -R; q <= R; q++) sum += H[o + Math.max(0, Math.min(cols - 1, q))]; for (let q = 0; q < cols; q++) { tmp[o + q] = sum; sum += H[o + Math.min(cols - 1, q + R + 1)] - H[o + Math.max(0, q - R)]; } }
+      for (let q = 0; q < cols; q++) { let sum = 0; for (let r = -R; r <= R; r++) sum += tmp[Math.max(0, Math.min(rows - 1, r)) * cols + q]; for (let r = 0; r < rows; r++) { sky[r * cols + q] = sum / ((2 * R + 1) * (2 * R + 1)); sum += tmp[Math.min(rows - 1, r + R + 1) * cols + q] - tmp[Math.max(0, r - R) * cols + q]; } }
     }
+    const skyScale = (7 * hs.cell * 0.6) / ex + 1;
+    const seaDeep = top / 4;
+    // (D8004) The sea lighter at the shore, fading out over some six cells.
+    const off = hs.min < g.sea && hs.max >= g.sea && n <= 6e6 && part === 'both' ? seaDistance(hs, g.sea).h : null;
+    const lightSea = shallow[0] + shallow[1] + shallow[2] > 380;
+    const paint = (ra: number, rb: number, ca: number, cb: number) => { for (let r = ra; r <= rb; r++) for (let cI = ca; cI <= cb; cI++) {
+      const i = r * cols + cI, v = H[i], o = i * 4;
+      let c0: number, c1: number, c2: number;
+      if (v < g.sea) {
+        const t = view === 'flat' ? 0.2 : Math.sqrt(Math.min(1, (g.sea - v) / seaDeep));
+        c0 = shallow[0] + (deep[0] - shallow[0]) * t; c1 = shallow[1] + (deep[1] - shallow[1]) * t; c2 = shallow[2] + (deep[2] - shallow[2]) * t;
+        if (off) { const gl = Math.exp(-off[i] / (6 * hs.cell)) * (view === 'flat' ? 0.3 : 0.45); if (lightSea) { c0 += (255 - c0) * gl; c1 += (255 - c1) * gl; c2 += (255 - c2) * gl; } else { c0 *= 1 + 0.4 * gl; c1 *= 1 + 0.4 * gl; c2 *= 1 + 0.4 * gl; } }
+      } else if (coloured) {
+        c0 = calm[0]; c1 = calm[1]; c2 = calm[2];
+        if (tint > 0) {
+          const t = Math.min(0.9999, Math.log(1 + (v - g.sea) / k0) * lg) * nR, k = Math.floor(t), u = t - k, A = ramp[k], B = ramp[k + 1];
+          const t0 = A[0] + (B[0] - A[0]) * u, t1 = A[1] + (B[1] - A[1]) * u, t2 = A[2] + (B[2] - A[2]) * u;
+          c0 += (t0 - c0) * tint; c1 += (t1 - c1) * tint; c2 += (t2 - c2) * tint;
+        }
+      } else { c0 = paper[0]; c1 = paper[1]; c2 = paper[2]; }
+      let s = 0;
+      if (shadeOn && v >= g.sea) {
+        const l = H[r * cols + Math.max(0, cI - 1)], rr = H[r * cols + Math.min(cols - 1, cI + 1)], up = H[Math.max(0, r - 1) * cols + cI], dn = H[Math.min(rows - 1, r + 1) * cols + cI];
+        let gx = ((rr - l) / (2 * hs.cell)) * ex, gy = ((up - dn) / (2 * hs.cell)) * ex;
+        const m = Math.hypot(gx, gy), sq = 1 / (1 + m / 3); gx *= sq; gy *= sq;
+        const lam = (-gx * lx - gy * ly + lz) / Math.sqrt(gx * gx + gy * gy + 1);
+        s = ((lam - lz) / lz) * 1.25;
+        if (sky) s += Math.max(-1, Math.min(1, (v - sky[i]) / skyScale)) * 0.12;
+        s = Math.max(-1, Math.min(1, s)) * strength;
+      }
+      // (Lit: up to a fifth lighter, less in blue; shaded: to 0.4 of the colour, blue kept most.)
+      const lit = s > 0 ? s : 0, dk = s < 0 ? -s : 0;
+      const m0 = (1 + 0.40 * lit) * (1 - 0.60 * dk), m1 = (1 + 0.36 * lit) * (1 - 0.56 * dk), m2 = (1 + 0.22 * lit) * (1 - 0.46 * dk);
+      if (part === 'shading') { const k = Math.min(1, (m0 + m1 + m2) / 3) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; continue; }
+      if (part === 'colours') { d[o] = c0 * Math.max(1, m0); d[o + 1] = c1 * Math.max(1, m1); d[o + 2] = c2 * Math.max(1, m2); d[o + 3] = 255; continue; }
+      d[o] = c0 * m0; d[o + 1] = c1 * m1; d[o + 2] = c2 * m2; d[o + 3] = 255;
+    } };
+    paint(0, rows - 1, 0, cols - 1);
     cc.putImageData(img, 0, 0);
+    if (hs.live) {
+      gp.liveN = hs.live.n;
+      gp.repaint = (b) => { const ca = Math.max(0, b[0] - 1), ra = Math.max(0, b[1] - 1), cb = Math.min(cols - 1, b[2] + 1), rb = Math.min(rows - 1, b[3] + 1); if (ca > cb || ra > rb) return; paint(ra, rb, ca, cb); cc.putImageData(img, 0, 0, ca, ra, cb - ca + 1, rb - ra + 1); };
+    }
     gp.canvas = cv;
     return gp;
   }
@@ -657,7 +749,7 @@ export class FlatPainter {
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     c.strokeStyle = pal.frame; c.lineCap = 'butt';
-    const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0, cx = view.width / 2, cy = view.height / 2, hw = r || cx, hh = r || cy;
+    const r = view.rotation ? cornerReach(view) : 0, cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = r || cx, hh = r || cy;
     const x0 = (cx - hw - x.e) / x.a, x1 = (cx + hw - x.e) / x.a, y0 = (x.f - (cy + hh)) / x.a, y1 = (x.f - (cy - hh)) / x.a;
     const lines = (lo: number, hi: number, lim: number, vertical: boolean) => {
       const a = Math.max(lo, -lim), b = Math.min(hi, lim), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);
@@ -687,6 +779,8 @@ export class FlatPainter {
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'high';
       c.drawImage(gp.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      // (D8010) A mild paper grain, in the screen's pixels (it holds to the map as it is moved).
+      if (f.marks.grain && !part) { const pt = c.createPattern(grainTile() as CanvasImageSource, 'repeat'); if (pt) { pt.setTransform(new DOMMatrix([1, 0, 0, 1, x.e, x.f])); c.fillStyle = pt; c.fillRect(x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a); } }
       c.restore();
     }
     if (part === 'colours' || part === 'shading') return;
@@ -702,6 +796,8 @@ export class FlatPainter {
     const stride = Math.max(1, Math.floor((mpp * 1.5) / hs.cell));
     const ck = `${interval}|${stride}`;
     let lines = gp.contours.get(ck);
+    // (D8013) While a stroke is under way the lines and tops stay as they were (they are worked out again when it is kept).
+    if (!lines && hs.live) lines = [];
     if (!lines) {
       lines = contourLines(hs, interval, stride).map((l) => {
         const p = new Path2D();
@@ -715,19 +811,24 @@ export class FlatPainter {
     c.lineJoin = 'round';
     if (f.marks.hachures && !part) this.drawHachures(c, hs, g.sea, pal, x, vb);
     // (Sent apart, D384: the contours whether shown or not, so that the other software can show them.)
-    const contoursOn = g.contours || part === 'contours';
+    // (D8003) The Flat view has no heights; the Light terrain view has its lines faint and without numbers.
+    const seen = part ? 'terrain' : f.view;
+    const contoursOn = (g.contours && seen !== 'flat') || part === 'contours';
     if (part !== 'heights') for (const l of lines) {
       const k = Math.round(l.level / interval);
       if (every > 1 && k % every) continue;
       const sea = l.level <= g.sea;
       if (Math.abs(l.level - g.sea) < 1e-6) continue; // the coast is drawn as a coast
       if (!contoursOn && !sea) continue;
+      if (sea && seen === 'flat') continue;
       c.strokeStyle = sea ? pal.depth : pal.contour;
+      c.globalAlpha = seen === 'light' ? 0.45 : 1;
       c.lineWidth = (l.index || every > 1 ? 1.1 : 0.55) / x.a;
       c.stroke(l.path);
     }
+    c.globalAlpha = 1;
     // The coast.
-    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights') {
+    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights' && !hs.live) {
       const ck2 = `coast|${g.sea}|${stride}`;
       let cl = gp.contours.get(ck2);
       if (!cl) {
@@ -757,7 +858,7 @@ export class FlatPainter {
     c.restore();
     if (part === 'contours') return;
     // Height labels on index contours (reading uphill) and spot heights on the tops.
-    if (g.contours || part === 'heights') {
+    if ((g.contours && seen === 'terrain') || part === 'heights') {
       c.save();
       c.font = `italic 10px "Inter", system-ui, sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -791,8 +892,9 @@ export class FlatPainter {
       }
       c.restore();
     }
-    if (g.spots || part === 'heights') {
-      if (!gp.spots) gp.spots = spotHeights(hs, Math.max(4, Math.min(hs.cols, hs.rows) / 12));
+    if ((g.spots && seen !== 'flat') || part === 'heights') {
+      if (!gp.spots && hs.live) gp.spots = [];
+      if (!gp.spots) gp.spots = spotHeights(hs, Math.max(4, Math.min(hs.cols, hs.rows) / 12), 120);
       c.save();
       c.font = '10px "Inter", system-ui, sans-serif';
       c.fillStyle = pal.ink; c.textBaseline = 'middle';
@@ -808,9 +910,10 @@ export class FlatPainter {
 
   // ---------------------------------------------------------------------------------------------- water and land
 
-  private drawWater(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox): void {
+  private drawWater(c: CanvasRenderingContext2D, things: readonly Thing[], pal: FlatPalette, x: PlanXform, vb: BBox, world?: World, spaceId?: string): void {
     c.save();
     c.lineJoin = 'round'; c.lineCap = 'round';
+    const f = world && spaceId ? flatOf(world.get('map_space', spaceId)) : null, hs = f?.ground && world && spaceId ? heightsOf(world, spaceId) : null, sea = f?.ground?.sea ?? 0;
     for (const t of things) {
       if (t.kind !== 'lake' && t.kind !== 'river') continue;
       if (!meets(bboxOf(t), vb)) continue;
@@ -820,17 +923,16 @@ export class FlatPainter {
         c.strokeStyle = pal.bank; c.lineWidth = 1.1; c.stroke(p);
         continue;
       }
-      // A river: narrow ones as a line, wider ones as water between banks.
+      // (D8004) A river ends at the shore: drawn to where it first comes to the sea after land (the river itself is
+      // kept whole). And far out, where its true width is under a pixel, it is a line that widens from its source
+      // (0.7 px) to its mouth (2.4 px), not a hair of one width.
+      const geom = hs && hs.min < sea ? riverToShore(t, hs, sea) : t.geom;
+      if (geom.length < 4) continue;
       const w1 = Number(t.props.mouth ?? 12), px1 = w1 * x.a;
-      if (px1 < 2.2) {
-        const p = linePath(t.geom, x);
-        c.strokeStyle = pal.bank; c.lineWidth = Math.max(0.8, px1); c.stroke(p);
-      } else {
-        const ring = riverOutline(t);
-        const p = ringPath(ring, x);
-        c.fillStyle = pal.water; c.fill(p);
-        c.strokeStyle = pal.bank; c.lineWidth = 1; c.stroke(p);
-      }
+      const ring = px1 < 2.4 ? riverOutline(t, geom, [0.7 / x.a, 2.4 / x.a]) : riverOutline(t, geom);
+      const p = ringPath(ring, x);
+      c.fillStyle = px1 < 2.4 ? pal.bank : pal.water; c.fill(p);
+      if (px1 >= 2.4) { c.strokeStyle = pal.bank; c.lineWidth = 1; c.stroke(p); }
     }
     c.restore();
   }
@@ -868,6 +970,8 @@ export class FlatPainter {
         }
       } else if (cov.pattern !== 'none') {
         const r = spacing * 0.42 * x.a;
+        // (D8004) Far out, where no tree would show, a wood is a quiet tint of its trees' colour (before: a pale fill, lost on coloured land).
+        if (r < 0.6 && cov.pattern === 'trees') { c.globalAlpha = 0.7; c.fillStyle = (cov.own ? null : pal.treeFill) ?? cov.tree ?? pal.tree; c.fill(p); c.globalAlpha = 1; }
         if (r >= 0.6) {
           const pts = scatterInArea(world, spaceId, t, spacing, water);
           c.beginPath();

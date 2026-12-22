@@ -3,6 +3,8 @@ import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 import type { LinkView, LinkStat } from '../server/linked.ts';
 import type { LibraryPack } from '../server/library.ts';
+import type { OnlineStatus, OnlineProject, OnlineState } from '../server/online.ts';
+export type { OnlineStatus, OnlineProject, OnlineState };
 export type { LibraryPack };
 export type { LinkView, LinkStat };
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
@@ -78,6 +80,9 @@ export const WINDOW_ID = ((): string => {
   return fresh;
 })();
 
+/** (D667) Where a project's plan is kept (null: the notes of the start window). */
+const planPath = (id: string | null) => (id === null ? '/api/plan' : `/api/projects/${encodeURIComponent(id)}/plan`);
+
 export const Api = {
   /** `desktop`: the installed app (D499: its notices name what can stop saving there, not the browser version's window). */
   app: () => call<{ version: string; projectsDir: string; platform: string; desktop?: boolean }>('GET', '/api/app'),
@@ -113,6 +118,12 @@ export const Api = {
   showLibraryFolder: () => call<{ ok: boolean }>('POST', '/api/library/folder'),
   /** (D440) A project is open: the desktop app's window, small while it showed the projects alone, is made full. */
   windowFull: () => call<{ ok: boolean }>('POST', '/api/window'),
+  /** (D11000) Saving online: what is so (and the cloud drives found on this computer), and the things to do. */
+  online: () => call<OnlineStatus & { drives: Array<{ id: string; name: string }> }>('GET', '/api/online'),
+  onlineConnect: (choice: { drive?: string; folder?: string }) => call<OnlineStatus>('POST', '/api/online/connect', choice),
+  onlineDisconnect: () => call<OnlineStatus>('POST', '/api/online/disconnect', {}),
+  onlineSync: () => call<OnlineStatus & { saved: string[]; got: string[]; failed: Array<{ name: string; why: string }> }>('POST', '/api/online/sync', {}),
+  onlineDo: (what: 'save' | 'get' | 'remove' | 'forget', name: string) => call<OnlineStatus & { got?: string }>('POST', `/api/online/${what}`, { name }),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
   restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
@@ -178,6 +189,25 @@ export const Api = {
   /** How much the close-ups kept take on this computer (bytes, tiles, the cap); and every one let go. */
   closeupUsage: () => call<{ bytes: number; tiles: number; cap: number }>('GET', '/api/closeups'),
   clearCloseups: () => call<{ bytes: number; tiles: number; cap: number }>('DELETE', '/api/closeups'),
+  /**
+   * (D667) A plan's notes as they were kept, and how many times they were written (`since`: null if that is still the last);
+   * with no project, the notes of the start window.
+   */
+  plan: async (id: string | null, since?: number): Promise<{ rev: number; book: unknown } | null> => {
+    const res = await fetch(`${planPath(id)}${since === undefined ? '' : `?since=${since}`}`);
+    if (res.status === 204) return null;
+    if (!res.ok) throw new ApiError(res.status, 'The notes could not be read.');
+    return res.json() as Promise<{ rev: number; book: unknown }>;
+  },
+  /** Written over the writing they were read from; `clash`: what is there instead, written by another window meanwhile. */
+  savePlan: async (id: string | null, rev: number, book: unknown): Promise<{ rev: number; clash?: unknown }> => {
+    const text = JSON.stringify({ rev, book });
+    const res = await fetch(planPath(id), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text, ...(closing && text.length < 60000 ? { keepalive: true } : {}) });
+    const data = await res.json().catch(() => null) as { rev: number; book?: unknown; error?: string } | null;
+    if (res.status === 409 && data) return { rev: data.rev, clash: data.book ?? null };
+    if (!res.ok || !data) throw new ApiError(res.status, data?.error ?? 'The notes could not be kept.');
+    return { rev: data.rev };
+  },
   drafts: (id: string) => call<BorderDraft[]>('GET', `${p(id)}/drafts`),
   saveDrafts: (id: string, drafts: BorderDraft[]) => call<{ ok: boolean }>('PUT', `${p(id)}/drafts`, drafts),
   /** Write data files (GeoJSON, CSV) into a new folder of the project's exports. */

@@ -90,6 +90,20 @@ export class World {
     return w;
   }
 
+  /**
+   * (D666) A copy to try changes on, which this world never learns of (a plan's map: domain/plan-map.ts). Rows are shared:
+   * they are replaced, never changed in place. Only the parcels of the map `spaceId` are the copy's own; the other maps'
+   * are this world's, and must not be changed in the copy.
+   */
+  copyFor(spaceId: string): World {
+    const w = new World();
+    for (const [t, rows] of this.tables) w.tables.set(t, new Map(rows));
+    Object.assign(w.counters, this.counters);
+    for (const [id, arr] of this.arrangements) w.arrangements.set(id, id === spaceId ? arr.clone(w.ids) : arr);
+    w.branch = this.branch;
+    return w;
+  }
+
   get<K extends TableName>(table: K, key: string | number): Rows[K] | undefined {
     return this.tables.get(table)?.get(key) as Rows[K] | undefined;
   }
@@ -138,6 +152,19 @@ export class World {
     c.tables = new Map([...this.tables].map(([t, rows]) => [t, new Map(rows)]));
     c.tableRevisions = new Map(this.tableRevisions);
     c.revision = this.revision;
+    return c as unknown as World;
+  }
+
+  /**
+   * (D668) This world with other rows in one table, to look at (a plan's countries): all else is this world's own, and
+   * neither is ever changed through the other. `stamp`: a number no other such look has, for what is kept by revision.
+   */
+  withRows<K extends TableName>(table: K, rows: Iterable<Rows[K]>, stamp: number): World {
+    const c = Object.create(this) as { tables: World['tables']; tableRevisions: World['tableRevisions']; rowLists: World['rowLists']; revision: number };
+    c.tables = new Map(this.tables).set(table, new Map([...rows].map((r) => [rowKey(table, r as AnyRow), r as AnyRow])));
+    c.tableRevisions = new Map(this.tableRevisions).set(table, stamp);
+    c.rowLists = new Map();
+    c.revision = stamp;
     return c as unknown as World;
   }
 

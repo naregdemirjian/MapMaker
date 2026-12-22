@@ -1,7 +1,7 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel, standPoint } from './camera.ts';
+import { lightYearsPerPixel, standPoint, cornerReach, nearerBy } from './camera.ts';
 import { laneArc, type StarMapSettings } from '../world-model/star-map.ts';
 import type { Star, StarClass, StarScene } from '../world-model/stars.ts';
 import type { Look, StarLook } from '../star-look/look.ts';
@@ -81,6 +81,10 @@ export function laneShape(a: Pick<Star, 'x' | 'y' | 'height'>, b: Pick<Star, 'x'
 
 /** Over this many degrees of tilt the top view's depth cues (bar-ended stalks, arcing routes) give way to the tilt view's own. */
 export const TILT_BLEND = 12;
+/** How far that has gone (0: seen from above, 1: stars stand in space). (D6000: in 3D they always do, also from straight above.) */
+export function leanOf(view: Pick<View, 'tilt' | 'deep'>): number {
+  return Math.min(1, Math.max(view.tilt / TILT_BLEND, (view.deep?.near ?? 0) * 600));
+}
 
 export const STAR_COLOURS: Record<StarClass, string> = {
   O: '#9bb0ff', B: '#aabfff', A: '#cfdaff', F: '#f8f7ff', G: '#fff1d6', K: '#ffd09a', M: '#ffa26b',
@@ -113,7 +117,7 @@ export function starColour(look: Look, sl: StarLook, s: Pick<Star, 'cls'>): stri
 }
 
 /** A star on screen: where it is drawn, and (`fx`, `fy`) its place on the map under or over it, the same point unless the map is tilted. */
-interface Placed { s: Star; x: number; y: number; fx: number; fy: number; r: number; sl: StarLook; tone: { scale: number; alpha: number; glow: number } }
+interface Placed { s: Star; x: number; y: number; fx: number; fy: number; r: number; sl: StarLook; tone: { scale: number; alpha: number; glow: number }; /** How near it looks (1 on a flat view). */ k: number }
 
 /**
  * What the territories add to the stars: a ring in the holder's colour round each held star (with a
@@ -133,19 +137,22 @@ export function starPoint(view: View, s: Pick<Star, 'lon' | 'lat' | 'height'>): 
 /** Stars on screen, faintest first so bright stars end on top. */
 function place(view: View, stars: Star[], scene: StarScene, look: Look): Placed[] {
   const out: Placed[] = [];
-  const reach = Math.hypot(view.width, view.height) / 2 + 40 * view.unit;
-  const cx = view.width / 2, cy = view.height / 2;
+  const reach = cornerReach(view) + 40 * view.unit;
+  const cx = view.cx, cy = view.cy;
   const tint = look.num('depth.tint'), tintReach = look.num('depth.tintReach');
   for (const s of stars) {
     const f = standPoint(view, s.lon, s.lat, 0);
     if (!f) continue;
-    const x = f[0], y = f[1] - s.height * view.rise;
+    // (D6000: in 3D a star has a place of its own on the picture, and the nearer of two is drawn larger, and over the other.)
+    const up = view.deep ? standPoint(view, s.lon, s.lat, s.height) : null, k = up ? nearerBy(view, s.lon, s.lat, s.height) : 1;
+    if (view.deep && !up) continue;
+    const x = up ? up[0] : f[0], y = up ? up[1] : f[1] - s.height * view.rise;
     // Kept while either the star or its place on the map is in reach of the frame, so a stalk is never cut short.
     if (Math.hypot(x - cx, y - cy) > reach && Math.hypot(f[0] - cx, f[1] - cy) > reach) continue;
     const sl = starLookOf(look, scene, s), tone = depthTone(tint, tintReach, s.height);
-    out.push({ s, x, y, fx: f[0], fy: f[1], r: lookRadius(look, sl, s.absMag, view.camera.zoom, s.rank) * view.unit * tone.scale, sl, tone });
+    out.push({ s, x, y, fx: f[0], fy: f[1], r: lookRadius(look, sl, s.absMag, view.camera.zoom, s.rank) * view.unit * tone.scale * Math.sqrt(k), sl, tone, k });
   }
-  return out.sort((a, b) => a.s.rank - b.s.rank || b.s.absMag - a.s.absMag || (a.s.id < b.s.id ? -1 : 1));
+  return out.sort((a, b) => a.k - b.k || a.s.rank - b.s.rank || b.s.absMag - a.s.absMag || (a.s.id < b.s.id ? -1 : 1));
 }
 
 /** The symbol that marks a star (a ring, a diamond…), drawn round it. Returns how far out it reaches. */
@@ -243,7 +250,7 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
   // height at the map's own scale, up for above the map and down (dashed) for below, ending in a
   // small bar. On a tilted map the star itself stands at that height, and the stalk joins it to its
   // place on the map. The first gives way to the second over the first few degrees of tilt.
-  const lean = Math.min(1, view.tilt / TILT_BLEND);
+  const lean = leanOf(view);
   const one = look.str('depth.stalks') === 'one' ? look.str('depth.stalkColour') : '';
   const alpha = look.num('depth.stalkOpacity'), w = Math.max(1, look.num('depth.stalkWidth') * u);
   const doStalks = part === 'all' || part === 'stalks', doGlow = part === 'all' || part === 'glow', doBody = part === 'all' || part === 'body';
@@ -268,7 +275,7 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
     for (const { s } of placed) if (plain(s) && showsDepth(cfg, scene, s)) count++;
     const crowd = stalkCrowding(count);
     for (const { s, x, y, fx, fy, sl } of placed) {
-      if (!plain(s) || Math.abs(y - fy) < 2 * u) continue;
+      if (!plain(s) || (view.deep ? Math.hypot(x - fx, y - fy) : Math.abs(y - fy)) < 2 * u) continue;
       const chosen = showsDepth(cfg, scene, s), thin = chosen && s.rank === 0 ? crowd : 1;
       const a = alpha * lean * (chosen ? thin : rest);
       if (a <= 0.004) continue;
@@ -282,7 +289,7 @@ export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star
         // Where it stands on the map: a small mark lying on the table.
         const f = (1.6 + 1.4 * thin) * u;
         ctx.fillStyle = rgba(colour, Math.min(1, a * 1.4));
-        ctx.beginPath(); ctx.ellipse(fx, fy, f, Math.max(0.7 * u, f * view.squash), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(fx, fy, f, Math.max(0.7 * u, f * (view.deep ? Math.abs(view.deep.toward[2]) : view.squash)), 0, 0, Math.PI * 2); ctx.fill();
       }
     }
   }

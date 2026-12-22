@@ -16,6 +16,7 @@ import { ShotsPanel, ShotEditor, ShotTimeline, ShotToolBar } from './StarShots.t
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY } from '../../world-model/star-map.ts';
 import { STAR_CLASSES, STAR_CLASS_SHORT, STAR_RANKS, STAR_VISIBILITY, starDistance, type Star, type StarClass } from '../../world-model/stars.ts';
 import { STAR_COLOURS, shownStars } from '../../render-engine/stars.ts';
+import { in3D } from '../../render-engine/camera.ts';
 import { STAR_TOOLS, filterStars, filterIsOn, newGroup } from './tools.ts';
 import { StarInspector } from './StarInspector.tsx';
 import { StyleLists, StyleInspector, StyleOptions } from './Style.tsx';
@@ -28,6 +29,8 @@ import { gregorian } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 import { ToolIcon } from '../shell/ToolIcon.tsx';
 import { Icon } from '../components/Icon.tsx';
+import { NotesCell, PlanHint, PlanLine } from '../plan/PlanNotes.tsx';
+import { planAlone } from '../plan/turn.ts';
 
 export function StarWorkspace() {
   const s = useStore();
@@ -42,9 +45,10 @@ export function StarWorkspace() {
     <>
       <TopBar />
       {s.starMode !== 'style' && <ToolRail />}
+      <StarNotes />
       {s.starFold.left ? <FoldStrip side="left" names="Lists" /> : s.starMode === 'stars' ? <StarLists /> : s.starMode === 'territory' ? <TerritoryLists /> : <StyleLists />}
       <main className="center">
-        <ToolOptions />
+        <div className="options-slot"><ToolOptions /><PlanLine /></div>
         <MapView />
         <HintBar />
         <BareBack />
@@ -64,8 +68,9 @@ export function StarShotsScreen() {
   return (
     <>
       <TopBar />
+      <StarNotes />
       {s.starFold.left ? <FoldStrip side="left" names="Shots" /> : <ShotsPanel />}
-      <main className="center"><ShotToolBar /><MapView /><BareBack /></main>
+      <main className="center"><div className="options-slot"><ShotToolBar /><PlanLine /></div><MapView /><BareBack /></main>
       {s.starFold.right ? <FoldStrip side="right" names="Shot" /> : <ShotEditor />}
       <FoldEdge side="left" />
       <FoldEdge side="right" />
@@ -73,6 +78,12 @@ export function StarShotsScreen() {
       {s.palette && <Palette />}
     </>
   );
+}
+
+/** (D666) In Plan the notes stand where the settings of what is chosen were, as wide. */
+function StarNotes() {
+  const s = useStore();
+  return <div className="star-notes plan-only"><NotesCell taken={s.starFold.right ? 0 : (s.starSizes.rw ?? 318) - 4} /></div>;
 }
 
 /** (D501) The star screen's classes for its folded side panels. */
@@ -121,10 +132,13 @@ function FoldStrip({ side, names }: { side: 'left' | 'right'; names: string }) {
   );
 }
 
-/** With the map alone (\), the way back. */
+/** With the map alone (Shift+\), the way back. */
 function BareBack() {
   const s = useStore();
-  return s.bare ? <button className="small bare-back" onClick={() => s.toggleBare()} title={keyWords('Show the panels again (\\)')} data-testid="bare-back">Show the panels</button> : null;
+  return <>
+    {s.bare && <button className="small bare-back plan-away" onClick={() => s.toggleBare()} title={keyWords('Show the panels again (Shift+\\)')} data-testid="bare-back">Show the panels</button>}
+    <button className="small bare-back plan-only notes-back" onClick={() => planAlone(false)} title={keyWords('Show the notes again (Shift+\\)')} data-testid="notes-back">Show the notes</button>
+  </>;
 }
 
 /** The tools of the current mode, one under another, each with its one-letter key. */
@@ -235,13 +249,17 @@ function HintBar() {
   const hint = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.hint
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Drag to move the map, wheel to zoom; click empty space for the map’s own settings.';
+  // (D6000) In 3D the mouse has more to do: said beside what the tool does.
+  const draws = s.starMode === 'territory' && (s.tool === 'lasso' || s.tool === 'polygon');
+  const deep = s.mode === 'world' && in3D(s.camera) ? `${draws ? 'Alt+Right-drag' : 'Drag'} turns · Right-drag moves · Scroll zooms · Middle-drag flies` : '';
   const quiet = !useHelp().on;
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
     <div className="hintbar" data-testid="hintbar">
       {/* (D500) With help texts off, the tool's name and its hint behind a ?. */}
-      <span className="hint" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help></> : keyWords(hint)}</span>
-      <LastChange />
+      <span className="hint plan-away" data-testid="hint">{quiet ? <><b>{name}</b><Help label="What it does">{keyWords(hint)}</Help>{deep && <> {deep}</>}</> : deep ? (s.starMode === 'style' ? deep : `${deep} · ${keyWords(hint)}`) : keyWords(hint)}</span>
+      <PlanHint />
+      <span className="plan-away status-now"><LastChange /></span>
       <JobsPlace />
       <MessagesButton />
     </div>

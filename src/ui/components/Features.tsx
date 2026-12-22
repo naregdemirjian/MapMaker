@@ -445,7 +445,7 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
                   onDoubleClick={() => showOnMap('feature', f.id)}
                   // (D538, history-103) Its own right-click menu, as countries and events have.
                   onContextMenu={(ev) => { s.set({ selection: { kind: 'feature', id: f.id } }); openMenu(ev, featureMenu(w, f.id), f.name); }}
-                  data-testid="feature-row" title={here.has(f.id) ? `${f.name} (double-click: show it on the map)` : `Not there on ${fmt(s.time)} (double-click: go to a date when it is)`}>
+                  data-testid="feature-row" data-drop={`feature:${f.id}`} title={here.has(f.id) ? `${f.name} (double-click: show it on the map)` : `Not there on ${fmt(s.time)} (double-click: go to a date when it is)`}>
                   <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span>
                 </div>
               );

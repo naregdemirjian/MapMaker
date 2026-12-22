@@ -55,6 +55,8 @@ export type Effect = (ShadowEffect | StrokeEffect | InnerShadowEffect | OuterGlo
   motions?: Motion[];
   /** Settings moving as time on screen passes (D185): a pulse, or a flicker. */
   pulses?: Pulse[];
+  /** (D7002) Given from D7002 on: what it casts lies on the map at its own strength, round the thing only. Those kept from before have it not, and are drawn as they were. */
+  strong?: true;
 };
 
 /** How a change speeds up and slows down. */
@@ -160,10 +162,51 @@ export const EFFECT_FAMILIES: Array<{ name: string; kinds: EffectKind[] }> = [
   { name: 'Edge', kinds: ['stroke', 'bevel', 'extrude'] },
   { name: 'Surface', kinds: ['gradient', 'pattern', 'texture', 'shine'] },
 ];
-export type EffectWearer = 'country' | 'group' | 'layer' | 'drawing' | 'other';
+export type EffectWearer = 'country' | 'group' | 'layer' | 'area' | 'city' | 'person' | 'point' | 'line' | 'name' | 'drawing' | 'other';
+const SMALL: typeof EFFECT_FAMILIES = [{ name: 'Shadow and glow', kinds: ['shadow', 'outer-glow'] }, { name: 'Edge', kinds: ['stroke'] }];
 export function effectsFor(wearer: EffectWearer): typeof EFFECT_FAMILIES {
-  if (wearer === 'country' || wearer === 'group' || wearer === 'layer') return EFFECT_FAMILIES;
-  return wearer === 'drawing' ? [{ name: 'Shadow and glow', kinds: ['shadow', 'outer-glow'] }] : [];
+  if (wearer === 'country' || wearer === 'group' || wearer === 'layer' || wearer === 'area') return EFFECT_FAMILIES;
+  return wearer === 'drawing' ? SMALL.slice(0, 1) : wearer === 'other' ? [] : SMALL;
+}
+
+/** (D7002) A colour of the thing's own hue that stands out on pale and dark maps alike; for a grey thing a strong yellow. */
+export function strongColour(color?: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color ?? '');
+  if (!m) return '#ffc21f';
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2;
+  if (d < 0.12) return '#ffc21f';
+  const h = hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const s = Math.max(0.9, d / (1 - Math.abs(2 * l - 1))), L = Math.max(0.5, Math.min(0.6, l)), c = (1 - Math.abs(2 * L - 1)) * s;
+  const f = (n: number) => { const k = (n + h) % 6, v = L - c / 2 + c * Math.max(0, Math.min(1, Math.abs(k - 3) - 1)); return Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0'); };
+  return `#${f(0)}${f(4)}${f(2)}`;
+}
+/** A colour nearer white (`by` over 0) or black (under 0). */
+function toned(color: string, by: number): string {
+  return `#${[1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16); return Math.round(by > 0 ? v + (255 - v) * by : v * (1 + by)).toString(16).padStart(2, '0'); }).join('')}`;
+}
+
+/**
+ * (D7002) An effect as first given: strong enough to be seen at once on what wears it, in a colour taken from its own
+ * (`color`) where one is needed. (EFFECT_DEFAULTS stay what a setting missing in a kept project means.)
+ */
+export function firstEffect(kind: EffectKind, wearer: EffectWearer = 'country', color?: string): Effect {
+  const small = wearer === 'city' || wearer === 'person' || wearer === 'point' || wearer === 'line' || wearer === 'name';
+  const own = /^#[0-9a-f]{6}$/i.test(color ?? '') ? color! : null;
+  const set: Partial<Record<EffectKind, Record<string, unknown>>> = {
+    shadow: small ? { opacity: 0.9, distance: 4, blur: 6, spread: 1.5 } : { opacity: 0.95, distance: 8, blur: 12, spread: 6 },
+    'outer-glow': { color: strongColour(color), opacity: 1, ...(wearer === 'line' || wearer === 'name' ? { blur: 12, spread: 4 } : small ? { blur: 10, spread: 7 } : { blur: 18, spread: 5 }) },
+    // (In its own colour, strong: white is lost on a light map, and a dot or a marker has a white edge already. A line's or a name's white.)
+    stroke: { width: small ? 2.5 : 4, position: 'outside', ...(wearer === 'line' || wearer === 'name' ? {} : { color: strongColour(color) }) },
+    'inner-shadow': { opacity: 1, distance: 6, blur: 18 },
+    'inner-glow': { opacity: 1, blur: 24 },
+    bevel: { depth: 4, size: 5, highlightOpacity: 1, shadeOpacity: 1 },
+    gradient: own ? { from: toned(own, 0.75), to: toned(own, -0.7), opacity: 1, blend: 'normal' } : { opacity: 1 },
+    pattern: { opacity: 0.8 },
+    texture: { opacity: 1, scale: 2 },
+    shine: { opacity: 1 },
+    extrude: { height: 20, shade: 0.6 },
+  };
+  return { ...EFFECT_DEFAULTS[kind], ...set[kind], ...(takesMapLight(kind) ? { light: 'map' } : {}), strong: true } as Effect;
 }
 export const EFFECT_NAMES = Object.fromEntries(EFFECT_KINDS.map((k) => [k, EFFECTS[k].name])) as Record<EffectKind, string>;
 
@@ -203,6 +246,7 @@ export function effectOf(o: unknown): Effect | null {
   }).slice(0, 8);
   // (A slab's height from a statistic, by its name.)
   if (e.kind === 'extrude' && typeof e.stat === 'string' && e.stat.trim()) out.stat = e.stat.trim().slice(0, 120);
+  if (e.strong === true) out.strong = true;
   if (motions.length) out.motions = motions;
   if (pulses.length) out.pulses = pulses;
   return out as unknown as Effect;
@@ -317,6 +361,15 @@ export function castOf(e: Effect): ShadowEffect | null {
   if (e.kind === 'outer-glow' && e.opacity > 0) return { kind: 'shadow', on: true, color: e.color, opacity: e.opacity, angle: 0, distance: 0, blur: e.blur, spread: e.spread };
   return null;
 }
+
+/** (D7002) What is drawn round a thing at its own strength (given from D7002 on), after what it lies on: its casts, and lines outside its edge. */
+export const castsStrong = (e: Effect) => !!e.strong && (e.kind === 'shadow' || e.kind === 'outer-glow');
+export const linesStrong = (e: Effect): boolean => !!e.strong && e.on && e.kind === 'stroke' && e.position === 'outside' && e.width > 0 && e.opacity > 0;
+
+/** Effects as stored apart from a look (an area's, a line's, a point's, a name's, all cities'), checked. */
+export const effectListOf = (o: unknown): Effect[] => (Array.isArray(o) ? o.map(effectOf).filter((e): e is Effect => !!e).slice(0, 16) : []);
+/** The same light for a list of effects as `litBy` gives a look, at a moment of history and of time on screen. */
+export const effectsAt = (list: Effect[], day: number, seconds: number, light: number): Effect[] => litBy(lookAt({ elevation: 0, opacity: 1, effects: list.filter((e) => e.on) }, day, seconds), light)!.effects;
 
 /** Effects drawn inside the country, over its fill, in the stack's order. */
 export const INSIDE: ReadonlySet<EffectKind> = new Set(['inner-shadow', 'inner-glow', 'bevel', 'gradient', 'pattern', 'texture', 'shine']);

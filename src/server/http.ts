@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse, type Server } 
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, openSync, writeSync, closeSync } from 'node:fs';
 import { join, extname, dirname, isAbsolute } from 'node:path';
 import { spawn } from 'node:child_process';
-import { ProjectRegistry } from './projects.ts';
+import { ProjectRegistry, PLAN_FILE } from './projects.ts';
 import { writeGeoPackage, type GpkgLayerIn, type GpkgWritten } from './gpkg.ts';
 import { startJob, writeFrame, writeEncodedFrame, writeEncodedTiff, writeSvgFrame, writeVideoBytes, repeatFrame, finishJob, abortJob, type ExportJob, type ExportSettings } from '../export/writer.ts';
 import { saveAsset, serveAsset } from './assets.ts';
@@ -16,6 +16,7 @@ import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRel
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { readKept, changeKept } from './kept-settings.ts';
 import { Presence } from './presence.ts';
+import { OnlineSaving, findDrives } from './online.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
@@ -101,6 +102,36 @@ async function json<T>(req: IncomingMessage): Promise<T> {
   try { return (b.length ? JSON.parse(b.toString('utf8')) : {}) as T; } catch { throw new HttpError(400, 'Invalid JSON'); }
 }
 
+/**
+ * (D667) A plan's file: its notes and how many times it was written. It is only written over the writing it was read from;
+ * else the answer is what is there (409), and the window brings the two together. A file that cannot be read is put aside,
+ * never written over.
+ */
+async function planFile(file: string, method: string, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  const read = (): { rev: number; book: unknown } => {
+    if (!existsSync(file)) return { rev: 0, book: null };
+    try {
+      const p = JSON.parse(readFileSync(file, 'utf8')) as { rev?: number; book?: unknown };
+      return { rev: Number(p.rev) || 0, book: p.book ?? null };
+    } catch { renameSync(file, `${file}.damaged-${Date.now()}`); return { rev: 0, book: null }; }
+  };
+  if (method === 'GET') {
+    const there = read();
+    if (url.searchParams.get('since') === String(there.rev)) { res.writeHead(204, { 'cache-control': 'no-store' }); res.end(); return; }
+    return send(res, 200, there);
+  }
+  // (POST: the closing window's last word, sent as a beacon.)
+  if (method !== 'PUT' && method !== 'POST') throw new HttpError(405, 'Not here');
+  const body = await json<{ rev?: number; book?: { notes?: unknown } }>(req);
+  if (!body.book || !Array.isArray(body.book.notes)) throw new HttpError(400, 'A plan is a list of notes.');
+  const there = read();
+  if ((Number(body.rev) || 0) !== there.rev) return send(res, 409, there);
+  const now = { rev: there.rev + 1, book: body.book };
+  writeFileSync(`${file}.tmp`, JSON.stringify(now));
+  renameSync(`${file}.tmp`, file);
+  return send(res, 200, { rev: now.rev });
+}
+
 function send(res: ServerResponse, status: number, body: unknown): void {
   sendText(res, status, JSON.stringify(body));
 }
@@ -151,7 +182,7 @@ export const PHOTO_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/def
 /** The finest level of picture tiles worth having (about 10 m a pixel, the photographs' own detail). */
 const PHOTO_MAX_LEVEL = 13;
 
-export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
+export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry; online: OnlineSaving } {
   const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
@@ -214,6 +245,10 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   };
 
   const presence = new Presence();
+  // (D11000) Saving online: a project open in a window is not replaced under it; what changed goes online every ten
+  // minutes while Map Maker runs (and as it quits, and whenever the Projects window is looked at).
+  const online = new OnlineSaving(registry, (id) => presence.others(id, '') > 0);
+  setInterval(() => { online.saveChanged(); }, 10 * 60_000).unref();
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
   const stills = new Map<string, StillJob>();
 
@@ -334,6 +369,21 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       }
       if (parts.length === 3 && method === 'DELETE') { programs.remove(parts[2]); return send(res, 200, programs.list().map(({ id, name }) => ({ id, name }))); }
     }
+    // (D11000) Saving online: what is so, the drives found on this computer, and the things to do.
+    if (parts[1] === 'online') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, { ...online.status(), drives: findDrives().map(({ id, name }) => ({ id, name })) });
+      if (parts.length === 3 && method === 'POST') {
+        const body = await json<{ drive?: string; folder?: string; name?: string }>(req);
+        const name = String(body.name ?? '');
+        if (parts[2] === 'connect') return send(res, 200, online.connect({ drive: body.drive, folder: body.folder }));
+        if (parts[2] === 'disconnect') return send(res, 200, online.disconnect());
+        if (parts[2] === 'sync') return send(res, 200, online.sync());
+        if (parts[2] === 'save') { online.save(name); return send(res, 200, online.status()); }
+        if (parts[2] === 'get') { const got = online.get(name); return send(res, 200, { ...online.status(), got: got.name }); }
+        if (parts[2] === 'remove') { online.removeOnline(name); return send(res, 200, online.status()); }
+        if (parts[2] === 'forget') { online.forget(name); return send(res, 200, online.status()); }
+      }
+    }
     if (parts[1] === 'choose-folder' && method === 'POST') {
       const body = await json<{ start?: string }>(req);
       const pick = opts.chooseFolder ? opts.chooseFolder(body.start) : systemFolderPicker(body.start);
@@ -360,6 +410,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       if (parts.length === 3 && method === 'GET') return sendText(res, 200, library.read(parts[2]));
       if (parts.length === 3 && parts[2] === 'folder' && method === 'POST') { mkdirSync(library.dir, { recursive: true }); openInFileBrowser(library.dir); return send(res, 200, { ok: true }); }
     }
+    // (D667) The notes that belong to no project, written on the start window.
+    if (parts[1] === 'plan' && parts.length === 2) return planFile(join(registry.root, PLAN_FILE), method, req, res, url);
     if (parts[1] === 'deleted') {
       if (parts.length === 2 && method === 'GET') return send(res, 200, registry.deleted());
       if (parts.length === 4 && parts[3] === 'restore' && method === 'POST') return send(res, 200, registry.restore(parts[2]));
@@ -456,6 +508,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return send(res, 200, { ok: true });
       }
     }
+    // (D667) The project's plan: its notes, beside the database and outside the history (never in an export).
+    if (action === 'plan') return planFile(join(db.dir, PLAN_FILE), method, req, res, url);
     if (action === 'assets') {
       if (parts.length === 4 && method === 'POST') {
         const name = url.searchParams.get('name') ?? '';
@@ -763,5 +817,5 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       else res.end();
     });
   });
-  return { server, registry };
+  return { server, registry, online };
 }

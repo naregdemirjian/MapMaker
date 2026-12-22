@@ -28,3 +28,49 @@ WORK=$W python3 -I $K/boards.py $W/boards/
   - `sketch_close.py`: the land's colours from the heights alone (forest, meadow, rock, snow), with the tree line
     and the snow line set by hand for the Valais.
 - Needs Python with numpy and Pillow, and the test browser (`CLAUDE.md`).
+
+## Step 1: the sample sheets (`pictures/step1/`, D4001)
+
+Forty minutes in all, most of it waiting; 2.5 GB in the scratch folder; one heavy job at a time (the grids take 5 GB of memory).
+
+```sh
+W=<scratch folder>; K=docs/research/map-studio/satellite-colours/kit
+node scripts/build.mjs
+cp $K/now.e2e.ts e2e/_now.e2e.ts                         # (never committed there)
+NOW_OUT=$W/now NOW_LOOKS=terrain NOW_VIEWS="$(cat $K/step1-views.json)" MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_now.e2e.ts
+sh $K/fetch-refs.sh $W && sh $K/step1-fetch.sh $W        # the public data (6,000 files)
+mkdir -p $W/work && node --disable-warning=ExperimentalWarning $K/heights.mts $W/work/earth-4096.i16
+python3 -I $K/step1_layer1.py $W $K/step1-views.json     # the rough layer 1: the bare tone, the world, each view's box
+for v in $(python3 -I -c "import json,sys; print(' '.join(v[0] for v in json.load(open(sys.argv[1]))))" $K/step1-views.json); do
+  python3 -I $K/step1_paint.py $W $K/step1-views.json $v $W/paint ABC; done
+for v in europe india china-east midwest; do python3 -I $K/step1_paint.py $W $K/step1-views.json $v $W/paint ABC nopeople; done
+python3 -I $K/step1_sheets.py $W docs/research/map-studio/satellite-colours/pictures/step1 A
+```
+
+- `step1-views.json`: the 18 fixed places (name, longitude, latitude, zoom): five from afar, six at middle distance, seven close in.
+- `step1_fetch.py`, `step1-fetch.sh`: the downloads (Blue Marble's twelve months, the vegetation index's twelve months,
+  the land cover, their colour keys), kept under `$W/ref`, read with `python3 -I`.
+- `step1_layer1.py`: layer 1 as plain grids: plants (the three greenest months), forest, farmland, towns, ice, water,
+  the bare ground's tone, and the look-up for the Earth without people (from Natural Earth II).
+- `step1_paint.py`: **the palettes are in it** (`PALETTES`: A Quiet, B Full, C Warm) and the rule from layer 1 to a
+  colour (`colour`); from zoom 4.4 the fine heights lay the colours out (tree line, meadow, rock, snow). It keeps a
+  view's fields in `$W/cache` between tries: delete that folder after changing anything but the palettes.
+- `step1_sheets.py`: the six sheets and four full-size pictures, each under 1 MB.
+- Needs Python with numpy, Pillow and scipy.
+
+## Step 1, round two: the improved look (`pictures/step1b/`, D4002)
+
+After round one's commands (the grids must be made by today's `step1_layer1.py`: it now keeps the land cover's kinds):
+
+```sh
+for v in world africa-europe asia north-america south-america alps nile alps-close brooks amazon iowa hoggar andes everest; do
+  python3 -I $K/step1b_paint.py $W $K/step1-views.json $v $W/paint2 DE; done
+python3 -I $K/step1b_refs.py $W $K/step1-views.json $W/refs2 africa-europe asia alps nile      # Blue Marble and Natural Earth II, same box
+python3 -I $K/step1b_sheets.py $W docs/research/map-studio/satellite-colours/pictures/step1b
+```
+
+- `step1b_paint.py`: **the improved rule and its two palettes** (`PALETTES`: D Clear, E Rich): a colour for each kind
+  of land, half a data cell of smoothing, the bare ground's variety kept, snow only near the data's ice. It keeps a
+  view's fields in `$W/cache2`: delete that folder after changing anything but the palettes.
+- `step1b_refs.py`: the two reference maps cut to a view's box, to judge ours beside them.
+- `step1b_sheets.py`: eight full-size pictures (under 600 KB) and three sheets.

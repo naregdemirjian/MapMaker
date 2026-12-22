@@ -12,6 +12,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 1 built** (D7001; pictures: `docs/research/looks/step-1/`): one panel with one part at a time, the
   thing pressed on the map, a country's own border and coast, the effects that work. Next: step 1b (effects on everything),
   then step 2.
+- 22 December 2026: step 1 checked in the app by the parent session: it holds. What it still showed (effects hardly seen,
+  the separate Effects window as before, and small things) is written at the head of step 1b in the plan.
+- 22 December 2026: **step 1b built** (D7002; pictures: `docs/research/looks/step-1b/`): effects strong as first given, on
+  cities, people, areas, lines, points and names; the Effects window the same list as the Effects part. Next: step 2.
+- 22 December 2026: step 1b checked in the app by the parent session: it holds. **Step 2 is being built** (a border change alone on
+  a plain background, played again and again): it draws through the map's own renderer and leaves area 9's files alone.
+- 22 December 2026: **step 2 built** (D7003; pictures: `docs/research/looks/step-2/`): border changes alone on a stage, looped, in
+  four parts; the project's look and one event's; the ten looks as pictures. Next: step 2b (looks with names, the Library),
+  then step 3 (a detonation, on the same stage: give `SampleStage` an `Example`, and `LoopBar` its clock).
+- 22 December 2026: step 2 checked in the app by the parent session: it holds, with three things mended (D7003): the change
+  now moves on the map too, a front that runs can be pressed, the part's name is whole. **Step 2b is being built.**
 
 ## What the user asked for
 
@@ -51,6 +62,9 @@ New files of the area are yours too: name them so that it shows.
   is theirs).
 - **Star maps**, **flat maps** and **galaxies** have looks of their own (`src/star-look/`, `FlatLooks.tsx`,
   `GalaxyLook.tsx`): theirs.
+- **Disasters** (area 12): what a disaster is, how it looks and how it is drawn is theirs (the user gave their plan its go on
+  22 December). Your plan's step 3 has shrunk to the stage and the settings beside it: it begins when their step 1 has joined
+  and changes none of their files.
 - The drawing itself is in the shared `map-renderer.ts`.
 
 ## Read first

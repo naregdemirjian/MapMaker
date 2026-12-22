@@ -141,6 +141,8 @@ function PaintPrompt({ p }: { p: Extract<PendingEdit, { kind: 'paint' }> }) {
       : style === 'border' ? { style: 'border', easing: 'smooth' }
       : style === 'advance' ? { style: 'advance', origin: p.origin, easing: 'smooth' }
       : style === 'dissolve' ? { style: 'dissolve', easing: 'smooth' } : { style: 'fade' };
+    // (D9002, border moves) Recorded now: timed in turn.
+    if (transition) transition.inTurn = true;
     const base = { spaceId: p.spaceId, layerId: p.layerId, rings, value: p.value, snap: p.snap };
     // Land worked out by the Advance and buffer zone tool (D222): given only from the owners it is taken from.
     const g = p.give;
@@ -933,7 +935,7 @@ export function AskDialog() {
   const done = (value: string | null) => { s.set({ ask: null }); a.resolve(value); };
   return (
     <Modal title={a.title} onClose={() => done(null)}>
-      <label>{a.label}<input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) done(v.trim()); if (e.key === 'Escape') done(null); }} data-testid="ask-input" /></label>
+      <label>{a.label}<input autoFocus data-path={/folder/i.test(a.label) || undefined} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) done(v.trim()); if (e.key === 'Escape') done(null); }} data-testid="ask-input" /></label>
       <div className="modal-actions"><button onClick={() => done(null)}>Cancel</button><button className="primary" disabled={!v.trim()} onClick={() => done(v.trim())} data-testid="ask-ok">{a.ok}</button></div>
     </Modal>
   );

@@ -6,7 +6,7 @@ import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, unlinkMap, rename
 import { deleteMap, copyMap, mapHoldings } from '../domain/map-ops.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { spaceScene } from '../space/scene.ts';
-import { cameraToStar } from '../space/space-view.ts';
+import { cameraToBody } from '../space/space-view.ts';
 import { spaceSettingsOf } from '../world-model/world-settings.ts';
 
 /** The map a thing is asked about: an area's own map; for a country or city (the whole project's) the map viewed. */
@@ -57,7 +57,7 @@ export function openThingOf(closerId: string): void {
     s.leaveGlobe();
     s.set({ selection: { kind: 'star', id: thing.body }, mode: 'world', tool: 'select' });
     const st = spaceScene(s.seenSpace(l.on), s.time).cat?.byId.get(thing.body);
-    if (st) s.setCamera(cameraToStar(s.camera, [st.x, st.y, st.z]));
+    if (st) s.setCamera(cameraToBody(s.camera, st));
   }
 }
 

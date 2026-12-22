@@ -61,6 +61,97 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D668. Plan mode, stage 3: words, arrows, borders and countries drawn on a note's own map (22 December 2026)
+
+**Shared files reshaped, for every area:** the map's renderer (`RenderOptions.plan`, `naming`, `caching`; how names find their
+place), the map view, the camera (`cameraOver`), the parcels, world and engine (each can be copied to be read), the menus (colours
+in a row; as wide as their words). Take in the joined copy before starting.
+
+**Why**: D662, in the user's words "not only write stuff down but borders as well ... almost like doodling but with words and even
+borders and maps". Nothing of it may touch the project.
+
+**What it is**: in Plan the map in view is the note's own. A click and typing: words there. A drag, judged while it is drawn and
+said in the bottom line: from edge to edge of a country a border (the part with less land becomes a new country, its name waiting
+to be written), closed a country (on no one's land too), else an arrow. A click on a border: the two become one. A click on a
+name: another name. A name dragged onto a country: it takes it. The right button: colours, "Name it" (a whole piece of land),
+"Coasts only", "As in the project again"; held, it moves the map. Planned borders are white dashes on a dark line, all else looks
+as in the project. In the column each such note has a small picture of the place planned, in the look of the map; a click leads
+back there. Ctrl+Shift+Enter: the next note goes on from this one's borders and names. Ctrl+Z takes back each step.
+
+**How** (`src/domain/plan-{line,map,land}.ts` the rules, `src/ui/plan/{map-hand,PlanOnMap,ground,small,paint}.ts(x)`): a note keeps
+only what is other than in the project: countries made, named, coloured, and for each the parcels and outlines of land it takes.
+The project is only read: the lines are cut into a copy of its parcels, kept while the project stays the same. Only the land
+changes hands (water counts for nothing, lakes go with the land round them). Land of no one has no parcels to part: the line is a
+wall on the map's own picture and the land beside it is flooded from both sides, in ever wider views up to the whole world.
+
+**Tried and not kept**: cutting a note's outlines in one after another (a note with 135 countries opened in 6.5 s; all at once, 2);
+planned borders drawn over the map instead of in it (they lay over names and ran out to sea).
+
+**Faults of the app's own found and mended**: on a map with many countries nearly all of a redraw went into asking whether each
+name stays on its own land (243 countries: 1.4 s after every change, in Work too): asked last and only of a place that is free, now
+0.05 to 0.2 s, the same names. A menu near the window's right edge squeezed its shortcuts onto a second line.
+
+**Measured** (test browser without a graphics card, 1,916 × 1,118): a border shows after 0.1 to 0.2 s on the Mongol example, 0.5 to
+0.75 s with 243 countries on the whole world, its name after 0.05 s; 280 lines drawn by lot: no fault, no land lost or doubled.
+
+**Checked**: `test/plan-line`, `plan-map`, `plan-land`, `camera`, `name-room`, `geo-kernel`; in the test browser every promise of the
+design's list for the map, on the Earth, an invented planet, over the date line, on the round view, in the plain look, a turned
+map, Compare, a city map, in every room; the project unchanged after all of it; the map the same pixel for pixel at the turn.
+**Known limits**: in a narrow strait land of no one is parted to about a pixel of the view it was drawn in; a line begun on a name
+carries the name. **Still to come**: planned events (4), into the project (5), star and solar maps and Presentation (6).
+
+### D667. Plan mode, stage 2: the notes (22 December 2026)
+
+**Why**: the user: "I don't have anywhere quick to put them other than just locking them into place"; "for me to just write
+stuff down ... doesn't create any friction or barrier between me and my thoughts" (D660 to D662).
+
+**What it is**: in Plan the Notes column stands at the right with the cursor already in it. Typing is all there is to do. Each
+note says when it was written (small, grey) and, where it differs from the note before, the story's date. An empty line always
+waits at the end; after half an hour or on a new day a fresh one. Ctrl+Enter: the next note. A right click: Remove. Find looks
+through them; the software's own Find reads them too, and a note found opens Plan at it. A click on a note leads back to its
+date and map. The column is pulled wider, or by a double click on its tab fills the window. One undo line of its own (Ctrl+Z in
+Plan takes back notes, in Work the project). Nothing asked: no title, kind, folder, state or colour. The start window has notes
+that belong to no project.
+
+**How it is kept** (`src/domain/plan.ts` the rules; `src/server/http.ts` `/api/plan`; `src/ui/plan/`): in a file of its own beside
+the project's (`plan.json`), never in the project itself, its undo, its versions, an export or a shared project; a copy of a
+project takes it along. Saved 0.6 s after the last key, and as the window closes. Two windows on one project: a note written in
+either is kept (the file has a number that grows; a save on an older one is refused, the two are joined note by note, the newer
+words winning; removed notes are remembered so that they do not come back). A file that cannot be read is put aside, not lost.
+
+**Checked**: `test/plan.test.ts`, `test/plan-file.test.ts`; in the test browser with real keys: writing, the next note, undo to
+the empty page and forward, finding, removing, wider, the whole window, the start window's notes, two windows at once.
+**Still to come**: borders, words and arrows on the map (stage 3), planned events (4), into the project (5).
+
+### D666. Plan mode, stage 1: every room has two sides, turned over by one key (22 December 2026)
+
+**Shared files reshaped, for every area:** the frame (`src/ui/shell/`), the keys (`src/ui/keys.ts`, `App.tsx`), the map view, the
+camera, the space, star and globe views, the style sheet. Take in the joined copy before starting. **A new control that changes
+the project must be out of sight or greyed in Plan** (below).
+
+**Why**: D662, in the user's words "shift from plan mode to the actual real mode in just a button ... changes it instantly, no new
+window ... it needs to match the aesthetic of the software where it works for functionality".
+
+**What it is**: a switch `Work | Plan` at the top right of every room, and `\` (also while writing; held, it only shows the other
+side while it is held). The same window turns over at once: what changes the project goes, the map stays on the very same pixel
+and shows more round it, the notes come. Each side is left as it was: a half-written word with its cursor, the tool, what is
+chosen, an open window. The map alone is now Shift+`\` on both sides. The app always starts in Work.
+
+**How**: one word on the page's root (`planning`) and CSS: `plan-only`, `plan-away` (gone in Plan), `plan-hide` (its room kept).
+Panels that stay to be looked at are `at-rest`: every control in them is greyed and dead but those marked `data-looks`
+(`src/ui/plan/rest.ts`). A map's box is `useMapBox` (`src/ui/plan/turn.ts`): the camera stays Work's own frame's, Plan's is
+the same with room round it (`widerView`, `widerSpace`, the globe's `setOwnFrame`), and Plan's strip is drawn ahead while the
+map rests. Menus grey what is Work's, with one line saying so.
+
+**Found on the way and mended**: a star map's shade, the solar system, the globe, the line between two compared dates and the
+start window's box each moved at the turn at first, and now stand still.
+
+**Measured** (test browser without a graphics card, 1,916 × 1,118, terrain view): 36 to 75 ms of work, seen after 80 to 104 ms.
+Points of the map that differ between the sides: none on flat and round maps and the globe.
+
+**Checked**: `test/plan-sides.test.ts`; every room, view and kind of map looked at on both sides; every control of every panel
+that stays pressed in Plan: the project did not change. Type check, 1,635 tests and the build pass (for D667 too).
+
 ### D665. The tidy-up, stages 3 to 5: the window, the panels, the windows and the start, screen by screen (22 December 2026)
 
 **Shared files reshaped, for every area:** the frame (`src/ui/shell/`), both style sheets, and small parts of most screens.

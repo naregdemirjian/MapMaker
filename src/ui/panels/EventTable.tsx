@@ -74,7 +74,7 @@ export function EventTablePanel() {
     return `${cal.format(date(a, false)!, 'year')}${z && z.day !== a.start_day ? ` to ${cal.format(z, 'year')}` : ''}`;
   };
   const head = (col: typeof sort.col, label: string) => (
-    <th className={`et-sortable ${sort.col === col ? 'sorted' : ''}`} onClick={() => setSort(sort.col === col ? { col, up: !sort.up } : { col, up: true })} aria-sort={sort.col === col ? (sort.up ? 'ascending' : 'descending') : 'none'} title="Click to sort by this column (again: the other way)" data-testid={`et-sort-${col}`}>
+    <th data-looks="" className={`et-sortable ${sort.col === col ? 'sorted' : ''}`} onClick={() => setSort(sort.col === col ? { col, up: !sort.up } : { col, up: true })} aria-sort={sort.col === col ? (sort.up ? 'ascending' : 'descending') : 'none'} title="Click to sort by this column (again: the other way)" data-testid={`et-sort-${col}`}>
       {label}{sort.col === col && <> <Icon name={sort.up ? 'up' : 'down'} size={12} /></>}
     </th>
   );
@@ -105,20 +105,20 @@ export function EventTablePanel() {
   return (
     <div className="event-table-panel" data-testid="event-table">
       <div className="et-tools">
-        <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="et-new" title="A new event (its changes are drawn in History)">+ Event</button>
-        <button className="small" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
+        <button className="small plan-hide" onClick={() => s.set({ dialog: 'new-event' })} data-testid="et-new" title="A new event (its changes are drawn in History)">+ Event</button>
+        <button className="small plan-hide" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
         {/* (D524, timeline-129, -125) Lists in and out, and the Shots column, behind the Table's ☰. */}
         <input ref={importBox} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
-        <button className="small icon-only" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
+        <button className="small icon-only plan-hide" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
           { label: 'Import a list (CSV)…', run: () => importBox.current?.click(), testId: 'et-import-menu' },
           { label: 'Export the list (CSV)', run: exportList, disabled: !events.length, testId: 'et-export' },
           'divider', { heading: 'Columns' },
           { label: 'Shots', checked: shotsCol, run: () => { const v = !shotsCol; setShotsCol(v); try { localStorage.setItem('mapmaker.table.shots', v ? '1' : ''); } catch { /* storage may be unavailable */ } }, testId: 'et-col-shots' },
         ])}><Icon name="menu" /></button>
-        <input type="search" className="et-find" placeholder="Filter by name or who takes part" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name or who takes part" />
+        <input type="search" data-looks="" className="et-find" placeholder="Filter by name or who takes part" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name or who takes part" />
       </div>
       {shift && (
-        <div className="et-shift" data-testid="et-shift-form">
+        <div className="et-shift plan-away" data-testid="et-shift-form">
           Move the {chosen.size === 1 ? 'event chosen' : `${chosen.size} events chosen`} by
           <input type="number" step={1} min={0} value={shift.n} onChange={(e) => setShift({ ...shift, n: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && doShift()} data-testid="et-shift-n" />
           <select value={shift.unit} onChange={(e) => setShift({ ...shift, unit: e.target.value as 'year' | 'month' | 'day' })} data-testid="et-shift-unit">
@@ -137,14 +137,14 @@ export function EventTablePanel() {
           <tbody>
             {chapters.map((c) => (
               <Fragment key={c.id || 'none'}>
-                <tr className="et-chapter" data-testid={`et-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
+                <tr className="et-chapter" data-looks="" data-testid={`et-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
                   <td colSpan={shotsCol ? 9 : 8}><span className="twisty" aria-hidden="true"><Fold open={!shut(c.id)} /></span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
                 </tr>
                 {!shut(c.id) && c.rows.map((e) => {
                   const f = facts.get(e.id);
                   const edit = (col: Cell['col']) => editing?.id === e.id && editing.col === col;
                   return (
-                    <tr key={e.id} className={`${chosen.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`et-row-${e.name}`} data-drop={`event:${e.id}`}
+                    <tr key={e.id} className={`${chosen.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`et-row-${e.name}`} data-looks="" data-drop={`event:${e.id}`}
                       onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, select, button')) return; s.pick('event', e.id, ev, ids); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
                       onContextMenu={(ev) => { const cur = s.chosen('event'); const sel = cur.includes(e.id) ? cur : [e.id]; if (!cur.includes(e.id)) s.pick('event', e.id, {}, ids); openMenu(ev, eventMenu(store.world!, sel), sel.length === 1 ? e.name : `${sel.length} events`); }}>
                       <td className="et-drawn">{f ? <span className="et-yes" title={`${f.drawn} change${f.drawn === 1 ? '' : 's'} drawn`}><Icon name="check" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}</td>
@@ -161,11 +161,11 @@ export function EventTablePanel() {
                           : <>{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</>}
                       </td>
                       {/* (D576, timeline-128) The type as a word with its colour; its list opens on a click. */}
-                      <td className="et-type et-editable" onClick={() => !edit('type') && setEditing({ id: e.id, col: 'type' })} onBlur={() => edit('type') && setEditing(null)} title="Click to change its type">
+                      <td className="et-type et-editable" data-looks="no" onClick={() => !edit('type') && setEditing({ id: e.id, col: 'type' })} onBlur={() => edit('type') && setEditing(null)} title="Click to change its type">
                         {edit('type') ? <TypeSelect value={e.type_id} onChange={(t) => { setEditing(null); s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t })); }} testId={`et-type-${e.name}`} />
                           : <span className="et-type-word" data-testid={`et-type-word-${e.name}`}><TypeDot typeId={e.type_id} />{typeName(e)}</span>}
                       </td>
-                      <td className="et-groups et-editable" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
+                      <td className="et-groups et-editable" data-looks="no" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       {/* (D576, timeline-126) How many, the kinds on hover. */}
                       <td className="et-changes" title={f ? changesText(f.changes) : 'Nothing drawn into it yet'}>{f ? nChanges(e) : <span className="et-todo">to draw</span>}</td>

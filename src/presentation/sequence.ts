@@ -3,7 +3,7 @@
 // through its camera keys. Shot data lives in the `sequence` table, apart from the world data.
 import { graphicStyleOf, drawPanel, writeText, animState, lineProgress, accentInset, ANIMS_IN, ANIMS_OUT, type GraphicStyle, type AnimIn, type AnimOut } from './graphic-style.ts';
 import { type Instant, type Calendar, lerp, fromJSONValue, toJSONValue, gregorian, compare, diffMs, MONTHS as MONTH_NAMES, instant, MS_PER_DAY, type Precision } from '../core-time/index.ts';
-import { type Camera, interpolateCamera, tiltOf, MAX_TILT } from '../render-engine/camera.ts';
+import { type Camera, interpolateCamera, tiltOf, in3D, nearnessOf, depthPart, MAX_TILT } from '../render-engine/camera.ts';
 import { fillStatistics, type Statistic } from './statistics.ts';
 import type { CueAnchor, ShotEffects, FocusEffect, CalloutEffect } from '../render-engine/star-shot.ts';
 import type { PassName } from '../render-engine/map-renderer.ts';
@@ -140,6 +140,8 @@ export type Cue = FocusCue | DrawCue | NamesCue | CalloutCue;
 
 export interface ShotSettings {
   spaceId: string;
+  /** (D5000) A solar system drawn as it is seen here, its orbits or its row, not as the map keeps it: in the project's small picture only, never stored. */
+  spaceSeen?: import('../world-model/world-settings.ts').SpaceSettings;
   /** Music or a narration the shot is timed to (D151): heard while it plays here, copied beside its exports. */
   audio?: ShotAudio;
   /** The timeline the shot shows (D150): a branch's id; absent (or a branch no longer there): the main timeline. */
@@ -254,8 +256,14 @@ export interface ShotTransitions {
   easing: TransitionEasing;
   /** Also give changes recorded with their own animation this style and timing. */
   restyleRecorded: boolean;
+  /**
+   * Timed by the planner of border moves (D9002, domain/border-moves.ts): a change the shot animates has arrived when
+   * the change that follows on from it sets off, and by the shot's last frame. A new shot says true; absent (a shot
+   * made before): as `inTurn` there decides.
+   */
+  inTurn?: boolean;
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
-  front: { show: boolean; color: string; width: number; glow: number };
+  front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
   look?: string;
   /** How ragged fronts are (0: clean; 1: long fingers). */
@@ -264,6 +272,10 @@ export interface ShotTransitions {
   soft?: number;
   /** A glow over the land just taken, fading behind the front (0: none; 1: a third of the way back). */
   wake?: number;
+  /** (D7003) The glow behind the front: its colour (absent: as the line's), and how long it lasts (1: as `wake` says). */
+  wakeColor?: string; wakeLong?: number;
+  /** (D7003) A look chosen for this shot, the clean one too: it does not follow the project's (change-look.ts). */
+  lookOwn?: boolean;
   /** How much fronts mind the land (D142; 0: not at all; 1: mountains up to four times slower, water to cross three and a half). */
   terrain?: number;
 }
@@ -403,6 +415,8 @@ export function defaultShot(spaceId: string, camera: Camera, start: Instant, end
       align: 'left', inFrame: 0, outFrame: frames - 1, fade: 0, datePrecision: 'day',
     }],
     layers: [], graticule: true, labels: true, transparent: false,
+    // (D9002) A shot made from now on times border changes in turn.
+    transitions: { ...DEFAULT_TRANSITIONS, front: { ...DEFAULT_TRANSITIONS.front }, inTurn: true },
   };
 }
 
@@ -508,7 +522,10 @@ export function cameraAt(shot: ShotSettings, frame: number): Camera {
   const along = (vals: number[]): number => glideValue(fr, vals, es, i, raw);
   const tilts = keys.map((k) => tiltOf(k.camera));
   const lon = along(lons);
-  const tilt = Math.max(0, Math.min(MAX_TILT, along(tilts)));
+  const nears = keys.map((k) => nearnessOf(k.camera)), highs = keys.map((k) => k.camera.height ?? 0);
+  // (D6000: a star map seen in 3D can be looked at from below too.)
+  const deep = nears.some((x) => x) || highs.some((x) => x) ? depthPart(Math.max(0, along(nears)), along(highs)) : {};
+  const tilt = Math.max(0, Math.min('eye' in deep ? 180 : MAX_TILT, along(tilts)));
   // (A space map's camera circles a point: from key to key in a straight line, D180.)
   const target = interpolateCamera(a.camera, b.camera, raw).target;
   return spun(shot, frame, {
@@ -518,6 +535,7 @@ export function cameraAt(shot: ShotSettings, frame: number): Camera {
     rotation: along(keys.map((k) => k.camera.rotation)),
     projection: raw < 0.5 ? a.camera.projection : b.camera.projection,
     ...(tilts.some((x) => x) ? { tilt } : {}),
+    ...deep,
     ...(target ? { target } : {}),
   });
 }
@@ -594,12 +612,12 @@ export const QUICK_MOVES: Array<{ id: QuickMove; name: string; hint: string; sta
   { id: 'pullOut', name: 'Pull out', hint: 'The shot ends twice as far away as it starts' },
   { id: 'turnLeft', name: 'Turn left', hint: 'The map turns a quarter turn to the left over the shot' },
   { id: 'turnRight', name: 'Turn right', hint: 'The map turns a quarter turn to the right over the shot' },
-  { id: 'layBack', name: 'Lay back', hint: 'The map lays back into the tilt view over the shot', stars: true },
-  { id: 'standUp', name: 'Stand up', hint: 'The map rises from the tilt view to straight above over the shot', stars: true },
+  { id: 'layBack', name: 'Lay back', hint: 'The flat map lays back into 3D over the shot', stars: true },
+  { id: 'standUp', name: 'Stand up', hint: 'The map rises from 3D to straight above over the shot', stars: true },
 ];
 
-/** A ready-made move: the end of the shot is set from its start. */
-export function quickMove(shot: ShotSettings, move: QuickMove): CameraKey[] {
+/** A ready-made move: the end of the shot is set from its start. (`depth`, D6000: from how far a star map is seen in 3D once it is laid back; absent, it has no perspective.) */
+export function quickMove(shot: ShotSettings, move: QuickMove, depth?: number): CameraKey[] {
   const keys = sorted(shot.camera);
   const first = keys[0].camera, last = keys[keys.length - 1];
   let end: Camera = { ...first };
@@ -608,8 +626,13 @@ export function quickMove(shot: ShotSettings, move: QuickMove): CameraKey[] {
   if (move === 'pullOut') end = { ...first, zoom: first.zoom - 1 };
   if (move === 'turnLeft') end = { ...first, rotation: first.rotation - 90 };
   if (move === 'turnRight') end = { ...first, rotation: first.rotation + 90 };
-  if (move === 'layBack') { start = { ...first, tilt: tiltOf(first) > 20 ? 0 : tiltOf(first) }; end = { ...first, tilt: 55 }; }
-  if (move === 'standUp') { start = { ...first, tilt: tiltOf(first) < 20 ? 55 : tiltOf(first) }; end = { ...first, tilt: 0 }; }
+  if (move === 'layBack') { start = { ...first, tilt: tiltOf(first) > 20 ? 0 : tiltOf(first) }; end = { ...first, tilt: 55, ...(depth && !in3D(first) && !tiltOf(first) ? { eye: depth } : {}) }; }
+  if (move === 'standUp') {
+    start = { ...first, tilt: tiltOf(first) < 20 ? 55 : tiltOf(first), ...(depth && !in3D(first) && !tiltOf(first) ? { eye: depth } : {}) };
+    // (A map in 3D stands up into the flat map.)
+    const { eye: _eye, height: _height, ...flat } = first;
+    end = { ...flat, tilt: 0 };
+  }
   return [{ ...keys[0], camera: start }, { ...last, camera: end, frame: last.frame }];
 }
 

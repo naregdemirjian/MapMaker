@@ -24,7 +24,14 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   (D662), the workflow (D656), the timeline (D659). **The tidy-up is in** (D663 to D665): sizes, room and colours only from
   the sets at the top of `src/ui/styles.css`, icons only drawn (`src/ui/components/Icon.tsx`), both held by
   `test/ui-style.test.ts`; how a button, a field, a section and a form look: the blocks marked D664 and D665 there. The
-  frame changes under every area: take in the joined copy before starting. Plan mode is next.
+  frame changes under every area: take in the joined copy before starting.
+- 22 December 2026: **Plan mode, stages 1 and 2 are in** (D666, D667): the two sides and the notes. What every area must
+  know: a control that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there,
+  where only what is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
+  (`src/ui/plan/turn.ts`), so that it stands still at the turn.
+- 22 December 2026: **stage 3 is in** (D668): words, arrows, borders and countries on a note's own map. It touches the map's
+  renderer, the map view, the camera, the parcels and the menus. Next: planned events (4), into the project (5), the other
+  rooms (6).
 
 ## What the user asked for
 
