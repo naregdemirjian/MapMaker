@@ -6,7 +6,7 @@ import cam7, make7
 from cam7 import look4
 from bands7 import bands, points
 COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
-P = dict(tx=-4.0, ty=4.0, h=16.49, W=512, H=512, half=8.6, N=880)
+P = dict(tx=-5.0, ty=5.0, h=16.49, W=512, H=512, half=8.6, N=880)
 _D = {}; _MW = make7.found.mw_strands
 def one(G, kv, P, T):
     T.append(time.time())

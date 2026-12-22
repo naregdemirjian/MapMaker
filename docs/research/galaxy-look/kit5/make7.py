@@ -8,23 +8,23 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=-0.25, fl_most=0.55, fl_wand=0.8, fl_z=1.0, fl_small_first=1, fl_swirl=0.8, fl_width=0.0, fl_bend=0.3, fl_marg=0.7,
+    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.3, fl_marg=0.7,
     fl_life=8.0, fl_life_pow=0.6, fl_strain=0.95,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.008, fl_warm=0.65, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.5, fl_clump_L=0.13,
+    fl_soft=0.008, fl_warm=0.5, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.25, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell only
     kappa=0.19,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.48, pk_steep=0.9, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=3.0, hz_points=0.12, complexes=0.5, pk_rag=0.5, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.3, pk_steep=1.2, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.5, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
     lane_in=0.15, lane_share=0.35, lane2=0.6, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.3, 1.75, 1.4, 1.0, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0),
-    grain=50000, grain_far=0.003, grain_old=0.2, own_k=0.5, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=25.0, heart_wide=7.0, heart_r=0.12, bar2_k=0.35, bay2=0.4, bar2_n=1.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
+    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.0, 1.1, 1.0, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0),
+    grain=50000, grain_far=0.003, grain_old=0.13, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=40.0, heart_wide=30.0, heart_r=0.12, mid_bay=0.6, mid_bay_w=0.35, mid_bar=1.8, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=2.0, mid_glow_r=0.6, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -175,12 +175,17 @@ def pink7(G, sig, box, N, dust=None):
             if b.any(): I += K['pk_core'] * lay(b, 0.33 * rs, p)
     if K['pk_warp'] > 0 or K['pk_rag'] > 0:    # light leaks out unevenly: no knot is round, none is smooth
         gx, gy = np.meshgrid((np.arange(N) + 0.5) / N * 2 * half - half + cx, (np.arange(N) + 0.5) / N * 2 * half - half + cy); sd = K['seed']
-        q = [flow7.sheet(gx, gy, L, sd + 930 + i) for i, L in enumerate((0.16, 0.16, 0.07, 0.07, 0.09, 0.045))]; w = K['pk_warp'] * pxk
+        q = [flow7.sheet(gx, gy, L, sd + 930 + i) for i, L in enumerate((0.16, 0.16, 0.07, 0.07, K['pk_rag_L'], 0.5 * K['pk_rag_L']))]; w = K['pk_warp'] * pxk
         jj, ii = np.mgrid[:N, :N].astype(np.float32); I = ndi.map_coordinates(I, [jj + w * (0.8 * q[0] + 0.5 * q[2]), ii + w * (0.8 * q[1] + 0.5 * q[3])], order=1, mode='nearest')
         rg = K['pk_rag'] * (0.7 * (1.2 - 2.4 * np.abs(q[4])) + 0.6 * q[5]); I = I * np.exp(rg - 0.5 * K['pk_rag'] ** 2)          # brighter along threads
     I = K['pk_cap'] * (1 - np.exp(-np.maximum(I, 0) / K['pk_cap'])); q = (1.0 / (np.maximum(G['_rich'], 0.05) * K['kappa'] * K['pk_ref'])).astype(np.float32)
-    out = np.empty_like(dust)
-    for l in range(dust.shape[0]): r = dust[l] * q; out[l] = I * r * r * np.exp(-r)
+    out = np.empty_like(dust); hal = np.zeros((N, N), np.float32)
+    if K['pk_halo'] > 0:
+        for lo, hi in zip(edges[:-1], edges[1:]):
+            b = (rs >= lo) & (rs < hi)
+            if b.any(): hal += lay(b, 2.2 * rs, np.minimum(p, 3.0))
+        hal = K['pk_halo'] * (1 - np.exp(-hal))
+    for l in range(dust.shape[0]): r = dust[l] * q; out[l] = I * r * r * np.exp(-r) + hal * r * np.exp(-0.3 * r)
     return out * np.float32(K['pk_gain'] * 60.0)
 
 
@@ -210,32 +215,39 @@ def stars7(C, Sm, K, rng, F, Sb, N):
     return dict(x=cat(sx, gx), y=cat(sy, gy), z=cat(sz, 0.09 * rng.standard_normal(n2)), lum=cat(lum, gl), col=cat(col, gc))
 
 
-def grain7(G, K):
+def grain7(G, K, h=36.0, box=None):
     """The star grain: the single brightest stars and small clusters that a telescope parts as points. As many as photographs
     have (M101, M83 at the whole view's scale: some 18 a thousand pixels stand out), their number falling as one over their
-    brightness, so a nearer view shows as many again. Most drift from the young clusters, some belong to the old disc."""
-    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; L0 = 1.2; n = int(K['grain'] * 6.5 / L0); n2 = int(n * K['grain_old']); n1 = n - n2
-    w = C['mass'].astype(np.float64) ** 0.8 * np.exp(-C['age'] / 40.0); i = rng.choice(w.size, n1, p=w / w.sum()); a = C['age'][i]
+    brightness; so a nearer view (h, kpc high) must go down to fainter ones, by the square of its nearness, and then shows as
+    many again, few bright and many faint, as Hubble's M83 does at every scale. Laid only within the box (kpc) looked at.
+    Most drift from the young clusters, some belong to the old disc."""
+    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; L0 = 1.2 * min(1.0, h / 36.0) ** 2; n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
+    w = C['mass'].astype(np.float64) ** 0.8 * np.exp(-C['age'] / 40.0); W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
+    if box is not None:
+        cx, cy, b = box[0], box[1], box[2] + 0.3; I = np.nonzero((np.abs(C['x'] - cx) < b) & (np.abs(C['y'] - cy) < b))[0]; g = (np.arange(m) + 0.5) * cell - EXT; J = np.nonzero(((np.abs(g - cy) < b)[:, None] & (np.abs(g - cx) < b)[None]).ravel())[0]
+    n1 = int(n * (1 - K['grain_old']) * w[I].sum() / W); n2 = int(n * K['grain_old'] * q[J].sum() / Q); i = I[rng.choice(I.size, n1, p=w[I] / w[I].sum())]; a = C['age'][i]
     d = 0.015 + K['grain_far'] * a; x = C['x'][i] + d * rng.standard_normal(n1); y = C['y'][i] + d * rng.standard_normal(n1); z = 0.5 * C['z'][i] + 0.03 * rng.standard_normal(n1)
-    h = G['light']['haze'][::4, ::4]; m = h.shape[0]; q = h.ravel().astype(np.float64); j = rng.choice(q.size, n2, p=q / q.sum()); cell = 2 * EXT / m
-    x2 = ((j % m) + rng.random(n2)) * cell - EXT; y2 = ((j // m) + rng.random(n2)) * cell - EXT
-    lum = L0 / (1 - rng.random(n) * (1 - L0 / 60.0)); lum = lum * np.exp(-lum / 60.0)
+    j = J[rng.choice(J.size, n2, p=q[J] / q[J].sum())]; x2 = ((j % m) + rng.random(n2)) * cell - EXT; y2 = ((j // m) + rng.random(n2)) * cell - EXT
+    lum = L0 / (1 - rng.random(n1 + n2) * (1 - L0 / 60.0)); lum = lum * np.exp(-lum / 60.0)
     c1 = np.array([0.66, 0.84, 1.0]) * np.exp(0.10 * rng.standard_normal((n1, 1)) * np.array([1.0, 0.2, -0.8])); c1[rng.random(n1) < 0.13] = (1.0, 0.62, 0.42); c2 = np.array([1.0, 0.92, 0.80]) * np.exp(0.12 * rng.standard_normal((n2, 1)) * np.array([0.4, -0.2, -1.0]))
     return dict(x=np.r_[x, x2].astype(f), y=np.r_[y, y2].astype(f), z=np.r_[z, 0.08 * rng.standard_normal(n2)].astype(f), lum=lum.astype(f), col=np.concatenate([c1, c2]).astype(f))
+
+
+def middle7(G, K, old, ax):
+    """The bar's own old light laid anew, with no edge anywhere: a soft spindle that thins out toward its tips, a round warm
+    glow about the heart, shallow bays on both sides. (make4's bar and bays together read as a pale slab with blunt ends.)"""
+    d = G['d']; hb = d['bar_len'] / K['bar_reach']; t = math.radians(d['bar_angle']); X, Y = np.meshgrid(ax, ax); R = np.hypot(X, Y); xb = np.abs(math.cos(t) * X + math.sin(t) * Y); yb = np.abs(-math.sin(t) * X + math.cos(t) * Y)
+    a2 = K['bar2_a'] * hb; bays = lambda k, w, r, p: 1 - k * np.exp(-(R / (r * hb)) ** p) * (1 - np.exp(-(yb / (w * hb)) ** 2))
+    disc = np.maximum(old / K['old_gain'] / bays(K['bay'], K['bay_w'], 0.95, 4) - K['bar2'] * np.exp(-(((xb / a2) ** 2 + (yb / (K['bar2_q'] * a2)) ** 2) ** K['bar2_p'])), 0)
+    s = ((xb / (K['mid_a'] * hb)) ** 2 + (yb / (K['mid_b'] * hb)) ** 2) ** 0.5; g = (xb ** 2 / 1.5 + yb ** 2) ** 0.5
+    return ((disc * bays(K['mid_bay'], K['mid_bay_w'], 1.0, 2.5) + K['mid_bar'] * np.exp(-s ** K['mid_p']) + K['mid_glow'] * np.exp(-g / K['mid_glow_r'])) * K['old_gain']).astype(np.float32)
 
 
 def relight(G, K):
     """The smooth lights by rings."""
     L = G['light']; m = (np.interp(L['Rw'], K['lit_r'], K['lit_m']) * sm((22.0 - L['Rw']) / 10.0)).astype(np.float32)
     n = m.shape[0]; ax = (np.arange(n, dtype=np.float32) + 0.5) / n * 2 * EXT - EXT; m = m * sm((19.8 - np.hypot(*np.meshgrid(ax, ax))) / 4.0).astype(np.float32)          # gone before the map ends: no round edge
-    old = L['old']
-    if K['bar2_k'] != 1 or K['bar2_n'] != 1:      # the long bar's strength and narrowness, beside the bright heart
-        d = G['d']; X, Y = np.meshgrid(ax, ax); a2 = K['bar2_a'] * d['bar_len'] / K['bar_reach']; t = math.radians(d['bar_angle']); xb = np.abs(math.cos(t) * X + math.sin(t) * Y) / a2; yb = np.abs(-math.sin(t) * X + math.cos(t) * Y) / (K['bar2_q'] * a2)
-        shape = lambda n: np.exp(-((xb ** 2 + (yb * n) ** 2) ** K['bar2_p'])); old = np.maximum(old + K['bar2'] * (K['bar2_k'] * shape(K['bar2_n']) - shape(1.0)), 0.3 * old).astype(np.float32)
-    if K['bay2'] > 0:                            # darker bays on both sides of the bar: its stars were gathered into it
-        d = G['d']; X, Y = np.meshgrid(ax, ax); hb = d['bar_len'] / K['bar_reach']; t = math.radians(d['bar_angle']); yb = -math.sin(t) * X + math.cos(t) * Y
-        old = old * (1 - K['bay2'] * np.exp(-(np.hypot(X, Y) / (0.95 * hb)) ** 4) * (1 - np.exp(-(yb / (K['bay_w'] * hb)) ** 2))).astype(np.float32)
-    G['old2d'] = old * m; G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
+    G['old2d'] = middle7(G, K, L['old'], ax) * m; G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
 
 
 def stream7(G, K):
@@ -247,11 +259,12 @@ def stream7(G, K):
     return (out * (t.sum(dtype=np.float64) / out.sum(dtype=np.float64)) * K['stream_k']).astype(np.float32)
 
 
-def restar(G, K):
+def restar(G, K, h=36.0, box=None):
     """The stars' light shared anew: the clusters' own points, the smooth stream, and the grain."""
     L = G['light']; own = L.setdefault('stars', G['stars']); L.setdefault('stream', G['stream']); s = dict(own)
-    if K['own_k'] != 1: s['lum'] = own['lum'] * np.float32(K['own_k'])
-    if K['grain'] > 0: g = grain7(G, K); s = {k: np.concatenate([s[k], g[k]]) for k in s}
+    if box is not None: b = box[2] + 0.5; k = (np.abs(own['x'] - box[0]) < b) & (np.abs(own['y'] - box[1]) < b); s = {n: v[k] for n, v in own.items()}
+    s['lum'] = s['lum'] * np.float32(K['own_k'] * min(1.0, h / 36.0) ** K['own_near'])          # near, these heavy clusters come apart into their stars
+    if K['grain'] > 0: g = grain7(G, K, h, box); s = {k: np.concatenate([s[k], g[k]]) for k in s}
     G['stars'] = s; G['stream'] = stream7(G, K) if K['stream_pow'] > 0 else L['stream']
 
 
