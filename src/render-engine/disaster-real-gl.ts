@@ -159,8 +159,11 @@ void main() {
     float d = len / rc;
     if (len >= 1.0) discard;
 #if KIND == 9
-    // (A few points wide: how it slopes is read off the points beside it.)
-    float h0 = craterAt(v_p, rc, big), lit = clamp(0.62 + 0.74 * (dFdx(h0) - dFdy(h0)) * v_px * rc, 0.0, 1.5);
+    // (A few points wide: a plain bowl, dark on the side towards the light and pale on the other, a raised rim, its edge a point soft.)
+    float soft = clamp(1.1 / (v_px * rc), 0.06, 0.5), side = dot(dir, normalize(v_l));
+    d *= 1.0 + 0.2 * (nz(dir * 0.23 + S) - 0.5);
+    float in_ = 1.0 - sm(1.0 - soft, 1.0 + soft, d), rim = exp(-pow((d - 1.1) / (0.2 + 0.4 * soft), 2.0));
+    float lit = clamp(0.62 - 0.62 * side * in_ * sm(0.1, 0.85, d) + (0.34 + 0.5 * side) * rim * (1.0 - 0.7 * in_), 0.0, 1.5);
 #else
     float h0 = craterAt(v_p, rc, big), h1 = craterAt(v_p + vec2(e, 0.0), rc, big), h2 = craterAt(v_p + vec2(0.0, e), rc, big);
     vec2 g = vec2(h1 - h0, h2 - h0) / e * rc;
@@ -371,11 +374,12 @@ void main() {
   if (q >= 1.0) discard;
   float dome = sqrt(1.0 - q), n1 = texture(u_noise, v_p * 0.36 + s.yx).r;
   // (A haze thins all the way out: no disc is seen.)
-  float cov = smoothstep(0.0, mix(0.42, 1.05, soft), dome + mix(0.12, 0.7, soft) * (n1 - 0.5)) * smoothstep(1.0, 0.86, dot(v_p, v_p)) * mix(1.0, 1.0 - q, soft * soft);
+  float cov = smoothstep(0.0, mix(0.42, 0.95, soft), mix(dome, 1.0 - q, soft) + mix(0.12, 0.7, soft) * (n1 - 0.5)) * smoothstep(1.0, 0.86, dot(v_p, v_p)) * mix(1.0, 1.0 - q, soft * soft);
   if (cov <= 0.003) discard;
   // (A large one has finer billows on it; one that fades sinks, so that no disc is left standing.)
 #if LARGE == 1
-  float fine = 0.13 * (texture(u_noise, v_p * 0.95 + s).r - 0.5) + 0.075 * smoothstep(22.0, 70.0, v_a.x) * (texture(u_noise, v_p * 2.6 + s.yx).r - 0.5);
+  // (Round heaps with narrow folds between: how far a value lies from the middle. Plain unevenness, as deep as it is high, is rock.)
+  float fine = 0.34 * abs(texture(u_noise, v_p * 0.8 + s).r - 0.5) + 0.2 * smoothstep(16.0, 50.0, v_a.x) * abs(texture(u_noise, v_p * 1.9 + s.yx).r - 0.5) - 0.06;
 #else
   float fine = 0.0;
 #endif
@@ -400,11 +404,13 @@ void main() {
   vec2 g1 = vec2(r - l, t - d) / float(2 * e), g2 = vec2(r2 - l2, t2 - d2) / float(2 * e2), g3 = vec2(r3 - l3, t3 - d3) / float(2 * e3);
   // (A steep rim counts no more than a slope: no hard lines round each heap.)
   g1 /= 1.0 + 0.7 * length(g1);
-  vec2 g = 0.3 * g1 + 0.52 * g2 + 0.6 * g3;
+  vec2 g = 0.2 * g1 + 0.42 * g2 + 0.85 * g3;
   float lit = 0.5 + 0.5 * dot(normalize(vec3(-g * 1.05, 1.0)), normalize(vec3(-0.66, 0.66, 0.5)));
-  float around = 0.25 * (l2 + r2 + d2 + t2), hollow = clamp((around - h) / (5.0 * u_unit + 0.35 * around), 0.0, 1.0), behind = 0.0;
+  // (Every heap light on its round top and dark in the folds round it, whichever side the light comes from: that is what tells cloud from rock.)
+  float around = 0.25 * (l2 + r2 + d2 + t2), wide = 0.25 * (l3 + r3 + d3 + t3), hollow = clamp((around - h) / (5.0 * u_unit + 0.35 * around), 0.0, 1.0), behind = 0.0;
+  float top = mix(0.8, 1.0, smoothstep(-2.6 * u_unit, 0.9 * u_unit, h - around)) * mix(0.66, 1.0, smoothstep(-9.0 * u_unit, 3.0 * u_unit, h - wide));
   for (int i = 1; i <= 3; i++) { float s = float(i * i) * 4.5 * u_unit; float q = at(p + ivec2(-0.7 * s, 0.7 * s)).r * k; behind = max(behind, smoothstep(0.0, 1.1 * s, q - h - 0.8 * s)); }
-  float shade = mix(smoothstep(0.22, 0.96, lit) * (1.0 - 0.38 * hollow) * (1.0 - 0.42 * behind), 0.45 + 0.42 * lit, u_haze);
+  float shade = mix(smoothstep(0.16, 0.94, lit) * top * (1.0 - 0.36 * behind) * 1.12, 0.45 + 0.42 * lit, u_haze);
   vec3 lo = mix(u_dark, u_soot * 0.5, c.b), hi = mix(u_lit, u_soot * 1.1, c.b), mid = mix(lo, hi, 0.62);
   vec3 rgb = mix(lo, hi, shade);
   // (Where it is thin it has no folds of its own.)
