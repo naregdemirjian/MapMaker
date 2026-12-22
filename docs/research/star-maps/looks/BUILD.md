@@ -58,6 +58,13 @@ One sub-session a step, one after another. The state of each is kept in the tabl
   Light does not stack by itself; see "Layers" below.
 - **Both views** (flat, 3D), shots, exports, posters at any size, small pictures: a step is not done until each is
   either working in the new look or falls back to the plain backdrop on purpose, and the page says which.
+- **The same picture on every machine**, as `star-backdrop.ts` promises today: no `Math.random`, no clock. Noise from
+  whole-number hashes (in a shader: `uint` arithmetic), so that clouds are the same on every graphics card and never
+  visibly repeat; grain from a hash of the point (and of the frame's number in a film).
+- **Names and ids.** Today's ten include Atlas (`atlas`), Old Chart (`old-chart`), Command Display (`command`), Holo
+  Table, Blueprint, Night Sky and Ember. Each new template gets an id of its own; no classic id or value changes. Once
+  the new Atlas exists the classic one is shown as "Atlas (classic)". Moods are named plainly (Natural, Cold, Warm,
+  Clear, Heavy, Dawn): "Ember" is a classic look.
 - WebGL2 as `star-depth.ts` uses it; at most 16 pictures to a program (D437); a lost graphics card must be survived
   (the galaxy's `loseGalaxyCard` shows how to test it); no float buffers: fall back to today's backdrop and say so.
 
@@ -130,6 +137,10 @@ has no home (dust, light, lens, mood).
 **The app's noise need not be the trial's.** The arrangement of the clouds may differ from the plan's pictures; their
 character may not: banks with billows, threads and dark knots, lit edges, shadows, stars as lights.
 
+**Dust is of the map**: it slides and zooms with the map, and zooming in shows finer dust of the same clouds (more
+octaves in the map's own coordinates), never a blur. **The far sky** follows today's rule for far things (`StarBackdrop`):
+it slides a third as fast as the map and does not grow with the zoom.
+
 **Until L4**, a Deep space map in 3D draws today's 3D with its plain sky, and the area's page says so.
 
 **Layers.** Let F0 be space through the lens without the map's stars, F1 with them. `as_layer(F0, F1)` in `space.py`
@@ -152,7 +163,8 @@ only the clouds the user drew. `hazard`, `zone`: as today. Each region's own nam
 **Speed.** Not measurable here (the test browser imitates the graphics card). By count, a full-HD frame is some 200
 million lookups if everything is redone, a few tens of millions with the dust and light maps kept. Build in: three
 qualities chosen from a measured frame, half-size space while the view moves and a fine frame when it rests (the
-`moving` flag and `StarMapView`'s calm frame exist), and "off" = `space.kind: plain`. Add a frame-time readout to the
+`moving` flag and `StarMapView`'s calm frame exist), and "off" = `space.kind: plain`. "Automatic" must keep the test
+browser usable too; tests and pictures set the quality by hand. Add a frame-time readout to the
 test hooks so that the user's computer can be measured.
 
 **Posters and tiles.** Dust and light are of the map, so tiles agree. Glow needs neighbours: draw each tile with a
