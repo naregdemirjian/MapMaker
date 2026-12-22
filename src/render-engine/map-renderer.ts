@@ -2756,7 +2756,8 @@ export class MapRenderer {
     // What the full picture shows (an export pass drawn on its own still places its texts as the full
     // picture does, so stacked passes match it).
     const layout = opts.layout ?? { labels: opts.passes.has('labels'), cities: opts.passes.has('cities') };
-    const placesText = opts.passes.has('labels') || opts.passes.has('cities');
+    // (D7010: the areas, lines and points alone too, whose names keep off those of the countries and cities.)
+    const placesText = opts.passes.has('labels') || opts.passes.has('cities') || (opts.passes.has('features') && !!opts.layout && (layout.labels || layout.cities));
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || (placesText && layout.labels);
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; look?: unknown; borders?: unknown; coastBorder?: unknown };
     // How fronts look (D137): the shot's look (the plain one in the working view), or an event's own.

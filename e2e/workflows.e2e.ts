@@ -4382,7 +4382,7 @@ try {
     assert.ok(territories.some((n) => written.includes(n)), `names as text (${[...new Set(written)].slice(0, 6).join(', ')})`);
     assert.match(svg.slice(svg.indexOf('<g id="texts"')), />A frame for print<\/text>/);
     // The browser draws the file as the frame is exported.
-    const cmp = await page.evaluate(async ([text, id]) => {
+    const apart = (text: string) => page.evaluate(async ([text, id]) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const shot = JSON.parse(s.world.get('sequence', id).settings);
       const c = document.createElement('canvas'); c.width = 960; c.height = 540;
@@ -4397,8 +4397,20 @@ try {
       let off = 0;
       for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) off++;
       return off / (a.length / 4);
-    }, [svg, shotId] as const);
+    }, [text, shotId] as const);
+    const cmp = await apart(svg);
     assert.ok(cmp < 0.02, `the SVG drawn is the frame (${(cmp * 100).toFixed(2)}% of pixels apart)`);
+    // (D7010) Looks no shape says, a glow on a country and a border of its own, as a picture; the plain shapes stay, hidden.
+    const looked = await page.evaluate(async (id) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, shot = JSON.parse(s.world.get('sequence', id).settings), layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && s.engine.partitionState(s.spaceId, l.id, s.time).size);
+      const own = [...s.engine.partitionState(s.spaceId, layer.id, s.time).values()].find((x: any) => x.value).value, st = JSON.parse(s.world.get('entity', own).style || '{}');
+      s.execute((w: any) => B.commands.updateEntity(w, own, { style: JSON.stringify({ ...st, look: { elevation: 0, opacity: 0.5, effects: [{ kind: 'outer-glow', on: true, color: '#33ff66', opacity: 1, blur: 24, spread: 30 }] }, border: { color: '#ff2266', opacity: 1, width: 7, dash: 'solid', set: 9 } }) }));
+      return (await B.svgFrame({ world: s.world, engine: s.engine, shot, shotName: 'Vector frame', frame: 3 })).svg as string;
+    }, shotId);
+    for (const id of ['territories', 'borders']) assert.ok(looked.includes(`<g id="${id}-looks"`) && looked.includes(`<g style="display:none" id="${id}-1"`), `${id} with looks`);
+    const cmpLooks = await apart(looked);
+    assert.ok(cmpLooks < 0.02, `with looks too (${(cmpLooks * 100).toFixed(2)}% of pixels apart)`);
+    await page.getByTestId('undo').click(); await h.saved();
     // Undone: the shot.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'world', shotId: null }));
     for (let i = 0; i < 5 && (await page.evaluate((id) => !!(window as any).__mapmaker.store.world.get('sequence', id), shotId)); i++) { await page.getByTestId('undo').click(); await h.saved(); }
