@@ -11,6 +11,7 @@ import type { Snapshot } from '../world-model/world.ts';
 import { carryView, sameButView, splitView } from '../world-model/view-fields.ts';
 import { upgradeStarMapsTo4, upgradeSnapshotTo4, typeRowsFor5, upgradeRoutesTo6, upgradeSnapshotTo6 } from '../world-model/star-upgrade.ts';
 import { projectResources, type ProjectResources } from './resources.ts';
+import { packWork, touchedBy, WORK_RULE } from '../domain/diary.ts';
 
 export class ConflictError extends Error { status = 409; }
 /** The project file is damaged. `code: 'damaged'` lets the interface offer recovery from a backup. */
@@ -73,6 +74,8 @@ function ddl(): string {
   parts.push('CREATE INDEX IF NOT EXISTS star_space ON star(space_id);');
   parts.push(`CREATE TABLE IF NOT EXISTS journal (seq INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, created_at TEXT NOT NULL,
     diffs TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('fixed', 'done', 'undone'))) STRICT;`);
+  // (D680) What each step touched, for the diary: worked out from its diffs, never the only copy of anything.
+  parts.push('CREATE TABLE IF NOT EXISTS touched (seq INTEGER PRIMARY KEY, what TEXT NOT NULL) STRICT;');
   parts.push(`CREATE TABLE IF NOT EXISTS version (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, kind TEXT NOT NULL,
     created_at TEXT NOT NULL, journal_seq INTEGER NOT NULL, file TEXT NOT NULL) STRICT;`);
   return parts.join('\n');
@@ -356,8 +359,10 @@ export class ProjectDb {
     const parts = splitView(diffs);
     const done = this.applyAtomically(parts.map((p) => p.diff), (written) => {
       if (!written.length) return;
+      this.db.prepare("DELETE FROM touched WHERE seq IN (SELECT seq FROM journal WHERE state = 'undone')").run();
       this.db.prepare("DELETE FROM journal WHERE state = 'undone'").run();
-      this.db.prepare('INSERT INTO journal (label, created_at, diffs, state) VALUES (?, ?, ?, ?)').run(label, new Date().toISOString(), packDiffs(written), fixed ? 'fixed' : 'done');
+      const at = this.db.prepare('INSERT INTO journal (label, created_at, diffs, state) VALUES (?, ?, ?, ?)').run(label, new Date().toISOString(), packDiffs(written), fixed ? 'fixed' : 'done');
+      this.db.prepare('INSERT OR REPLACE INTO touched (seq, what) VALUES (?, ?)').run(Number(at.lastInsertRowid), packWork(touchedBy(written, (t, id) => this.rowNow(t, id))));
     }, parts.map((p) => p.view));
     this.maybeBackup();
     return { diffs: done, journal: this.journalState() };
@@ -390,6 +395,40 @@ export class ProjectDb {
 
   history(limit = 200): Array<{ seq: number; label: string; created_at: string; state: string }> {
     return this.db.prepare('SELECT seq, label, created_at, state FROM journal ORDER BY seq DESC LIMIT ?').all(limit) as Array<{ seq: number; label: string; created_at: string; state: string }>;
+  }
+
+  private rowNow(table: TableName, id: string): AnyRow | undefined {
+    return this.db.prepare(`SELECT * FROM ${table} WHERE ${TABLES[table].key} = ?`).get(id) as AnyRow | undefined;
+  }
+
+  /**
+   * (D680) The steps of the work, the newest first, each with what it touched: `before` that step, at most `most`. What a
+   * step made before D680 touched is worked out from its diffs once and kept; that is done for `budget` milliseconds at
+   * most (a long history of large steps takes several calls), and the steps after which it stopped are not given yet.
+   */
+  diary(before = Number.MAX_SAFE_INTEGER, most = 3000, budget = 60): { steps: Array<[seq: number, at: number, state: string, label: string, what: string]>; more: boolean } {
+    const rows = this.db.prepare('SELECT j.seq, j.label, j.created_at, j.state, t.what FROM journal j LEFT JOIN touched t ON t.seq = j.seq WHERE j.seq < ? ORDER BY j.seq DESC LIMIT ?').all(before, most + 1) as Array<{ seq: number; label: string; created_at: string; state: string; what: string | null }>;
+    const steps: Array<[number, number, string, string, string]> = [], fresh: Array<[number, string]> = [], end = performance.now() + budget;
+    let more = rows.length > most;
+    for (const r of rows.slice(0, most)) {
+      let what = r.what ?? '';
+      if (!what.startsWith(WORK_RULE)) {
+        if (fresh.length && performance.now() > end) { more = true; break; }
+        const d = this.db.prepare('SELECT diffs FROM journal WHERE seq = ?').get(r.seq) as { diffs: string };
+        what = packWork(touchedBy(unpackDiffs(d.diffs), (t, id) => this.rowNow(t, id)));
+        fresh.push([r.seq, what]);
+      }
+      steps.push([r.seq, Date.parse(r.created_at), r.state, r.label, what]);
+    }
+    if (fresh.length) {
+      // (Only kept to be quick the next time: where the file cannot be written, it is worked out again.)
+      try {
+        this.db.exec('BEGIN IMMEDIATE');
+        for (const [seq, what] of fresh) this.db.prepare('INSERT OR REPLACE INTO touched (seq, what) VALUES (?, ?)').run(seq, what);
+        this.db.exec('COMMIT');
+      } catch { try { this.db.exec('ROLLBACK'); } catch { /* none was begun */ } }
+    }
+    return { steps, more };
   }
 
   // ---------------------------------------------------------------- versions and backups

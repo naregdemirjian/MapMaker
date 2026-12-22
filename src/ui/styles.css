@@ -71,8 +71,8 @@ button.link:where(:not(.icon-only)) { padding: 2px 4px; }
 button.link:hover:not(:disabled) { background: var(--hover-bg); border-color: transparent; }
 button.link.danger { color: var(--danger-text); margin-top: 0; }
 /* In a line of reading text the quiet button is a word of it. */
-p button.link { min-height: 0; padding: 0; border: none; font-size: inherit; line-height: inherit; }
-p button.link:hover:not(:disabled) { background: none; border: none; text-decoration: underline; }
+p button.link, .diary-said button.link { min-height: 0; padding: 0; border: none; font-size: inherit; line-height: inherit; }
+p button.link:hover:not(:disabled), .diary-said button.link:hover:not(:disabled) { background: none; border: none; text-decoration: underline; }
 :where(button.icon-only) { display: inline-flex; align-items: center; justify-content: center; }
 .icon-only { flex: none; width: 24px; padding: 0; background: none; border-color: transparent; color: var(--muted); }
 .icon-only:hover:not(:disabled) { border-color: transparent; color: var(--text); }
@@ -2899,7 +2899,7 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .more-pop label { margin: 0; }
 .more-pop button.danger { align-self: flex-start; }
 /* (properties-25) The top line stays in sight while the panel scrolls. */
-.properties-panel > .panel > h3.name-top, .properties-panel > .panel > h3:first-child { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 4px 0; margin-top: -4px; }
+.properties-panel > .panel > h3.name-top, .properties-panel > .panel > h3:first-child { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 4px 0 4px 16px; margin: -4px 0 8px -16px; }
 /* (properties-32) Note boxes as tall as their text. */
 textarea.grow-text { width: 100%; resize: vertical; min-height: 28px; overflow: hidden; }
 /* (properties-88, views-86) Groups parted by a thin line; plain headings, not spaced capitals. */
@@ -3310,6 +3310,15 @@ html:not(.plan-alone) .notes-back { display: none; }
 .mention-name > .cut { flex: 1; min-width: 0; }
 .mention-words { font-size: 11px; line-height: 16px; white-space: normal; }
 mark { background: none; color: var(--accent2); }
+/* (D680) The diary: the days, under each what was done, with its time; in the title of a page's group, how long ago. */
+.prop-action > .prop-said { font-size: 11px; line-height: 28px; }
+.diary > section + section { margin-top: 12px; }
+.diary h4 { margin: 0 0 4px; }
+.row.diary-line { align-items: flex-start; height: auto; min-height: 24px; padding-top: 4px; padding-bottom: 4px; }
+.diary-at { flex: none; width: 32px; font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.diary-said { flex: 1; min-width: 0; font-size: 12px; line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
+.diary-said > * { margin-left: 4px; }
+.diary-kinds { margin: 0 0 12px; }
 .page-top { margin-bottom: 12px; }
 .page-top > .page-list { margin-top: 8px; }
 /* A country's land over the story: the date viewed a line in it, the moment pointed at another. */

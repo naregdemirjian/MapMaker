@@ -91,6 +91,8 @@ import { calendarNow } from './calendar-now.ts';
 import { eventsBox, cameraOn, boxInView } from './event-places.ts';
 import { uiFontReady } from './ui-font.ts';
 import type { WhichBorder } from './looks-parts.ts';
+import { forgetDiary, noteStep, noteUndone, readDiary } from './diary.ts';
+import type { Thing } from '../domain/diary.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -137,6 +139,7 @@ export type DialogName =
   | 'solar-row'
   | 'statistics'
   | 'versions'
+  | 'diary'
   // Star maps (the star-maps overhaul): adding many stars, a star list read in, a network of routes, re-centring, themes.
   | 'add-stars'
   | 'import-stars'
@@ -1101,6 +1104,8 @@ export class AppStore {
   /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
   private atHome = new Set<string>();
   pending: PendingEdit | null = null;
+  /** (D680) The diary's window: of this thing only (null: of the whole project). */
+  diaryOf: Thing | null = null;
   /** The Split tool's line, drawn and waiting for the part that changes hands to be clicked (D76). */
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
@@ -2698,6 +2703,7 @@ export class AppStore {
       this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
+      readDiary(id);
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
       // (D530, mapstudio-10) Map Studio opens on its map, whatever tab was left in front in the last project.
@@ -2902,6 +2908,7 @@ export class AppStore {
     this.lookingOnly = false;
     this.alsoOpen = 0;
     this.projectId = null;
+    forgetDiary();
     setFoundationProject(null);
     this.reliefStates.clear();
     this.groundStates.clear();
@@ -3047,7 +3054,7 @@ export class AppStore {
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
         this.journal = res.journal;
         // (A change of view alone made no step: the step before keeps its place.)
-        if (res.journal.undoSeq && res.journal.undoSeq !== was) this.notePlace(projectId, res.journal.undoSeq, place);
+        if (res.journal.undoSeq && res.journal.undoSeq !== was) { this.notePlace(projectId, res.journal.undoSeq, place); noteStep(projectId, res.journal.undoSeq, label, diffs); }
       } catch (e) {
         this.halted = true;
         if (e instanceof ApiError && e.status === 409) {
@@ -3161,6 +3168,7 @@ export class AppStore {
       while (this.unsaved.length) {
         const u = this.unsaved[0];
         this.journal = (await Api.commit(id, u.label, u.diffs, this.journal.head)).journal;
+        if (this.journal.undoSeq) noteStep(id, this.journal.undoSeq, u.label, u.diffs);
         this.unsaved.shift();
       }
       if (this.offline && this.offline !== SERVICE_STOPPED && /^(Undo|Redo) failed/.test(this.offline)) return await this.reloadFromDisk();
@@ -3323,7 +3331,7 @@ export class AppStore {
       // was taken in the closed project unseen, and what it gave back was laid over the project open now).
       if (this.world !== world || this.projectId !== id) { this.stepping--; return; }
       // Where the step was made, read before it goes: said after, with a way there, when it is not in view.
-      const place = this.placeOf(which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq);
+      const seq = which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq, place = this.placeOf(seq);
       try {
         const res = which === 'undo' ? await Api.undo(id) : await Api.redo(id);
         if (this.world !== world || this.projectId !== id) {
@@ -3335,6 +3343,7 @@ export class AppStore {
         }
         if (res.diffs.length && this.world) this.world.applyDiffs(res.diffs);
         this.journal = res.journal;
+        noteUndone(id, seq, which === 'undo');
         if (res.label) {
           const where = this.whereWords(place);
           // (D499, feedback-14) Quick undos one after the other are one note that names them: "Undid 4 steps: …".

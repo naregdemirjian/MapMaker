@@ -46,6 +46,7 @@ import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
+import { DiaryDialog } from './panels/Diary.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
@@ -418,6 +419,7 @@ export function App() {
       {s.dialog === 'give-regions' && <GiveRegionsDialog />}
       {s.dialog === 'zones' && <ZonesDialog />}
       {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
+      {s.dialog === 'diary' && sharedLook(<DiaryDialog />)}
       {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}
