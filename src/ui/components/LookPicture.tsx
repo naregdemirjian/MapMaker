@@ -48,18 +48,18 @@ function Country({ p, only }: { p: PartLook['parts']; only?: string }) {
 const Letters = ({ s }: { s: Settings }) => <span className="lk-abc" style={{ ...letterStyle(s as CountryLabel), opacity: s.hidden ? 0.25 : num(s.opacity, 1), filter: shine(effectsIn(s)) }}>Abc</span>;
 
 function Place({ p, kind, only }: { p: PartLook['parts']; kind: 'city' | 'person'; only?: string }) {
-  if (only === 'name') return <span className="lk-abc" style={{ fontSize: Math.max(10, Math.min(30, 15 * num(p.name?.nameSize, 1))) }}>Abc</span>;
+  if (only === 'name') return <Letters s={p.name ?? {}} />;
   if (only === 'route') return svg(<path d={ROUTE} fill="none" stroke={(p.colour?.color as string) ?? GREY} strokeWidth="2.5" strokeDasharray={p.route?.route === 'trail' ? '4 3' : undefined} opacity={p.route?.route ? 1 : 0.25} />);
   const color = (p.colour?.color as string) ?? (kind === 'city' ? '#f4efe6' : GREY), icon = kind === 'city' ? p.symbol : p.marker, fx = effectsIn(p.effects), filter = shine(fx);
   const def = iconById(icon?.['icon.set'] as string | undefined), size = Math.max(14, Math.min(34, 22 * num(icon?.['icon.size'], 1)));
   if (def && only !== 'dot' && only !== 'colour') return <span style={{ filter, display: 'flex' }}><IconPicture icon={def} color={color} look={(icon!['icon.look'] as 'plain') ?? 'plain'} size={size} /></span>;
   if (icon?.['icon.asset'] && only !== 'dot' && only !== 'colour') return <img src={assetUrl(icon['icon.asset'] as string)} alt="" style={{ width: size, height: size, objectFit: 'contain', filter }} />;
-  const dot = p.dot?.dot, r = Math.max(2.5, Math.min(12, (kind === 'city' ? 5 : 7) * num(kind === 'city' ? p.dot?.dotSize : p.marker?.markerSize, 1))), ring = fx.find((e) => e.kind === 'stroke');
+  const dot = p.dot?.dot, r = Math.max(2.5, Math.min(12, (kind === 'city' ? 5 : 7) * num(kind === 'city' ? p.dot?.dotScale : p.marker?.markerSize, 1))), ring = fx.find((e) => e.kind === 'stroke');
   return svg(<>{ring && <circle cx="29" cy="17" r={r + 2.6} fill={ring.color ?? '#fff'} />}{dot === 'square' ? <rect x={29 - r} y={17 - r} width={2 * r} height={2 * r} fill={color} stroke="#1a1d22" strokeWidth="1" /> : dot === 'ring' ? <circle cx="29" cy="17" r={r} fill="none" stroke={color} strokeWidth={Math.max(1.5, r * 0.4)} /> : <circle cx="29" cy="17" r={r} fill={color} stroke={dot === 'filled' ? 'none' : '#1a1d22'} strokeWidth="1.5" />}</>, filter);
 }
 
 function Shape({ p, kind, only }: { p: PartLook['parts']; kind: 'area' | 'line' | 'point'; only?: string }) {
-  if (only === 'name') return <span className="lk-abc" style={{ opacity: p.name?.showName === false ? 0.25 : 1 }}>Abc</span>;
+  if (only === 'name') return <Letters s={{ italic: true, ...p.name, hidden: p.name?.showName === false }} />;
   const color = (p.colour?.color as string) ?? GREY, fx = effectsIn(p.effects), filter = shine(fx), l = p.line, w = Math.max(1, Math.min(7, num(l?.width, kind === 'area' ? 2 : 3) / (l?.look === 'arrow' ? 3 : 1))), dash = DASH[String(l?.dash ?? '')], round = l?.dash === 'dotted' ? 'round' as const : undefined, edge = fx.find((e) => e.kind === 'stroke');
   if (kind === 'point') {
     const s = String(p.symbol?.symbol ?? 'circle'), r = Math.max(3.5, Math.min(11, num(p.symbol?.size, 9) * 0.65));

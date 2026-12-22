@@ -3,6 +3,53 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3004 (22 December 2026): the new look, round 4: two ways of making the detail compared; the new way (F) does not beat the made history (A); nothing built
+
+**Result first**: a blind judge named A, F and today's app among 7 photographs, no photograph miscalled: **F the
+easiest to tell (97 % sure), A 93 %, today's app 80 %**. A fresh critic on F beside the reference: **no** ("flat,
+blown-out lilac-white slabs ... like spilt paint", an "empty, smooth cream bowl" of a middle, pink "like
+stickers", "combed streaks all running one way"); A against F: A from above, close in, for dust and rim; F
+tilted (narrowly) and for the middle's shape; **"work further on A: its faults are local ... while F's are in its
+basic substance"**. My eye agrees on the whole pictures.
+
+**Why**: four sessions of the made history each met new faults (rings, shells, an egg, dust as lines, soft close
+in, minutes for a change). By the user's rule the parent session stopped tuning and had the other way done
+properly: the design sets the composition, shaped random fields give the detail (round 1 threw it out after two
+weak trials).
+
+**What** (study only, `docs/research/galaxy-look/kit5/`; nothing in `src/`): way F hands kit4's camera the same
+things as the history's kit, with no history run. Gas from the app's own arm courses (a sharp lane on the inner
+edge, a slow fall behind, gaps, a ragged rim, two lanes on the bar); times e to the power of 8 random fields in
+3D from 1.5 kpc to 37 pc, each turned by the disc for its own short life only, swirled, part ridged, finer where
+denser; clusters born where the gas is dense and carried from the lane; holes; pink shaped by the gas; the same
+fields asked finer close in. Pictures: `r4-1-two-ways.jpg`, `r4-2-pieces.jpg`, `r4-3-close.jpg`, `full/r4-F-*`,
+`blind-3.jpg`, `trials/R4-01` to `R4-04`.
+
+**Measured / seen**: a galaxy in 77 s, a draft in 21 s (A: 20 minutes and 80 s). The composition comes out as
+designed: no shells, tubes or egg; a bar with bays. Ring colours 216/184/174, 131/112/116, 96/88/105 (the
+reference 221/194/176, 134/118/123, 76/75/93); no white pixel. The old light alone through F's dust shows banks,
+clumps and threads (`trials/R4-02`); the young stars alone are flat bands: by my eye F's dust is good and its
+star light buries it. Fields turned by age for a short life did not marble or wind.
+
+**Tried and not kept**: one pattern speed for the arms (stars of all ages pile up where the pattern turns with
+the disc: a white band); kit4's wave-weighting of older stars at full strength (doubles the drift); the push on
+the lanes from fields of one size (scalloped edges); strong holes (round black plates); kit4's pink on F's
+clusters (balls); a strong gas-shaped pink (hard-edged blots); gas between the arms as rich as round 3's (a brown
+inner disc).
+
+**Open**: F's star light (no grain of its own, streaks, a blank inner disc), its pink, the bar's lanes, the edge
+round the middle. Not proven: that F's faults are in its stars and not its dust (my eye alone); sharpness close
+in (a view at 2.7 pc a pixel was made, not judged; the stars are too few for it). **Not tried, for want of room:
+the two together** (A's stars and placement, F's fields for the dust below the size of lanes and for close
+views): the layers-apart look and the critic's split both point there. Details: `LOG.md` section 9.
+
+**Added after the judging** (the parent session's eye, one trial): every picture of ours read as rings because
+the bright bands (2 kpc) are wider than the gaps between the app's courses (1 to 1.5 kpc between 4 and 10 kpc).
+A cast of few bright arms (Perseus great, Norma–Outer and Scutum–Centaurus next, the latter fading at 9.5 kpc,
+the rest thin or faint; the disc out to 19 kpc) **reads as arms and fills the frame**
+(`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`; my eye alone, not judged). The courses stay; only strengths
+and widths change.
+
 ## D3000 (22 December 2026): the galaxy's new look: study and plan; nothing built
 
 **Why**: the user finds the galaxies "generated", with "hard spots" and "artistic lines", and wants the quality of

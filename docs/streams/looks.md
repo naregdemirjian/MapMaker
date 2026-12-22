@@ -46,6 +46,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: step 3 checked in the app by the parent session: it holds (what was mended: D7007). **Step 4c is being built** (names of
   cities, people, areas, lines and points in a style of their own). The texts of steps 4c, 5 and 6 are written anew in the plan: the folders of
   step 5 are the project's own groups.
+- 22 December 2026: **step 4c built** (D7008; pictures: `docs/research/looks/step-4c/`): the names of cities, people, areas, lines and points in letters
+  of their own, one, many, a layer or all; looks with names; sizes that say what is seen. Next: step 5 (groups for everything, the Library whole).
+- 22 December 2026: step 4c checked in the app by the parent session, in a large project made by a script (`docs/research/looks/big-project.ts`): it holds.
+  **Step 5 is being built** (groups for everything, the Library whole; first of all things of any kind chosen together).
 
 ## What the user asked for
 

@@ -180,9 +180,10 @@ function kinds(w: World, s: ReturnType<typeof useStore>): Array<{ label: string;
 }
 
 /** The looks of the whole map, designed as things are (looks-9, -60). */
-const WHOLE: Array<{ id: 'labels' | 'cities' | 'map'; name: string; holds: string }> = [
+const WHOLE: Array<{ id: 'labels' | 'cities' | 'people' | 'map'; name: string; holds: string }> = [
   { id: 'labels', name: 'All labels', holds: 'the look of every country\'s name' },
   { id: 'cities', name: 'All cities', holds: 'their dots and names' },
+  { id: 'people', name: 'All people', holds: 'their markers and names' },
   { id: 'map', name: 'The map itself', holds: 'terrain, relief, lakes, what is shown' },
 ];
 
@@ -280,7 +281,7 @@ export function LookPartsPanel() {
         ))}
         {/* (Kept for the way to the layer viewed, D248.) */}
         {political && w.get('layer', s.layerId) && !(sel?.kind === 'layer' && sel.id === s.layerId) && <li><button className="part-row" onClick={() => choose('layer', s.layerId)} data-testid="parts-other-layer"><span className="part-name">Layer: {w.get('layer', s.layerId)!.name}</span></button></li>}
-        {WHOLE.filter((x) => (x.id !== 'cities' || w.all('entity').some((e) => e.type_id === 'settlement')) && (x.id !== 'labels' || political)).map((x) => (
+        {WHOLE.filter((x) => ((x.id !== 'cities' && x.id !== 'people') || w.all('entity').some((e) => e.type_id === (x.id === 'cities' ? 'settlement' : 'character'))) && (x.id !== 'labels' || political)).map((x) => (
           <li key={x.id}><button className={`part-row ${whole?.id === x.id ? 'on' : ''}`} onClick={() => s.set({ selection: null, multi: null, designAll: x.id, drawingId: null })} data-testid={`parts-all-${x.id}`}><span className="part-name">{x.name}</span><span className="part-holds muted">{x.id === 'map' && isSpaceMap(sp) ? 'stars, sky, lines and names, realms' : x.holds}</span></button></li>
         ))}
       </ul>

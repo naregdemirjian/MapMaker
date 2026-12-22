@@ -2264,6 +2264,8 @@ export function MapView() {
       setCursor(null);
       const ll = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1])) > 4 ? screenToLonLat(view, p[0], p[1]) : null;
       if (ll) store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: d.entity, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      // (D7008) Pressed, not moved, on the Looks page: what is marked there opens, its name or its dot.
+      else if (pressesNow() && !flatTakes()) { const under = thingsUnder(view, d.from); if (!pressInHand(under)) pressUnder(under); return; }
       store.set({ selection: { kind: 'entity', id: d.entity } });
       return;
     }

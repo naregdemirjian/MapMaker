@@ -5,6 +5,7 @@ import { boxStrikes } from './strike-stage.ts';
 import { store } from './store.ts';
 import { lonLatToScreen, rotatePoint, type View } from '../render-engine/camera.ts';
 import { thingKind, type ThingKind } from './look-carry.ts';
+import { onTurnedLabel } from '../render-engine/label-style.ts';
 
 type Pt = [number, number];
 /** What the thing chosen is (null: nothing with looks). */
@@ -22,9 +23,19 @@ export function placeAt(view: View, p: Pt): string | null {
 }
 const shapeAt = (view: View, p: Pt): string | null => { const [x, y] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation); return store.renderer.featureAt(x, y); };
 
+/** (D7008) Whose name is under a point of the map: of a country, a city or a person, an area, a line or a point. */
+function nameAt(view: View, p: Pt): { on: 'entity' | 'feature'; id: string } | null {
+  const r = store.renderer, [x, y] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+  const n = r.lastNames.find((q) => onTurnedLabel(x, y, q.x, q.y, q.w, q.h, q.angle, 1)), l = n ? undefined : r.lastLabels.find((q) => q.drawn !== false && q.w && q.h && onTurnedLabel(x, y, q.x, q.y, q.w, q.h, q.angle ?? 0, 1));
+  return n ?? (l ? { on: 'entity', id: l.entityId } : null);
+}
+
 /** Ctrl and a press: whether it was for a place or a shape (else the country there, as before). On the Looks page with nothing chosen: whatever is pressed. */
 export function ctrlPress(view: View, p: Pt): boolean {
   const k = chosenKind(), first = !store.selection && store.pageNow() === 'looks';
+  // (D7008) A name pressed where names are designed: that thing with those chosen, a country's beside a city's too.
+  const name = store.pageNow() === 'looks' && store.lookPart === 'name' ? nameAt(view, p) : null;
+  if (name && (first || name.on === store.selection?.kind)) { store.pick(name.on, name.id, { ctrlKey: true }, []); return true; }
   const place = isPlace(k) || first ? placeAt(view, p) : null;
   if (place) { store.pick('entity', place, { ctrlKey: true }, []); return true; }
   const shape = isShape(k) || first ? shapeAt(view, p) : null;
