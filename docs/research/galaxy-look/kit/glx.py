@@ -61,7 +61,7 @@ def design(**kw):
              alt=0.0, ragged=0.0,          # 0 clean arms .. 1 fleecy (many short pieces)
              bar=0.0, bar_len=3.5, bar_axis=0.35, bar_angle=25.0,
              hR=3.4, rmax=15.0, hz_old=0.30, bulge=1.0, bulge_r=0.55, bulge_q=0.7,
-             gas=1.0, gas_hole=0.0, young=1.0, hii=1.0, dust=1.0, corot=11.0,
+             gas=1.0, gas_hole=0.6, young=1.0, hii=1.0, dust=1.0, corot=11.0,
              ring=0.0, ring_r=5.0, ring_w=0.5, disc=1.0, irregular=0.0, warp=0.0, nstars=3_000_000)
     d.update(kw); return d
 
@@ -117,6 +117,8 @@ def make(d, log=print, **hkw):
         lane *= d['bar'] * np.exp(0.6 * grf(N, 1.5, sd + 16))
 
     # --- old light, face on (the smooth cream ground) ---
+    lop = d.get('lop', 0.12); ph0 = 2 * np.pi * np.random.default_rng(sd + 90).random()
+    R = R / (1 + lop * np.cos(TH - ph0) + 0.09 * grf(N, 9.0, sd + 91) + 0.05 * grf(N, 3.0, sd + 92))   # edge and reach, not the middle's shape
     disc = d['disc'] * np.exp(-R / d['hR']) * smooth01((d['rmax'] * 1.25 - R) / (0.8 * d['rmax']))
     old = disc * (1 + 1.5 * (ndi.gaussian_filter(A_old, 0.45 * N / (2 * EXT)) - 0.25)) + 0.0 * barfoot
     if d['ring'] > 0:
@@ -143,28 +145,29 @@ def make(d, log=print, **hkw):
                            log=log, nclusters=int(100000 * d['young']), **hkw)
     gas = vol.sum(0)
     G.update(stars_from(cl, d, rng, log))
-    vol *= 1.8 * d['dust'] / gas[(R > 0.2 * d['rmax']) & (R < 0.6 * d['rmax'])].mean() / (0.72 / vol.shape[0])   # face on, the middle disc dims green light by about a third
+    vol *= 1.8 * d['dust'] / gas[(R > 0.2 * d['rmax']) & (R < 0.6 * d['rmax'])].mean() / (2 * hist.ZH / vol.shape[0])   # face on, the middle disc dims green light by about a third
     # what dims light is the cold dense part of the gas: thin gas is nearly clear, lanes are dark, the densest knots capped
-    col = vol.sum(0) * (0.72 / vol.shape[0]) + 1e-6
-    vol *= ((col / 1.3) ** 0.8 / (1 + col / 9.0))[None]
+    col = vol.sum(0) * (2 * hist.ZH / vol.shape[0]) + 1e-6
+    la, lp, lc = d.get('dlaw', (1.3, 0.8, 9.0))
+    vol *= ((col / la) ** lp / (1 + col / lc))[None]
     G['dust'] = vol
     cl = G['clusters']
 
     # --- glowing gas round the newborn: the gas itself, lit; so its shapes are the gas's shapes ---
     sel = cl['age'] < 7
-    ion = cl['mass'][sel] * np.clip(1.15 - cl['age'][sel] / 7.0, 0, 1)
+    ion = np.minimum(cl['mass'][sel], 60.0) ** 1.25 * np.clip(1.15 - cl['age'][sel] / 7.0, 0, 1); ion *= cl['mass'][sel].sum() / ion.sum()
     sp = splat2d(N, cl['x'][sel], cl['y'][sel], ion)
     pxk = 1 / (2 * EXT / N)
-    glow = ndi.gaussian_filter(sp, 0.018 * pxk) * 1.0 + ndi.gaussian_filter(sp, 0.05 * pxk) * 0.9 + ndi.gaussian_filter(sp, 0.13 * pxk) * 0.5
+    glow = ndi.gaussian_filter(sp, 0.016 * pxk) * 1.0 + ndi.gaussian_filter(sp, 0.045 * pxk) * 0.9 + ndi.gaussian_filter(sp, 0.12 * pxk) * 0.35
     fine = gas / (ndi.gaussian_filter(gas, 0.15 * pxk) + 1e-6)
-    G['hii'] = (1.1 * d['hii'] * glow * (0.25 + np.clip(fine, 0, 4.0)) ** 1.2).astype(np.float32)
+    G['hii'] = (1.1 * d['hii'] * glow * (0.15 + np.clip(fine, 0, 4.0)) ** 1.6 * 0.75).astype(np.float32)
 
     # the light that falls on the dust (for the little it scatters back): the stars' glow, blurred
     no = d.get('nold', 1_500_000)
     p = (old * (R < 1.4 * d['rmax'])).ravel().astype(np.float64); p /= p.sum()
     idx = rng.choice(p.size, no, p=p)
     ox = X.ravel()[idx] + (rng.random(no) - 0.5) * 2 * EXT / N; oy = Y.ravel()[idx] + (rng.random(no) - 0.5) * 2 * EXT / N
-    ol = (1 - rng.random(no) * (1 - 300.0 ** -1.8)) ** (-1 / 1.8) * 0.14
+    ol = (1 - rng.random(no) * (1 - 3000.0 ** -1.35)) ** (-1 / 1.35) * 0.07
     oc = np.tile(np.array([1.0, 0.78, 0.55], np.float32), (no, 1)); oc[rng.random(no) < 0.3] = np.array([1.0, 0.9, 0.8], np.float32)
     st = G['stars']
     G['stars'] = dict(x=np.concatenate([st['x'], ox.astype(np.float32)]), y=np.concatenate([st['y'], oy.astype(np.float32)]),
@@ -258,6 +261,8 @@ def stars_from(clusters, d, rng, log):
 
 
 # ---------- the picture: light marched through the dust, colour by colour ----------
+ZH = 0.56   # as hist.ZH
+ZSTR = float(__import__("os").environ.get("GLX_ZS", "1.0"))   # trial: the dust layer stretched in height (the picture divides its strength alike)
 KAPPA = np.array([0.72, 1.0, 1.38], np.float32)      # red, green, blue: blue is dimmed most (reddening)
 OLDCOL = np.array([1.0, 0.92, 0.80], np.float32)
 BULGECOL = np.array([1.0, 0.87, 0.68], np.float32)
@@ -277,7 +282,7 @@ def bil(a, x, y, ext):
 @nb.njit(inline='always')
 def dustat(vol, x, y, z, ext):
     NZ = vol.shape[0]; N = vol.shape[1]
-    u = (x + ext) / (2 * ext) * N - 0.5; v = (y + ext) / (2 * ext) * N - 0.5; t = (z + 0.36) / 0.72 * NZ - 0.5
+    u = (x + ext) / (2 * ext) * N - 0.5; v = (y + ext) / (2 * ext) * N - 0.5; t = (z / ZSTR + ZH) / (2 * ZH) * NZ - 0.5
     if u < 0 or v < 0 or u >= N - 1 or v >= N - 1 or t <= -1 or t >= NZ: return 0.0
     i = int(u); j = int(v); fu = u - i; fv = v - j
     l = int(math.floor(t)); ft = t - l
@@ -414,10 +419,33 @@ def render(G, cam, kappa0=1.0, scat=0.0, star_gain=1.0, hii_gain=1.0, old_gain=1
     return lin, pts
 
 
-def develop(lin, pts, seed=0, Q=8.0, soft=0.3, white=14.0, noise=0.006, sky=0.012, psf=0.75, glow=True):
+def front_sky(H, W, seed):
+    """What every telescope picture has besides the galaxy: a few stars of our own galaxy in front, the bright ones with
+    the telescope's four spikes, and small far galaxies. Own code, by lot."""
+    rng = np.random.default_rng(seed + 4242); out = np.zeros((H, W, 3), np.float32); k = H * W / (1916 * 1118.0)
+    yy, xx = np.mgrid[-40:41, -40:41].astype(np.float32)
+    for i in range(int(34 * k) + 2):                           # far galaxies: small soft ovals, warm
+        x = rng.integers(45, W - 45); y = rng.integers(45, H - 45); a = 1.2 + 5.0 * rng.random() ** 2.5; q = 0.25 + 0.75 * rng.random(); th = np.pi * rng.random()
+        u = (xx * np.cos(th) + yy * np.sin(th)) / a; v = (-xx * np.sin(th) + yy * np.cos(th)) / (a * q)
+        col = np.array([1.0, 0.72 + 0.2 * rng.random(), 0.45 + 0.4 * rng.random()], np.float32)
+        out[y - 40:y + 41, x - 40:x + 41] += (0.5 * rng.random() ** 2 + 0.06) * np.exp(-np.hypot(u, v))[..., None] * col
+    n = int(150 * k) + 4
+    b = (1 - rng.random(n) * (1 - 500.0 ** -0.9)) ** (-1 / 0.9) * 0.9                         # brightness: few bright
+    for i in range(n):
+        x = rng.integers(45, W - 45); y = rng.integers(45, H - 45); t = rng.random()
+        col = np.array([1.0, 0.75 + 0.25 * t, 0.45 + 0.75 * t], np.float32) if rng.random() < 0.7 else np.array([0.8, 0.9, 1.0], np.float32)
+        r2 = xx * xx + yy * yy; core = np.exp(-r2 / 1.3) + 0.012 / (1 + r2 / 4.0) ** 1.4
+        L = min(30.0, 1.3 * b[i] ** 0.45); ax = np.abs(xx); ay = np.abs(yy)
+        spike = (np.exp(-ay * ay / 0.5) * np.exp(-ax / (L / 3 + 0.3)) + np.exp(-ax * ax / 0.5) * np.exp(-ay / (L / 3 + 0.3))) * 0.035 * (b[i] > 25)
+        out[y - 40:y + 41, x - 40:x + 41] += b[i] * (core + spike)[..., None] * col
+    return out
+
+
+def develop(lin, pts, seed=0, Q=8.0, soft=0.3, white=14.0, noise=0.006, sky=0.012, psf=0.75, glow=True, front=True):
     """The camera: the telescope's blur and glow, the asinh stretch that keeps colours (Lupton and others 2004),
     the sensor's grain."""
     img = lin + ndi.gaussian_filter(pts, (psf, psf, 0))
+    if front: img = img + front_sky(img.shape[0], img.shape[1], seed)
     if glow:
         img = 0.90 * img + 0.07 * ndi.gaussian_filter(img, (3.0, 3.0, 0)) + 0.03 * ndi.gaussian_filter(img, (14.0, 14.0, 0))
     rng = np.random.default_rng(seed)

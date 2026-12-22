@@ -7,7 +7,7 @@ from scipy import ndimage as ndi
 from glx import grf, powerfield, EXT, sample
 
 VC = 0.225      # kpc per Myr (220 km/s)
-NZ = 12; ZH = 0.36   # the dust volume: 12 slices between -0.36 and +0.36 kpc
+NZ = 16; ZH = 0.56   # the dust volume: 16 slices between -0.56 and +0.56 kpc
 
 
 @nb.njit(inline='always')
@@ -81,7 +81,7 @@ def splat3(N, x, y, z, w, ext=20.0):
 
 
 def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.0, log=print, armc=2.0,
-            stir=1.5, feedback=0.45, nclusters=60000, rigid=1.0, snapshot=None, press=4.0, diff=0.014, tau=45.0, armpull=0.25, sfpow=1.6):
+            stir=1.5, feedback=0.12, nclusters=60000, rigid=1.0, snapshot=None, press=4.0, diff=0.014, tau=45.0, armpull=0.25, sfpow=1.6, lift=0.6):
     """env: where the gas starts (face-on map, any size); armmap: the arms' slow-down map; sfmask: where stars may form."""
     M = 1024
     sd = d['seed'] * 1000
@@ -155,7 +155,7 @@ def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.
             k = 0.00016 * feedback
             fx = (-gx * k).astype(np.float32); fy = (-gy * k).astype(np.float32)
             fx = np.clip(fx, -0.004, 0.004); fy = np.clip(fy, -0.004, 0.004)
-            fz = np.clip(up * 0.0006 * feedback, 0, 0.0035).astype(np.float32)
+            fz = np.clip(up * 0.0006 * lift, 0, 0.006).astype(np.float32)
         # pressure: gas pushes out of its own crowds, so threads keep a width and thin gas stays between them
         lg = np.log(ndi.gaussian_filter(dens, 2.5) + 0.05 * dens0 + 1e-3)
         gy, gx = np.gradient(lg, 2 * EXT / M)

@@ -49,3 +49,24 @@ Kit: `kit/glx.py` (design, stars, the picture, the camera), `kit/hist.py` (the g
   the camera (blur, glow, asinh stretch, grain). **Kept as the way to go.** First faults: bar lanes are ruler lines
   (they were drawn in the starting map: whatever is drawn shows), too little thin dust, star clumps too hard.
   Times here (4 cores, no graphics card): making 95 to 115 s, a picture 12 to 20 s.
+
+## 3. Mending trial B (22 December)
+
+Each line: the fault seen, what was tried, the verdict. Pictures of the steps stayed in the scratch folder; the
+proof sheets show where it ended.
+
+- **Bar lanes ruler-straight**: they were drawn into the starting map. Whatever is drawn shows. Now only a faint,
+  bent, frayed hint; the history makes the lane. Better; still the weakest part of the Milky Way's middle.
+- **Arms erased, wormy**: the arms' wander was too strong and the largest stirring (3 kpc) too strong. Both cut.
+- **Dust an even veil, no feathers**: the dust was there (a with-and-without picture showed 3 % to 75 % dimming,
+  well textured) but dimmed everything a little. Softening the law only greyed the picture (not kept). Kept: thin
+  gas is nearly clear, lanes dark, the densest capped. Feathery dust then shows across the disc.
+- **"Plates": flat pale slabs with a clawed edge beside every lane.** The worst tell for hours. Tried on the stars
+  (more and smaller clusters, shear, colour, own motions, a "fertility" map): no cure, some worse. **Cause found by
+  drawing the dust alone: the plates are holes the young stars blow in the dust**, clean and hard-rimmed, through
+  which the smooth old light shows. Feedback cut from 0.45 to 0.12: plates and claws nearly gone, the close view
+  reads as a photograph. Kept. Lesson: draw each layer alone before mending.
+- **Lens-shaped galaxy's dust a fish-scale pattern; ragged galaxy petals**: the stirring and feedback of a spiral
+  do not suit them. Lens: calm (stirring 0.3, no feedback, a longer history). Ragged: more young stars, rigid turning.
+- **Edge on a razor line**: the disc now waves and warps a little; the exposure is deeper. Better, still thin.
+- **Whole view dim and brown, arms hardly blue**: young stars twice as bright, exposure 1.6 times deeper. Kept.

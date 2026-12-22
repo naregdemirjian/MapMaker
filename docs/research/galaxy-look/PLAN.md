@@ -1,0 +1,275 @@
+# The galaxy's new look: the plan
+
+22 December 2026. A study and a plan. **Nothing in the app is changed yet.** Every picture named here is in this
+folder and can be drawn again with the scripts in `kit/`.
+
+## At a glance
+
+**The pictures first, in this order:**
+
+1. `today-why-it-fails.jpg`: today's app beside your reference and real photographs, each fault named.
+2. `proof-1-milky-way.jpg`: the new way: a Milky Way from above, tilted and edge on, beside today's, your
+   reference and photographs.
+3. `proof-2-close.jpg`: close in, full size: today, the new way, a photograph.
+4. `proof-3-kinds.jpg`: five other kinds of galaxy, each from above, tilted and from the side, beside a photograph
+   of its kind.
+5. `proof-4-turn.jpg`: one galaxy as the camera goes round and over it.
+6. `proof-5-draft-and-finished.jpg`: what the studio would show while you work, and at the end.
+
+**What I found**
+
+- Today's galaxies are *drawn*: arms are bands, dust is pen strokes, star clouds are stamped blobs, pink is beads on
+  a line. However fine the pieces, the eye sees that they were laid. That is the "generated" look. And the dust is
+  paint on a flat plate, so tilted and edge on it is wrong.
+- Two more ways of drawing (finer noise, bent and wound) failed the same way: marbling and smeared paint.
+- **What works is not drawing at all: the software lets the galaxy happen.** Millions of bits of gas are moved
+  through a quarter of a billion years: the disc turns faster inside than outside, gas piles up in the arms, clouds
+  stick together, stars are born where gas is dense and blow the gas about. Dust, stars and glowing gas are then
+  simply *where they ended up*. Nothing is placed, so nothing repeats and there is no stroke to see.
+- Then the picture is taken the way a telescope takes it: every star is a point of light, the light travels through
+  the real dust cloud in 3D to the camera, colour by colour (dust takes blue first, so light through dust goes
+  brown). So the galaxy is right from every side, and near and far side differ as in photographs.
+
+**How good is it, honestly**
+
+- Checked by eye beside photographs: whole, tilted and close in, the new pictures read as telescope photographs of
+  a galaxy, not as drawings. Today's do not.
+- Checked blind: BLIND_SUMMARY
+- **It does not yet reach your reference** in three things: the arms are quieter and less bold; the colour is the
+  warm cream and brown of true telescope photographs, not the cool blue-grey of your picture (a choice, see
+  "Decisions"); the very middle and the close view from the side are still the weakest parts.
+- All proof pictures come from a trial kit outside the app (slow, on the processor). In the app the same steps would
+  run on the graphics card. The times for that are estimates, marked as such.
+
+**What it costs**
+
+- A galaxy must be *made* before it can be shown: seconds for a draft, about a minute or two for the finished one
+  (measured here on a small machine without a graphics card: TIMES_SHORT). After that it turns freely.
+- About ten working sessions to build, each ending in something you can see. Today's look stays in the app, whole
+  and working, until you say the new one is better.
+
+**What I need from you**: three decisions, at the end ("Decisions for you").
+
+---
+
+## 1. What real galaxies look like
+
+Sheets: `study-1-from-above.jpg`, `study-2-tilted-edge-kinds.jpg` (pieces of 28 galaxies; 55 photographs studied
+whole and close; credits in `README.md`). The facts a picture must show, by how close one looks:
+
+| Seen | What a photograph shows |
+|---|---|
+| Whole | A smooth warm glow, brightest in the middle. Arms that fork, kink and fade; no two alike. The edge fades, it is not an outline. |
+| Arms | A dark dust lane on each arm's inner edge that breaks and doubles; spurs leave it and cross to the next arm. Pink knots on the lane, blue grain just beside it. |
+| Close | Dust is a web of threads with thick and thin, hard and soft edges; light glows through it. Pink knots are ragged, of very unequal size. Stars are grains, never blobs. Grain everywhere. |
+| Tilted | Dust is dark on the near side, nearly unseen on the far side. The middle stands above the disc. |
+| Edge on | A dark lumpy lane, thinner than the layer of stars, with wisps rising from it. |
+| Other kinds | Lens-shaped: smooth glow, thin rings of dust. Round: glow only. Ragged: clouds of grain and pink, no order. Fleecy: hundreds of short arcs, no long arm. |
+
+## 2. Why today's look fails
+
+Sheet: `today-why-it-fails.jpg` (today's Milky Way and two invented galaxies, drawn by the app's own code at the
+map's size).
+
+1. Arms are bands of even width; the disc's edge is a clean oval.
+2. Pink dots of one size strung like beads on a red line.
+3. Blue star clouds are blobs of a few shapes, strewn like confetti.
+4. Dust is thin brown pen strokes of one length, laid along the turning: a brush pattern.
+5. Tilted, near and far side look the same: the dust is paint on a plate.
+6. Edge on there is no dark lane, only a blue line in a smooth lens.
+
+The cause is the same in all six: the picture is one flat map on which thousands of ready pieces are laid. The
+light only passes through the dust straight toward the eye; no star lights anything.
+
+## 3. How the new galaxy is made and lit
+
+Four steps. Only the first is edited by hand.
+
+1. **The foundation** (instant). What the studio's dials set, as today: kind, size, middle, bar, arms, winding,
+   rings, and so on. From them soft maps: where the old stars are, where the arms run, where there is gas. The arms'
+   courses are the very ones the app uses today, so star systems stay on their arms.
+2. **The history** (the making). Some millions of bits of gas start spread over the disc and are moved for 260
+   million years in small steps. They turn with the disc (faster inside), slow down and crowd in the arms, are
+   stirred by a slowly changing push that neighbours share, stick where they are dense, push apart where too
+   crowded. Where gas is dense, star clusters are born; the newborn push the gas away and up, out of the plane.
+   What comes out: **a 3D cloud of dust**, and **a list of star clusters with their ages**.
+3. **The stars**. Each cluster becomes many single stars: points, never blobs. Young clusters are tight and
+   blue-white; old ones have spread, drifted and sheared, and are paler. A few bright stars, very many faint. The
+   old stars are a smooth warm glow plus a fine grain of points.
+4. **The photograph**. From the camera a ray goes through the galaxy for every pixel. It gathers the glow of old
+   stars and of the gas lit by newborn stars, and loses light in the dust it passes, blue most. Every star point is
+   dimmed by the dust between it and the camera. Then the camera: a slight blur, glow round bright things, a
+   brightness curve as telescopes' pictures use, a little grain.
+
+Because the dust is a true cloud and the stars true points, the picture is right from above, tilted, edge on and
+from inside, and things shift against each other as the camera moves.
+
+**Lighting through the dust**: the browning and dimming of light through dust, the near side darker than the far,
+and gas glowing round newborn stars are all in the proof pictures. **Not yet in**: dust itself lit by nearby stars
+(a faint blue haze round bright clusters). The app tried that once in the old look and dropped it (D906). It is a
+build step of its own here, kept only if the eye says it helps.
+
+## 4. The proof
+
+All by the trial kit, each beside a photograph at the same scale. Whole pictures at 1,916 × 1,118 are in `full/`.
+
+- `proof-1-milky-way.jpg`, `proof-2-close.jpg`, `proof-3-kinds.jpg`, `proof-4-turn.jpg`.
+- **Blind tests**: BLIND_DETAIL
+
+**What the critic still sees** (worst first):
+
+CRITIC_LIST
+
+## 5. What the studio shows, and how long things take
+
+| When | What you see | Time |
+|---|---|---|
+| While a dial moves | The foundation as a soft picture: shape, arms, bar, rings, tilt. Honest sketch, no fine dust. | at once (as today's quick picture: 13 to 48 ms) |
+| A moment after you let go | A **draft** galaxy: the same history with few gas bits. Same arms and large shapes, coarser dust, fewer stars. | TIMES_DRAFT |
+| While you look | The draft sharpens by itself to working quality, with a small "Making…" bar. You can turn it meanwhile. | TIMES_WORK |
+| At "Use" / "Finish", The render, posters, films | The **finished** galaxy: most gas bits, finest dust, most stars. With Stop and Resume. | TIMES_FINAL |
+| Turning a made galaxy | The photograph is retaken for each view. | here 12 to 35 s a picture on the processor; **estimate** with a graphics card: under a tenth of a second |
+
+TIMES_NOTE
+
+**The same galaxy on every computer**: the history runs in the app's exact arithmetic (WebAssembly, as the planets'
+erosion does since D345), with numbered lots, never on the graphics card. So a design gives the same galaxy
+everywhere. Only the photograph is taken on the graphics card.
+
+**Kept with the project**: the design, as today (a few lines of text), and the face-on picture, as today. The made
+galaxy (some 30 to 100 MB) is kept on this computer only and made again when missing. The Milky Way comes ready
+made with the app (made once by the app's own code), so it never makes you wait.
+
+## 6. What happens to every feature
+
+Nothing is removed. Today's look stays selectable until the new one is accepted.
+
+**The studio's steps and dials**
+
+| Feature | In the new look |
+|---|---|
+| Start: 19 starting points, My galaxies, This project's galaxies | All kept. Each is a set of dial values. Each is checked beside the photograph of its real twin (a build step). |
+| Kind of galaxy (round … spiral … ragged) | Sets how much gas, how strong the arms, how young the stars, how wild the stirring. Round: almost no gas. Ragged: no arms, strong stirring. Proved for five kinds. |
+| The middle, Middle's light, Roundness | The middle's glow (as today, smooth light), which the dust then crosses. |
+| Bar | Old light of the bar plus gas drawn along it; the history makes the bar's lanes. |
+| Size | The galaxy's true size. Clouds keep their true size, so a small galaxy looks coarser, as real dwarfs do. |
+| Star birth, Where stars are born | How many clusters the history bears, and where. |
+| How faint | The exposure, as today. |
+| Lopsided | The foundation's maps shifted, as today; the history follows. |
+| From the side: Boxy, Thick disc, Flare, Bent edges, Dust above the plane | Old light as today. Bent edges bend dust, stars and star systems alike (in the kit already). Dust above the plane: how hard the newborn lift the gas (proved: the edge-on wisps). |
+| Around it: Faint glow, Its size, Star clusters round it | As today (smooth glow, points). |
+| "New random details" buttons | A new lot number for the history. |
+| Arms: number, Winding, Where they start, How far they reach, Pattern number, Arm names | The arms' courses, exactly as today. |
+| Tidy or fleecy | Tidy: gas held to the arms. Fleecy: free gas, strong stirring (proved). |
+| Branching | Side arms in the foundation; the history frays them. |
+| Arm shape (curved … angular), Corners | The angular course goes into the foundation. **Unsure**: the history will round the corners a little. To be seen. |
+| Rings (up to 4, all eight dials) | A ring of gas and old light in the foundation (proved: the barred galaxy with a ring). |
+| Little galaxies | First as today (soft glows). Later each a small made galaxy of its own. |
+| Brushes: Star birth, Stars, Dust, Clear dust, Old light, Tint | Strokes change the foundation before the history: more gas here, none there, birth here. The history then makes natural shapes from them, so a stroke never shows as a stroke. Tint colours the light as today. |
+| Map step: star systems, where they lie, home, pins, realms, names | Untouched. Systems ride the arms' courses, which do not change. A check sheet (systems over the picture) is a build step. |
+| Surprise me, variations, Before, locks, undo, drafts, What it is, About this | Untouched (they work on dials). |
+| The five views, Full screen | The same camera. Close in is where the new look gains most. |
+
+**The rest of the software**
+
+| Feature | In the new look |
+|---|---|
+| The Milky Way | The same measured arms and the same Sun's place. Comes ready made. |
+| Star systems riding the galaxy | Untouched: same carriers, same push, same warp. |
+| The map's 3D view | The new photograph, retaken as you turn. Marks, names and realms over it as today. |
+| The Look… window (Brightness, Dust, Young stars, Glowing gas, Bulge and bar, Single stars, Far galaxies, Glow) | Each slider has its plain twin in the new photograph. None needs the galaxy made again. |
+| "The render" (the kept photograph) | Made from the finished galaxy. Renders already kept stay as they are and stay shown. |
+| The quick picture, thumbnails | From the foundation (while dials move) or from the made galaxy seen from above. |
+| The picture without 3D (fallback) | The face-on photograph, taken once on the processor by the same code (the kit does exactly this), laid flat as today. |
+| The globe's zoom out to the galaxy | The Milky Way's new face-on picture in place of the old painted one. |
+| Posters, zoomable pictures, shots, export layers | The finished galaxy, photographed piece by piece. Stars stay sharp points at any size; the dust is made finer for large pictures. |
+| Films round and through the galaxy | Frame by frame as today. Now with true depth: stars and dust shift as the camera moves. |
+| Galaxies kept in projects (D908) | Shapes, star systems, names and kept renders never change. Their look follows the app, as you decided: shown to you first. |
+| Graphics card limits (D437, D900) | The photograph needs 5 pictures a program (16 allowed) and is cut into short slices as today. |
+
+## 7. Build steps
+
+Each is one session and ends in something seen. Today's look keeps working throughout.
+
+1. **The history in the app's own code**, exact on every computer. Seen: gas pictures of six kinds, the same as
+   this study's.
+2. **The photograph on the processor.** Seen: whole pictures of six kinds from the app's code beside the kit's.
+   This is also the fallback picture.
+3. **The photograph on the graphics card**, in the map, for the Milky Way, behind a switch. Seen: the Milky Way in
+   the app from four sides, with measured times on a real card.
+4. **The camera**: exposure, glow, foreground stars, far galaxies, the Look… sliders. Seen: a sheet of each slider.
+5. **The studio**: sketch while dragging, draft, sharpening, "Making…" bar; every Shape and Arms dial. Seen: a sheet
+   of each dial at two values.
+6. **Extras and the side**: rings, bent edges, flare, thick disc, glow, clusters, brushes into the foundation.
+   Seen: a sheet of each.
+7. **The 19 starting points**, each beside its real twin; the kinds tuned (round, lens, ragged, starburst, faint).
+8. **Finished pictures**: The render, posters, zoomables, shots, films, Stop and Resume; finer dust close in.
+9. **Old galaxies and the Milky Way**: the measured arms, the star systems check, the globe's zoom out, thumbnails.
+10. **Dust lit by stars**: a trial; kept only if the eye says so.
+11. **Windows and a real card**: times, memory, the computer test. Then you look, and the new look becomes the
+    usual one when you say so.
+
+## 8. Risks, and what I am unsure of
+
+- **Times on a graphics card are estimates.** Nothing here ran on one. The app's own rule (work in short slices)
+  fits the method, but step 3 is where it is proved.
+- **The making time** (a minute or two for a finished galaxy) is measured in the kit's language, not the app's. In
+  the app's exact code I expect the same or faster; proved in step 1.
+- **Very close in** (closer than about 25 light-years a pixel) the dust goes soft, because the dust cloud has a
+  finest cell. Stars stay sharp. Step 8 makes the dust finer in the part in view; how far that goes is not known.
+- **The middle of a barred galaxy** still shows a few wormy dust lines, and the bar's lanes are weak.
+- **Kinds not proved**: starburst with blown-out red filaments, faint dwarfs, the Sombrero, the square spiral.
+- **Tuning**: each kind needed its own settings for the history. The studio's dials must reach all of them
+  smoothly. Step 7.
+- **Bold arms**: the proof's arms are quieter than your reference's. Stronger arms were not tried to the end.
+
+## 9. Tried and not kept
+
+- Gas as ridges of wound noise: marbling. Gas as wound clouds: smeared paint. (Anything made by bending a pattern
+  shows the bending.)
+- Dust lanes drawn into the foundation: ruler lines.
+- Softer dust law: a grey veil, no feathers.
+- Strong push of newborn stars on the gas: clean holes with clawed rims ("plates").
+- Mending those plates on the stars' side (smaller clusters, shear, colour): no cure; the cause was the dust.
+- Details: `LOG.md`.
+
+## 10. Decisions for you
+
+1. **Go ahead and build this?** I recommend yes. It is the first way that does not look drawn. It is a large piece
+   of work (about ten sessions), and it will not equal your reference at once.
+2. **Colour.** Real telescope photographs are warm: cream middle, brown dust. Your reference is cool: blue-grey
+   arms, violet-pink. `decision-colour.jpg` shows the same galaxy both ways. I recommend the true warm colour as
+   the usual one, and the cool one as a choice in Look…, since both are only the camera's setting.
+3. **Waiting.** A finished galaxy takes a minute or two to make the first time. I recommend: the draft shows after
+   a few seconds, the rest sharpens while you look, and only "Use" waits for the finished one.
+
+## Appendix: for the builder
+
+- **Kit**: `kit/glx.py` (foundation maps, stars, the march, the camera), `kit/hist.py` (the history), `kit/kinds.py`
+  (six designs), `kit/r.py` (one view), `kit/proofshots.py`, `kit/proof.py`, `kit/study.py`, `kit/today.py`,
+  `kit/blind.py`. Python with numpy, scipy, numba, Pillow (BSD and MIT-like licences; **study only, nothing of them
+  goes into the app**). The app needs no third-party code for this: a small FFT or summed waves for the stirring
+  fields, written here.
+- **History** (`hist.history`): parcels x, y, z, v in the pattern's rotating frame; flat curve 220 km/s; step 4 Myr,
+  65 steps; dwell in the arm map (`armc`); stirring potential of four scales (3, 1.2, 0.45, 0.18 kpc), renewed every
+  20 Myr, looked up at each parcel's place when the stirring began (so it moves with the gas); damping rising with
+  density (`tau`); pressure from the smoothed log density (`press`); pull to the arm's ridge (`armpull`); clusters
+  drawn from parcels with chance rising as density^1.6 times a per-parcel fertility; mass law M^-2; push from the
+  last five batches of clusters (`feedback` 0.12, in plane) and lift (`lift` 0.6, out of plane); vertical
+  oscillation 70 Myr. Output: 2,048² × 16 slices over ±0.56 kpc, adaptively smoothed; 100,000 clusters.
+- **Dust law**: column c (face on, in the green) → × (c/1.3)^0.8 / (1 + c/9): thin gas clear, lanes dark, capped.
+  Per colour 0.72, 1.0, 1.38.
+- **Stars**: 3 to 6 million young points from clusters (spread 10 pc × M^0.33 + 4.5 pc/Myr × age, five sub-clumps,
+  shear, own drift 7 km/s), luminosity law slope 1.6 over a thousandfold, fading as (age + 3 Myr)^-0.85, colour by
+  age, 3 % red supergiants; 1.5 million old-disc grain points.
+- **In the app**: the history in C compiled to WebAssembly in a worker (deterministic: own exp/log, integer
+  hashing, fixed order; no threads inside one history, or threads with fixed partition). Products: dust as an R8 3D
+  texture (2,048² × 16 = 64 MB finished; 1,024² × 16 = 16 MB working), HII map, old-light map, height map, star
+  points in a buffer (12 bytes each). The march: one program reading 5 textures. Star dimming: the march also
+  writes the transmittance to the camera at four depths (one RGBA target); the points program reads it once per
+  star. Slices as D900. Exposure metered once per design face on, as today (`designExposure`).
+- **Draft**: fewer parcels on smaller maps. The stirring fields must be built from a fixed list of waves, so that
+  draft and finished share the large shapes (in the kit they are random fields of the map's size: see
+  `proof-5-draft-and-finished.jpg` for what that gives).
+- **Old galaxies**: the foundation's arm map comes from `drawnModel`'s arms' field (D916), not from the kit's own
+  log spirals. Not tried here.
