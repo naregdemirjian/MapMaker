@@ -75,12 +75,12 @@ export function boxPress(view: View, rect: [number, number, number, number]): bo
   return true;
 }
 
-/** A ring close round a place's dot, so that the name beside it is left free. */
-export function ringPlace(ctx: CanvasRenderingContext2D, view: View, c: object, q: Pt, light = '#ffd166'): void {
-  const reach = 'r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2);
+/** A ring close round a place's dot, so that the name beside it is left free. `off`: that much farther from it. */
+export function ringPlace(ctx: CanvasRenderingContext2D, view: View, c: object, q: Pt, light = '#ffd166', off = 0): void {
+  const reach = off + ('r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2));
   for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], reach, 0, Math.PI * 2); ctx.stroke(); }
 }
-/** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page faintly, as a country's outline there (not drawn alone). */
+/** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page a little farther off, so that its own look is seen (not drawn alone). */
 export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
   const m = store.multi, r = store.renderer, sel = store.selection;
   if (sel?.kind !== 'entity') return;
@@ -88,12 +88,11 @@ export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
   if (!many && (store.pageNow() !== 'looks' || store.stageAlone)) return;
   const ids = new Set(many ? m.ids : [sel.id]);
   ctx.save();
-  if (!many) { ctx.globalAlpha = 0.55; ctx.setLineDash([3, 3]); }
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     if (!ids.has(c.entity)) continue;
     const q = lonLatToScreen(view, c.lon, c.lat);
     if (!q) continue;
-    ringPlace(ctx, view, c, q as Pt);
+    ringPlace(ctx, view, c, q as Pt, undefined, many ? 0 : 3);
   }
   ctx.restore();
 }

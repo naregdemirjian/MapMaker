@@ -35,6 +35,10 @@ example without looks: nine views, the same to the pixel as the build before.
 **Found by looking, mended.** In *Change* the look's name pushed "all 6 that wear it" out of sight: the name now stands in the row below only.
 The outline of the lit wearers hid the border being judged: a wash alone. "Changed" was said of a look just made from all cities. With the wider
 lists of D674 the stage's *Near* lay under the map's hidden tab at 1,600: that corner is kept free, date and slider give way.
+By the parent session, trying it: the ring round one city or person chosen on this page was too faint to be seen (now drawn whole, a
+little farther off the dot); *It holds* said "Colour" beside "Border" (now "The country's colour", "The city's colour"); the undo step of a look
+taken off by pressing again had its quotation marks twice. A person's and a line's look, one shot only, and the project closed
+and opened again were tried there too: they hold.
 
 **The long test.** A step of its own (D7006). "Looks of countries", "A design saved as an effect" and one line of "The Effects panel" follow the
 new page. Three out-of-date checks of D7001 and D7002 brought up to date in the first, "The Looks panel" and "The Effects panel" (found by the

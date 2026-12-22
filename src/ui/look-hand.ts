@@ -42,7 +42,7 @@ function press(list: Wearer[], give = false): boolean {
   const [one] = can;
   if (!give && wears(w, l.id, one)) {
     const was = hand!.before.get(key(one));
-    store.executeLooks((x) => (was ? putBack(x, was, `The look "${l.name}" taken off "${PART_LOOKS[kind].nameOf(x, one)}"`) : takeLookOff(x, l.id, { ...one, layer: store.layerId || undefined })));
+    store.executeLooks((x) => (was ? putBack(x, was, `The look "${l.name}" taken off ${PART_LOOKS[kind].nameOf(x, one)}`) : takeLookOff(x, l.id, { ...one, layer: store.layerId || undefined })));
     return true;
   }
   const to = can.filter((at) => !wears(w, l.id, at));

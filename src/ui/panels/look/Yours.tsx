@@ -7,7 +7,7 @@ import { ReadyRow } from '../../components/LookFields.tsx';
 import { LookPicture } from '../../components/LookPicture.tsx';
 import { useStore, store, type MenuItem } from '../../store.ts';
 import { againDesigned, bareDesigned, giveDesigned, givenTo, looksFor, lookToDesigned, making, newDesigned, partsOffered, partsTicked, setMaking, staged, wornNow, type Designed } from '../../look-itself.ts';
-import { PARTS, type LookedKind } from '../../../domain/part-looks.ts';
+import { PARTS, kindWords, type LookedKind } from '../../../domain/part-looks.ts';
 import { wearersOf } from '../../../domain/looks-store.ts';
 import { startLookDrag } from '../../effect-drag.ts';
 import { lookMenu } from '../../change-stage.ts';
@@ -59,7 +59,7 @@ function Maker({ d }: { d: Designed }) {
       onBlur={(e) => { if (box.current?.contains(e.relatedTarget as Node | null)) return; if (!done(ticked.length > 0)) done(false); }}>
       <input type="text" className="lk-name-here" autoFocus value={name} maxLength={60} placeholder="Its name, then Enter" aria-label="The look's name" onChange={(e) => setName(e.target.value)} data-testid="look-new-name" />
       <div className="lk-holds" role="group" aria-label="It holds"><span className="muted">It holds</span>
-        {offered.map((p) => <label key={p.part} className="check"><input type="checkbox" checked={ticked.includes(p.part)} onChange={(e) => setTicked(e.target.checked ? [...ticked, p.part] : ticked.filter((x) => x !== p.part))} data-testid={`look-holds-${p.part}`} /> {p.name}</label>)}</div>
+        {offered.map((p) => <label key={p.part} className="check"><input type="checkbox" checked={ticked.includes(p.part)} onChange={(e) => setTicked(e.target.checked ? [...ticked, p.part] : ticked.filter((x) => x !== p.part))} data-testid={`look-holds-${p.part}`} /> {p.part === 'colour' ? `The ${kindWords(d.kind, 1)}'s colour` : p.name}</label>)}</div>
     </div>
   );
 }
