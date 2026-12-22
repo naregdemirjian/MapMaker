@@ -5,7 +5,7 @@
 // until changed.
 import type { Instant } from '../core-time/index.ts';
 import type { Star, StarCatalogue } from './catalogue.ts';
-import { centuriesSinceJ2000, AU_KM, type SolarScale } from './solar.ts';
+import { centuriesSinceJ2000, orbitTurns, AU_KM, type SolarScale } from './solar.ts';
 
 export type OwnKind = 'star' | 'planet' | 'moon';
 
@@ -148,17 +148,19 @@ export function periodDays(sys: OwnSystem, b: OwnBody): number {
 const RAD = Math.PI / 180;
 type P3 = [number, number, number];
 
-/** Where a point of an orbit is against what it goes round (au), by its eccentric anomaly (radians). */
-function onOrbit(o: OwnOrbit, E: number): P3 {
-  const xp = o.au * (Math.cos(E) - o.e), yp = o.au * Math.sqrt(1 - o.e * o.e) * Math.sin(E);
+/** An orbit: where a point of it is against what it goes round (au), by its eccentric anomaly (radians). */
+function pathOf(o: OwnOrbit): (E: number) => P3 {
   const w = (o.peri - o.node) * RAD, cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(o.node * RAD), sO = Math.sin(o.node * RAD), cI = Math.cos(o.tilt * RAD), sI = Math.sin(o.tilt * RAD);
-  return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp];
+  return (E) => {
+    const xp = o.au * (Math.cos(E) - o.e), yp = o.au * Math.sqrt(1 - o.e * o.e) * Math.sin(E);
+    return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp];
+  };
 }
 
 /** Where a body is against what it goes round (au), `days` after the start of 2000 (Kepler's equation by Newton's method). */
 export function offsetAt(sys: OwnSystem, b: OwnBody, days: number): P3 {
   if (!(b.orbit.au > 0)) return [0, 0, 0];
-  return onOrbit(b.orbit, anomalyOn(sys, b, days));
+  return pathOf(b.orbit)(anomalyOn(sys, b, days));
 }
 
 /** A body's eccentric anomaly (radians), `days` after the start of 2000. */
@@ -216,6 +218,13 @@ function moonDrawn(sys: OwnSystem, m: OwnBody, scale: SolarScale, R: number): nu
   return 0.38 * (1 + 0.55 * rank) * (R / 50);
 }
 
+/** Where a moon so far from its planet is drawn: there; compressed, in its true direction from it, on the plane, at the distance drawn (`r`). */
+function besidePlanet(planet: P3, off: P3, r: number, scale: SolarScale): P3 {
+  if (scale === 'true') return [planet[0] + off[0], planet[1] + off[1], planet[2] + off[2]];
+  const d = Math.hypot(off[0], off[1], off[2]) || 1;
+  return [planet[0] + (off[0] / d) * r, planet[1] + (off[1] / d) * r, planet[2]];
+}
+
 /** Where every body is drawn (the map's units) at an instant. */
 function drawnPlaces(sys: OwnSystem, t: Instant, scale: SolarScale, R: number): { true: Map<number, P3>; drawn: Map<number, P3> } {
   const at = placesAt(sys, t), drawn = new Map<number, P3>();
@@ -223,9 +232,7 @@ function drawnPlaces(sys: OwnSystem, t: Instant, scale: SolarScale, R: number): 
   for (const b of sys.bodies) {
     if (b.kind !== 'moon') continue;
     const planet = drawn.get(b.around) ?? [0, 0, 0], pt = at.get(b.around) ?? [0, 0, 0], mt = at.get(b.id)!;
-    const off: P3 = [mt[0] - pt[0], mt[1] - pt[1], mt[2] - pt[2]], d = Math.hypot(off[0], off[1], off[2]) || 1, r = moonDrawn(sys, b, scale, R);
-    // (Compressed: in its true direction from its planet, on the plane, at the distance drawn.)
-    drawn.set(b.id, scale === 'true' ? [planet[0] + off[0], planet[1] + off[1], planet[2] + off[2]] : [planet[0] + (off[0] / d) * r, planet[1] + (off[1] / d) * r, planet[2]]);
+    drawn.set(b.id, besidePlanet(planet, [mt[0] - pt[0], mt[1] - pt[1], mt[2] - pt[2]], moonDrawn(sys, b, scale, R), scale));
   }
   return { true: at, drawn };
 }
@@ -244,25 +251,20 @@ export function ownCatalogue(sys: OwnSystem, t: Instant, scale: SolarScale, reac
   return { radiusLy: R, stars, byId: new Map(stars.map((s) => [s.id, s])) };
 }
 
-/** The orbits as drawn at an instant: each body's round what it goes round, where that is then. */
+/** The orbits as drawn at an instant: each body's round what it goes round, where that is then; each line from where the body is, so that it runs through it (`orbitTurns`, D5001). */
 export function ownOrbits(sys: OwnSystem, t: Instant, scale: SolarScale, reach?: number): Array<{ id: number; color: string; points: P3[]; small?: boolean }> {
-  const R = reach ?? ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), out: Array<{ id: number; color: string; points: P3[]; small?: boolean }> = [];
+  const R = reach ?? ownRadius(sys), { true: at, drawn } = drawnPlaces(sys, t, scale, R), days = centuriesSinceJ2000(t) * 36525, out: Array<{ id: number; color: string; points: P3[]; small?: boolean }> = [];
   for (const b of sys.bodies) {
     if (!(b.orbit.au > 0)) continue;
-    const c = at.get(b.around) ?? [0, 0, 0];
-    if (b.kind === 'moon') {
+    const point = pathOf(b.orbit), from = anomalyOn(sys, b, days), moon = b.kind === 'moon';
+    const round = orbitTurns(!moon && b.orbit.au > 4 ? 240 : 160).map((turn) => point(from + turn));
+    if (moon) {
       const planet = drawn.get(b.around) ?? [0, 0, 0], r = moonDrawn(sys, b, scale, R);
-      const points = Array.from({ length: 49 }, (_, i): P3 => {
-        const E = (i / 48) * Math.PI * 2;
-        if (scale !== 'true') return [planet[0] + r * Math.cos(E), planet[1] + r * Math.sin(E), planet[2]];
-        const o = onOrbit(b.orbit, E);
-        return [planet[0] + o[0], planet[1] + o[1], planet[2] + o[2]];
-      });
-      out.push({ id: b.id, color: 'rgba(200,210,230,0.35)', points, small: true });
+      out.push({ id: b.id, color: 'rgba(200,210,230,0.35)', points: round.map((o) => besidePlanet(planet, o, r, scale)), small: true });
       continue;
     }
-    const n = b.orbit.au > 4 ? 240 : 160;
-    out.push({ id: b.id, color: b.kind === 'star' ? 'rgba(255,230,170,0.5)' : b.color, points: Array.from({ length: n + 1 }, (_, i): P3 => { const o = onOrbit(b.orbit, (i / n) * Math.PI * 2); return ownScalePoint([c[0] + o[0], c[1] + o[1], c[2] + o[2]], scale, R); }) });
+    const c = at.get(b.around) ?? [0, 0, 0];
+    out.push({ id: b.id, color: b.kind === 'star' ? 'rgba(255,230,170,0.5)' : b.color, points: round.map((o) => ownScalePoint([c[0] + o[0], c[1] + o[1], c[2] + o[2]], scale, R)) });
   }
   return out;
 }
