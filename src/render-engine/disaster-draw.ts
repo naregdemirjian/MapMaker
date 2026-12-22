@@ -23,7 +23,7 @@ import { lotsOf, oneStrike, setSeconds, setStrikes, type Lots, type Strikes } fr
 import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../domain/disaster-many.ts';
 import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
 import { daysBetween } from '../domain/fields.ts';
-import { nuclearRings, dangerZones, strikeLookAfter, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
+import { nuclearRings, dangerZones, strikeLookAfter, natureOf, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
 import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
 import { imageNow } from './assets.ts';
 
@@ -435,7 +435,7 @@ export interface LooksFrame {
 }
 
 /** (For tests: what the last frame drew, and what it cost: `ms` all of ours, `card` the graphics card's share of it.) */
-export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, sphere: false };
+export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, sphere: false, /** (D13005) Brushed signs not shown because they would stand in the sea. */ atSea: 0 };
 
 const pictureSheet = { now: null as PictureSheet | null };
 const layers = new StampLayers();
@@ -502,8 +502,21 @@ interface Group {
  * Every nuclear strike of the map with a look named, as it is at `t`, drawn on `ctx`. Those kept from before (no look
  * named) are left to the drawing of before.
  */
+/** (D13005) The map's land read small (kept while it stays), to tell whether a brushed sign stands on land: 384 points across. */
+let landSmall: { key: string; w: number; h: number; a: Uint8ClampedArray } | null = null;
+function landReader(land: { canvas: CanvasImageSource; key: string }, W: number, H: number): (x: number, y: number) => boolean {
+  if (landSmall?.key !== land.key) {
+    const w = 384, h = Math.max(1, Math.round((384 * H) / W)), c = canvasOf(w, h), x = ctxOf(c);
+    x.drawImage(land.canvas, 0, 0, w, h);
+    landSmall = { key: land.key, w, h, a: x.getImageData(0, 0, w, h).data };
+  }
+  const L = landSmall;
+  return (x, y) => { const i = Math.floor((x / W) * L.w), j = Math.floor((y / H) * L.h); return i < 0 || j < 0 || i >= L.w || j >= L.h || L.a[4 * (j * L.w + i) + 3] > 96; };
+}
+/** (D13005) Whether a thing's signs keep to the land: a brushed set of a kind that lies on the ground, placed by the new ways and not told "land and sea". */
+const signsOnLand = (th: DisasterThing, look: DisasterLook): boolean => !!th.set && th.kind !== 'nuclear' && look.ways === 4 && (look.ground === 'land' || (look.ground === 'nature' && !!th.parts[0] && natureOf(th.parts[0].type, th.parts[0].name) === 'land'));
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
-  Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0 });
+  Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
   const began = nowMs();
   const { world, spaceId, t, view, sheet } = f;
   const space = world.get('map_space', spaceId);
@@ -590,6 +603,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   let smokeWind = 0, smokeWinds = 0;
   let ringNear = 0, ringCount = 0;
   const seenIn = new Set<number>();
+  let onLand: ((x: number, y: number) => boolean) | null | undefined;
 
   for (let i = 0; i < nv; i++) {
     const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
@@ -601,7 +615,11 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const rd = wrapped ? shape : ROUND;
     const playing = Number.isFinite(sec) && sec < G.len && !G.tried;
 
-    if (look.appearance === 'symbol' || G.other) { if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; } }
+    if (look.appearance === 'symbol' || G.other) {
+      // (D13005) A brushed sign of a kind that lies on the ground is not shown where it would stand in the sea.
+      if (stays > 0 && G.other && G.th.set && signsOnLand(G.th, look)) { if (onLand === undefined) { const land = f.land(); onLand = land ? landReader(land, W, H) : null; } if (onLand && !onLand(x, y)) { lastLooks.atSea++; continue; } }
+      if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; }
+    }
     else if (look.appearance === 'realistic') {
       // From above. Sizes on the screen, true to the map: `R` the fireball at its largest, `Hs` how far most houses fell,
       // `Ls` how far windows broke. Far out each has a least size, by its yield and by the crowd round it.

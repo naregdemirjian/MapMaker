@@ -5,7 +5,8 @@
 import { open, defaultLook } from '../lib.mjs';
 const a = await open(process.argv[2]), p = a.p, want = new Set(process.argv.slice(3)), all = !want.size;
 const LOOK = process.env.LOOK ?? 'symbol', KEPT = !!process.env.KEPT, tag = KEPT ? 'kept' : LOOK;
-const lookOf = (kind, o = {}) => (KEPT ? (o.old ? undefined : defaultLook(kind)) : { ...defaultLook(kind), ...(kind === 'accident' ? { zones: false } : {}), ...(LOOK === 'symbol' ? { appearance: 'symbol' } : {}), ...(o.extras ? { extras: o.extras } : {}), ...(o.look ?? {}) });
+// (The helper's `defaultLook` is the usual look before D13005; a new one has each part where its nature puts it, by the new ways.)
+const lookOf = (kind, o = {}) => (KEPT ? (o.old ? undefined : defaultLook(kind)) : { ...defaultLook(kind), ground: 'nature', ways: 4, ...(kind === 'accident' ? { zones: false } : {}), ...(LOOK === 'symbol' ? { appearance: 'symbol' } : {}), ...(o.extras ? { extras: o.extras } : {}), ...(o.look ?? {}) });
 const place = (kind, size, at, o = {}) => a.run((m, s, { kind, size, at, look, days, seed, wind }) => { s.execute((w) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: kind, size, windDeg: wind ?? 60, at, t: { day: s.t0.day + (days ?? 0), ms: s.t0.ms }, seed: seed ?? 4321, ...(look ? { look } : {}) })); }, { kind, size, at, look: lookOf(kind, o), days: o.days, seed: o.seed, wind: o.wind });
 const clear = () => a.run((m, s) => { const ids = window.__disasterLooks.things(s.world).map((t) => t.id); for (const id of ids) s.execute((w) => m.bench.commands.removeDisaster(w, id)); });
 const hold = (sec) => p.evaluate((sec) => { window.__disasterLooks.holdLooksAt(sec); window.__mapmaker.store.notify(); }, sec);
@@ -80,6 +81,18 @@ if (all || want.has('streak')) {
   await place('nuclear', 1000, [5.37, 43.3], { seed: 23, wind: 150, extras: { smoke: true, fallout: true }, look: { burst: 'ground' } });
   await strip('streak-strike', 5.6, 43.0, 420, [0.02, 0.1, 0.3, 0.6, 1, 2, 4, 10, 40, 120]);
   await clear();
+}
+if (want.has('many')) {
+  // Hundreds at once, brushed across coasts (Iberia to the Black Sea, over the Mediterranean): where their signs and
+  // their grounds lie, that none repeats, and how long a frame takes (days pass between frames, so each is worked out anew).
+  const brush = (kind, least, most, count, path, widthKm, seed, spreadDays = 0) => a.run((m, s, { kind, least, most, count, path, widthKm, look, seed, spreadDays }) => { s.execute((w) => m.bench.commands.addDisasterScatter(w, { spaceId: s.spaceId, disaster: kind, least, most, windDeg: 60, path, widthKm, count, spreadDays, t: s.t0, seed, look })); }, { kind, least, most, count, path, widthKm, look: lookOf(kind), seed, spreadDays });
+  const time = async (name, lon, lat, km, d0, step) => { const ms = []; for (let i = 0; i < 6; i++) { await a.view(lon, lat, km, d0 + i * step, 0); ms.push((await a.frame()).ms.at(-1)); } console.log('time', tag, name, ms.join(' '), 'ms'); };
+  for (const [kind, least, most, count, days] of [['drought', 150, 500, 300, 400], ['wildfire', 20, 120, 300, 9], ['flood', 2, 12, 300, 3]]) {
+    await brush(kind, least, most, count, [[-6, 38], [8, 41], [20, 40], [34, 42]], 900, 77, kind === 'drought' ? 0 : 6);
+    for (const [name, lon, lat, km] of [['far', 14, 41, 5200], ['country', 13, 41.5, 1300], ['close', 13.5, 41.2, 330]]) { await a.view(lon, lat, km, days, 7000); await a.shoot(`${tag}-many-${kind}-${name}`); await time(`${kind} ${name}`, lon, lat, km, days * 0.3, days * 0.1); }
+    if (kind === 'drought') await strip('many-drought-grow', 14, 41, 5200, [20, 60, 120, 200, 300, 400]);
+    await clear();
+  }
 }
 console.log([...new Set(a.errs)].join('\n').slice(0, 1500));
 await a.b.close();

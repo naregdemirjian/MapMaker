@@ -182,3 +182,41 @@ test('a flood of the new ways runs down the valley and stops by the lie of the l
   assert.ok(Math.max(...reaches) < r && Math.min(...reaches) > 0.4 * r, `within what is followed (${reaches.join(' ')} of ${r} km)`);
   assert.ok(Math.max(...reaches) - Math.min(...reaches) > 0.08 * r, 'ragged by lot');
 });
+
+test('the one button mends a kept drought that lay on the sea: its look given, it keeps to the land by the new ways, in one undo', async () => {
+  const { World } = await import('../src/world-model/world.ts');
+  const cmd = await import('../src/domain/commands.ts');
+  const { invertDiffs } = await import('../src/world-model/schema.ts');
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  const { gregorian } = await import('../src/core-time/index.ts');
+  const { oldLook } = await import('../src/domain/disasters.ts');
+  const world = new World();
+  const { spaceId } = cmd.seedProject(world, 'Ways').result;
+  const t = gregorian.fromCivil({ year: 2031, month: 3, day: 14 });
+  const one = () => [...disasterThings(world).values()].at(-1)!;
+  // Kept from before D362 (no look at all), from before D13005 (land only chosen then), and one of step 3 (a Symbol, the ways before).
+  for (const look of [undefined, oldLook('drought'), lookBefore('drought'), { ...lookBefore('drought'), appearance: 'symbol' as const }]) {
+    cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 3000, windDeg: 0, at: [15, 38], t, seed: 5, ...(look ? { look } : {}) });
+    const th = one(), was = th.parts[0].source;
+    assert.equal(was.ways, undefined, 'placed as before, it is as before');
+    const done = cmd.setDisasterLooks(world, [th.id], { appearance: 'symbol' });
+    const now = one();
+    assert.equal(now.look!.ways, 4);
+    assert.equal(now.look!.ground, 'nature');
+    assert.equal(now.parts[0].source.ground, 'land');
+    assert.equal(now.parts[0].source.ways, 4);
+    assert.ok(now.parts[0].source.patches! > 0);
+    world.applyDiffs(invertDiffs(done.diffs));
+    assert.deepEqual(one().parts[0].source, was, 'one undo: as it was');
+    cmd.removeDisaster(world, th.id);
+  }
+  // A new one, placed as the tool places it, is of the new ways from the start; "land and sea" chosen stays chosen.
+  cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, windDeg: 0, at: [15, 38], t, seed: 6, look: defaultLook('drought') });
+  const id = one().id;
+  assert.equal(one().parts[0].source.ways, 4);
+  cmd.updateDisaster(world, id, { ground: 'all' });
+  assert.equal(one().parts[0].source.ground, undefined);
+  assert.equal(one().look!.ways, 4, 'still of the new ways');
+  cmd.updateDisaster(world, id, { ground: 'nature' });
+  assert.equal(one().parts[0].source.ground, 'land');
+});

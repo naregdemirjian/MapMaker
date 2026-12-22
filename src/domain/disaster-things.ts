@@ -305,7 +305,8 @@ export function lookJobs(things: DisasterThing[], change: LookChange): Array<{ t
   return things.map((th) => {
     const look = lookChecked(strikeLookAfter(th, change), th.kind)!, was = th.look?.extras ?? {}, plan = planDisaster(th.kind, th.size, th.windDeg, look);
     const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke;
-    const whole = !th.look?.appearance || !look.appearance, area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
+    // (D13005: and when it takes the new ways with its look, every part is planned by them.)
+    const whole = !th.look?.appearance || !look.appearance || (!th.look?.ways && look.ways === 4), area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
     const asPlanned = (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area;
     const setSource = (p: DisasterPart): FieldSource => {
       const { hidden: _h, outline: _o, ...rest } = p.source, planned = plan.sources[p.part]?.source;
