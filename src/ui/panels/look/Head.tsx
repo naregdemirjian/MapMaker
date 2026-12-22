@@ -170,10 +170,10 @@ function GroupIn({ id }: { id: string }) {
   for (const x of h.features) put(w.get('layer', w.get('feature', x)?.layer_id ?? '')?.kind ?? 'other', { on: 'feature', id: x });
   const all = [...kinds.values()].flat(), list = KIND_NAMES.flatMap(([k, name]) => { const of = kinds.get(k); return of ? [{ name, of }] : []; });
   // (The first of them shown first, as where the first of several is pressed.)
-  const chip = (name: string, of: Thing[]) => <button key={name} type="button" className="small" onClick={() => s.set(choiceOf(of, of[0].id))} title={of.length === 1 ? 'Choose it' : 'Choose them, to change together'} data-testid={`group-in-${name}`}>{name} <span className="muted">{of.length.toLocaleString('en')}</span></button>;
+  const chip = (name: string, of: Thing[], tip = of.length === 1 ? 'Choose it' : 'Choose them, to change together') => <button key={name} type="button" className="small" onClick={() => s.set(choiceOf(of, of[0].id))} title={tip} data-testid={`group-in-${name}`}>{name} <span className="muted">{of.length.toLocaleString('en')}</span></button>;
   return <>
     <NoteBox key={id} value={g.notes} save={(v) => s.execute((wd) => setGroupNote(wd, id, v))} testId="looks-group-note-box" />
-    {all.length + h.strikes.length > 0 ? <div className="lk-in" data-testid="looks-group-in">{all.length > 0 && (list.length > 1 || h.strikes.length > 0) && chip('All', all)}{list.map((x) => chip(x.name, x.of))}
+    {all.length + h.strikes.length > 0 ? <div className="lk-in" data-testid="looks-group-in">{list.length > 1 && chip('All', all, h.strikes.length ? 'Everything but the strikes, which are changed by themselves' : undefined)}{list.map((x) => chip(x.name, x.of))}
       {h.strikes.length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(h.strikes[0], h.strikes)} title="Choose them, to change together" data-testid="group-in-Strikes">Strikes <span className="muted">{h.strikes.length}</span></button>}</div>
       : <p className="muted small-text">Nothing in it yet: drag things onto it in the Library, or right-click them.</p>}
   </>;
