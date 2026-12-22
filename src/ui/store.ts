@@ -28,6 +28,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
+import { simMapCover } from './mapcolour-sim.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -1602,6 +1603,8 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
+      if (own) return def ? this.simCoverAt(def, age ? Number(age[1]) : 0, true) : null;
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
         const r = this.groundOf(def);
@@ -1614,7 +1617,8 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
-    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify());
+    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify(), own);
+    if (own) return simple;
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
@@ -1642,10 +1646,10 @@ export class AppStore {
    * A simulated planet's land cover at an age (million years ago), as far as it is ready: today's is made first, and
    * the earlier pictures' all at once when an earlier moment is first shown (everything drawn again as each arrives).
    */
-  simCoverAt(def: PlanetDefinition, age: number): TerrainCover | null {
+  simCoverAt(def: PlanetDefinition, age: number, own = false): TerrainCover | null {
     const sim = this.simFor(def);
     if (!sim) return null;
-    const key = `sim-cover:${contentKey({ def, params: simParams(def) })}`;
+    const key = `${own ? 'sim-mapcolour' : 'sim-cover'}:${contentKey({ def, params: simParams(def) })}`;
     let set = this.simCoverSets.get(key);
     if (!set) {
       set = { ages: sim.set.ages, covers: sim.set.ages.map(() => null), key, asked: sim.set.ages.map(() => false) };
@@ -1655,7 +1659,7 @@ export class AppStore {
     const s = set, ask = (i: number) => {
       if (s.asked[i]) return;
       s.asked[i] = true;
-      simCover(def, { frame: simCoverFrame(i, s.ages.length) }).then(
+      (own ? simMapCover : simCover)(def, { frame: simCoverFrame(i, s.ages.length) }).then(
         (c) => { s.covers[i] = { ...c, key: `${key}:${i}` }; this.notify(); },
         // (Today's is asked for again next time; an earlier picture's is left to the pictures beside it.)
         (e: Error) => { if (i === 0) { s.asked[i] = false; this.toast(e.message, 'error'); } },

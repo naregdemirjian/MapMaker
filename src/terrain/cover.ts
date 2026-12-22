@@ -6,6 +6,7 @@
 // the sea falls or land is sculpted out of it.
 import type { ElevationGrid } from './grid.ts';
 import { biomeColours, type Climate } from './biomes.ts';
+import { planetMapColours, MAP_BIOMES } from './mapcolour-planet.ts';
 import { loadEarthPhoto, EARTH_PHOTO_KEY } from './photo-cache.ts';
 import { paleoBetween } from './paleo.ts';
 import { underBrush, type TerrainStamp } from './sculpt.ts';
@@ -65,25 +66,26 @@ function keep(key: string, value: TerrainCover | 'working'): void {
   kept.set(key, value);
   while (kept.size > KEEP) kept.delete(kept.keys().next().value!);
 }
-const coverKey = (key: string, radiusKm: number, climate: Climate) => `cover:${key}:${radiusKm}:${climate.warmth}:${climate.wetness}:${climate.iceFrom}:${climate.barren ?? ''}`;
-const make = (grid: ElevationGrid, key: string, radiusKm: number, climate: Climate): TerrainCover => ({ width: grid.width, height: grid.height, pixels: biomeColours(grid, radiusKm, climate), key });
+// (Map Studio, D4005: `own`, the land in the satellite colours, by the same climate.)
+const coverKey = (key: string, radiusKm: number, climate: Climate, own = false) => `cover:${key}:${radiusKm}:${climate.warmth}:${climate.wetness}:${climate.iceFrom}:${climate.barren ?? ''}${own ? ':own' : ''}`;
+const make = (grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, own = false): TerrainCover => ({ width: grid.width, height: grid.height, pixels: (own ? planetMapColours : biomeColours)(grid, radiusKm, climate), key });
 
 /** A planet's land cover if worked out; otherwise null, and `onReady` is called once it is. */
-export function coverSoon(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, onReady: () => void): TerrainCover | null {
-  const k = coverKey(key, radiusKm, climate), have = kept.get(k);
+export function coverSoon(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, onReady: () => void, own = false): TerrainCover | null {
+  const k = coverKey(key, radiusKm, climate, own), have = kept.get(k);
   if (have && have !== 'working') return have;
   if (!have) {
     keep(k, 'working');
-    setTimeout(() => { keep(k, make(grid, k, radiusKm, climate)); onReady(); }, 0);
+    setTimeout(() => { keep(k, make(grid, k, radiusKm, climate, own)); onReady(); }, 0);
   }
   return null;
 }
 
 /** A planet's land cover, worked out now if need be. */
-export function coverNow(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate): TerrainCover {
-  const k = coverKey(key, radiusKm, climate), have = kept.get(k);
+export function coverNow(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, own = false): TerrainCover {
+  const k = coverKey(key, radiusKm, climate, own), have = kept.get(k);
   if (have && have !== 'working') return have;
-  const c = make(grid, k, radiusKm, climate);
+  const c = make(grid, k, radiusKm, climate, own);
   keep(k, c);
   return c;
 }
@@ -127,7 +129,7 @@ const painted = new Map<string, TerrainCover>();
  * cover under its brush, its edge soft. (Covers kept as pixels: a generated or simulated planet's; the Earth's
  * picture is left as it is.) `radiusKm` is the planet's.
  */
-export function paintedCover(cover: TerrainCover, paint: readonly TerrainStamp[], radiusKm: number): TerrainCover {
+export function paintedCover(cover: TerrainCover, paint: readonly TerrainStamp[], radiusKm: number, own = false): TerrainCover {
   const strokes = paint.filter((s) => s.tool === 'biome' && s.biome);
   if (!strokes.length || !(cover.pixels instanceof Uint8Array)) return cover;
   const key = `${cover.key}+paint:${strokes.map((s) => s.id).join(',')}`;
@@ -135,7 +137,7 @@ export function paintedCover(cover: TerrainCover, paint: readonly TerrainStamp[]
   if (have) { painted.delete(key); painted.set(key, have); return have; }
   const px = cover.pixels.slice(), W = cover.width, H = cover.height;
   for (const s of strokes) {
-    const rgb = BIOMES[s.biome!];
+    const rgb = (own ? MAP_BIOMES : BIOMES)[s.biome!];
     underBrush(W, H, s, radiusKm, (k, w) => {
       const a = Math.min(1, w * 2.5);
       for (let q = 0; q < 3; q++) px[4 * k + q] = Math.round(px[4 * k + q] + (rgb[q] - px[4 * k + q]) * a);

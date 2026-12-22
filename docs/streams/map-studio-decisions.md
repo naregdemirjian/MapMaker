@@ -3,6 +3,83 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4005. Satellite colours, steps 5 to 7: posters and speed, invented planets (22 December 2026)
+
+**Why.** The plan's last steps: the choice must hold in exports and cost little, and invented planets must be
+coloured by the same rule from their own climate.
+
+**What.**
+- **Quick planets** (`src/terrain/mapcolour-planet.ts`, `planetMapColours`): the warmth and moisture their present
+  satellite look works out (latitude, height, distance from the sea, rain belts) go into the satellite colours' rule
+  through `landFromClimate` (`mapcolour.ts`): desert, scrub, steppe or savanna, woods (rainforest, leaf, needle),
+  tundra, ice, one giving way to the next by degrees; high ground meadow, then rock. Ice caps as before. A world
+  without life keeps its own bare ground.
+- **Land painted by hand** takes this look's colour of its kind (`MAP_BIOMES`).
+- **Simulated planets** (`src/ui/mapcolour-sim.ts`): from the climate model's yearly temperature, rain and snow, and
+  where ice lies most of the year; today and at each earlier picture of the history (in the app and in exports).
+  Frozen seas are the planet's own. Its detailed land and close-ups keep their heights; the colours on them are this
+  picture's (1,024 × 512), not the detailed ground's.
+- **Exports** take all of it: the Earth's close-in colours (D4004), a planet's.
+
+**Files of other areas touched, as little as needed.** `src/terrain/cover.ts` (one more argument, `own`, on
+`coverSoon`, `coverNow`, `paintedCover`); `src/ui/store.ts` (three lines in `coverOf`, one argument on `simCoverAt`);
+`MapView.tsx` (two lines); `export-driver.ts` (six lines).
+
+**Checked.** In the app: a quick planet and a simulated planet, the present satellite colours beside the new choice,
+from afar and at middle distance (`pictures/step6-7/`; `kit/planets.e2e.ts`). `test/mapcolour-planet.test.ts` (3).
+**A poster** of the Alps with the new choice (A4 across at 300 dots an inch, 3,508 × 2,480; `poster-alps-a4.jpg`):
+the close-in colours are in it; 52 s here; no outside host asked during it. **Speed, measured in the test browser**
+(the Alps and the Caucasus at 20 km to the scale bar, heights already downloaded): the first choice is at rest after
+10.5 to 11.0 s, the new one after 12.9 s: the colours come about 2 s after the heights. Moving the map costs nothing
+more (the same drawing path as a planet's close-ups). **Offline**: the far picture and the 32 tiles ship; the new
+choice downloads nothing of its own (the finer heights are the terrain view's, as before).
+
+**Not done, said plainly.** A simulated planet's detailed land (5 km and finer) is coloured from the climate's
+picture at 40 km: mountains there get no snow by their own height yet, and its close-ups show no woods by slope as
+the Earth's do. The detailed land with this choice was not photographed (its making takes long here). The globe
+still shows the present satellite land. Colours arrive a second or two after the map rests, without a fade.
+
+### D4004. Satellite colours, steps 3 and 4: middle distance and close in, from the fine heights (22 December 2026)
+
+**Why.** D4003's picture is 4.9 km a pixel: closer in snow was soft blobs and Everest all white. The user: "the
+highest mountain ranges don't seem like they have the snow that they should have."
+
+**What.** Where the Earth's finer heights are drawn (from about 1,500 km across the screen inward), the new choice
+colours every cell of them by rule (`src/terrain/mapcolour-close.ts`), and the terrain view draws those colours
+through the path a simulated planet's close-ups already use (a finer grid's own colours). No shader change.
+- **Data** (`data/terrain/mapcolour/`, 32 tiles of 1 km cells, **5.8 MB more in the installer**; `kit/pack_tiles.py`):
+  the open land's colour, the woods' colour and share, the ice's share, the plants' density, the snow line. Smooth
+  fields only; the sharp part comes from the heights.
+- **The rule, by height and slope**: woods up to the tree line (a table by latitude, never within 600 m of the snow
+  line), denser on slopes than on valley floors where the land is rugged; meadow above; thinning to rock; snow above
+  the snow line, lower on shaded sides, higher on sunny ones, not on walls steeper than about 50°. Flat low land is
+  the far picture's colour, so farmland and plains stay calm.
+- **The snow line** is a table by latitude, pulled to the height of the data's ice where ice is near (so the Alps,
+  Patagonia, Alaska, the Himalaya each get their own), raised a little where the land is dry.
+- **Speed**: worked out in up to four background workers (`mapcolour-worker.ts`; `scripts/build.mjs` builds it), at
+  half the cells for the largest grids, then spread. The map never waits: the far picture shows until the colours
+  are in.
+
+**Files of other areas touched.** `MapView.tsx` (five lines after the Earth's finer heights are chosen),
+`export-driver.ts` (four), `scripts/build.mjs` (one block for the worker).
+
+**Measured.** The rule costs about 360 ns a cell on one thread; a view's largest grid (14.7 million cells) about a
+second and a half in four workers here. Snow lines printed by the packer: Alps 2,760 m, Everest 5,130, Aconcagua
+5,070, Patagonia 1,170, Denali 1,800, Brooks Range 2,000, Colorado 4,300.
+
+**Checked.** In the test browser at 1,916 × 1,118 (`pictures/step3-4/`, three sheets): Europe, India, China, the
+Midwest at middle distance; the Alps at five zooms; Everest, the Himalaya, Patagonia, the Andes, Alaska, the Brooks
+Range; the Hoggar, the Amazon, Iowa, the Nile. Snow follows the ridges; valleys are green; no hard-edged patches, no
+speckle in the Amazon. `test/mapcolour-close.test.ts` (5): zones on a slope, flat land unchanged, bands equal the
+whole.
+
+**Tried and not kept.** The whole rule on the main thread in slices: far too slow (the colours never arrived in
+time). A snow line from latitude alone: the Brooks Range all white, the Andes bare.
+
+**Faults left.** Everest's dry north side is whiter than the real one. New Zealand's line is too high (3,180 m).
+Snow in shade is grey (the terrain view's own shading). A faint bluish band along the Po (the data's wet land, smoothed). A thin dark upright line in the Brooks Range is in the
+terrain view's heights themselves (seen in the first choice too), not in the colours.
+
 ### D4003. Satellite colours, step 2: in the app, from afar (22 December 2026)
 
 **Why.** The user on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't

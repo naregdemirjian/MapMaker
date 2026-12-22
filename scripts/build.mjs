@@ -54,6 +54,18 @@ await build({
   define,
   logLevel: 'warning',
 });
+// (Map Studio, D4004) The worker that colours the Earth's finer heights for the satellite colours.
+await build({
+  entryPoints: [join(root, 'src/terrain/mapcolour-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome120',
+  outfile: join(out, 'ui/mapcolour-worker.js'),
+  sourcemap: true,
+  define,
+  logLevel: 'warning',
+});
 
 // The globe (D444): its own bundle, loaded only when the Globe studio first opens (the app's own does not grow).
 await build({

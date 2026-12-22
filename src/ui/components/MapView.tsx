@@ -68,6 +68,7 @@ import { paintedCover } from '../../terrain/cover.ts';
 import { riversSoon } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
+import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -647,7 +648,7 @@ export function MapView() {
     // The land's colours in the satellite look (D100): Earth's land cover, or a planet's biomes.
     // (With the biomes painted over it, D169.)
     const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
-    const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
+    const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
     // (Rivers drawn on the map, D220: their water at any height.)
@@ -695,6 +696,14 @@ export function MapView() {
       const st = need && shows ? detailStack(shows, need, carved, () => store.notify(), !moving, 4096, ahead, started) : null;
       terrain.detail = st?.grids[0] ?? null;
       terrain.nest = st ? { under: st.grids.slice(1), fades: st.fades, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}` } : null;
+      // (Map Studio, D4004) With the satellite colours, each finer grid's land is coloured from its own heights (made
+      // a moment after the grid; the far picture meanwhile). Any other choice: none.
+      if (st) {
+        const ownLook = !!cover && !!PALETTES[look.palette].own;
+        let made = '';
+        for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
+        if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
+      }
       fadingIn = !!st?.settling;
       if (need && moving) waitsForRest = true;
     }
@@ -703,7 +712,7 @@ export function MapView() {
     // look's "finer heights" is the Earth's downloading.)
     if (terrain && carved && simDef && ageOf(time) < 0.5 && !strokes.length) {
       // (With its ground's colours once made, D279: started here if not.)
-      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground ? coverPicture(s.simCoverAt(simDef, 0)) : null;
+      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground && !(look && PALETTES[look.palette].own) ? coverPicture(s.simCoverAt(simDef, 0)) : null; // (Map Studio, D4005: the satellite colours colour the close-ups' land themselves)
       const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
       if (relief && mpp < RELIEF_CLOSE_M) {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
