@@ -24,6 +24,7 @@ export interface TerrainCover {
 }
 
 export const EARTH_COVER_KEY = 'earth-cover-4096';
+export const EARTH_MAPCOLOUR_KEY = 'earth-mapcolour-8192:1';
 let earth: Promise<TerrainCover> | null = null;
 
 /** Earth's land cover, loaded once (in the browser: the picture is decoded as it is, no colour management). */
@@ -39,6 +40,22 @@ export function loadEarthCover(url = 'data/terrain/earth-cover-4096.webp'): Prom
     earth.catch(() => { earth = null; });
   }
   return earth;
+}
+
+let earthOwn: Promise<TerrainCover> | null = null;
+
+/** (Map Studio, D4003) The Earth's land in the software's own colours (scripts/build-mapcolour-earth.ts), loaded once. */
+export function loadEarthMapColour(url = 'data/terrain/earth-mapcolour-8192.webp'): Promise<TerrainCover> {
+  if (!earthOwn) {
+    earthOwn = (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("The Earth's satellite colours could not be loaded.");
+      const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      return { width: bitmap.width, height: bitmap.height, pixels: bitmap, key: EARTH_MAPCOLOUR_KEY };
+    })();
+    earthOwn.catch(() => { earthOwn = null; });
+  }
+  return earthOwn;
 }
 
 const kept = new Map<string, TerrainCover | 'working'>();
