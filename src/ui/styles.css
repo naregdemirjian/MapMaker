@@ -2899,7 +2899,7 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .more-pop label { margin: 0; }
 .more-pop button.danger { align-self: flex-start; }
 /* (properties-25) The top line stays in sight while the panel scrolls. */
-.properties-panel > .panel > h3.name-top, .properties-panel > .panel > h3:first-child { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 4px 0; margin-top: -4px; }
+.properties-panel > .panel > h3.name-top, .properties-panel > .panel > h3:first-child { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 4px 0 4px 16px; margin: -4px 0 8px -16px; }
 /* (properties-32) Note boxes as tall as their text. */
 textarea.grow-text { width: 100%; resize: vertical; min-height: 28px; overflow: hidden; }
 /* (properties-88, views-86) Groups parted by a thin line; plain headings, not spaced capitals. */

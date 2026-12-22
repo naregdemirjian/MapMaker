@@ -82,7 +82,7 @@ events does. The starting map is no event.
 **Better names of steps**, for Undo too: "Change the dates of …", "the notes of", "the type of" an event; "the years of", "the text of", "the cover of" a chapter (before: "Change the event").
 
 **Checked.** In the app: a copy of the example with three weeks of work on five days, every kind of page, Undo and Redo, Plan (nothing of it there but the window), 1,000 × 640, a city, a star
-map; the project of 1,000 events: pages and dates as fast as before. New `test/diary.test.ts` and a step in `e2e/workflows.e2e.ts`, run alone.
+map; the project of 1,000 events: pages and dates as fast as before. New `test/diary.test.ts` and a step in `e2e/workflows.e2e.ts`, run alone; all 1,821 ordinary tests.
 **Not checked:** a history of hundreds of megabytes (a very large city): its first reading takes a while, in the background.
 
 ### D679. The workflow, stage 7a: how far a thing is, and names that link (22 December 2026)
