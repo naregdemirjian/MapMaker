@@ -262,6 +262,8 @@ export class StarBorderPainter {
   drawFills(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
     // (D6004) A look chooses how territory is drawn (`territory.kind`): another drawing is one more case here and in drawLines.
     switch (look.kind('territory')) {
+      // (D6005) Lines of light: the same fills, which its look keeps to hardly anything.
+      case 'light':
       case 'glow': default: this.fillsGlow(lc, view, scene, look, colorOf, spare);
     }
   }
@@ -374,12 +376,14 @@ export class StarBorderPainter {
    */
   drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
     switch (look.kind('territory')) {
+      // (D6005) Lines of light: each border a thin line with a soft light inside it and a bright hair along its very edge.
+      case 'light': this.linesGlow(ctx, view, scene, look, colorOf, spare, part, look.num('territory.core')); break;
       case 'glow': default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part);
     }
   }
 
   /** The lines of the classic looks (`territory.kind`: glow), as drawLines describes them. */
-  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart): void {
+  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart, core = -1): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), sphere = look.num('territory.sphere');
     // Lines are drawn lighter than the colour they edge on a dark map, and darker on a light one.
@@ -453,7 +457,19 @@ export class StarBorderPainter {
         ctx.lineWidth = 1.2 * u;
         ctx.stroke(o.path);
       }
+      if (core >= 0 && pl.line !== 'none') {
+        // (territory.kind: light) A soft light just inside the border, under the line.
+        const N = 5, reach = Math.max(3, pl.lineWidth * 4.5) * u;
+        ctx.strokeStyle = rgba(toned(pl.colour, pl.lineTone * 0.6), 0.5 / N);
+        for (let i = 1; i <= N; i++) { ctx.lineWidth = 2 * reach * Math.pow(i / N, 1.5); ctx.stroke(path); }
+      }
       this.edge(ctx, c, p, path, pl, u);
+      if (core > 0 && pl.line !== 'none' && pl.line !== 'double') {
+        // And a hair of nearly white along the very edge: the line reads as light, not as paint.
+        ctx.strokeStyle = rgba(toned(pl.colour, Math.min(1, pl.lineTone + 0.42)), core);
+        ctx.lineWidth = Math.max(1, 0.9 * pl.lineWidth * u);
+        ctx.stroke(path);
+      }
       ctx.restore();
       if (pl.line === 'double') doubles = true;
     }

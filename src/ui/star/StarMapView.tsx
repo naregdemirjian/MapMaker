@@ -168,7 +168,8 @@ export function MapView() {
     ctx.setTransform(dpr, 0, 0, dpr, frame.x * dpr, frame.y * dpr);
     // (A star map never has the Earth's map under it, D482.)
     const basemap = null;
-    const moving = !!view.deep && ((!!drawnFor.current && drawnFor.current !== camera) || (!!shot && s.playing));
+    const moved = !!drawnFor.current && drawnFor.current !== camera;
+    const moving = !!view.deep && (moved || (!!shot && s.playing));
     drawnFor.current = camera;
     clearTimeout(calm.current);
     try {
@@ -187,12 +188,14 @@ export function MapView() {
           borderGhost: s.starCompare.ghost ? s.starCompare.at : null,
           borderCompare: s.starCompare.gains && s.starCompare.at ? { since: s.starCompare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
           lookPreview: s.lookPreview, moving,
+          // (D6005) The live map is where Deep space is drawn; a coarser picture while the view moves, the fine one once it rests.
+          deepSpace: { moving: !view.deep && moved },
         });
       }
     } catch (e) {
       console.error(e);
     }
-    if (moving && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => force((n) => n + 1), 160);
+    if ((moving || (moved && !shot)) && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, 160);
     if (shot) {
       drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

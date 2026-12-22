@@ -8,14 +8,18 @@ import type { World } from '../world-model/world.ts';
 import type { Engine, FaceState, Assignment } from '../temporal-engine/engine.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { applyFloor, floorToScreen, deepPoint, type View } from './camera.ts';
+import { applyFloor, floorToScreen, screenToFloor, deepPoint, type View } from './camera.ts';
 import { starPoint, leanOf } from './stars.ts';
 import { sheetFor, sheetDoes, sheetView, laySheet, drawWritten, type Sheet, type Written } from './star-depth.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace, type Box } from './stars.ts';
-import { drawRoutes, drawPlaces, drawRanges, drawFurniture, drawFrame, RegionPainter, standingPoint, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { drawStars, drawStarNames, shownStars, starShines, type StarMarks, type NamePlace, type Box } from './stars.ts';
+import { StarSpace, type SpaceLayers, type SpaceFrame, type SpaceStar, type SpaceRegion } from './star-space.ts';
+import { deepStandIn } from '../star-look/space-fields.ts';
+import { regionOutline, openAt } from '../world-model/routes.ts';
+import { LY_PER_UNIT } from '../world-model/star-map.ts';
+import { drawRoutes, drawPlaces, drawRanges, drawFurniture, drawFrame, RegionPainter, standingPoint, smoothThrough, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
 import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
@@ -129,6 +133,10 @@ export class StarMapRenderer {
   private borderPainter = new StarBorderPainter();
   private backdrop = new StarBackdrop();
   private regionPainter = new RegionPainter();
+  /** (D6005) Deep space: made on first use, by the one renderer that draws the live map. */
+  private deepSpace: StarSpace | null = null;
+  /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
+  lastDeepSpace = false;
   lastLabels: StarLabelInfo[] = [];
   /** Where routes, places and regions were last drawn on screen, for picking them with the mouse. */
   lastRoutes: DrawnRoute[] = [];
@@ -192,18 +200,40 @@ export class StarMapRenderer {
     // A star map is drawn with its look: its theme and everything changed on top of it (see star-look/).
     const stored = starCfg ? opts.lookPreview ?? mapLook(space) : null;
     const library = stored ? themeLibrary(world) : [];
-    const look = stored ? resolveLook(stored, { theme: opts.lookTheme, library, over: opts.lookOver }) : null;
+    let look = stored ? resolveLook(stored, { theme: opts.lookTheme, library, over: opts.lookOver }) : null;
     const fx = starCfg ? opts.shot ?? null : null;
     const focus = fx?.focus.length ? fx.focus : null;
     this.lastLook = look;
     const things = starCfg ? routeScene(world, spaceId) : null;
+    // (D6005) Deep space: space and the stars' light are worked out by the graphics card for this frame, where the
+    // caller asks for it and it can be done; everywhere else the classic drawings stand in for them.
+    let deepLayers: SpaceLayers | null = null;
+    this.lastDeepSpace = false;
+    if (stored && look && starCfg && scene && (look.kind('space') === 'deep' || look.kind('stars') === 'lights')) {
+      if (opts.deepSpace && !view.deep && !this.onSheet && !opts.matte) {
+        const dustOn = look.kind('space') === 'deep';
+        const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1 }));
+        const dusty: SpaceRegion[] = [];
+        if (dustOn) for (const r of things?.regions ?? []) {
+          if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift')) continue;
+          const outline = regionOutline(r, scene.byId);
+          if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
+        }
+        deepLayers = (this.deepSpace ??= new StarSpace()).begin(spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn });
+        this.lastApproximate = !!deepLayers?.approximate;
+      }
+      if (!deepLayers) look = resolveLook(stored, { theme: opts.lookTheme, library, over: { ...opts.lookOver, ...deepStandIn(look.values) } });
+      else this.lastDeepSpace = true;
+      this.lastLook = look;
+    }
+    const spaceParts = deepLayers && look?.kind('space') === 'deep' ? deepLayers : null;
     if (starCfg && look && this.onSheet) {
       if (opts.passes.has('background') && !opts.transparent) drawTable(ctx, view, starCfg.radiusLy, look, this.onSheet.table);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), [], this.onSheet.written);
     } else if (starCfg && look && scene && view.deep) {
       // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
-      if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula });
+      if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula }, null);
       this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view));
       opts = { ...opts, passes: new Set([...opts.passes].filter((p) => !SHEETS.some((s) => s.includes(p)))) };
     } else if (starCfg && look) {
@@ -213,7 +243,7 @@ export class StarMapRenderer {
       if (base || nebula) {
         ctx.save();
         applyFloor(ctx, { ...view, tilt: 0, squash: 1 });
-        this.drawSpace(ctx, view, look, frame, { base, nebula });
+        this.drawSpace(ctx, view, look, frame, { base, nebula }, spaceParts);
         ctx.restore();
       }
       applyFloor(ctx, view);
@@ -228,7 +258,7 @@ export class StarMapRenderer {
     const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
     this.lastRoutes = []; this.lastPlaces = []; if (!view.deep) this.lastRegions = [];
     if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
-      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written });
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -409,8 +439,17 @@ export class StarMapRenderer {
         if (view.tilt && (starCfg.slab !== 'off' || starCfg.slice)) drawLayerEdges(ctx, view, starCfg, look);
         drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'stalks');
       }
-      if (opts.passes.has('starGlow')) drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
-      if (opts.passes.has('stars')) drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'body');
+      // (D6005) Stars as lights: their halos and their cores are two layers of Deep space, laid under the classic marks.
+      const lights = deepLayers && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))
+        ? this.deepSpace!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks) }))) : null;
+      if (opts.passes.has('starGlow')) {
+        if (lights?.glow) laySpace(ctx, view, frame, lights, lights.glow);
+        drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
+      }
+      if (opts.passes.has('stars')) {
+        if (lights?.cores) laySpace(ctx, view, frame, lights, lights.cores);
+        drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'body');
+      }
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
       if ((opts.passes.has('starNames') || measureNames) && starCfg.names) {
         const writes = opts.passes.has('starNames'), arriving = fx?.starNames ?? null;
@@ -496,6 +535,7 @@ export class StarMapRenderer {
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
+    if (deepLayers) this.deepSpace!.finish();
   }
 
   /** (D6000) The sheets of a map seen in 3D, drawn where they are not kept, and laid in space. Returns where its regions are on the picture. */
@@ -503,8 +543,18 @@ export class StarMapRenderer {
    * (D6004) Space itself, behind everything, on the flat map and in 3D: a look chooses how it is drawn
    * (`space.kind`). Another drawing is one more case here.
    */
-  private drawSpace(ctx: CanvasRenderingContext2D, view: View, look: Look, frame: DOMMatrix, parts: { base: boolean; nebula: boolean }): void {
+  private drawSpace(ctx: CanvasRenderingContext2D, view: View, look: Look, frame: DOMMatrix, parts: { base: boolean; nebula: boolean }, space: SpaceLayers | null): void {
     switch (look.kind('space')) {
+      // (D6005) Deep space: the far sky is the first layer, the dust with its light the second (star-space.ts).
+      case 'deep':
+        if (!space) { this.backdrop.draw(ctx, view, look, frame, parts); break; }
+        if (parts.base) {
+          // (Under a picture slid along from another view, where it does not reach.)
+          if (space.approximate) { ctx.save(); ctx.setTransform(frame); ctx.fillStyle = look.str('background.edge'); ctx.fillRect(0, 0, view.width, view.height); ctx.restore(); }
+          laySpace(ctx, view, frame, space, space.sky);
+        }
+        if (parts.nebula) laySpace(ctx, view, frame, space, space.dust);
+        break;
       case 'plain': default: this.backdrop.draw(ctx, view, look, frame, parts);
     }
   }
@@ -982,3 +1032,36 @@ function insideGeo(geo: GeoPermissibleObjects, p: [number, number]): boolean {
   return inside;
 }
 
+
+/** (D6005) The part of the 1,920-wide design the plan's pictures of Deep space were worked out at (a map 1,274 points wide). */
+const SPACE_DESIGN = 1274 / 1920;
+
+/** (D6005) Where Deep space's picture is and how the map lies in it (see `SpaceFrame`): the flat view, turned or not. */
+function spaceFrame(view: View, frame: DOMMatrix): SpaceFrame {
+  const fs = Math.hypot(frame.a, frame.b) || 1, [tx, ty] = view.projection.translate(), k = view.projection.scale() / LY_PER_UNIT;
+  const at = (x: number, y: number): [number, number] => { const p = floorToScreen(view, tx + x * k, ty - y * k); return [p[0] * fs, p[1] * fs]; };
+  const o = at(0, 0), ex = at(1, 0), ey = at(0, 1);
+  const unit = (view.unit / SPACE_DESIGN) * fs, U = view.unit / SPACE_DESIGN;
+  // The far sky turns with the map, slides a third as fast and does not grow with the zoom (as the classic dust does).
+  const c = screenToFloor(view, view.cx, view.cy), a = screenToFloor(view, view.cx + 1, view.cy), b = screenToFloor(view, view.cx, view.cy + 1);
+  const turn: [number, number, number, number] = [a[0] - c[0], a[1] - c[1], b[0] - c[0], b[1] - c[1]];
+  return {
+    w: view.width * fs, h: view.height * fs,
+    map: [ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1]],
+    unit, middle: [view.cx * fs, view.cy * fs], half: [(view.own.w / 2) * fs, (view.own.h / 2) * fs],
+    skyAt: [(-(turn[0] * view.cx + turn[2] * view.cy) - (tx - view.cx) * 0.3) / U, (-(turn[1] * view.cx + turn[3] * view.cy) - (ty - view.cy) * 0.3) / U],
+    skyTurn: turn,
+  };
+}
+
+/** (D6005) One layer of Deep space laid on the picture, over what is there, in the frame as it was handed over. */
+function laySpace(ctx: CanvasRenderingContext2D, view: View, frame: DOMMatrix, layers: SpaceLayers, layer: OffscreenCanvas): void {
+  const fs = Math.hypot(frame.a, frame.b) || 1;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, frame.e, frame.f);
+  ctx.beginPath(); ctx.rect(0, 0, view.width * fs, view.height * fs); ctx.clip();
+  ctx.transform(...layers.lay);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(layer as CanvasImageSource, 0, 0);
+  ctx.restore();
+}

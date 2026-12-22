@@ -88,7 +88,7 @@ function stepLengths(pts: P[]): { steps: number[]; screen: number } {
 }
 
 /** A smooth curve through points (Catmull-Rom), each span cut into `n` steps. */
-function smoothThrough(pts: P[], n = 14, closed = false): P[] {
+export function smoothThrough(pts: P[], n = 14, closed = false): P[] {
   if (pts.length < 3 && !closed) return pts;
   const out: P[] = [];
   const at = (i: number): P => (closed ? pts[(i + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))]);
@@ -643,7 +643,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 /** A region as it was last drawn, for picking it with the mouse (its outline on screen). */
 export interface DrawnRegion { id: string; ring: P[] }
 
-export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
+export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6005) Deep space draws nebulae and rifts itself, as dust: only their names are written here. */ asDust?: boolean; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
 
 /** Distance from a point to the nearest edge of a ring, positive inside. */
 function signedDistance(x: number, y: number, ring: P[]): number {
@@ -731,7 +731,8 @@ export class RegionPainter {
       out.push({ id: region.id, ring: ring.map(([x, y]) => floorToScreen(view, x, y)) });
       const rl = look.region(region.id, region.kind);
       const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}`;
-      const body = this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
+      const dust = !!d.asDust && (region.kind === 'nebula' || region.kind === 'rift');
+      const body = dust ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key);
       if (body) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
@@ -756,7 +757,7 @@ export class RegionPainter {
         ctx.stroke();
         ctx.restore();
       }
-      if (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone') {
+      if (!dust && (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone')) {
         const line = edge === 'none' ? null : edge === 'soft' ? (region.kind === 'hazard' ? 'dashed' : 'solid') : edge;
         if (line) {
           ctx.save();
@@ -772,7 +773,8 @@ export class RegionPainter {
         const size = 18 * u * look.num('regions.nameSize');
         const text = region.name.trim();
         const dark = luminance(String(look.str('background.colour'))) < 0.5;
-        const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', 0.35);
+        // (D6005: over real dust a name is written nearly white, so that it reads on a glowing cloud.)
+        const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', dust ? 0.82 : 0.35);
         ctx.save();
         ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
         ctx.fillStyle = rgba(colour, 0.92);
