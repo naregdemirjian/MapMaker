@@ -4,7 +4,7 @@
 // (plan-map.ts) and its planned events. Nothing is asked of a note: no title, no kind, no folder. The book is a plain value,
 // never changed in place: every change gives a new one that shares all it did not touch, so taking back is putting the one
 // before in its place. It is kept as a file beside the project's database (plan.json), outside the project's history.
-import { fold } from './search.ts';
+import { fold } from './fold.ts';
 
 /**
  * A place of a map: longitude and latitude (a town's and a flat star map's too); in space, the map's own three measures

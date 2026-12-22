@@ -47,6 +47,7 @@ import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { DiaryDialog } from './panels/Diary.tsx';
+import { FindWindow } from './find/Find.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
@@ -56,7 +57,7 @@ import { AddCitiesDialog } from './components/Cities.tsx';
 import { ImportBordersDialog } from './components/ImportBorders.tsx';
 import { SettingsDialog } from './components/Settings.tsx';
 import { NewLayerDialog } from './components/Features.tsx';
-import { DataExportDialog } from './components/Search.tsx';
+import { DataExportDialog } from './components/DataExport.tsx';
 import { EventTypesDialog } from './components/EventTypes.tsx';
 import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
@@ -420,6 +421,7 @@ export function App() {
       {s.dialog === 'zones' && <ZonesDialog />}
       {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
       {s.dialog === 'diary' && sharedLook(<DiaryDialog />)}
+      <FindWindow />
       {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}
