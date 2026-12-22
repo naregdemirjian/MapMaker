@@ -177,6 +177,7 @@ layout(location = 5) in vec4 a_f;
 layout(location = 6) in vec4 a_g;
 uniform vec2 u_size;
 uniform vec2 u_offset;
+uniform vec2 u_view;
 out vec4 v_c;
 out vec4 v_s;
 out vec4 v_p;
@@ -184,8 +185,8 @@ out vec4 v_f;
 out vec4 v_g;
 void main() {
   vec2 px = mix(a_rect.xy, a_rect.zw, a_corner) - u_offset;
-  vec2 clip = px / u_size * 2.0 - 1.0;
-  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+  // (u_view: the points the picture drawn into stands for, more than u_size by one where it is at half size.)
+  gl_Position = vec4(px.x / u_view.x * 2.0 - 1.0, (u_size.y - px.y) / u_view.y * 2.0 - 1.0, 0.0, 1.0);
   v_c = a_c; v_s = a_s; v_p = a_p; v_f = a_f; v_g = a_g;
 }`;
 
@@ -461,6 +462,7 @@ in vec4 v_g;
 uniform sampler2D u_mask;
 uniform int u_masked;
 uniform vec2 u_whole;
+uniform float u_res;
 out vec4 outV;
 const float PI = 3.141592653589793;
 const float BAND = 0.3;
@@ -470,12 +472,19 @@ float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
 float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
 void main() {
-  vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset;
+  vec2 dev = vec2(gl_FragCoord.x * u_res, u_size.y - gl_FragCoord.y * u_res) + u_offset;
   float ground = 1.0;
   if (v_f.z > 0.5 && u_masked == 1) {
     float land = textureLod(u_mask, dev / u_whole, 0.0).a;
-    ground = v_f.z < 1.5 ? land : 1.0 - land;
-    if (ground <= 0.0) discard;
+    if (u_res > 1.5) {
+      // (At half size the coast is cut afterwards, at full size (LIFT): here only what is wholly off its ground is left out.)
+      float lo = land, hi = land;
+      for (int k = 0; k < 4; k++) { float l = textureLod(u_mask, (dev + 2.5 * vec2(k < 2 ? -1.0 : 1.0, k == 0 || k == 2 ? -1.0 : 1.0)) / u_whole, 0.0).a; lo = min(lo, l); hi = max(hi, l); }
+      if ((v_f.z < 1.5 ? hi : 1.0 - lo) <= 0.0) discard;
+    } else {
+      ground = v_f.z < 1.5 ? land : 1.0 - land;
+      if (ground <= 0.0) discard;
+    }
   }
   vec2 sheet = (u_inv * vec3(dev, 1.0)).xy;
   vec2 plane = sheet / u_S + u_origin;
@@ -533,6 +542,29 @@ void main() {
   }
   outV = vec4(v_c.w * f * ground * u_scale, v_c.w * ext * ground * u_scale, 0.0, 1.0);
 }`;
+
+/** (D13005) Many large circles summed at half size, laid back at full size: the coast is cut here, as fine as ever. */
+const LIFT = `#version 300 es
+precision highp float;
+uniform sampler2D u_half;
+uniform vec2 u_hsize;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform vec2 u_whole;
+uniform sampler2D u_mask;
+uniform int u_ground;
+out vec4 outV;
+void main() {
+  vec2 v = texture(u_half, gl_FragCoord.xy / (2.0 * u_hsize)).rg;
+  float ground = 1.0;
+  if (u_ground > 0) {
+    float land = textureLod(u_mask, (vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset) / u_whole, 0.0).a;
+    ground = u_ground == 1 ? land : 1.0 - land;
+  }
+  outV = vec4(v * ground, 0.0, 1.0);
+}`;
+/** Half size is taken when the circles of the new ways cover the picture more than this many times over; a circle smaller than this many points stays at full size. */
+const HALF_OVER = 2.5, HALF_LEAST = 48;
 
 const COLOUR_VERTEX = `#version 300 es
 in vec2 a_pos;
@@ -650,6 +682,9 @@ class FieldGL {
   private quad: WebGLBuffer; private inst: WebGLBuffer; private tri: WebGLBuffer;
   private vaoAcc: WebGLVertexArrayObject; private vaoColour: WebGLVertexArrayObject;
   private fbo: WebGLFramebuffer; private tex: WebGLTexture; private size = [0, 0];
+  private lift: WebGLProgram; private ul: Record<string, WebGLUniformLocation | null> = {}; private fboHalf: WebGLFramebuffer; private texHalf: WebGLTexture; private sizeHalf = [0, 0];
+  /** How many sources the last sum drew at half size (for tests and measuring). */
+  lastHalf = 0;
   private ua: Record<string, WebGLUniformLocation | null> = {};
   private ua2: Record<string, WebGLUniformLocation | null> = {};
   private uc: Record<string, WebGLUniformLocation | null> = {};
@@ -688,7 +723,9 @@ class FieldGL {
     this.outline = program(COLOUR_VERTEX, OUTLINE);
     for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour', 'u_mask', 'u_masked', 'u_whole', 'u_size', 'u_offset', 'u_dash']) this.uo[n] = gl.getUniformLocation(this.outline, n);
     this.acc3 = program(VERTEX_WAYS, ACCUMULATE_WAYS);
-    for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) this.ua3[n] = gl.getUniformLocation(this.acc3, n);
+    for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole', 'u_view', 'u_res']) this.ua3[n] = gl.getUniformLocation(this.acc3, n);
+    this.lift = program(COLOUR_VERTEX, LIFT);
+    for (const n of ['u_half', 'u_hsize', 'u_size', 'u_offset', 'u_whole', 'u_mask', 'u_ground']) this.ul[n] = gl.getUniformLocation(this.lift, n);
     // The sources: a unit square, drawn once for each (its rectangle and settings per instance).
     this.vaoAcc = gl.createVertexArray()!;
     gl.bindVertexArray(this.vaoAcc);
@@ -738,6 +775,8 @@ class FieldGL {
     gl.bindVertexArray(null);
     this.fbo = gl.createFramebuffer()!;
     this.tex = gl.createTexture()!;
+    this.fboHalf = gl.createFramebuffer()!;
+    this.texHalf = gl.createTexture()!;
   }
 
   static create(): FieldGL | null {
@@ -932,13 +971,71 @@ class FieldGL {
       gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
       gl.activeTexture(gl.TEXTURE0);
       const data = new Float32Array(ways.length * FLOATS_WAYS);
-      ways.forEach((s, i) => {
-        const fm = s.form;
-        data.set([...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, 1, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0, ...s.ways!], i * FLOATS_WAYS);
-      });
+      const rowOf = (s: FieldInstance): number[] => { const fm = s.form; return [...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, 1, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0, ...s.ways!]; };
+      ways.forEach((s, i) => data.set(rowOf(s), i * FLOATS_WAYS));
       gl.bindBuffer(gl.ARRAY_BUFFER, this.instWays);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, ways.length);
+      // (Many large circles over one another, hundreds of droughts: summed at half size, a quarter of the work, and
+      // laid back with the coast cut at full size. Smooth things; the difference is not seen.)
+      const side = (s: FieldInstance, k: 0 | 1): number => Math.max(0, Math.min(s.rect[k + 2], offset[k] + (k ? h : w)) - Math.max(s.rect[k], offset[k]));
+      const large = (s: FieldInstance): boolean => !s.line && !s.plume && Math.min(s.rect[2] - s.rect[0], s.rect[3] - s.rect[1]) >= HALF_LEAST;
+      let over = 0;
+      if (this.floats) for (const s of ways) if (large(s)) over += side(s, 0) * side(s, 1);
+      const half = over > HALF_OVER * w * h, fine = half ? ways.filter((s) => !large(s)) : ways;
+      this.lastHalf = half ? ways.length - fine.length : 0;
+      const draw = (from: number, n: number, res: 1 | 2, cw: number, ch: number): void => {
+        gl.uniform2f(ua.u_view, cw * res, ch * res);
+        gl.uniform1f(ua.u_res, res);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(from * FLOATS_WAYS, (from + n) * FLOATS_WAYS), gl.STREAM_DRAW);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+      };
+      if (!half) draw(0, ways.length, 1, w, h);
+      else {
+        // (In order: those at full size, then those at half size, ground by ground.)
+        const order = [...fine, ...[0, 1, 2].flatMap((g) => ways.filter((s) => large(s) && (mask ? s.form?.ground ?? 0 : 0) === g))];
+        order.forEach((s, i) => data.set(rowOf(s), i * FLOATS_WAYS));
+        if (fine.length) draw(0, fine.length, 1, w, h);
+        const cw = Math.ceil(w / 2), ch = Math.ceil(h / 2);
+        if (this.sizeHalf[0] !== cw || this.sizeHalf[1] !== ch) {
+          gl.bindTexture(gl.TEXTURE_2D, this.texHalf);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, cw, ch, 0, gl.RG, gl.HALF_FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboHalf);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texHalf, 0);
+          this.sizeHalf = [cw, ch];
+        }
+        let from = fine.length;
+        for (const g of [0, 1, 2]) {
+          let n = 0;
+          while (from + n < order.length && (mask ? order[from + n].form?.ground ?? 0 : 0) === g) n++;
+          if (!n) continue;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboHalf);
+          gl.viewport(0, 0, cw, ch);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.bindVertexArray(this.vaoWays);
+          gl.useProgram(this.acc3);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.instWays);
+          draw(from, n, 2, cw, ch);
+          from += n;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+          gl.viewport(0, 0, w, h);
+          gl.bindVertexArray(this.vaoColour);
+          gl.useProgram(this.lift);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.texHalf);
+          gl.uniform1i(this.ul.u_half, 0);
+          gl.uniform1i(this.ul.u_mask, 2);
+          gl.uniform2f(this.ul.u_hsize, cw, ch);
+          gl.uniform2f(this.ul.u_size, w, h);
+          gl.uniform2f(this.ul.u_offset, offset[0], offset[1]);
+          gl.uniform2f(this.ul.u_whole, whole[0], whole[1]);
+          gl.uniform1i(this.ul.u_ground, g);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+      }
     }
     // The spreads (D103), one at a time, each with its grid.
     // (D13005: those of the new ways with their own program, after the others.)
