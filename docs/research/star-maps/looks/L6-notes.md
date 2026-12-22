@@ -45,8 +45,7 @@ Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot
   frame room, sign sizes), `test/star-atlas.test.ts`, `e2e/star-atlas.e2e.ts`.
 - What the next templates' builders must know:
   - A new template makes the gallery's template count one more. Tests that count them: `test/star-look.test.ts` (now
-    counts the ten classic looks instead), `test/star-space.test.ts` line 25 and `e2e/star-space.e2e.ts` line 86 (both
-    still say 1: **they fail until the Deep-space session changes them to 2**; not mine to edit),
+    counts the ten classic looks instead), `test/star-space.test.ts` and `e2e/star-space.e2e.ts` (the Deep-space session has loosened both),
     `e2e/star-map.e2e.ts` (12 gallery pictures) and `e2e/star-atlas.e2e.ts` (2 template cards).
   - The pinned test compares a classic look's name without a trailing " (classic)".
   - `frame.kind` is in use now: furniture is set in by `frameRoom(look)`; the app's view buttons and hud lift by
