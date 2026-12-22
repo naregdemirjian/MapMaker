@@ -214,6 +214,10 @@ export function makeFrame(o: FrameOptions): Frame {
   // The Sun on the screen, and how much of it shows (for the lens's spikes).
   let sunScreen: Vec3 = [0, 0, 0], corona = 0, filter = 1, vis = 0, close = 0, rs = 0, across = 0, moonLets = 1;
   const sp = project(cam, W, H, Sun);
+  // (D1005) How wide the star is against the picture, wherever its middle is: a large star's face and halo go by it
+  // (by `across`, which holds only with its middle in or near the picture, the halo went out as the star was turned
+  // half out of the picture).
+  const wide = o.sunAt || o.sunHidden ? 0 : (2 * (star ? Math.asin(Math.min(1, Rstar / camDist)) : A.R_SUN / camDist)) / (cam.fov * RAD);
   if (!o.sunHidden && sp) {
     const toS = sub(Sun, cam.eye);
     rs = star ? Math.asin(Math.min(1, Rstar / len(toS))) : A.R_SUN / len(toS);
@@ -233,7 +237,9 @@ export function makeFrame(o: FrameOptions): Frame {
         across = (2 * rs) / (cam.fov * RAD);
         const shows = smooth(0.03, 0.1, vis) * (sp[0] > 0 && sp[0] < W && sp[1] > 0 && sp[1] < H ? 1 : 0);
         const on = smooth(0.015, 0.03, across) * shows;
-        if (on > 0 && !light) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+        // (D1001: not for an invented planet's own star: the filter blacked out the planet of a close star whenever
+        // the star was in the picture. With everything visible it stays lit.)
+        if (on > 0 && !light && !star) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
         // (D1001) The eye's own: through a long lens only (in an ordinary view a star dazzles, and is not looked into).
         close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
       }
@@ -241,11 +247,19 @@ export function makeFrame(o: FrameOptions): Frame {
   }
   const look: Look = { ...DEFAULT_LOOK, ...o.look, coronaGain: Math.max(o.look?.coronaGain ?? 0, corona) };
   const lit = o.sunHidden ? 0 : 1;
-  let E: Vec3, L: Vec3, cap = 0, halo: Vec3 = [0, 0, 0], gain = 1, glare: Frame['glare'] = null, starsTrue: Frame['starsTrue'] = null;
+  let E: Vec3, L: Vec3, cap = 0, contrast = 1, halo: Vec3 = [0, 0, 0], gain = 1, glare: Frame['glare'] = null, starsTrue: Frame['starsTrue'] = null;
   if (!light) {
     const Ls = Math.min((1 / omega) * (Rstar / Rs) ** 2, 3e4);
     E = [lit, lit, lit];
     L = star ? scale(tint, Ls * lit) : [Ls * lit, Ls * lit, Ls * lit];
+    // (D1005) An invented star large in the picture, with everything visible: its face held where its shapes show and
+    // its halo, as under the eye (it was a flat disc). A small one keeps its glow; the real Sun is as it was.
+    const big = star ? smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], wide) : 0;
+    if (big > 0 && lit) {
+      cap = Math.pow(Ls * Math.max(tint[0], tint[1], tint[2]), 1 - big) * Math.pow(FACE_SHOWN, big);
+      contrast = 1 + (FACE_CONTRAST - 1) * big;
+      halo = scale(tint, Math.min(Ls, HALO.most * FACE_SHOWN) * big * (o.light?.glare ?? 1) * moonLets);
+    }
   } else {
     const eye = light.camera === 'eye', S = Math.max(0, light.S);
     // (As the eye, the star's colour half way to white: the eye lives in its light.)
@@ -265,15 +279,19 @@ export function makeFrame(o: FrameOptions): Frame {
     // corona and its glare go by its true light.)
     L = scale(shown, Math.min(faceTrue * gain, 1e30) * lit);
     cap = eye ? FACE_SHOWN : FACE_TRUE;
-    // A star large in the picture: a halo along its edge in place of the glare about a point (less as the Moon hides it).
-    const big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], across) * light.glare;
+    contrast = FACE_CONTRAST;
+    // A star large in the picture: a halo along its edge in place of the glare about a point (less as the Moon hides
+    // it; none through the long lens the eye closes for: there the star's face alone is looked at, as through a filter).
+    const big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], wide) * light.glare * (eye ? 1 - close : 1);
     if (big > 0 && lit) halo = scale(shown, Math.min(faceTrue * gain, HALO.most * cap) * big * moonLets);
-    // The sky's stars and the night's lights: in true light, and never dimmer than the look has them unless asked.
-    const tg = TRUE_GLOW * gain * light.stars, starGain = light.trueSky ? tg : Math.max(look.starGain, tg);
-    if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : look.starGain / starGain };
+    // The sky's stars and the night's lights: in true light, and never dimmer than the look has them unless asked
+    // (the look's own dim with the eye closed for a star's face, as D446's filter dimmed them).
+    const floorStars = look.starGain * squint, floorLights = look.lights * squint;
+    const tg = TRUE_GLOW * gain * light.stars, starGain = light.trueSky ? tg : Math.max(floorStars, tg);
+    if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : floorStars / starGain };
     const tl = TRUE_LIGHTS * gain * light.lights;
     look.starGain = starGain;
-    look.lights = light.trueSky ? tl : Math.max(look.lights, tl);
+    look.lights = light.trueSky ? tl : Math.max(floorLights, tl);
     // The star's glare, in proportion to its light as shown where the camera is (less through the world's air, and as
     // much of its disc is hidden); a star large in the picture has none: its own light spreads as the picture's glow.
     // Nor one outside the picture (it fades over a tenth of the picture's width past the edge).
@@ -301,7 +319,7 @@ export function makeFrame(o: FrameOptions): Frame {
     atmosphere: { ...atmosphere, sunAng },
     camera: { right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov },
     planet: { c: sub(P, cam.eye), frame: axes.frame, pole: axes.pole, kind: w.kind },
-    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: Rs, E, L, cap, contrast: light ? FACE_CONTRAST : 1, halo, edge: Math.asin(Math.min(1, Rs / camDist)), face },
+    sun: { c: sub(Sun, cam.eye), p: sub(Sun, P), m: M ? sub(Sun, M) : [0, 0, 0], R: Rs, E, L, cap, contrast, halo, edge: Math.asin(Math.min(1, Rs / camDist)), face },
     moon: M ? {
       c: sub(M, cam.eye), p: sub(M, P), pm: sub(P, M), R: A.R_MOON, frame: moonAxes(M, P, m.jdTT), albedo: 0.45, relief: 1.5,
       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,

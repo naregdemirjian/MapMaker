@@ -69,6 +69,14 @@ export function adaptedColour(c: Vec3, k = 0.5): Vec3 {
  * the day's setting: the Earth by day is drawn as it always was.
  */
 export const DARK_BELOW = 0.05, DARK_STOPS = { look: 8, trueSky: 18 };
+/**
+ * The most the eye may open in the dark (stops): by the sky asked for, and not at all where the solar system's map
+ * shows (`solar`, 0 to 1: how far that map has come in, beyond the Moon). Its lines and names are to be read there,
+ * and an eye opened to the dark would lay the Sun's glare over the inner planets (D1005).
+ */
+export function darkMost(trueSky: boolean, solar: number): number {
+  return (trueSky ? DARK_STOPS.trueSky : DARK_STOPS.look) * (1 - clamp(solar, 0, 1));
+}
 /** How far the eye should open (stops) for a meter's reading `peak` taken with the eye open by `used` stops. */
 export function darkTarget(peak: number, used: number, most: number): number {
   const p0 = Math.max(peak, 0) / Math.pow(2, used);

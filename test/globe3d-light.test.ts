@@ -9,6 +9,7 @@ import type { Atmosphere, Frame, Slot } from '../src/globe3d/renderer.ts';
 import { makeFrame, starShare, lookAt, earthAxes, moonAxes, project, cover, angle, eclipsesPossible, EARTH_AIR, DEFAULT_LOOK, air, type FrameOptions, type LightOptions } from '../src/globe3d/scene.ts';
 import { EARTH, PLANETS, inventedWorld, worldOf } from '../src/globe3d/worlds.ts';
 import * as L from '../src/globe3d/light.ts';
+import { farWeights } from '../src/globe3d/far.ts';
 import { cleanSettings, cleanLooks, planetLookOf, lightText, DEFAULT_SETTINGS, PLANET_LOOK_KEYS, CAMERAS, TRUE_MARKS, TRUE_STOPS } from '../src/globe3d/settings.ts';
 
 const RAD = Math.PI / 180;
@@ -289,6 +290,21 @@ test("an invented planet's own star: its size in the sky, its colour, its face; 
   assert.ok(lumOf(f.sun.halo) > 0 && lumOf(f.sun.halo) <= Math.min(lumOf(f.sun.L), L.HALO.most * L.FACE_SHOWN) + 1e-9, `${f.sun.halo}`);
   assert.ok(Math.abs(f.sun.edge - Math.asin(w.star!.R / len(sub(sunAt, o.cam.eye)))) < 1e-12);
   assert.deepEqual(makeFrame({ ...o, light: eye(S, { glare: 0 }) }).sun.halo, [0, 0, 0], 'none with the glare off');
+  // Its halo goes by its size, wherever its middle is (D1005): turned half out of the picture the star keeps it.
+  const ds = normalize(sub(sunAt, o.cam.eye)), side = normalize(cross(ds, normalize(o.cam.eye)));
+  const aside = lookAt(o.cam.eye, add(o.cam.eye, add(scale(ds, Math.cos(50 * RAD)), scale(side, Math.sin(50 * RAD)))), normalize(o.cam.eye), 58);
+  const at = project(aside, WH.W, WH.H, sunAt);
+  assert.ok(!at || at[0] < -0.2 * WH.W || at[0] > 1.2 * WH.W, `its middle is well outside the picture: ${at}`);
+  assert.ok(starShare(aside, WH.W, WH.H, sub(sunAt, aside.eye), w.star!.R, scale(aside.eye, -1), w.R) > 0.05, 'and part of it inside');
+  assert.ok(lumOf(makeFrame({ ...o, cam: aside, light: eye(S) }).sun.halo) > 0, 'its halo stays');
+  // With everything visible, and for no camera asked (D1005): its face held where its shapes show too, with its halo
+  // (it was a flat disc there); its planet lit as before.
+  for (const light of [undefined, { ...eye(S), camera: 'visible' as const }]) {
+    const v = makeFrame({ ...o, light });
+    assert.ok(Math.abs(v.sun.cap - L.FACE_SHOWN) < 1e-9 && v.sun.contrast === L.FACE_CONTRAST, `${v.sun.cap} ${v.sun.contrast}`);
+    assert.ok(lumOf(v.sun.halo) > 0 && lumOf(v.sun.halo) <= L.HALO.most * L.FACE_SHOWN * 1.2, `${v.sun.halo}`);
+    assert.deepEqual([v.sun.E, v.exposure, v.light.gain, v.glare], [[1, 1, 1], 5.5, 1, null]);
+  }
   // (A star small in the sky covers nothing of the picture: the Sun from the Earth.)
   assert.equal(starShare(o.cam, WH.W, WH.H, [A.AU_KM, 0, 0], A.R_SUN, scale(o.cam.eye, -1), w.R), 0);
   // At the setting for the Earth by day, the blank truth: 315,000 times white.
@@ -316,6 +332,11 @@ test("a red dwarf's sun in an ordinary view does not black its planet out; the S
   const f = makeFrame({ ...o, light: eye(S) });
   assert.equal(f.exposure, 5.5);
   assert.ok(Math.abs(f.light.gain - L.eyeGain(S)) < 1e-12, 'now the eye does not close');
+  // With everything visible neither (the filter is the real Sun's alone now): its planet stays lit.
+  assert.equal(makeFrame({ ...o, light: { ...eye(S), camera: 'visible' } }).exposure, 5.5);
+  assert.equal(makeFrame(o).exposure, 5.5);
+  // (A star this small keeps its glow there, as the Sun's: its face is not held, and it has no halo.)
+  assert.deepEqual([makeFrame(o).sun.cap, makeFrame(o).sun.contrast, makeFrame(o).sun.halo], [0, 1, [0, 0, 0]]);
   assert.ok(f.glare && f.glare.E[0] > f.glare.E[2] && f.glare.E[0] > 0.3, `and its glare is that of its light, red: ${f.glare?.E}`);
   // The Earth's Sun through a 3 degree lens with the Moon before it: the eye closes as the filter did.
   const ecl = new Date(D('2026-08-12T17:46:00Z').getTime() - 1800e3);
@@ -324,6 +345,10 @@ test("a red dwarf's sun in an ordinary view does not black its planet out; the S
   assert.ok(g.light.gain < 2e-3, `the eye closed: ${g.light.gain}`);
   assert.ok(Math.abs(g.sun.L[0] - L.FACE_SHOWN) < 1e-6, "until the Sun's face shows its shapes");
   assert.equal(g.exposure, 5.5 , 'and no filter beside it');
+  // ...and the picture is the Sun's face alone, as through the filter: no halo beside it, the sky's stars dimmed with it.
+  const before = frameBefore({ ...WH, cam: camInShadow(D('2026-08-12T17:46:00Z'), 3), date: ecl, textures: {} });
+  assert.deepEqual(g.sun.halo, [0, 0, 0], 'no halo through the long lens');
+  assert.ok(g.look.starGain < 1e-3 * before.look.starGain, `the stars dimmed with the eye: ${g.look.starGain} of ${before.look.starGain}`);
   // The same Sun, as large in the picture, through an ordinary wide lens would not close it (no such view on the Earth; a larger sun's).
   assert.equal(makeFrame({ ...o, cam: { ...o.cam, fov: 40 }, light: eye(S) }).light.gain, L.eyeGain(S));
 });
@@ -345,6 +370,15 @@ test("the eye in the dark: it opens until the brightest lit thing shows, no furt
   let y = 0, n = 0; while (y !== 8 && n < 2000) { y = L.easeEye(y, 8, 1 / 60); n++; }
   assert.ok(y === 8 && n < 600, `it arrives (${n} frames)`);
   assert.equal(L.easeEye(2, 2, 0.5), 2);
+  // How far it may open: by the sky asked for; not at all where the solar system's map shows (its names are to be
+  // read there, and the Sun's glare would lie over the inner planets); again among the nearby stars.
+  assert.deepEqual([L.darkMost(false, 0), L.darkMost(true, 0), L.darkMost(true, 1), L.darkMost(false, 0.5)], [8, 18, 0, 4]);
+  const most = (km: number) => L.darkMost(true, farWeights(km).solar);
+  assert.equal(most(A.R_EARTH + 400), 18, 'in low orbit');
+  assert.equal(most(384400), 18, "at the Moon's distance");
+  assert.equal(most(4.5e8), 0, 'the inner planets on the map');
+  assert.equal(most(9e9), 0, 'the whole solar system');
+  assert.equal(most(4 * 9.4607e12), 18, 'among the nearby stars');
 });
 
 test("the star's glare: in proportion to its light where the camera is, dimmed by air and by what hides it, none in everything visible", () => {

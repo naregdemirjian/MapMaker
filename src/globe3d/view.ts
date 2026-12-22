@@ -6,12 +6,12 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, QUICK, SHARP, STILL, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type LightOptions } from './scene.ts';
-import { darkTarget, easeEye, DARK_STOPS, EYE_HOLDS } from './light.ts';
+import { darkTarget, darkMost, easeEye, EYE_HOLDS } from './light.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
-import { ownSky, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
+import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
 import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, type GlobeSettings, type Stats, type SpeedRow, type Preset };
@@ -465,14 +465,16 @@ export class GlobeView {
     };
   }
   /** (D1001) How far the eye may open in the dark (stops). */
-  private eyeMost(): number { return this.settings.trueSky ? DARK_STOPS.trueSky : DARK_STOPS.look; }
+  private eyeMost(view: C.View = this.view, time = this.settings.time): number {
+    return darkMost(this.settings.trueSky, farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar);
+  }
   /**
    * (D1001) Where the eye should head after a reading; the same, unless the reading asks for clearly more or less (or
    * for the day's setting again). A reading of a quick frame (drawn while something moves) must ask for much more or
    * less: it reads a little otherwise than the sharp frame that follows, and the two would send the eye to and fro.
    */
-  private eyeHeading(peak: number, used: number, heading: number, sharp = true): number {
-    const t = darkTarget(peak, used, this.eyeMost());
+  private eyeHeading(peak: number, used: number, heading: number, sharp = true, most = this.eyeMost()): number {
+    const t = darkTarget(peak, used, most);
     return Math.abs(t - heading) > (sharp ? EYE_HOLDS : 4 * EYE_HOLDS) || (t === 0 && heading !== 0 && sharp) ? t : heading;
   }
 
@@ -564,7 +566,7 @@ export class GlobeView {
   /** Whether the picture on the screen is the eye's settled one (always, under the other cameras): for tests and pictures. */
   settled(): boolean {
     const e = this.eye;
-    if (this.settings.camera !== 'eye' || lampLit(this.settings.mapLook)) return true;
+    if (this.settings.camera !== 'eye') return true;
     return !this.renderer.meterPending && e.read === this.drawn && e.stops === e.target && e.shown === e.stops;
   }
   /**
@@ -581,7 +583,7 @@ export class GlobeView {
       r.render(f, { ...SHARP, scale: 1 });
       const peak = r.meterNow();
       if (peak === null) return stops;
-      const t = darkTarget(peak, stops, this.eyeMost());
+      const t = darkTarget(peak, stops, this.eyeMost(view, time));
       if (Math.abs(t - stops) < 0.05) return t;
       stops = t;
     }
@@ -895,7 +897,7 @@ export class GlobeView {
     else eye = { i, stops: easeEye(eye.stops, eye.target, 1 / f.fps), target: eye.target };
     const frame = this.frame(f.W, f.H, view, time, eye?.stops ?? 0);
     r.render(frame, q, Math.max(1, Math.ceil((f.W * f.H * q.scale * q.scale) / (r.software ? 0.25e6 : 2e6))));
-    if (eye && frame.meter) { const peak = r.meterNow(); if (peak !== null) eye.target = this.eyeHeading(peak, eye.stops, eye.target); }
+    if (eye && frame.meter) { const peak = r.meterNow(); if (peak !== null) eye.target = this.eyeHeading(peak, eye.stops, eye.target, true, this.eyeMost(view, time)); }
     this.filmEye = eye;
     return { view, time, at: C.projector(view, f.W, f.H), far: this.farCamera(view, time) };
   }
