@@ -29,8 +29,7 @@ templates must not have to edit the renderer or the screen.
 (34 pictures): **largest difference 0**. Layers stacked against the full picture: flat largest 4 of 255 (mean
 0.24), 3D largest 28 (mean 0.29); the means are rounding where the translucent parchment is laid on as a layer of
 its own, no part is missing. A border in motion: six days, at least four pictures. Each of the 33 settings
-changes the picture. `npm test`: 2,028 pass, 1 fails (`test/ui-style.test.ts`, spacing in `star.css`, the look
-panel's file, not this step's). `test/star-antique.test.ts` 6, `e2e/star-antique.e2e.ts` 8 steps.
+changes the picture. `npm test`: 2,046 pass, none fails. `test/star-antique.test.ts` 6, `e2e/star-antique.e2e.ts` 8 steps.
 **Faults found.** The ruler's numbers had no room in the first build: mended. `e2e/star-atlas.e2e.ts` failed before
 this step too (layers largest 4, mark 3; its probe read cover where the frame is solid): mended, 8 of 8.
 `e2e/star-map.e2e.ts` 20 of 20.
@@ -45,9 +44,7 @@ Pictures: `L7-whole`, `-whole-large`, `-closer`, `-3d`, `-real-stars`, `-real-3d
 
 ## For the area's page
 
-- **L7 is built**: template "Antique chart" (`antique-chart`); Old Chart unchanged. **Not joined into
-  `claude/new-features`**: `npm test` has one failure (`test/ui-style.test.ts`: `star.css` lines 195 to 199,
-  `.mood-grid`, `.mood-card`, `.mood-picture` spacing), which is the look panel's.
+- **L7 is built and joined**: template "Antique chart" (`antique-chart`); Old Chart unchanged.
 - New files: `src/render-engine/star-templates.ts` (the table), `src/render-engine/star-antique.ts` (the drawings),
   `src/star-look/frame-room.ts`, `src/star-look/chart-marks.ts` (pure), `test/star-antique.test.ts`,
   `e2e/star-antique.e2e.ts`.
