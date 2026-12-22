@@ -20,10 +20,20 @@ export interface Theme {
   /** The palette of power colours that suits it (see colour.ts), if any. */
   palette?: string;
   builtin: boolean;
+  /**
+   * (D6004) Of the shipped themes: a template (a drawing of its own, for one purpose) or one of the ten classic
+   * looks (one drawing in other colours). A theme of the user's own has none.
+   */
+  family?: ThemeFamily;
 }
+
+export type ThemeFamily = 'template' | 'classic';
 
 /** Deep Field, the default: every other shipped theme is written as its differences from this. */
 const BASE: LookValues = {
+  // (D6004) Every part drawn as the classic looks always were (the values of DRAWINGS in fields.ts).
+  'space.kind': 'plain', 'stars.kind': 'dots', 'territory.kind': 'glow', 'routes.kind': 'lines', 'frame.kind': 'none',
+
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
   'background.dust': 0.5, 'background.dustColour': '#c8d4ff', 'background.corners': 0.5, 'background.cornerColour': '#000000', 'background.grain': 0, 'background.scan': 0,
@@ -116,13 +126,22 @@ export function routeKindsFor(v: LookValues): Record<string, LookValues> {
   };
 }
 
-function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}): Theme {
+function theme(id: string, name: string, note: string, diff: LookValues, palette?: string, kinds: Partial<Record<StarKind, LookValues>> = {}, family: ThemeFamily = 'classic'): Theme {
   const given = { ...BASE, ...diff };
   const values = { ...derivedValues(given), ...given };
-  return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: routeKindsFor(values), palette, builtin: true };
+  return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: routeKindsFor(values), palette, builtin: true, family };
 }
 
+/**
+ * The theme of a map that stores none. **Never change it**: a map kept in Deep Field stores no theme at all
+ * (`storedLook`), so this is what "none" means for every kept map, for ever.
+ */
 export const DEFAULT_THEME = 'deep-field';
+/**
+ * (D6004) The theme a new star map starts in. `createStarMap` writes it into the new map whenever it is not
+ * DEFAULT_THEME, so changing it changes new maps only.
+ */
+export const NEW_MAP_THEME: string = 'deep-field';
 
 export const THEMES: Theme[] = [
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
