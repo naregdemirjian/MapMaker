@@ -44,9 +44,9 @@ export const CAMERAS: Array<{ id: CameraKind; name: string; hint: string }> = [
  * (D1001) True brightness: the camera's one fixed setting, in stops (doublings) from the setting for the Earth by day,
  * and the marks named on its scale. More stops: more light let in.
  */
-export const TRUE_STOPS = { min: -16, max: 22 };
+export const TRUE_STOPS = { min: -24, max: 22 };
 export const TRUE_MARKS: Array<{ id: string; name: string; stops: number; hint: string }> = [
-  { id: 'star', name: 'A star’s face', stops: -15, hint: 'Set for the face of a star like the Sun: its shapes show, everything else is black' },
+  { id: 'star', name: 'A star’s face', stops: -15, hint: 'Set for the face of a star like the Sun: its shapes show, everything else is black. A hotter star’s face needs a few stops less still' },
   { id: 'earth', name: 'The Earth by day', stops: 0, hint: 'Set for sunlit ground on the Earth: no stars show, as in photographs from orbit' },
   { id: 'lights', name: 'City lights', stops: 15, hint: 'Set for a city at night: its lights and the bright stars show, anything sunlit is burnt out' },
   { id: 'starlight', name: 'Starlight', stops: 20, hint: 'Set for the night sky: the stars and the Milky Way show' },
