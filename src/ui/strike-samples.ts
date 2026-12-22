@@ -120,7 +120,7 @@ export function strikeScene(o: StrikeWish, W: number, H: number): StrikeScene {
       const ev = world.get('event', [...disasterThings(world).values()][0].eventId ?? '');
       if (ev && o.own!.event) world.applyDiffs([{ table: 'event', before: ev, after: { ...ev, name: o.own!.event } }]);
     } else if (several) SEVERAL.forEach(([x, y], i) => one(at(x * W, y * h), daysOn(T0, i / 24), PLAIN_SEED + 7 * i));
-    else if (many) cmd.addDisasterScatter(world, { spaceId, disaster: 'nuclear', least: kt / 5, most: kt, windDeg, path: [at(-0.36 * W, 0.04 * h), at(0.36 * W, -0.04 * h)], widthKm: (0.72 * h) / ppk, count: 60, spreadDays: 0.5, t: T0, seed: 5, look });
+    else if (many) cmd.addDisasterScatter(world, { spaceId, disaster: 'nuclear', least: kt / 5, most: kt, windDeg, path: [at(-0.26 * W, 0.03 * h), at(0.26 * W, -0.03 * h)], widthKm: (0.42 * h) / ppk, count: 60, spreadDays: 0.5, t: T0, seed: 5, look });
     else one([0, 0], T0, PLAIN_SEED);
     place = { key, world, engine: new Engine(world), spaceId, ids: [...disasterThings(world).keys()], look: '' };
     kept = null;

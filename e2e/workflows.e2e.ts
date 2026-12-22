@@ -8980,6 +8980,73 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Nuclear strikes on the stage (D7007): one press in the Library, an example played again and again; its three looks and their parts, pressed on the stage; what every new strike gets, placed with the tool; one alone and on the map; a look with a name, changed for all; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await store('s.journal.head')) as number;
+    /** The look of each strike of the map, by its place from west to east. */
+    const looks = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, seen = new Map<string, string>(); const find = (o: any, id: string) => { if (!o || typeof o !== 'object') return; if (o.appearance) { seen.set(id, `${o.appearance} ${o.style?.sign ?? ''}${o.style?.disc === false ? ' bare' : ''}${o.wears ? ' worn' : ''}`); return; } for (const v of Object.values(o)) find(v, (o as any).id ?? id); }; for (const f of s.world.all('feature')) if (f.id > '') find(typeof f.style === 'string' ? JSON.parse(f.style) : f.style, f.id); return [...seen.values()]; });
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    const before = await steps(), others = (await looks()).length;
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('dock-tab-library').click();
+    await page.getByTestId('library-strikes').click();
+    const stage = page.getByTestId('strike-stage'), pic = () => stage.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await stage.waitFor();
+    const a = await pic();
+    let b = a;
+    for (let i = 0; i < 40 && b === a; i++) { await page.waitForTimeout(100); b = await pic(); }
+    assert.notEqual(a, b, 'the example plays');
+    // Held where it is: the cloud pressed on the stage opens its part.
+    await page.getByTestId('loop-play').click();
+    await page.getByTestId('strike-look-realistic').click();
+    await page.getByTestId('loop-slider').fill('8');
+    const r = (await stage.boundingBox())!;
+    await page.mouse.move(r.x + r.width / 2 + 4, r.y + r.height / 2);
+    await page.waitForFunction(() => document.querySelector('[data-testid=stage-tag]')?.textContent === 'Cloud');
+    await page.mouse.down(); await page.mouse.up();
+    assert.equal(await store('s.lookPart'), 'cloud');
+    await page.getByTestId('strike-look-rings').click();
+    await page.getByTestId('part-rings').waitFor();
+    // What every new strike gets: a symbol with another sign, kept under a name.
+    await page.getByTestId('strike-look-symbol').click();
+    await page.getByTestId('part-sign').click();
+    await page.getByTestId('strike-sign-burst').click();
+    await page.getByTestId('strike-new').click();
+    await page.getByTestId('strike-new-name').fill('First strike');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('library-look-First strike').waitFor();
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 60, lat: 52, zoom: 5, rotation: 0, projection: 'equirectangular' }));
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    const sites: LL[] = [[58, 52], [62, 52]];
+    for (const site of sites) { const at = await h.toPage(site); await page.mouse.click(at[0], at[1]); await h.saved(); }
+    await page.getByTestId('disaster-panel').waitFor();
+    assert.deepEqual((await looks()).filter((l) => l.endsWith('worn')), ['symbol burst worn', 'symbol burst worn']);
+    // One pressed on the map: alone, then on the map; its look changed for both that wear it.
+    await page.getByTestId('tool-select').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
+    await page.getByTestId('studio-looks').click();
+    const at = await h.toPage(sites[1]!);
+    await page.mouse.click(at[0], at[1]);
+    await stage.waitFor();
+    assert.equal(await page.getByTestId('strike-look').locator('option:checked').textContent(), 'First strike');
+    await h.screenshot('strike-stage');
+    await page.getByTestId('look-change').selectOption('all');
+    await page.getByTestId('part-sign').click();
+    await page.getByTestId('strike-disc').click();
+    assert.deepEqual((await looks()).filter((l) => l.endsWith('worn')), ['symbol burst bare worn', 'symbol burst bare worn']);
+    await page.getByTestId('stage-on-map').click();
+    await stage.waitFor({ state: 'detached' });
+    await page.getByTestId('loop-bar').waitFor();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    while ((await steps()) > before) { const n = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === n; i++) await page.waitForTimeout(50); await h.saved(); }
+    assert.equal((await looks()).length, others);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('A design saved as an effect (D250): a country\'s stack of effects saved from the Looks studio, under Saved by you; given to another country; renamed and forgotten; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
