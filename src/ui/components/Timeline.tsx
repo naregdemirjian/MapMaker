@@ -318,8 +318,8 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   const roomy = h >= RULER + stripOpen + 60;
   const otherOpen = roomy && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut'));
   const toggleOther = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
-  /** (D575, timeline-51) The Chapters tab in front beside the timeline (its show-and-hide list is there). */
-  const groupsInFront = (() => { const g = holderOf(s.dockNow(), 'groups'); return !!g && g.active === 'groups' && !(('folded' in g) && g.folded); })();
+  /** (D575, timeline-51) The Story list in front beside the timeline, by chapter (which are shown is chosen there). */
+  const groupsInFront = s.storyBy === 'chapter' && (() => { const g = holderOf(s.dockNow(), 'story'); return !!g && g.active === 'story' && !(('folded' in g) && g.folded); })();
   /** (D518, timeline-19) A new event being named where empty time was double-clicked. */
   const [naming, setNaming] = useState<null | { x: number; y: number; t: Instant; end?: Instant; group: string | null }>(null);
   /** (D518, shell-3, timeline-83) The country whose events light up: clicked on the small map, or chosen. */

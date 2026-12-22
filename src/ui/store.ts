@@ -76,7 +76,7 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -175,6 +175,8 @@ export type Selection =
   | { kind: 'stroke'; id: string; spaceId: string }
   /** A group of countries (D237): what it holds in Properties, its looks (over its members') in the Looks panel. */
   | { kind: 'group'; id: string }
+  /** A chapter or a theme (D674): its page in Properties. */
+  | { kind: 'chapter'; id: string }
   | { kind: 'stars'; ids: string[] }
   | { kind: 'starGroup'; id: string }
   /** Star maps: a route, a place (free text and range rings included) or a region. */
@@ -450,6 +452,8 @@ export class AppStore {
     const h = holderOf(this.dockNow(), id);
     if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
   }
+  /** (D674) A list opened: its own panel where that is open, else the one of the five lists that holds it. */
+  openList(id: PanelId) { this.openPanel(listHome(id, (p) => this.panelOpen(p))); }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
   foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
   /**
@@ -492,6 +496,14 @@ export class AppStore {
   panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
   /** What is typed in each list's filter (by panel). */
   listFilters: Record<string, string> = {};
+  /** (D674) The Story list: by chapter or by date (kept with the project on this computer), and only the events with nothing drawn. */
+  storyBy: 'chapter' | 'date' = 'chapter';
+  /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
+  castBy: 'date' | 'name' | null = null;
+  castLargest = false;
+  /** (D676) The lists narrowed to what is on the map in view, for this visit. */
+  listInView = false;
+  storyUndrawn = false;
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
   /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
@@ -575,7 +587,7 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | 'strikes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
   /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
   changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
@@ -619,6 +631,8 @@ export class AppStore {
   collapsed: string[] = [];
   /** An effect being dragged from the Effects panel (D238): the country under it on the map, outlined there. */
   effectHover: string | null = null;
+  /** (D7006) A look in hand (look-hand.ts): what is pressed in a list is given it, not chosen. Whether it took the press. */
+  inHand: ((on: 'entity' | 'feature' | 'group' | 'layer', id: string) => boolean) | null = null;
   /**
    * In Presentation, where a change in the Looks panel goes (D239): everywhere (the project, every shot and the working
    * map) or to the shot open only (kept in its settings, ShotSettings.restyle).
@@ -697,6 +711,7 @@ export class AppStore {
   }
   /** A click on a row of a list: plain (select it), Ctrl (add or remove it), Shift (a run from the last one). */
   pick(kind: 'entity' | 'event' | 'change' | 'feature', id: string, e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, order: string[]): void {
+    if ((kind === 'entity' || kind === 'feature') && this.inHand?.(kind, id)) return;
     if (e.shiftKey && this.pickAnchor && order.includes(this.pickAnchor)) {
       const a = order.indexOf(this.pickAnchor), b = order.indexOf(id);
       const run = order.slice(Math.min(a, b), Math.max(a, b) + 1);
@@ -751,6 +766,8 @@ export class AppStore {
   recordEventId: string | null = null;
   /** A change whose expansion is given another starting point by the next click on the map (D91). */
   pickOrigin: string | null = null;
+  /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
+  borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number] } | null } = { hover: null, box: null };
   /** The change whose border shifts are being generated (D195: the dialog is open on it). */
   shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
@@ -1362,7 +1379,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1383,12 +1400,14 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
+    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false;
+    this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1402,6 +1421,9 @@ export class AppStore {
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
+      if (v.storyBy === 'date') this.storyBy = 'date';
+      if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
+      this.castLargest = v.castLargest === true;
       if (typeof v.chapter === 'string' && (v.chapter === '__ungrouped' || w.get('event_group', v.chapter))) this.chapter = v.chapter;
       if (v.chapterPlaces && typeof v.chapterPlaces === 'object') for (const [k, p] of Object.entries(v.chapterPlaces as Record<string, Partial<import('./chapter.ts').ChapterPlace>>))
         if (p && (k === '' || k === '__ungrouped' || w.get('event_group', k)) && typeof p.space === 'string' && w.get('map_space', p.space) && p.time && p.camera && Number.isFinite(p.years?.start) && Number.isFinite(p.years?.end)) this.chapterPlaces[k] = p as import('./chapter.ts').ChapterPlace;
@@ -1995,6 +2017,16 @@ export class AppStore {
       return cameraOn(defaultCamera(), box, this.mapSize[0], this.mapSize[1], 0.85);
     } catch { return null; }
   }
+  /** (D676) A map as it was last seen here; the whole of it where it was never open. */
+  seenCamera(id: string): Camera {
+    const sp = this.world?.get('map_space', id), picture = !!this.galaxyPicture(id), star = starMapSettings(sp), flat = picture || sp?.kind === 'plane', [w, h] = this.mapSize;
+    const kept = this.cameras.get(picture ? `${id}#picture` : id), shape = star ? 'starPlane' : flat ? 'flat' : null;
+    if (kept && (shape ? kept.projection === shape : kept.projection !== 'flat' && kept.projection !== 'starPlane')) return kept;
+    if (picture) return pictureCamera();
+    if (star) return fitStarCamera(star.radiusLy, w, h);
+    const f = flat ? flatOf(sp) : null;
+    return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
+  }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
   mapSize: [number, number] = [1260, 810];
@@ -2400,35 +2432,37 @@ export class AppStore {
     return [...base, ...more].sort(compare);
   }
 
-  shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
-    const w = this.world;
+  /** (`chapter`, D676: from its first event to its last, framed on what its events change.) */
+  shotOfWholeHistory(openIt = false, format?: ShotSettings['format'], chapter?: { id: string; from: Instant; to: Instant; events: string[] }): string | null {
+    const w = this.world, name = (chapter && w?.get('event_group', chapter.id)?.name) || 'Whole history';
     const times = this.changeTimes().filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
-    const first = times[0], last = times[times.length - 1];
+    if (!w || (!times.length && !chapter)) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
+    const first = chapter?.from ?? times[0], last = chapter?.to ?? times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
     const seconds = Math.max(10, Math.min(120, years / 8));
     // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
     let cam = this.camera;
-    const box = this.engine ? eventsBox(w, this.engine, [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
+    const box = this.engine ? eventsBox(w, this.engine, chapter?.events ?? [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
     const settings = defaultShot(this.spaceId, cam, start, end, 24, seconds);
+    if (chapter) settings.chapter = chapter.id;
     if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
     settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
     const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
     if (format) settings.format = format;
-    const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
+    const oldRow = w.all('sequence').find((q) => { const st = q.name === name ? parseJSON<ShotSettings | null>(q.settings, null) : null; return !!st && st.spaceId === this.spaceId && st.chapter === chapter?.id; });
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
     const id = old
-      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
-      : this.execute((wd) => createSequence(wd, 'Whole history', settings));
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: `${name}: brought up to date` })), old.id)
+      : this.execute((wd) => createSequence(wd, name, settings));
     if (!id) return null;
     if (openIt) this.jumpTo('shots');
     this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
-    if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+    if (old) this.result(`The “${name}” shot now runs from the first ${chapter ? 'event' : 'change'} to the last`);
     return id;
   }
 
@@ -3285,6 +3319,7 @@ export class AppStore {
     }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
+    if (s.kind === 'chapter' && !this.world.get('event_group', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
     if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
     if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;

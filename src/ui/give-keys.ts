@@ -3,7 +3,7 @@
 // pointer.
 import { store } from './store.ts';
 import { countryAtPage } from './components/MapView.tsx';
-import { outlinerLists } from './panels/Lists.tsx';
+import { outlinerLists } from './panels/CastRows.tsx';
 
 /** The tools that give land to the one chosen in Give to. */
 const GIVING = new Set(['lasso', 'polygon', 'pen', 'erase', 'regions', 'split']);

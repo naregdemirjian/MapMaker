@@ -8,8 +8,10 @@ import type { CountryLabel } from './label-style.ts';
 import { GRAPHIC_TEMPLATES } from '../presentation/graphic-style.ts';
 import { TRANSITION_LOOKS } from '../presentation/sequence.ts';
 import type { ChangeLook } from '../presentation/change-look.ts';
+import { APPEARANCES, type Appearance } from '../domain/disaster-looks.ts';
+import type { StrikeLook } from '../domain/strike-look-commands.ts';
 
-export type FolderId = 'countries' | 'borders' | 'labels' | 'graphics' | 'transitions' | 'saved';
+export type FolderId = 'countries' | 'borders' | 'labels' | 'graphics' | 'transitions' | 'saved' | 'named' | 'strikes';
 
 /** The folders, in the panel's order: what each holds and what its effects are given to. */
 export const FOLDERS: Array<{ id: FolderId; name: string; note: string }> = [
@@ -22,7 +24,7 @@ export const FOLDERS: Array<{ id: FolderId; name: string; note: string }> = [
 ];
 
 /** What an effect can be given to: a country (or faction), a group, a layer of territory, an event, or a shot. */
-export type Receiver = 'country' | 'group' | 'layer' | 'event' | 'shot';
+export type Receiver = 'country' | 'group' | 'layer' | 'event' | 'shot' | 'strike';
 
 export type EffectItem =
   | { id: string; folder: 'countries'; name: string; note: string; kind: EffectKind }
@@ -30,7 +32,11 @@ export type EffectItem =
   | { id: string; folder: 'labels'; name: string; note: string; patch: CountryLabel }
   | { id: string; folder: 'graphics'; name: string; note: string; template: string }
   | { id: string; folder: 'transitions'; name: string; note: string; look: string; /** (D7004) One's own, with a name. */ own?: { id: string; value: ChangeLook } }
-  | { id: string; folder: 'saved'; name: string; note: string; look: CountryLook };
+  | { id: string; folder: 'saved'; name: string; note: string; look: CountryLook }
+  /** (D7006) A look with a name, of its kind of thing: given with every part it holds. */
+  | { id: string; folder: 'named'; name: string; note: string; named: { id: string; name: string; kind: string } }
+  /** (D7007) A look of nuclear strikes: a ready-made one, or one's own. */
+  | { id: string; folder: 'strikes'; name: string; note: string; appearance: Appearance; own?: string };
 
 const COUNTRY_NOTES: Record<EffectKind, string> = {
   shadow: 'A shadow cast on the land below, away from the light',
@@ -82,6 +88,10 @@ type ChangeItem = Extract<EffectItem, { folder: 'transitions' }>;
 export const changeItem = (id: string): ChangeItem => { const t = TRANSITION_LOOKS.find((l) => l.id === id)!; return { id: `transitions:${t.id}`, folder: 'transitions', name: t.name, note: t.note, look: t.id }; };
 export const ownChangeItem = (l: { id: string; name: string; value: ChangeLook }): ChangeItem => ({ id: `transitions:${l.id}`, folder: 'transitions', name: l.name, note: `Your look "${l.name}"`, look: l.value.look, own: { id: l.id, value: l.value } });
 
+/** A look of nuclear strikes as something to give (D7007). */
+export const strikeItem = (id: Appearance): EffectItem => { const a = APPEARANCES.find((x) => x.id === id)!; return { id: `strikes:${id}`, folder: 'strikes', name: a.name, note: a.about, appearance: id }; };
+export const ownStrikeItem = (l: { id: string; name: string; value: StrikeLook }): EffectItem => ({ id: `strikes:${l.id}`, folder: 'strikes', name: l.name, note: `Your look "${l.name}"`, appearance: l.value.appearance, own: l.id });
+
 /** Every effect, by folder, with the looks kept under names (D185) in "Saved by you"; `changes`: one's own looks of border changes. */
 export function catalogue(presets: LookPreset[] = [], changes: Array<{ id: string; name: string; value: ChangeLook }> = []): EffectItem[] {
   return [
@@ -97,6 +107,8 @@ export function catalogue(presets: LookPreset[] = [], changes: Array<{ id: strin
 
 /** What each folder's effects are given to. A border effect given to a country or a group goes to the layer drawn on. */
 const RECEIVERS: Record<FolderId, Receiver[]> = {
+  named: ['country', 'group', 'layer'],
+  strikes: ['strike'],
   countries: ['country', 'group', 'layer'],
   borders: ['layer', 'country', 'group'],
   labels: ['country', 'group'],
@@ -109,7 +121,7 @@ const RECEIVERS: Record<FolderId, Receiver[]> = {
 export const givesTo = (item: EffectItem, to: Receiver): boolean => RECEIVERS[item.folder].includes(to);
 /** What an effect can be given to, in words, for when it is given to something else. */
 export function receiversText(item: EffectItem): string {
-  const words: Record<Receiver, string> = { country: 'a country', group: 'a group', layer: 'a layer', event: 'an event', shot: 'a shot' };
+  const words: Record<Receiver, string> = { country: 'a country', group: 'a group', layer: 'a layer', event: 'an event', shot: 'a shot', strike: 'a nuclear strike' };
   const list = RECEIVERS[item.folder].filter((r) => !(item.folder === 'borders' && r !== 'layer')).map((r) => words[r]);
   return list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}` : list[0];
 }

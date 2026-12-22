@@ -12,7 +12,7 @@ import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { ThingMaps } from './Links.tsx';
 import { PropGroup } from '../shell/Group.tsx';
-import { outlinerLists } from '../panels/Lists.tsx';
+import { outlinerLists } from '../panels/CastRows.tsx';
 import { OwnBodyFacts } from './OwnSystem.tsx';
 import { Help } from './Help.tsx';
 import { Icon } from './Icon.tsx';

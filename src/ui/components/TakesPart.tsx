@@ -6,6 +6,7 @@ import { useStore } from '../store.ts';
 import { fromStore } from '../../core-time/index.ts';
 import { takesPartOf, setTakesPart, suggestedTakesPart, fromTyped, toggled, sameOne, canTakePart, type TakesPart } from '../../domain/takes-part.ts';
 import { PropGroup } from '../shell/Group.tsx';
+import { carriedOver } from '../list-drag.ts';
 import { Icon } from './Icon.tsx';
 
 export function TakesPartGroup({ eventId }: { eventId: string }) {
@@ -34,7 +35,9 @@ export function TakesPartGroup({ eventId }: { eventId: string }) {
   const some = list.length > 0 || offered.length > 0;
   return (
     <PropGroup id={some ? 'event:takes-part' : 'event:takes-part-none'} title={list.length ? `Who takes part (${list.length})` : 'Who takes part'} folded={!some}>
-      <div className="takes-part" data-testid="takes-part">
+      {/* (D676) Rows of the Cast let go here: they take part. */}
+      <div className="takes-part" data-testid="takes-part" onDragOver={(ev) => { if (carriedOver(ev).length) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } }}
+        onDrop={(ev) => { const more = carriedOver(ev).filter((id) => !chosen.has(id) && canTakePart(w.get('entity', id)!.type_id)); if (!carriedOver(ev).length) return; ev.preventDefault(); if (more.length) save([...list, ...more.map((id) => ({ entity: id }))], `${more.length === 1 ? nameOf({ entity: more[0] }) : `${more.length} more`} take${more.length === 1 ? 's' : ''} part in "${e.name}"`); }}>
         {list.length > 0 && <span className="group-tags" data-testid="takes-part-list">
           {list.map((o) => <span key={'entity' in o ? o.entity : `n:${o.name}`} className="group-tag" data-testid="takes-part-tag">{nameOf(o)}
             <button className="remove-x icon-only" title={`${nameOf(o)} does not take part`} aria-label={`${nameOf(o)} does not take part`} onClick={() => save(toggled(list, o), `${nameOf(o)} no longer takes part in "${e.name}"`)}><Icon name="close" size={12} /></button></span>)}

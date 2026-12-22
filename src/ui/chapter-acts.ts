@@ -12,7 +12,8 @@ export async function newChapterAsked(parent?: string, theme = false): Promise<s
   const name = await store.askText(theme ? 'New theme' : 'New chapter', theme ? 'Its name (travellers, trade: events of any chapter can be under it)' : in_ ? `Its name (inside “${in_}”)` : 'Its name (a war, a reign, a century)', '', theme ? 'Create theme' : 'Create chapter');
   if (!name?.trim()) return null;
   const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent: into, theme }));
-  if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
+  // (D674) Chosen, as any new thing: its page is in Properties, and the Story list opens the way to it.
+  if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), selection: { kind: 'chapter', id }, multi: null, designAll: null });
   return id ?? null;
 }
 

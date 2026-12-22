@@ -291,6 +291,11 @@ export interface RenderOptions {
   textsApart?: boolean;
   /** (D7002) People left out as well: drawn upright over the sphere (the round Earth of a flat view). */
   peopleApart?: boolean;
+  /**
+   * (D6005) A star map in "Deep space" is drawn so (the live view asks for it; `moving`: the view is on the move, a
+   * coarser picture will do). Absent: plain space stands in, as in 3D, shots, exports and small pictures for now.
+   */
+  deepSpace?: { moving?: boolean } | null;
   /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
   showHiddenStars?: boolean;
   /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */
@@ -804,6 +809,8 @@ export class MapRenderer {
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
   lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | LayerNote['note']; by?: string }> = [];
+  /** (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on a moving border finds its change. */
+  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2754,6 +2761,7 @@ export class MapRenderer {
     const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     this.lastMoveNotes = [];
+    this.lastMoves = [];
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
@@ -2793,6 +2801,7 @@ export class MapRenderer {
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
       const wars = ls.fronts ? warsAt(world, engine, t, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
+      for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -3484,7 +3493,7 @@ export class MapRenderer {
             : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm);
           const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
           for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength) });
+            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: a.source.outline } : {}) });
           }
           continue;
         }
@@ -3512,6 +3521,8 @@ export class MapRenderer {
             // (A ring's: its crests' spacing and how many, D366.)
             phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
+            // (D13004: a disaster's area shown as an outline; the conditions' drawing sums these apart.)
+            ...(a.source.outline ? { outline: a.source.outline } : {}),
           });
         }
       }
@@ -3521,7 +3532,7 @@ export class MapRenderer {
       const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
       const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
       const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
-      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask);
+      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit);
       if (!image) continue;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4479,6 +4490,8 @@ export class MapRenderer {
       }
       for (const [id, e] of index) {
         if (o.mode !== 'all' && !own(e.a)) continue;
+        // (D9005) A change told never to move ("at once") is not moved by a film either.
+        if (engine.neverMoves(id)) continue;
         // (D9004, new work) A change recorded as moving that the film shows as recorded has had its move when that is
         // over: the film does not move it a second time (it did: land already taken turned back and was taken again).
         if (turn && !o.restyleRecorded && !own(e.a) && e.a.transition && compare(e.a.end, e.a.t) > 0) {
@@ -5156,6 +5169,7 @@ export class MapRenderer {
     this.lastTransitions = inner.lastTransitions;
     this.lastFronts = inner.lastFronts;
     this.lastMoveNotes = inner.lastMoveNotes;
+    this.lastMoves = [];
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the

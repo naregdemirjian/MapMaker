@@ -1,14 +1,17 @@
 // What is done to shots (D527 to D529): made, copied, moved, renamed, deleted, chosen; the shot last worked on; when a
 // shot was last exported. One home for the Shots list, the Shot timeline's clips, their right-click menus, the Shot menu
 // and the keys, so each does the same.
-import { useSyncExternalStore } from 'react';
 import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
-import { add, fromStore, fromJSONValue, type Instant, type Precision } from '../core-time/index.ts';
-import { defaultShot, shotTransitions, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
+import { add, compare, fromStore, fromJSONValue, type Instant, type Precision } from '../core-time/index.ts';
+import { cameraAt, defaultShot, shotTransitions, timeAt, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
 import { planVideo } from '../presentation/video-encoder.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
+import { chapterNode, inChapter, chapterTree, chapterWithin, homeChapter, isTheme, UNSORTED } from '../domain/chapters.ts';
+import { chapterNow, spanNow } from './chapter.ts';
+import { eventsHere } from './events-here.ts';
+import { openHere } from './components/ContextMenu.tsx';
 import type { World } from '../world-model/world.ts';
 
 /** The shots in their order (the order of the list and of the clips). */
@@ -44,6 +47,46 @@ export function chooseShot(id: string): void {
   store.chooseShot(id, st?.spaceId, { playing: false });
   rememberShot(id);
 }
+
+/** (D674) A shot looked at from another room than Presentation: its map, the date it begins and what its camera sees there; it is the one Presentation opens with. */
+export function goToShot(id: string): void {
+  const s = store, st = settingsOf(s.world?.get('sequence', id));
+  if (!st) return;
+  if (st.spaceId !== s.spaceId && s.world!.get('map_space', st.spaceId)) s.openMap(st.spaceId);
+  s.set({ shotId: id, shotFrame: 0, presentCamera: null });
+  rememberShot(id);
+  // (A map of space keeps its own view: its camera is another.)
+  const sp = s.world!.get('map_space', s.spaceId);
+  if (sp && sp.kind !== 'space') s.setCamera(cameraAt(st, 0));
+  s.setTime(timeAt(st, 0));
+}
+/** (D674) The moment in view: in Presentation the shot's own at the frame shown, else the project's date. */
+export function momentInView(): Instant {
+  const st = store.mode === 'present' ? settingsOf(store.world?.get('sequence', store.shotId ?? '')) : null;
+  return st ? timeAt(st, store.shotFrame) : store.time;
+}
+/** The first frame of a shot that shows a moment, or null where its dates do not reach it. */
+export function frameAt(st: ShotSettings, t: Instant): number | null {
+  const last = st.frames - 1;
+  if (compare(t, timeAt(st, 0)) < 0 || compare(t, timeAt(st, last)) > 0) return null;
+  let lo = 0, hi = last;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (compare(timeAt(st, m), t) >= 0) hi = m; else lo = m + 1; }
+  return lo;
+}
+/** (D674) In Presentation, the shot stepped to a moment; where its dates do not reach it, that is said, with the first shot that has it. */
+export function showInShot(t: Instant, name: string): void {
+  const s = store, w = s.world!, st = settingsOf(w.get('sequence', s.shotId ?? '')), at = st && frameAt(st, t);
+  if (at !== null) { s.set({ shotFrame: at, presentCamera: null, playing: false }); return; }
+  for (const row of shotsInOrder(w)) {
+    const other = settingsOf(row), k = other && frameAt(other, t);
+    if (k === null) continue;
+    s.toast(`“${name}” is not in this shot.`, 'info', { label: `Open “${row.name}”`, run: () => { chooseShot(row.id); store.set({ shotFrame: k }); } });
+    return;
+  }
+  s.toast(`“${name}” is in no shot yet.`, 'info');
+}
+/** Presentation, with this shot. */
+export function openShot(id: string): void { store.setPage('shots'); chooseShot(id); }
 
 // ---- when a shot was exported (present-80): kept on this computer, the project unchanged
 const EXPORTED_KEY = (projectId: string) => `mapmaker.exported.${projectId}`;
@@ -95,6 +138,9 @@ export function createShot(from?: string): string | null {
   // (A shot shows the timeline being viewed when it is made, D150.)
   if (s.branch !== MAIN_BRANCH) settings.branch = s.branch;
   if (fromEvent) settings.fromEvent = fromEvent;
+  // (D676) Made in a chapter, it tells that chapter (an event's own, where that is inside it).
+  const now = chapterNow(), inIt = now && now !== UNSORTED && !isTheme(w.get('event_group', now)) ? now : null;
+  if (inIt && !chapterWithin(w, inIt).has(shotChapter(w, settings) ?? '')) settings.chapter = inIt;
   if (before) {
     settings.width = before.width; settings.height = before.height; settings.graticule = before.graticule;
     if (before.format) settings.format = before.format;
@@ -115,9 +161,11 @@ export function createShot(from?: string): string | null {
  * every eight years, 10 s to 2 min), the date shown to the year, every change animated.
  */
 export function wholeHistoryShot(openIt = false): string | null {
+  // (D676) In a chapter: the whole of that chapter.
   // (D522) Made by the store, as the History menu makes it too: framed on the land that changes, brought up to date when
   // made again; a new one as an MP4 film where this computer can make one (session-11).
-  const id = store.shotOfWholeHistory(openIt, mp4 ? 'mp4' : undefined);
+  const now = chapterNow(), span = now && now !== UNSORTED ? spanNow(now) : null;
+  const id = store.shotOfWholeHistory(openIt, mp4 ? 'mp4' : undefined, now && span ? { id: now, ...span, events: eventsHere().filter((e) => inChapter(store.world!, e.id, now)).map((e) => e.id) } : undefined);
   if (id) rememberShot(id);
   return id;
 }
@@ -127,7 +175,7 @@ export function duplicateShot(id: string): void {
   const row = store.world?.get('sequence', id);
   if (!row) return;
   const copy = store.execute((w) => cmd.duplicateSequence(w, id, `${row.name} (copy)`));
-  if (copy) chooseShot(copy);
+  if (copy && store.mode === 'present') chooseShot(copy); else if (copy) store.set({ shotId: copy });
 }
 
 /** (present-22) Deleted at once, no question: Undo brings it back (the user's rule for Delete). */
@@ -175,7 +223,7 @@ export async function renameShotAsked(id: string): Promise<void> {
 export function shotMenu(id: string): MenuItem[] {
   const w = store.world;
   if (!w) return [];
-  const ids = shotsInOrder(w).map((r) => r.id), at = ids.indexOf(id);
+  const ids = shotsInOrder(w).map((r) => r.id), at = ids.indexOf(id), tells = w.get('event_group', shotChapter(w, settingsOf(w.get('sequence', id))) ?? '')?.name;
   return [
     { label: 'Rename…', run: () => void renameShotAsked(id), testId: 'shot-menu-rename' },
     { label: 'Duplicate', run: () => duplicateShot(id), testId: 'shot-menu-duplicate' },
@@ -185,42 +233,34 @@ export function shotMenu(id: string): MenuItem[] {
     'divider',
     { label: 'Export…', run: () => { chooseShot(id); store.setPage('export'); }, testId: 'shot-menu-export' },
     'divider',
+    ...(chapterTree(w).some((n) => !n.theme) ? [{ label: tells ? `Tells “${tells}”: another chapter…` : 'Put in a chapter…', run: () => openHere(() => chaptersFor(id), 'The chapter it tells'), testId: 'shot-menu-chapter' }, 'divider'] satisfies MenuItem[] : []),
     { label: 'Delete', run: () => deleteShot(id), danger: true, shortcut: 'Delete', testId: 'shot-menu-delete' },
   ];
 }
 
-// ---- each shot's small picture (present-63): taken from the preview once it rests on the shot, kept on this computer
-const PICS_KEY = (projectId: string) => `mapmaker.shotPics.${projectId}`;
-let pics: { project: string | null; map: Record<string, string> } = { project: null, map: {} };
-const listeners = new Set<() => void>();
-function picsNow(): Record<string, string> {
-  const p = store.projectId;
-  if (pics.project !== p) {
-    let map: Record<string, string> = {};
-    try { map = p ? (JSON.parse(localStorage.getItem(PICS_KEY(p)) ?? '{}') as Record<string, string>) : {}; } catch { /* (none) */ }
-    pics = { project: p, map };
-  }
-  return pics.map;
+// ---- the chapter a shot tells (D676)
+/** The one given to it; else that of the event it was made from. (None: a chapter no longer there, a shot of no event.) */
+export function shotChapter(w: World, st: ShotSettings | null): string | null {
+  if (!st) return null;
+  if (st.chapter !== undefined) return st.chapter && chapterNode(w, st.chapter) ? st.chapter : null;
+  return st.fromEvent && w.get('event', st.fromEvent) ? homeChapter(w, st.fromEvent) : null;
 }
-export function shotPicture(id: string): string | undefined { return picsNow()[id]; }
-export function useShotPictures(): Record<string, string> {
-  return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, picsNow);
+/** Whether a shot belongs to the chapter gone into: told by it or by one inside it; one of no chapter, where its years meet the chapter's. */
+export function shotIn(w: World, st: ShotSettings | null, chapter: string): boolean {
+  const own = shotChapter(w, st);
+  if (chapter === UNSORTED) return !own;
+  if (own) return chapterWithin(w, chapter).has(own);
+  // (One taken out of its chapter by hand is in none, whatever its years.)
+  const span = st && st.chapter === undefined ? spanNow(chapter) : null;
+  return !!span && compare(timeAt(st!, 0), span.to) <= 0 && compare(timeAt(st!, st!.frames - 1), span.from) >= 0;
 }
-let picTimer: ReturnType<typeof setTimeout> | undefined;
-/** The preview's frame, a moment after it was drawn at rest, made into the shot's small picture. */
-export function scheduleShotPicture(id: string, canvas: HTMLCanvasElement, r: { x: number; y: number; w: number; h: number }): void {
-  clearTimeout(picTimer);
-  picTimer = setTimeout(() => {
-    if (store.shotId !== id || store.playing || !canvas.isConnected || r.w < 4 || r.h < 4) return;
-    const c = document.createElement('canvas');
-    c.width = 96; c.height = Math.max(8, Math.round((96 * r.h) / r.w));
-    const g = c.getContext('2d');
-    if (!g) return;
-    try { g.drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); } catch { return; }
-    const url = c.toDataURL('image/jpeg', 0.7), p = store.projectId;
-    if (!p || picsNow()[id] === url) return;
-    pics = { project: p, map: { ...picsNow(), [id]: url } };
-    try { localStorage.setItem(PICS_KEY(p), JSON.stringify(pics.map)); } catch { /* (not kept: too much) */ }
-    for (const f of listeners) f();
-  }, 900);
+/** Which chapter it tells, asked in a menu where the shot's own stands. */
+function chaptersFor(id: string): MenuItem[] {
+  const w = store.world!, st = settingsOf(w.get('sequence', id)), now = shotChapter(w, st);
+  const give = (chapter: string) => () => { store.execute((wd) => ({ ...cmd.updateSequence(wd, id, { settings: { ...settingsOf(wd.get('sequence', id))!, chapter } }), label: chapter ? `A shot of “${wd.get('event_group', chapter)?.name}”` : 'A shot of no chapter' })); };
+  return [
+    { label: 'No chapter', checked: !now, testId: 'shot-chapter-none', run: give('') },
+    'divider',
+    ...chapterTree(w).filter((n) => !n.theme).map((n): MenuItem => ({ label: n.row.name, checked: n.id === now, indent: n.depth > 0, testId: `shot-chapter-${n.row.name}`, run: give(n.id) })),
+  ];
 }

@@ -23,7 +23,7 @@ import { sculpted } from '../../terrain/sculpt-cache.ts';
 import { seaLevelAt } from '../../terrain/sea-level.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { fmt } from '../inputs.tsx';
-import { outlinerLists } from '../panels/Lists.tsx';
+import { outlinerLists } from '../panels/CastRows.tsx';
 
 const MIND_DEFAULT = 0.6;
 

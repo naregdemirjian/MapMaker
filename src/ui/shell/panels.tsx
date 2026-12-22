@@ -6,7 +6,8 @@ import { MapView } from '../components/MapView.tsx';
 import { SpaceView } from '../components/SpaceView.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import { StoryDesignPanel } from '../panels/StoryDesign.tsx';
-import { ShotsPanel, ShotEditor, ShotTimeline } from '../components/Presentation.tsx';
+import { ShotEditor, ShotTimeline } from '../components/Presentation.tsx';
+import { ShotsPanel } from '../panels/Shots.tsx';
 import { ListPanel, type ListKind } from '../panels/Lists.tsx';
 import { Inspector } from '../panels/Properties.tsx';
 import { ToolStrip } from './Tools.tsx';
@@ -14,7 +15,9 @@ import { DateBar } from './Bars.tsx';
 import { MapGallery } from '../components/MapGallery.tsx';
 import { LooksPanel } from '../panels/Looks.tsx';
 import { EffectsPanel } from '../panels/Effects.tsx';
-import { GroupsPanel, TypesPanel, BranchesPanel, StatisticsPanel } from '../panels/TimelinePanels.tsx';
+import { StoryPanel } from '../panels/Story.tsx';
+import { NotesList } from '../panels/NotesList.tsx';
+import { TypesPanel, BranchesPanel, StatisticsPanel } from '../panels/TimelinePanels.tsx';
 import { EventTablePanel } from '../panels/EventTable.tsx';
 import { CalendarPanel } from '../components/CalendarDialog.tsx';
 import { EventOutlinePanel } from '../panels/EventOutline.tsx';
@@ -22,12 +25,17 @@ import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { LooksLibrary } from '../panels/LooksLibrary.tsx';
 import { StageBar } from '../components/StageBar.tsx';
 import { ChangeStage, ChangeOnMap } from '../components/SampleStage.tsx';
+import { StrikeStage, StrikeOnMap } from '../components/StrikeStage.tsx';
+import { strikeSubject } from '../strike-stage.ts';
 import { changeSubject, stageShown } from '../change-stage.ts';
 import { TimeBar } from '../components/TimeBar.tsx';
 import { GlobePanel } from '../components/Globe.tsx';
 import { presents } from './studios.ts';
 import { VIEWER, type PanelId } from './dock.ts';
 import { panelInfo } from './studios.ts';
+import { lookOpen, wearerIds } from '../look-hand.ts';
+import { LookPicture } from '../components/LookPicture.tsx';
+import type { LookedKind } from '../../domain/part-looks.ts';
 
 function Viewer() {
   const s = useStore();
@@ -37,7 +45,7 @@ function Viewer() {
   if (s.globeShown()) return <div className="viewer-panel"><GlobePanel /></div>;
   // (Effects let go over the map go to the country there, D238; space maps take none.)
   // (In the Looks studio, the map is the stage, D249: over it, the thing designed, alone or on the map, far, middle, near.)
-  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}{/* (D7003) Border changes alone on the stage, or a real one played on the map. */}{stageShown(s) ? <ChangeStage /> : s.changeOnMap && changeSubject(s) ? <ChangeOnMap /> : null}</div>;
+  return <div className="viewer-panel" data-drop={isSpaceMap(sp) ? undefined : 'map'}>{s.pageNow() === 'looks' && !isSpaceMap(sp) && <StageBar />}{isSpaceMap(sp) ? <SpaceView /> : <MapView />}{/* (D7006) A look nothing wears, alone: a picture of it. */}{s.stageAlone && lookOpen(s) && !wearerIds(s.world!, lookOpen(s)!.id).size && <div className="look-alone" data-testid="look-alone"><span className="part-pic" aria-hidden="true"><LookPicture kind={lookOpen(s)!.kind as LookedKind} look={lookOpen(s)!.value} /></span></div>}{/* (D7003) Border changes alone on the stage, or a real one played on the map. */}{strikeSubject(s) ? (s.changeOnMap ? <StrikeOnMap /> : <StrikeStage />) : stageShown(s) ? <ChangeStage /> : s.changeOnMap && changeSubject(s) ? <ChangeOnMap /> : null}</div>;
 }
 
 /** A project with no map yet (D235): its first is chosen in Map Studio's gallery. */
@@ -52,7 +60,7 @@ function NoMap() {
   );
 }
 
-const LISTS: ListKind[] = ['maps', 'layers', 'countries', 'places', 'areas', 'events'];
+const LISTS: ListKind[] = ['cast', 'maps', 'layers', 'countries', 'places', 'areas'];
 
 /** A panel's contents. */
 export function PanelContent({ id }: { id: PanelId }) {
@@ -71,7 +79,8 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'shot': return <ShotEditor />;
     case 'export': return <ShotEditor only="export" />;
     case 'shot-timeline': return <ShotTimeline />;
-    case 'groups': return <GroupsPanel />;
+    case 'story': return <StoryPanel />;
+    case 'notes': return <NotesList />;
     case 'types': return <TypesPanel />;
     case 'branches': return <BranchesPanel />;
     case 'statistics': return <StatisticsPanel />;

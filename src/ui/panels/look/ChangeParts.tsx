@@ -1,78 +1,32 @@
 // The parts of a border change's look (D7003): Movement, Front line, Edge, Land behind, for the whole project or for one
 // event. On top of each the ten ready-made looks as pictures; under them only the settings of the part that is open, and
 // only those that do something in the movement chosen. The stage shows every one as it is dragged.
-import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { useStore } from '../../store.ts';
 import { TRANSITION_LOOKS, eventScreenSeconds, type ShotTransitions, type TransitionEasing } from '../../../presentation/sequence.ts';
 import { fullLook, projectChangeLook, type ChangeLook, type FullLook } from '../../../presentation/change-look.ts';
 import { CHANGE_LOOK, changeWearer } from '../../../domain/change-look-commands.ts';
-import { looksOf, wearLook, wearersOf, type NamedLook } from '../../../domain/looks-store.ts';
-import { changeLook, changeSeconds, changeSubject, changesAll, giveNamed, giveReady, lookMenu, eventsAlike, eventsChosen, lookShown, lookToThis, readEvents, lookedAt, newLook, type ChangeSubject } from '../../change-stage.ts';
-import { editAll, setting } from '../../look-edit.ts';
+import { wearLook, wearersOf } from '../../../domain/looks-store.ts';
+import { changeLook, changeSeconds, changeSubject, changesAll, giveNamed, giveReady, eventsAlike, eventsChosen, lookShown, lookToThis, readEvents, lookedAt, newLook, type ChangeSubject } from '../../change-stage.ts';
+import { editAll } from '../../look-edit.ts';
 import { AlikeFoot, ManyEvents } from '../../components/Many.tsx';
 import { partTabs } from '../../looks-parts.ts';
 import { startEffectDrag } from '../../effect-drag.ts';
-import { changeItem, ownChangeItem } from '../../../render-engine/effects-catalogue.ts';
-import { openMenu } from '../../components/ContextMenu.tsx';
-import { NameHere } from './OwnLooks.tsx';
+import { changeItem, ownChangeItem, type EffectItem } from '../../../render-engine/effects-catalogue.ts';
+import { LookCards, LookFoot } from './LookCards.tsx';
 import { stageClock } from '../../stage-clock.ts';
-import { Check, Line, Num, Percent, Row } from '../../components/LookFields.tsx';
+import { Check, Colour, Num, Percent, Row } from '../../components/LookFields.tsx';
 import { ChangePicture } from '../../components/ChangePicture.tsx';
 import { TransitionPreview } from '../../components/TransitionLook.tsx';
-import { Icon } from '../../components/Icon.tsx';
 import { DEFAULT_TRANSITIONS } from '../../../presentation/sequence.ts';
 
-/** How many of one's own are beside the ready-made ones: two rows. */
-const ROOM = 10;
-/** The ready-made looks, and one's own under them: pointed at, shown on the stage; pressed, given; dragged onto an event, given to that. */
 function Cards({ sub, on, worn }: { sub: ChangeSubject; on: string | null; worn: string | null }) {
-  const s = useStore(), w = s.world!, mine = looksOf(w, CHANGE_LOOK), [pointed, setPointed] = useState<string | null>(null), [making, setMaking] = useState(false);
-  const named = pointed ?? (worn ? mine.find((l) => l.id === worn)?.name : TRANSITION_LOOKS.find((l) => l.id === on)?.name);
-  const look = (l: ChangeLook | null, name: string | null) => {
-    setPointed(name);
-    lookedAt.look = l; if (l && changeSubject(s) && stageClock.playing) stageClock.restart(); if (s.changeOnMap) s.notifyLive();
-  };
-  useEffect(() => () => { lookedAt.look = null; }, []);
-  // (The last given first; in the order they had when the thing was chosen, so that none moves away under the pointer.)
-  const key = sub.event ?? '', order = useRef<{ key: string; ids: string[] }>({ key: '-', ids: [] }), last = [...mine].sort((a, b) => b.used - a.used).map((l) => l.id);
-  if (order.current.key !== key) order.current = { key, ids: last }; else { const had = order.current.ids.filter((id) => last.includes(id)), more = last.filter((id) => !had.includes(id)); if (more.length || had.length !== order.current.ids.length) order.current.ids = [...more, ...had]; }
-  const at = worn ? order.current.ids.indexOf(worn) : -1;
-  if (at >= ROOM) order.current.ids = [worn!, ...order.current.ids.filter((id) => id !== worn)];
-  const yours = order.current.ids.slice(0, ROOM).map((id) => mine.find((l) => l.id === id)!);
-  const done = (name: string | null): boolean => { if (!making) return true; if (name && !newLook(sub, name)) return false; setMaking(false); return true; };
-  const card = (k: { id: string; name: string; title: string; look: ChangeLook; on: boolean; testId: string; give: () => void; own?: NamedLook<ChangeLook> }) => (
-    <button key={k.id} type="button" className={`lk-card ${k.on ? 'on' : ''}`} aria-pressed={k.on} title={k.title} aria-label={k.name} onPointerEnter={() => look(k.look, k.name)} onPointerLeave={() => look(null, null)}
-      onPointerDown={(e) => startEffectDrag(k.own ? ownChangeItem(k.own) : changeItem(k.id), e)} onContextMenu={k.own && ((e) => openMenu(e, lookMenu(k.id), k.name))} onClick={() => { setting.name = k.name; k.give(); }} data-testid={k.testId}>
-      <span className="lk-pic" aria-hidden="true"><ChangePicture look={k.look} /></span><span className="lk-card-name"><span>{k.name}</span></span>
-    </button>
-  );
-  return <>
-    <div className="lk-ready five lk-changes" data-testid="change-looks">
-      {TRANSITION_LOOKS.map((l) => card({ id: l.id, name: l.name, title: `${l.name}: ${l.note}`, look: { look: l.id, set: {} }, on: on === l.id, testId: `change-look-${l.id}`, give: () => giveReady(sub, l.id) }))}
-    </div>
-    {/* (D7004) One's own: a look's own page has none, being one. */}
-    {!sub.look && <div className="lk-yours">
-      <span className="lk-family">Yours</span>
-      {making ? <NameHere value="" placeholder="Its name, then Enter" onDone={done} testId="change-new-name" /> : <>
-        {mine.length > ROOM && <button className="small link" onClick={() => s.openPanel('library')} data-testid="change-looks-all">All {mine.length}</button>}
-        <button className="small lk-end" onClick={() => setMaking(true)} title="What is set now, kept as a look of your own to give to any change" data-testid="change-new"><Icon name="plus" size={12} /> New look</button></>}
-    </div>}
-    {!sub.look && yours.length > 0 && <div className="lk-ready five lk-changes" data-testid="change-looks-yours">
-      {yours.map((l) => card({ id: l.id, name: l.name, title: `${l.name}: worn by ${wearersOf(w, l.id).length}`, look: l.value, on: worn === l.id, testId: `change-look-${l.id}`, give: () => giveNamed(sub, l.id), own: l }))}
-    </div>}
-    {/* (A narrow panel has the pictures without their names: the one pointed at, or chosen, is named under them.) */}
-    <p className="lk-changes-name" aria-hidden="true">{named ?? 'Changed by hand'}</p>
-  </>;
-}
-
-/** A colour of its own, or the one it follows. */
-function Colour({ set, label, value, follows, first, onChange, testId }: { set: string[]; label: string; value: string | undefined; follows: string; first: string; onChange: (c: string | undefined) => void; testId: string }) {
-  return (
-    <Line label={label} set={set}>
-      <select value={value ? 'own' : ''} aria-label={label} onChange={(e) => onChange(e.target.value ? first : undefined)} data-testid={testId}><option value="">{follows}</option><option value="own">Its own</option></select>
-      {value && <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: its own`} data-testid={`${testId}-pick`} />}
-    </Line>
-  );
+  const s = useStore();
+  const look = (l: ChangeLook | null) => { lookedAt.look = l; if (l && changeSubject(s) && stageClock.playing) stageClock.restart(); if (s.changeOnMap) s.notifyLive(); };
+  const card = (l: ChangeLook, item: EffectItem) => ({ picture: <ChangePicture look={l} />, point: () => look(l), drag: (e: PointerEvent<HTMLElement>) => startEffectDrag(item, e) });
+  return <LookCards kind={CHANGE_LOOK} five prefix="change" thing={sub.event ?? ''} own={!sub.look} worn={worn} on={TRANSITION_LOOKS.find((l) => l.id === on)?.name ?? null} leave={() => look(null)} make={(name) => newLook(sub, name)} give={(id) => giveNamed(sub, id)}
+    ready={TRANSITION_LOOKS.map((l) => ({ id: l.id, name: l.name, title: `${l.name}: ${l.note}`, on: on === l.id, testId: `change-look-${l.id}`, give: () => giveReady(sub, l.id), ...card({ look: l.id, set: {} }, changeItem(l.id)) }))}
+    card={(l) => card(l.value, ownChangeItem(l))} />;
 }
 
 const MOVES: Array<[ShotTransitions['style'], string]> = [['border', 'Through the land, from the border'], ['advance', 'Outwards, from the middle'], ['dissolve', 'In patches'], ['fade', 'Fading in, all at once']];
@@ -144,10 +98,8 @@ export function ChangePart({ sub, part }: { sub: ChangeSubject; part: string }) 
         <Settings sub={sub} part={part} f={f} d={d} />
         <AlikeFoot paths={EVENT_PATHS[part] ?? []} name={partTabs('event').find((x) => x.id === part)?.name ?? 'Look'} />
       </ManyEvents>
-      {alone ? changed && <div className="lk-foot" data-testid="look-changed"><span className="muted">{worn!.name}, changed.</span>
-        <button className="small link lk-end" onClick={() => (many ? giveNamed(sub, worn!.id) : editAll((x) => wearLook(x, worn!.id, [changeWearer(sub.event)])))} data-testid="look-again">As the look again</button>
-        {!many && <button className="small link" onClick={() => lookToThis(sub)} title={`"${worn!.name}" becomes what is set here${n > 1 ? `, on all ${n} that wear it` : ''}`} data-testid="look-to-this">Change the look to this</button>}</div>
-        : byHand && mine && <div className="lk-foot"><span className="muted">{from.name}, changed.</span><button className="small link lk-end" onClick={() => giveReady(sub, from.id)} data-testid="change-back">Back to {from.name}</button></div>}
+      {alone ? changed && <LookFoot name={worn!.name} own more={n} again={() => (many ? giveNamed(sub, worn!.id) : editAll((x) => wearLook(x, worn!.id, [changeWearer(sub.event)])))} toThis={many ? undefined : () => lookToThis(sub)} back={() => undefined} />
+        : byHand && mine && <LookFoot name={from.name} own={false} again={() => undefined} back={() => giveReady(sub, from.id)} />}
     </div>
   );
 }

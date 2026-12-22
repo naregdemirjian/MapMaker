@@ -2,14 +2,15 @@
 // the `meta` table (its name, its kind, its value). What wears one keeps its whole values as ever and beside them a mark
 // of whose they are (`wears`): the drawing, films and older versions see nothing new. A look changed is carried to all
 // that wear it setting by setting, in the same undo step: what one of them was given by hand stays there.
-// Every kind of look (a border change's now; a country's, a city's, a strike's later) is one `LookKind`, described in
-// one small place: where such things are, how their values are read and written, and what their settings are.
+// Every kind of look (a border change's; D7006 a country's, a city's …; a strike's later) is one `LookKind`, described
+// in one small place: where such things are, how their values are read and written, and what their settings are. A kind
+// whose looks have parts (`parts`) is worn part by part: each is a mark of its own (`Wearer.part`).
 import type { Tx, World } from '../world-model/world.ts';
 import { newId } from '../world-model/world.ts';
 import { run, type CommandResult } from './commands.ts';
 
-/** A thing that can wear a look: `on` which kind of thing (an event, a shot, the whole project), and which. */
-export interface Wearer { on: string; id: string }
+/** A thing that can wear a look: `on` which kind of thing (an event, a shot, the whole project), and which. `part`: the part it wears it in (none said: every one the look holds); `layer`: the layer whose looks it has where it has none. */
+export interface Wearer { on: string; id: string; part?: string; layer?: string }
 export type Settings = Record<string, unknown>;
 
 export interface LookKind<V = unknown> {
@@ -24,10 +25,22 @@ export interface LookKind<V = unknown> {
   marked(w: World): Array<{ at: Wearer; look: string }>;
   /** A thing's own values (null: none of its own, or no such thing). */
   read(w: World, at: Wearer): V | null;
-  /** A thing given values and a mark, or (null) nothing of its own again. */
-  write(tx: Tx, at: Wearer, v: V | null, look: string | null): void;
-  /** What it is called, in the words of a message. */
+  /** A thing given values and a mark, or (null) nothing of its own again. `quiet`: the values are what it shows already. */
+  write(tx: Tx, at: Wearer, v: V | null, look: string | null, quiet?: boolean): void;
+  /** (D7007) Many written at once, where one by one would be slow. Whatever is read of them is read before. */
+  writeAll?(tx: Tx, list: Array<{ at: Wearer; v: V | null; look: string | null }>): void;
+  /** What it is called, in the words of a message; and several of them ("events"). */
   nameOf(w: World, at: Wearer): string;
+  words(n: number): string;
+  /** (D7006) The parts a look holds; the look of one of them alone; those a thing can wear. */
+  parts?(v: V): string[];
+  only?(v: V, part: string): V;
+  takes?(w: World, at: Wearer): string[];
+  /** A setting that is replaced together with others: how the names of those begin (null: by itself). */
+  apart?(n: string): string | null;
+  /** Looks kept another way by an older version, and one of them taken over. */
+  saved?(w: World): Array<NamedLook<V>>;
+  forget?(tx: Tx, id: string): void;
 }
 
 /** A look with a name. `used`: the last one made or given has the greatest. */
@@ -51,6 +64,7 @@ function looks(w: World): Map<string, NamedLook> {
         if (value && typeof o.name === 'string') all.set(id, { id, name: o.name, kind: o.kind!, value, used: Number(o.used) || 0 });
       } catch { /* a row that cannot be read is no look */ }
     }
+    for (const k of kinds.values()) for (const l of k.saved?.(w) ?? []) if (!all.has(l.id)) all.set(l.id, l);
     read.set(w, (kept = { revision, all }));
   }
   return kept.all;
@@ -60,15 +74,22 @@ export const looksOf = <V>(w: World, kind: LookKind<V>): Array<NamedLook<V>> => 
 /** One look (undefined: no longer there). */
 export const lookNamed = <V = unknown>(w: World, id: string | null | undefined): NamedLook<V> | undefined => (id ? (looks(w).get(id) as NamedLook<V> | undefined) : undefined);
 
-const worn = new WeakMap<World, { sig: string; by: Map<string, Wearer[]> }>();
-/** The things that wear a look. */
+const worn = new WeakMap<World, { sig: string; by: Map<string, Wearer[]>; things: Map<string, Wearer[]> }>();
+/** The things that wear a look, each once. */
 export function wearersOf(w: World, id: string): Wearer[] {
+  const marks = marksFor(w, id), { things } = worn.get(w)!;
+  let of = things.get(id);
+  if (!of) { const seen = new Set<string>(); things.set(id, (of = marks.flatMap((m) => { const k = `${m.on}|${m.id}`; return seen.has(k) ? [] : [seen.add(k) && (m.part ? { on: m.on, id: m.id } : m)]; }))); }
+  return of;
+}
+/** Every mark of a look: a thing as often as it wears it in parts. */
+export function marksFor(w: World, id: string): Wearer[] {
   const sig = `${w.revision}`;
   let kept = worn.get(w);
   if (kept?.sig !== sig) {
     const by = new Map<string, Wearer[]>();
     for (const k of kinds.values()) for (const { at, look } of k.marked(w)) (by.get(look) ?? by.set(look, []).get(look)!).push(at);
-    worn.set(w, (kept = { sig, by }));
+    worn.set(w, (kept = { sig, by, things: new Map() }));
   }
   return kept.by.get(id) ?? [];
 }
@@ -85,7 +106,8 @@ export function ownWay<V>(k: LookKind<V>, look: V, has: V): boolean { const a = 
 /** A look put on a thing whole: what the look says nothing of stays as the thing has it. */
 export function putOn<V>(k: LookKind<V>, look: V, has: V | null): V {
   if (!has) return look;
-  const a = k.settings(look), keep = Object.fromEntries(Object.entries(k.settings(has)).filter(([n, v]) => a[n] === undefined && v !== undefined));
+  const a = k.settings(look), whole = (n: string) => { const g = k.apart?.(n); return !!g && Object.keys(a).some((x) => x.startsWith(g) && k.apart!(x) === g); };
+  const keep = Object.fromEntries(Object.entries(k.settings(has)).filter(([n, v]) => a[n] === undefined && v !== undefined && !whole(n)));
   return Object.keys(keep).length ? k.over(look, keep) : look;
 }
 
@@ -93,6 +115,7 @@ const kindOf = (l: NamedLook): LookKind => kinds.get(l.kind)!;
 function named(w: World, id: string): NamedLook { const l = lookNamed(w, id); if (!l) throw new Error('That look is no longer there.'); return l; }
 function keep(tx: Tx, l: NamedLook): void {
   const { id, ...rest } = l, value = JSON.stringify(rest), had = tx.world.get('meta', key(id));
+  if (!had) kinds.get(l.kind)?.forget?.(tx, id);
   if (!had) tx.insert('meta', { key: key(id), value }); else if (had.value !== value) tx.update('meta', { key: key(id), value });
 }
 const nextUse = (w: World) => [...looks(w).values()].reduce((m, l) => Math.max(m, l.used), 0) + 1;
@@ -104,13 +127,26 @@ function goodName(w: World, kind: string, name: string, but?: string): string {
   return n;
 }
 
-/** A new look; `wearer` (what it was designed on) wears it at once. Its id. */
+/** Values and marks written: all read first where the kind writes them at once. */
+function writeEach(tx: Tx, k: LookKind, at: Wearer[], of: (at: Wearer) => { v: unknown; look: string | null } | null): void {
+  const list = (some: Wearer[]) => some.flatMap((x) => { const o = of(x); return o ? [{ at: x, ...o }] : []; });
+  if (k.writeAll) k.writeAll(tx, list(at)); else for (const x of at) for (const o of list([x])) k.write(tx, x, o.v, o.look);
+}
+/** Each part of a look a thing is to wear, as a wearer of its own (a look without parts: the thing itself). */
+function byPart(w: World, k: LookKind, v: unknown, at: Wearer): Wearer[] {
+  if (!k.parts) return [at];
+  const has = k.takes!(w, at);
+  return k.parts(v).filter((p) => has.includes(p) && (!at.part || at.part === p)).map((part) => ({ ...at, part }));
+}
+const cut = (k: LookKind, v: unknown, at: Wearer): unknown => (at.part ? k.only!(v, at.part) : v);
+
+/** A new look; `wearer` (what it was designed on) wears it at once, and looks as before. Its id. */
 export function makeLook<V>(world: World, k: LookKind<V>, name: string, value: V, wearer?: Wearer): CommandResult<string> {
   const n = goodName(world, k.id, name), id = newId('lk'), clean = k.clean(value);
   if (!clean) throw new Error('That is not a look.');
   return run(world, `New look "${n}"`, (tx) => {
     keep(tx, { id, name: n, kind: k.id, value: clean, used: nextUse(world) });
-    if (wearer) k.write(tx, wearer, putOn(k, clean, k.read(world, wearer)), id);
+    if (wearer) for (const at of byPart(world, k as LookKind, clean, wearer)) k.write(tx, at, putOn(k, cut(k as LookKind, clean, at) as V, k.read(world, at)), id, true);
     return id;
   });
 }
@@ -119,9 +155,11 @@ export function makeLook<V>(world: World, k: LookKind<V>, name: string, value: V
 export function wearLook(world: World, id: string, to: Wearer[]): CommandResult {
   const l = named(world, id), k = kindOf(l);
   if (!to.length) throw new Error('Choose something to give the look to.');
-  return run(world, `${to.length === 1 ? k.nameOf(world, to[0]) : `${to.length} things`} in the look "${l.name}"`, (tx) => {
+  const parts = to.flatMap((at) => byPart(world, k, l.value, at));
+  if (!parts.length) throw new Error(`The look "${l.name}" is for ${k.words(2)}.`);
+  return run(world, `${to.length === 1 ? k.nameOf(world, to[0]) : `${to.length} ${k.words(to.length)}`} in the look "${l.name}"`, (tx) => {
     keep(tx, { ...l, used: nextUse(world) });
-    for (const at of to) k.write(tx, at, putOn(k, l.value, k.read(world, at)), id);
+    writeEach(tx, k, parts, (at) => ({ v: putOn(k, cut(k, l.value, at), k.read(world, at)), look: id }));
   });
 }
 
@@ -129,16 +167,20 @@ export function wearLook(world: World, id: string, to: Wearer[]): CommandResult 
 export function changeNamedLook<V>(world: World, id: string, value: V, on?: { at: Wearer; settings: string[] | 'all' }): CommandResult {
   const l = named(world, id), k = kindOf(l), next = k.clean(value);
   if (!next) throw new Error('That is not a look.');
-  const all = wearersOf(world, id);
+  const all = wearersOf(world, id), marks = [...marksFor(world, id)], held = k.parts?.(l.value) ?? [], holds = k.parts?.(next) ?? [], more = holds.filter((p) => !held.includes(p));
   return run(world, `Look "${l.name}" changed${all.length > 1 ? `, on all ${all.length} that wear it` : ''}`, (tx) => {
     keep(tx, { ...l, value: next });
-    for (const at of all) {
+    // (A part the look holds from now on: worn by those that wore it whole.)
+    if (more.length) for (const at of all) { const wears = marks.filter((m) => m.on === at.on && m.id === at.id).map((m) => m.part), can = k.takes!(world, at); if (held.every((p) => !can.includes(p) || wears.includes(p))) for (const x of byPart(world, k, next, at)) if (more.includes(x.part!)) k.write(tx, x, putOn(k, cut(k, next, x), k.read(world, x)), id); }
+    writeEach(tx, k, marks, (at) => {
       const has = k.read(world, at);
-      if (!has) continue;
-      const own = ownOver(k, l.value, has), here = on && on.at.on === at.on && on.at.id === at.id;
+      if (!has) return null;
+      // (A part it holds no more: what wore it there keeps what it has.)
+      if (at.part && !holds.includes(at.part)) return { v: has, look: null };
+      const own = ownOver(k, cut(k, l.value, at), has), here = on && on.at.on === at.on && on.at.id === at.id, to = cut(k, next, at);
       if (here) for (const n of on.settings === 'all' ? Object.keys(k.settings(next)).filter((x) => k.settings(next)[x] !== undefined) : on.settings) delete own[n];
-      k.write(tx, at, Object.keys(own).length ? k.over(next, own) : next, id);
-    }
+      return { v: Object.keys(own).length ? k.over(to, own) : to, look: id };
+    });
   });
 }
 
@@ -159,14 +201,16 @@ export function copyNamedLook(world: World, id: string): CommandResult<string> {
 export function deleteNamedLook(world: World, id: string): CommandResult<number> {
   const l = named(world, id), k = kindOf(l), all = wearersOf(world, id);
   return run(world, `Look "${l.name}" deleted`, (tx) => {
-    for (const at of all) { const has = k.read(world, at); if (has) k.write(tx, at, has, null); }
+    writeEach(tx, k, [...marksFor(world, id)], (at) => { const has = k.read(world, at); return has ? { v: has, look: null } : null; });
     tx.remove('meta', key(id));
+    k.forget?.(tx, id);
     return all.length;
   });
 }
 
-/** A look taken off a thing, which has none of its own then. */
-export function takeLookOff(world: World, id: string, at: Wearer): CommandResult {
-  const l = named(world, id), k = kindOf(l);
-  return run(world, `The look "${l.name}" taken off ${k.nameOf(world, at)}`, (tx) => k.write(tx, at, null, null));
+/** A look taken off things (one part of them, or all they wear it in), which have none of their own there then. */
+export function takeLookOff(world: World, id: string, at: Wearer | Wearer[]): CommandResult {
+  const l = named(world, id), k = kindOf(l), of = Array.isArray(at) ? at : [at], marks = marksFor(world, id);
+  const from = k.parts ? marks.filter((m) => of.some((x) => x.on === m.on && x.id === m.id && (!x.part || x.part === m.part))).map((m) => ({ ...m, layer: of[0]?.layer })) : of;
+  return run(world, `The look "${l.name}" taken off ${of.length === 1 ? k.nameOf(world, of[0]) : `${of.length} ${k.words(of.length)}`}`, (tx) => writeEach(tx, k, from, () => ({ v: null, look: null })));
 }

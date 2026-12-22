@@ -134,5 +134,36 @@ export function chapterSpan(world: World, id: string, events: Iterable<{ id: str
   return compare(from, to) <= 0 ? { from, to, own: !!(set.from || set.to) } : { from: to, to: from, own: true };
 }
 
+/** What a chapter holds: how many events, and from when to when (`own`: years set by hand). */
+export interface ChapterFacts { count: number; from: Instant | null; to: Instant | null; own: boolean }
+/** Every chapter's and theme's facts at once (`UNSORTED`: of those that wait), as `chapterCounts` and `chapterSpan` give them one by one. */
+export function chapterFacts(world: World, events: Iterable<{ id: string; start_day: number; start_ms: number; end_day: number | null; end_ms: number | null }>): Map<string, ChapterFacts> {
+  const x = index(world), out = new Map<string, ChapterFacts>();
+  const of = (id: string): ChapterFacts => { let f = out.get(id); if (!f) out.set(id, (f = { count: 0, from: null, to: null, own: false })); return f; };
+  for (const e of events) {
+    if (isBaseEvent(e.id)) continue;
+    const in_ = new Set<string>(x.home.has(e.id) ? [] : [UNSORTED]);
+    for (const g of x.of.get(e.id) ?? []) for (let n = x.byId.get(g); n && !in_.has(n.id); n = n.parent ? x.byId.get(n.parent) : undefined) in_.add(n.id);
+    const dated = Number.isFinite(e.start_day) && Math.abs(e.start_day) < 1e12;
+    const a = dated ? fromStore(e.start_day, e.start_ms) : null, b = !a ? null : e.end_day !== null && Math.abs(e.end_day) < 1e12 ? fromStore(e.end_day, e.end_ms ?? 0) : a;
+    for (const g of in_) {
+      const f = of(g);
+      f.count++;
+      if (a && (!f.from || compare(a, f.from) < 0)) f.from = a;
+      if (b && (!f.to || compare(b, f.to) > 0)) f.to = b;
+    }
+  }
+  for (const n of x.tree) {
+    const set = chapterSettings(n.row), f = of(n.id);
+    if (!set.from && !set.to) continue;
+    f.own = true;
+    if (set.from) f.from = fromStore(set.from[0], set.from[1]);
+    if (set.to) f.to = fromStore(set.to[0], set.to[1]);
+    f.from ??= f.to; f.to ??= f.from;
+    if (compare(f.from!, f.to!) > 0) [f.from, f.to] = [f.to, f.from];
+  }
+  return out;
+}
+
 /** An event's rows in chapters, as they are kept. */
 export const membersOf = (world: World, eventId: string): EventGroupMemberRow[] => world.rows('event_group_member').filter((m) => m.event_id === eventId);

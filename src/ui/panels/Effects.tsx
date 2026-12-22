@@ -10,11 +10,15 @@ import { catalogue, filterItems, FOLDERS, type EffectItem, type FolderId } from 
 import { labelFont, resolveLabelStyle } from '../../render-engine/label-style.ts';
 import { chosenTargets, giveToChosen, takesEffect, targetsText, type Target } from '../effects.ts';
 import { bearerOf } from '../../domain/thing-looks.ts';
-import { effectsFor, type EffectWearer } from '../../render-engine/country-look.ts';
+import { countryLookOf, effectsFor, type EffectWearer } from '../../render-engine/country-look.ts';
 import { EffectPicture } from '../components/EffectPicture.tsx';
 import { ChangePicture } from '../components/ChangePicture.tsx';
 import { eventChange } from '../look-samples.ts';
-import { looksOf } from '../../domain/looks-store.ts';
+import { lookNamed, looksOf, renameLook, wearLook } from '../../domain/looks-store.ts';
+import { PART_LOOKS, isPartLook, standIn } from '../../domain/part-looks.ts';
+import { LookPicture } from '../components/LookPicture.tsx';
+import { dropLook } from '../change-stage.ts';
+import type { World } from '../../world-model/world.ts';
 import { CHANGE_LOOK } from '../../domain/change-look-commands.ts';
 import { LinePicture } from '../components/BorderEditor.tsx';
 import { ReadyRow } from '../components/LookFields.tsx';
@@ -30,6 +34,7 @@ function picture(i: EffectItem, wearer: EffectWearer): ReactNode {
   if (i.folder === 'countries') return <EffectPicture kind={i.kind} wearer={wearer} />;
   if (i.folder === 'borders') return <LinePicture s={i.patch} />;
   if (i.folder === 'labels') { const st = resolveLabelStyle(i.patch); return <span className="lk-abc" style={{ font: labelFont(st, 15), letterSpacing: `${st.letterSpacing}em`, color: st.color, opacity: i.patch.hidden ? 0.25 : 1, textTransform: st.uppercase ? 'uppercase' : undefined, WebkitTextStroke: st.haloWidth ? `${st.haloWidth * 15}px ${st.haloColor}` : undefined, paintOrder: 'stroke fill' }}>Abc</span>; }
+  if (i.folder === 'named') { const l = lookNamed(store.world!, i.named.id); return isPartLook(l) && <LookPicture kind="country" look={l.value} only="effects" />; }
   if (i.folder === 'saved') return <EffectPicture kind={i.look.effects[i.look.effects.length - 1]?.kind ?? 'gradient'} wearer={wearer} />;
   if (i.folder === 'transitions') return <ChangePicture look={i.own?.value ?? i.look} />;
   return <span className="fx-sign"><Icon name="frame" /></span>;
@@ -37,16 +42,18 @@ function picture(i: EffectItem, wearer: EffectWearer): ReactNode {
 
 /** A saved look's own menu: renamed or forgotten. */
 const savedItemMenu = (item: EffectItem) => (ev: React.MouseEvent) => {
-  const id = item.id.slice('saved:'.length);
+  const id = item.id.slice(item.id.indexOf(':') + 1);
   openMenu(ev, [
-    { label: 'Rename…', testId: 'saved-rename', run: async () => { const n = await store.askText('Rename the look', 'Its name', item.name, 'Rename'); if (n) store.execute((w) => cmd.renameLookPreset(w, id, n)); } },
-    { label: 'Forget it', danger: true, testId: 'saved-forget', run: () => store.execute((w) => cmd.deleteLookPreset(w, id)) },
+    { label: 'Rename…', testId: 'saved-rename', run: async () => { const n = await store.askText('Rename the look', 'Its name', item.name, 'Rename'); if (n) store.execute((w) => renameLook(w, id, n)); } },
+    { label: 'Forget it', danger: true, testId: 'saved-forget', run: () => dropLook(id) },
   ], item.name);
 };
+/** (D7006) One's own looks for countries that hold effects: those saved before looks had parts among them. */
+const withEffects = (w: World) => looksOf(w, PART_LOOKS.country).filter((l) => l.value.parts.effects);
 /** (looks-36) The saved looks' menu: saved to a file, or added from one (another project's). */
 function savedMenu(ev: React.MouseEvent) {
   ev.stopPropagation();
-  const presets = store.world ? cmd.lookPresets(store.world) : [];
+  const w = store.world, presets = w ? withEffects(w).map((l) => ({ name: l.name, look: countryLookOf(cmd.entityStyle(standIn(w, l).world.get('entity', 'look-stand-in')).look)! })) : [];
   openMenu(ev, [
     { label: 'Add saved looks from a file…', testId: 'saved-import', run: () => pickLooksFile() },
     { label: 'Save them all to a file', testId: 'saved-export', disabled: !presets.length, run: () => downloadLooks(presets) },
@@ -63,8 +70,8 @@ function Group({ id, items, wearer = 'country', ids = [], name }: { id: FolderId
         <span className="twisty"><Fold open={!folded} /></span><b>{name ?? (plane ? 'Districts' : f.name)}</b><span className="muted"> {items.length}</span>
         {id === 'saved' && <button className="small link fx-folder-menu icon-only" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu"><Icon name="menu" /></button>}
       </div>
-      {!folded && <ReadyRow testId={`effects-${id}`} items={items.map((i) => ({ id: i.id, name: i.name, title: i.note, picture: picture(i, wearer), testId: `effect-${i.id}`, run: () => { giveToChosen(i); }, show: ids.length ? { item: i, ids } : undefined, drag: (ev) => startEffectDrag(i, ev), menu: i.folder === 'saved' ? savedItemMenu(i) : undefined }))} />}
-      {!folded && !items.length && id === 'saved' && <p className="muted small-text">Looks you save (Save… beside Look, in a country's Looks) are here.</p>}
+      {!folded && <ReadyRow testId={`effects-${id}`} items={items.map((i) => ({ id: i.id, name: i.name, title: i.note, picture: picture(i, wearer), testId: `effect-${i.id}`, run: () => { giveToChosen(i); }, show: ids.length && i.folder !== 'named' ? { item: i, ids } : undefined, pre: ids.length && i.folder === 'named' ? (w) => wearLook(w, i.named.id, ids.map((id) => ({ on: 'entity', id }))) : undefined, drag: (ev) => startEffectDrag(i, ev), menu: i.folder === 'saved' || i.folder === 'named' ? savedItemMenu(i) : undefined }))} />}
+      {!folded && !items.length && id === 'saved' && <p className="muted small-text">Your looks for countries that hold effects are here: + New look, in a country's Effects.</p>}
     </div>
   );
 }
@@ -91,7 +98,7 @@ export function EffectsPanel() {
   const w = s.world;
   if (!w) return null;
   const targets = chosenTargets(), first = targets[0], present = s.mode === 'present', shots = s.pageNow() === 'shots';
-  const items = filterItems(catalogue(cmd.lookPresets(w), looksOf(w, CHANGE_LOOK)), filter), of = (id: FolderId) => items.filter((i) => i.folder === id);
+  const items = filterItems([...catalogue([], looksOf(w, CHANGE_LOOK)), ...withEffects(w).map((l): EffectItem => ({ id: `named:${l.id}`, folder: 'named', name: l.name, note: `Your look "${l.name}"`, named: l }))], filter), of = (id: FolderId) => items.filter((i) => i.folder === (id === 'saved' ? 'named' : id));
   const sp = w.get('map_space', s.spaceId), political = sp?.kind !== 'space' || w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   const mine = first?.kind === 'event' || first?.kind === 'shot' || first?.kind === 'drawing' ? null : partFor(first);
   // What is chosen that wears nothing: a river, a condition.

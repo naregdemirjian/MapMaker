@@ -3,6 +3,7 @@
 // point: anything can be changed on top of it, and the result saved as a theme of one's own.
 import { THEME_FIELDS, STAR_FIELDS, ROUTE_FIELDS, cleanValue, type LookValues } from './fields.ts';
 import { luminance } from './colour.ts';
+import { SPACE_VALUES } from './space-fields.ts';
 
 export type StarKind = 'major' | 'capital';
 export const STAR_KINDS: StarKind[] = ['major', 'capital'];
@@ -33,6 +34,9 @@ export type ThemeFamily = 'template' | 'classic';
 const BASE: LookValues = {
   // (D6004) Every part drawn as the classic looks always were (the values of DRAWINGS in fields.ts).
   'space.kind': 'plain', 'stars.kind': 'dots', 'territory.kind': 'glow', 'routes.kind': 'lines', 'frame.kind': 'none',
+
+  // (D6005) Deep space's own settings, at the plan's values: used only by a look that chooses those drawings.
+  ...SPACE_VALUES, 'territory.core': 0.85,
 
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
@@ -144,6 +148,21 @@ export const DEFAULT_THEME = 'deep-field';
 export const NEW_MAP_THEME: string = 'deep-field';
 
 export const THEMES: Theme[] = [
+  // (D6005) The realistic view: space drawn by light (render-engine/star-space.ts). Its `background.*` values are what
+  // stands in wherever Deep space cannot be drawn yet (3D, shots, exports, small pictures; no graphics card).
+  theme('deep-space', 'Deep space', 'Stars as lights, dust lit by the map’s own stars, a far sky. The beautiful, believable picture', {
+    'space.kind': 'deep', 'stars.kind': 'lights', 'territory.kind': 'light',
+    'background.colour': '#080d1c', 'background.edge': '#020308', 'background.nebula': 0.5, 'background.nebulaColour': '#3a3a5c', 'background.nebulaColour2': '#5a4638', 'background.nebulaSize': 38,
+    'background.dust': 0.7, 'background.corners': 0.45,
+    'grid.opacity': 0.09, 'grid.colour': '#8da2d6', 'grid.textColour': '#8fa3cf',
+    'stars.size': 0.6, 'stars.glow': 0, 'stars.faint': 0.85,
+    'names.colour': '#eef2fb', 'names.halo': '#03050c', 'names.haloWidth': 0.7,
+    'territory.fill': 0.035, 'territory.glow': 0.1, 'territory.glowWidth': 22, 'territory.lineWidth': 1.5, 'territory.lineTone': 0.5, 'territory.outer': 0.16, 'territory.outerWidth': 7,
+    'territory.nameOpacity': 0.8, 'territory.nameHalo': 0.5, 'territory.nameTone': 0.62,
+    'lanes.glow': 0.2, 'lanes.width': 1.4,
+    'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 1,
+  }, 'dusk', {}, 'template'),
+
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
 
   theme('atlas', 'Atlas', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
