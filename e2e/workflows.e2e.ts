@@ -8782,7 +8782,7 @@ try {
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     const style = (id: string) => store(`JSON.parse(s.world.get('entity', '${id}').style || '{}')`) as Promise<any>;
-    const steps = () => store('s.journal.head') as Promise<number>;
+    const steps = async () => { await h.saved(); return await store('s.journal.head') as number; }; // (counted once it is saved)
     const choose = async (id: string, part: string) => { await page.evaluate(([x, p]) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: x }, multi: null, designAll: null, lookPart: p, lookBorder: 'all' }), [id, part]); };
     const make = async (name: string) => { await page.getByTestId('look-new').click(); await page.getByTestId('look-new-name').fill(name); await page.getByTestId('look-new-name').press('Enter'); await page.getByTestId(`look-yours-${name}`).waitFor(); };
     const [A, B, C] = ids.lands;
