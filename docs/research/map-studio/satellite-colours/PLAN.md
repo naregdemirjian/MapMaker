@@ -1,7 +1,7 @@
 # Satellite colours for the terrain view: the plan (D4000)
 
-22 December 2026. **Planned, not built: awaits the user's go.** The pictures are in `pictures/`, the tools that
-made them in `kit/`.
+22 December 2026. **Step 1 (the look on paper) is done (D4001): the sample sheets are in `pictures/step1/`. Awaits the
+user's choice of look.** Nothing is built in the app. The pictures are in `pictures/`, the tools that made them in `kit/`.
 
 ## The wish, in the user's words
 
@@ -56,7 +56,7 @@ Nile, 1,600 km across: `pictures/board-2-middle.jpg`, picture 3). Not looked int
 
 ## What the references taught
 
-Looked at: NASA's Blue Marble (August; the other eleven months are there for step 1), the Sentinel-2 pictures the
+Looked at: NASA's Blue Marble (one picture for the plan; step 1 looked at January, April, July and October: below), the Sentinel-2 pictures the
 app already shows, Natural Earth II (and Natural Earth I as the older colour choice has it), Tom Patterson's papers
 on natural-colour maps (with Nathaniel Kelso, 2004, on Hal Shelton's painted maps) and on cross-blended tints (with
 Bernhard Jenny, 2011), and how fantasy maps are coloured. Two satellite pictures and two hand-made maps so far:
@@ -75,6 +75,11 @@ step 1 looks at more.
   north-west; the shading carries the detail, the colour only says what kind of land it is.
 - **Where the references fall short for us.** Blue Marble is too dark and too busy; Natural Earth II is too pale for
   the app's dark map (it was made for print). The aim lies between, at the terrain view's own lightness.
+
+**Step 1 added (D4001).** Blue Marble in January, April, July and October: snow covers the north for half the year,
+the Sahel's green edge moves some 500 km with the rains, India and the prairies are green for a few months only. So
+"each place in its green season" is not a nicety: one month's picture is wrong somewhere. The vegetation index of the
+three greenest months gives it.
 
 ## The method: three layers
 
@@ -207,9 +212,9 @@ Earth II cut to the same box (`kit/refcrop.py`).
 
 | What | From | Licence |
 |---|---|---|
-| The land's colour through the year, 500 m | NASA Blue Marble Next Generation, by NASA GIBS (`BlueMarble_NextGeneration`, the months of 2004) | public, with NASA's credit; a recorded source already |
+| The land's colour through the year | NASA Blue Marble Next Generation, the twelve months of 2004 at 1.9 km, from `assets.science.nasa.gov` (**NASA GIBS serves one picture only, whatever date is asked**: found in step 1) | public, with NASA's credit; a recorded source already |
 | The kinds of land, 500 m | MODIS land cover, IGBP classes, by NASA GIBS; a recorded source already | public |
-| How green, month by month | MODIS and VIIRS vegetation index, by NASA GIBS | public |
+| How green, month by month | MODIS vegetation index (Terra, monthly, 1 km), by NASA GIBS; its colours are turned back into numbers with the layer's colour key | public |
 | The Earth without people, 1.9 km | Natural Earth II (`NE2_HR_LC`) | public domain |
 | Lasting ice | Natural Earth's glaciated areas and ice shelves (1:10m), with the land cover's ice | public domain |
 | Heights | the app's own (shipped at 10 km; the Terrain Tiles to 40 m) | as today |
@@ -227,7 +232,8 @@ land cover would add a credit line (CC BY 4.0): only if step 4 needs finer data.
 
 One rule makes all three, so they agree where they meet.
 
-**A palette to start from** (step 1 settles it by eye; lightness on the scale where today's terrain land runs from
+**A palette to start from** (superseded by step 1: the three palettes are `PALETTES` in `kit/step1_paint.py`, somewhat
+darker than this table; kept for the record; lightness on the scale where today's terrain land runs from
 31 at the shore to 49 at 3,000 m).
 
 | Kind of land | Colour | Lightness |
@@ -252,7 +258,14 @@ The old colour choice's desert is far lighter (`#d6b680`, 76): that is what wash
 **To avoid.** Grain or texture of any kind (not wanted). A new control. Any change to the first choice's colours.
 Shipping finished colours alone (a planet could not share the rule). Kinds of land drawn as areas with borders.
 
-**Not known yet.** How the close-in rule does away from mountains. Whether the tree line and snow line can be read
-well enough from the data everywhere (if not: from latitude and height). How the choice should behave when the
+**What step 1 found about the close-in rule (D4001).** It works in high ranges (the Alps, Everest, the Andes) and is
+worth starting earlier, from 1,000 km across. In desert it only keeps the ground's tone; flat jungle and flat farmland
+stay one plain colour (nothing in the heights to go by). The tree line reads well from the land cover (the Alps: 2,112 m
+against 2,150 by latitude; Everest: 3,939 against 3,900). **The snow line does not**: the land cover's ice put it
+600 m too low in the Andes; it is now held within 400 m of a table by latitude, and that table is too low for dry cold
+ranges (Alaska's Brooks Range comes out snowed over). Step 4 needs a better snow line (lasting ice from Natural Earth's
+glaciers, or dryness).
+
+**Not known yet.** How the choice should behave when the
 Earth map shows another age (start from what the older colour choice does there). Whether the globe should show
 the new colours (the Globe area's; only if the user asks).
