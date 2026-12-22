@@ -276,7 +276,7 @@ export class StarMapRenderer {
     const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
     this.lastRoutes = []; this.lastPlaces = []; if (!view.deep) this.lastRegions = [];
     if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
-      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts });
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts, part: spaceParts ? 'shapes' : undefined });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -492,6 +492,8 @@ export class StarMapRenderer {
     if (opts.borderAids && !view.deep) for (const { bs } of prepared) if (bs) this.borderPainter.drawAids(ctx, view, bs, opts.borderAids, colorOf);
 
     const curved: CurvedName[] = [];
+    // (D6006) Over real dust a nebula's or a rift's name is written here, above the stars' light.
+    if (spaceParts && starCfg && look && scene && things && opts.passes.has('labels') && things.regions.length) this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, asDust: true, part: 'dustNames' });
     if (opts.passes.has('labels')) for (const { states, clip, bf, look: ll } of prepared) {
       labels.push(...standing(view, this.layerLabels(view, arr, states, entities, null)));
       const ns = named(bf);

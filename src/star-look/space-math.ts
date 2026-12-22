@@ -52,6 +52,9 @@ export function lightAt(d: number, height: number, clear: number, reach: number)
   return ((d2 - 0.72 * r0) / (d2 * d2)) * end;
 }
 
+/** How far a star has blown the dust round itself clear, in light-years (`size`: for a star that throws one unit of light): further the brighter it is. */
+export const hollowSize = (absMag: number, size: number, contrast: number): number => size * Math.pow(dustLight(absMag, 1, contrast), 0.65);
+
 /**
  * The usual star light on a map's dust: the middle value, over the places of its stars, of all their light together
  * (`L`: each star's `dustLight`). A map of many bright stars has a high one; the drawing holds its light back by it,
