@@ -423,7 +423,8 @@ dragging "How much" dust, a coarse picture 0.42 s, the fine one 1.1 s; "Exposure
 picture 0.2 s. **A real graphics card was not measured.** Every one of the 88 settings changes the picture between
 the ends of its range, and both ends are sound (under 60 % black, mean lightness over 10 of 255, under 2 % burnt).
 Before and after, 30 pictures at 1,916 × 1,118 (ten classic looks flat, Deep space flat and close, three in 3D):
-largest difference 0. Type check clean; `npm test` 2,046 of 2,046 (the builder's run).
+largest difference 0. Type check clean, `npm test` 2,058 of 2,058, build passes (at e6d9fd8b); in the app
+`star-space-settings` (new) 8 of 8, `star-space` 5 of 5, `star-space-real` 1 of 1, `star-map` 20 of 20.
 **Looked at by the parent.** The six moods on both maps (truly different; Dawn the weakest), the panel's first page
 and the Dust page, a nebula, a rift and a star set by themselves, the dust at nothing and at most, clouds of 10 and
 60 light-years; and the Cold mood in the parent's own run of the app (the plan's map, 1,916 × 1,118).
