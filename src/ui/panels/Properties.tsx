@@ -46,7 +46,8 @@ import { PropGroup } from '../shell/Group.tsx';
 import { PlanetChooser, newSeed } from '../components/Dialogs.tsx';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { globeScope } from '../map-views.ts';
-import { NameInPlace, ColourSquare, MoreSettings, GrowText } from './PropParts.tsx';
+import { NameInPlace, ColourSquare, MoreSettings } from './PropParts.tsx';
+import { NamedIn, OwnText } from './NamedParts.tsx';
 import { renameMap } from '../../domain/links.ts';
 import { HelpNote, Help } from '../components/Help.tsx';
 import { showOnMap } from '../go-there.ts';
@@ -59,6 +60,8 @@ import { StatisticsDialog } from '../components/StatisticsDialog.tsx';
 import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts, shotsAcross } from '../../domain/event-table.ts';
+import { drawnTest } from '../../domain/status.ts';
+import { StatusButton } from '../status.tsx';
 import { eventsHere, listedHere } from '../events-here.ts';
 import { flowsOf, eventsWith, whoIsIn } from '../../domain/thing-history.ts';
 import { landAt, spellsOf, type LandChange, type LandLedger, type LandLine } from '../../domain/land-ledger.ts';
@@ -467,7 +470,7 @@ function MapPanel() {
   </>;
   return (
     <div className="panel" data-testid="map-panel">
-      <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /></h3>
+      <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /><StatusButton kind="map" id={sp.id} /></h3>
       {brief ? <>
         {/* (shell-4) On the Timeline page, nothing chosen: one quiet line, the story's numbers and + New event only. */}
         <p className="muted" data-testid="map-panel-hint">{page === 'timeline' ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
@@ -729,7 +732,7 @@ function EntityPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
         </MoreSettings>
       </h3>
-      <div className="page-kind"><span className="muted" data-testid="entity-line">{w.get('entity_type', e.type_id)?.name ?? ''}{years && ` · holds land ${years}`}</span><DesignButton /></div>
+      <div className="page-kind"><span className="muted" data-testid="entity-line">{w.get('entity_type', e.type_id)?.name ?? ''}{years && ` · holds land ${years}`}</span>{e.type_id !== 'body' && <StatusButton kind="entity" id={id} />}<DesignButton /></div>
       {/* (D537, history-53) Its main group straight under its name: a country's Territory, a city's or a person's place;
           its notes after (folded in History), its maps at the end (D547, properties-30). (D539, history-88) Territory only
           for countries and factions: a planet, a moon or a habitat has none. */}
@@ -772,9 +775,10 @@ function EntityPanel({ id }: { id: string }) {
       {land && flows && flows.came.length > 0 && <PropGroup id="entity:came" title="Where its land came from"><Flows land={land} line={line!} which="came" /></PropGroup>}
       {land && flows && flows.went.length > 0 && <PropGroup id="entity:went" title="Where its land went"><Flows land={land} line={line!} which="went" /></PropGroup>}
       {others.length > 0 && <PropGroup id="entity:others" title={`Others in its events (${others.length})`} folded><WhoIsIn list={others} /></PropGroup>}
+      {e.type_id !== 'body' && <NamedIn key={id} id={id} />}
       <PropGroup id={history ? 'entity:notes-history' : 'entity:notes'} title="Notes and pictures" folded={history}>
       {/* (D547, properties-32) As tall as its text; one line while empty. */}
-      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
+      <OwnText self={id} title={e.name} value={notes} onChange={setNotes} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} placeholder="Add a note…" testId="entity-notes" />
       <PicturesSection holder={{ kind: 'entity', id }} />
       </PropGroup>
       {e.type_id !== 'body' && <PropGroup id="entity:relations" title="Relationships"><RelationsSection id={id} /></PropGroup>}
@@ -937,7 +941,7 @@ function EventPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEventsAsked([id]); if (!store.world?.get('event', id)) s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); }} data-testid="event-delete">Delete this event</button>
         </MoreSettings>
       </>}</h3>
-      {!base && <div className="page-kind"><span className="muted" data-testid="event-line">{w.get('event_type', e.type_id)?.name ?? 'Event'} · {sayWhen(start, end, calendarNow())}</span><DesignButton /></div>}
+      {!base && <div className="page-kind"><span className="muted" data-testid="event-line">{w.get('event_type', e.type_id)?.name ?? 'Event'} · {sayWhen(start, end, calendarNow())}</span><StatusButton kind="event" id={id} /><DesignButton /></div>}
       {/* (D580, feedback-21) A History Health problem said where the event is: what it clashes with, the way to it. */}
       {(() => { const clash = s.problemEvents().get(id); return clash ? <div className="problem-line" data-testid="event-problem"><span className="problem-mark">!</span> {clash.length ? <>Clashes with {clash.slice(0, 3).map((n) => `“${n}”`).join(', ')}{clash.length > 3 ? ` and ${clash.length - 3} more` : ''}.</> : 'Has a problem in its history.'} <button className="small link" onClick={() => s.set({ dialog: 'health' })} data-testid="event-problem-show">History Health</button></div> : null; })()}
       {w.all('branch').length > 0 && (() => {
@@ -966,7 +970,7 @@ function EventPanel({ id }: { id: string }) {
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
-        {!eventFacts(s.world!).has(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
+        {!drawnTest(w)(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
         <div className="buttons">
           {s.recordEventId === id
             // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
@@ -991,9 +995,10 @@ function EventPanel({ id }: { id: string }) {
         <TakesPartGroup key={id} eventId={id} />
         <PropGroup id="event:description" title="Notes and pictures">
         {/* (D547, properties-32, properties-97) As tall as its text; the same name as a country's notes. */}
-        <GrowText value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />
+        <OwnText self={id} title={e.name} value={desc} onChange={setDesc} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} placeholder="Add a note…" testId="event-panel-desc" />
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
+        <NamedIn key={`named-${id}`} id={id} />
         {recording && changesGroup}
         {/* (D520, history-84) On History and the Timeline, folded, with Make a shot inside. */}
         <PropGroup id={presentFolded ? 'event:presentations-folded' : 'event:presentations'} title="In presentations" folded={presentFolded}>

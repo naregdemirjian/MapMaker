@@ -27,8 +27,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   | L3b | Dust placed by hand: a region kind "dust cloud" (BUILD.md part 3) | to do, after L3 |
   | L4 | Deep space in 3D | to do; **designed** (D6010): `looks/design-3d-sharp.jpg`, `trial/deep2.py`, BUILD.md part 4 |
   | L5 | Shots, exports, posters, small pictures; then new maps start in Deep space | to do |
-  | L6 | Atlas | **built and joined** (D6009): the template "Atlas" (`atlas-plate`); the classic one is shown as "Atlas (classic)" (`atlas`, unchanged). Pictures `looks/L6-*.jpg`; notes for the next templates' builders: `looks/L6-notes.md` and BUILD.md part 6, "Built so far". A small round 2 is being mended: a power's name on a crowded map, a shot's date box on the scale panel |
-  | L7 | Antique chart | to do (D6011; next on the templates' track) |
+  | L6 | Atlas | **built and joined** (D6009): the template "Atlas" (`atlas-plate`); the classic one is shown as "Atlas (classic)" (`atlas`, unchanged). Pictures `looks/L6-*.jpg`; notes for the next templates' builders: `looks/L6-notes.md` and BUILD.md part 6, "Built so far". Round 2 done: a power's name reads whole on a crowded map; a shot's date keeps clear of the frame |
+  | L7 | Antique chart | being built (D6011; its notes: `looks/L7-notes.md`) |
   | L8 | Command table | to do |
   | L9 | Route diagram | to do |
   | L10 | Survey chart | to do |

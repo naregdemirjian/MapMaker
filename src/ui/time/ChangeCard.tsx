@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { compare, type Instant } from '../../core-time/index.ts';
 import { eventFacts } from '../../domain/event-table.ts';
+import { statusOf } from '../../domain/status.ts';
 import type { LandLedger, LandMove } from '../../domain/land-ledger.ts';
 import { landOfEvent } from '../../domain/thing-history.ts';
 import { sayWhen } from '../../domain/plan-time.ts';
@@ -48,7 +49,7 @@ export function eventSays(id: string, land: LandLedger | null, parcel: ((f: numb
   if (!ev || !at) return null;
   const when = sayWhen(at.start, at.end, calendarNow()), moves = movesOf(landOfEvent(land, id)), drawn = eventFacts(store.world!).has(id);
   const lines = moves.map((m) => (m.to ? `${nameOf(m.to)}: +${landWords(m.area)} ${m.from ? `from ${nameOf(m.from)}` : 'that was nobody’s'}` : `${nameOf(m.from)}: −${landWords(m.area)} left to nobody`));
-  return { title: ev.name, when, lines: drawn ? some(lines) : ['Nothing drawn into it yet'], foot: foot(moves, parcel, true), lit: light(moves, when) };
+  return { title: ev.name, when, lines: drawn ? some(lines) : [statusOf(store.world!, 'event', id) === 'none' ? 'Nothing to draw' : 'Nothing drawn into it yet'], foot: foot(moves, parcel, true), lit: light(moves, when) };
 }
 
 /** The card, `x`, `y` where the pointer is in the window. */

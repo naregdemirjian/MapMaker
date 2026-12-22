@@ -7,7 +7,8 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 import { chapterNode, chapterPath, chapterTree, chaptersOfEvent, homeChapter, isTheme, UNSORTED } from '../../domain/chapters.ts';
-import { eventFacts } from '../../domain/event-table.ts';
+import { chapterProgress, drawnTest, progressSays, statusOf, statusStamp } from '../../domain/status.ts';
+import { StatusMark } from '../status.tsx';
 import { typeColor } from '../../domain/event-types.ts';
 import { sayWhen, sayYears } from '../../domain/plan-time.ts';
 import { compare, fromStore, type Instant } from '../../core-time/index.ts';
@@ -88,7 +89,7 @@ function dateIn(e: EventRow, say: 'year' | 'month' | 'day'): string {
 function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; acts: MutableRefObject<Acts> }) {
   const s = store, unsorted = r.id === UNSORTED, shown = isShown(r.id), inIt = chapterNow() === r.id, chosen = s.selection?.kind === 'chapter' && s.selection.id === r.id;
   const f = r.facts, years = f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : '', now = !!f?.from && !!f.to && compare(acts.current.at, f.from) >= 0 && compare(acts.current.at, f.to) <= 0;
-  const what = r.theme ? 'theme' : 'chapter', over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
+  const what = r.theme ? 'theme' : 'chapter', far = unsorted ? [] : progressSays(chapterProgress(s.world!, eventsHere(), s.branch).get(r.id)), over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
   // (Chosen with a click, and opened; the open one clicked again folds. Unsorted has no page of its own: it only folds.)
   const press = (ev: MouseEvent) => {
     if (ev.detail > 1) return;
@@ -107,13 +108,14 @@ function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; ac
   };
   return (
     <div {...asRow} onKeyDown={key} className={`row one-line story-row chapter-row${chosen ? ' sel' : ''}${inIt ? ' drawing' : ''}${shown ? '' : ' off'}${over}`} style={inset(r.depth)} data-testid={unsorted ? 'gp-row-ungrouped' : `gp-row-${r.name}`} data-chapter={r.id} aria-expanded={r.open}
-      title={`${r.name}: ${r.count} ${r.count === 1 ? 'event' : 'events'}${years ? `, ${sayWhen(f!.from!, f!.to!, calendarNow())}` : ''}${shown ? '' : '. Hidden on the timeline'}. ${inIt ? `You are in this ${unsorted ? 'list' : what}` : `A double-click goes into it`}`}
+      title={`${r.name}: ${r.count} ${r.count === 1 ? 'event' : 'events'}${years ? `, ${sayWhen(f!.from!, f!.to!, calendarNow())}` : ''}${far.length ? `; ${far.join(', ')}` : ''}${shown ? '' : '. Hidden on the timeline'}. ${inIt ? `You are in this ${unsorted ? 'list' : what}` : `A double-click goes into it`}`}
       onClick={press} onDoubleClick={() => { acts.current.fold(r.id, true); enterChapter(r.id); }}
       onContextMenu={(ev) => openMenu(ev, menuOf(r.id), r.name)}
       draggable={!unsorted} onDragStart={(ev) => { if (unsorted) return; carried = { chapter: r.id }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', r.name); }}>
       <span className="twisty" onClick={(ev) => { ev.stopPropagation(); acts.current.fold(r.id, !r.open); }} title={r.open ? 'Fold it' : 'Open it'} data-testid={`story-fold-${r.name}`}>{r.holds || r.open ? <Fold open={r.open} /> : null}</span>
       {!unsorted && <span className="swatch round" style={{ background: r.color }} />}
       <span className="row-name">{r.name}</span>
+      {!unsorted && <StatusMark at={statusOf(s.world!, 'chapter', r.id)} />}
       {!shown && <Icon name="eye-off" size={14} className="story-hidden" />}
       <span className={`row-count muted${now ? ' at-now' : ''}`}>{unsorted ? r.count : years}</span>
       <span className="row-tools" data-looks="" onDoubleClick={(ev) => ev.stopPropagation()}>
@@ -126,7 +128,7 @@ function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; ac
 }
 
 function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extract<StoryRow, { kind: 'event' }>; year: string | null; date: string; acts: MutableRefObject<Acts>; chosen: boolean; drawn: boolean; problems: string[] | undefined }) {
-  const s = store, w = s.world!, e = r.ev, c = typeColor(w, e.type_id), off = !!e.variant_group && !e.variant_active, type = w.get('event_type', e.type_id)?.name ?? e.type_id;
+  const s = store, w = s.world!, e = r.ev, c = typeColor(w, e.type_id), off = !!e.variant_group && !e.variant_active, type = w.get('event_type', e.type_id)?.name ?? e.type_id, said = statusOf(w, 'event', e.id);
   const pick = (ev: MouseEvent) => { acts.current.settle(e.id); s.pick('event', e.id, ev, acts.current.order); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) { const t = fromStore(e.start_day, e.start_ms); if (s.mode === 'present') showInShot(t, e.name); else s.setTime(t); } };
   const elsewhere = r.away ? w.get('event_group', homeChapter(w, e.id) ?? '')?.name : null;
   return (
@@ -140,11 +142,12 @@ function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extrac
       draggable={r.chapter !== null} onDragStart={(ev) => { const cur = s.chosen('event'); carried = { events: cur.includes(e.id) ? cur : [e.id] }; ev.dataTransfer.effectAllowed = 'copyMove'; ev.dataTransfer.setData('text/plain', e.name); }}>
       {year !== null && <span className="date" title={fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}>{date}</span>}
       {/* (Its type's colour: filled where something is drawn in it, else only its outline.) */}
-      <span className={`swatch event-mark${drawn ? '' : ' undrawn'}`} style={c ? { color: c } : undefined} title={`${type}${drawn ? '' : ': nothing drawn yet'}`} data-testid={`event-type-swatch-${e.name}`} />
+      <span className={`swatch event-mark${drawn ? '' : ' undrawn'}`} style={c ? { color: c } : undefined} title={`${type}${said === 'none' ? ': nothing to draw' : drawn ? '' : ': nothing drawn yet'}`} data-testid={`event-type-swatch-${e.name}`} />
       <span className="row-name" title={e.name}>{e.name}{off ? <span className="muted"> (inactive)</span> : null}</span>
       {elsewhere && <span className="story-also" title={`From “${elsewhere}”, shown here too`}><Icon name="link" size={12} /></span>}
       {/* (D580, feedback-21) A History Health problem marked on its row. */}
       {problems && <span className="problem-mark" title={`A problem in History Health${problems.length ? `: clashes with ${problems.map((n) => `“${n}”`).join(', ')}` : ''}`} data-testid={`event-problem-${e.name}`}>!</span>}
+      <StatusMark at={said} />
       {year === null && <span className="row-count muted" title={fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}>{date}</span>}
     </div>
   );
@@ -152,10 +155,10 @@ function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extrac
 
 /** The rows from one to another. Drawn again only when `sig` changes: never for a step of the date alone. */
 const Drawn = memo(function Drawn({ r, from, to, acts, dateOf }: { sig: string; r: StoryRows; from: number; to: number; acts: MutableRefObject<Acts>; dateOf: (e: EventRow) => string }) {
-  const s = store, w = s.world!, chosen = new Set(s.chosen('event')), facts = eventFacts(w), problems = s.problemEvents();
+  const s = store, w = s.world!, chosen = new Set(s.chosen('event')), drawn = drawnTest(w), problems = s.problemEvents();
   return <>{r.rows.slice(from, to).map((x) => {
     if (x.kind === 'chapter') return <ChapterRow key={x.key} r={x} acts={acts} />;
-    if (x.kind === 'event') return <EventLine key={x.key} r={x} year={x.chapter === null ? '' : null} date={x.chapter === null ? dateOf(x.ev) : dateIn(x.ev, x.say)} acts={acts} chosen={chosen.has(x.ev.id)} drawn={(facts.get(x.ev.id)?.drawn ?? 0) > 0} problems={problems.get(x.ev.id)} />;
+    if (x.kind === 'event') return <EventLine key={x.key} r={x} year={x.chapter === null ? '' : null} date={x.chapter === null ? dateOf(x.ev) : dateIn(x.ev, x.say)} acts={acts} chosen={chosen.has(x.ev.id)} drawn={drawn(x.ev.id)} problems={problems.get(x.ev.id)} />;
     if (x.kind === 'year') return <div key={x.key} className="events-year" data-testid="events-year">{x.text}</div>;
     if (x.kind === 'head') return <div key={x.key} className="section-head story-themes" data-testid="story-themes"><span className="list-title">{x.text}</span><button className="small icon-only plan-hide" onClick={() => void newChapterAsked('', true)} title="New theme: events of any chapter can be under it" aria-label="New theme" data-testid="story-new-theme"><Icon name="plus" size={12} /></button></div>;
     return <div key={x.key} className="story-row story-none muted" style={{ paddingLeft: 24 + 16 * x.depth }}>{x.text}</div>;
@@ -228,11 +231,11 @@ export function StoryPanel() {
   // (D676) Only the events that change something on the map in view.
   const near = s.listInView && canBeInView(), around = useInView(near);
   // The rows: worked out again only when the story, or what is asked of it, changes.
-  const drawnKey = `${w.tableRevision('effect')}|${w.tableRevision('feature')}|${w.tableRevision('relation')}`;
+  const drawnKey = `${w.tableRevision('effect')}|${w.tableRevision('feature')}|${w.tableRevision('relation')}|${statusStamp(w)}`;
   const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', around?.key ?? '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), calendarNow().name].join('|');
   const kept = useRef<{ key: string; n: number; r: StoryRows; tops: number[]; dateOf: (e: EventRow) => string }>(null as never);
   if (kept.current?.key !== key) {
-    const facts = s.storyUndrawn ? eventFacts(w) : null, year = (e: EventRow) => fmt(fromStore(e.start_day, e.start_ms), 'year');
+    const drawn = s.storyUndrawn ? drawnTest(w) : null, year = (e: EventRow) => fmt(fromStore(e.start_day, e.start_ms), 'year');
     // (scale-25, D587) A small heading over each year's events (each decade's in a story of more than 300 years); the
     // rows under a year's heading give only the day and the month.
     const first = events.length ? year(events[0]) : '', last = events.length ? year(events[events.length - 1]) : '', decades = /^\d+$/.test(first) && /^\d+$/.test(last) && Number(last) - Number(first) > 300;
@@ -244,7 +247,7 @@ export function StoryPanel() {
       const full = fmt(t, 'day');
       return full.endsWith(y) ? full.slice(0, -y.length).replace(/[\s,]+$/, '') : full;
     };
-    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: facts || around ? (id) => (!facts || !facts.get(id)?.drawn) && (!around || around.event(id)) : null, shows: (id) => eventVisible(w, id), headOf });
+    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: drawn || around ? (id) => (!drawn || !drawn(id)) && (!around || around.event(id)) : null, shows: (id) => eventVisible(w, id), headOf });
     const tops = [0];
     for (const x of r.rows) tops.push(tops[tops.length - 1] + heightOf(x));
     kept.current = { key, n: (kept.current?.n ?? 0) + 1, r, tops, dateOf };
@@ -319,7 +322,7 @@ export function StoryPanel() {
   const newEvent = () => s.set({ dialog: 'new-event' });
   const menu = (): MenuItem[] => [
     ...(tree.length ? [{ label: 'By chapter', checked: by === 'chapter', testId: 'story-by-chapter', run: () => s.set({ storyBy: 'chapter' }) }, { label: 'By date', checked: by === 'date', testId: 'story-by-date', run: () => s.set({ storyBy: 'date' }) }, 'divider'] satisfies MenuItem[] : []),
-    { label: 'Only events with nothing drawn', checked: s.storyUndrawn, testId: 'story-undrawn', run: () => s.set({ storyUndrawn: !s.storyUndrawn }) },
+    { label: 'Only events still to draw', checked: s.storyUndrawn, testId: 'story-undrawn', run: () => s.set({ storyUndrawn: !s.storyUndrawn }) },
     ...(canBeInView() ? [inViewItem()] : []),
     ...(tree.length ? ['divider',
       ...(by === 'chapter' ? [{ label: 'Open every chapter', testId: 'story-open-all', run: everyOne }, { label: 'Fold every chapter', testId: 'story-fold-all', run: none }] : []),
@@ -351,7 +354,7 @@ export function StoryPanel() {
       {by === 'date' && now && <div className="story-only" data-testid="story-in-chapter"><span className="muted cut">Only “{chapterName(now)}”</span><button className="small" onClick={() => enterChapter(null)} data-looks="">whole story</button></div>}
       {hidden > 0 && <div className="story-only" data-testid="events-hidden"><span className="muted cut">{hidden} hidden by the choice of chapters</span><button className="small" onClick={() => s.set({ eventFilter: null })} data-looks="">show all</button></div>}
       {near && <OnlyInView />}
-      {s.storyUndrawn && <div className="story-only" data-testid="story-only-undrawn"><span className="muted cut">Only events with nothing drawn</span><button className="small" onClick={() => s.set({ storyUndrawn: false })} data-looks="">show all</button></div>}
+      {s.storyUndrawn && <div className="story-only" data-testid="story-only-undrawn"><span className="muted cut">Only events still to draw</span><button className="small" onClick={() => s.set({ storyUndrawn: false })} data-looks="">show all</button></div>}
       <div className="lists story-rows" ref={box} data-looks="" onScroll={() => measure()}
         onDragOver={(e) => { if (!carried) return; const o = overAt(e); if (o) { e.preventDefault(); e.dataTransfer.dropEffect = 'events' in carried && (e.ctrlKey || e.metaKey) ? 'copy' : 'move'; } if (o?.key !== over?.key || o?.where !== over?.where) setOver(o); }}
         onDragLeave={(e) => { if (over && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}
@@ -362,7 +365,7 @@ export function StoryPanel() {
           {lines.map((l, i) => <div key={i} className="events-now-line" style={{ top: l.y, left: l.left }} data-testid="events-now-line" title={`The date viewed: ${fmt(at)}`} />)}
         </div>
         {!events.length && <div className="muted pad list-empty" data-testid="events-empty">{make ? <>No events yet: <button className="small primary plan-hide" onClick={newEvent} data-testid="add-events-first">+ Event</button> makes one.</> : 'No events yet: they are made in History and on the Timeline.'}</div>}
-        {!!events.length && !count && <div className="muted pad" data-testid="story-nothing">{find ? `Nothing here has “${find}” in its name.` : s.storyUndrawn ? 'Every event has something drawn.' : 'Every event is hidden.'}</div>}
+        {!!events.length && !count && <div className="muted pad" data-testid="story-nothing">{find ? `Nothing here has “${find}” in its name.` : s.storyUndrawn ? 'No event is still to draw.' : 'Every event is hidden.'}</div>}
       </div>
     </div>
   );
