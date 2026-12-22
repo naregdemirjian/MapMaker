@@ -48,13 +48,13 @@ const BASE: LookValues = {
 
   // (D6011) The Antique chart's own settings: used only by a look that chooses those drawings (but for the two
   // general switches `names.capitalUpright` and `regions.style`, which are off and soft in every classic look).
-  'parchment.shade': '#6e4a22', 'parchment.mottle': 0.5, 'parchment.mottleSize': 420, 'parchment.edge': 0.5, 'parchment.edgeWidth': 230, 'parchment.stains': 0.35,
+  'parchment.shade': '#6e4a22', 'parchment.mottle': 0.5, 'parchment.mottleSize': 420, 'parchment.edge': 0.42, 'parchment.edgeWidth': 230, 'parchment.stains': 0.35,
   'parchment.folds': 0.4, 'parchment.foldsIn': '4x2', 'parchment.seed': 7,
   'engraved.sharp': 0.4, 'engraved.ring': true, 'engraved.eye': true, 'engraved.dots': true,
   'wash.uneven': 0.5, 'wash.pool': 0.35, 'wash.inkLine': 0.75, 'wash.ink': '#3b2a18', 'wash.second': 0, 'wash.secondGap': 3,
   'regions.style': 'soft', 'regions.stipple': 1, 'names.capitalUpright': false,
   'chart.ticks': true, 'chart.numbers': true, 'chart.zebra': true, 'chart.title': true, 'chart.scale': true, 'chart.double': true,
-  'chart.rose': 'rose', 'chart.rosePos': 'bl', 'chart.roseSize': 1, 'chart.rhumbs': 0.5, 'chart.rhumbCount': '16',
+  'chart.rose': 'rose', 'chart.rosePos': 'tl', 'chart.roseSize': 1, 'chart.rhumbs': 0.5, 'chart.rhumbCount': '16',
 
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
@@ -211,17 +211,17 @@ export const THEMES: Theme[] = [
     'stars.colour': '#33241a', 'stars.markColour': '#33241a', 'stars.size': 1, 'stars.faint': 0.75, 'signs.line': 1, 'signs.rings': 0,
     'names.font': 'cormorant', 'names.italic': true, 'names.size': 1.12, 'names.weight': '600', 'names.colour': '#2b1d12', 'names.halo': '#ecdcb9', 'names.haloWidth': 0.55,
     'names.capitalUpper': true, 'names.capitalUpright': true, 'names.majorWeight': true, 'names.spacing': 0.01,
-    'territory.tintAmount': 0.16, 'territory.tint': '#6a5238', 'territory.fill': 0.07, 'territory.glow': 0,
-    'territory.band': 0.42, 'territory.bandWidth': 26, 'territory.bandSoft': 1,
+    'territory.tintAmount': 0.16, 'territory.tint': '#6a5238', 'territory.fill': 0.08, 'territory.glow': 0, 'wash.uneven': 0.65,
+    'territory.band': 0.55, 'territory.bandWidth': 28, 'territory.bandSoft': 1,
     'territory.line': 'ink', 'territory.lineWidth': 1.05, 'territory.lineTone': -0.6,
-    'territory.nameFont': 'cinzel', 'territory.nameWeight': '400', 'territory.nameSpacing': 0.6, 'territory.nameTone': -0.4, 'territory.nameOpacity': 0.62, 'territory.nameHalo': 0, 'territory.nameUnder': true,
+    'territory.nameFont': 'cinzel', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.6, 'territory.nameTone': -0.5, 'territory.nameOpacity': 0.78, 'territory.nameHalo': 0, 'territory.nameUnder': true,
     'territory.hatch': 0.6, 'territory.neutral': '#7a6a55', 'territory.sphere': 0.7,
     'lanes.colour': '#4a3520', 'lanes.width': 1.1, 'lanes.dash': 'dashed', 'lanes.labelSize': 0.95,
     'regions.fill': 0.14, 'regions.clouds': 0, 'regions.ragged': false, 'regions.edge': 'dashed', 'regions.nameSize': 1, 'regions.nameSpacing': 0.22,
     'regions.nebula': '#5a4128', 'regions.hazard': '#8a3a22', 'regions.rift': '#3b2a18', 'regions.zone': '#5a4a36',
     'places.battle': '#8a2c1c',
-    'legend.key': true, 'legend.keyPos': 'br', 'legend.scale': true, 'legend.scalePos': 'br', 'legend.compass': true, 'legend.titlePos': 'tr',
-    'legend.size': 0.9, 'legend.titleSize': 0.86, 'legend.titleFont': 'cinzel', 'legend.panelOpacity': 0.82, 'legend.panelLine': 0.9, 'legend.margin': 14,
+    'legend.key': true, 'legend.keyPos': 'tr', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.compass': true, 'legend.titlePos': 'tr',
+    'legend.size': 1, 'legend.titleSize': 0.9, 'legend.titleFont': 'cinzel', 'legend.panelOpacity': 0.82, 'legend.panelLine': 0.9, 'legend.margin': 14,
     'frame.colour': '#3b2a18', 'frame.margin': 13, 'frame.band': 19, 'frame.line': 1, 'frame.font': 'cormorant', 'frame.indexSize': 1,
     'depth.stalkColour': '#4a3520', 'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 0.9, 'depth.floor': 0.25, 'motion.frontColour': 'one', 'motion.frontOne': '#7a2416',
   }, 'ink', { capital: { 'star.symbol': 'dot', 'name.scale': 0.9 }, major: { 'star.symbol': 'dot', 'name.scale': 1.05 } }, 'template', {

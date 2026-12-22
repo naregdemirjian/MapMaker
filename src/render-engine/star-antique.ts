@@ -55,9 +55,9 @@ function sheetImage(look: Look, w: number, h: number): OffscreenCanvas {
         v += mottle * 0.22 * Math.max(0, fine - 0.56) * 2.2;
       }
       if (edge > 0) {
-        const d = Math.min(X, Y, W - X, H - Y), wobble = (billows(X / 110 + 3, Y / 110 + 9, seed + 900, 3) - 0.5) * 0.9 * edgeWidth;
+        const d = Math.min(X, Y, W - X, H - Y), wobble = (billows(X / 240 + 3, Y / 240 + 9, seed + 900, 3) - 0.5) * 0.5 * edgeWidth;
         const e = Math.max(0, Math.min(1, 1 - (d + wobble) / edgeWidth));
-        v += edge * 0.8 * Math.pow(e, 1.7);
+        v += edge * 0.8 * Math.pow(e, 2.2);
       }
       for (const b of blots) {
         const d = Math.hypot(X - b.x, Y - b.y);
@@ -220,7 +220,7 @@ export function washSwatch(ctx: CanvasRenderingContext2D, x: number, y: number, 
 // ---------------------------------------------------------------- stars as engraved signs
 
 /** The half-size of each engraved sign, in design pixels, before the look's own sizes. */
-const ENGRAVED = { faint: 1.3, middle: 3.5, bright: 4.7, major: 6.6, capital: 8.8 };
+const ENGRAVED = { faint: 1.6, middle: 5.2, bright: 6.8, major: 9.2, capital: 12 };
 
 function tracePoly(ctx: CanvasRenderingContext2D, pts: Array<[number, number]>, x: number, y: number): void {
   pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)));
@@ -230,7 +230,7 @@ function tracePoly(ctx: CanvasRenderingContext2D, pts: Array<[number, number]>, 
 /** One engraved star: `points` points in ink, with an open centre where the look asks for one and the star is large enough to show it. */
 export function drawEngravedStar(ctx: CanvasRenderingContext2D, points: number, x: number, y: number, r: number, look: Look, ink: string, u: number, short = 1): void {
   const sharp = Math.max(0.15, Math.min(0.8, look.num('engraved.sharp')));
-  const inner = points === 4 ? sharp * 0.85 : points === 6 ? Math.min(0.8, sharp * 1.2) : Math.min(0.6, sharp * 0.82);
+  const inner = points === 4 ? sharp : points === 6 ? Math.min(0.8, sharp * 1.2) : Math.min(0.6, sharp * 0.82);
   ctx.fillStyle = ink;
   ctx.beginPath();
   tracePoly(ctx, starOutline(points, r, inner, short), x, y);
@@ -350,8 +350,8 @@ export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkR
   } else if (r.kind === 'rift' || r.kind === 'hazard') {
     ctx.save();
     ctx.clip(r.path);
-    const gap = Math.max(3, (r.kind === 'rift' ? 5 : 7) * u / Math.sqrt(density)), [tx, ty] = view.projection.translate();
-    ctx.strokeStyle = rgba(ink, Math.min(1, 0.4 + 0.5 * strength));
+    const gap = Math.max(3, (r.kind === 'rift' ? 7.5 : 7) * u / Math.sqrt(density)), [tx, ty] = view.projection.translate();
+    ctx.strokeStyle = rgba(ink, Math.min(1, (r.kind === 'rift' ? 0.28 : 0.4) + 0.5 * strength));
     ctx.lineWidth = Math.max(0.5, 0.6 * u);
     const hh = y1 - y0;
     const hatch = (down: boolean): void => {
