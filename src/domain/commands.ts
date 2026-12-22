@@ -39,8 +39,8 @@ import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAW
 import { groupStyle } from './group-looks.ts';
 import { UNSORTED, chapterNode, chapterSettings, chapterTree, chapterWithin, chaptersOfEvent, homeChapter, isTheme, type ChapterSettings, type ChapterStatus } from './chapters.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
-import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, strikeLookAfter, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
-import { disasterThings, disasterTagOf, strikeCount, type DisasterTag, type DisasterThing } from './disaster-things.ts';
+import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
+import { disasterThings, disasterTagOf, lookJobs, looksLabel, type DisasterTag, type DisasterThing } from './disaster-things.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
@@ -4454,7 +4454,7 @@ export function addDisaster(world: World, o: { spaceId: string; disaster: Disast
   const lon = ((lon0 + 540) % 360) - 180;
   const ev = o.eventId ? world.get('event', o.eventId) : null;
   if (o.eventId && !ev) throw new Error('That event no longer exists.');
-  const look = flat ? { ...(lookOf(o.look) ?? defaultLook(o.disaster)), flat: true as const } : lookOf(o.look), t0 = DISASTERS.find((d) => d.id === o.disaster)!;
+  const look = flat ? { ...(lookOf(o.look) ?? defaultLook(o.disaster)), flat: true as const } : lookOf(o.look, o.disaster), t0 = DISASTERS.find((d) => d.id === o.disaster)!;
   const range = flat ? t0.flat!.size : t0.size;
   const plan = planDisaster(o.disaster, o.size, o.windDeg ?? 90, look);
   return run(world, plan.name, (tx) => {
@@ -4512,7 +4512,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style, wears: base.wears } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style, wears: base.wears } : {}) }, th.kind) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
@@ -4592,17 +4592,14 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
  * they are. Returns how many were changed.
  */
 export function setDisasterLooks(world: World, ids: string[], change: LookChange): CommandResult<number> {
-  const things = [...new Set(ids)].map((id) => disasterThings(world).get(id)).filter((th): th is DisasterThing => !!th && th.kind === 'nuclear' && !th.look?.flat);
-  if (!things.length) throw new Error('No nuclear strike to change the look of.');
-  const jobs = things.map((th) => {
-    const look = lookOf(strikeLookAfter(th, change))!, was = th.look?.extras ?? {};
-    const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke, whole = !th.look?.appearance;
-    return { th, look, plan: planDisaster(th.kind, th.size, th.windDeg, look), asPlanned: (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') };
-  });
-  return run(world, things.length === 1 ? `Look of "${things[0].name}"` : `Look of ${strikeCount(things).toLocaleString('en')} nuclear strikes`, (tx) => {
+  // (D13004: every kind of disaster on a round map, each kind's own look; the work is in `lookJobs` of `disaster-things.ts`.)
+  const things = [...new Set(ids)].map((id) => disasterThings(world).get(id)).filter((th): th is DisasterThing => !!th && !th.look?.flat);
+  if (!things.length) throw new Error('No disaster to change the look of.');
+  const jobs = lookJobs(things, change);
+  return run(world, looksLabel(things), (tx) => {
     for (const j of jobs) {
-      // (D13002) A set brushed at once: its sources keep their recipe; they take the look in their tags and are not shown.
-      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } continue; }
+      // (D13002) A set brushed at once: its sources keep their recipe; they take the look in their tags and are shown as the look says (a strike's not at all).
+      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, j.setSource(p), { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } continue; }
       replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
     }
     return jobs.length;
@@ -4718,13 +4715,14 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
   const clamp = (v: number) => Math.max(t0.size.min, Math.min(t0.size.max, Number.isFinite(v) ? v : t0.size.value));
   const least = clamp(Math.min(o.least, o.most)), most = clamp(Math.max(o.least, o.most));
   const mid = sizeAtStep(least, most, (SIZE_STEPS - 1) / 2);
-  const wind = o.windDeg ?? 90, look = lookOf(o.look);
+  const wind = o.windDeg ?? 90, look = lookOf(o.look, o.disaster);
   const plan = planDisaster(o.disaster, mid, wind, look), lo = planDisaster(o.disaster, least, wind, look), hi = planDisaster(o.disaster, most, wind, look);
   const sizes = least === most ? planDisaster(o.disaster, least, wind).name.replace(/^[^(]*\(|\)$/g, '') : `${lo.name.replace(/^[^(]*\(|\)$/g, '')} to ${hi.name.replace(/^[^(]*\(|\)$/g, '')}`;
   const name = `${count.toLocaleString('en')} × ${t0.name.toLowerCase()} (${sizes})`;
   const seed = Math.round(o.seed ?? 1);
   // (D13002) Nuclear strikes brushed with a ready-made look are one thing: each of its sources carries its tag.
-  const setTag = o.disaster === 'nuclear' && look?.appearance ? { id: newId('dis'), kind: o.disaster, size: mid, windDeg: wind, look, set: { least, most }, ...(ev ? {} : { own: true as const }) } : null;
+  // (D13004: so are the other kinds; their conditions then lie at the same places, so that an area's outline lies round its sign.)
+  const setTag = look?.appearance ? { id: newId('dis'), kind: o.disaster, size: mid, windDeg: wind, look, set: { least, most }, ...(ev ? {} : { own: true as const }) } : null;
   return run(world, name, (tx) => {
     const eventId = ev ? ev.id : insertEventIn(tx, { name: name[0].toUpperCase() + name.slice(1), start: o.t, end: null });
     const at = ev && compare(o.t, fromStore(ev.start_day, ev.start_ms)) > 0 ? o.t : null;
@@ -4737,7 +4735,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
       const base = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed }, p.type);
       const ratio = (a: number | undefined, b: number) => (a !== undefined && b > 0 ? Math.max(1e-4, a / b) : 1);
       const l = lo.sources[i]?.source ?? p.source, h = hi.sources[i]?.source ?? p.source;
-      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
+      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
       const id = newId('feat');
       tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature') });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
@@ -4747,8 +4745,8 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
 }
 
 /** A disaster's look (D362) checked: undefined (the look before) unless both its wind and its ground are known. */
-function lookOf(look: DisasterLook | undefined): DisasterLook | undefined {
-  return lookChecked(look) ?? undefined;
+function lookOf(look: DisasterLook | undefined, kind?: DisasterId): DisasterLook | undefined {
+  return lookChecked(look, kind) ?? undefined;
 }
 
 /**

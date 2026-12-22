@@ -23,8 +23,8 @@ import { lotsOf, oneStrike, setSeconds, setStrikes, type Lots, type Strikes } fr
 import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../domain/disaster-many.ts';
 import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
 import { daysBetween } from '../domain/fields.ts';
-import { nuclearRings, dangerZones, strikeLookAfter, type DisasterLook, type LookChange } from '../domain/disasters.ts';
-import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
+import { nuclearRings, dangerZones, strikeLookAfter, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
+import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
 import { imageNow } from './assets.ts';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -121,6 +121,12 @@ function halo(colour: string): Picture {
   return glow(`halo:${colour}`, [[0, `rgba(${r},${g},${b},0.85)`], [0.25, `rgba(${r},${Math.round(g * 0.8)},${Math.round(b * 0.6)},0.5)`], [0.6, `rgba(${r},${Math.round(g * 0.5)},${Math.round(b * 0.3)},0.14)`], [1, `rgba(${r},${Math.round(g * 0.4)},0,0)`]]);
 }
 
+/** (D13004) A point of light in a sign's colour: what a sign of another kind than a strike turns into far out and in a crowd. */
+function pointOf(colour: string): Picture {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)), w = (v: number, t: number) => Math.round(v + (255 - v) * t);
+  return glow(`point:${colour}`, [[0, `rgba(${w(r, 0.8)},${w(g, 0.8)},${w(b, 0.8)},1)`], [0.16, `rgba(${w(r, 0.25)},${w(g, 0.25)},${w(b, 0.25)},0.95)`], [0.36, `rgba(${r},${g},${b},0.4)`], [0.64, `rgba(${r},${g},${b},0.1)`], [1, `rgba(${r},${g},${b},0)`]]);
+}
+
 /** The marks of the signs, drawn in a box from -1 to 1 in one colour. */
 const MARKS: Record<StrikeSign, (x: Ctx) => void> = {
   trefoil(x) {
@@ -134,6 +140,47 @@ const MARKS: Record<StrikeSign, (x: Ctx) => void> = {
   burst(x) { x.beginPath(); for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8, r = i % 2 ? 0.34 : 0.84; x.lineTo(r * Math.cos(a), r * Math.sin(a)); } x.closePath(); x.fill(); },
   target(x) { x.lineWidth = 0.16; x.beginPath(); x.arc(0, 0, 0.62, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 0.22, 0, 7); x.fill(); },
   dot(x) { x.beginPath(); x.arc(0, 0, 0.4, 0, 7); x.fill(); },
+  // (D13004) One for each other kind of disaster, in the same plain hand: filled shapes and round-ended lines.
+  quake(x) {
+    x.lineWidth = 0.15; x.lineCap = 'round';
+    x.beginPath(); x.arc(0, 0, 0.17, 0, 7); x.fill();
+    for (const r of [0.44, 0.76]) for (const a of [0, Math.PI]) { x.beginPath(); x.arc(0, 0, r, a - 0.95, a + 0.95); x.stroke(); }
+  },
+  cone(x) {
+    x.beginPath(); x.moveTo(-0.84, 0.72); x.lineTo(-0.24, -0.16); x.lineTo(-0.08, -0.02); x.lineTo(0.08, -0.16); x.lineTo(0.24, -0.16); x.lineTo(0.84, 0.72); x.closePath(); x.fill();
+    for (const [cx, cy, r] of [[0, -0.52, 0.17], [-0.34, -0.7, 0.1], [0.34, -0.7, 0.1]]) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
+  },
+  water(x) {
+    x.lineWidth = 0.15; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (const y of [-0.44, 0, 0.44]) { x.beginPath(); for (let i = 0; i <= 24; i++) { const px = -0.76 + (1.52 * i) / 24; x.lineTo(px, y - 0.13 * Math.sin((i / 24) * 4 * Math.PI)); } x.stroke(); }
+  },
+  flame(x) {
+    x.beginPath(); x.moveTo(0.06, -0.9);
+    x.bezierCurveTo(0.12, -0.46, 0.66, -0.2, 0.66, 0.32); x.bezierCurveTo(0.66, 0.68, 0.36, 0.9, 0, 0.9); x.bezierCurveTo(-0.36, 0.9, -0.66, 0.68, -0.66, 0.32);
+    x.bezierCurveTo(-0.66, 0.02, -0.46, -0.14, -0.4, -0.44); x.bezierCurveTo(-0.32, -0.26, -0.22, -0.2, -0.12, -0.2); x.bezierCurveTo(-0.2, -0.5, -0.06, -0.76, 0.06, -0.9);
+    x.closePath(); x.fill();
+  },
+  falling(x) {
+    x.beginPath(); x.arc(0.3, 0.3, 0.32, 0, 7); x.fill();
+    x.lineWidth = 0.13; x.lineCap = 'round';
+    for (const o of [-0.34, 0, 0.34]) { const sx = 0.3 + 0.707 * o - 0.25, sy = 0.3 - 0.707 * o - 0.25, len = 0.98 - 0.9 * Math.abs(o); x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx - 0.707 * len, sy - 0.707 * len); x.stroke(); }
+  },
+  sun(x) {
+    x.beginPath(); x.arc(0, -0.12, 0.25, 0, 7); x.fill();
+    x.lineWidth = 0.12; x.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const a = Math.PI + (i * Math.PI) / 4; x.beginPath(); x.moveTo(0.42 * Math.cos(a), -0.12 + 0.42 * Math.sin(a)); x.lineTo(0.64 * Math.cos(a), -0.12 + 0.64 * Math.sin(a)); x.stroke(); }
+    x.beginPath(); x.moveTo(-0.8, 0.34); x.lineTo(0.8, 0.34); x.stroke();
+    x.lineWidth = 0.09;
+    for (const [ax, bx, cx] of [[-0.36, -0.22, -0.3], [0.14, 0.3, 0.22]]) { x.beginPath(); x.moveTo(ax, 0.34); x.lineTo(bx, 0.56); x.lineTo(cx, 0.8); x.stroke(); }
+  },
+  warning(x) {
+    x.lineWidth = 0.14; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(0, -0.82); x.lineTo(0.86, 0.66); x.lineTo(-0.86, 0.66); x.closePath(); x.stroke();
+    x.save(); x.translate(0, 0.2); x.scale(0.42, 0.42); MARKS.trefoil(x); x.restore();
+  },
+  bombs(x) {
+    for (const [cx, cy, r] of [[-0.42, 0.34, 0.36], [0.44, 0.3, 0.3], [0.02, -0.42, 0.42]]) { x.beginPath(); for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, q = i % 2 ? 0.42 * r : r; x.lineTo(cx + q * Math.cos(a), cy + q * Math.sin(a)); } x.closePath(); x.fill(); }
+  },
 };
 /** A sign as a ready picture: a dark disc, a thin edge of its colour, the mark in its colour. */
 function signPicture(sign: StrikeSign, colour: string): Picture {
@@ -184,8 +231,8 @@ function ownPicture(file: string, colour: string, disc: boolean): Picture | null
   });
 }
 /** The sign of a look as a ready picture, and the word it is kept under: the user's own picture, the mark alone, or the mark in its disc. */
-function signOf(style: LookStyle | undefined, colour: string): { key: string; pic: () => Picture } {
-  const sign = style?.sign ?? 'trefoil', disc = style?.disc !== false;
+function signOf(style: LookStyle | undefined, colour: string, kind: DisasterId = 'nuclear'): { key: string; pic: () => Picture } {
+  const sign = signOfKind(kind, style), disc = style?.disc !== false;
   if (style?.image) { const own = ownPicture(style.image, colour, disc); if (own) return { key: `own:${style.image}:${colour}:${disc ? 1 : 0}`, pic: () => own }; }
   return disc ? { key: `sign:${sign}:${colour}`, pic: () => signPicture(sign, colour) } : { key: `bare:${sign}:${colour}`, pic: () => barePicture(sign, colour) };
 }
@@ -430,16 +477,23 @@ const after = (t: Instant, days: number): Instant => { const ms = t.ms + Math.ro
 const ones = new WeakMap<DisasterThing, Strikes>();
 /** A thing's strikes as rows: a set's, or the one it is. */
 export function strikesOfThing(th: DisasterThing): Strikes {
-  if (th.set) return setStrikes(th.set);
+  if (th.set && th.kind === 'nuclear') return setStrikes(th.set);
   let s = ones.get(th);
-  if (!s) { s = oneStrike(th.at, th.size, th.parts[0]?.source.seed ?? 1); ones.set(th, s); }
+  if (!s) {
+    // (D13004) Another kind: its sizes as the yields whose signs are as large (`sizeAsYield`), so that all kinds are sized and thinned out by one rule.
+    if (th.set) { const real = setStrikes(th.set), kt = new Float32Array(real.n); for (let j = 0; j < real.n; j++) kt[j] = sizeAsYield(th.kind, real.kt[j]); s = { ...real, kt }; }
+    else s = oneStrike(th.at, sizeAsYield(th.kind, th.size), th.parts[0]?.source.seed ?? 1);
+    ones.set(th, s);
+  }
   return s;
 }
+/** The size of strike `j` of a thing in its own unit (a yield, a magnitude, kilometres). */
+const sizeOf = (th: DisasterThing, j: number): number => (th.set ? setStrikes(th.set).kt[j] : th.size);
 const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 const mul = (A: readonly number[], b0: number, b1: number, b2: number, b3: number, o: number[]) => { o[0] = A[0] * b0 + A[2] * b1; o[1] = A[1] * b0 + A[3] * b1; o[2] = A[0] * b2 + A[2] * b3; o[3] = A[1] * b2 + A[3] * b3; return o; };
 
 interface Group {
-  th: DisasterThing; look: DisasterLook; s: Strikes; lots: Lots; age0: number; sec: (j: number, age: number) => number; wind: number | null; ground: boolean; tried: boolean;
+  th: DisasterThing; look: DisasterLook; /** (D13004) Not a nuclear strike: a Symbol whatever is named. */ other: boolean; s: Strikes; lots: Lots; age0: number; sec: (j: number, age: number) => number; wind: number | null; ground: boolean; tried: boolean;
   /** (D13003) How long its look plays on the screen; a strike past its seconds (only what stays), by its settings. */
   len: number; settled: StrikeMoment;
 }
@@ -457,7 +511,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const groups: Group[] = [];
   const at = nowMs();
   for (const th of disasterThings(world).values()) {
-    if (th.kind !== 'nuclear' || th.spaceId !== spaceId || !th.t || !th.look?.appearance || compare(th.t, t) > 0) continue;
+    if (th.spaceId !== spaceId || !th.t || !th.look?.appearance || th.look.flat || compare(th.t, t) > 0) continue;
     const look = lookNow(th);
     if (!look?.appearance) continue;
     const s = strikesOfThing(th), t0 = th.t, tried = !!preview?.ids.has(th.id);
@@ -466,7 +520,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     else if (held !== null) { const h = held; sec = typeof h === 'number' ? () => h : (_j, age) => age * h.perDay; }
     else if (f.secondsSince) { const since = f.secondsSince, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
     else { const id = th.id; sec = th.set ? (j) => liveSecondsOf(id, j, at) : () => liveSeconds(id, at); }
-    groups.push({ th, look, s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED });
+    groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED });
     lastLooks.strikes += s.n;
   }
   if (!groups.length) return;
@@ -540,14 +594,14 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   for (let i = 0; i < nv; i++) {
     const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
     const stays = staysAt(style, age);
-    if (!seenIn.has(g)) { seenIn.add(g); if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
+    if (!seenIn.has(g)) { seenIn.add(g); if (G.other) { /* a sign */ } else if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
     const c = Math.cbrt(kt), gr = G.ground, least = !style?.trueSize, yf = yieldShare(kt);
     const shape = [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]];
     // (What is round on the screen far out: on a globe's picture, round on the ground.)
     const rd = wrapped ? shape : ROUND;
     const playing = Number.isFinite(sec) && sec < G.len && !G.tried;
 
-    if (look.appearance === 'symbol') { if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; } }
+    if (look.appearance === 'symbol' || G.other) { if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; } }
     else if (look.appearance === 'realistic') {
       // From above. Sizes on the screen, true to the map: `R` the fireball at its largest, `Hs` how far most houses fell,
       // `Ls` how far windows broke. Far out each has a least size, by its yield and by the crowd round it.
@@ -641,10 +695,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     // With any look, when chosen. (A single strike's smoke and fallout are conditions of its own; a set's are drawn here.)
     const ex = look.extras;
     if (ex?.zone && stays > 0) {
-      const z = dangerZones('nuclear', kt, look);
-      if (z && age <= z.years * 365.25 && z.nogo * k >= 9 * u) { zones.push({ x, y, shape, r: z.nogo * k, km: z.nogo, sign: look.appearance !== 'symbol' }); }
+      const z = dangerZones(G.th.kind, G.other ? sizeOf(G.th, j) : kt, look);
+      if (z && age <= z.years * 365.25 && z.nogo * k >= 9 * u) { zones.push({ x, y, shape, r: z.nogo * k, km: z.nogo, sign: look.appearance !== 'symbol' && !G.other }); }
     }
-    if (G.th.set && ex?.fallout) {
+    if (G.th.set && ex?.fallout && !G.other) {
       // Fallout lying on the land downwind: a faint streak, coming over hours, fading over weeks.
       const rb = 0.9 * c, str = (age < 0.08 ? age / 0.08 : age < 3.08 ? 1 : 0.5 ** ((age - 3.08) / 30)) * (gr ? 1 : 0.62);
       if (str > 0.02) {
@@ -655,7 +709,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
         L.put(L.fallout, slotOf(`streak:${v}`, 160, () => streakPicture(v)), x + shape[0] * ox + shape[2] * oy, y + shape[1] * ox + shape[3] * oy, M[0], M[1], M[2], M[3], 0.95 * str);
       }
     }
-    if (G.th.set && ex?.smoke) {
+    if (G.th.set && ex?.smoke && !G.other) {
       // Smoke: each burning town feeds one pall that drifts downwind, widens and thins over a day or two.
       const str = age < 0.06 ? age / 0.06 : age < 1.06 ? 1 : 0.5 ** ((age - 1.06) / 0.8);
       if (str > 0.02) {
@@ -682,12 +736,12 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     }
     const order = Array.from({ length: n }, (_, q) => q).sort((a, b) => kts[b] - kts[a] || groups[vgroup[signs[a]]].s.seed[vj[signs[a]]] - groups[vgroup[signs[b]]].s.seed[vj[signs[b]]]);
     const { scale, share } = signShares(sx, sy, sz, order, allow, n);
-    const colours = new Map<string, { rgb: [number, number, number]; halo: Slot | null }>();
+    const colours = new Map<string, { rgb: [number, number, number]; halo: Slot | null; point: Slot | null }>();
     for (let q = 0; q < n; q++) {
       const i = signs[q], G = groups[vgroup[i]], j = vj[i], look = G.look, style = look.style, x = sx[q], y = sy[q], size = sz[q], sec = vsec[i], stays = staysAt(style, vage[i]);
-      const colour = style?.colour ?? SIGN_COLOUR, arrive = signArrival(sec, style, G.lots.flicker[j]), flick = f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + G.lots.flicker[j])) : 1;
+      const colour = colourOfKind(G.th.kind, style), arrive = signArrival(sec, style, G.lots.flicker[j]), flick = f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + G.lots.flicker[j])) : 1;
       let col = colours.get(colour);
-      if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)) }; colours.set(colour, col); }
+      if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)), point: slotOf(`point:${colour}`, 64, () => pointOf(colour)) }; colours.set(colour, col); }
       const a = share[q], thin = vthin[i], rd = wrapped ? [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]] : ROUND;
       if (a > 0.004) {
         const drawn = size * scale[q];
@@ -702,14 +756,15 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
           for (const wv of arrive.waves) L.ring(L.arrive, x, y, rd, wv.radius * drawn * 0.5, Math.max(1.2 * u, 0.06 * drawn), wc[0], wc[1], wc[2], wv.alpha * a * stays);
         }
         if (arrive.flash) L.spot(L.light, flashS, x, y, arrive.flash.size * drawn, arrive.flash.alpha * a * stays, rd);
-        const sg = signOf(style, colour);
+        const sg = signOf(style, colour, G.th.kind);
         L.spot(L.sign, slotOf(sg.key, 160, sg.pic), px, py, drawn * arrive.scale, a * stays * arrive.alpha, rd);
         lastLooks.symbols++;
         if (a > 0.98 && scale[q] > 0.98) full.push(q);
       }
       if (a < 0.996) {
         const r = (5 + 3.2 * Math.cbrt(kts[q] / 100)) * thin * u;
-        L.spot(L.point, dotS, x, y, 2 * r * (Number.isFinite(sec) ? arrive.scale : 1), 0.85 * clamp(0.45 + 0.55 * thin) * (1 - a) * stays * flick * (Number.isFinite(sec) ? Math.min(2, arrive.glow) : 1), rd);
+        // (D13004: another kind's point of light in its sign's colour, so that kinds are told apart far out too.)
+        L.spot(L.point, G.other ? col.point : dotS, x, y, 2 * r * (Number.isFinite(sec) ? arrive.scale : 1), 0.85 * clamp(0.45 + 0.55 * thin) * (1 - a) * stays * flick * (Number.isFinite(sec) ? Math.min(2, arrive.glow) : 1), rd);
         lastLooks.points++;
       }
     }
@@ -721,7 +776,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       for (let q = 0; q < n; q++) if (share[q] > 0.3) own.set(q, pi++);
       for (const q of full.sort((a, b) => sz[b] - sz[a])) {
         const i = signs[q], G = groups[vgroup[i]], look = G.look, fs = 12 * u, lines: string[] = [], sec = vsec[i];
-        if (look.style?.yieldText !== false && sz[q] >= 15 * u) lines.push(yieldText(kts[q]));
+        if (look.style?.yieldText !== false && sz[q] >= 15 * u) lines.push(G.other ? sizeText(G.th.kind, sizeOf(G.th, vj[i])) : yieldText(kts[q]));
         if (look.extras?.name && !G.th.set) lines.push(nameOf(world, G.th, cal));
         lines.forEach((text, li) => {
           const y = sy[q] + sz[q] / 2 + (0.75 + 1.25 * li) * fs, half = 0.3 * fs * text.length + 2;
@@ -828,7 +883,7 @@ const RING_NAMES: Record<string, string> = { light: 'Light damage', burns: 'Burn
 /** A strike's name and date as written under it: its own event's name where that was given one, else its yield, and the day it struck. */
 function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>): string {
   const ev = th.ownEvent && th.eventId ? world.get('event', th.eventId) : undefined;
-  const name = ev && ev.name !== th.name ? ev.name : yieldText(th.size);
+  const name = ev && ev.name !== th.name ? ev.name : th.kind === 'nuclear' ? yieldText(th.size) : th.name;
   return th.t ? `${name} · ${cal.format(th.t, 'day')}` : name;
 }
 
@@ -836,17 +891,24 @@ function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendar
  * A small picture of a look, for the row that picks it: the very thing (a strike of `kt`, its sign and colour), drawn
  * by the look's own drawing on a plain ground. 'before': the look of before the ready-made ones.
  */
-export function drawLookPicture(ctx: Ctx, w: number, h: number, look: Appearance | 'before', o: { kt: number; style?: LookStyle; seed?: number; burst?: 'air' | 'ground' }): void {
+export function drawLookPicture(ctx: Ctx, w: number, h: number, look: Appearance | 'before', o: { kt: number; style?: LookStyle; seed?: number; burst?: 'air' | 'ground'; kind?: DisasterId }): void {
   ctx.save();
   ctx.clearRect(0, 0, w, h);
   // (A plain ground in the terrain's own middle tone, so that dark and light both read.)
   const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5d6b52'); g.addColorStop(1, '#526046');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   const x = w / 2, y = h / 2, seed = o.seed ?? 3, unit = h / 70;
+  const kind = o.kind ?? 'nuclear';
   if (look === 'symbol') {
-    const colour = o.style?.colour ?? SIGN_COLOUR, size = Math.min(0.62 * h, 0.62 * h * (signSize(o.style, o.kt) / signSize(o.style, 1000)) ** 0.5), g = o.style?.glow ?? 1;
+    const colour = colourOfKind(kind, o.style), size = Math.min(0.62 * h, 0.62 * h * (signSize(o.style, o.kt) / signSize(o.style, 1000)) ** 0.5), g = o.style?.glow ?? 1;
+    // (D13004) A kind that covers ground: its area's quiet outline round the sign.
+    if (KIND_LOOKS[kind].area && o.style?.area !== false) {
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) { const a = (i / 48) * 2 * Math.PI, r = 0.4 * h * (1 + 0.1 * Math.sin(3 * a + 1) + 0.06 * Math.sin(7 * a + 2)); ctx.lineTo(x + 1.15 * r * Math.cos(a), y + r * Math.sin(a)); }
+      ctx.closePath(); ctx.fillStyle = `${colour}26`; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2.6 * unit; ctx.stroke(); ctx.strokeStyle = colour; ctx.lineWidth = 1.3 * unit; ctx.stroke();
+    }
     ctx.globalCompositeOperation = 'lighter'; stamp(ctx, halo(colour), x, y, 2.9 * size, 0, Math.min(1, 0.5 * g)); ctx.globalCompositeOperation = 'source-over';
-    stamp(ctx, signOf(o.style, colour).pic(), x, y, size, 0, o.style?.faint ?? 1);
+    stamp(ctx, signOf(o.style, colour, kind).pic(), x, y, size, 0, o.style?.faint ?? 1);
   } else if (look === 'realistic') {
     const lot = strikeLot(seed), a: Above = { x, y: y + 0.02 * h, R: 0.05 * h, H: 0.2 * h, L: 0.7 * h, shape: [1, 0, 0, 1], lot: { ...lot, scale: 1, reach: 4.4 }, m: strikeMoment(6.4, { pace: 1, reach: 4.4, stretch: 0 }), fires: 1, stays: 1, wind: null, seed, least: false, unit: h / 200 };
     // (D13003: the parts switched off are left out of the picture; the cloud in its colour.)
@@ -859,6 +921,11 @@ export function drawLookPicture(ctx: Ctx, w: number, h: number, look: Appearance
     const st = o.style, all = nuclearRings(o.kt, o.burst ?? 'air'), rings = all.filter((r) => st?.ringsShown?.[r.key] !== false), k = (0.44 * h) / (rings[0] ?? all[0]).km, wide = (st?.ringWidth ?? RING_WIDTH) / RING_WIDTH;
     const tint = Math.round(Math.min(0.9, 0.15 * (st?.ringTint ?? 1)) * 255).toString(16).padStart(2, '0');
     for (const r of rings) { const c = st?.ringColours?.[r.key] ?? r.color; ctx.beginPath(); ctx.arc(x, y, r.km * k, 0, 7); ctx.fillStyle = `${c}${tint}`; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = (1.4 * wide + 1.2) * unit; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 1.4 * wide * unit; ctx.stroke(); }
+  } else if (kind !== 'nuclear') {
+    // (D13004: another kind by its conditions: a soft patch in its colour, uneven, as the conditions' colours lie.)
+    const c = KIND_LOOKS[kind].colour, b = ctx.createRadialGradient(x, y, 0, x, y, 0.42 * h);
+    b.addColorStop(0, `${c}e6`); b.addColorStop(0.55, `${c}99`); b.addColorStop(1, `${c}00`);
+    ctx.fillStyle = b; ctx.beginPath(); ctx.ellipse(x, y, 0.5 * h, 0.4 * h, -0.3, 0, 7); ctx.fill();
   } else {
     // (Before: the burn as a soft orange patch with its fallout as a yellow-green smear downwind.)
     ctx.save(); ctx.translate(x - 0.12 * w, y + 0.04 * h); ctx.rotate(-0.3);

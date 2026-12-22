@@ -155,6 +155,11 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
     if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style, wears: p.wears }) };
     return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style, p.wears);
   }
+  // (D13004) Every other kind on a round map: its Symbol (a sign, and an outline where it covers ground) unless its
+  // conditions are chosen in the tool; its danger zone and name as chosen there.
+  if (d.id !== 'nuclear' && looksUi.placeOther === 'symbol' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
+    return strikeLook(base, 'symbol', base.zones ? { zone: true } : {}, undefined, undefined, d.id);
+  }
   return base;
 }
 
@@ -271,6 +276,7 @@ export function DisasterToolOptions() {
           </select>
         </label> : <PlaceLooks />}
       </>}
+      {!flat && d.id !== 'nuclear' && <PlaceLooks kind={d.id} />}
       {!flat && d.id === 'nuclear' && (
         <label className="check inline" title="A faint streak of fallout on the land downwind, fading over weeks. Off unless chosen.">
           <input type="checkbox" checked={!!looksUi.place.extras.fallout} onChange={(e) => setPlaceLook({ extras: e.target.checked ? { ...looksUi.place.extras, fallout: true } : (({ fallout: _f, ...rest }) => rest)(looksUi.place.extras) })} data-testid="disaster-place-fallout" /> Fallout
