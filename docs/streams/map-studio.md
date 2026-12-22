@@ -117,5 +117,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   memory here (15 GB): one at a time. NASA GIBS serves one Blue Marble picture only; the months are at
   `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone. Round two's rule (the one to build from) is `kit/step1b_paint.py`.
   The whole world at once needs every second cell only, or memory runs out.
+- **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
+  mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.
