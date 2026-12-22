@@ -14,10 +14,13 @@ L = f'{W}/l1/world8192'; w, h, T = 8192, 4096, 1024
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 rgb = lambda p: np.fromfile(p, dtype=np.uint8).reshape(h, w, 3)
 u8 = lambda p: np.fromfile(p, dtype=np.uint8).reshape(h, w)
-ice = u8(f'{L}/ice.u8').astype(np.float32) / 255
+ice = u8(f'{L}/ice.u8').astype(np.float32) / 255 * (u8(f'{L}/glnear.u8').astype(np.float32) / 255)   # (D4008) only near mapped glaciers
 hh = np.repeat(np.repeat(np.fromfile(f'{W}/work/earth-4096.i16', dtype='<i2').reshape(2048, 4096).astype(np.float32), 2, 0), 2, 1)
 lat = np.abs(90 - (np.arange(h) + 0.5) * 180 / h)
-sl_lat = np.interp(lat, [0, 20, 30, 40, 46, 60, 70, 80, 90], [4800, 5400, 5350, 3900, 2950, 2000, 1700, 600, 0]).astype(np.float32)[:, None]
+sl_lat = np.interp(lat, [0, 20, 30, 40, 46, 60, 70, 80, 90], [4800, 5400, 5450, 4600, 3150, 2000, 1700, 600, 0]).astype(np.float32)[:, None]
+# (D4008) The raise inland at 30 to 46 degrees is the north's (Tibet's plateau); the south keeps the table before.
+south = ((np.arange(h) + 0.5) * 180 / h > 90)[:, None]
+sl_lat = np.where(south, np.interp(lat, [0, 20, 30, 40, 46, 60, 70, 80, 90], [4800, 5400, 5350, 3900, 2950, 2000, 1700, 600, 0]).astype(np.float32)[:, None], sl_lat)
 # (D4007) the southern middle latitudes' line lies lower (sea all round: New Zealand)
 sl_lat = sl_lat - 750 * (ss(lat, 34, 40) * (1 - ss(lat, 50, 56)))[:, None] * ((np.arange(h) + 0.5) * 180 / h > 90)[:, None]
 temp = 27 - 0.0082 * lat[:, None] ** 2 - 6.5 * np.maximum(hh, 0) / 1000
@@ -30,7 +33,7 @@ wide = blur(ice, 12)
 low = sl_lat - 150 - 1700 * ss(wide, 0.12, 0.45)
 k = ss(den, 0.002, 0.02)
 near = ss(blur(ice, 3), 0.02, 0.12)
-sl = (sl_lat + 250 - 400 * near) * (1 - k) + np.clip(est, low, sl_lat + 450) * k
+sl = (sl_lat + 250 - 400 * near) * (1 - k) + np.clip(est, low, sl_lat + 900) * k
 # Dry mountains hold their snow higher (Tibet's north side, the Atacama): by how little grows around, outside the cold lands.
 dry = 1 - ss(blur(u8(f'{L}/plants.u8').astype(np.float32) / 255, 8), 0.05, 0.25)
 sl = sl + 60 * dry * (1 - ss(lat[:, None], 42, 55)) * (1 - ss(wide, 0.12, 0.45))
