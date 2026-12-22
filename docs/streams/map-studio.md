@@ -47,6 +47,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   "Satellite colours": the Earth's land by the app's own rule, the picture shipped (4.9 km), more snow on the high
   ranges. Pictures: `docs/research/map-studio/satellite-colours/pictures/step2/`. **Next**: steps 3 and 4 (middle
   distance and close in: colour from the fine heights), 5 (exports, speed, tests), 6 and 7 (invented planets).
+- 22 December 2026: **steps 3 and 4 done (D4004): middle distance and close in.** Where the Earth's finer heights
+  are drawn, every cell is coloured by rule from its height and slope: woods to the tree line, meadow, rock, snow above
+  the snow line (lower in shade). 32 data tiles, 5.8 MB more in the installer. Pictures: `pictures/step3-4/`.
+- 22 December 2026: **steps 5 to 7 done (D4005): posters and speed; quick planets, painted land and simulated
+  planets by the same rule from their own climate.** Pictures: `pictures/step6-7/`. **The plan's seven steps are
+  built.** **Left, for a later task if the user wants it**: a simulated planet's detailed land is coloured from its
+  climate at 40 km (no snow by its own height, no woods by slope yet); the globe shows the present satellite land;
+  the colours arrive a second or two after the map rests, without a fade; Everest's north side too white, New
+  Zealand's snow line too high.
 
 ## What the user asked for
 
