@@ -19,8 +19,27 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 1, round two done (D4002): the improved look.** Eight full-size pictures and three sheets
   in `docs/research/map-studio/satellite-colours/pictures/step1b/` (`full-1-world.jpg` first): a colour for each kind
   of land, far less smoothing, varied deserts, cautious snow. Two versions: D Clear (recommended), E Rich.
-  **Waits for the user**: whether it is good enough to build, and D or E. **Next**: step 2 (from afar, in the app),
-  only after the user's word.
+- 22 December 2026: **the user's go for all the building, steps 2 to 7**: "Ok build them all, you don't need me, just
+  do what you recommend for all of them. Change the effort and model for what you recommend for each one, I do not
+  care if you use a lot of usage as well, so if you want to, do it on fast mode as well." So these stand, as the
+  parent recommended, and no step waits for the user:
+  - **the look: D Clear** (`kit/step1b_paint.py`); the Earth as it is today; the name in the list "Satellite colours";
+    a new map does not start with it; the installer may grow by what the data needs (measured and said).
+  - **Faults of round two to mend while building** (the parent's eye): close in, snow in hard-edged white patches
+    (the Alps) and none at all in Alaska: round one's snow, laid out by height, looked better; the Amazon close in
+    speckled with cleared land (man-made, reads as grain); forest edges blocky from afar in places (the Amazon's
+    south edge); farmland one flat green (India, northern China, the Po plain); white specks on salt pans.
+  - **One sub-session a step, one at a time**, made by the parent, which looks at each step's pictures before the
+    next and shows them to the user:
+
+    | Step | What | Model, effort |
+    |---|---|---|
+    | 2 | From afar, in the app: the choice in the list, the whole Earth's picture | the most able model, high |
+    | 3 | Middle distance: finer data, no steps or seams while zooming | the most able model, very high |
+    | 4 | Close in: the colour laid out by the fine heights | the most able model, very high |
+    | 5 | Finish: posters and exports, speed, offline, tests, sources | the most able model, high |
+    | 6 | Simulated planets by the same rule from their own climate | the most able model, very high |
+    | 7 | Quick planets and land painted by hand | the most able model, high |
 
 ## What the user asked for
 
@@ -37,6 +56,8 @@ In the user's words, added to as they give the tasks.
   enough to be a believable map. Extremely high quality, but without the imperfections of the satellite map. [...]
   you don't need to do the details like grain and individual stuff. It needs to give the illusion [...] But first
   plan it out, don't start yet and then report back".
+- 22 December 2026, on step 1's samples: "I feel like it could be a little bit better"; then, on round two and the
+  seven steps: "Ok build them all, you don't need me, just do what you recommend for all of them."
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
 maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
