@@ -7221,9 +7221,9 @@ try {
       const l = (window as any).__mapmaker.store.dockNow();
       return r(l.root) + l.floats.map((f: any) => ` + {${f.panels.join(',')}}`).join('');
     });
-    // (D501) The four lists of drawing history; Layers, Maps and Effects open into the same group from its ≡ menu.
-    const LISTS = '[countries,places,events,areas]';
-    const FIRST = `(([tools] | ${LISTS} | [viewer] | [properties,looks]) / [timebar])`; // (D537: Looks a tab beside Properties)
+    // (D674) The five lists; the others open into the same group from its ≡ menu. (D677) History's timeline under the map alone.
+    const LISTS = '[story,cast,maps,shots,notes]';
+    const FIRST = `([tools] | ${LISTS} | ([viewer] / [timebar]) | [properties,looks])`; // (D537: Looks a tab beside Properties)
     /** A tab carried by the pointer to a point (the drop mark shown on the way), let go there. */
     const carry = async (panel: string, to: { x: number; y: number }, ctrl = false) => {
       const t = await box(`[data-testid="dock-tab-${panel}"]`);
@@ -7237,14 +7237,16 @@ try {
       if (ctrl) await page.keyboard.up('Control');
       return marked;
     };
-    // History, as it is at first: the tool strip, the lists as tabs of one group, the map, Properties; under them one line
-    // of time, the time bar (D244).
+    // History, as it is at first: the tool strip, the lists as tabs of one group, the map, Properties; under the map its
+    // timeline, the time bar (D244) made tall (D677): 30 % of the window's height, 334 at most.
     await page.getByTestId('studio-history').click();
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     assert.equal(await store('s.pageNow()'), 'history');
     assert.equal(await sig(), FIRST);
-    assert.equal(Math.round((await box('[data-testid="dock-stack-timebar"]')).height), 84);
+    const under = Math.round((await box('[data-testid="dock-stack-timebar"]')).height);
+    assert.equal(under, await page.evaluate(() => Math.max(150, Math.min(334, Math.round(window.innerHeight * 0.3)))));
+    await page.getByTestId('history-time').waitFor();
     assert.equal(await page.locator('.timeline').count(), 0, 'no timeline: organising events is the Timeline studio\'s work');
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties-looks"]')).width), 310);
     // One list at a time, by its tab.
@@ -7302,9 +7304,9 @@ try {
     assert.equal(await store('s.mode'), 'world');
     // Docking. A tab dropped on another group's tabs joins them, in front.
     const canvas0 = await box('[data-testid="map-canvas"]');
-    const lists = await box(`[data-testid="dock-stack-countries-places-events-areas"] .dock-tabs`);
+    const lists = await box(`[data-testid="dock-stack-story-cast-maps-shots-notes"] .dock-tabs`);
     assert.equal(await carry('properties', { x: lists.x + lists.width - 30, y: lists.y + lists.height / 2 }), 1, 'the drop is marked on the way');
-    assert.equal(await sig(), `(([tools] | [countries,places,events,areas,properties] | [viewer] | [looks]) / [timebar])`);
+    assert.equal(await sig(), `([tools] | [story,cast,maps,shots,notes,properties] | ([viewer] / [timebar]) | [looks])`);
     await page.locator('.properties-panel').waitFor();
     assert.equal(await page.getByTestId('dock-tab-properties').getAttribute('aria-selected'), 'true');
     // (Waited for, not read at once: the layout settles when the browser next lays it out.)
@@ -7314,11 +7316,11 @@ try {
     // Dropped at the bottom edge of the map: a group of its own under the map.
     const map = await box('.viewer-panel');
     await carry('properties', { x: map.x + map.width / 2, y: map.y + map.height - 15 });
-    assert.equal(await sig(), `(([tools] | ${LISTS} | ([viewer] / [properties]) | [looks]) / [timebar])`);
+    assert.equal(await sig(), `([tools] | ${LISTS} | ([viewer] / [properties] / [timebar]) | [looks])`);
     await h.screenshot('dock-under-map');
     // Held with Ctrl, it floats where it is let go; a floating window is moved by its title row and resized by its corner.
     await carry('properties', { x: map.x + 300, y: map.y + 120 }, true);
-    assert.equal(await sig(), `(([tools] | ${LISTS} | [viewer] | [looks]) / [timebar]) + {properties}`);
+    assert.equal(await sig(), `([tools] | ${LISTS} | ([viewer] / [timebar]) | [looks]) + {properties}`);
     const f0 = await box('[data-testid="dock-float-properties"]');
     await page.mouse.move(f0.x + f0.width - 40, f0.y + 10);
     await page.mouse.down();
@@ -7342,20 +7344,20 @@ try {
     assert.equal(await page.locator('.properties-panel').count(), 0);
     await page.getByTestId('menu-window').click();
     assert.equal(await page.getByTestId('command-panel-properties').getAttribute('aria-checked'), 'false');
-    assert.equal(await page.getByTestId('command-panel-shots').count(), 0, 'only the panels this page can hold');
+    assert.equal(await page.getByTestId('command-panel-shot').count(), 0, 'only the panels this page can hold');
     await page.getByTestId('command-panel-properties').click();
     await page.locator('.properties-panel').waitFor();
     assert.equal(await sig(), FIRST);
     // Chosen in the Window menu, a panel behind another tab comes to the front; in front, it closes.
     await page.getByTestId('menu-window').click();
-    assert.equal(await page.getByTestId('command-panel-places').getAttribute('aria-checked'), 'true');
-    await page.getByTestId('command-panel-places').click();
-    await page.locator('.list-panel[data-list="places"]').waitFor();
+    assert.equal(await page.getByTestId('command-panel-shots').getAttribute('aria-checked'), 'true');
+    await page.getByTestId('command-panel-shots').click();
+    await page.getByTestId('dock-tab-shots').and(page.locator('[aria-selected="true"]')).waitFor();
     await page.getByTestId('menu-window').click();
-    await page.getByTestId('command-panel-places').click();
-    assert.equal(await sig(), `(([tools] | [countries,events,areas] | [viewer] | [properties,looks]) / [timebar])`, 'the four list tabs of D501, Places closed');
+    await page.getByTestId('command-panel-shots').click();
+    assert.equal(await sig(), `([tools] | [story,cast,maps,notes] | ([viewer] / [timebar]) | [properties,looks])`, 'Shots closed');
     await page.getByTestId('menu-window').click();
-    await page.getByTestId('command-panel-places').click();
+    await page.getByTestId('command-panel-shots').click();
     assert.equal(await sig(), FIRST, 'back with the lists it was with');
     // The map cannot be closed: it has no ×.
     assert.equal(await page.getByTestId('dock-close-viewer').count(), 0);
@@ -8162,19 +8164,22 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('History\'s time bar (D244): one line of time under the map; the event drawn into chosen there; the date moved along its strip, zoomed and fitted; history played without the timeline; Open Timeline; the timeline opened from the Window menu over it; undone', async () => {
+  await h.step('History\'s time bar (D244), folded to one line (D677): one line of time under the map; the event drawn into chosen there; the date moved along its strip, zoomed and fitted; history played without the timeline; Open Timeline; the timeline opened from the Window menu over it; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     const before = await steps();
-    // As at first: under the map and the panels beside it, the time bar, the width of the window; no timeline.
+    // As at first: under the map, as wide as it; folded to its one line and strip here (the timeline it is at first: the
+    // step of D677); no Timeline panel.
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     await page.getByTestId('timebar').waitFor();
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('timebar-strip').waitFor();
     assert.equal(await page.locator('.timeline').count(), 0);
     const bar = (await page.getByTestId('dock-stack-timebar').boundingBox())!, map = (await page.locator('.viewer-panel').boundingBox())!;
-    assert.ok(bar.y >= map.y + map.height - 1 && bar.width > map.width + 300, 'under the map, as wide as the window');
+    assert.ok(bar.y >= map.y + map.height - 1 && Math.abs(bar.width - map.width) < 2 && Math.round(bar.height) === 84, 'under the map, as wide as it');
     await h.screenshot('history-time-bar');
     // A new event from the bar: recorded into at once (History draws), the bar saying so.
     await page.getByTestId('timebar-new-event').click();
@@ -8253,13 +8258,13 @@ try {
     await page.getByTestId('open-timeline').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
     await page.getByTestId('studio-history').click();
-    // The full timeline opened from the Window menu: under the map, over the time bar.
+    // The full timeline opened from the Window menu: under the map, a tab beside the time bar, made tall for it (D677).
     await page.getByTestId('menu-window').click();
     assert.equal(await page.getByTestId('command-panel-timeline').getAttribute('aria-checked'), 'false');
     await page.getByTestId('command-panel-timeline').click();
     await page.locator('.timeline').waitFor();
-    const tl = (await page.getByTestId('dock-stack-timeline').boundingBox())!, bar2 = (await page.getByTestId('dock-stack-timebar').boundingBox())!;
-    assert.ok(tl.y + tl.height <= bar2.y + 1 && Math.round(tl.height) === 190, 'over the time bar');
+    const tl = (await page.getByTestId('dock-stack-timebar-timeline').boundingBox())!;
+    assert.ok(tl.y >= map.y && tl.height >= 150, 'in the time bar\'s place');
     assert.equal(await page.locator('.dock-float').count(), 0, 'not floating');
     await h.screenshot('history-time-bar-and-timeline');
     await page.getByTestId('dock-close-timeline').click();
@@ -8269,6 +8274,64 @@ try {
     assert.equal(await steps(), before);
     assert.equal(await store(`s.world.all('event').filter((e) => e.name === 'Treaty of Sel').length`), 0);
     await page.evaluate((v) => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: v } }); }, speed);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('History\'s timeline under the map (D677): a new event named where it is wanted; a country\'s land gained as a sign, pointed at, chosen and dragged to another date; folded and opened; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    await page.getByTestId('history-time').waitFor();
+    const before = await steps();
+    // Two years far from everything else, typed; a double-click in the lanes of events names one there.
+    await page.getByTestId('ht-span').fill('2700 \u2013 2701');
+    await page.keyboard.press('Enter');
+    const time = (await page.locator('.ht-time').boundingBox())!, lanes = (await page.getByTestId('ht-events').boundingBox())!;
+    await page.mouse.dblclick(time.x + time.width / 4, lanes.y + 8);
+    await page.keyboard.type('The islands taken');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('event').some((e: any) => e.name === 'The islands taken'));
+    const id = await store(`s.world.all('event').find((e) => e.name === 'The islands taken').id`) as string, start = await store(`s.world.get('event', '${id}').start_day`) as number;
+    // Land a country of its own takes in it: a row with a sign at that date.
+    await page.evaluate((ev) => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands;
+      const c = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Isle of Ten' }));
+      s.execute((w: any) => cmd.paintTerritory(w, s.engine, { spaceId: s.spaceId, layerId: s.layerId, ring: [[-150, -50], [-140, -50], [-140, -40], [-150, -40]].map(([lon, lat]) => m.bench.lonLatToVec(lon, lat)), value: c, snap: 0, mode: { kind: 'new', eventId: ev } }));
+      s.set({ timeRows: 'all', selection: null, multi: null });
+    }, id);
+    const row = page.getByTestId('ht-row-Isle of Ten');
+    await row.scrollIntoViewIfNeeded();
+    const at = async () => { const b = (await row.boundingBox())!; return { x: time.x + time.width / 4, y: b.y + 14 }; };
+    let p = await at();
+    await page.mouse.move(p.x, p.y);
+    await page.getByTestId('ht-card').waitFor();
+    assert.match(await page.getByTestId('ht-card').innerText(), /The islands taken[\s\S]*km²/);
+    await page.getByTestId('lit-over').waitFor();
+    await page.mouse.click(p.x, p.y);
+    await page.waitForFunction((ev) => (window as any).__mapmaker.store.selection?.id === ev, id);
+    assert.equal(await store('s.time.day'), start, 'the date goes there');
+    await h.screenshot('history-timeline');
+    p = await at();
+    await page.keyboard.down('Alt');
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + time.width / 4, p.y, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await h.saved();
+    const moved = (await store(`s.world.get('event', '${id}').start_day`) as number) - start;
+    assert.ok(Math.abs(moved - 182) < 4, `its event moved half a year on: ${moved} days`);
+    // Folded to one line and strip, and opened again.
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('timebar-strip').waitFor();
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('history-time').waitFor();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ timeRows: 'view', selection: null, recordEventId: null }));
+    for (let i = 0; i < 10 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 

@@ -165,6 +165,8 @@ summary:hover { color: var(--text); }
 .tool-options .tool-name, .tool-options > .tool-hint { flex: none; line-height: 35px; white-space: nowrap; }
 .tool-options .tool-name { padding: 0 4px 0 12px; font-weight: 600; }
 .tool-options > .tool-hint { flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+/* (D677) A small window: the tool's own options before the words on how to use it (they are at the window's foot too). */
+@media (max-width: 1120px) { .tool-options:has(.toolbar.sub) > .tool-hint { display: none; } }
 .options-bar .toolbar.sub { flex: 1 1 0; min-width: 0; min-height: 35px; border-bottom: none; padding: 4px 8px; }
 .options-bar .record-banner { flex: 0 1 auto; min-width: 0; border-bottom: none; border-radius: 3px; margin: 4px 8px 4px auto; padding: 2px 12px; }
 /* A panel's top: its tabs in one row, the one in front as one piece with the panel under it. Tabs that do not fit wait
@@ -197,6 +199,8 @@ summary:hover { color: var(--text); }
 .dock-stack.in-bar { position: relative; }
 .dock-stack.in-bar > .dock-tabs { position: absolute; inset: 6px 4px auto 0; z-index: 3; height: 24px; padding: 0; background: none; pointer-events: none; }
 .dock-stack.in-bar > .dock-tabs > *, .dock-stack.in-bar > .dock-tabs .dock-tab, .dock-stack.in-bar > .dock-tabs .dock-tab-close { pointer-events: auto; }
+/* (The × stands beside the ≡, at the row's right end: not in the strip of the tabs.) */
+.dock-stack.in-bar > .dock-tabs .dock-tab-strip { position: static; overflow: visible; }
 .dock-stack.in-bar > .dock-tabs .dock-tab { position: static; height: 24px; padding: 0 4px; background: none; color: var(--muted); opacity: 0.6; cursor: grab; }
 .dock-stack.in-bar > .dock-tabs .dock-tab:hover { color: var(--text); opacity: 1; }
 .dock-stack.in-bar > .dock-tabs .dock-tab-close { top: 0; right: 24px; width: 24px; height: 24px; background: none; opacity: 0; }
@@ -481,6 +485,16 @@ a { color: var(--accent-text); cursor: pointer; }
 .tb-rec-dot { font-size: 11px; color: var(--muted); }
 .tb-record.on .tb-rec-dot { color: var(--now); }
 .tb-rec-label { white-space: nowrap; }
+.tb-rec-chapter { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.tb-rec-chapter i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.tb-rec-chapter select { width: 150px; margin: 0; border: none; background: transparent; height: 20px; color: var(--text); }
+/* (D677) Less room: words go before what they are said of. */
+.timebar:is(.mid, .slim) .tb-go > span, .timebar.slim .tb-rec-label, .timebar.slim .tb-play-more { display: none; }
+.timebar.mid .tb-row .datebar .date-field { width: 160px; }
+.timebar.slim .tb-row .datebar .date-field { width: 140px; }
+.timebar.slim .tb-record > select, .timebar.slim .tb-rec-chapter select { width: 110px; }
+.timebar:is(.tiny, .slim.rec) [data-testid='compare-toggle']:not(.on), .timebar.tiny :is(.tb-rec-chapter, .tb-zoom) { display: none; }
+.tb-zoom { display: inline-flex; flex: none; gap: 2px; }
 /* (input-17, D497) A plain arrow: a click or a drag here moves the date; nothing on the strip is stretched. */
 .tb-strip { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 .tl-body { flex: 1; min-height: 0; display: flex; }
@@ -1236,10 +1250,12 @@ input.count { width: 56px; padding: 2px 4px; }
 .move-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
 .move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
 .move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 4px 8px; white-space: normal; }
-.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
+.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; max-height: 55%; overflow: hidden auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
 .moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.moving-rows { display: grid; grid-template-columns: 210px 1fr 300px; column-gap: 12px; row-gap: 4px; align-items: center; }
+.moving-rows { display: grid; grid-template-columns: minmax(120px, 210px) minmax(160px, 1fr) minmax(0, 300px); column-gap: 12px; row-gap: 4px; align-items: center; }
 .moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
+.moving-axis { container-type: inline-size; }
+@container (max-width: 240px) { .moving-tick:not(.end) { display: none; } }
 .moving-tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .moving-tick.end { transform: translateX(-100%); }
 .moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
@@ -1322,6 +1338,8 @@ p.small { font-size: 11px; }
 .branch-editor { margin: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
 .branch-new { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: start; } .branch-new > label { display: flex; flex-direction: column; gap: 2px; margin: 0; } /* (dialogs-104, D556) the three labels on one line */
 .compare-branch { max-width: 170px; }
+/* (D677) What is moving stands over the comparison's own bar. */
+:has(> .compare-bar) > .moving-strip { bottom: 56px; }
 .compare-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap;
   background: var(--over); border: 1px solid var(--line, var(--line)); border-radius: 3px; padding: 4px 8px; box-shadow: var(--shadow); }
 .calendar-months { border-collapse: collapse; }
@@ -2761,6 +2779,37 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .tb-whole { position: absolute; right: 4px; bottom: 0; min-height: 20px; padding: 0 8px; font-size: 11px; line-height: 16px; border-color: transparent; background: none; color: var(--muted); }
 .tb-whole:hover { color: var(--text); background: var(--panel2); }
 .tb-play-more { min-width: 0; padding: 0 4px !important; }
+/* (D677) History's timeline under the map: names at the left, the time drawn beside them; the countries' rows scroll over both. */
+.ht { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+.ht-names { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
+.ht-time { position: absolute; right: 0; top: 0; bottom: 0; }
+.ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
+.ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
+.ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.ht-span input { flex: 1; min-width: 0; width: 100%; height: 20px; padding: 0 4px; border-color: transparent; background: none; }
+.ht-span input:hover { border-color: var(--line); }
+.ht-span input:focus { background: var(--input-bg); }
+.ht-span button { height: 20px; border-color: transparent; background: none; }
+.ht-head { border-top: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; height: 19px; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ht-head button:hover { color: var(--text); }
+.ht-rows { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden auto; }
+.ht-rows > div { position: relative; }
+.ht-row { position: absolute; left: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 var(--edge); box-sizing: border-box; border-right: 1px solid var(--line); background: var(--panel); font-size: 12px; cursor: pointer; }
+.ht-row:hover { background: var(--hover-bg); }
+.ht-row.sel { background: var(--sel); }
+.ht-row .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ht-row .icon { color: var(--muted); }
+.ht-row .land-size { font-size: 11px; font-variant-numeric: tabular-nums; }
+.ht-row.no-land .row-name { color: var(--muted); }
+.ht-more { position: absolute; left: 0; height: 26px; padding: 0 8px 0 var(--edge); border: none; border-radius: 0; background: var(--panel); color: var(--muted); font-size: 12px; text-align: left; }
+.ht-more:hover { color: var(--text); }
+.ht-card { position: fixed; z-index: 400; left: 0; top: 0; max-width: 360px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-shadow: var(--shadow); font-size: 12px; line-height: 18px; pointer-events: none; }
+.ht-card-head { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.ht-card-head .muted { white-space: nowrap; }
+.lit-over { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.lit-over canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.lit-note { position: absolute; left: 0; top: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--over); font-size: 12px; line-height: 16px; white-space: nowrap; }
 .choice-body.room-only { display: none; }
 .keep-answer { margin: 4px 0 2px; font-size: 12px; }
 .dock-panel-host.flash { animation: looks-flash 0.9s ease-out; }

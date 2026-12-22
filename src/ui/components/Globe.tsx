@@ -21,6 +21,8 @@ import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp,
 import { globePicture } from '../plan/picture.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
+import { useLitChange } from '../lit-change.ts';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 
 const FRAME_MS = 1000 / 60;
@@ -156,6 +158,7 @@ export function GlobePanel() {
         <div className="globe-panel" ref={panel} data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
+          {g.ready && !quiet && <GlobeChange at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} />}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -189,6 +192,11 @@ export function GlobePanel() {
   );
 }
 
+/** (D677) The change of land pointed at on History's timeline, on the globe too. */
+function GlobeChange({ at }: { at: { left: number; top: number } }) {
+  const lit = useLitChange(), seen = useGlobeSeen(!!lit), pic = lit && seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
+  return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><ChangeOnMap pic={pic} w={pic.width} h={pic.height} /></div>;
+}
 /**
  * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,
  * where that is asked for. (D672) Borders are drawn on the flat map; the note's are seen here.

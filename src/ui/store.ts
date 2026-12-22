@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
 import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } from './api.ts';
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
+import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
 import { keptAcrossMaps } from './kept-choice.ts';
 import { appendAll } from './append-all.ts';
@@ -76,8 +77,8 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
-import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
+import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
+import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
 import type { StorySettings } from '../domain/story.ts';
@@ -446,12 +447,20 @@ export class AppStore {
     if (!panelOn(id, page) || !panelFits(id, page, this.world?.get('map_space', this.spaceId))) return;
     // (Where it lies at first, or where it goes in the page though not there at first: History's timeline, D244.)
     const k = this.dockKey(page), first = this.docks[k].saved ?? defaultDock(k);
-    // (A panel asked for is never left in a folded column, D501.)
-    this.setDock(unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(k)), id));
+    // (A panel asked for is never left in a folded column, D501; (D677) nor the full Timeline in a strip.)
+    const l = unfoldFor(openPanel(this.dockNow(), id, holderOf(first, id) ? first : homeDock(k)), id), low = id === 'timeline' && holderOf(l, id)?.panels.includes('timebar') && heightOf(l, id) < TIME_TALL;
+    this.setDock(low ? withHeight(l, id, this.timeWas()) : l);
     // (shell-20, D553) Nor in a group folded down to its tabs.
     const h = holderOf(this.dockNow(), id);
     if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
   }
+  /** (D677) History's timeline folded to a line of time, or opened again as high as it was. */
+  foldTime(folded: boolean) {
+    const l = this.dockNow(), h = heightOf(l, 'timebar');
+    if (folded && h >= TIME_TALL) try { localStorage.setItem('mapmaker.timeHeight', String(h)); } catch { /* as high as at first, then */ }
+    this.setDock(withHeight(l, 'timebar', folded ? TIME_STRIP : this.timeWas()));
+  }
+  private timeWas(): number { try { return Math.max(TIME_TALL, Number(localStorage.getItem('mapmaker.timeHeight')) || timeHeight()); } catch { return timeHeight(); } }
   /** (D674) A list opened: its own panel where that is open, else the one of the five lists that holds it. */
   openList(id: PanelId) { this.openPanel(listHome(id, (p) => this.panelOpen(p))); }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
@@ -501,6 +510,9 @@ export class AppStore {
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
   castLargest = false;
+  /** (D677) History's timeline: which countries have a row on it, and in what order (kept with the project on this computer). */
+  timeRows: RowsOf = 'view';
+  timeRowsBy: 'change' | 'name' = 'change';
   /** (D676) The lists narrowed to what is on the map in view, for this visit. */
   listInView = false;
   storyUndrawn = false;
@@ -1379,7 +1391,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1400,14 +1412,14 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false;
+    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1423,6 +1435,8 @@ export class AppStore {
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.storyBy === 'date') this.storyBy = 'date';
       if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
+      if (ROWS_OF.includes(v.timeRows as RowsOf)) this.timeRows = v.timeRows as RowsOf;
+      if (v.timeRowsBy === 'name') this.timeRowsBy = 'name';
       this.castLargest = v.castLargest === true;
       if (typeof v.chapter === 'string' && (v.chapter === '__ungrouped' || w.get('event_group', v.chapter))) this.chapter = v.chapter;
       if (v.chapterPlaces && typeof v.chapterPlaces === 'object') for (const [k, p] of Object.entries(v.chapterPlaces as Record<string, Partial<import('./chapter.ts').ChapterPlace>>))
