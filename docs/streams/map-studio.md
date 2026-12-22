@@ -9,9 +9,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: set up. The branch starts from the joined copy at D660.
 - 22 December 2026: **satellite colours for the terrain view: planned, nothing built (D4000).** The plan, its
   pictures and the tools that made them: `docs/research/map-studio/satellite-colours/` (`PLAN.md` first).
-  **Next**: step 1, the look on paper (sample sheets for the user to pick from), in a sub-session.
-  **Waits for the user**: the go for step 1; then, from its sheets, the look and whether the Earth is shown as it
-  is today or without people; later the name, whether new maps start with it, and the installer's size.
+  **Waits for the user**: from step 1's sheets, the look and whether the Earth is shown as it is today or without
+  people; later the name, whether new maps start with it, and the installer's size.
+- 22 December 2026: **the user's go for step 1** ("Ok begin."). Step 1, the look on paper (sample sheets for the
+  user to pick from, nothing changed in the app), runs in the sub-session "Map Studio · satellite colours, step 1:
+  the look". The parent session shows its sheets to the user.
 
 ## What the user asked for
 
