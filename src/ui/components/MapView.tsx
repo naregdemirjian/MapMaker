@@ -82,6 +82,7 @@ import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
+import { ownRock } from '../mapcolour-source.ts';
 import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
@@ -746,7 +747,7 @@ export function MapView() {
     // look's "finer heights" is the Earth's downloading.)
     if (terrain && carved && simDef && ageOf(time) < 0.5 && !strokes.length) {
       // (With its ground's colours once made, D279: started here if not.)
-      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground && !(look && PALETTES[look.palette].own) ? coverPicture(s.simCoverAt(simDef, 0)) : null; // (Map Studio, D4005: the satellite colours colour the close-ups' land themselves)
+      const relief = s.groundOf(simDef) ?? s.reliefOf(simDef), coarse = relief?.ground && !(look && PALETTES[look.palette].own && !ownRock(simDef)) ? coverPicture(s.simCoverAt(simDef, 0)) : null; // (Map Studio, D4005: the satellite colours colour the close-ups' land themselves)
       const mpp = metresPerPixel(view, (space?.radius_m ?? 6371008.8) / 1000);
       if (relief && mpp < RELIEF_CLOSE_M) {
         const shows = viewBounds(view), around = shows && viewBounds(view, 0.5);
@@ -762,7 +763,7 @@ export function MapView() {
           // (Map Studio, D4009) With the satellite colours each of these grids is coloured from its own heights and the
           // planet's climate (made a moment after the grid; the whole planet's picture meanwhile). Any other choice: none.
           if (st) {
-            const ownLook = !!cover && !!look && !!PALETTES[look.palette].own;
+            const ownLook = !!cover && !!look && !!PALETTES[look.palette].own && !ownRock(simDef);
             let made = '';
             for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
             if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
