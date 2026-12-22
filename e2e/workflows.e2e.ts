@@ -3477,7 +3477,8 @@ try {
       const r = c.getBoundingClientRect(), k = c.width / r.width;
       return Array.from(c.getContext('2d')!.getImageData(Math.round((p[0] - r.left) * k), Math.round((p[1] - r.top) * k), 1, 1).data).slice(0, 3);
     }, ll);
-    const plain = await pixelAt(site);
+    // (Beside it as well, 50 km east: the crater is 4 km deep and the map draws it as a lake.)
+    const beside: LL = [75.9, 61], plain = await pixelAt(site), plainBeside = await pixelAt(beside);
     await page.getByTestId('tool-disaster').click();
     await page.getByTestId('disaster-kind').selectOption('meteor');
     await page.getByTestId('disaster-size').fill('2000');
@@ -3509,9 +3510,12 @@ try {
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.some((f: any) => f.drawn > 0));
     seen = await looks();
     assert.deepEqual([seen.look.appearance, seen.symbols], [undefined, 0], 'no sign: its conditions');
-    px = await pixelAt(site);
-    for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) <= 30; i++) { await page.waitForTimeout(100); px = await pixelAt(site); }
-    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) > 30, `the blast shows (${px} against ${plain})`);
+    // (D13005: what lies on the ground keeps to the land, so it is seen round the crater's water, not over it.)
+    px = await pixelAt(beside);
+    for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plainBeside[k]))) <= 60; i++) { await page.waitForTimeout(100); px = await pixelAt(beside); }
+    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plainBeside[k]))) > 60 && px[0] > px[2] + 30, `the blast shows on the land, burnt brown to fire (${px} against ${plainBeside})`);
+    const lake = await pixelAt(site);
+    assert.ok(lake[2] > lake[0], `the crater's water is not burnt (${lake})`);
     await h.screenshot('disaster-meteor');
     // One undo gives it its Symbol again; one more takes it all back.
     await page.getByTestId('undo').click();
