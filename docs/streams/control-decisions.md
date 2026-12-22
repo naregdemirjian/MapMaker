@@ -13,6 +13,8 @@ meanwhile and start the next hard steps (the globe's clouds and air, deep space)
 **What.** Their reminders moved from tonight to Thursday, 08:20 to 08:32 UTC. Until then the control room stands
 in: their sub-sessions report to it too, it looks at their pictures (noted below), and nobody starts a next step.
 A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
+Another (23:25 UTC): push every half hour, and call `ReadNotifications` before it. Three messages of the control room to Map
+Studio's sub-session (19:37 to 21:55) were read at 23:04, when its turn ended; Star maps' worked four hours without a push.
 
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
