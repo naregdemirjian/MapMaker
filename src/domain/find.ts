@@ -15,15 +15,16 @@ import type { LandLedger, LandLine } from './land-ledger.ts';
 import { drawnTest, statusOf, type Status, type StatusKind } from './status.ts';
 import { takesPartOf } from './takes-part.ts';
 import { eventDates, everyoneIn } from './thing-history.ts';
+import { savedView, savedViews } from './views.ts';
 
 /** What a thing found is, in the project's own tables. */
-export type FoundKind = 'event' | 'entity' | 'chapter' | 'feature' | 'shot' | 'map' | 'relation' | 'layer';
+export type FoundKind = 'event' | 'entity' | 'chapter' | 'feature' | 'shot' | 'view' | 'map' | 'relation' | 'layer';
 /** And what it is listed as, in the order of the lists. */
-export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'shot', 'map', 'relation', 'layer'] as const;
+export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'shot', 'view', 'map', 'relation', 'layer'] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const KIND_WORDS: Record<FindKind, { one: string; many: string }> = {
   event: { one: 'Event', many: 'Events' }, country: { one: 'Country', many: 'Countries' }, city: { one: 'City', many: 'Cities' }, person: { one: 'Person', many: 'People' }, other: { one: 'Other', many: 'Others' },
-  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, shot: { one: 'Shot', many: 'Shots' }, map: { one: 'Map', many: 'Maps' },
+  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, shot: { one: 'Shot', many: 'Shots' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
   relation: { one: 'Relationship', many: 'Relationships' }, layer: { one: 'Layer', many: 'Layers' },
 };
 
@@ -207,7 +208,7 @@ export function find(on: FindOn, ask: Ask): Found[] {
     if (ask.status) {
       if (drawn) { if (kind !== 'event' || drawn(id)) return false; }
       else {
-        if (kind === 'relation' || kind === 'layer') return false;
+        if (kind === 'relation' || kind === 'layer' || kind === 'view') return false;
         const said = statusOf(w, kind as StatusKind, id);
         if (ask.status === 'unsaid' ? said !== null : said !== ask.status) return false;
       }
@@ -280,6 +281,12 @@ export function find(on: FindOn, ask: Ask): Found[] {
     if (when && !(start && meets(start, end, when))) continue;
     add({ kind: 'shot', id: s.id, as: 'shot', name: s.name, ...(start ? { start, end } : {}), ...a }, a.score * 0.9);
   }
+  // (D682) Saved views, by their names.
+  if (!who.length) for (const v of savedViews(w)) {
+    const a = answers(readOf(v, v.name, () => ''));
+    if (!a.score || !wanted('view', v.id, 'view') || (ask.chapter && !(v.chapter && within?.has(v.chapter))) || (when && !meets(v.t, v.t, when))) continue;
+    add({ kind: 'view', id: v.id, as: 'view', name: v.name, start: v.t, ...a }, a.score * 0.9);
+  }
   // Maps (by the name of the world on them too), relationships, layers: these have no time or chapter of their own.
   if (!when && !ask.chapter) {
     if (!who.length) for (const m of w.rows('map_space')) {
@@ -313,13 +320,14 @@ export function foundOf(w: World, events: readonly EventRow[], kind: FoundKind, 
     case 'chapter': { const g = w.get('event_group', id), x = g && chapterFacts(w, events).get(id); return g ? got('chapter', g.name, x?.from ? { start: x.from, end: x.to } : {}) : null; }
     case 'feature': { const f = w.get('feature', id); return f ? got('area', f.name) : null; }
     case 'shot': { const s = w.get('sequence', id); return s ? got('shot', s.name) : null; }
+    case 'view': { const v = savedView(w, id); return v ? got('view', v.name, { start: v.t }) : null; }
     case 'map': { const m = w.get('map_space', id); return m ? got('map', m.name) : null; }
     default: return null;
   }
 }
 
 /** Of things that answer the words alike, which kind is the likelier meant. */
-const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'event', 'area', 'shot', 'map', 'relation', 'layer'];
+const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'event', 'area', 'shot', 'view', 'map', 'relation', 'layer'];
 
 function sorted(list: Found[], by: Sort | undefined, on: FindOn, words: boolean): Found[] {
   const rank = new Map(FIND_KINDS.map((k, i) => [k, i])), name = (a: Found, b: Found) => a.name.localeCompare(b.name), kind = (a: Found, b: Found) => rank.get(a.as)! - rank.get(b.as)!;

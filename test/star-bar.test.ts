@@ -11,7 +11,8 @@ test('star screen bar (D609): its menus are the main commands; no brand word; th
   const star = /export const STAR_MENUS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(cmds)?.[1] ?? '';
   const ids = [...star.matchAll(/items: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])).filter((id) => id !== '-');
   assert.ok(ids.includes('versions') && ids.includes('health') && ids.includes('projects') && ids.includes('settings'), `the bar's old ☰ lines are in its menus: ${ids}`);
-  for (const id of ids) assert.match(cmds, new RegExp(`\\{ id: '${id}', name:`), `${id} is a command of the main menus`);
+  // ('saved-views' is the views the user saved, a line each, D682.)
+  for (const id of ids.filter((x) => x !== 'saved-views')) assert.match(cmds, new RegExp(`\\{ id: '${id}', name:`), `${id} is a command of the main menus`);
   const bar = read('src/ui/star/StarPanels.tsx');
   const header = /<header className="topbar[^"]*">([\s\S]*?)<\/header>/.exec(bar)?.[1] ?? '';
   assert.ok(header.includes('<MenuBar menus={STAR_MENUS} />'), 'the menus');

@@ -16,6 +16,10 @@ A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
 
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
+At `f7bd1a5f` (20:30 UTC; all six steps of Looks and disasters' step 4 in it): type check, build, 2,112 of 2,112. One step of the
+long test, "Working with many", fails there: D675 moved the number of a country's cities into the hint of its fold and
+the test still reads the row. The app is right; with that one line read from the hint the whole step passes. Given to
+the general interface, whose list it is.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
