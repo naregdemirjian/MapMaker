@@ -4562,14 +4562,10 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const f = tx.world.get('feature', p.featureId);
       const k = plan.sources.findIndex((x, i) => !done.has(i) && named(x.name) === named(p.name));
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
-      if (!f) continue;
-      if (at < 0) {
-        // (D13005) A condition the plan has no longer (a ready-made look's fallout on the ground and thin smoke, the
-        // look taken off): it takes the thing's tag as the others do, and is not shown, as nothing plans it.
-        const off = !!disasterTagOf(f.style)?.look?.appearance && !look?.appearance && !p.source.hidden;
-        tx.patch('feature', f.id, { style: restyle(f, off ? fieldSourceOf({ ...p.source, hidden: true }, p.type) : null, tag) });
-        continue;
-      }
+      // (D13006) A condition the plan no longer has (the fallout and thin smoke only a look has, once the look is taken
+      // off): kept, not shown, and told what its disaster is now, as its others are.
+      if (f && at < 0) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, tag) });
+      if (!f || at < 0) continue;
       done.add(at);
       const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);

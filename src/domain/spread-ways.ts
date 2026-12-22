@@ -19,6 +19,9 @@ export const WAYS_CELLS = 256;
 /** The share of its reach a flood's water would run over even ground before it has lost its height. */
 export const FLOOD_RUN = 0.8;
 
+/** (D13006) Water wider than this stops a fire and lava: a river does not, a strait or a gulf does, km. */
+export const RIVER_KM = 1.2;
+
 const NB: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /**
@@ -26,8 +29,10 @@ const NB: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [
  * arrival (days; NEVER where it does not come) and nothing; a flood's need (how high the water must stand at the source
  * before the place floods, metres) and how far below the source's water its own stands there plus its ground over the
  * valley's floor (its depth is the source's water less that). NEVER where no water can come.
+ * `water` (D13006): where the map draws water, whatever the heights say (they are coarse beside a coast): a fire and lava
+ * keep to the land by it, and cross no water wider than a river.
  */
-export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, cells = WAYS_CELLS): SpreadRaster {
+export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, cells = WAYS_CELLS, water: ((lon: number, lat: number) => boolean) | null = null): SpreadRaster {
   const at = typeof grid === 'function' ? grid : (lon: number, lat: number) => heightAt(grid, lon, lat);
   const r = Math.max(0.05, s.radiusKm), rad = Math.PI / 180, span = kind === 'flood' ? r : 2 * r;
   const dLat = (2 * span / planetKm) / rad / cells, dLon = dLat / Math.max(0.05, Math.cos(centre[1] * rad));
@@ -35,9 +40,23 @@ export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, nu
   const W = cells, H = cells, n = W * H;
   const ground = new Float32Array(n);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const h = at(west + (i + 0.5) * dLon, north - (j + 0.5) * dLat); ground[j * W + i] = Number.isNaN(h) ? 0 : h; }
+  if (water && kind !== 'flood') for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; ground[k] = water(west + (i + 0.5) * dLon, north - (j + 0.5) * dLat) ? 0 : Math.max(0.5, ground[k]); }
   const ci = Math.max(0, Math.min(W - 1, Math.floor((centre[0] - west) / dLon))), cj = Math.max(0, Math.min(H - 1, Math.floor((north - centre[1]) / dLat)));
   const c0 = cj * W + ci;
   const stepKm = (k: number, di: number, dj: number) => Math.hypot(di * dLon * rad * planetKm * Math.max(0.05, Math.cos((north - ((k / W | 0) + 0.5) * dLat) * rad)), dj * dLat * rad * planetKm);
+  // (From a cell of land to the next: whether open water wider than a river lies between their middles. Read at eight
+  // places on the way; a cell smaller than a river's width can hide none.)
+  const parted = (i: number, j: number, di: number, dj: number, km: number): boolean => {
+    if (!water || km <= RIVER_KM) return false;
+    let run = 0;
+    for (let e = 1; e < 8; e++) {
+      run = water(west + (i + 0.5 + (di * e) / 8) * dLon, north - (j + 0.5 + (dj * e) / 8) * dLat) ? run + km / 8 : 0;
+      if (run > RIVER_KM) return true;
+    }
+    return false;
+  };
+  // (D13006) A fire running before the wind slows near the grid's rim and dies there by lot, never along the rim itself.
+  const rim = (k: number) => { const d = Math.hypot((k % W) - ci, ((k / W) | 0) - cj) / (cells / 2), x = Math.max(0, Math.min(1, (0.97 - d - 0.18 * lumpy(k)) / 0.3)); return x * x * (3 - 2 * x); };
   const within = (k: number) => Math.hypot((k % W) - ci, ((k / W) | 0) - cj) <= cells / 2;
   // (By lot, smoothly from place to place: lobes about an eleventh of the grid across.)
   const lumpy = (k: number) => {
@@ -98,12 +117,14 @@ export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, nu
         if (done[q] || !within(q)) continue;
         const gq = ground[q];
         if (kind === 'lava' && gq > lowest) continue;
+        if (gq > 0 && gk > 0 && parted(i, j, di, dj, stepKm(k, di, dj))) continue;
         const dist = stepKm(k, di, dj), slope = (Math.max(0, gq) - gk) / (dist * 1000);
         let speed: number;
         if (kind === 'fire') {
           if (gq > 4500) continue; // bare rock and ice: nothing to burn
           const along = Math.cos(Math.atan2(di, -dj) - wind);
-          speed = pace * Math.max(0.3, Math.min(4, 1 + 3 * slope)) * Math.max(0.15, 1 + 2 * windPull * along) * (0.25 + 1.5 * lumpy(q)) * (0.85 + 0.3 * hash(q, s.seed));
+          speed = pace * Math.max(0.3, Math.min(4, 1 + 3 * slope)) * Math.max(0.15, 1 + 2 * windPull * along) * (0.25 + 1.5 * lumpy(q)) * (0.85 + 0.3 * hash(q, s.seed)) * rim(q);
+          if (!(speed > 0.01 * pace)) continue;
         } else {
           if (gq > gk + 15) continue; // lava does not climb (beyond filling small hollows)
           speed = pace * (0.4 + Math.min(4, 6 * Math.max(0, -slope))) * (0.5 + lumpy(q)) * (0.85 + 0.3 * hash(q, s.seed));
