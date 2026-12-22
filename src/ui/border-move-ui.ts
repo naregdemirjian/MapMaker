@@ -1,0 +1,431 @@
+// Working with border moves in History (docs/research/borders/PLAN.md, section 6; D9005): which border is under the
+// pointer, the box that opens at a border clicked, what a choice there writes into the change, the notes the planner
+// and the renderer give in place of glitches, and what is drawn over the map for it (the border lit under the
+// pointer; with an event chosen, a faint outline round the land of each of its changes). The area's own; MapView
+// calls `hoverBorder`, `clickBorder`, `drawBorderMoves` and `sawMoveNotes`, one line each.
+import { useSyncExternalStore } from 'react';
+import { store, type AppStore } from './store.ts';
+import * as cmd from '../domain/commands.ts';
+import { parseJSON, effectTime, type Resolution, type TransitionSpec } from '../temporal-engine/engine.ts';
+import { compare, diffMs, addMs, type Instant } from '../core-time/index.ts';
+import { lonLatToScreen, screenToLonLat, type View } from '../render-engine/camera.ts';
+import { vecToLonLat, lonLatToVec } from '../geo-kernel/vec.ts';
+import { isBaseEvent, type EffectRow, type EventRow } from '../world-model/schema.ts';
+import { arrivalIn, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
+import { inTurn, keepsLength } from '../domain/border-moves.ts';
+import { fmt } from './inputs.tsx';
+
+type Pt = [number, number];
+
+/** A change of land on the map and layer in hand, with when it sets off and arrives. */
+export interface LandChange { id: string; eventId: string; t: Instant; end: Instant }
+/** One of them as the date shown finds it. */
+export interface MoveNow extends LandChange { /** Under way on the date shown. */ under: boolean; /** Made on the day shown. */ made: boolean; /** A change of the event chosen. */ ofEvent: boolean }
+
+// ---------------------------------------------------------------- the changes and their land
+
+let listKey = '', list: LandChange[] = [];
+/** Every dated change of land on the map and layer in hand, in time order. Kept for one state of history. */
+export function landChanges(s: AppStore = store): LandChange[] {
+  const w = s.world, en = s.engine;
+  if (!w || !en || !s.layerId) return [];
+  const key = `${en.revision}|${s.spaceId}|${s.layerId}`;
+  if (key === listKey) return list;
+  const out: LandChange[] = [];
+  for (const f of w.all('effect')) {
+    if (f.kind !== 'assign' || f.space_id !== s.spaceId || f.layer_id !== s.layerId) continue;
+    const ev = w.get('event', f.event_id);
+    if (!ev) continue;
+    const t = effectTime(f, ev);
+    if (!Number.isFinite(t.day)) continue;
+    const a = en.arrivalOf(f.id, false);
+    if (a) out.push({ id: f.id, eventId: f.event_id, t: a.t, end: a.end });
+  }
+  out.sort((a, b) => compare(a.t, b.t));
+  listKey = key; list = out;
+  return out;
+}
+
+/** The event chosen, or the event of the change chosen (never the starting map). */
+export function eventChosen(s: AppStore = store): string | null {
+  const sel = s.selection;
+  const id = sel?.kind === 'event' ? sel.id : sel?.kind === 'change' ? s.world?.get('effect', sel.id)?.event_id ?? null : null;
+  return id && !isBaseEvent(id) ? id : null;
+}
+
+/** The changes whose border can be clicked on the date shown: under way, made on the day shown, or of the event chosen. */
+export function movesNow(s: AppStore = store): MoveNow[] {
+  const ev = eventChosen(s), t = s.time, out: MoveNow[] = [];
+  for (const c of landChanges(s)) {
+    const started = compare(c.t, t) <= 0;
+    const under = started && compare(t, c.end) < 0, made = started && c.t.day === t.day, ofEvent = c.eventId === ev;
+    if (under || made || ofEvent) out.push({ ...c, under, made, ofEvent });
+  }
+  return out;
+}
+
+interface Shape { faces: Set<number>; /** The outline of the land: pairs of ends, longitude and latitude. */ segs: Float64Array }
+let shapesKey = '';
+const shapes = new Map<string, Shape>();
+/** The land a change takes and its outline. Kept for one state of history. */
+function shapeOf(s: AppStore, id: string): Shape | null {
+  const en = s.engine, arr = s.world?.arrangements.get(s.spaceId);
+  if (!en || !arr) return null;
+  const key = `${en.revision}|${arr.revision}|${s.spaceId}`;
+  if (key !== shapesKey) { shapes.clear(); shapesKey = key; }
+  let sh = shapes.get(id);
+  if (!sh) {
+    const faces = new Set<number>();
+    for (const l of en.landsOf(id)) for (const f of l.faces) faces.add(f);
+    const topo = arr.topology(), at: number[] = [];
+    for (const f of faces) for (const c of topo.facesCycles.get(f) ?? []) for (const h of topo.cycles.get(c) ?? []) {
+      const sg = arr.segments.get(h >> 1);
+      if (!sg) continue;
+      const other = sg.left_face === f ? sg.right_face : sg.left_face;
+      if (faces.has(other)) continue;
+      const a = vecToLonLat(arr.v(sg.a)), b = vecToLonLat(arr.v(sg.b));
+      at.push(a[0], a[1], b[0], b[1]);
+      if (at.length > 4 * 20000) break;
+    }
+    shapes.set(id, (sh = { faces, segs: Float64Array.from(at) }));
+  }
+  return sh;
+}
+
+/** A change's outline on screen: x and y of each piece's two ends (NaN where an end is off the map's face). */
+const onScreen = new WeakMap<View, Map<string, Float32Array>>();
+function screenOf(s: AppStore, v: View, id: string): Float32Array | null {
+  const sh = shapeOf(s, id);
+  if (!sh) return null;
+  let m = onScreen.get(v);
+  if (!m) onScreen.set(v, (m = new Map()));
+  const key = `${shapesKey}|${id}`;
+  let px = m.get(key);
+  if (!px) {
+    px = new Float32Array(sh.segs.length);
+    for (let i = 0; i < sh.segs.length; i += 2) {
+      const p = lonLatToScreen(v, sh.segs[i], sh.segs[i + 1]);
+      px[i] = p ? p[0] : NaN; px[i + 1] = p ? p[1] : NaN;
+    }
+    m.set(key, px);
+  }
+  return px;
+}
+
+function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const u = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - ax - u * dx, py - ay - u * dy);
+}
+
+// ---------------------------------------------------------------- what is under the pointer
+
+/** How near a border the pointer must be, in pixels. */
+const NEAR = 6;
+let scratch: CanvasRenderingContext2D | null = null;
+
+/** Whether History's map takes clicks on borders now: the Select tool, on History, nothing else in hand. */
+export function bordersClickable(s: AppStore = store): boolean {
+  return s.pageNow() === 'history' && s.mode === 'world' && s.tool === 'select' && !s.pickOrigin && !s.pending && !!s.layerId && !!s.engine;
+}
+
+/**
+ * The change whose border is under a place on the map (null: none): the front of a move under way, the outline of
+ * the land of a change under way or made on the day shown; with an event chosen, the land of its changes too.
+ */
+export function moveAt(v: View, p: Pt, s: AppStore = store): string | null {
+  if (!bordersClickable(s)) return null;
+  const now = movesNow(s);
+  if (!now.length) return null;
+  let best: string | null = null, bestD = NEAR + 0.01;
+  // The front of a move under way, as the picture drew it.
+  const live = new Set(now.filter((m) => m.under).map((m) => m.id));
+  if (live.size && typeof document !== 'undefined') {
+    scratch ??= document.createElement('canvas').getContext('2d');
+    if (scratch) {
+      scratch.lineWidth = 2 * NEAR;
+      for (const mv of s.renderer.lastMoves) {
+        if (mv.layerId !== s.layerId || !mv.line || !live.has(mv.effectId)) continue;
+        if (scratch.isPointInStroke(mv.line, p[0], p[1])) { best = mv.effectId; bestD = NEAR / 2; break; }
+      }
+    }
+  }
+  for (const m of now) {
+    const px = screenOf(s, v, m.id);
+    if (!px) continue;
+    for (let i = 0; i < px.length; i += 4) {
+      const ax = px[i], ay = px[i + 1], bx = px[i + 2], by = px[i + 3];
+      if (!(ax === ax && bx === bx)) continue;
+      if (Math.min(ax, bx) - NEAR > p[0] || Math.max(ax, bx) + NEAR < p[0] || Math.min(ay, by) - NEAR > p[1] || Math.max(ay, by) + NEAR < p[1]) continue;
+      // (A long piece that wraps round the map's edge is not a line on screen.)
+      if (Math.abs(ax - bx) > v.width * 0.6) continue;
+      const d = distToSeg(p[0], p[1], ax, ay, bx, by);
+      // (Two changes sharing a stretch of border: the one that takes longer is asked about more often; the later wins a tie.)
+      if (d < bestD - 0.5 || (d < bestD + 0.5 && best !== null && best !== m.id && d <= NEAR && laterEnd(now, m.id, best))) { best = m.id; bestD = d; }
+    }
+  }
+  if (best) return best;
+  // With an event chosen: the land of each of its changes.
+  const mine = now.filter((m) => m.ofEvent);
+  if (mine.length) {
+    const ll = screenToLonLat(v, p[0], p[1]), arr = s.world?.arrangements.get(s.spaceId);
+    if (ll && arr) {
+      let face = -1;
+      try { face = arr.locate(lonLatToVec(ll[0], ll[1])); } catch { face = -1; }
+      for (let i = mine.length - 1; i >= 0; i--) if (shapeOf(s, mine[i].id)?.faces.has(face)) return mine[i].id;
+    }
+  }
+  return null;
+}
+function laterEnd(now: MoveNow[], a: string, b: string): boolean {
+  const x = now.find((m) => m.id === a), y = now.find((m) => m.id === b);
+  return !!x && !!y && compare(x.end, y.end) > 0;
+}
+
+/** The pointer moved over History's map with nothing held: the border under it is lit. Says the pointer's shape (null: as it was). */
+export function hoverBorder(v: View, p: Pt): string | null {
+  const id = moveAt(v, p);
+  if (id !== store.borderMove.hover) store.set({ borderMove: { ...store.borderMove, hover: id } });
+  return id ? 'pointer' : null;
+}
+
+/** A click on History's map: on a border that moves or was just made, its box opens there (true: the click is taken). */
+export function clickBorder(v: View, p: Pt, page: { clientX: number; clientY: number }): boolean {
+  const id = moveAt(v, p);
+  if (!id) { if (store.borderMove.box) store.set({ borderMove: { ...store.borderMove, box: null } }); return false; }
+  openMoveBox([id], page.clientX, page.clientY);
+  return true;
+}
+export function openMoveBox(ids: string[], x: number, y: number): void {
+  store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y } } });
+}
+export function closeMoveBox(): void {
+  if (store.borderMove.box || store.borderMove.hover) store.set({ borderMove: { hover: null, box: null } });
+}
+
+// ---------------------------------------------------------------- drawn over the map
+
+function trace(ctx: CanvasRenderingContext2D, px: Float32Array, width: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < px.length; i += 4) {
+    const ax = px[i], ay = px[i + 1], bx = px[i + 2], by = px[i + 3];
+    if (!(ax === ax && bx === bx) || Math.abs(ax - bx) > width * 0.6) continue;
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  }
+}
+
+/** Over History's map: a faint outline round the land of each change of the event chosen; the border under the pointer, or of the box, lit. */
+export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: View, s: AppStore = store): void {
+  if (s.pageNow() !== 'history' || s.mode !== 'world' || !s.engine || !s.layerId) return;
+  const lit = s.borderMove.box?.ids ?? (s.borderMove.hover ? [s.borderMove.hover] : []);
+  const now = eventChosen(s) || lit.length ? movesNow(s) : [];
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  let n = 0;
+  for (const m of now) {
+    if (!m.ofEvent || lit.includes(m.id) || ++n > 80) continue;
+    const px = screenOf(s, v, m.id);
+    if (!px) continue;
+    trace(ctx, px, v.width);
+    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(10,16,24,0.45)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const id of lit) {
+    const px = screenOf(s, v, id);
+    if (!px) continue;
+    trace(ctx, px, v.width);
+    ctx.strokeStyle = 'rgba(10,16,24,0.85)'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5; ctx.stroke();
+    // What it is, in a line above its land (only while pointed at: the box says it itself).
+    if (s.borderMove.box) continue;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity;
+    for (let i = 0; i < px.length; i += 2) { const x = px[i], y = px[i + 1]; if (x === x) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; } }
+    const text = tipOf(s, id);
+    if (!text || !Number.isFinite(x0)) continue;
+    ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+    const wd = ctx.measureText(text).width + 14;
+    const x = Math.max(4, Math.min(v.width - wd - 4, (x0 + x1) / 2 - wd / 2)), y = Math.max(4, y0 - 28);
+    ctx.fillStyle = 'rgba(28,28,28,0.92)'; ctx.fillRect(x, y, wd, 22);
+    ctx.strokeStyle = '#505050'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, wd - 1, 21);
+    ctx.fillStyle = '#e0e0e0'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 7, y + 11.5);
+  }
+  ctx.restore();
+}
+
+/** One line on a change's move: whose it is, from when, reached by when. */
+export function tipOf(s: AppStore, id: string): string {
+  const i = moveInfo(s, id);
+  if (!i) return '';
+  const who = gainers(s, i.f);
+  const span = compare(i.end, i.t) > 0 ? `from ${fmt(i.t)}, reached by ${fmt(i.end)}` : `at once on ${fmt(i.t)}`;
+  const under = compare(i.t, s.time) <= 0 && compare(s.time, i.end) < 0;
+  return `${under ? 'On its way: ' : ''}${who}, ${span} · click to say how long it takes`;
+}
+
+// ---------------------------------------------------------------- one change's move, read and set
+
+export interface MoveInfo {
+  f: EffectRow; ev: EventRow; spec: TransitionSpec | null; arrival: Arrival;
+  /** When it sets off, when it arrives as history stands, and when it would by itself (Automatic). */
+  t: Instant; end: Instant; automatic: Instant;
+  /** Recorded as moving. */ moving: boolean;
+  /** Drawn by the routines of the overhaul (a change made before it is not, until switched over). */ turn: boolean;
+  /** Its length is set by hand and a later change may not cut it short. */ keeps: boolean;
+}
+
+/** The project's word on lengths set by hand (the map's settings; absent: kept). */
+function projectKeeps(s: AppStore, spaceId: string | null): boolean | undefined {
+  const row = spaceId ? s.world?.get('map_space', spaceId) : undefined;
+  if (!row || !row.settings.includes('"borderMoves"')) return undefined;
+  try { return (JSON.parse(row.settings) as { borderMoves?: { keepLengths?: boolean } } | null)?.borderMoves?.keepLengths; } catch { return undefined; }
+}
+
+export function moveInfo(s: AppStore, id: string): MoveInfo | null {
+  const f = s.world?.get('effect', id), ev = f ? s.world!.get('event', f.event_id) : undefined;
+  if (!f || !ev || f.kind !== 'assign' || !s.engine) return null;
+  const spec = parseJSON<TransitionSpec | null>(f.transition, null);
+  const a = s.engine.arrivalOf(id), t0 = effectTime(f, ev);
+  return {
+    f, ev, spec, arrival: arrivalIn(spec), t: a?.t ?? t0, end: a?.end ?? t0, automatic: a?.automatic ?? t0,
+    moving: movesSpec(spec), turn: movesSpec(spec) ? inTurn(spec.inTurn) : true, keeps: keepsLength(spec?.keep, projectKeeps(s, f.space_id)),
+  };
+}
+
+/** Who gains by a change, in a few words ("West", "West and East", "nobody"). */
+export function gainers(s: AppStore, f: EffectRow): string {
+  const names: string[] = [];
+  for (const [, v] of parseJSON<Resolution>(f.resolution, { set: [] }).set) {
+    const n = v ? s.world!.get('entity', v)?.name ?? '(deleted)' : 'nobody';
+    if (!names.includes(n)) names.push(n);
+  }
+  if (!names.length) return 'A change';
+  return names.length <= 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+/** A change named for a note: whose it is and its day ("West's change of 1 March 1940"). */
+export function changeName(s: AppStore, id: string | undefined): string {
+  const i = id ? moveInfo(s, id) : null;
+  return i ? `${gainers(s, i.f)}'s change of ${fmt(i.t)}` : 'another change';
+}
+
+/** Tell these changes when they arrive: one step for Undo. */
+export function setArrival(ids: string[], a: Arrival): void {
+  const w = store.world;
+  if (!w) return;
+  const items: Array<[string, TransitionSpec | null]> = [];
+  for (const id of ids) { const f = w.get('effect', id); if (f) items.push([id, withArrival(parseJSON<TransitionSpec | null>(f.transition, null), a)]); }
+  if (!items.length) return;
+  const what = a.kind === 'auto' ? 'arrives by itself' : a.kind === 'never' ? 'at once, it never moves' : a.kind === 'later' ? `arrives later by ${spanWords(a.n, a.unit)}` : a.kind === 'for' ? `arrives after ${spanWords(a.n, a.unit)}` : 'arrives on a date';
+  store.execute((wd) => cmd.setEffectTransitions(wd, items, `${items.length === 1 ? 'A change' : `${items.length} changes`}: ${what}`));
+}
+
+/** The tick "a later change may not cut it short", for changes with a length set by hand. */
+export function setKeep(ids: string[], keep: boolean): void {
+  const w = store.world;
+  if (!w) return;
+  const items: Array<[string, TransitionSpec | null]> = [];
+  for (const id of ids) {
+    const spec = parseJSON<TransitionSpec | null>(w.get('effect', id)?.transition ?? '', null);
+    if (movesSpec(spec) && byHand(arrivalIn(spec))) items.push([id, withKeep(spec, keep)]);
+  }
+  if (items.length) store.execute((wd) => cmd.setEffectTransitions(wd, items, keep ? 'A later change may not cut it short' : 'A later change may cut it short'));
+}
+
+/** An older change recorded as moving, switched over to the new routine by hand, or back. */
+export function setRoutine(id: string, turn: boolean): void {
+  const spec = parseJSON<TransitionSpec | null>(store.world?.get('effect', id)?.transition ?? '', null);
+  if (!movesSpec(spec)) return;
+  store.execute((wd) => cmd.setEffectTransitions(wd, [[id, withRoutine(spec, turn)]], turn ? 'A change moves the new way' : 'A change moves as it did before'));
+}
+
+let playFrame = 0;
+/** Play one move on the map: the date runs from the day it sets off to the day it arrives, in a few seconds. */
+export function playMove(id: string): boolean {
+  const a = store.engine?.arrivalOf(id, false);
+  if (!a || compare(a.end, a.t) <= 0) return false;
+  store.stopPlay();
+  cancelAnimationFrame(playFrame);
+  const span = diffMs(a.t, a.end), start = performance.now(), took = 3000;
+  const step = (now: number): void => {
+    const u = Math.min(1, (now - start) / took);
+    if (u >= 1) { store.setTime(a.end); return; }
+    store.setTime(addMs(a.t, Math.round(span * u)), true);
+    playFrame = requestAnimationFrame(step);
+  };
+  store.setTime(a.t);
+  playFrame = requestAnimationFrame(step);
+  return true;
+}
+
+// ---------------------------------------------------------------- notes in place of glitches
+
+type Seen = { effectId: string; note: string; by?: string };
+let seen: Seen[] = [], seenSig = '';
+const watchers = new Set<() => void>();
+/** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
+export function sawMoveNotes(notes: readonly Seen[]): void {
+  const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}`).join(';');
+  if (sig === seenSig) return;
+  seenSig = sig; seen = notes.map((n) => ({ ...n }));
+  // (Told after the picture, not within it.)
+  setTimeout(() => { for (const f of watchers) f(); }, 0);
+}
+const watch = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; };
+/** The notes of the picture shown, kept up as the map is drawn. */
+export function useSeenNotes(): readonly Seen[] {
+  return useSyncExternalStore(watch, () => seen);
+}
+
+/** A note of the picture in plain words. */
+export function noteWords(s: AppStore, n: Seen): string {
+  const by = changeName(s, n.by);
+  switch (n.note) {
+    case 'at once': return 'Shown at once on this date: no front could be made for it.';
+    case 'coast': return 'Starts from the coast: no shared border.';
+    case 'last land': return 'Starts from the coast nearest to the land its owner still shows.';
+    case 'waits': return 'Waits at the border until the move beside it has arrived there.';
+    case 'waits long': return `Held up by ${by}, as you set it: it goes on when that one has arrived.`;
+    case 'held': return 'Sets off by itself: the move it leans on would arrive too late.';
+    case 'over': return `${by} is drawn over it where that front has passed; this one goes on beneath to its own end, as you set it.`;
+    case 'again': return `Its land is being taken by the same owner already (${by}): nothing starts again.`;
+    case 'overrules': return `Wins over ${by}, recorded for the same moment.`;
+    case 'once': return 'In this film it moves as it was recorded, once.';
+    default: return '';
+  }
+}
+
+/** A note that holds whatever date is shown: a length set by hand still under way when a change that follows on from it sets off. */
+export interface HeldNote { effectId: string; at: Instant; end: Instant; others: string[]; text: string }
+let heldKey = '', held: HeldNote[] = [];
+export function heldNotes(s: AppStore = store): HeldNote[] {
+  const en = s.engine;
+  if (!en || !s.layerId) return [];
+  const key = `${en.revision}|${s.spaceId}|${s.layerId}`;
+  if (key === heldKey) return held;
+  const out: HeldNote[] = [], all = landChanges(s), done = new Set<string>();
+  for (const a of en.handMoves(s.layerId)) {
+    if (done.has(a.effectId) || compare(a.end, a.t) <= 0) continue;
+    const next = en.followerOf(s.spaceId, s.layerId, a);
+    if (!next || compare(next, a.end) >= 0) continue;
+    done.add(a.effectId);
+    const others = all.filter((c) => compare(c.t, next) === 0 && c.id !== a.effectId).map((c) => c.id);
+    const months = Math.max(1, Math.round(diffMs(next, a.end) / 86400000 / 30.44));
+    const long = months >= 24 ? spanWords(Math.round(months / 12), 'year') : diffMs(next, a.end) < 45 * 86400000 ? spanWords(Math.max(1, Math.round(diffMs(next, a.end) / 86400000)), 'day') : spanWords(months, 'month');
+    const text = `Still on its way for ${long} when ${others.length ? changeName(s, others[0]) : `a change of ${fmt(next)}`} sets off (it arrives on ${fmt(a.end)}, as you set it). The later one waits at its border, or is drawn over it; nothing jumps.`;
+    out.push({ effectId: a.effectId, at: next, end: a.end, others, text });
+  }
+  heldKey = key; held = out;
+  return out;
+}
+
+/** Every note on a change: those that hold on any date, then those of the picture shown. */
+export function notesOf(s: AppStore, id: string, picture: readonly Seen[]): string[] {
+  const out: string[] = [];
+  for (const h of heldNotes(s)) {
+    if (h.effectId === id) out.push(h.text);
+    else if (h.others.includes(id)) out.push(`Sets off while ${changeName(s, h.effectId)} is still on its way (until ${fmt(h.end)}, as you set it): it waits at that border, or is drawn over it.`);
+  }
+  for (const n of picture) { if (n.effectId !== id) continue; const t = noteWords(s, n); if (t && !out.includes(t)) out.push(t); }
+  return out;
+}
