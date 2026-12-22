@@ -5,7 +5,7 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D653**. Work on
+- **`main` holds everything to D660** (22 December; Mac build). Work on
   **`claude/new-features`**; join into `main` only when the user asks.
 - **The interface review** (D485, D486, D493, `docs/research/ui-review/`): all 2,017 points built (to D622). Check a
   screen there first.
