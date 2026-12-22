@@ -40,6 +40,27 @@ export async function planMap(p: Page, name = 'Plan'): Promise<void> {
   for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 300 }).catch(() => undefined);
 }
 
+/** (D6012) The real stars round the Sun (50 light-years) in Deep space at the finest quality, seen flat, with a nebula and a rift drawn in. */
+export async function realMap(p: Page, name = 'Real'): Promise<void> {
+  await p.evaluate(() => { let n = 54321; crypto.getRandomValues = ((a: Uint8Array) => { for (let i = 0; i < a.length; i++) { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; a[i] = n >>> 24; } return a; }) as any; });
+  await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill(name); await p.getByTestId('project-create').click();
+  await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+  await p.getByTestId('star-source-real').click(); await p.waitForTimeout(500);
+  await p.getByTestId('create-world').first().click();
+  await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(1200);
+  await p.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'rift', name: 'Dark River', points: [[-6, -14], [6, -10], [20, -12], [30, -4], [32, -9], [20, -18], [4, -17], [-6, -19]] }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'nebula', name: 'Lantern Nebula', points: [[-34, 14], [-22, 22], [-12, 16], [-18, 6], [-30, 4]] }));
+    s.execute((w: any) => c.applyTheme(w, sp, 'deep-space'));
+    s.execute((w: any) => c.setLook(w, sp, { level: 'map' }, { 'space.quality': 'fine' }));
+    s.set({ selection: null });
+  });
+  await p.getByTestId('view-map').click();
+  await p.waitForTimeout(1500);
+  for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 300 }).catch(() => undefined);
+}
+
 export function spaceTools(p: Page) {
   /** The map (or some of its layers) drawn at the map's own size with Deep space on, kept in the page under `name`. */
   const draw = (name: string, passes: string[] | null = null) => p.evaluate(([name, passes, all]) => {

@@ -26,7 +26,7 @@ export const SPACE_MOODS: SpaceMood[] = [
   {
     id: 'clear', name: 'Clear', note: 'Thin veils of dust, a crowded far sky, crisp stars',
     values: {
-      'dust.amount': 0.5, 'dust.from': 0.5, 'dust.knots': 0.5, 'dust.opacity': 1, 'sky.stars': 1.45, 'sky.gain': 1.25, 'sky.glow': 0.75,
+      'dust.amount': 0.32, 'dust.from': 0.5, 'dust.knots': 0.5, 'dust.opacity': 0.85, 'sky.stars': 1.8, 'sky.gain': 1.4, 'sky.glow': 0.75,
       'mix.light': 1.9, 'lens.bloom': 0.8, 'lens.grain': 0.6, 'lens.corners': 0.16, 'mood.shadows': '#edf2ff',
     },
   },
@@ -40,9 +40,9 @@ export const SPACE_MOODS: SpaceMood[] = [
   {
     id: 'dawn', name: 'Dawn', note: 'A pale, soft light from one side; rose dust against it',
     values: {
-      'sky.side': 1.6, 'sky.glowColour': '#ffd9c8', 'sky.glow': 1.3, 'dust.side': 180, 'dust.sideMore': 0.75, 'dust.glow': 2.6, 'dust.glowColour': '#ffe6d6',
-      'dust.relief': 0.85, 'dust.thin': '#ffd2c8', 'dust.thick': '#ecd8c6', 'dust.amount': 1, 'mix.light': 1.1, 'light.blue': 0.6,
-      'mood.shadows': '#e6e7ff', 'mood.lights': '#fff5e9', 'lens.bloom': 1.35, 'lens.corners': 0.14, 'lens.saturation': 1,
+      'sky.side': 0.65, 'sky.glowColour': '#ffd0d4', 'sky.glow': 1, 'dust.side': 180, 'dust.sideMore': 0.9, 'dust.glow': 2, 'dust.glowColour': '#ffe4e2',
+      'dust.relief': 0.85, 'dust.thin': '#ffc4cc', 'dust.thick': '#f2d2d2', 'dust.amount': 1, 'mix.light': 1.1, 'light.blue': 0.6,
+      'mood.shadows': '#dfe2ff', 'mood.lights': '#fff5e9', 'lens.bloom': 1.35, 'lens.corners': 0.14, 'lens.saturation': 1,
     },
   },
 ];
