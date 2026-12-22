@@ -9,10 +9,24 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **the star map with borders is seen flat or in 3D** (D6000): done, joined in. Next: whatever the user asks.
 - 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001),
   **nor Turn and Tilt boxes in its shots** (D6002).
-- 22 December 2026: **the looks' overhaul is planned, nothing built** (D6003): a new main view "Deep space" (stars as
-  lights, dust lit by the map's stars) and templates that are different drawings. The plan with its pictures:
-  `docs/research/star-maps/looks/PLAN.md`; for the builders: `BUILD.md` there. **Waits for the user's go** and their
-  choice of templates; then one sub-session a step.
+- 22 December 2026: **the looks' overhaul is being built** (planned in D6003; the user's go the same day: all the
+  proposed templates, Deep space to be adjustable in depth, no questions until the whole is done). A new main view
+  "Deep space" (stars as lights, dust lit by the map's stars) and templates that are different drawings. The plan
+  with its pictures: `docs/research/star-maps/looks/PLAN.md`; what each step must deliver: `BUILD.md` there, "The
+  steps". One sub-session a step, one after another; each keeps its line of this table true when it ends:
+
+  | Step | What | State |
+  |---|---|---|
+  | L1 | Groundwork: a look chooses its drawings; the classic looks pinned | to do |
+  | L2 | Deep space on the flat map | to do |
+  | L3 | Deep space adjustable in depth; moods | to do |
+  | L4 | Deep space in 3D | to do |
+  | L5 | Shots, exports, posters, small pictures; then new maps start in Deep space | to do |
+  | L6 | Atlas | to do |
+  | L7 | Antique chart | to do |
+  | L8 | Command table | to do |
+  | L9 | Route diagram | to do |
+  | L10 | Survey chart | to do |
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
 
 ## What the user asked for
@@ -33,6 +47,9 @@ In the user's words, added to as they give the tasks.
   tweaks of adjustments and stuff like that, I mean complete new potentials and almost completely different looks for
   the set purpose. Ok but the big priority here is the aesthetic realistic view - which is a new main view of star
   maps. So plan and design how this will work out" (D6003)
+- 22 December 2026, on the plan: "Yes do the templates you did. And ok the deep space looks good in the pictures but
+  also, maybe after you first build it, I want to be able to fully customise it in depth. Do not ask anymore questions
+  or stop until you're done the entire thing or if you really need to. Just do what you recommend."
 
 ## What is yours
 

@@ -1,15 +1,54 @@
 # Star maps' looks: the builders' notes (D6003)
 
-For the sessions that build the steps of `PLAN.md`. Read that first; this page says how. Nothing here is built.
+For the sessions that build the steps of `PLAN.md`. Read that first; this page says how.
 The pictures were made by `trial/` (numpy and PIL): `space.py` is the arithmetic of the realistic view, `flat.py` the
 flat map, `deep.py` 3D, `sketches.py` the four template sketches. **`space.py` and `flat.py` are the reference**: a
 shader that does the same sums gives the plan's picture. `python3 flat.py flat out.png` remakes it (40 seconds).
 
+## The steps
+
+The user's go, 22 December 2026: "Yes do the templates you did. And ok the deep space looks good in the pictures but
+also, maybe after you first build it, I want to be able to fully customise it in depth. Do not ask anymore questions or
+stop until you're done the entire thing or if you really need to. Just do what you recommend."
+
+One sub-session a step, one after another. The state of each is kept in the table on the area's page.
+
+| Step | What | Done when |
+|---|---|---|
+| L1 | Groundwork (part 1) | a look can choose its drawings; the ten classic looks draw exactly as before, proved |
+| L2 | Deep space on the flat map (part 2) | a map in the "Deep space" template looks like `design-flat.jpg` and `design-close.jpg` in the app, the user's nebulae and rifts included; every number of the look is a setting |
+| L3 | Adjusting it in depth (part 3) | the short list, the moods and every setting work and are shown in pictures |
+| L4 | Deep space in 3D (part 4) | the same dust and light in 3D, as `design-3d.jpg` or better |
+| L5 | Shots, exports, posters, small pictures (part 5) | each of them draws Deep space; **then** new maps start in it |
+| L6 | Atlas (part 6) | the template, as good as its sketch promises, in pictures |
+| L7 | Antique chart | the same |
+| L8 | Command table | the same |
+| L9 | Route diagram | the same |
+| L10 | Survey chart | the same (it makes its own sketch first) |
+
+**What every step's session does**
+
+1. Reads `CLAUDE.md`, `docs/STREAMS.md`, the area's page, `PLAN.md`, this page, and looks at the pictures its step names.
+2. Takes in the joined copy, then builds in small commits on `claude/star-maps`, pushed after each.
+3. **Asks the user nothing** (their wish above). Where this page recommends, do that; where it is silent, choose what
+   keeps kept maps unchanged and looks best, and write the choice into the decision entry.
+4. Judges by looking, in the test browser at 1,916 × 1,118: its own pictures beside the design's, more than once, until
+   the look holds up. The user asked for looks that are "extremely good looking": a first rendering that merely works is
+   not the end of a step. Says plainly where the result falls short.
+5. Leaves pictures in this folder (`L<step>-<what>.jpg`, before beside after, under 600 KB each).
+6. Runs the fast checks: `npm run typecheck`, `npm test`, `npm run build`, `e2e/star-map.e2e.ts`, and its own tests.
+7. Records: a decision entry (the next free number in `docs/streams/star-maps-decisions.md`), the step's state and any
+   note on the area's page, and this page corrected wherever the build taught otherwise.
+8. Joins as `docs/STREAMS.md` says (its step 4), and sends the parent session one short message: the result first,
+   the checks' numbers, the pictures' names, what is not done, faults found.
+
 ## Rules that bind every step
 
 - **A kept map never changes.** `storedLook` (`src/star-look/look.ts`) leaves the theme out when it is `DEFAULT_THEME`,
-  and `createStarMap` writes no look at all. So "no theme" must go on meaning `deep-field` for ever: keep `DEFAULT_THEME`
-  as it is for reading, add a second constant for new maps, and have `createStarMap` write that theme into the new map.
+  and `createStarMap` writes no look at all (a map's look is `settings.look` of its space). So "no theme" must go on
+  meaning `deep-field` for ever: keep `DEFAULT_THEME` as it is for reading, add a second constant for new maps, and have
+  `createStarMap` write that theme into the new map. The second constant stays `deep-field` until L5 has made every
+  way of drawing a map work in Deep space; L5 switches it.
 - **Today's ten themes draw exactly as now.** Every new chooser below gets today's drawing as its value in `BASE`, and a
   test compares a picture of a classic theme before and after the groundwork.
 - **The passes still stack to the full picture** (`STAR_PASSES`, `export-driver.ts`, the check in `e2e/star-map.e2e.ts`).
@@ -19,7 +58,7 @@ shader that does the same sums gives the plan's picture. `python3 flat.py flat o
 - WebGL2 as `star-depth.ts` uses it; at most 16 pictures to a program (D437); a lost graphics card must be survived
   (the galaxy's `loseGalaxyCard` shows how to test it); no float buffers: fall back to today's backdrop and say so.
 
-## 1. Groundwork: a look chooses its drawings
+## 1. Groundwork: a look chooses its drawings (L1)
 
 Themes stay sets of values (`themes.ts`), so `applyTheme`, `setLook`, the panel (`src/ui/star/Style.tsx`), undo and the
 stored form need no change. New settings of the choice kind pick the drawing; their own settings show through `when`:
@@ -32,9 +71,13 @@ stored form need no change. New settings of the choice kind pick the drawing; th
 | `routes.kind` | `lines` (today) · `diagram` | `star-routes.ts` |
 | `frame.kind` | `none` (today) · `atlas` · `chart` · `display` | new: frame, title, key, compass rose, header |
 
-The gallery shows the new templates first and today's ten under "Classic looks".
+A chooser is a setting like any other (type `pick`), so the user can mix: an Atlas with stars as lights. A value is
+offered only once its drawing exists, and a chooser with a single value is not shown. Each drawing's own settings are
+shown by `when`. A theme gets a family (template or classic); the gallery shows the templates first and today's ten
+under "Classic looks". Title block, legend, scale bar and compass exist already (category `legend`, `grid.compass`):
+a frame builds on them, it does not double them.
 
-## 2. Deep space on the flat map
+## 2. Deep space on the flat map (L2)
 
 Worked out on the graphics card into pictures that are then laid into the 2D canvas, as `star-depth.ts` lays its sheets.
 
@@ -56,6 +99,17 @@ Worked out on the graphics card into pictures that are then laid into the 2D can
 The numbers of the plan's pictures are the defaults in `space.py` and `flat.py`, with `g_scatter=1.2` and the mood
 `[0.90, 0.97, 1.14]` (shadows), `[1.03, 1.0, 0.97]` (lights).
 
+**Every number is a setting from the start.** Each value the trial reads (`o.get(...)`: some sixty of them) becomes a
+setting in `fields.ts`, shown `when` `space.kind` is `deep` (or `stars.kind` is `lights`), with a plain label, a hint
+and a sensible range, so that today's Style panel lists them at once; the theme "Deep space" (`deep-space`, family
+template, first in the gallery) holds the plan's values. Part 3 lists them. New categories are allowed where a group
+has no home (dust, light, lens, mood).
+
+**The app's noise need not be the trial's.** The arrangement of the clouds may differ from the plan's pictures; their
+character may not: banks with billows, threads and dark knots, lit edges, shadows, stars as lights.
+
+**Until L4**, a Deep space map in 3D draws today's 3D with its plain sky, and the area's page says so.
+
 **Layers.** Let F0 be space through the lens without the map's stars, F1 with them. `as_layer(F0, F1)` in `space.py`
 gives the ordinary layer that, laid over F0, is F1 exactly (alpha = the largest, over the three colours, of
 `(F1 − F0) / (1 − F0)` and `(F0 − F1) / F0`). So: `background` = the far sky alone through the lens; `nebula` =
@@ -67,9 +121,11 @@ construction. Measured in the trial: largest difference 0.
 fill about 0.03, a narrow glow; power names with a soft dark shadow, not an outline; star marks small (`stars.size`
 0.6, no 2D glow) so that capital and held-star rings sit over the lights. All of today's settings keep working.
 
-**Regions.** `nebula`: the region's outline blurred by a quarter of its size, broken up by noise so that no outline is
-left, bright in a few hearts, its colour cooler at the thin edges and paler in the hearts, a few dark lanes. `rift`: the
-same shape as thick unlit dust. `hazard`, `zone`: as today. Each region's own name is drawn as now.
+**Regions** (in L2: the dust map needs them, and the design shows one). `nebula`: the region's outline blurred by a
+quarter of its size, broken up by noise so that no outline is left, bright in a few hearts, its colour cooler at the
+thin edges and paler in the hearts, a few dark lanes. `rift`: the same shape as thick dust, lit like all dust (dark
+where no star is near). So a rift is also **dust placed by hand**: with the look's own dust at nothing, the map shows
+only the clouds the user drew. `hazard`, `zone`: as today. Each region's own name is drawn as now.
 
 **Speed.** Not measurable here (the test browser imitates the graphics card). By count, a full-HD frame is some 200
 million lookups if everything is redone, a few tens of millions with the dust and light maps kept. Build in: three
@@ -81,7 +137,39 @@ test hooks so that the user's computer can be measured.
 margin of three times the widest blur. Corners and grain from the whole picture's coordinates. Give a star's light an
 end (about 25 light-years) so that a tile's margin for shadows is bounded.
 
-## 3. In 3D
+## 3. Adjusting it in depth (L3)
+
+The user: "I want to be able to fully customise it in depth." Three levels, all on the same settings:
+
+1. **Moods**: a row of pictures, one click each (natural, cold, ember, and a few more that truly differ: a thin clear
+   sky, a heavy dark one, a pale dawn). A mood writes its handful of values in one step (one undo) and can then be
+   adjusted. The trial's values (`design-adjust.jpg`), over the plan's own: cold `mood_shadows=[0.74,0.95,1.30]`
+   `mood_lights=[0.90,1.0,1.10]` `tint_dust=[0.62,0.92,1.38]` `g_scatter=1.3`; ember `mood_shadows=[1.18,0.92,0.82]`
+   `mood_lights=[1.10,1.0,0.88]` `tint_dust=[1.35,0.88,0.62]` `tint_light=[1.15,1.0,0.8]`; less dust `dust=0.45`;
+   more `dust=1.7 dust_from=0.42`; arranged otherwise in larger clouds `dust_dx=3.7 dust_dy=-1.9 dust_size=34`.
+2. **The short list**, first in the panel: about three sliders a group for dust, light, stars, far sky, lens.
+   "Another arrangement" draws the same dust elsewhere (the trial's `dust_dx`, `dust_dy`, `seed`).
+3. **Everything**: every number of part 2, grouped, each with a hint that says what is seen.
+
+| Group | Settings (the trial's names) |
+|---|---|
+| Dust | amount `dust`; cloud size `dust_size`; where clouds start and end `dust_from`, `dust_to`; billows `warp`; threads; knots `cores`; fineness `more_octaves`; arrangement `seed`, `dust_dx`, `dust_dy`; how much it hides `opacity`; how much it reddens `kappa` |
+| Dust's colour | the galaxy's light on it `ambient`, `ambient_gain`; its side `key_from`; relief `relief`, `key_relief`; a tint for thin and for thick dust |
+| Star light on dust | strength `light`; bright against faint `light_curve`; the clear space round a star `light_soft`; reach; shadows `shadow`; how blue `scatter_tint`; how deep `scatter_depth`, `albedo` |
+| Nebulae and rifts | glow `nebula_glow`; lit by stars `nebula_lit`; warm and cool colours `nebula_warm`, `nebula_cool`; raggedness; and for one region: its strength, its softness, its colour |
+| The map's stars | brightness `star_gain`; bright against faint `star_curve`; the faintest `star_floor`; core `star_core`; halo `halo`, `star_halo`; rays `spikes`, `spike_from`, `spike_turn`; how strongly coloured |
+| Far sky | how many `sky_stars`; brightness `sky_gain`; glow `sky_glow`, `sky_glow_gain`; arrangement `sky_seed` |
+| Lens | exposure `exposure`; glow `bloom`, `bloom_size`; colour strength `saturation`; corners `vignette`; grain `grain` |
+| Balance | how strong each part is: far sky `g_sky`, the dust's own light `g_ambient`, star light on dust `g_scatter`, nebulae `g_emis`, the map's stars `g_stars`; a tint for the dust `tint_dust` and for the star light `tint_light` |
+| Mood | a cast on the shadows `mood_shadows` and on the lights `mood_lights` |
+| Quality | automatic, fine, medium, coarse, off |
+
+Also in this step: one nebula or rift can be set by itself (the fields' `per: 'region'`); a single star's own colour,
+size and glow reach its light; every setting at both ends of its range still gives a sound picture (tested); a slider
+moves the picture while it is dragged (the coarse frame), and only the caches that a setting touches are remade;
+the Deep space look saved as a theme of one's own and loaded again is the same picture.
+
+## 4. In 3D (L4)
 
 The trial (`deep.py`): the dust map times a thin profile in height (about one light-year thick, waving some five up
 and down, its billows leaning a little), with fine 3D noise; marched at half size in 72 steps; light from a coarse
@@ -90,7 +178,48 @@ with the same dust at every height smears into curtains when seen from the side:
 are laid over the dust and never hidden by it. Low quality: the dust map drawn as one more sheet on the plane, no march.
 The far sky is today's all-round sky in the new stars' look; a band of glow along the map's plane is optional.
 
-## 4. What the trial does not cover
+## 5. Shots, exports, posters, small pictures (L5)
+
+Each way a map is drawn outside the live view: shots and their films (with cues and changing borders), the export with
+its layers (the stack must give the full picture: check it in numbers), posters at any size (tiles agree at their
+seams: check a seam in numbers), the small pictures of the projects' list and of the gallery, `lookPreview` and the
+panel's previews. Where the graphics card cannot be used (a worker, a size beyond the card's limit), draw in tiles or
+fall back to `space.kind: plain`, and say which on the area's page. **Last of all** new maps start in Deep space (the
+second constant of the rules above), with `e2e/star-map.e2e.ts` brought up to it.
+
+## 6. The other templates (L6 to L10)
+
+A template is a theme whose choosers pick other drawings; each new drawing gets its own settings, so that every
+template can be adjusted as deeply as the classic looks. The sketches (`sketch-*.jpg`, made by `trial/sketches.py`)
+show the direction, not the measure: the app's own drawing must be finer than they are. All in Canvas2D unless a part
+needs more. Only typefaces the software ships (`FONTS` in `fields.ts`). Each is judged on the trial map and on one
+larger map, flat and in 3D, and as a poster.
+
+- **Atlas** (who holds what, at a glance). A calm paper ground (`space.kind: paper`); each power a flat tint with a
+  deeper band along the inside of its border (`territory.kind: flat`), a crisp dark line; stars as small map signs in
+  a few sizes, capitals with a sign of their own (`stars.kind: signs`); powers' names in spaced capitals in the
+  power's dark tone, star names dark with a halo of paper; a frame of two lines with index letters and numbers and a
+  fine index grid that stays with the map (`frame.kind: atlas`); the key lists the powers and the signs.
+- **Antique chart** (a document from inside the story). Parchment, mottled and darker at the edges (a variety of
+  `paper`); sepia ink; each power a colour wash along the inside of its border, fading inwards (`territory.kind:
+  wash`); stars as engraved signs with four, six and eight points by rank; italic serif names; routes as dashed ink; a
+  frame with a ticked scale, a compass rose and a framed title that holds the map's own name (`frame.kind: chart`).
+  Nothing invented is written on the map: no made-up Latin, no directions the map does not define.
+- **Command table** (operations). A dark display (`space.kind: screen`): rings of distance and bearings round the rim;
+  zones hatched in the power's colour with a lit edge (`territory.kind: hatch`); stars as blips, capitals and major
+  stars in corner brackets (`stars.kind: blips`); tags in capitals of a fixed-width face with a line of the star's own
+  data (class, brightness, height); routes bright and thin; reach rings dashed and labelled; a header strip with the
+  map's name, scale and where the view stands (`frame.kind: display`). A slight glow of a lit screen.
+- **Route diagram** (travel). Routes as thick lines, each in a strong colour of its own, with round joins
+  (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
+  stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
+  routes with their lengths. True places are kept: it stays a map.
+- **Survey chart** (the stars themselves). Makes its own sketch first. A white ground (a dark-blue variety too);
+  rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
+  under each name a line of data; heights as signed numbers with a small mark up or down; a key of classes, sizes and
+  marks; powers hidden unless switched on.
+
+## 7. What the trial does not cover
 
 Borders in motion (`drawFillsMoving`), shots with cues, `lookPreview`, hidden stars, the look of single stars, groups
 and powers (a star's own colour or size must reach its light), `depth.tint`, maps of thousands of stars, the Mac and
@@ -98,10 +227,22 @@ Windows builds. In the plan's pictures the territory is today's drawing with its
 nebula's name was written by the trial (and is missing in 3D), today's table under the map in 3D is left out, and the
 3D dust is softer than a build should leave it.
 
-## 5. Tests, step by step
+## 8. Tests, step by step
 
 - Groundwork: each classic theme resolves to today's drawings; a map with no stored look is `deep-field`; a new map
   stores the new theme; one classic picture unchanged.
 - Deep space: the pure parts in `test/` (the light's fall-off, the star's brightness curve, `as_layer` exact in 8 bits);
   in `e2e/star-map.e2e.ts`: a new map opens in it, the passes stack, a lost card is survived, a classic map is as before.
 - Every step: pictures at 1,916 × 1,118, today beside the new, into this folder.
+- Adjusting: each setting changes the picture (a count of changed points), both ends of each range draw; a mood is one
+  undo step.
+- 3D, shots, exports, posters: the stack in numbers, a seam in numbers, a lost card survived in each.
+- Each template: it resolves to its drawings; a classic look and Deep space are unchanged by it.
+
+## 9. The test browser
+
+It imitates the graphics card in software (SwiftShader). Measured, 22 December: WebGL2 there; float pictures can be
+drawn into (`EXT_color_buffer_float`, half floats too) and read smoothly; pictures up to 8,192 points a side, blocks of
+2,048; 32 pictures to a program (keep to 16, D437). **It is slow**: one full screen at 1,916 × 1,118 with a hundred
+lookups a point takes 1.7 seconds. So wait for the resting frame before photographing, give the tests time, and never
+read speed off it: the frame-time readout is for the user's computer.
