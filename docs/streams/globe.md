@@ -11,6 +11,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   today and a first trial. **Nothing built.** Waits for the user: the go and the order; the real Earth's sky;
   fine shapes by lot; glow true or stronger; two Windows checks and their own speed test (the plan's section 6).
   Next, on the user's go: step 1 (light), in a sub-session.
+- 22 December 2026: **the user's go**: all ten steps, in the plan's order, one after the other without asking.
+  Decided as the plan recommends (its section 6): our own sky everywhere, the real bright stars only from a list
+  checked free; fine shapes by lot; glow true, with a setting to make it stronger; the Windows check after steps 1
+  and 5 (the parent starts it). Each step is a sub-session at the highest effort (the user: usage does not matter
+  here); the parent starts the next when the last has joined, and sends the user its pictures.
+  **Running: step 1 (light).**
 
 ## What the user asked for
 
@@ -32,6 +38,9 @@ In the user's words, added to as they give the tasks.
   which we will not be doing now. But yeah, plan this giant overhaul. Appearance is #1 priority, and other
   usability things are extremely important as well. Like the globe working with linked solar systems and all like
   that. But yeah right now plan, and also plan how you will make this as well."
+- 22 December 2026, after the plan: "start with step 1 and do all the other steps automatically. And shift the
+  model and effort to what you think is best. But I do not care much about usage since I have a lot, so do not do
+  too cheap models, it's good to use effort on max and using fable and whatever if you need to"
 
 ## What is yours
 
@@ -62,6 +71,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 
 - **The overhaul's plan and kit**: `docs/research/globe/overhaul/` (D1000). Build its steps in its order unless the
   user says otherwise; each step ends with pictures made by its kit, before and after.
+- **How the steps run** (the user's go, 22 December): one sub-session a step, titled "Globe view · Step n: …",
+  never two at once. A step's session builds, photographs before and after into `docs/research/globe/overhaul/stepN/`,
+  writes its entries (D1001 on) and this page, joins, and sends the parent one short message. The parent looks at
+  the pictures, sends them to the user, and starts the next step. No questions to the user on the way: decide as
+  the plan recommends, record it, carry on.
 - **Looking at the globe here**: `npm ci`, `node scripts/build.mjs`, then the kit's scripts (they use
   `scripts/ui-shots/lib.mjs`: a server and a test browser of their own). The test browser draws in software: it
   shows looks, never speed. The page's `window.__globe` is the view (`set`, `goTo`, `frame`, `view`, `world`).
