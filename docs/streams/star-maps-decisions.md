@@ -274,6 +274,7 @@ Jump now 2.5 to 4.6 (round 2: 3.2 to 6.9, the same five zooms).
   Sun 26 against 46), dust slid 90 points far in (0.8 against 25 not moved), the zoom's jump (3.4, limit 8).
 - The real stars without hollows are not grey-white: the whole view is as round 2's; the light's balance is unchanged.
 - Classic looks before and after (13 pictures): largest difference 0. Layers stacked: largest 3 of 255, as before.
+- `npm test` 1,964 of 1,964; `e2e/star-map.e2e.ts` 20 of 20; `e2e/star-space.e2e.ts` 5 of 5; the real stars' 1 of 1.
 - Time in the test browser (it imitates the graphics card), before and after. Dust remade, fine: 6.2 to 8.2 s (8
   times closer, 2 generations), 6.7 to 9.8 s (64 times, 3), 6.6 to 11.8 s (the farthest zoom, some 2,900 times closer:
   5 generations). A resting fine frame with the dust in hand: 1.3 to 1.6 s, unchanged. "Automatic" (it settles on
