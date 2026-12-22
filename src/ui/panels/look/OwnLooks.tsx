@@ -9,6 +9,9 @@ import { showOnMap } from '../../go-there.ts';
 import { editAll } from '../../look-edit.ts';
 import { TRANSITION_LOOKS } from '../../../presentation/sequence.ts';
 import { fromStore } from '../../../core-time/index.ts';
+import { isStrikeLook, strikeOf } from '../../../domain/strike-look-commands.ts';
+import { strikeCount } from '../../../domain/disaster-things.ts';
+import { chooseStrikes } from '../../strike-stage.ts';
 import { CHANGE_LOOK } from '../../../domain/change-look-commands.ts';
 import { PARTS, isPartLook, partsFor, type LookedKind } from '../../../domain/part-looks.ts';
 import { takeInHand } from '../../look-hand.ts';
@@ -85,6 +88,7 @@ export function LookTitle({ id }: { id: string }) {
 
 /** Goes to a thing that wears a look. */
 export function goToWearer(at: Wearer, part?: string): void {
+  if (at.on === 'disaster') { chooseStrikes(at.id, [at.id]); return; }
   if (at.on === 'entity' || at.on === 'feature') { store.set({ designAll: null, multi: null, drawingId: null, ...(part ? { lookPart: part } : {}) }); showOnMap(at.on, at.id); store.openPanel('looks'); return; }
   if (at.on === 'group' || at.on === 'layer') { store.set({ designAll: null, multi: null, drawingId: null, selection: { kind: at.on, id: at.id }, ...(part ? { lookPart: part } : {}) }); return; }
   if (at.on === 'names' || at.on === 'cities') { store.set({ selection: null, multi: null, designAll: at.on === 'names' ? 'labels' : 'cities' }); return; }
@@ -99,32 +103,34 @@ export function WhereUsed({ id }: { id: string }) {
   const s = useStore(), w = s.world!, [all, setAll] = useState(false), l = lookNamed(w, id);
   useEffect(() => setAll(false), [id]);
   if (!l) return null;
-  const rank: Record<string, number> = { project: 0, names: 0, cities: 0, layer: 0, group: 1, event: 1, entity: 2, feature: 2, shot: 2 }, mine = isPartLook(l) ? l : null, held = mine ? Object.keys(mine.value.parts) : [];
+  const rank: Record<string, number> = { project: 0, names: 0, cities: 0, layer: 0, group: 1, disaster: 1, event: 1, entity: 2, feature: 2, shot: 2 }, mine = isPartLook(l) ? l : null, strike = isStrikeLook(l), held = mine ? Object.keys(mine.value.parts) : [];
   const rows = wearersOf(w, id).map((at) => {
     if (mine) {
       // (Which of its parts, where not all that it can wear.)
       const has = PARTS[mine.kind as LookedKind], parts = marksFor(w, id).filter((m) => m.on === at.on && m.id === at.id).map((m) => m.part!), can = held.filter((p) => partsFor(w, at).includes(p));
       return { at, day: 0, name: at.on === 'names' ? 'All names' : at.on === 'cities' ? 'All cities' : (at.on === 'group' ? w.get('entity_group', at.id) : at.on === 'layer' ? w.get('layer', at.id) : w.get(at.on as 'entity', at.id))?.name || 'Unnamed', note: parts.length < can.length ? parts.map((p) => has[p].name.toLowerCase()).join(', ') : at.on === 'group' || at.on === 'layer' ? at.on : '', part: parts.includes(s.lookPart) ? undefined : parts[0] };
     }
+    if (strike) { const th = at.on === 'disaster' ? strikeOf(w, at.id) : null; return { at, day: th?.t?.day ?? 0, name: th?.name ?? 'Every new strike', note: th?.t ? (th.set ? `${strikeCount([th]).toLocaleString('en')} strikes` : fmt(th.t, 'day')) : '' }; }
     const ev = at.on === 'event' ? w.get('event', at.id) : undefined;
     return { at, day: ev?.start_day ?? 0, name: at.on === 'project' ? 'Every change without its own look' : at.on === 'event' ? ev?.name ?? '' : w.get('sequence', at.id)?.name ?? '', note: at.on === 'project' ? '' : ev ? fmt(fromStore(ev.start_day, ev.start_ms), 'year') : 'shot' };
   }).sort((a, b) => rank[a.at.on] - rank[b.at.on] || a.day - b.day || a.name.localeCompare(b.name));
   const shown = all || rows.length <= FEW + 1 ? rows : rows.slice(0, FEW);
   const off = (r: (typeof rows)[number]) => {
     if (mine) { if (editAll((x) => ({ ...takeLookOff(x, id, { ...r.at, layer: s.layerId || undefined }), result: true }))) store.result(`"${l.name}" is off ${r.at.on === 'names' || r.at.on === 'cities' ? r.name.toLowerCase() : `"${r.name}"`}.`); return; }
+    if (strike) { if (editAll((x) => ({ ...takeLookOff(x, id, r.at), result: true }))) store.result(r.at.on === 'project' ? 'New strikes come as at first.' : `"${l.name}" is off "${r.name}": it looks as before.`); return; }
     if (editAll((x) => { const done = takeLookOff(x, id, r.at); return { ...done, result: true }; })) store.result(r.at.on === 'project' ? 'The whole map\'s changes look as at first.' : `"${r.name}" looks as the whole project's changes again.`); };
   return (
     <div className="lk-apart" data-testid="look-used">
       <div className="lk-family">Where it is used</div>
-      {!rows.length && <p className="muted small-text">{mine ? 'Nowhere yet. Give it with the button below, or drag it from the Library onto what is to wear it.' : 'Nowhere yet. Choose an event and press this look, or drag it from the Library onto an event.'}</p>}
+      {!rows.length && <p className="muted small-text">{mine || strike ? 'Nowhere yet. Give it with the button below, or drag it from the Library onto what is to wear it.' : 'Nowhere yet. Choose an event and press this look, or drag it from the Library onto an event.'}</p>}
       <ul className="parts-list">
         {shown.map((r) => (
-          <li key={`${r.at.on}:${r.at.id}`} className="part-li"><button className="part-row" onClick={() => goToWearer(r.at, 'part' in r ? r.part : undefined)} title={`To ${r.at.on === 'project' ? 'the whole project\'s border changes' : r.name}`} data-testid={`look-used-${r.at.on}`}><span className="part-name">{r.name}</span><span className="part-holds muted">{r.note}</span></button>
+          <li key={`${r.at.on}:${r.at.id}`} className="part-li"><button className="part-row" onClick={() => (strike && r.at.on === 'project' ? store.set({ selection: null, multi: null, designAll: 'strikes', changeOnMap: false }) : goToWearer(r.at, 'part' in r ? r.part : undefined))} title={`To ${r.at.on === 'project' ? (strike ? 'what every new strike gets' : 'the whole project\'s border changes') : r.name}`} data-testid={`look-used-${r.at.on}`}><span className="part-name">{r.name}</span><span className="part-holds muted">{r.note}</span></button>
             <button type="button" className="small icon-only remove-x" onClick={() => off(r)} title="Take the look off it" aria-label={`Take the look off ${r.name}`} data-testid="look-used-off"><Icon name="close" size={12} /></button></li>
         ))}
       </ul>
       {shown.length < rows.length && <button className="small link" onClick={() => setAll(true)} data-testid="look-used-all">and {rows.length - shown.length} more</button>}
-      {mine && s.pageNow() === 'looks' && <div className="lk-foot"><button type="button" className="small" onClick={() => takeInHand(id)} title="The look in hand: press what is to wear it" data-testid="look-give">Give it to…</button></div>}
+      {(mine || strike) && s.pageNow() === 'looks' && <div className="lk-foot"><button type="button" className="small" onClick={() => takeInHand(id)} title="The look in hand: press what is to wear it" data-testid="look-give">Give it to…</button></div>}
     </div>
   );
 }

@@ -207,13 +207,16 @@ uniform vec3 u_sC, u_sP, u_sM; uniform float u_Rs; uniform vec3 u_sunE; uniform 
 // (D1001) The most its face is shown at, once the air before it has dimmed it (0: as bright as it is): held there,
 // its shapes show; its true light (u_sunL) is in its glare and in what it lights.
 uniform float u_sunCap;
-// (D1001) A large star's halo: the light it is reckoned from, and the star's radius as seen from here (radians).
+// (D1001, D1006) A star's glow along its edge when it is large in the picture: the light it is reckoned from, and the star's radius as seen from here (radians).
 uniform vec4 u_starHalo;
-// (D1001) An invented star's face, by rule: how dark its edge (x) and whether it is drawn so (w; else the Sun's
-// photograph); its edge's colour; its grain and mottle (cells across, strength, each); where its noise is read; its spots.
-// And for any star's face (y): its light and shade this much stronger (1: as they are). A face held down from far
-// past white lies where the film curve flattens everything; stronger, its shapes show as on a face rightly exposed.
-uniform vec4 u_starFace; uniform vec3 u_starLimb; uniform vec4 u_starGrain; uniform vec3 u_starOff;
+// (D1006) Beside an invented star large in the picture the sky's stars are lost in its light: this share of them at
+// its edge (x; 0: none lost), all of them back this far from it (y, radians).
+uniform vec2 u_starDrown;
+// (D1001, D1006) An invented star's face, by rule: how dark its edge (x) and whether it is drawn so (w; else the Sun's
+// photograph); its edge's colour; its grain (its skin's cells along its radius, their strength); where its noise is
+// read; its spots. And for any star's face (y): its light and shade this much stronger (1: as they are). A face
+// near or past white lies where the film curve flattens everything; stronger, its shapes show as on a face rightly exposed.
+uniform vec4 u_starFace; uniform vec3 u_starLimb; uniform vec2 u_starGrain; uniform vec3 u_starOff;
 uniform int u_starSpotN; uniform vec4 u_starSpots[6];
 // (D1001) The sky's own light in this pixel (the star map's glow and its stars): left out of the eye's meter.
 vec3 g_sky = vec3(0.0);
@@ -608,9 +611,10 @@ vec3 shadeMoon(vec3 y, vec3 rd) {
   return col;
 }
 
-// (D1001) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it is; a cool
-// star's skin boils, so grain and spots (where they are is by lot, the same for a star always); a hot one is smooth,
-// faintly mottled. The fine shapes only where they are larger than a pixel: a star small in the picture is plain.
+// (D1001, D1006) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it
+// is; a cool star's skin boils: grain, its cells as wide as the star's gravity and temperature make them, drawn only
+// where a cell is wider than a dot of the picture (on the largest cool giants; a dwarf's are a thousand across its
+// face), and spots (which places is by lot, the same for a star always). A hot star is smooth.
 vec3 shadeStar(vec3 s, vec3 rd) {
   vec3 n = normalize(s);
   float mu = max(dot(n, -rd), 0.0);
@@ -621,9 +625,6 @@ vec3 shadeStar(vec3 s, vec3 rd) {
   float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
   // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
   if (fine > 0.0) f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
-  vec3 qm = n * u_starGrain.z + u_starOff.zxy;
-  float coarse = u_starGrain.w * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(qm)), length(dFdy(qm)))));
-  if (coarse > 0.0) f *= 1.0 + coarse * (gnoise(qm) + 0.5 * gnoise(qm * 2.1 + 3.0));
   for (int i = 0; i < 6; i++) {
     if (i >= u_starSpotN) break;
     vec4 sp = u_starSpots[i];
@@ -659,10 +660,16 @@ vec3 starsAt(vec3 rd) {
   return sphereTex(u_stars, vec2(fract(0.5 - ra / (2.0 * PI)), 0.5 - dec / PI)).rgb;
 }
 
+float starsSeen(vec3 rd) {
+  if (u_starDrown.x <= 0.0) return 1.0;
+  return 1.0 - u_starDrown.x * (1.0 - smoothstep(0.0, u_starDrown.y, angleBetween(rd, normalize(u_sC)) - u_starHalo.a));
+}
+
 vec3 background(vec3 rd) {
   vec3 col = vec3(0.0);
-  if (u_hasStars > 0.5 && u_starGain > 0.0) { vec3 st = starsAt(rd) * u_starGain; col += st; g_sky += st; }
-  // (D1001) A large star's halo: the sky just past its edge glows with a tenth of its face's light, a thirtieth farther off.
+  if (u_hasStars > 0.5 && u_starGain > 0.0) { vec3 st = starsAt(rd) * u_starGain * starsSeen(rd); col += st; g_sky += st; }
+  // (D1001) A star large in the picture: the sky just past its edge glows with a tenth of the light it is reckoned
+  // from, a thirtieth farther off. (D1006: an invented star's light spills through the glow's copies besides.)
   if (u_starHalo.r + u_starHalo.g + u_starHalo.b > 0.0) {
     float e = angleBetween(rd, normalize(u_sC)) - u_starHalo.a;
     if (e < 0.6) col += u_starHalo.rgb * (0.1 * exp(-max(e, 0.0) / 0.012) + 0.03 * exp(-max(e, 0.0) / 0.06));
@@ -809,7 +816,7 @@ vec3 lightOf(Hit h, vec3 rd) {
   else {
     Lb = background(rd);
     // (The stars as points, where nothing stands before the sky.)
-    if (u_hasStarPts > 0.5) { vec3 pts = texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain; Lb += pts; g_sky += pts; }
+    if (u_hasStarPts > 0.5) { vec3 pts = texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain * starsSeen(rd); Lb += pts; g_sky += pts; }
   }
   // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
   // front of it are laid over the air after (D447: else the haze of the limb hid them where they cross the planet).

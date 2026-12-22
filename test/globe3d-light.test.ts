@@ -3,6 +3,9 @@
 // number: checked against a copy of the frame as it was made before this step, kept here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as A from '../src/globe3d/astro.ts';
 import type { Vec3 } from '../src/globe3d/astro.ts';
 import type { Atmosphere, Frame, Slot } from '../src/globe3d/renderer.ts';
@@ -18,7 +21,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 void add; void dot; void cross;
 
 // ---------------------------------------------------------------- the frame as it was made before (D448's, kept as it was)
-type Before = Omit<Frame, 'glare' | 'starsTrue' | 'meter' | 'light' | 'sun'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'face'> };
+type Before = Omit<Frame, 'glare' | 'starsTrue' | 'meter' | 'light' | 'spill' | 'sun'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'> };
 function frameBefore(o: FrameOptions): Before {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
@@ -111,17 +114,18 @@ function camInShadow(date: Date, fov: number) {
 const WH = { W: 1916, H: 1118 };
 /** What was in a frame before, of a frame now. */
 function old(f: Frame): Before {
-  const { glare, starsTrue, meter, light, sun, ...rest } = f;
-  void glare; void starsTrue; void meter; void light;
-  const { cap, contrast, halo, edge, face, ...s } = sun;
-  void cap; void contrast; void halo; void edge; void face;
+  const { glare, starsTrue, meter, light, spill, sun, ...rest } = f;
+  void glare; void starsTrue; void meter; void light; void spill;
+  const { cap, contrast, halo, edge, drown, face, ...s } = sun;
+  void cap; void contrast; void halo; void edge; void drown; void face;
   return { ...rest, sun: s };
 }
 const visible: LightOptions = { camera: 'visible', S: 1, stops: 0, glare: 1, trueSky: false, stars: 1, lights: 1 };
 const eye = (S: number, more: Partial<LightOptions> = {}): LightOptions => ({ camera: 'eye', S, stops: 0, glare: 1, trueSky: false, stars: 1, lights: 1, ...more });
 const fixed = (S: number, stops: number): LightOptions => ({ camera: 'true', S, stops, glare: 1, trueSky: true, stars: 1, lights: 1 });
 
-test('everything visible, and a frame asked for no camera: number for number the frame as it was made before, on the Earth and the real planets', () => {
+/** The Earth and the real planets seen in many ways (`more`: long lenses at the Sun from every world besides, and more moments of the eclipse). */
+function realCases(more = false): Array<{ name: string; o: FrameOptions }> {
   const sun = (date: Date, w = EARTH) => (w.id === 'earth' ? A.moment(date).sun : w.sun(A.moment(date).jdTT));
   const cases: Array<{ name: string; o: FrameOptions }> = [];
   const noon = D('2026-06-21T12:00:00Z'), ecl = D('2026-08-12T17:46:00Z'), lunar = D('2026-03-03T11:33:00Z');
@@ -145,7 +149,18 @@ test('everything visible, and a frame asked for no camera: number for number the
     const a = w.air ? air(w.R, w.air) : null;
     cases.push({ name: `${w.id} whole`, o: { ...WH, cam: camOver(w.R, 30, 10, 3 * w.R, null, 40), date: noon, look, textures: {}, world: w, air: a, exposure: w.exposure } });
     cases.push({ name: `${w.id}, low toward the Sun`, o: { ...WH, cam: camOver(w.R, 30, 10, 0.06 * w.R, w.sun(A.moment(noon).jdTT), 58), date: noon, look, textures: {}, world: w, air: a, exposure: w.exposure } });
+    if (more) for (const fov of [0.5, 2, 8, 25]) cases.push({ name: `${w.id}, its Sun in a lens of ${fov} degrees`, o: { ...WH, cam: camUnderStar(w.R, w.sun(A.moment(noon).jdTT), 30, 0.01 * w.R, fov), date: noon, look, textures: {}, world: w, air: a, exposure: w.exposure } });
   }
+  if (more) {
+    for (const fov of [0.6, 1, 2, 5, 12, 20, 30, 45, 100]) for (const elev of [1, 25, 80]) cases.push({ name: `the Sun ${elev} degrees up in a lens of ${fov} degrees`, o: { ...WH, cam: camUnderStar(A.R_EARTH, sun(noon), elev, 0.002, fov), date: noon, look, textures: {} } });
+    for (const min of [-1, 3]) for (const fov of [0.8, 12]) cases.push({ name: `in the Moon's shadow, ${min} minutes, ${fov} degrees`, o: { ...WH, cam: camInShadow(ecl, fov), date: new Date(ecl.getTime() + min * 60e3), look, textures: {} } });
+    cases.push({ name: 'far out', o: { ...WH, cam: camOver(A.R_EARTH, 10, 20, 4.5e8, null, 40), date: noon, look, textures: {} } });
+  }
+  return cases;
+}
+
+test('everything visible, and a frame asked for no camera: number for number the frame as it was made before, on the Earth and the real planets', () => {
+  const cases = realCases();
   assert.ok(cases.length > 25);
   let filtered = 0, corona = 0;
   for (const c of cases) {
@@ -154,7 +169,11 @@ test('everything visible, and a frame asked for no camera: number for number the
     const vis = makeFrame({ ...c.o, light: { ...visible, S: 7 } });
     assert.deepEqual(old(vis), was, `${c.name}: everything visible`);
     assert.equal(vis.glare, null); assert.equal(vis.starsTrue, null); assert.equal(vis.meter, false); assert.equal(vis.sun.face, null);
-    assert.deepEqual([vis.sun.cap, vis.sun.contrast, vis.sun.halo], [0, 1, [0, 0, 0]]);
+    assert.deepEqual([vis.sun.cap, vis.sun.contrast, vis.sun.halo, vis.spill, makeFrame(c.o).spill], [0, 1, [0, 0, 0], null, null]);
+    for (const light of [eye(1), fixed(1, 0), visible]) {
+      const now = makeFrame({ ...c.o, light });
+      assert.deepEqual([now.spill, now.sun.drown[0]], [null, 0], `${c.name}: the real Sun's light does not spill, the sky's stars stay (${light.camera})`);
+    }
     assert.deepEqual(vis.light, { camera: 'visible', gain: 1, stops: 0 });
     if (was.exposure < (c.o.exposure ?? 5.5)) filtered++;
     if (was.look.coronaGain > 0) corona++;
@@ -164,6 +183,37 @@ test('everything visible, and a frame asked for no camera: number for number the
   // A lamp's light has no star to set a camera for: as before under every camera.
   const lamp = cases.find((c) => c.o.sunAt)!;
   assert.deepEqual(old(makeFrame({ ...lamp.o, light: eye(1) })), frameBefore(lamp.o));
+});
+
+// (D1006) The Earth and the real planets under the eye and with true brightness: their frames as step 1 was joined,
+// kept as fingerprints (every bit of every number), so that a change to the light meant for invented worlds cannot
+// move them unseen. (The frozen copy above holds only for everything visible. When these were made, the source as
+// joined at 368d05a6 gave the same numbers: 12,064 frames compared one by one, after one had been found that did not.)
+// To renew them (only with a decision entry saying why): GLOBE_LIGHT_FINGERPRINTS=write npm test -- test/globe3d-light.test.ts
+test('the eye and true brightness on the Earth and the real planets: the frames as they were joined, by their fingerprints (D1006)', () => {
+  const FILE = join(import.meta.dirname, 'fixtures', 'globe-light-fingerprints.json');
+  const hash = (x: string) => createHash('sha256').update(x).digest('hex').slice(0, 24);
+  const exact = (_k: string, v: unknown): unknown => (typeof v === 'number' ? (Object.is(v, -0) ? '-0' : v.toString(36) + ':' + v) : v);
+  const lights: Record<string, LightOptions[]> = { eye: [], true: [] };
+  for (const stops of [0, 6, 18]) for (const glare of [0, 1]) for (const trueSky of [false, true]) lights.eye.push(eye(1, { stops, glare, trueSky }));
+  for (const stops of [-15, 0, 12]) for (const glare of [1, 3]) lights.true.push({ ...fixed(1, stops), glare, stars: 0.7, lights: 1.3 });
+  // (A real world's light does not spill and drowns no stars: how far it would is no part of its picture.)
+  const told = (f: Frame) => ({ ...f, sun: { ...f.sun, drown: f.sun.drown[0] > 0 ? f.sun.drown : [0, 0] } });
+  const now: Record<string, Record<string, string>> = {};
+  for (const c of realCases(true)) {
+    assert.ok(!(c.name in now), `named once: ${c.name}`);
+    now[c.name] = Object.fromEntries(Object.entries(lights).map(([k, ls]) => [k, hash(JSON.stringify(ls.map((light) => told(makeFrame({ ...c.o, light }))), exact))]));
+  }
+  assert.ok(Object.keys(now).length > 80);
+  if (process.env.GLOBE_LIGHT_FINGERPRINTS === 'write') {
+    writeFileSync(FILE, JSON.stringify(now, null, 1) + '\n');
+    return;
+  }
+  const kept = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, Record<string, string>>;
+  assert.deepEqual(Object.keys(now), Object.keys(kept), 'the same views fingerprinted');
+  const changed: string[] = [];
+  for (const [name, f] of Object.entries(now)) for (const [k, v] of Object.entries(f)) if (kept[name][k] !== v) changed.push(`${name} (${k})`);
+  assert.deepEqual(changed, [], `the real worlds' light changed (renew the fingerprints only with a decision entry): ${changed.slice(0, 12).join('; ')}`);
 });
 
 test("a star's size from its light and temperature, its colour by its temperature (white at the Sun's)", () => {
@@ -196,8 +246,21 @@ test("a star's face by rule: the same for a star always, cooler stars darker at 
   assert.ok(a.limb > sun.limb && sun.limb > hot.limb, 'cooler: darker toward the edge');
   assert.ok(a.limbTint[0] > a.limbTint[2], 'and redder there');
   assert.equal(hot.spots.length, 0, 'a hot star has no spots');
-  assert.ok(hot.grain[1] > 0 && hot.grain[1] < 0.5 * sun.grain[1], 'and only faint grain');
-  assert.ok(a.grain[1] > 0 && a.spots.length <= 6);
+  assert.equal(hot.grain[1], 0, 'and no boiling skin: smooth (D1006)');
+  assert.ok(a.grain[1] > 0 && sun.grain[1] > 0 && a.spots.length <= 6);
+  assert.ok(a.spots.length > sun.spots.length - 3 && a.spots.every((s) => s[3] > 0.05), "a red dwarf's spots are large");
+  assert.ok(sun.spots.every((s) => Math.abs(Math.asin(s[2])) > 0.13 && Math.abs(Math.asin(s[2])) < 0.57), "the Sun's lie in two belts beside its equator");
+  // (D1006) Its grain by cause: a cell of its skin against its own width, by temperature times radius over mass. The
+  // Sun's a thousandth (a thousand across its face: seen in no ordinary picture); a red dwarf's finer still; a red
+  // supergiant's (3,500 K, 800 times the Sun's radius, 15 times its mass) a few dozen across.
+  assert.ok(Math.abs(L.cellShare(L.SUN_TEFF, 1, 1) - 0.001) < 1e-12);
+  assert.ok(Math.abs(sun.grain[0] - 500) < 1e-6, `${sun.grain[0]} cells along the Sun's radius`);
+  assert.ok(L.cellShare(3238, 0.38, 0.3) < 0.001);
+  const giant = L.cellShare(3500, 800, 15), face = L.starFace(3500, 3, 800, 15);
+  assert.ok(giant > 0.02 && giant < 0.05, `${giant}`);
+  assert.ok(Math.abs(face.grain[0] - 0.5 / giant) < 1e-9 && face.grain[0] < 25 && face.grain[1] > 0.25);
+  assert.deepEqual(L.starFace(3500, 3, 800, 15), face);
+  assert.ok(Math.abs(L.massOfLight(1) - 1) < 1e-12 && L.massOfLight(0.014) < 0.4 && L.massOfLight(126) > 3);
   for (const s of [...a.spots, ...c.spots, ...sun.spots]) {
     assert.ok(Math.abs(Math.hypot(s[0], s[1], s[2]) - 1) < 1e-9, 'a spot is on the star');
     assert.ok(s[3] > 0.01 && s[3] < 0.35);
@@ -278,31 +341,60 @@ test("an invented planet's own star: its size in the sky, its colour, its face; 
   const lumOf = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   assert.ok(Math.abs(lumOf(down.sun.E) - S * L.eyeGain(S)) < 1e-9, `${lumOf(down.sun.E)}`);
   assert.ok(lumOf(down.sun.E) > 2.5 && lumOf(down.sun.E) < 6);
-  // With the star filling the picture the eye closes a little: white ground no brighter than the star's face is
-  // shown, its world still brighter than the Earth by day; no glare about a point; a halo along its edge.
-  const f = makeFrame({ ...o, light: eye(S) }), lit = lumOf(f.sun.E);
+  // With the star filling the picture the eye closes a little: white ground bright, not burnt out, its world still
+  // brighter than the Earth by day; no glare about a point. (D1006) Brilliance first: its face is not held where its
+  // shapes show but burnt out, clean white at least (truly it is some three times white ground under it), its edge's
+  // shade drawn strongly; its light spills, by the glare's setting; and the sky's stars of the look go out beside it.
+  const f = makeFrame({ ...o, light: eye(S) }), lit = lumOf(f.sun.E), top = (c: Vec3) => Math.max(c[0], c[1], c[2]);
   assert.ok(starShare(o.cam, WH.W, WH.H, sub(sunAt, o.cam.eye), w.star!.R, scale(o.cam.eye, -1), w.R) > 0.5);
   assert.ok(Math.abs(lit - Math.PI * L.FACE_SHOWN) < 1e-9 && lit > 1, `${lit}`);
   assert.equal(f.glare, null, 'no glare about a point for a star that fills the picture');
-  assert.equal(f.sun.cap, L.FACE_SHOWN);
-  assert.equal(f.sun.contrast, L.FACE_CONTRAST);
-  assert.ok(lumOf(f.sun.L) > 2 * (lit / Math.PI) && lumOf(f.sun.L) < 4 * (lit / Math.PI), 'its face truly some three times white ground');
-  assert.ok(lumOf(f.sun.halo) > 0 && lumOf(f.sun.halo) <= Math.min(lumOf(f.sun.L), L.HALO.most * L.FACE_SHOWN) + 1e-9, `${f.sun.halo}`);
-  assert.ok(Math.abs(f.sun.edge - Math.asin(w.star!.R / len(sub(sunAt, o.cam.eye)))) < 1e-12);
-  assert.deepEqual(makeFrame({ ...o, light: eye(S, { glare: 0 }) }).sun.halo, [0, 0, 0], 'none with the glare off');
-  // Its halo goes by its size, wherever its middle is (D1005): turned half out of the picture the star keeps it.
+  const faceTrue = (S / (Math.PI * (w.star!.R / len(sunAt)) ** 2)) * f.light.gain;
+  assert.ok(faceTrue > 2 * (lit / Math.PI) && faceTrue < 4 * (lit / Math.PI) && faceTrue < L.FACE_WHITE, `its face truly some three times white ground: ${faceTrue}`);
+  assert.ok(Math.abs(lumOf(f.sun.L) - L.FACE_WHITE) < 1e-9 && L.FACE_WHITE >= 3, `written past clean white: ${f.sun.L}`);
+  assert.ok(lumOf(f.sun.L) > 4 * (lit / Math.PI), 'brighter than everything it lights');
+  assert.equal(f.sun.cap, L.FACE_TRUE, 'not held');
+  assert.equal(f.sun.contrast, L.FACE_EDGE);
+  const spilt = (wide = L.SPILL.wide) => ({ below: L.SPILL.below, fall: L.SPILL.fall, veil: L.SPILL.veil, wide });
+  assert.deepEqual(f.spill, spilt());
+  // ...and a glow along its edge on the sky, as for a face of HALO.most times the picture's white, in its colour.
+  const most = L.HALO.most * L.FACE_SHOWN, shown = L.adaptedColour(L.starColour(12005));
+  assert.ok(f.sun.halo.every((x, i) => Math.abs(x - shown[i] * most) < 1e-9), `${f.sun.halo}`);
+  assert.ok(f.sun.drown[0] === 1 && Math.abs(f.sun.drown[1] - L.SPILL.stars * 58 * RAD) < 1e-12, `beside it the sky's stars are lost: ${f.sun.drown}`);
+  const off = makeFrame({ ...o, light: eye(S, { glare: 0 }) }), more = makeFrame({ ...o, light: eye(S, { glare: 3 }) });
+  assert.deepEqual([off.spill, lumOf(off.sun.L), off.sun.halo], [spilt(0), L.FACE_WHITE / 2, [0, 0, 0]], 'with the glare off: no veil, no glow at its edge, and its face just white');
+  assert.ok(Math.abs(more.spill!.wide - 3 * L.SPILL.wide) < 1e-12 && Math.abs(lumOf(more.sun.L) - 2 * L.FACE_WHITE) < 1e-9, 'more glare: more veil, a brighter face');
+  assert.ok(Math.abs(top(more.sun.halo) - 3 * top(f.sun.halo)) < 1e-9, 'and more glow at its edge');
+  assert.ok(f.look.starGain < 1e-3 * down.look.starGain && down.look.starGain > 0, `the stars beside it: ${f.look.starGain} of ${down.look.starGain}`);
+  assert.deepEqual([down.spill, down.sun.drown[0]], [null, 0], 'looking away from it the glow is as for any world, and the stars are there');
+  // It goes by its size, wherever its middle is (D1005): turned half out of the picture the star still spills.
   const ds = normalize(sub(sunAt, o.cam.eye)), side = normalize(cross(ds, normalize(o.cam.eye)));
   const aside = lookAt(o.cam.eye, add(o.cam.eye, add(scale(ds, Math.cos(50 * RAD)), scale(side, Math.sin(50 * RAD)))), normalize(o.cam.eye), 58);
   const at = project(aside, WH.W, WH.H, sunAt);
   assert.ok(!at || at[0] < -0.2 * WH.W || at[0] > 1.2 * WH.W, `its middle is well outside the picture: ${at}`);
   assert.ok(starShare(aside, WH.W, WH.H, sub(sunAt, aside.eye), w.star!.R, scale(aside.eye, -1), w.R) > 0.05, 'and part of it inside');
-  assert.ok(lumOf(makeFrame({ ...o, cam: aside, light: eye(S) }).sun.halo) > 0, 'its halo stays');
-  // With everything visible, and for no camera asked (D1005): its face held where its shapes show too, with its halo
-  // (it was a flat disc there); its planet lit as before.
+  const fa = makeFrame({ ...o, cam: aside, light: eye(S) });
+  assert.deepEqual(fa.spill, spilt(), 'its spill stays');
+  assert.ok(fa.sun.cap === L.FACE_TRUE && lumOf(fa.sun.L) >= L.FACE_WHITE - 1e-9);
+  // Through a long lens the eye closes for its face: there its shapes show (no spill, not raised to white).
+  const long = makeFrame({ ...o, cam: { ...o.cam, fov: 12 }, light: eye(S) });
+  assert.ok(Math.abs(top(long.sun.L) / top(L.adaptedColour(L.starColour(12005))) - L.FACE_SHOWN) < 1e-9, `${long.sun.L}`);
+  assert.deepEqual([long.spill?.wide, long.sun.contrast, long.sun.halo], [0, L.FACE_CONTRAST, [0, 0, 0]]);
+  // With the camera of true brightness: its face as the setting has it (no white put under it), its spill with it.
+  const dim = makeFrame({ ...o, light: fixed(S, -19) });
+  assert.ok(lumOf(dim.sun.L) > 0.2 && lumOf(dim.sun.L) < 1 && dim.sun.contrast === L.FACE_CONTRAST, `${dim.sun.L}`);
+  assert.equal(dim.sun.cap, 3000, 'bounded only by what the glow takes in (a small star, and the real Sun: FACE_TRUE)');
+  assert.deepEqual([dim.spill, dim.sun.halo], [spilt(), [0, 0, 0]], 'set for its face: the sky black at its edge');
+  const blank = makeFrame({ ...o, light: fixed(S, 0) });
+  assert.ok(Math.abs(top(blank.sun.halo) - most * top(L.starColour(12005))) < 1e-9, `at the Earth's setting its edge glows: ${blank.sun.halo}`);
+  // With everything visible, and for no camera asked: burnt out to clean white too (it was a pale flat disc there,
+  // 0.88 of the picture's 1), its edge's shade strong, its light spilling; its planet lit as before.
   for (const light of [undefined, { ...eye(S), camera: 'visible' as const }]) {
     const v = makeFrame({ ...o, light });
-    assert.ok(Math.abs(v.sun.cap - L.FACE_SHOWN) < 1e-9 && v.sun.contrast === L.FACE_CONTRAST, `${v.sun.cap} ${v.sun.contrast}`);
-    assert.ok(lumOf(v.sun.halo) > 0 && lumOf(v.sun.halo) <= L.HALO.most * L.FACE_SHOWN * 1.2, `${v.sun.halo}`);
+    assert.ok(v.sun.cap === 0 && v.sun.contrast === L.FACE_EDGE, `${v.sun.cap} ${v.sun.contrast}`);
+    assert.ok(Math.abs(top(v.sun.L) - L.FACE_WHITE) < 1e-9 && v.sun.L[2] > v.sun.L[0], `${v.sun.L}`);
+    assert.deepEqual([v.spill, v.sun.drown[0]], [spilt(), 1]);
+    assert.ok(Math.abs(top(v.sun.halo) - most * top(L.starColour(12005))) < 1e-9 && v.sun.halo[2] > v.sun.halo[0], `${v.sun.halo}`);
     assert.deepEqual([v.sun.E, v.exposure, v.light.gain, v.glare], [[1, 1, 1], 5.5, 1, null]);
   }
   // (A star small in the sky covers nothing of the picture: the Sun from the Earth.)
@@ -311,7 +403,7 @@ test("an invented planet's own star: its size in the sky, its colour, its face; 
   assert.ok(makeFrame({ ...o, light: fixed(S, 0) }).sun.E[2] > 2e5);
   // Its grain and spots switched off: the face plain, still darker toward its edge.
   const plain = makeFrame({ ...o, light: eye(S), starGrain: false }).sun.face!;
-  assert.deepEqual([plain.grain[1], plain.grain[3], plain.spots.length], [0, 0, 0]);
+  assert.deepEqual([plain.grain[1], plain.spots.length], [0, 0]);
   assert.ok(plain.limb > 0.3);
   // A generated planet's star is the Sun at the Earth's distance: the same light, air and size as before.
   const q = inventedWorld(spec.au === 1 ? spec : { ...spec, au: 1 });
@@ -335,8 +427,10 @@ test("a red dwarf's sun in an ordinary view does not black its planet out; the S
   // With everything visible neither (the filter is the real Sun's alone now): its planet stays lit.
   assert.equal(makeFrame({ ...o, light: { ...eye(S), camera: 'visible' } }).exposure, 5.5);
   assert.equal(makeFrame(o).exposure, 5.5);
-  // (A star this small keeps its glow there, as the Sun's: its face is not held, and it has no halo.)
-  assert.deepEqual([makeFrame(o).sun.cap, makeFrame(o).sun.contrast, makeFrame(o).sun.halo], [0, 1, [0, 0, 0]]);
+  // (A star this small keeps its glow there, as the Sun's: its face as bright as it is, no spill; under the eye held
+  // where its shapes show, its light in its glare about a point.)
+  assert.deepEqual([makeFrame(o).sun.cap, makeFrame(o).sun.contrast, makeFrame(o).sun.halo, makeFrame(o).spill], [0, 1, [0, 0, 0], null]);
+  assert.deepEqual([f.sun.cap, f.spill, f.sun.halo, f.sun.drown[0]], [L.FACE_SHOWN, null, [0, 0, 0], 0]);
   assert.ok(f.glare && f.glare.E[0] > f.glare.E[2] && f.glare.E[0] > 0.3, `and its glare is that of its light, red: ${f.glare?.E}`);
   // The Earth's Sun through a 3 degree lens with the Moon before it: the eye closes as the filter did.
   const ecl = new Date(D('2026-08-12T17:46:00Z').getTime() - 1800e3);

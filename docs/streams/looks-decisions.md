@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7007: a nuclear detonation on the stage (step 3, built, 22 December 2026)
+
+**Why.** The user's wish: customise what a detonation looks like, seen all the while, looped, "or even just the symbol animation". Step 3 of
+`docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-3/`.
+
+**What.**
+- **Nuclear strikes** in the Library, under *The whole map*, also where a map has none: one detonation alone on dark ground, again and again.
+  *Symbol*, *Realistic*, *Rings* as pictures (pointed at: tried on), then one part at a time: sign, coming, waves; play, fireball, shock wave, cloud,
+  ground; rings, line, coming; *What stays* runs through the days after, the day written on the bar.
+- **Examples**: one, several one after another, many; 15 kt to 10 Mt; large or as on the map; dark grey for Realistic.
+- **Pressed on the stage**, a sign, wave, cloud, ground or ring lights up and opens its part (`src/ui/strike-under.ts`).
+- **A strike pressed on the map** plays alone in its look and size, or at its place; a brushed attack over its span. *Change*: this one, its attack,
+  all with the look, all on the map, the look itself. Several by Ctrl or a box.
+- **Looks with names**: one more kind of the store of D7004 (`src/domain/strike-look-commands.ts`), given in all the ways of D7006.
+- **What new strikes get** is kept in the project; the Disasters tool places with it. *Give it to all 12 on this map* beside it.
+- A strike from before the looks says so; one press gives it one. Nothing changes by itself.
+- Another kind of disaster pressed on this page says its look is set in its Properties, with a button there.
+- **No second drawing**: the stage is a small world with real strikes, drawn by the map's own renderer. Area 12's files untouched.
+
+**Measured** (no graphics card). Symbol 23 to 25 pictures/s, Rings 24, Realistic 30 to 32, Many 21 to 30; the drawing takes 10 to 18 ms, the rest is
+the test browser's own. So **30/s is not reached here for Symbol and Rings**; not measured on a graphics card. A look worn by 300 strikes changed on
+all: 135 ms. The film's frame 7 s after the strike and the map held at 7 s show the same cloud (looked at side by side).
+
+**Chosen, the plainer way.** A look chosen in the Disasters tool becomes the project's look for new strikes: one place, not two. The loop holds still
+1.2 s at the end of Symbol and Rings. Slow soft pictures are drawn in fewer points while playing, whole when held. On this page a strike is
+not dragged: a press plays it. The yield and size of a strike stay in Properties.
+
+**Left out.** Other kinds of disaster (D13004 has their Symbol now): a `LookKind` beside this one when wanted. Looks of flat maps' strikes. A
+shot's own look for a strike.
+
+**Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
+
+**For area 12.** A Symbol with its name switched on says the yield twice ("1 Mt", under it "1 Mt · 1 January 2000"). Realistic on the full map without a
+graphics card is slow: the card's picture is read back. *Its look taken off* (D13004) leaves the old look on two
+conditions of a strike placed since D13001 (thin smoke, fallout on the ground: not in the plan without a look), so it still counts as having one, here and
+in Properties. Five steps of the long test expect what was before D13001 to D13004 and fail without
+this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
+many*, *Event types*, *A shot framed*, *Current events*; and this area's *The Effects panel (D238)*, which looks for folders not shown now.
+
 ## D7006: looks with names for everything (step 4b, built, 22 December 2026)
 
 **Why.** The user keeps a look once and changes it in one place. Until now only border changes had looks that stay linked (D7004); a
