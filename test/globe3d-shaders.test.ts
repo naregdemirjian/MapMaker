@@ -32,9 +32,10 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
     assert.ok(v <= 16 && n + v <= 32, `${name}: ${v} in its vertex shader, ${n + v} in all`);
   }
   // (Each scene's own count, so that a picture added is seen here first: the Earth's with its Moon, city lights and
-  // clouds; a real planet's; an invented planet's, with room for what later steps bring; and everything at once.)
+  // clouds; a real planet's; an invented planet's, with room for what later steps bring; one whose ground glows,
+  // with its heat's two pictures (D1008); and everything at once.)
   const counts = Object.fromEntries(KINDS.map((k) => [k, new Set(pictures(compositeShader(k))).size]));
-  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 10, all: 16 });
+  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 10, hot: 12, all: 16 });
 });
 
 test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
@@ -48,13 +49,21 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
     for (const src of [airShader(k), compositeShader(k)]) {
       assert.ok(!/#\s*(ifdef|ifndef|else|endif)/.test(src), `${k}: its switches are settled`);
       const declared = new Set(pictures(src));
-      for (const m of src.matchAll(/\b(u_(?:day|night|clouds|nrm|overlay|ovDetail|moonCol|moonNrm|stars|sunTex|ringTex|detail))\b(?!\w)/g)) assert.ok(declared.has(m[1]), `${k} reads ${m[1]} without declaring it`);
+      for (const m of src.matchAll(/\b(u_(?:day|night|clouds|nrm|overlay|ovDetail|moonCol|moonNrm|stars|sunTex|ringTex|detail|heat|heatDay))\b(?!\w)/g)) assert.ok(declared.has(m[1]), `${k} reads ${m[1]} without declaring it`);
     }
   }
   // What each kind leaves out: an invented planet's has no Moon, no city lights, no clouds' picture, no photograph of the Sun.
   const invented = compositeShader('invented');
   for (const gone of ['u_moonCol', 'u_night', 'u_clouds', 'u_sunTex', 'shadeMoon', 'shadeCloud']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
   assert.ok(invented.includes('shadeStar') && invented.includes('ringAt'));
+  // (D1008) Heat is the hot kind's alone: no other program holds a line of it, the one with everything neither.
+  const hot = compositeShader('hot'), hotAir = airShader('hot');
+  for (const k of KINDS) if (k !== 'hot') for (const gone of ['u_heat', 'glowOf', 'groundHeat', 'glowUnder']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
+  for (const kept of ['u_heat', 'u_heatDay', 'u_heatK', 'u_heatGain', 'u_heatRock', 'glowOf', 'groundHeat', 'glowUnder', 'shadeStar', 'u_nrm']) assert.ok(hot.includes(kept) && hotAir.includes(kept), `the hot kind's programs hold ${kept}`);
+  assert.ok(hot.includes('ringAt'));
+  // ...and but for its heat it is the invented planet's program, line for line.
+  const without = (src: string) => switched(src.replace(/#ifdef HEAT[\s\S]*?#endif\n/g, ''), []);
+  assert.ok(hot.length > invented.length && !/#ifdef/.test(hot) && without(invented) === invented);
   const earth = compositeShader('earth');
   for (const gone of ['shadeStar', 'ringAt', 'u_ringTex', 'u_detail', 'madeUpSurface']) assert.ok(!earth.includes(gone), `the Earth's program holds no ${gone}`);
   for (const kept of ['shadeMoon', 'u_night', 'shadeCloud', 'u_sunTex', 'u_coronaGain > 0.0']) assert.ok(earth.includes(kept), `the Earth's program holds ${kept}`);
@@ -84,6 +93,18 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   for (const w of PLANETS) { const f = makeFrame({ ...base, world: w }); assert.equal(sceneOf(f), 'planet', w.id); assert.ok(!('scene' in f), w.id); }
   const own = inventedWorld({ name: 'Own', R: 6000, tiltDeg: 10, dayHours: 30, yearDays: 200, au: 1, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 });
   assert.equal(sceneOf(makeFrame({ ...base, world: own })), 'invented');
+  // (D1008) ...one whose ground glows now, by the kind with its heat: where its heat's picture is given, the glow is
+  // not switched off, and its own star lights it (not a lamp, and not far out where its star gives no light here).
+  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: false, rock: [0.02, 0.01, 0.004] as [number, number, number], mostK: 2200, strength: 1 };
+  const picture = {} as WebGLTexture, glowing = makeFrame({ ...base, world: own, heat, textures: { u_heat: picture } });
+  assert.equal(sceneOf(glowing), 'hot');
+  assert.equal(glowing.textures.u_heat, picture);
+  assert.equal(sceneOf(makeFrame({ ...base, world: own, heat: { ...heat, strength: 0 }, textures: { u_heat: picture } })), 'invented');
+  assert.equal(sceneOf(makeFrame({ ...base, world: own, heat, textures: {} })), 'invented');
+  assert.equal(sceneOf(makeFrame({ ...base, world: own, heat, textures: { u_heat: picture }, sunAt: [0.3, -0.8, 0.5] })), 'invented');
+  assert.equal(sceneOf(makeFrame({ ...base, world: own, heat, textures: { u_heat: picture }, sunHidden: true })), 'invented');
+  // (The Earth's and the real planets' frames never carry it.)
+  assert.ok(!('heat' in earth) && !('heat' in makeFrame({ ...base, world: PLANETS[0] })));
   // ...lit by a lamp too (the map's own looks), and the Earth lit by one.
   assert.equal(sceneOf(makeFrame({ ...base, world: own, sunAt: [0.3, -0.8, 0.5] })), 'invented');
   assert.equal(sceneOf(makeFrame({ ...base, world: EARTH, sunAt: [0.3, -0.8, 0.5] })), 'earth');

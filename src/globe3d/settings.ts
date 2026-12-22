@@ -31,7 +31,16 @@ export interface GlobeSettings {
   trueSky: boolean;
   /** (D1001) The star's glare (0: none), and its face's grain and spots. */
   glare: number; starFace: boolean;
+  /** (D1008) The glow of hot ground: 1 as bright as it truly is, more to make it stronger (HEAT_GLOWS), 0 none (the ground as its map paints it). */
+  heatGlow: number;
 }
+
+/**
+ * (D1008) The strengths the glow of hot ground can be set to: none, true, and stronger by doublings (its light times
+ * as much: a stop each, as the camera's settings count).
+ */
+export const HEAT_GLOWS = [0, 1, 2, 4, 8, 16, 32, 64];
+export const heatGlowName = (v: number): string => (v <= 0 ? 'Off' : v === 1 ? 'True' : `× ${v}`);
 
 /** (D1001) The cameras: as the eye, true brightness at one fixed setting, everything visible (the picture as before). */
 export type CameraKind = 'eye' | 'true' | 'visible';
@@ -104,12 +113,13 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   seaColour: '#1f6fa3', seaStrength: 0, landColour: '#a86a43', landStrength: 0, skyColour: EARTH_SKY,
   rings: false, ringInner: 1.4, ringOuter: 2.3, ringOpacity: 0.85, ringColour: '#c9b99b',
   camera: 'eye', trueStops: 0, trueSky: false, glare: 1, starFace: true,
+  heatGlow: 1,
 };
 
 /** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',
-  'camera', 'trueStops', 'trueSky', 'glare', 'starFace'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+  'camera', 'trueStops', 'trueSky', 'glare', 'starFace', 'heatGlow'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
 export interface KeptLook { name: string; look: PlanetLook }
 export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
@@ -122,6 +132,8 @@ export function cleanLooks(raw: unknown): KeptLook[] {
     const look = planetLookOf(cleanSettings(r.look, 0));
     // (D1001) A look kept before the cameras shows as it did: everything visible.
     if (!CAMERAS.some((c) => c.id === r.look?.camera)) look.camera = 'visible';
+    // (D1008) ...and one kept before hot ground glowed: without it, the ground as its map paints it.
+    if (typeof r.look?.heatGlow !== 'number') look.heatGlow = 0;
     out.push({ name, look });
   }
   return out;
@@ -150,6 +162,7 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
   if (out.ringOuter < out.ringInner + 0.05) out.ringOuter = Math.min(4, out.ringInner + 0.05);
   if (CAMERAS.some((c) => c.id === r.camera)) out.camera = r.camera as CameraKind;
   num('trueStops', TRUE_STOPS.min, TRUE_STOPS.max); num('glare', 0, 3); bool('trueSky'); bool('starFace');
+  num('heatGlow', 0, HEAT_GLOWS[HEAT_GLOWS.length - 1]);
   return out;
 }
 

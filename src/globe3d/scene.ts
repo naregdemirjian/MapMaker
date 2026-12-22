@@ -5,8 +5,9 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
-import { starColour, adaptedColour, eyeGain, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
+import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import type { CameraKind } from './settings.ts';
+import { glowLight } from './heat.ts';
 
 const RAD = Math.PI / 180;
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -151,6 +152,13 @@ export interface FrameOptions {
   light?: LightOptions;
   /** (D1001) An invented star's grain and spots (drawn unless false). */
   starGrain?: boolean;
+  /**
+   * (D1008) An invented planet's heat (heat.ts; with its pictures `u_heat` and `u_heatDay` among `textures`): the
+   * ground in balance under its star overhead (K), the share its own day has, its star's face (K), whether it turns
+   * under its star, what its glowing ground reflects, its hottest ground (K); and the look's strength for the glow
+   * (1: true, 0: none). Ground glows in its own star's light only: not under a lamp, nor far out.
+   */
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; mostK: number; strength: number } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -353,6 +361,25 @@ export function makeFrame(o: FrameOptions): Frame {
     face = { limb: f.limb, tint: f.limbTint, grain: plain ? [f.grain[0], 0] : f.grain, spots: plain ? [] : f.spots.flat(), offset: f.offset };
   }
   const ecl = M ? eclipsesPossible(Sun, M) : { solar: false, lunar: false };
+  // (D1008) Hot ground's own light, on the one scale of true brightness: through the camera's gain as the star's
+  // light is, and under the eye in the colours the eye sees its star's light in (half way to white). With everything
+  // visible, where every world's day is drawn alike whatever its light: the planet's hottest ground as white ground
+  // is drawn, the rest in its true proportion to it (against its day as it truly is, a lava world's glow under a
+  // thousand Suns was a fiftieth of white: not seen).
+  let heat: Frame['heat'];
+  if (o.heat && o.heat.strength > 0 && !o.sunAt && lit && t.u_heat) {
+    const S = Math.max(o.light?.S ?? w.light(m.jdTT), 1e-9);
+    const k = (light ? gain : 1 / (Math.PI * Math.max(glowLight(o.heat.mostK), 1e-30))) * o.heat.strength;
+    const seen = star && light?.camera === 'eye' ? adaptedColour(tint) : tint;
+    heat = {
+      noonK: o.heat.noonK, thin: o.heat.thin, starK: o.heat.starK, turns: o.heat.turns && !!t.u_heatDay, rock: o.heat.rock,
+      gain: [(k * seen[0]) / Math.max(tint[0], 1e-6), (k * seen[1]) / Math.max(tint[1], 1e-6), (k * seen[2]) / Math.max(tint[2], 1e-6)],
+      // (The eye before glowing ground: light.ts glowSeen.)
+      seen: glowSeen(S),
+    };
+    textures.u_heat = t.u_heat;
+    if (t.u_heatDay) textures.u_heatDay = t.u_heatDay;
+  }
   return {
     width: W, height: H,
     atmosphere: { ...atmosphere, sunAng },
@@ -372,7 +399,8 @@ export function makeFrame(o: FrameOptions): Frame {
     light: { camera: light?.camera ?? 'visible', gain, stops: light?.stops ?? 0 },
     // (D1007) A project's invented planet has the scene's program of its own kind (the Earth's and the real planets'
     // frames say nothing of it, and are as they were).
-    ...(w.id === 'invented' ? { scene: 'invented' as const } : {}),
+    // (D1008) ...and one whose ground glows now, the kind with its heat.
+    ...(w.id === 'invented' ? (heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
   };
 }
 

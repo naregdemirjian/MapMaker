@@ -45,7 +45,7 @@ export interface GlobeUi {
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
   /** (D447) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
-  invented: { name: string; air: boolean; problem: string | null; waiting: string | null };
+  invented: { name: string; air: boolean; problem: string | null; waiting: string | null; hot?: boolean };
   /** (D447) Looks of the invented planet kept by name (on this computer, for any planet). */
   looks: KeptLook[];
   /** (D448) The camera's path ('still': where it is put). Never kept: each visit starts still. */
@@ -382,6 +382,8 @@ const mapOnWorld = (): boolean => state.settings.world === 'earth' || state.sett
 let storeWatch: (() => void) | null = null;
 let storeTimer = 0;
 let inventedJob = 0;
+/** (D1008) The planet's heat on its way to the globe, where it took longer than its pictures (none: null). */
+let heatComing: Promise<void> | null = null;
 function setInvented(patch: Partial<GlobeUi['invented']>): void {
   const next = { ...state.invented, ...patch };
   if (Object.keys(next).some((k) => next[k as keyof typeof next] !== state.invented[k as keyof typeof next])) set({ invented: next });
@@ -406,10 +408,18 @@ async function refreshInvented(): Promise<boolean> {
   setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
   await new Promise((r) => setTimeout(r, 30));
   if (job !== inventedJob) return false;
+  // (D1008) Its heat with its pictures, so that hot ground does not show as bright paint first: waited for a
+  // moment (its model's results are there already, as a rule); what takes longer is put on the globe when it comes.
+  const heat = now.heat().catch((e) => { console.error(e); return null; });
   const p = await now.make();
   if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
+  const soon = await Promise.race([heat, new Promise<'late'>((r) => setTimeout(() => r('late'), 1500))]);
+  if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
   v.setInvented(p);
-  setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, problem: null, waiting: null });
+  v.setHeat(soon === 'late' ? 'waiting' : soon);
+  // (A still or a film asked for meanwhile waits for it: the same picture every time.)
+  heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
+  setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
   // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile.)
   if (first) v.goToPreset('photo', true);
   return true;
@@ -682,6 +692,7 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
   if (!view || state.saving) return;
   set({ saving: true });
   try {
+    await heatComing;
     // (Out among the stars: the galaxy's picture in full detail, as for a film.)
     if (tooFar(view.farCamera())) await spaceReady();
     if (!view) return;
@@ -722,6 +733,8 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   }
   const total = Math.max(1, Math.round(o.seconds * o.fps));
   const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
+  await heatComing;
+  if (!view) return;
   const v = view, start = v.beginFilm(o.path, time0);
   if (!start) return;
   const file = new MemoryFile();

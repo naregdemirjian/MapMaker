@@ -189,6 +189,34 @@ try {
     const own = await picture('own-sun');
     log(`a planet with a Sun of its own: ${own.bright} bright pixels, ${((100 * own.lit) / own.n).toFixed(1)}% lit`);
     if (own.bright < 300 || own.lit / own.n < 0.1) fail('the planet\'s own Sun and its glare are not in the picture');
+    // (D1008) Hot ground's own light: the hot kind's programs (the invented planet's with two small pictures of
+    // numbers more, as half floats), and a planet whose ground glows on its night side: by what its air evens out and
+    // by the heat its day stored. Lit with the glow, dark without it.
+    const hotFrom = Date.now();
+    await page.evaluate(async () => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, W = 64, H = 32, n = W * H;
+      const months = Array.from({ length: 12 }, () => new Float32Array(n).fill(1900));
+      g.setHeat({
+        W, H, months, lambda: months.map((_: Float32Array, m: number) => ((m + 0.5) / 12) * 2 * Math.PI), thin: 0.5, locked: false, tilt: 0.17, starK: 5772,
+        overheadW: 30 * 1361 * 0.88, daySeconds: 24 * 3600, inertia: 60, hold: 1,
+        paint: new Float32Array(n).fill(1), shade: new Float32Array(n).fill(1), rock: [0.02, 0.01, 0.004], mostK: 1900,
+      });
+      g.set({ heatGlow: 1 });
+      // (Over the middle of its night: opposite the place its star stands over.)
+      const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
+      const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
+      const deg = 180 / Math.PI, lon = Math.atan2(own[1], own[0]) * deg, lat = Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * deg;
+      g.goTo(A.overPlace(((lon + 360) % 360) - 180, -lat, 2.6 * 6371, 0, -90, 58), true);
+    });
+    await sharp();
+    const hot = await picture('glow-night'), told = await page.evaluate(() => { const g = (window as any).__globe; return { shown: g.heatShown() as string, programs: (g.renderer.programs() as Array<{ name: string }>).map((P) => P.name) }; });
+    log(`a planet whose ground glows, its night side: ${((100 * hot.lit) / hot.n).toFixed(1)}% lit, the glow ${told.shown}; drawn ${((Date.now() - hotFrom) / 1000).toFixed(1)} s after it was asked for; programs: ${told.programs.filter((x) => /\(/.test(x)).join(', ')}`);
+    if (told.shown !== 'on' || !told.programs.includes('scene (hot)') || !told.programs.includes('air (hot)')) fail('the hot kind of world was not drawn by its own programs');
+    if (hot.lit / hot.n < 0.12) fail('the planet\'s glowing ground is not in the picture');
+    await page.evaluate(() => (window as any).__globe.set({ heatGlow: 0 })); await sharp();
+    const cold = await picture('glow-off');
+    log(`the same with the glow off: ${((100 * cold.lit) / cold.n).toFixed(1)}% lit`);
+    if (cold.lit > 0.4 * hot.lit) fail('with the glow off the night side is still lit');
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
   }

@@ -10,7 +10,10 @@ import type { ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
+import type { HeatSpec } from '../globe3d/heat.ts';
 import { isInventedMap, forGlobe, specOf } from './globe-paint.ts';
+import { heatFrom, mayGlow } from './globe-heat.ts';
+import { planetPipeline, simParams } from './planet-engine.ts';
 
 export { isInventedMap };
 
@@ -28,7 +31,7 @@ export interface InventedPictures {
 
 /** Whether the map open can be shown as a planet now: its pictures' key and their maker, or why not, or what it waits for. */
 export type InventedNow =
-  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures> }
+  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null> }
   | { ready: false; problem: string | null; waiting: string | null };
 
 /** The map open as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
@@ -45,7 +48,20 @@ export function inventedNow(): InventedNow {
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key) };
+  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space) };
+}
+
+/**
+ * (D1008) The planet's heat for the globe's glow (globe-heat.ts): from its own model's products, which its map's
+ * colours were made from (so they are there already). Null for a planet whose ground cannot glow (no stage is asked
+ * then) and for a generated planet, which has no model.
+ */
+async function heatOf(space: MapSpaceRow): Promise<HeatSpec | null> {
+  const def = simOf(space);
+  if (!def || !mayGlow(def)) return null;
+  const p = planetPipeline(), params = simParams(def);
+  const [sea, climate, biomes] = await Promise.all([params.sea ? p.product('sea', def, params) : null, p.product('climate', def, params), p.product('biomes', def, params)]);
+  return heatFrom(def, params.level, sea?.data ?? null, climate.data, biomes.data);
 }
 
 async function coverPixels(c: TerrainCover): Promise<Uint8ClampedArray<ArrayBuffer>> {

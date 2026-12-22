@@ -37,14 +37,15 @@ export interface Look {
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
-export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail';
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
+  | 'u_heat' | 'u_heatDay';
 
 /**
  * (D1007) Which of the scene's programs draws a frame: its kind of world's (shaders.ts: SCENE_PARTS; what a kind's
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export function sceneOf(f: { planet: { kind: number }; scene?: 'invented'; detail?: unknown }): SceneKind {
+export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
   return f.scene ?? (k === 5 ? 'planet' : 'earth');
@@ -104,9 +105,17 @@ export interface Frame {
   light: { camera: 'eye' | 'true' | 'visible'; gain: number; stops: number };
   /**
    * (D1007) The kind of world drawn, where the planet's own kind does not say it: a project's invented planet. (Left
-   * out: the Earth, or by `planet.kind` a real planet or a made-up world: `sceneOf`.)
+   * out: the Earth, or by `planet.kind` a real planet or a made-up world: `sceneOf`.) (D1008) `hot`: one whose ground
+   * glows, with `heat`.
    */
-  scene?: 'invented';
+  scene?: 'invented' | 'hot';
+  /**
+   * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
+   * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
+   * (K), whether it turns under its star (its stored heat counts); the camera's gain on the glow, with the look's
+   * strength; what ground painted with glow reflects; what the eye takes the glow toward (light.ts glowSeen).
+   */
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; seen: number };
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -353,6 +362,15 @@ export class GlobeRenderer {
     this.mips(t);
     this.keep(name, t);
     return t;
+  }
+
+  /**
+   * (D1008) A picture of numbers (w x h, rows from the north, one or four numbers a place), read between its places
+   * and all the way round: the ground's heat by place, and by hour and latitude. Made anew under the same name.
+   */
+  numbers(name: string, w: number, h: number, data: Float32Array, channels: 1 | 4): void {
+    const gl = this.gl;
+    this.keep(name, channels === 1 ? this.texture2D(w, h, gl.R16F, gl.RED, gl.FLOAT, data, false) : this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.FLOAT, data, false));
   }
 
   /** A height map (km, w x h, rows from the north) and an optional water mask → the relief's normals. */
@@ -643,6 +661,12 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, 1] : [0, 0, 0, 0]);
     gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]); gl.uniform1f(u('u_ringTint'), L.ring?.tint ? 1 : 0);
     gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
+    // (D1008) Hot ground's glow (the `hot` kind's programs alone have these).
+    const heat = f.heat;
+    if (heat) {
+      gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
+      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform3fv(u('u_heatRock'), heat.rock); gl.uniform1f(u('u_heatSeen'), heat.seen);
+    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform3f(u('u_heatRock'), 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); }
   }
 
   /** The size the scene is drawn at for a frame and a quality. */

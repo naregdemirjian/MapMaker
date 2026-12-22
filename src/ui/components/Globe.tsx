@@ -3,7 +3,7 @@
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
@@ -338,6 +338,9 @@ function Section({ title, children, check }: { title: string; children?: ReactNo
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 const times = (v: number) => `× ${v.toFixed(2).replace(/\.?0+$/, '')}`;
 const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`);
+/** (D1008) The place of a strength of the glow of hot ground on its slider (the nearest of HEAT_GLOWS). */
+const heatStep = (v: number): number => HEAT_GLOWS.reduce((best, g, i) => (Math.abs(g - v) < Math.abs(HEAT_GLOWS[best] - v) ? i : best), 0);
+
 /** (D1001) What each camera does, in a line under the choice. */
 const CAMERA_LINES: Record<CameraKind, string> = {
   eye: 'The light as it truly is, to an eye used to it: dazzling close to a great star, a little dim far out. In the dark the eye opens.',
@@ -385,6 +388,8 @@ export function GlobeLookPanel() {
           amount={{ value: s.seaStrength, def: d.seaStrength, onChange: (v) => set({ seaStrength: v }), testId: 'globe-sea-strength' }} />
         <Colour label="Land" value={s.landColour} def={d.landColour} onChange={(v) => set({ landColour: v })} testId="globe-land-colour" hint="Tints the land; light, shade, snow and ice stay. 0 %: as made."
           amount={{ value: s.landStrength, def: d.landStrength, onChange: (v) => set({ landStrength: v }), testId: 'globe-land-strength' }} />
+        {/* (D1008) Hot ground's own light: where the planet has ground hot enough, and its own star lights it. (Not "Glow": that is the lens's, under the camera.) */}
+        {invented.hot && !lamp && <Range label="Heat glow" value={heatStep(s.heatGlow)} def={heatStep(d.heatGlow)} min={0} max={HEAT_GLOWS.length - 1} step={1} format={(v) => heatGlowName(HEAT_GLOWS[v] ?? 0)} onChange={(v) => set({ heatGlow: HEAT_GLOWS[v] ?? 0 })} testId="globe-heat" hint="Hot ground gives light of its own: dull red from about 550 °C in the dark, then orange, yellow, white. True: as bright as it truly is beside its star’s light. Higher: its light that many times stronger. Off: none, and the ground as its map paints it" />}
       </Section>}
       {own && <Section title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: "Saturn-like rings round the equator, casting shadows" }}>
         {s.rings && <>
