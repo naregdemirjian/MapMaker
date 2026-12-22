@@ -10,9 +10,9 @@ C = G['C']; y = C['age'] < 20; h, xe, ye = np.histogram2d(C['x'][y], C['y'][y], 
 h = ndi.gaussian_filter(h, 2.0); xc = 0.5 * (xe[1:] + xe[:-1]); X, Y = np.meshgrid(xc, xc, indexing='ij'); R = np.hypot(X, Y); h[(R < 6) | (R > 9)] = 0
 i, j = np.unravel_index(h.argmax(), h.shape); tx, ty = float(xc[i]), float(xc[j]); print('close view at', tx, ty, flush=True)
 if len(sys.argv) > 2:
-    G2 = make5.local(G, tx, ty, 2.6)
+    G2 = make5.local(G, tx, ty, 2.6); look4.CAM4['soft_kpc'] = 0.04 * 3 / 36       # the camera's soft mottle follows the view's nearness
     look4.expose(name, 0, 180, 3, target=(tx, ty, 0), G=G2, suffix='_near'); look4.dev(name, name + '_near', dict(hii=1.6), suffix='_near')
 else:
     look4.expose(name, 55, 180, 36, G=G, suffix='_55'); look4.dev(name, name + '_55', dict(hii=1.6), suffix='_55')
-    G2 = make5.local(G, tx, ty, 8.0)
+    G2 = make5.local(G, tx, ty, 8.0); look4.CAM4['soft_kpc'] = 0.04 * 9 / 36       # the camera's soft mottle follows the view's nearness
     look4.expose(name, 0, 180, 9, target=(tx, ty, 0), G=G2, suffix='_close'); look4.dev(name, name + '_close', dict(hii=1.6), suffix='_close')

@@ -15,13 +15,13 @@ F5 = dict(
     # the composition: the app's own courses and weights, the two great arms a little stronger
     weights=[1.25, 1.25, 0.7, 0.55, 0.5, 0.7, 0.6], wold=[1.3, 1.3, 0.9, 0.85, 0.6, 0.85, 0.75],
     arm_from=3.7, arm_rise=1.0, lane_off=0.35, lane_in=0.07, lane_fall=1.1, arm_gain=5.0, floor=0.07, lane_share=0.45, gap=0.75,
-    wander=0.16, bar_lane=6.0, bar_lane_w=0.17, bar_bow=0.13, ring_r=0.38, ring_w=0.10, ring=0.0, bay_gas=0.92,
-    rim_rag=0.13, sf_pow=1.6, sig_sun=8.0, sf_uneven=1.5, sf_in=4.2, sf_in_w=2.2,
+    wander=0.16, bar_lane=4.5, bar_lane_w=0.26, bar_bow=0.13, ring_r=0.38, ring_w=0.10, ring=0.0, bay_gas=0.92,
+    rim_rag=0.13, sf_pow=1.3, sig_sun=8.0, sf_uneven=0.6, sf_in=4.6, sf_in_w=4.5, bay=0.35,
     # the detail: random fields of many sizes, in three dimensions, multiplied
     L0=1.5, ratio=1.7, a0=0.6, slope=0.55, gam=0.55, warp=0.35, ridge=0.3, life0=35.0, life_pow=0.65, strain_max=1.8,
     z0=0.03, h_var=0.3,
     # stars by process
-    ncl=1_400_000, t_stars=300.0, corot=11.0, drift=0.6, drift_least=0.003, v_cross=0.012, star_lum=0.5, gen_lum=0.6, wave_pow=0.3, gen_wave=0.4, old_arm=1.1, mem_v=0.004, ep_small=0.08, ep_big=0.3,
+    ncl=1_400_000, t_stars=300.0, corot=11.0, drift=0.6, drift_least=0.003, v_cross=0.012, star_lum=0.4, gen_lum=0.6, wave_pow=0.3, gen_wave=0.4, old_arm=1.1, mem_v=0.0025, hii_gas5=1.0, hii_gain5=0.6, kappa=0.2, ep_small=0.08, ep_big=0.3,
     hole=0.15, hole_age=30.0, hole_r=0.012, pat_var=0.0035, cl_v=0.007)
 
 
@@ -237,6 +237,22 @@ def holes(G, box, N, col):
     return np.exp(-K['hole'] * E / np.maximum(rel, 0.15) ** 0.7).astype(np.float32)
 
 
+def hii5(G, sig, box, N):
+    """Glowing gas: each young cluster lights the gas round it, out to a reach that grows with its mass and age; the
+    glow takes the gas's own shape there (rims, threads), so no two are alike and none is a ball."""
+    K = G['K']; C = G['C']; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
+    y = C['age'] < 10.0; a = C['age'][y]; m = C['mass'][y]
+    ion = np.clip(m - K['hii_least'], 0, None) ** K['hii_pow'] * np.clip(1.0 - a / 10.0, 0, 1) ** 0.7
+    rs = 0.008 * m ** 0.33 * (0.5 + a / 5.0); out = np.zeros((N, N), np.float32); edges = [0, 0.02, 0.04, 0.08, 0.16, 9]
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        b = (rs >= lo) & (rs < hi) & (ion > 0)
+        if not b.any(): continue
+        rr = max(float(np.average(rs[b], weights=ion[b])) * pxk, 0.6)
+        out += ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][b] - cx) * f, (C['y'][y][b] - cy) * f, ion[b].astype(np.float32)), rr)
+    tex = sig / (ndi.gaussian_filter(sig, 0.06 * pxk) + 1.0)
+    return (K['hii'] * K['hii_gain5'] * 2.2e-4 * out * pxk * pxk * np.clip(tex, 0.03, 4.0) ** K['hii_gas5']).astype(np.float32)
+
+
 def cellhash(ix, iy, s):
     h = (ix.astype(np.int64) * 374761393 + iy.astype(np.int64) * 668265263 + s * 1274126177) & 0xFFFFFFFF
     h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -273,7 +289,7 @@ def clusters(K, F, col, z0, rng):
     nm = np.maximum(1, np.round(mass * K['mem_per'])).astype(np.int64); ci = np.repeat(np.arange(n, dtype=np.int32), nm); M = ci.size
     a = age[ci]; rc_ = np.hypot(xn, yn)[ci] + 0.3; ux = xn[ci] / rc_; uy = yn[ci] / rc_
     s = 0.003 * mass[ci] ** 0.3 + np.minimum(K['mem_v'] * a, K['mem_v'] / kap[ci])
-    d1 = s * rng.standard_normal(M); d2 = s * rng.standard_normal(M) + SPIN * d1 * (V0 / np.maximum(rc_, 1.0)) * a
+    d1 = s * rng.standard_normal(M); d2 = s * rng.standard_normal(M) + SPIN * d1 * (V0 / np.maximum(rc_, 1.0)) * np.minimum(a, 60.0)     # after some 60 Myr a star's own circling has mixed the streak away
     Sm = dict(x=(xn[ci] + d1 * ux - d2 * uy).astype(np.float32), y=(yn[ci] + d1 * uy + d2 * ux).astype(np.float32), ci=ci)
     return C, Sm
 
@@ -317,7 +333,7 @@ def build(K, log=print):
     G['stars'] = dict(x=np.concatenate([st['x'], ox.astype(np.float32)]), y=np.concatenate([st['y'], oy.astype(np.float32)]),
                       z=np.concatenate([st['z'], (0.25 * rng.standard_normal(no)).astype(np.float32)]),
                       lum=np.concatenate([st['lum'], ol.astype(np.float32)]), col=np.concatenate([st['col'], oc]))
-    G['hii'] = make4.hii4(C, Sm, G['sig'], K, (0.0, 0.0, EXT), N)
+    G['hii'] = hii5(G, G['sig'], (0.0, 0.0, EXT), N)
     Mz = 256
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
     zw = (0.035 * glx.grf(Mz, 5.0, sd + 90) + 0.02 * glx.grf(Mz, 2.0, sd + 91)) * sm(Rm / 3.0) \
@@ -333,7 +349,7 @@ def local(G, cx, cy, half, N=2048, log=print):
     """A finer dust cloud and finer glowing gas for the part in view: the same fields drawn finer, more sizes below."""
     G2 = dict(G)
     G2['dust'], sig = dust5(G, (cx, cy, half), N, log); G2['dbox'] = (cx, cy, half)
-    G2['hii'] = make4.hii4(G['C'], G['Sy'], sig, G['K'], (cx, cy, half), N); G2['hbox'] = (cx, cy, half)
+    G2['hii'] = hii5(G, sig, (cx, cy, half), N); G2['hbox'] = (cx, cy, half)
     return G2
 
 
