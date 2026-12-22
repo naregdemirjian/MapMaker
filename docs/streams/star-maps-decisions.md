@@ -247,3 +247,109 @@ a ragged edge: black rings. A smaller clear space round the star close in: the p
 a generation still small on the picture: kept, though hardly seen (it keeps grain finer than two points out).
 **Not known.** How the rule looks on the map of real stars (many bright stars close together), on nebulae and rifts
 far in, and what it costs on a real graphics card: the builder's pictures of round 3 must show the first two.
+
+## D6008: Deep space, round 3: far in, the same clouds again; no hollow round a star (22 December)
+
+**Why.** Round 2's dust far in was a ripple of scales (D6007 says why and gives the recipe); a star sat in a black hole.
+**What a user sees.** Zoomed in, a Deep space map shows clouds with dark gaps, soft heaps and combed threads at every
+zoom, in nebulae and rifts too; stars sit before a lit cloud or before clear space. The whole-map views are as before.
+**Built.** The dust program runs once for the map's own dust and once more for each smaller generation (an eighth
+the size each time, own place and lots, the design's banks, the look's bend, threads and knots, layers by its size on
+the picture); each multiplies all dust and glow drawn before it: the look's, the rifts', the nebulae's. The relief is
+taken from the whole dust. `dust.clumps` and `dust.clumpSize` are gone (a kept look that names them opens: unknown
+settings are dropped on reading; tested). `light.hollow` is 0 in the template; its three settings stay.
+**Settings** (page Dust, group "Closer in"; the dust map is remade when one changes): clouds within the clouds 1, how
+much smaller each time 8, dust left in the gaps 0.12, thickest heaps 5, begin at 53 points and full at 170.
+**The zoom.** First build: when the view came to rest a generation switched in at once (mean jump 24 of 255; round
+2: 5.7). So the generations whose weight can change while a dust map is stretched (up to four) are kept apart in a
+picture of their own and counted in at the weights of the zoom as it is; a view at rest is the recipe exactly.
+Jump now 2.5 to 4.6 (round 2: 3.2 to 6.9, the same five zooms).
+**Measured** (1,916 by 1,118, fine; pictures `looks/L2c-*.jpg`, the design's from `trial/far.py`).
+- Grain (mean difference between the lightness and the same blurred by two points, no film grain, no far sky, of
+  255): the design 0.90 and 1.11 (Khasia 8 and 64 times closer), 0.63 and 1.04 (Gleisralon); the app 1.01 and 0.52,
+  0.84 and 0.70; real stars round Sirius 1.02 and 0.53, round the Sun 1.08 and 0.37; round 2 gave 1.90 and 1.92. The
+  worst against the design: a third coarser (Gleisralon 8 times closer, where the app has more lit cloud in view).
+- Held by the tests (medium quality): grain under 1.2 and 1.48 (the design's and a third), dark space, contrast, no
+  hole round the star (lightness within 30 points against 60 to 120: Khasia 37 against 65, Sirius 45 against 72, the
+  Sun 26 against 46), dust slid 90 points far in (0.8 against 25 not moved), the zoom's jump (3.4, limit 8).
+- The real stars without hollows are not grey-white: the whole view is as round 2's; the light's balance is unchanged.
+- Classic looks before and after (13 pictures): largest difference 0. Layers stacked: largest 3 of 255, as before.
+- `npm test` 1,964 of 1,964; `e2e/star-map.e2e.ts` 20 of 20; `e2e/star-space.e2e.ts` 5 of 5; the real stars' 1 of 1.
+- Time in the test browser (it imitates the graphics card), before and after. Dust remade, fine: 6.2 to 8.2 s (8
+  times closer, 2 generations), 6.7 to 9.8 s (64 times, 3), 6.6 to 11.8 s (the farthest zoom, some 2,900 times closer:
+  5 generations). A resting fine frame with the dust in hand: 1.3 to 1.6 s, unchanged. "Automatic" (it settles on
+  half size): dust 1.5 to 2.1 s, 1.6 to 2.7 s, 1.7 to 2.8 s; a resting frame 0.5 to 0.6 s. **On a real graphics card:
+  not measured, cannot be here.**
+**Where it falls short of the design.** The app's lot differs, so a star stands in clear space more often than in its
+own bright cloud; the warm banks 8 times closer have darker, crisper creases than the design's paler billows; a
+generation that is counted in while the zoom moves has its relief only roughly until the view rests.
+**Tried and not kept.** Multiplying each generation straight into the dust map alone (the first build): the jump above.
+**Faults found.** `test/star-space.test.ts` and `e2e/star-space.e2e.ts` counted one template and failed once the
+Atlas (D6009) came in: they now ask only that Deep space is the first. This session's first push after taking in the
+branch went out with that test failing (mended two commits later).
+
+## D6009: the template "Atlas": the first that is another drawing, not other colours (22 December)
+
+**Why.** Templates are to be other drawings for a set purpose. The Atlas's: who holds what, read at a glance.
+**What.** A template `atlas-plate`, shown as "Atlas", second in the gallery after Deep space. The classic `atlas` keeps
+its id and every value and is shown as "Atlas (classic)". Four new drawings, each offered in its part's chooser and
+mixable with the others:
+- **Paper** (`space.kind: paper`): the classic background colour with a faint tooth (whole-number hashes; it stays
+  still when the map slides, as paper does).
+- **Flat tints** (`territory.kind: flat`): the classic fill at a light strength, a deeper band inside the border
+  (strength, width, softness; each settable for one power), the classic line thin and dark. Moving borders, contested
+  space, enclaves and a power's own settings are the classic routines', so they all work.
+- **Map signs** (`stars.kind: signs`): a capital a boxed square, a major star a dot in a ring, others a dot in three
+  sizes by brightness. No glow. A star's own colour is the sign's ink, its own size scales the sign, a symbol other
+  than "Plain" is drawn as before round a dot; glow and spikes mean nothing here. Rings for held stars are off (the
+  tint says who holds). Stalks and heights in 3D are drawn.
+- **Atlas frame** (`frame.kind: atlas`): two fine lines, letters across and numbers down. The index squares belong to
+  the map: their size follows the map's radius (about ten across), never the zoom, so a place keeps its square. Hair
+  lines of the squares lie under the tints. Turned, tilted or in 3D the letters stand on the map's edge instead.
+  Title, key and scale stand inside the frame, as paper panels with a hairline; the key lists the powers (swatch with
+  its band) and the signs in use. Nothing is written that the user did not write.
+- Names: powers in spaced capitals **under** the star names (cut away where a star's name stands); capitals in
+  capitals, major stars bolder. Regions: dashed outline, faintest tint, italic name, no ragged cloud edge.
+- 26 new settings, each with label, hint and `when`; five are general switches, off in every other look.
+**Measured.** The ten classic looks and Deep space, flat and 3D, photographed before and after in the app at
+1,916 × 1,118 (30 pictures; "before" is this branch with only L6's files put back): **largest difference 0, no point
+differs**. Pinned classic test green. Layers stacked against the full picture: flat largest 3 of 255 (mean 0.02), 3D
+largest 23 (mean 0.08; sheets sampled anew). A border in motion: six days, at least four different pictures. Each of the 26
+settings changes the picture. Tests: `test/star-atlas.test.ts` 7, `e2e/star-atlas.e2e.ts` 8 steps,
+`e2e/star-map.e2e.ts` 20 of 20. A poster (A3, 150 a inch) and a shot were made in the app.
+**A fault found and mended.** The key drawn alone as an export layer did not list the powers (any look): it does now.
+**Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key
+bottom left (under the app's buttons); large names for capitals.
+**Falls short.** On a crowded map (the real stars) a power's name is cut to pieces by the star names over it. In 3D
+on that map the stalks crowd the plate. The app's own buttons cover the frame's bottom corners on screen (not in
+shots or posters). **Not checked**: the projects list's small picture, a film (a still and a shot's preview were).
+Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot`, `-poster` (`.jpg`).
+(Written by the session that built it, in `looks/L6-notes.md`; a small round 2 mends the first two shortfalls.)
+
+## D6010: Deep space in 3D, designed in pictures: the flat map's own dust standing in space (22 December)
+
+**Why.** A star map opens in 3D (D6001), so 3D is the first picture of Deep space a user sees, and the plan's 3D
+picture (`design-3d.jpg`) was a coarse, blurred trial: too weak a target to build to. Designed afresh by the parent
+session before L4 starts; nothing built.
+**What a user will see.** The same clouds as on the flat map, lit the same way, standing in space as a thin sheet of
+dust that waves gently up and down. From above it is the flat map's picture; from low down a thin luminous band
+with dark lanes; close in, banks of dust with stars before and behind them. Stars stand at their true heights; one
+behind dust is dimmer and redder.
+**The rule** (`looks/trial/deep2.py`, picture `looks/design-3d-sharp.jpg`, BUILD.md part 4). Each place of the ground
+shows what the flat map shows there: the dust's own light `A` (the galaxy's and the stars', shadows and relief
+included), how much it hides `tau`, the nebulae's glow. The layer's middle waves by some five light-years
+(`12 · fbm(place / 50)`), thick dust stands a little higher (`0.5 ·` the dust smoothed over 0.35 light-years, less its
+mean), and it is a bell curve 0.12 to 0.33 light-years wide. It is cut into 7 slices from −2 to +2 widths, weighted by
+the bell curve; every ray meets each slice exactly; a slice hides `tau · weight / |the ray's fall|` (the fall not under
+0.16) and gives `A / (1 − e^−tau)` times what it hides, so that from straight above the slices give the flat map's
+picture exactly. The dust thins out from 1.2 to 1.6 of the map's radius. A star is dimmed by the dust on the
+camera's ray to it. Far sky, lens, film and exposure as on the flat map; the map's lines lie over the dust.
+**Checked in the trial.** The repository's `deep2.py` reproduces the judged picture point for point (largest
+difference 0). Looked at by eye: the app's own 3D camera with the map's lines laid over; a low camera (tilted 76
+degrees); a near camera (31 points to a light-year).
+**Tried and not kept.** A layer a light-year thick in 14 slices with the same dust at every height: streaks (one
+pattern seen at many heights slides apart). The light from a block of values in space, by each star's true height:
+dimmer, and another picture than the flat map's. Relief of 1.5: the banks read as sand dunes.
+**Not known.** Close in the trial is too coarse (its ground grid is 0.075 light-years), so how fine the dust looks
+at 30 points to a light-year and more is not shown; where rays graze the layer the trial shows faint terraces that a
+build must not have; whether it stays calm while the camera turns; the cost on a real graphics card.
