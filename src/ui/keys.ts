@@ -110,18 +110,21 @@ export type KeyTaker = (e: KeyboardEvent) => boolean | void;
 interface Layer { take: KeyTaker; win: HTMLElement | null }
 /** What is open and asked for keys, in the order opened: the last is the innermost. */
 const layers: Layer[] = [];
+const seen = (el: HTMLElement) => el.getClientRects().length > 0;
+/** Those of them that can be seen: a window left open on the other side (Work or Plan) hears nothing. */
+const layersNow = (): Layer[] => layers.filter((l) => !l.win || !l.win.isConnected || seen(l.win));
 
 /** Every window is found in the page itself, so one that asks for no keys still keeps them from the map. */
 const WINDOWS = '.modal-back, [role="dialog"], .palette-back';
 /** Menus and lists open beside a window: a key from inside one is not "behind" the window. */
 const BESIDE = '[role="menu"], [role="menubar"], .context-menu, .quiet-panel, .date-popover, .toasts, .kept-note, .messages-list, .not-saving-bar';
 
-/** The window on top (the highest, and of those the last opened), or null with none open. */
+/** The window on top (the highest, and of those the last opened), or null with none open. (One left open on the other side of the window, Work or Plan, is out of sight and does not count.) */
 export function topWindow(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   let top: HTMLElement | null = null, z = -Infinity;
   for (const el of document.querySelectorAll<HTMLElement>(WINDOWS)) {
-    if (el.parentElement?.closest(WINDOWS)) continue;
+    if (el.parentElement?.closest(WINDOWS) || !seen(el)) continue;
     const n = Number(getComputedStyle(el).zIndex) || 0;
     if (n >= z) { z = n; top = el; }
   }
@@ -129,7 +132,11 @@ export function topWindow(): HTMLElement | null {
 }
 
 /** Is anything open over the page: a window, a studio, a menu? (The map's own listeners need not ask: the guard does.) */
-export const somethingOpen = (): boolean => layers.length > 0 || !!topWindow();
+export const somethingOpen = (): boolean => layersNow().length > 0 || !!topWindow();
+/** The start window is a page, not a window over one. */
+const START = '.pp-back:not(.over) > .pp';
+/** (D666) Is a window or a menu open over the page (the start window being one)? */
+export const openOverPage = (): boolean => (topWindow()?.matches(START) ? layersNow().length > 1 : somethingOpen());
 
 /**
  * Keys for a thing open over the page (a window, a studio, a menu), while `on`: it gets each key before whatever was
@@ -227,6 +234,20 @@ let page: PageKeys = {};
 /** The app's own say in the routing. */
 export function setPageKeys(p: PageKeys): void { page = p; }
 
+/** (D666) What Work and Plan do with keys (plan/plan-keys.ts: this file knows neither). */
+export interface SideKeys {
+  /** The key that turns the window over, before anything else hears it, wherever the keyboard is: true when used. */
+  turn: (e: KeyboardEvent) => boolean;
+  /** Is Plan what is seen? */
+  plan: () => boolean;
+  /** (Plan) A key with nothing open: 'used'; 'mine', nobody else's but the browser's; null, the control's that has the keyboard. */
+  key: (e: KeyboardEvent) => 'used' | 'mine' | null;
+}
+let sides: SideKeys | null = null;
+export function setSideKeys(s: SideKeys): void { sides = s; }
+/** Is a key Plan's? Where it is written in, always; elsewhere with nothing open over the page. */
+const planHears = (t: HTMLElement | null): boolean => !!sides?.plan() && (!!t?.closest?.('.plan-notes, .plan-words') || (!openOverPage() && !t?.closest?.(START)));
+
 interface Snap { e: KeyboardEvent; layers: Layer[]; top: HTMLElement | null }
 /** What was open as the key went down (a control's own handler may close it before the guard hears the key). */
 let snap: Snap | null = null;
@@ -248,8 +269,6 @@ function listensToKeys(from: Element | null, within: Element): boolean {
   }
   return false;
 }
-
-const seen = (el: HTMLElement) => el.getClientRects().length > 0;
 
 /** The window's blue main button (the one among its buttons at the foot; else its only one). */
 function mainButton(win: HTMLElement): HTMLButtonElement | null {
@@ -381,9 +400,16 @@ function down(e: KeyboardEvent): void {
   // (D503, comfort-2) Ctrl+Plus, Ctrl+Minus and Ctrl+0 size the interface everywhere: in a text box, with any window
   // open, on the star map. (In a web browser they are left to the browser's own zoom.)
   if (sizeKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-  const top = noteTop();
-  snap = { e, layers: [...layers], top };
+  // (D666) \ turns the window over from anywhere. In Plan no key is Work's: the plan's own first, else the field's.
+  if (sides?.turn(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   const t = e.target as HTMLElement | null;
+  if (planHears(t)) {
+    const use = sides!.key(e);
+    if (use) { if (use === 'used') e.preventDefault(); e.stopImmediatePropagation(); }
+    return;
+  }
+  const top = noteTop();
+  snap = { e, layers: layersNow(), top };
   // A control of the page behind a window still has the keyboard (the window was opened by a key): it gets nothing,
   // Space does not press it, and the key goes to the window.
   if (top && t && t !== document.body && t !== document.documentElement && t.closest && !t.closest(WINDOWS) && !t.closest(BESIDE)) {
@@ -398,7 +424,9 @@ function down(e: KeyboardEvent): void {
 
 /** After the page's controls, before the map (the document, on the way up). */
 function guard(e: KeyboardEvent): void {
-  const s = snap && snap.e === e ? snap : { e, layers: [...layers], top: noteTop() };
+  // (D666) In Plan a key left over is nobody's: Work, out of sight, hears nothing.
+  if (planHears(e.target as HTMLElement | null)) { snap = null; e.stopPropagation(); return; }
+  const s = snap && snap.e === e ? snap : { e, layers: layersNow(), top: noteTop() };
   snap = null;
   if (s.layers.length || s.top) { e.stopPropagation(); toOpen(e, s); return; }
   toPage(e);

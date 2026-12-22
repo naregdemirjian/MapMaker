@@ -3,7 +3,7 @@
 // arithmetic on the look's own numbers, so the same map, view and look give the same picture on every
 // machine, in the preview and in every frame of an export.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach } from './camera.ts';
+import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach, cornerReach } from './camera.ts';
 import { TILT_BLEND } from './stars.ts';
 import { LY_PER_UNIT, planeToLonLat } from '../world-model/star-map.ts';
 import type { Look } from '../star-look/look.ts';
@@ -46,11 +46,10 @@ export class StarBackdrop {
   private dustPattern: { key: string; pattern: CanvasPattern | null } | null = null;
 
   /** The clouds over the part of the map in view, worked out small and laid on enlarged (they are soft, so nothing is lost). */
-  private nebulaImage(view: View, look: Look, x0: number, y0: number, w: number, h: number): OffscreenCanvas {
+  private nebulaImage(view: View, look: Look, x0: number, y0: number, w: number, h: number, cols: number, rows: number): OffscreenCanvas {
     const [tx, ty] = view.projection.translate(), k = view.projection.scale() / LY_PER_UNIT;
     const size = Math.max(5, look.num('background.nebulaSize')), seed = Math.round(look.num('background.nebulaSeed'));
     const c1 = look.str('background.nebulaColour'), c2 = look.str('background.nebulaColour2'), amount = look.num('background.nebula');
-    const cols = 224, rows = Math.max(8, Math.round((cols * h) / w));
     const key = `${tx}|${ty}|${k}|${x0}|${y0}|${w}|${h}|${size}|${seed}|${c1}|${c2}|${amount}`;
     if (this.nebula?.key === key) return this.nebula.canvas;
     const canvas = this.nebula?.canvas.width === cols && this.nebula.canvas.height === rows ? this.nebula.canvas : new OffscreenCanvas(cols, rows);
@@ -126,7 +125,8 @@ export class StarBackdrop {
    * the frame and never turns).
    */
   draw(ctx: CanvasRenderingContext2D, view: View, look: Look, frame?: DOMMatrix, parts: { base: boolean; nebula: boolean } = { base: true, nebula: true }): void {
-    const u = view.unit, cx = view.width / 2, cy = view.height / 2, reach = Math.hypot(view.width, view.height) / 2;
+    // (D666) Light and shade belong to the camera's own frame: where more of the map shows round it, they go on as at its edge.
+    const u = view.unit, cx = view.cx, cy = view.cy, own = view.own, reach = Math.hypot(own.w, own.h) / 2;
     const far = view.width + view.height;
     const middle = look.str('background.colour'), edge = look.str('background.edge');
     ctx.save();
@@ -145,11 +145,16 @@ export class StarBackdrop {
 
     // Clouds belong to the map: they move, turn and grow with it.
     if (look.num('background.nebula') > 0) {
-      const turned = !!view.rotation;
-      const x0 = turned ? cx - reach : 0, y0 = turned ? cy - reach : 0, w = turned ? 2 * reach : view.width, h = turned ? 2 * reach : view.height;
+      const turned = !!view.rotation, all = cornerReach(view);
+      const f = turned ? { x: cx - reach, y: cy - reach, w: 2 * reach, h: 2 * reach } : own;
+      const [a0, b0, a1, b1] = turned ? [cx - all, cy - all, cx + all, cy + all] : [0, 0, view.width, view.height];
+      // (Worked out at the same points of the map however much of it shows round the frame.)
+      const sx = f.w / 224, sy = f.h / Math.max(8, Math.round((224 * f.h) / f.w));
+      const i0 = Math.floor((a0 - f.x) / sx + 1e-6), i1 = Math.ceil((a1 - f.x) / sx - 1e-6), j0 = Math.floor((b0 - f.y) / sy + 1e-6), j1 = Math.ceil((b1 - f.y) / sy - 1e-6);
+      const x0 = f.x + i0 * sx, y0 = f.y + j0 * sy, w = (i1 - i0) * sx, h = (j1 - j0) * sy;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(this.nebulaImage(view, look, x0, y0, w, h), x0, y0, w, h);
+      ctx.drawImage(this.nebulaImage(view, look, x0, y0, w, h, i1 - i0, j1 - j0), x0, y0, w, h);
     }
 
     // Dust is far behind the map: it slides a third as fast when the camera moves, and does not grow when it zooms.
@@ -177,7 +182,16 @@ export class StarBackdrop {
       ctx.globalAlpha = grain;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(this.grainImage(view.width, view.height, look.str('background.cornerColour')), 0, 0, view.width, view.height);
+      // (Round the frame the paper goes on as its own mirror, so that no seam shows.)
+      const paper = this.grainImage(own.w, own.h, look.str('background.cornerColour'));
+      for (let i = Math.floor(-own.x / own.w); own.x + i * own.w < view.width; i++) for (let j = Math.floor(-own.y / own.h); own.y + j * own.h < view.height; j++) {
+        const fx = i % 2 ? -1 : 1, fy = j % 2 ? -1 : 1;
+        ctx.save();
+        ctx.translate(own.x + (i + (fx < 0 ? 1 : 0)) * own.w, own.y + (j + (fy < 0 ? 1 : 0)) * own.h);
+        ctx.scale(fx, fy);
+        ctx.drawImage(paper, 0, 0, own.w, own.h);
+        ctx.restore();
+      }
       ctx.globalAlpha = 1;
     }
     const corners = look.num('background.corners');
@@ -194,7 +208,7 @@ export class StarBackdrop {
     if (scan > 0) {
       const step = Math.max(2, Math.round(4 * u));
       ctx.fillStyle = rgba('#000000', scan * 0.45);
-      for (let y = 0; y < view.height; y += step) ctx.fillRect(0, y, view.width, Math.max(1, Math.floor(step / 2)));
+      for (let y = (own.y % step) - (own.y > 0 ? step : 0); y < view.height; y += step) ctx.fillRect(0, y, view.width, Math.max(1, Math.floor(step / 2)));
       ctx.fillStyle = rgba(look.str('grid.colour'), scan * 0.05);
       ctx.fillRect(0, 0, view.width, view.height);
     }
@@ -229,7 +243,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   const fixed = Number(look.str('grid.step'));
   const step = fixed > 0 ? fixed : GRID_STEPS.find((s) => s * pxPerLy >= 70 * u) ?? 50;
   // How far from the middle of the frame the map can show (further when it is laid back).
-  const cx = view.width / 2, cy = view.height / 2, half = floorReach(view);
+  const cx = view.cx, cy = view.cy, half = floorReach(view);
   const d = Math.hypot(o[0] - cx, o[1] - cy);
   const kind = look.str('grid.kind'), wide = look.num('grid.width'), labels = look.on('grid.labels');
   const edge = radiusLy * pxPerLy;

@@ -21,7 +21,7 @@ import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { terrainSlowness } from './front-terrain.ts';
-import { screenToLonLat, meridianOf, makeView, metresPerPixel, FLAT_EXTENT_DEG, type View, type Camera } from './camera.ts';
+import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, drawPlanetLakes, lakeSetKey, leastLakeKm2, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet, type LakeSet } from './basemap.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
@@ -259,6 +259,11 @@ export interface RenderOptions {
    * nothing to draw. `roomToFill` says after a frame whether there is any left to draw.
    */
   fillAround?: boolean;
+  /**
+   * (D666) The working view: the other side of the window (Work or Plan) shows the map with this much more round it (pixels
+   * of the view). Drawn ahead with `fillAround`, so that turning the window over has nothing left to draw.
+   */
+  alsoAround?: Room | null;
   /**
    * The moment shown is changing quickly (the timeline is being dragged in the working view): the
    * names of countries whose land changed are placed less finely, and `lastApproximate` says that a
@@ -608,6 +613,9 @@ function outlineInView(view: View, pad = 0): boolean {
   for (const [x, y] of [[a, a], [b, a], [a, c], [b, c], [w / 2, a], [w / 2, c], [a, h / 2], [b, h / 2]]) if (!screenToLonLat(view, x, y)) return true;
   return false;
 }
+
+/** (D666) What a view's key says of the map itself: the same whatever more of it shows round the camera's frame (camera.ts, widerView). */
+const mapOfView = (key: string): string => { const i = key.indexOf('|+'); return i < 0 ? key : key.slice(0, i); };
 
 /** The grid of meridians and parallels every 10° (as d3's geoGraticule10), as lines for sheets. */
 let graticuleLines: Ring[] | null = null;
@@ -1144,9 +1152,9 @@ export class MapRenderer {
     const [k, e, f] = this.place;
     ctx.save();
     if (view.rotation) {
-      ctx.translate(view.width / 2, view.height / 2);
+      ctx.translate(view.cx, view.cy);
       ctx.rotate((view.rotation * Math.PI) / 180);
-      ctx.translate(-view.width / 2, -view.height / 2);
+      ctx.translate(-view.cx, -view.cy);
     }
     ctx.transform(k, 0, 0, k, e, f);
     draw(solid(shape.path), 1 / k);
@@ -1520,9 +1528,18 @@ export class MapRenderer {
   /** Kept pictures may take this much memory together (the least recently used go first). */
   private static readonly KEEP_BYTES = 420_000_000;
 
-  /** The buffer of a kept picture: the size of the target, and `margin` pixels more on every side. */
-  private keptBuffer(name: string, target: CanvasRenderingContext2D, margin = 0): KeptOn {
-    const w = target.canvas.width + 2 * margin, h = target.canvas.height + 2 * margin;
+  /** (D666) What the other side of the window shows beyond this frame (whole device pixels, see RenderOptions.alsoAround). */
+  private beyond = { left: 0, top: 0, right: 0, bottom: 0 };
+
+  /** How large the buffer of a kept picture is for a frame, and where the frame's corner lies in it when it stands in its middle. */
+  private bufferFor(w: number, h: number): { M: number; W: number; H: number; ox: number; oy: number } {
+    const M = this.marginFor(w, h), a = this.beyond;
+    return M ? { M, W: w + 2 * M + a.left + a.right, H: h + 2 * M + a.top + a.bottom, ox: M + a.left, oy: M + a.top } : { M, W: w, H: h, ox: 0, oy: 0 };
+  }
+
+  /** The buffer of a kept picture: the size of the target, or as given (with room round it where pictures are carried, see bufferFor). */
+  private keptBuffer(name: string, target: CanvasRenderingContext2D, plan: { W: number; H: number; ox: number; oy: number } = { W: target.canvas.width, H: target.canvas.height, ox: 0, oy: 0 }): KeptOn {
+    const w = plan.W, h = plan.H;
     let b = this.kept.get(name);
     if (!b) b = newKept();
     // Most recently used last.
@@ -1542,10 +1559,49 @@ export class MapRenderer {
       const willReadFrequently = !!target.getContextAttributes?.().willReadFrequently;
       b.ctx = b.canvas.getContext('2d', { willReadFrequently }) as unknown as CanvasRenderingContext2D;
       b.key = '';
-      b.ox = b.oy = margin;
+      b.ox = plan.ox; b.oy = plan.oy;
       b.valid = [0, 0, 0, 0];
     }
     return b as KeptOn;
+  }
+
+  /**
+   * (D666) The frame has another size while the map stays as it is (the window turned from Work to Plan, which shows more of
+   * it): the picture kept moves into a buffer of the new size, where the new frame needs it. False when it cannot serve.
+   */
+  private refit(name: string, target: CanvasRenderingContext2D, plan: { M: number; W: number; H: number; ox: number; oy: number }, key: PartKey, at: Placing): boolean {
+    const o = this.kept.get(name);
+    if (!plan.M || !o?.canvas || !o.key || !o.at || (o.canvas.width === plan.W && o.canvas.height === plan.H) || o.loose !== key.loose || o.strict !== key.strict) return false;
+    if (o.at.a !== at.a || o.at.b !== at.b || o.at.c !== at.c || o.at.d !== at.d || Math.abs(at.s / o.at.s - 1) > 1e-9) return false;
+    const old = { canvas: o.canvas, ox: o.ox, oy: o.oy, valid: o.valid }, b = this.keptBuffer(name, target, plan);
+    // (Where the old frame's corner stands in the new buffer when the new frame stands in its middle.)
+    const ox = plan.ox + Math.round(at.x - o.at.x), oy = plan.oy + Math.round(at.y - o.at.y), dx = ox - old.ox, dy = oy - old.oy;
+    b.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    b.ctx.globalAlpha = 1;
+    b.ctx.globalCompositeOperation = 'copy';
+    b.ctx.drawImage(old.canvas as CanvasImageSource, dx, dy);
+    b.ctx.globalCompositeOperation = 'source-over';
+    const v: [number, number, number, number] = [Math.max(0, old.valid[0] + dx), Math.max(0, old.valid[1] + dy), Math.min(plan.W, old.valid[2] + dx), Math.min(plan.H, old.valid[3] + dy)];
+    if (v[2] <= v[0] || v[3] <= v[1]) return false;
+    b.ox = ox; b.oy = oy; b.valid = v; b.key = 'moved'; b.stamp = ++this.stamps;
+    return true;
+  }
+
+  /** A kept picture moved within its buffer, so that the frame's corner stands at (tx, ty) of it (see slide). */
+  private recentre(b: KeptOn, tx: number, ty: number): void {
+    const W = b.canvas.width, H = b.canvas.height, v = b.valid, sx = tx - b.ox, sy = ty - b.oy;
+    if (!sx && !sy) return;
+    const spare = this.spareFor(b), sc = spare.ctx;
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.globalAlpha = 1;
+    sc.globalCompositeOperation = 'copy';
+    sc.drawImage(b.canvas as CanvasImageSource, sx, sy);
+    sc.globalCompositeOperation = 'source-over';
+    this.spare = { canvas: b.canvas, ctx: b.ctx };
+    b.canvas = spare.canvas; b.ctx = spare.ctx;
+    b.valid = [Math.max(0, v[0] + sx), Math.max(0, v[1] + sy), Math.min(W, v[2] + sx), Math.min(H, v[3] + sy)];
+    b.ox = tx; b.oy = ty;
+    b.stamp = ++this.stamps;
   }
 
   /**
@@ -1568,27 +1624,10 @@ export class MapRenderer {
    */
   private slide(b: KeptOn, w: number, h: number, nx: number, ny: number, lead: number, paint: (rects: DeviceRect[]) => void): void {
     const W = b.canvas.width, H = b.canvas.height;
-    let ox = b.ox - nx, oy = b.oy - ny;
-    let v = b.valid;
+    b.ox -= nx; b.oy -= ny;
     b.stamp = ++this.stamps;
-    if (ox < 0 || oy < 0 || ox + w > W || oy + h > H) {
-      const tx = nx > 0 ? W - w : nx < 0 ? 0 : Math.max(0, Math.min(W - w, ox));
-      const ty = ny > 0 ? H - h : ny < 0 ? 0 : Math.max(0, Math.min(H - h, oy));
-      const sx = tx - ox, sy = ty - oy;
-      const spare = this.spareFor(b);
-      const sc = spare.ctx;
-      sc.setTransform(1, 0, 0, 1, 0, 0);
-      sc.globalAlpha = 1;
-      sc.globalCompositeOperation = 'copy';
-      sc.drawImage(b.canvas as CanvasImageSource, sx, sy);
-      sc.globalCompositeOperation = 'source-over';
-      this.spare = { canvas: b.canvas, ctx: b.ctx };
-      b.canvas = spare.canvas; b.ctx = spare.ctx;
-      v = [Math.max(0, v[0] + sx), Math.max(0, v[1] + sy), Math.min(W, v[2] + sx), Math.min(H, v[3] + sy)];
-      ox = tx; oy = ty;
-    }
-    b.ox = ox; b.oy = oy;
-    b.valid = v;
+    if (b.ox < 0 || b.oy < 0 || b.ox + w > W || b.oy + h > H) this.recentre(b, nx > 0 ? W - w : nx < 0 ? 0 : Math.max(0, Math.min(W - w, b.ox)), ny > 0 ? H - h : ny < 0 ? 0 : Math.max(0, Math.min(H - h, b.oy)));
+    const { ox, oy, valid: v } = b;
     // What the picture must hold now: the window, and on the sides where it lacks something, the room ahead.
     this.extend(b, ox < v[0] ? Math.max(0, ox - lead) : ox, oy < v[1] ? Math.max(0, oy - lead) : oy,
       ox + w > v[2] ? Math.min(W, ox + w + lead) : ox + w, oy + h > v[3] ? Math.min(H, oy + h + lead) : oy + h, paint);
@@ -1775,8 +1814,8 @@ export class MapRenderer {
   private zoomed(name: string, ctx: CanvasRenderingContext2D, key: PartKey | null, at: Placing, patch: { from: string; rects: DeviceRect[] } | null, renew: Renew | null): { b: KeptOn; r: number; tx: number; ty: number } | null {
     const w = ctx.canvas.width, h = ctx.canvas.height;
     if (key === null || this.caching === 'off' || !this.carry || !this.moving || w * h > MapRenderer.KEEP_LIMIT) return null;
-    const b = this.kept.get(name), M = this.marginFor(w, h);
-    if (!b || !b.canvas || !b.ctx || !b.key || !b.at || b.canvas.width !== w + 2 * M || b.canvas.height !== h + 2 * M) return null;
+    const b = this.kept.get(name), size = this.bufferFor(w, h);
+    if (!b || !b.canvas || !b.ctx || !b.key || !b.at || b.canvas.width !== size.W || b.canvas.height !== size.H) return null;
     if (b.key === exactKey(key.strict, w, h, at) || (patch && b.key === exactKey(patch.from, w, h, at))) return null;
     const o = b.at;
     if (b.loose !== key.loose || o.a !== at.a || o.b !== at.b || o.c !== at.c || o.d !== at.d) return null;
@@ -1799,8 +1838,8 @@ export class MapRenderer {
     if (parts.some((p) => Math.abs(p.z.r - r) > 1e-9 || Math.abs(p.z.tx - tx) > 1e-6 || Math.abs(p.z.ty - ty) > 1e-6)) return false;
     // What every part holds, around the frame too (frame pixels: the frame is 0..w by 0..h), less a
     // pixel that smoothing would mix with what lies beyond.
-    const M = (parts[0].z.b.canvas.width - w) / 2, e = M ? 1 : 0;
-    let vx0 = -M, vy0 = -M, vx1 = w + M, vy1 = h + M;
+    const size = this.bufferFor(w, h), e = size.M ? 1 : 0;
+    let vx0 = -size.ox, vy0 = -size.oy, vx1 = size.W - size.ox, vy1 = size.H - size.oy;
     for (const { z: { b } } of parts) {
       vx0 = Math.max(vx0, b.valid[0] - b.ox); vy0 = Math.max(vy0, b.valid[1] - b.oy);
       vx1 = Math.min(vx1, b.valid[2] - b.ox); vy1 = Math.min(vy1, b.valid[3] - b.oy);
@@ -1808,14 +1847,14 @@ export class MapRenderer {
     const x0 = Math.max(0, Math.ceil(tx + r * (vx0 + e))), y0 = Math.max(0, Math.ceil(ty + r * (vy0 + e)));
     const x1 = Math.min(w, Math.floor(tx + r * (vx1 - e))), y1 = Math.min(h, Math.floor(ty + r * (vy1 - e)));
     if (!(x1 > x0 && y1 > y0)) return false;
-    // The parts laid together, the frame's corner at (M, M) of the buffer.
-    const both = this.keptBuffer('zoom', ctx, M);
+    // The parts laid together, the frame's corner where it stands in the buffer's middle.
+    const both = this.keptBuffer('zoom', ctx, size);
     const what = parts.map((p) => `${p.name}:${p.z.b.stamp}`).join('|');
     if (both.key !== what) {
       const zc = both.ctx;
       zc.setTransform(1, 0, 0, 1, 0, 0);
       zc.globalAlpha = 1;
-      parts.forEach((p, i) => { zc.globalCompositeOperation = i ? 'source-over' : 'copy'; zc.drawImage(p.z.b.canvas as CanvasImageSource, M - p.z.b.ox, M - p.z.b.oy); });
+      parts.forEach((p, i) => { zc.globalCompositeOperation = i ? 'source-over' : 'copy'; zc.drawImage(p.z.b.canvas as CanvasImageSource, size.ox - p.z.b.ox, size.oy - p.z.b.oy); });
       zc.globalCompositeOperation = 'source-over';
       both.key = what;
     }
@@ -1829,7 +1868,7 @@ export class MapRenderer {
     ctx.clip();
     ctx.imageSmoothingEnabled = true;
     ctx.setTransform(r, 0, 0, r, tx, ty);
-    ctx.drawImage(both.canvas as CanvasImageSource, -M, -M);
+    ctx.drawImage(both.canvas as CanvasImageSource, -size.ox, -size.oy);
     ctx.restore();
     const rects = ([[0, 0, w, y0], [0, y1, w, h - y1], [0, y0, x0, y1 - y0], [x1, y0, w - x1, y1 - y0]] as DeviceRect[]).filter((q) => q[2] > 0 && q[3] > 0);
     for (const p of parts) {
@@ -1876,8 +1915,9 @@ export class MapRenderer {
       return;
     }
     // While pictures are carried along, a kept picture has room around the frame (see slide).
-    const M = this.marginFor(w, h);
-    const b = this.keptBuffer(name, ctx, M);
+    const size = this.bufferFor(w, h), M = size.M;
+    if (this.carry) this.refit(name, ctx, size, key!, at);
+    const b = this.keptBuffer(name, ctx, size);
     const t = ctx.getTransform();
     // A carried picture of a repeating map: only the turn inside the planet's sides is shown.
     const cut = M ? this.bandCut : null;
@@ -1924,14 +1964,18 @@ export class MapRenderer {
       b.moment = renew.moment;
       return true;
     };
-    // The room around the frame that a picture at rest should hold (see RenderOptions.fillAround): a margin's width on every side.
-    const room = (): [number, number, number, number] => [Math.max(0, b.ox - M), Math.max(0, b.oy - M), Math.min(b.canvas.width, b.ox + w + M), Math.min(b.canvas.height, b.oy + h + M)];
+    // The room around the frame that a picture at rest should hold (see RenderOptions.fillAround): a margin's width on every
+    // side, and what the other side of the window shows beyond the frame (alsoAround).
+    const more = this.beyond;
+    const room = (): [number, number, number, number] => [Math.max(0, b.ox - M - more.left), Math.max(0, b.oy - M - more.top), Math.min(b.canvas.width, b.ox + w + M + more.right), Math.min(b.canvas.height, b.oy + h + M + more.bottom)];
+    /** Does the buffer reach as far as the other side of the window shows? (The frame's window has moved over it since.) */
+    const reaches = () => b.ox >= more.left && b.oy >= more.top && b.ox + w + more.right <= b.canvas.width && b.oy + h + more.bottom <= b.canvas.height;
     // (A picture that is drawn again for every moment of an animation gets nothing drawn ahead or around it; one that stays at its moment while the view moves does.)
     const playing = !!renew && b.moment !== renew.moment;
-    const noteRoom = () => { if (M && !playing) { const q = room(), v = b.valid; if (v[0] > q[0] || v[1] > q[1] || v[2] < q[2] || v[3] < q[3]) this.roomToFill = true; } };
+    const noteRoom = () => { if (M && !playing) { const q = room(), v = b.valid; if (v[0] > q[0] || v[1] > q[1] || v[2] < q[2] || v[3] < q[3] || !reaches()) this.roomToFill = true; } };
     if (b.key === exact) {
       this.lastParts[name] = again(0, 0) ? 'renewed' : 'kept';
-      if (this.fillRoom && M && !playing) { const q = room(); this.extend(b, q[0], q[1], q[2], q[3], (rects) => paint(rects, 0, 0)); }
+      if (this.fillRoom && M && !playing) { if (!reaches()) this.recentre(b, size.ox, size.oy); const q = room(); this.extend(b, q[0], q[1], q[2], q[3], (rects) => paint(rects, 0, 0)); }
       noteRoom();
       blit();
       return;
@@ -1958,7 +2002,9 @@ export class MapRenderer {
           // Moved: the frame's window moves over the kept picture by whole pixels, and what it lacks is drawn
           // (where the kept picture stands: at most half a pixel from the view asked for). While a change
           // animates the picture changes in every frame, so nothing is drawn ahead.
-          if (nx || ny) this.slide(b, w, h, nx, ny, playing ? 0 : M, (rects) => paint(rects, rx, ry));
+          // (Or the frame is larger than the one before, D666: what it shows more is drawn.)
+          const v = b.valid, lacks = v[0] > b.ox || v[1] > b.oy || v[2] < b.ox + w || v[3] < b.oy + h;
+          if (nx || ny || lacks) this.slide(b, w, h, nx, ny, playing ? 0 : M, (rects) => paint(rects, rx, ry));
           b.at = { ...at, x: at.x - rx, y: at.y - ry };
           b.key = whole ? exact : 'moved';
           if (!whole) this.lastApproximate = true;
@@ -2005,8 +2051,8 @@ export class MapRenderer {
       // Drawn afresh, in the middle of the buffer: the frame alone (the room around it fills as the
       // view moves, or once it rests). While zooming out, the room around it is drawn at once: the
       // frames that follow show this picture smaller, and would each draw what lies around it.
-      b.ox = b.oy = M;
-      drawnTo = this.zoomOut && !playing ? room() : [M, M, M + w, M + h];
+      b.ox = size.ox; b.oy = size.oy;
+      drawnTo = this.zoomOut && !playing ? [Math.max(0, b.ox - M), Math.max(0, b.oy - M), Math.min(b.canvas.width, b.ox + w + M), Math.min(b.canvas.height, b.oy + h + M)] : windowOf();
       paint([[drawnTo[0], drawnTo[1], drawnTo[2] - drawnTo[0], drawnTo[3] - drawnTo[1]]], 0, 0, true);
     } else {
       b.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2180,9 +2226,9 @@ export class MapRenderer {
       const g = c.getContext('2d') as unknown as CanvasRenderingContext2D;
       if (fill) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, view.width, view.height); }
       if (view.rotation) {
-        g.translate(view.width / 2, view.height / 2);
+        g.translate(view.cx, view.cy);
         g.rotate((view.rotation * Math.PI) / 180);
-        g.translate(-view.width / 2, -view.height / 2);
+        g.translate(-view.cx, -view.cy);
       }
       return { c, g };
     };
@@ -2230,9 +2276,9 @@ export class MapRenderer {
     const c = new OffscreenCanvas(view.width, view.height);
     const g = c.getContext('2d') as unknown as CanvasRenderingContext2D;
     if (view.rotation) {
-      g.translate(view.width / 2, view.height / 2);
+      g.translate(view.cx, view.cy);
       g.rotate((view.rotation * Math.PI) / 180);
-      g.translate(-view.width / 2, -view.height / 2);
+      g.translate(-view.cx, -view.cy);
     }
     const at = g.getTransform();
     this.layTerrain(g, view, sheet, terrain, 'coastband', at, { ...this.seaOf(g, view, sheet, opts.basemap ?? null, seaLevel, at, closeCoast), band: Math.round(Math.max(1, width) * 4) / 4 });
@@ -2262,9 +2308,13 @@ export class MapRenderer {
     this.frameUnit = u;
     // Carried pictures hold some of the map around the frame (see slide): the sheet must reach that
     // far, and the planet's outline counts as in view when it lies there.
-    const m00 = ctx.getTransform();
-    const keepPad = this.caching !== 'off' && this.carry ? (this.marginFor(ctx.canvas.width, ctx.canvas.height) + 2) / (Math.hypot(m00.a, m00.b) || 1) : 0;
+    const m00 = ctx.getTransform(), k00 = Math.hypot(m00.a, m00.b) || 1;
     this.moving = !!opts.moving;
+    this.fillRoom = !!opts.fillAround && !opts.moving;
+    // (D666) Where the other side of the window shows more round this frame, a picture at rest holds that too.
+    { const a = this.carry && this.caching !== 'off' ? opts.alsoAround : null, px = (n: number) => Math.max(0, Math.round(n * k00)); this.beyond = a ? { left: px(a.left), top: px(a.top), right: px(a.right), bottom: px(a.bottom) } : { left: 0, top: 0, right: 0, bottom: 0 }; }
+    const further = this.fillRoom ? Math.max(this.beyond.left, this.beyond.top, this.beyond.right, this.beyond.bottom) : 0;
+    const keepPad = this.caching !== 'off' && this.carry ? (this.marginFor(ctx.canvas.width, ctx.canvas.height) + further + 2) / k00 : 0;
     // While the view is on the move (zooming in), the geometry prepared for the zoom it started from
     // serves on to twice as far as it stays sharp: preparing it again every half level of zoom, in
     // the middle of the movement, for a picture that is shown enlarged from the one before anyway,
@@ -2277,7 +2327,6 @@ export class MapRenderer {
     this.lastParts = {};
     this.scratchReset();
     this.hurried = !!opts.hurried;
-    this.fillRoom = !!opts.fillAround && !opts.moving;
     this.roomToFill = false;
     const scaleNow = view.projection.scale();
     this.zooming = this.moving && this.lastScale > 0 && Math.abs(scaleNow / this.lastScale - 1) > 1e-9;
@@ -2323,9 +2372,9 @@ export class MapRenderer {
       && Math.abs(m0.a * view.width - ctx.canvas.width) < 1 && Math.abs(m0.d * view.height - ctx.canvas.height) < 1;
     if (!opens) ctx.clearRect(0, 0, view.width, view.height);
     if (view.rotation) {
-      ctx.translate(view.width / 2, view.height / 2);
+      ctx.translate(view.cx, view.cy);
       ctx.rotate((view.rotation * Math.PI) / 180);
-      ctx.translate(-view.width / 2, -view.height / 2);
+      ctx.translate(-view.cx, -view.cy);
     }
     // What this frame is drawn on: the view, the size of the canvas and where the frame sits on it.
     const m = ctx.getTransform();
@@ -2341,7 +2390,8 @@ export class MapRenderer {
     // own content: the frame's size and the kind of map (loosely), and the detail it is drawn at (strictly).
     const [pk, pe, pf] = this.place, px = pe - pk * sheet.S * sheet.ox, py = pf - pk * sheet.S * sheet.oy;
     const at: Placing = { a: m.a, b: m.b, c: m.c, d: m.d, x: m.a * px + m.c * py + m.e, y: m.b * px + m.d * py + m.f, s: pk * sheet.S };
-    const looseBase = `${spaceId}|${sheet.kind}|${sheet.lonRef}|${view.width}x${view.height}|${u}`;
+    // (D666: not on the frame's own size, only on the size it is laid out for, `u`: a frame that shows more of the same map keeps its pictures.)
+    const looseBase = `${spaceId}|${sheet.kind}|${sheet.lonRef}|${u}`;
     const detail = `${sheet.S}|${sheet.tolerance}|${opts.basemap ? chooseScale(opts.basemap, view).scale : ''}`;
     const partKey = (content: string, more = ''): PartKey => ({ loose: `${looseBase}|${content}`, strict: `${looseBase}|${content}|${detail}|${more}` });
     const sphere = new Path2D(geoPath(view.projection)({ type: 'Sphere' }) ?? '');
@@ -2356,8 +2406,8 @@ export class MapRenderer {
       const [[bx0, by0], [bx1, by1]] = geoPath(view.projection).bounds({ type: 'Sphere' });
       if (bx1 > bx0 && by1 > by0) {
         this.band = [by0, by1];
-        const reach = (view.rotation ? Math.hypot(view.width, view.height) : view.width) / 2 + 1;
-        if (bx0 > view.width / 2 - reach || bx1 < view.width / 2 + reach) this.bandCut = [bx0, bx1];
+        const reach = cornerReach(view) + 1;
+        if (view.rotation ? bx0 > view.cx - reach || bx1 < view.cx + reach : bx0 > -1 || bx1 < view.width + 1) this.bandCut = [bx0, bx1];
       }
     }
     // Prepared geometry runs on past the planet's outline (a ring is drawn again a turn east or
@@ -2375,7 +2425,7 @@ export class MapRenderer {
     let base: { name: string; key: PartKey; draw: (c: CanvasRenderingContext2D) => void } | null = null;
     if (wantsBase) {
       // (A flat map's grid changes its spacing with the zoom.)
-      const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10(view.width / view.projection.scale()) * 3) : 0;
+      const gridStep = opts.passes.has('graticule') && view.camera.projection === 'flat' && space?.radius_m ? Math.floor(Math.log10((view.unit * DESIGN_WIDTH) / view.projection.scale()) * 3) : 0;
       const terrainKey = terrain && (wantsTerrain || landByTerrain || planetRivers || drawnRivers || lakesShape || (wantsLand && (terrainColours || reliefOnLand || shifted))) ? `|t:${terrain.key}|${JSON.stringify(tLook)}|${wantsTerrain ? 'c' : ''}|${landByTerrain ? 'l' : ''}|${planetRivers ? 'r' : ''}${drawnRivers ? 'd' : ''}${lakesShape ? `|pl:${lakeKey}` : ''}|${seaLevel}|${terrain.cover?.key ?? ''}|${terrain.detail?.key ?? ''}${terrain.nest ? `|n:${terrain.nest.key}` : ''}|${terrain.cover?.photo?.key ?? ''}|${terrain.photo?.key ?? ''}` : '';
       const landStyle = opts.basemapStyle ?? DEFAULT_BASEMAP_STYLE;
       const baseKey = partKey(`${wantsBackground ? style.ocean : ''}|${opts.passes.has('graticule') ? style.graticule : ''}|${wantsLand ? `${opts.basemap!.scales.length}${opts.referenceBorders ? 'r' : ''}|${lakeKey}|${opts.show?.coastline === false ? 'nocoast' : ''}|${opts.show?.rivers === false ? 'norivers' : ''}` : ''}|${landByTerrain || wantsLand ? `${landStyle.land}|${landStyle.coast}|${landStyle.lake}` : ''}|${space?.radius_m ?? 0}${terrainKey}${flatUnder ? `|flat:${FLAT_UNDER.filter((p) => opts.passes.has(p)).join(',')}|${flatContentKey(world, spaceId)}|${assetEpoch()}|${this.flatPainter.tilesEpoch}|${this.flatPainter.viewKey(world, spaceId)}${flatMoves(world, spaceId) ? `|${opts.mediaSeconds ?? 0}|${opts.mediaChannel ?? 'live'}` : ''}` : ''}`, `${gridStep}`);
@@ -2410,7 +2460,7 @@ export class MapRenderer {
           let key = 'graticule', lines: Ring[] | null = null;
           if (view.camera.projection === 'flat' && space?.radius_m) {
             // A flat map: a grid in round kilometres or metres, about eight lines across the view.
-            const kmPerRad = space.radius_m / 1000, viewKm = (view.width / view.projection.scale()) * kmPerRad;
+            const kmPerRad = space.radius_m / 1000, viewKm = ((view.unit * DESIGN_WIDTH) / view.projection.scale()) * kmPerRad;
             // (D381) In the map's own unit.
             const unitKm = (flatOf(space)?.unit.metres ?? 1000) / 1000, raw = viewKm / 8 / unitKm, mag = Math.pow(10, Math.floor(Math.log10(raw)));
             const stepKm = ([1, 2, 5, 10].map((k) => k * mag).find((k) => k >= raw) ?? 10 * mag) * unitKm;
@@ -4648,7 +4698,7 @@ export class MapRenderer {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const cam = view.camera, RAD = Math.PI / 180;
     const Rv = view.projection.scale(), R = Rv * k;
-    const cx = m.a * (view.width / 2) + m.c * (view.height / 2) + m.e, cy = m.b * (view.width / 2) + m.d * (view.height / 2) + m.f;
+    const cx = m.a * view.cx + m.c * view.cy + m.e, cy = m.b * view.cx + m.d * view.cy + m.f;
     const lat0d = Math.max(-89.9, Math.min(89.9, cam.lat));
     const lon0 = cam.lon * RAD, lat0 = lat0d * RAD, roll = (view.rotation ?? 0) * RAD + Math.atan2(m.b, m.a);
     // The frame's area is cleared (as any frame not opening with a kept picture).
@@ -4790,9 +4840,9 @@ export class MapRenderer {
       }
       ctx.save();
       if (view.rotation) {
-        ctx.translate(view.width / 2, view.height / 2);
+        ctx.translate(view.cx, view.cy);
         ctx.rotate((view.rotation * Math.PI) / 180);
-        ctx.translate(-view.width / 2, -view.height / 2);
+        ctx.translate(-view.cx, -view.cy);
       }
       const people = opts.passes.has('characters'), entities = people ? inner.people : null;
       const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
@@ -6038,6 +6088,8 @@ export class MapRenderer {
   private spotCache = new Weighed<string, Placings>(4_000_000, (pl) => pl.weight);
   private viewSpotCache = new Map<string, Placings>();
   private viewSpotKey = '';
+  /** (D666) The places found for the other frame of the same map (see layerLabels). */
+  private viewSpotAside: { key: string; spots: Map<string, Placings> } | null = null;
 
   /**
    * Each owner's main piece and its outline. Worked out owner by owner and kept while the owner's
@@ -6269,8 +6321,21 @@ export class MapRenderer {
     const vis = visibleBounds(view);
     // Places found in the part of a country in view hold for that view; while the view is moving they
     // are kept for as long as they stay in view (the names then travel with the map instead of sliding over it).
-    const held = this.holdNames ? this.viewSpotCache : null;
-    if (view.key !== this.viewSpotKey) { if (held) this.viewSpotCache = new Map(); else this.viewSpotCache.clear(); this.viewSpotKey = view.key; }
+    let held = this.holdNames ? this.viewSpotCache : null;
+    if (view.key !== this.viewSpotKey) {
+      const same = mapOfView(view.key) === mapOfView(this.viewSpotKey), before = this.viewSpotAside;
+      if (same) {
+        // (D666) The same map with more or less of it round the camera's frame (Work turned to Plan, or back): every name
+        // stays where it was. Each of the two keeps its own places, so that turning back finds them as they were.
+        this.viewSpotAside = { key: this.viewSpotKey, spots: this.viewSpotCache };
+        this.viewSpotCache = before?.key === view.key ? before.spots : new Map([...this.viewSpotCache].filter(([, pl]) => pl.count > 0));
+        held = null;
+      } else {
+        if (held || before) this.viewSpotCache = new Map(); else this.viewSpotCache.clear();
+        this.viewSpotAside = null;
+      }
+      this.viewSpotKey = view.key;
+    }
     const margin = LABEL_MARGIN;
     const onScreen = (p: [number, number] | null) => !!p && p[0] >= view.width * margin && p[0] <= view.width * (1 - margin) && p[1] >= view.height * margin && p[1] <= view.height * (1 - margin);
     const landOk = mask ? (lon: number, lat: number) => mask.onLand(lon, lat) : null;
@@ -6287,6 +6352,11 @@ export class MapRenderer {
       if (quick) this.lastApproximate = true;
       let pl = this.chooseLines(this.placePiece(piece, view, text, st, landOk, quick ? `${ck}|quick` : ck, this.spotCache, false, 2 * natural, 0, quick ? 12 : 1, mask), wanted, scale, view.unit);
       let p = pl ? view.projection([pl.lon, pl.lat]) as [number, number] | null : null;
+      // (D666) A name that stood in the part in view stands there still when the frame shows more of the same map.
+      if (this.viewSpotAside && pl && onScreen(p)) {
+        const was = this.viewSpotCache.get(`${ck}|view${fineLand ? '|fine' : ''}`), stay = was && this.chooseLines(was, wanted, scale, view.unit), q = stay ? view.projection([stay.lon, stay.lat]) as [number, number] | null : null;
+        if (stay && q && onScreen(q) && (stay.font * scale) / view.unit >= MIN_VIEW_LABEL) return { pos: [stay.lon, stay.lat], fontPx: stay.font * scale, lines: stay.lines };
+      }
       // The best place is off screen while part of the territory is in view (zoomed in on a large
       // country): place the label in the part that is in view.
       if ((!pl || !onScreen(p)) && vis !== null && boxIntersects(piece.box, vis)) {

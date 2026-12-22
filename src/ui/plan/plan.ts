@@ -1,0 +1,215 @@
+// The plan as it is worked on (D667): the notes in hand, kept as they are written (domain/plan.ts has their rules).
+//
+// A state of its own beside the app's store: a letter typed in a note draws that note again and nothing else. One plan for
+// each project, and one of loose notes for the start window (its key is null). What is written is on the disk within a
+// second, nothing asked and nothing said; if it cannot be written it is kept in this browser and brought back at the next
+// opening. Another window's notes are taken in when this one is looked at again, and as either of the two is saved.
+import { useSyncExternalStore } from 'react';
+import { Api } from '../api.ts';
+import { store } from '../store.ts';
+import { compare, instant } from '../../core-time/index.ts';
+import {
+  NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
+  type PlanBook, type PlanLine, type PlanNote, type PlanPlace,
+} from '../../domain/plan.ts';
+import { forgetPlanHand, onTurn, planning, turn } from './turn.ts';
+
+export interface PlanNow {
+  /** The project's id; null: the notes that belong to none. */
+  key: string | null;
+  book: PlanBook;
+  /** The note in hand. */
+  at: string;
+  line: PlanLine;
+  /** What is looked for in the notes. */
+  find: string;
+  /** What the hand would do now, on the bottom line (null: what can be done at all). */
+  says: string | null;
+  /** The notes across the whole window. */
+  full: boolean;
+  /** Asked of the page: the cursor into this note (at its end, or where it was). A new one each time it is asked. */
+  hand: { id: string; end?: number | boolean } | null;
+}
+interface Kept { rev: number; dirty: boolean; saving: Promise<void> | null; timer: number; read: Promise<void> | null; failed: boolean }
+
+const plans = new Map<string | null, PlanNow>(), files = new Map<string | null, Kept>();
+const fresh = (key: string | null): PlanNow => { const book = withLine(NO_PLAN, Date.now()); return { key, book, at: book.notes[0].id, line: NO_STEPS, find: '', says: null, full: false, hand: null }; };
+let now: PlanNow = fresh(null);
+plans.set(null, now);
+const listeners = new Set<() => void>();
+export const planNow = (): PlanNow => now;
+export function usePlan(): PlanNow {
+  return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => now);
+}
+/** Part of the plan, for a place that must not draw itself again at every letter. */
+export function usePlanPart<T>(part: (p: PlanNow) => T): T {
+  return useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => part(now));
+}
+function put(p: Partial<PlanNow>, key = now.key): void {
+  const was = plans.get(key)!, next = { ...was, ...p };
+  plans.set(key, next);
+  if (now.key !== key) return;
+  now = next;
+  for (const f of listeners) f();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Kept on the disk.
+
+const STASH = 'mapmaker.plan.';
+const stashOf = (key: string | null) => `${STASH}${key ?? ''}`;
+function stash(key: string | null): void { try { localStorage.setItem(stashOf(key), JSON.stringify(bookToKeep(plans.get(key)!.book, Date.now()))); } catch { /* no room: the next try to save says so */ } }
+function stashed(key: string | null): PlanBook | null { try { const t = localStorage.getItem(stashOf(key)); return t ? readBook(JSON.parse(t)) : null; } catch { return null; } }
+function unstash(key: string | null): void { try { localStorage.removeItem(stashOf(key)); } catch { /* nothing kept */ } }
+
+const fileOf = (key: string | null): Kept => { let f = files.get(key); if (!f) files.set(key, (f = { rev: 0, dirty: false, saving: null, timer: 0, read: null, failed: false })); return f; };
+
+/** Notes written elsewhere (on the disk, by another window) taken in beside what is here. */
+function takeIn(key: string | null, there: PlanBook): void {
+  const p = plans.get(key)!, book = withLine(mergeBooks(p.book, there), Date.now());
+  if (book.notes.length === p.book.notes.length && book.notes.every((n, i) => n === p.book.notes[i]) && Object.keys(book.gone).length === Object.keys(p.book.gone).length) return;
+  put({ book, line: stepsWith(p.line, p.book, book), at: noteOf(book, p.at) ? p.at : book.notes[book.notes.length - 1].id }, key);
+}
+/** Read from the disk: at the first opening whole, later only if it was written since. */
+function read(key: string | null, first = false): Promise<void> {
+  const f = fileOf(key);
+  return (f.read ??= (async () => {
+    try {
+      const r = await Api.plan(key, first ? undefined : f.rev);
+      if (r && r.rev >= f.rev) { f.rev = r.rev; takeIn(key, readBook(r.book)); }
+      const mine = first ? stashed(key) : null;
+      if (mine) { takeIn(key, mine); f.dirty = true; void save(key); }
+    } catch { /* (The service is away: the bar at the bottom says so; the next look tries again.) */ } finally { f.read = null; }
+  })());
+}
+function save(key: string | null): Promise<void> {
+  const f = fileOf(key);
+  window.clearTimeout(f.timer);
+  if (f.saving) return f.saving;
+  if (!f.dirty) return Promise.resolve();
+  return (f.saving = (async () => {
+    try {
+      while (f.dirty) {
+        // (Not before the notes there have been read: they would be written over by an empty page.)
+        await f.read;
+        f.dirty = false;
+        const r = await Api.savePlan(key, f.rev, bookToKeep(plans.get(key)!.book, Date.now()));
+        f.rev = r.rev;
+        // (Another window wrote meanwhile: both together, and once more.)
+        if ('clash' in r) { takeIn(key, readBook(r.clash)); f.dirty = true; }
+      }
+      unstash(key);
+      f.failed = false;
+    } catch (e) {
+      f.dirty = true;
+      stash(key);
+      if (!f.failed) store.toast(`The notes could not be saved: ${(e as Error).message} They are kept on this computer, and saved as soon as it works.`, 'error');
+      f.failed = true;
+      f.timer = window.setTimeout(() => { void save(key); }, 5000);
+    } finally { f.saving = null; }
+  })());
+}
+/** The notes on the disk now (a version being kept, a project copied or closed: what was typed last is in it). */
+export const planSaved = (): Promise<void> => save(now.key);
+function changed(): void {
+  const f = fileOf(now.key), key = now.key;
+  f.dirty = true;
+  window.clearTimeout(f.timer);
+  f.timer = window.setTimeout(() => { void save(key); }, 600);
+}
+/** The plan of the project opened (null: no project, the loose notes). */
+export function openPlan(key: string | null): void {
+  if (key === now.key && files.has(key)) return;
+  if (now.key !== key) void save(now.key);
+  const known = plans.has(key);
+  if (!known) plans.set(key, fresh(key));
+  now = plans.get(key)!;
+  for (const f of listeners) f();
+  forgetPlanHand();
+  void read(key, !files.has(key) || !known);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Written, taken back, found.
+
+/** What is seen now: where a note begun now belongs. */
+export function placeNow(): PlanPlace | undefined {
+  const s = store, c = s.camera;
+  if (now.key === null || !s.world?.get('map_space', s.spaceId) || !Number.isFinite(s.time.day)) return undefined;
+  return { space: s.spaceId, day: s.time.day, ms: s.time.ms, branch: s.branch, camera: { lon: c.lon, lat: c.lat, zoom: c.zoom } };
+}
+/** A note changed, as a step that can be taken back (`kind`: typing goes on in one step while it does not pause). */
+export function changePlan(id: string, kind: string, change: (n: PlanNote) => PlanNote): void {
+  const t = Date.now(), book = changeNote(now.book, id, change, t, placeNow());
+  if (book === now.book) return;
+  put({ line: stepped(now.line, now.book, id, kind, t), book: withLine(book, t), at: id, says: null });
+  changed();
+}
+export const writeNote = (id: string, text: string): void => changePlan(id, 'typing', (n) => (n.text === text ? n : { ...n, text }));
+
+/** The last thing taken back, whatever it was (or put forward again), the cursor at the end of what changed. */
+export function planBack(forward = false): void {
+  const r = stepBack(now.line, now.book, now.at, forward);
+  if (!r) return;
+  const t = Date.now(), book = withLine(backTo(r.book, now.book, t), t), at = noteOf(book, r.at) ? r.at! : noteOf(book, now.at) ? now.at : book.notes[book.notes.length - 1].id;
+  const was = noteOf(now.book, at)?.text ?? '', is = noteOf(book, at)!.text;
+  put({ book, line: r.line, at, says: null, find: '', hand: { id: at, end: was === is ? undefined : endOfChange(was, is) } });
+  changed();
+}
+
+/** A note taken in hand. `go`: its map and its date with it; `end`: the cursor at its end. */
+export function pickNote(id: string, { go = false, end = false }: { go?: boolean; end?: boolean } = {}): void {
+  const n = noteOf(now.book, id);
+  if (!n) return;
+  if (id !== now.at || now.says || end) put({ at: id, says: null, ...(end ? { hand: { id, end } } : {}) });
+  if (go && n.place) goTo(n.place);
+}
+function goTo(p: PlanPlace): void {
+  const s = store, w = s.world;
+  if (!w?.get('map_space', p.space)) return;
+  if (p.space !== s.spaceId) s.openMap(p.space);
+  if (p.branch && p.branch !== s.branch && w.get('branch', p.branch)) s.setBranch(p.branch);
+  const t = instant(p.day, p.ms);
+  if (compare(t, s.time)) { if (s.historyPlay.on) s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime(t); }
+}
+/** The next note: the line that waits at the end. */
+export function nextNote(): void {
+  const id = now.book.notes[now.book.notes.length - 1].id;
+  put({ at: id, says: null, find: '', hand: { id, end: true } });
+}
+export function takeNoteAway(id: string): void {
+  const t = Date.now(), i = now.book.notes.findIndex((n) => n.id === id);
+  if (i < 0 || isBlank(now.book.notes[i])) return;
+  const book = withLine(removeNote(now.book, id, t), t), at = book.notes[Math.min(i, book.notes.length - 1)].id;
+  put({ line: stepped(now.line, now.book, id, 'remove', t), book, at, hand: { id: at, end: true }, says: 'The note is gone · Ctrl+Z: back' });
+  changed();
+}
+export const findInNotes = (find: string): void => put({ find });
+export const planSays = (says: string | null): void => { if (says !== now.says) put({ says }); };
+export const notesFull = (full = !now.full): void => put({ full });
+
+/** (The software's own Find) a note opened: Plan turned to, the note in hand. */
+export function openNote(id: string): void {
+  put({ find: '' });
+  pickNote(id, { go: true, end: true });
+  forgetPlanHand();
+  if (!planning()) turn(true);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The turn, and the window left and looked at again.
+
+/** The cursor waits in a fresh line after half an hour away or on a new day. */
+function freshLine(): void {
+  const at = noteToWriteIn(now.book, now.at, Date.now());
+  if (at && at !== now.at) { put({ at }); forgetPlanHand(); }
+}
+if (typeof window !== 'undefined') {
+  onTurn((on) => {
+    if (on) { freshLine(); put({ says: null }); void read(now.key); } else void save(now.key);
+  });
+  window.addEventListener('focus', (e) => { if (e.target === window) void read(now.key); });
+  window.addEventListener('blur', (e) => { if (e.target === window) void save(now.key); });
+  // (Closing: what is not on the disk yet is kept here first, then sent on its way.)
+  window.addEventListener('pagehide', () => { for (const [key, f] of files) if (f.dirty || f.saving) { stash(key); f.dirty = true; void save(key); } });
+}

@@ -21,6 +21,7 @@ import { WhenSwitch } from './Territory.tsx';
 import { MenuBar } from '../shell/MenuBar.tsx';
 import { STAR_MENUS } from '../commands.ts';
 import { Icon } from '../components/Icon.tsx';
+import { SideSwitch } from '../plan/PlanNotes.tsx';
 
 /**
  * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
@@ -97,7 +98,7 @@ export function TopBar() {
       <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
-      {star && <button title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
+      {star && <button className="plan-hide" title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
       </span>
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
@@ -106,15 +107,16 @@ export function TopBar() {
           <button className="icon-only" onClick={() => stepChange(-1)} title={hasChange(-1) ? 'Previous change' : 'No earlier change'} disabled={s.mode !== 'world' || !hasChange(-1)}><Icon name="to-start" /></button>
           <DateField value={s.time} onChange={(t) => t && s.mode === 'world' && s.setTime(t)} testId="current-date" />
           <button className="icon-only" onClick={() => stepChange(1)} title={hasChange(1) ? 'Next change' : 'No later change'} disabled={s.mode !== 'world' || !hasChange(1)}><Icon name="to-end" /></button>
-          {star && s.starMode === 'territory' && <WhenSwitch />}
+          {star && s.starMode === 'territory' && <span className="plan-hide"><WhenSwitch /></span>}
         </div>
       )}
       <div className="spacer" />
       {star && <button className="icon-only" title={keyWords('Search: any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} aria-label="Search" onClick={() => s.set({ palette: true })} data-testid="open-palette"><Icon name="search" /></button>}
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
-      {conflicts.length > 0 && <button className="warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      <SideSwitch />
     </header>
   );
 }

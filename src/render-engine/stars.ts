@@ -1,7 +1,7 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel, standPoint } from './camera.ts';
+import { lightYearsPerPixel, standPoint, cornerReach } from './camera.ts';
 import { laneArc, type StarMapSettings } from '../world-model/star-map.ts';
 import type { Star, StarClass, StarScene } from '../world-model/stars.ts';
 import type { Look, StarLook } from '../star-look/look.ts';
@@ -133,8 +133,8 @@ export function starPoint(view: View, s: Pick<Star, 'lon' | 'lat' | 'height'>): 
 /** Stars on screen, faintest first so bright stars end on top. */
 function place(view: View, stars: Star[], scene: StarScene, look: Look): Placed[] {
   const out: Placed[] = [];
-  const reach = Math.hypot(view.width, view.height) / 2 + 40 * view.unit;
-  const cx = view.width / 2, cy = view.height / 2;
+  const reach = cornerReach(view) + 40 * view.unit;
+  const cx = view.cx, cy = view.cy;
   const tint = look.num('depth.tint'), tintReach = look.num('depth.tintReach');
   for (const s of stars) {
     const f = standPoint(view, s.lon, s.lat, 0);

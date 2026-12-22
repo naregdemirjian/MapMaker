@@ -13,6 +13,8 @@ import { BranchesDialog } from './components/Branches.tsx';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { StudioBar, StatusBar } from './shell/Shell.tsx';
+import { PlanLine, PlanPortal } from './plan/PlanNotes.tsx';
+import './plan/plan-keys.ts';
 import { DockArea } from './shell/Dock.tsx';
 import { hasTools } from './shell/studios.ts';
 import { arrowStep, stepDate } from '../core-time/steps.ts';
@@ -205,8 +207,6 @@ export function App() {
         if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
         // (Ctrl+A never turns the whole window's words blue; in the Stars mode it chooses every star, StarMapView.)
         if (mod && !e.altKey && e.key.toLowerCase() === 'a') e.preventDefault();
-        // (D501) The map alone, and back: the same key as on every other map.
-        if (!mod && !e.altKey && e.key === '\\') { e.preventDefault(); store.toggleBare(); }
         // (dialogs-110, D552) The keyboard shortcuts, here too.
         if (!mod && !e.altKey && e.key === '?') { e.preventDefault(); store.set({ dialog: 'shortcuts' }); }
         starKeys(e, mod);
@@ -358,7 +358,7 @@ export function App() {
   }, []);
 
   const oneRow = useOneRow();
-  if (!s.world) return <><ProjectsPage /><AskDialog /><ElsewhereNotice /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
+  if (!s.world) return <><ProjectsPage /><PlanPortal /><AskDialog /><ElsewhereNotice /><ContextMenu /><Messages />{s.busy && <BusyCover text={s.busy} />}</>;
   const page = s.pageNow();
   // (D390) On a flat map the building tools and their choices are at the left: no bars for them along the top.
   const left = buildToolsLeft(s);
@@ -378,12 +378,13 @@ export function App() {
             changes (flatcity-108 hid it with Select, and the map jumped by its height at each change of tool).
             (looks-48, D553) Not in the Globe view, where tools do not draw. */}
         {/* (space-115, D583) Nor where Select is the only tool in Map Studio (maps of space, blank planets): the rail is gone there too. */}
-        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && !(page === 'map' && s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select')) && <ToolOptions />}
+        {!s.bare && hasTools(page) && !s.globeShown() && (!left || s.recordEventId) && !(page === 'map' && s.world && toolsFor(s.world, s.spaceId, 'map').every((t) => t.id === 'select')) && <div className="options-slot"><ToolOptions /><PlanLine /></div>}
         <DockArea />
         {!s.bare && <StatusBar />}
         <HistoryPlayer />
         <ShotPlayer />
       </>}
+      <PlanPortal />
       <EditPrompt />
       <ColourSwatches />
       {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}

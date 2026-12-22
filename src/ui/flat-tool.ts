@@ -48,7 +48,7 @@ const flatHere = () => { const sp = store.world?.get('map_space', store.spaceId)
 export function toPlan(view: View, p: Pt): Pt | null {
   const sp = store.world?.get('map_space', store.spaceId);
   if (!sp) return null;
-  const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+  const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
   const x = planXform(view, radiusOf(sp));
   return [(ux - x.e) / x.a, (x.f - uy) / x.a];
 }
@@ -56,7 +56,7 @@ export function toPlan(view: View, p: Pt): Pt | null {
 function toScreen(view: View, x: number, y: number): Pt {
   const sp = store.world!.get('map_space', store.spaceId)!;
   const t = planXform(view, radiusOf(sp));
-  const q = rotatePoint(t.e + x * t.a, t.f - y * t.a, view.width / 2, view.height / 2, view.rotation);
+  const q = rotatePoint(t.e + x * t.a, t.f - y * t.a, view.cx, view.cy, view.rotation);
   return [q[0], q[1]];
 }
 const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
@@ -104,7 +104,7 @@ export function flatThingsAt(view: View, p: Pt, first = false): string[] {
   const q = toPlan(view, p);
   if (!q) return [];
   const out: string[] = [];
-  const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+  const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
   const mpp = metresPerPx(view), tol = 5 * mpp;
   // (The things kept singly, and those of the squares under the pointer, D391: last, so that what was drawn by hand
   // over a city's made things is chosen first.)
@@ -1821,7 +1821,7 @@ async function placePicture(view: View, p: Pt, q: Pt): Promise<void> {
   const long = Math.max(here.f.width, here.f.height);
   let thing: NewThing;
   if (pic.mode === 'screen') {
-    const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
     // (A quarter of the frame across, or less: a small picture at its own size, D386.)
     const img = imageNow(pic.file), w = img?.naturalWidth ? Math.min(0.25, Math.max(0.03, img.naturalWidth / view.width)) : 0.25;
     thing = { kind: 'picture', props: { file: pic.file, on: 'screen', w, opacity: pic.opacity, blend: pic.blend }, geom: [ux / view.width, uy / view.height] };

@@ -84,8 +84,8 @@ export class Arrangement {
   readonly faces = new Map<number, FaceRow>();
   private readonly ids: IdSource;
   private readonly vec = new Map<number, Vec3>();
-  private readonly vgrid = new SpatialGrid();
-  private readonly sgrid = new SpatialGrid();
+  private vgrid = new SpatialGrid();
+  private sgrid = new SpatialGrid();
   private readonly incident = new Map<number, Set<number>>();
   private readonly pairIndex = new Map<string, number>();
   private log: Map<string, RowChange> | null = null;
@@ -152,6 +152,31 @@ export class Arrangement {
     arr.touched = [];
     arr.touchedBase = 0;
     return arr;
+  }
+
+  /**
+   * (D666) A copy to try changes on, which this map never learns of: made from what this one has already worked out,
+   * several times quicker than reading the rows again. Rows are shared (they are replaced, never changed in place), as is
+   * every list that is only ever made anew; what is changed in place is copied. `ids` numbers what is made in the copy.
+   */
+  clone(ids: IdSource): Arrangement {
+    const t = this.topology(), to = new Arrangement(this.spaceId, this.rootFace, ids);
+    const fill = <K, V>(from: Map<K, V>, into: Map<K, V>, own?: (v: V) => V) => { if (own) for (const [k, v] of from) into.set(k, own(v)); else for (const [k, v] of from) into.set(k, v); };
+    fill(this.vertices, to.vertices); fill(this.segments, to.segments); fill(this.faces, to.faces);
+    fill(this.vec, to.vec); fill(this.pairIndex, to.pairIndex);
+    fill(this.incident, to.incident, (s) => new Set(s));
+    fill(this.kids, to.kids, (l) => l.slice());
+    for (const f of this.leaves) to.leaves.add(f);
+    to.leafList = this.leafList;
+    to.vgrid = this.vgrid.clone(); to.sgrid = this.sgrid.clone();
+    to.topo = {
+      next: new Map(t.next), cycleOf: new Map(t.cycleOf), cycles: new Map(t.cycles), minHE: new Map(t.minHE), cycleLabel: new Map(t.cycleLabel), outgoing: new Map(t.outgoing),
+      facesCycles: new Map([...t.facesCycles].map(([k, v]) => [k, new Set(v)])), faceStamps: new Map(t.faceStamps), version: t.version,
+    };
+    to.holeFlag = new Map(this.holeFlag); to.holes = new Set(this.holes);
+    to.nextCycleId = this.nextCycleId; to.cycleData = new Map(this.cycleData); to.stampSeq = this.stampSeq;
+    to.revision = to.changedFrom = this.revision;
+    return to;
   }
 
   // ---------------------------------------------------------------- parcels: rows, lineage, what was touched

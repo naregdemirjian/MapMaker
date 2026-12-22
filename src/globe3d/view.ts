@@ -139,6 +139,11 @@ export class GlobeView {
   private path: { start: PathStart; seconds: number } | null = null;
   /** (D448) A film is being made: nothing else is drawn meanwhile. */
   private filming = false;
+  /**
+   * (D666) The view's own frame, in the middle of a box that shows more round it (Plan's, D662): its width and height
+   * (the page's pixels). The view, its field of view with it, stays that frame's: the globe keeps its size on the screen.
+   */
+  private own: [number, number] | null = null;
 
   constructor(host: HTMLElement, o: GlobeViewOptions = {}) {
     this.host = host;
@@ -264,7 +269,7 @@ export class GlobeView {
     const date = new Date(time), w = this.world(), m = A.moment(date), cam = this.cameraFor(view, date, w), earth = w.id === 'earth';
     const moon = earth ? m.moon : null;
     const pole = moon ? A.normalize(A.cross(moon, A.moonPosition(m.jdTT + 1 / 24))) : null;
-    return { eye: cam.eye, right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov, world: w.id, R: w.R, sun: earth ? m.sun : w.sun(m.jdTT), moon, moonPole: pole, time };
+    return { eye: cam.eye, right: cam.right, up: cam.up, fwd: cam.fwd, fov: cam.fov, world: w.id, R: w.R, sun: earth ? m.sun : w.sun(m.jdTT), moon, moonPole: pole, time, own: this.own ? this.shownSize() : undefined };
   }
 
   /** (D448) Whether the camera may go on out past the Moon to the galaxy: round the Earth and the planets, not the project's invented one. */
@@ -368,10 +373,10 @@ export class GlobeView {
   mapShown(slot: 'base' | 'detail'): { key: string; kind: MapPicture | '' } { const m = this.maps[slot]; return { key: m.key, kind: m.kind }; }
 
   /** What the globe shows of the Earth now (D445): for the map's sharper picture of it. */
-  footprintNow(): C.Footprint | null { const [W, H] = this.size(); return C.footprint(this.view, W, H); }
+  footprintNow(): C.Footprint | null { const [W, H] = this.size(); return C.footprint(this.seen(), W, H); }
 
   /** Where places are on the globe as drawn now, for drawing over it. */
-  projectorNow(): [C.Projector, number, number] { const [W, H] = this.size(); return [C.projector(this.view, W, H), W, H]; }
+  projectorNow(): [C.Projector, number, number] { const [W, H] = this.size(); return [C.projector(this.seen(), W, H), W, H]; }
 
   // ---------------------------------------------------------------- drawing
   /** Something changed: draw a quick frame now and a sharp one when still. */
@@ -381,8 +386,31 @@ export class GlobeView {
     this.raf = requestAnimationFrame((t) => { this.raf = 0; this.tick(t); });
   }
 
-  /** The size the globe is drawn at now (pixels of the screen). */
-  shownSize(): [number, number] { return this.size(); }
+  /** (D666) The view's own frame in its box (none: the whole box): drawn at once, in the same picture on the screen as the box's own change. */
+  setOwnFrame(own: [number, number] | null): void {
+    if (own?.[0] === this.own?.[0] && own?.[1] === this.own?.[1]) return;
+    this.own = own;
+    this.touch();
+    if (!this.raf) return;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.tick(performance.now());
+  }
+
+  /** The view as the whole box shows it: its field of view as much wider as the box is. */
+  private seen(): C.View {
+    const v = this.view;
+    if (!this.own) return v;
+    return { ...v, fov: (2 * Math.atan(Math.tan((v.fov * Math.PI) / 360) * (this.size()[0] / this.shownSize()[0])) * 180) / Math.PI };
+  }
+
+  /** The size of the view's own frame now (pixels of the screen). */
+  shownSize(): [number, number] {
+    const [W, H] = this.size(), o = this.own;
+    if (!o) return [W, H];
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    return [Math.max(16, Math.round(o[0] * dpr)), Math.max(16, Math.round(o[1] * dpr))];
+  }
 
   private size(): [number, number] {
     const r = this.host.getBoundingClientRect();
@@ -519,10 +547,11 @@ export class GlobeView {
     if (!sharp) this.adapt(now);
     else this.frameGaps = [];
     const quality: Quality = sharp ? { ...SHARP, scale: 1 } : { ...QUICK, scale: this.scale };
-    this.renderer.render(this.frame(W, H), quality, this.renderer.software && sharp ? 8 : 1);
+    const seen = this.seen();
+    this.renderer.render(this.frame(W, H, seen), quality, this.renderer.software && sharp ? 8 : 1);
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
-    this.o.onFrame?.(C.projector(this.view, W, H), W, H, this.farCamera());
+    this.o.onFrame?.(C.projector(seen, W, H), W, H, this.farCamera(seen));
     if (sharp) { this.lastSharp = performance.now(); this.moving = false; }
     this.lastFrameAt = now;
     // Keep drawing while anything moves; once still, one more frame (the sharp one) after a pause.
@@ -566,7 +595,8 @@ export class GlobeView {
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
       const p = this.pointer;
-      this.view = p.look ? C.look(this.view, c.width, x - p.x, y - p.y) : C.drag(this.view, c.width, c.height, p.x, p.y, x, y);
+      const seen = this.seen();
+      this.view = { ...(p.look ? C.look(seen, c.width, x - p.x, y - p.y) : C.drag(seen, c.width, c.height, p.x, p.y, x, y)), fov: this.view.fov };
       const st = this.path?.start.station;
       if (this.path && st) this.path.start = { ...this.path.start, station: { ...st, look: lookOn(st, this.view, this.settings.time, this.world()) } };
       p.x = x; p.y = y;
@@ -586,7 +616,7 @@ export class GlobeView {
     c.addEventListener('dblclick', (e) => {
       if (e.button !== 0 || e.shiftKey) return;
       const [x, y] = at(e);
-      this.goTo(C.zoom(C.drag(this.view, c.width, c.height, x, y, c.width / 2, c.height / 2), 4, this.topAlt()), false, 700);
+      this.goTo(C.zoom({ ...C.drag(this.seen(), c.width, c.height, x, y, c.width / 2, c.height / 2), fov: this.view.fov }, 4, this.topAlt()), false, 700);
     });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();

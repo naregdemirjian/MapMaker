@@ -50,7 +50,8 @@ function pinhole(c: FarCamera, W: number, H: number, toCam: (p: Vec3) => Vec3, a
   // rounded far below a pixel, so that the same view in the numbers' last digits is the same.)
   const ang = (x: number) => Math.round(x * 1e6) / 1e6, q = Math.hypot(key[0], key[1], key[2]) * 1e-9 || 1, at = (x: number) => Math.round(x / q);
   const camera: Camera = { lon: ang(Math.atan2(axes[2][1], axes[2][0])), lat: ang(Math.asin(Math.max(-1, Math.min(1, axes[2][2])))), zoom: 0, rotation: ang(Math.atan2(axes[1][0], axes[1][1])), projection: 'equirectangular', target: [at(key[0]), at(key[1]), at(key[2])] };
-  return { camera, width: W, height: H, unit: W / 1920, scale: (f * unitKm) / near, project, right: axes[0], up: axes[1], forward: axes[2], target: [0, 0, 0] };
+  const [w, h] = c.own ?? [W, H];
+  return { camera, width: W, height: H, own: c.own && { x: (W - w) / 2, y: (H - h) / 2, w, h }, unit: w / 1920, scale: (f * unitKm) / near, project, right: axes[0], up: axes[1], forward: axes[2], target: [0, 0, 0] };
 }
 
 /** The look of the maps over the globe: as photographed (the planets as their pictures, stars as points of light). */

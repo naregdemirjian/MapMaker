@@ -53,6 +53,9 @@ New files of the area are yours too: name them so that it shows.
   is theirs).
 - **Star maps**, **flat maps** and **galaxies** have looks of their own (`src/star-look/`, `FlatLooks.tsx`,
   `GalaxyLook.tsx`): theirs.
+- **Disasters** (area 12, made 22 December after your plan): what a disaster is and how it is drawn is theirs
+  (`src/domain/disasters.ts`, `Disasters.tsx`, `Fields.tsx`). Your plan's step 3 (the detonation's looks) stands as
+  agreed and may change `DisasterLook` and the strike's drawing; their page tells them to keep clear while it runs.
 - The drawing itself is in the shared `map-renderer.ts`.
 
 ## Read first

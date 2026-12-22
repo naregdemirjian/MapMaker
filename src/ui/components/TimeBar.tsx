@@ -16,6 +16,7 @@ import { calendarNow } from '../calendar-now.ts';
 import { snap } from '../timeline-layout.ts';
 import { inkOn } from '../ink.ts';
 import { openMenu } from './ContextMenu.tsx';
+import { planning, useSides } from '../plan/turn.ts';
 import { wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { eventFacts } from '../../domain/event-table.ts';
@@ -45,7 +46,7 @@ function RecordChooser() {
   const near = all.length > 12 ? all.map((x) => ({ x, d: Math.abs(x.start_day - s.time.day) })).sort((a, b) => a.d - b.d).slice(0, 8).map((o) => o.x).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms) : [];
   const opt = (e: (typeof all)[number]) => <option key={e.id} value={e.id}>{e.name} · {cal.format(fromStore(e.start_day, e.start_ms), 'year')}</option>;
   return (
-    <span className={`tb-record ${rec ? 'on' : ''}`} title={rec ? `What you draw goes into "${rec.name}", without asking` : 'Choose an event: what you draw goes into it (type any word of its name)'}>
+    <span className={`tb-record plan-hide ${rec ? 'on' : ''}`} title={rec ? `What you draw goes into "${rec.name}", without asking` : 'Choose an event: what you draw goes into it (type any word of its name)'}>
       <span className="tb-rec-dot" aria-hidden="true"><Icon name="record" size={12} /></span>
       {rec && <span className="tb-rec-label">Recording into</span>}
       <select value={rec?.id ?? ''} onChange={(e) => s.recordInto(e.target.value || null)} onKeyDown={(e) => findByAnyWord(e, (v) => s.recordInto(v || null))} aria-label="The event what you draw goes into" data-testid="timebar-record">
@@ -106,7 +107,7 @@ const LEAST = 36;
 
 /** The strip: the changes near the date, the event recorded into (or chosen), the date. */
 function TimeStrip() {
-  const s = useLive();
+  const s = useLive(), plan = useSides().on;
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [w, setW] = useState(600);
   const [H, setH] = useState(LEAST);
@@ -161,7 +162,7 @@ function TimeStrip() {
     const c = ref.current;
     if (!c) return;
     // (Drawn again only when something it shows changes: not as the map is moved.)
-    const key = [w, H, start, end, s.time.day, s.time.ms, hover, ev?.id, ev?.name, ys, ye, ev?.type_id, s.recordEventId, world.serial, world.tableRevision('event_type'), world.tableRevision('effect'), s.engine?.revision ?? 0, own, ownColour, cal.name].join('|');
+    const key = [w, H, start, end, s.time.day, s.time.ms, hover, ev?.id, ev?.name, ys, ye, ev?.type_id, s.recordEventId, world.serial, world.tableRevision('event_type'), world.tableRevision('effect'), s.engine?.revision ?? 0, own, ownColour, cal.name, plan].join('|');
     if (drawn.current === key) return;
     drawn.current = key;
     const dpr = window.devicePixelRatio || 1;
@@ -211,7 +212,7 @@ function TimeStrip() {
       }
     }
     // (D539, history-124) A new project's strip says what it is for.
-    if (!times.length && !ev) {
+    if (!times.length && !ev && !plan) {
       ctx.fillStyle = '#6a6a6a';
       const t = 'Changes you draw show here', tw = ctx.measureText(t).width;
       ctx.fillText(t, (w - tw) / 2, mid);
@@ -294,7 +295,7 @@ function TimeStrip() {
         const t = timeAt(local(e)), day = calendarNow().format(t, 'day');
         openMenu(e, [
           { label: `Go to ${day}`, testId: 'strip-go-here', run: () => store.setTime(t) },
-          { label: `New event on ${day}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
+          ...(planning() ? [] : [{ label: `New event on ${day}…`, run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } }]),
           'divider',
           { label: 'Show the whole history', run: () => { store.fitTimeline(); store.notify(); } },
         ]);
@@ -332,7 +333,7 @@ export function TimeBar() {
       <div className="tb-row">
         {!studio && <>
           <RecordChooser />
-          <button className="small" onClick={() => s.set({ dialog: 'new-event' })} title="New event at this date, recording what you draw" data-testid="timebar-new-event">+ Event</button>
+          <button className="small plan-hide" onClick={() => s.set({ dialog: 'new-event' })} title="New event at this date, recording what you draw" data-testid="timebar-new-event">+ Event</button>
         </>}
         {!full && <>
         {!studio && <span className="vsep" />}

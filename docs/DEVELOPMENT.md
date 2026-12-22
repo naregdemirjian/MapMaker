@@ -9,6 +9,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D667** (22 December): Plan mode's stage 2, the notes: `src/domain/plan.ts` (the rules), `src/ui/plan/{plan.ts,PlanNotes.tsx}`,
+  `/api/plan` and `/api/projects/:id/plan` (a file beside the project's, `plan.json`; never in the project, its undo or an export).
+- **D666** (22 December): Plan mode's stage 1: every room has a Work and a Plan side, turned over by `\` or the switch at the top
+  right. `src/ui/plan/turn.ts` (the turn, the key, `useMapBox`), `rest.ts` (what stays is looked at only: `data-looks`), CSS words
+  `plan-only`, `plan-away`, `plan-hide`, `at-rest`. **A new control that changes the project must be away or at rest in Plan; a
+  new kind of map takes its size from `useMapBox`.**
 - **D665** (22 December): the tidy-up's stages 3 to 5. The window's frame (one-row top bar, tabs on one row, the Time bar's
   own handle, zoom buttons joined), every panel, window, the start, the star maps, flat maps and Planet Studio on one set of
   rules (`--edge`, sections, forms, rows); a project opens with its map filling its room. The rules stand in

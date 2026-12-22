@@ -6,7 +6,7 @@
 // a picture as large as wanted. Close in, a finer map of the part of the disc in view is painted besides (D435), so
 // that a close view is as sharp as a far one. Where WebGL2 or float targets are missing there is no volume (the
 // caller draws the galaxy's flat picture instead).
-import type { SpaceView, Vec3 } from './space-view.ts';
+import { ownFrame, type SpaceView, type Vec3 } from './space-view.ts';
 import { drawnModel, galaxyLookOf, noiseSeedOf, type GalaxyModel, type GalaxySettings, type StudioModel } from './galaxy.ts';
 import type { GalaxyLook } from './galaxy-design.ts';
 import { starCloudsOf, CLOUD_FLOATS } from './galaxy-clouds.ts';
@@ -83,11 +83,11 @@ export interface GalaxyShot {
 
 /** A view (`k` device pixels to one of the view's) as the graphics card takes it. */
 export function shotOf(view: SpaceView, k = 1): GalaxyShot {
-  const r = (view.camera.rotation * Math.PI) / 180;
+  const r = (view.camera.rotation * Math.PI) / 180, o = ownFrame(view);
   return {
     width: Math.max(1, Math.ceil(view.width * k)), height: Math.max(1, Math.ceil(view.height * k)),
     eye: view.eye ?? [view.target[0], view.target[1], 1e7], right: view.right, up: view.up, fwd: view.forward,
-    focal: (view.focal ?? 1) * k, centre: [(view.width * k) / 2, (view.height * k) / 2], rot: [Math.cos(r), Math.sin(r)],
+    focal: (view.focal ?? 1) * k, centre: [(o.x + o.w / 2) * k, (o.y + o.h / 2) * k], rot: [Math.cos(r), Math.sin(r)],
     ortho: view.chart ? [1, view.target[0], view.target[1], view.scale * k] : [0, 0, 0, 0],
   };
 }

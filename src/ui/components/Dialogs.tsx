@@ -933,7 +933,7 @@ export function AskDialog() {
   const done = (value: string | null) => { s.set({ ask: null }); a.resolve(value); };
   return (
     <Modal title={a.title} onClose={() => done(null)}>
-      <label>{a.label}<input autoFocus value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) done(v.trim()); if (e.key === 'Escape') done(null); }} data-testid="ask-input" /></label>
+      <label>{a.label}<input autoFocus data-path={/folder/i.test(a.label) || undefined} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) done(v.trim()); if (e.key === 'Escape') done(null); }} data-testid="ask-input" /></label>
       <div className="modal-actions"><button onClick={() => done(null)}>Cancel</button><button className="primary" disabled={!v.trim()} onClick={() => done(v.trim())} data-testid="ask-ok">{a.ok}</button></div>
     </Modal>
   );
