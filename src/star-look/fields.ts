@@ -20,7 +20,7 @@ export const CATEGORIES: Category[] = [
   { id: 'routes', name: 'Routes', note: 'For each kind of route: line, dashes, arrows, glow, arcs, labels, the traveller' },
   { id: 'places', name: 'Places and regions', note: 'Symbols of places, free text, range rings, the clouds and edges of regions' },
   { id: 'legend', name: 'Legend and titles', note: 'Title block, legend, scale bar, compass, date stamp' },
-  { id: 'depth', name: 'Depth', note: 'Heights, stalks, tilt view' },
+  { id: 'depth', name: 'Depth', note: 'Heights, stalks, 3D' },
   { id: 'motion', name: 'War fronts', note: 'The colour and glow of a sweeping war front (how a change plays is chosen in Territory)' },
 ];
 
@@ -274,12 +274,12 @@ export const FIELDS: LookField[] = [
   { key: 'depth.stalkColour', cat: 'depth', group: 'Stalks', label: 'The colour', hint: 'The colour of every stalk', type: 'color', when: ['depth.stalks', ['one']] },
   { key: 'depth.stalkOpacity', cat: 'depth', group: 'Stalks', label: 'Strength', hint: 'How strongly stalks show', type: 'num', ...pc },
   { key: 'depth.stalkWidth', cat: 'depth', group: 'Stalks', label: 'Width', hint: 'How heavy the stalks are', type: 'num', min: 0.5, max: 4, step: 0.1, more: true },
-  { key: 'depth.feet', cat: 'depth', group: 'Stalks', label: 'Mark where each stands', hint: 'In the tilt view: a small mark on the map under (or over) each star that has a stalk', type: 'bool', more: true },
-  { key: 'depth.restStalks', cat: 'depth', group: 'Stalks', label: 'Stalks of the other stars', hint: 'In the tilt view: how strongly the stars not chosen above show a stalk. At 0 they have none', type: 'num', ...pc, more: true },
+  { key: 'depth.feet', cat: 'depth', group: 'Stalks', label: 'Mark where each stands', hint: 'In 3D: a small mark on the map under (or over) each star that has a stalk', type: 'bool', more: true },
+  { key: 'depth.restStalks', cat: 'depth', group: 'Stalks', label: 'Stalks of the other stars', hint: 'In 3D: how strongly the stars not chosen above show a stalk. At 0 they have none', type: 'num', ...pc, more: true },
   { key: 'depth.tint', cat: 'depth', group: 'Depth tint', label: 'Strength', hint: 'Stars above the map are drawn larger and brighter, stars below it smaller and dimmer. At 0 height changes nothing', type: 'num', ...pc },
   { key: 'depth.tintReach', cat: 'depth', group: 'Depth tint', label: 'Full effect at', hint: 'A star this far above or below the map shows the whole effect; nearer ones show less', type: 'num', min: 2, max: 200, step: 1, unit: 'ly', when: ['depth.tint', []] },
-  { key: 'depth.tiltAngle', cat: 'depth', group: 'Tilt view', label: 'Tilt button’s angle (degrees)', hint: 'How far the Tilt button lays the map back, in degrees. 0 is straight above', type: 'num', min: 15, max: 75, step: 1 },
-  { key: 'depth.floor', cat: 'depth', group: 'Tilt view', label: 'Table under the map', hint: 'In the tilt view: how strongly the table the map lies on shows. At 0 there is none', type: 'num', ...pc },
+  { key: 'depth.tiltAngle', cat: 'depth', group: '3D', label: '3D button’s angle (degrees)', hint: 'From where the map is first seen in 3D, in degrees. 0 is straight above', type: 'num', min: 15, max: 75, step: 1 },
+  { key: 'depth.floor', cat: 'depth', group: '3D', label: 'Table under the map', hint: 'In 3D: how strongly the table the map lies on shows. At 0 there is none', type: 'num', ...pc },
 
   // ---- Motion
   { key: 'motion.frontColour', cat: 'motion', group: 'A sweeping front', label: 'Colour of the line', hint: 'The bright line of the "Front line" change style: the colour of the power that is winning, or one colour', type: 'pick', options: [['power', 'The winning power’s'], ['one', 'One colour']] },

@@ -28,7 +28,7 @@ import { PlanHint } from '../plan/PlanNotes.tsx';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 /** The icon of each way to see a map (its View button and menu). */
-const VIEW_ICONS: Record<string, IconName> = { map: 'map', terrain: 'terrain', globe: 'globe', orbits: 'orbits', row: 'row', '3d': '3d', chart: 'chart', picture: 'picture' };
+const VIEW_ICONS: Record<string, IconName> = { map: 'map', flat: 'map', light: 'terrain', terrain: 'terrain', globe: 'globe', orbits: 'orbits', row: 'row', '3d': '3d', chart: 'chart', picture: 'picture' };
 const viewIcon = (id = 'map'): IconName => VIEW_ICONS[id] ?? 'map';
 
 /** (D578, history-18) The keys of a drawing tool, for the bottom line (how it is used is said above the map). */

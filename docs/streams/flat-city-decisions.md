@@ -46,3 +46,54 @@ roughness by default.
 **Checked.** The faults and their causes, in the app and in the code. **Guesses.** The costs; that the new relief
 draws fast enough while brushing (to measure before step 2); that finer ground fits memory and kept projects
 (before step 9); the colours of the sketches.
+
+## D8001 to D8004: the overhaul's first four steps, built (22 December 2026)
+
+The user: "start the steps and do them all automatically". The five decisions of D8000 taken as recommended.
+
+- **D8001, colours, lines and spot heights tied to real heights.** Land colours run by the height above the sea on a
+  scale the map's size alone sets (`heightScale`: 3,000 m for a region, 150 m for a town; even steps a doubling),
+  the sea's by real depth. The Auto height lines follow the relief most of the map has (2nd to 98th hundredth,
+  `reliefOf`), not lowest to highest; spot heights likewise, up to 120. Checked in the app: the far mountain of
+  D8000 no longer recolours the island nor changes its lines (`built/steps1-3-c1.jpg`).
+- **D8002, relief that reads.** Slopes steepened for the cell (4 to 16 times, 0.6·√cell), the steepest held back;
+  lit sides a little warm, shaded darker and cool; hollows darker, tops lighter (a box mean of 15 cells). Drawn in
+  one pass without per-pixel lists. Still one pixel a cell (finer ground is step 9).
+- **D8003, three views**: Flat, Light terrain, Terrain at the View button (keys 1 to 3), kept with the map, no step
+  of Undo (`view-fields.ts`). A kept map opens in Terrain. Flat has no heights; Light has the colours at 0.3, the
+  relief at 0.45, lines faint without numbers. Shared files touched: `ui/map-views.ts` (the list), `ui/store.ts`
+  (the choice), `ui/commands.ts` and `Shell.tsx` (names, icons), `world-model/view-fields.ts` (one line).
+- **D8004, water and woods.** A river is drawn to the shore only (the river kept whole); far out it is a line that
+  widens from 0.7 to 2.4 px. The sea is lighter at the shore. A wood too far out for trees is a tint of its trees.
+- Tests: 1,638 pass (one changed: a flat map's views). Not kept: nothing tried.
+
+## D8005 to D8008: brushes mended, free hand, land and sea, ranges (22 December 2026)
+
+- **D8005, brushes.** A cell has of the brush what its distance to the stroke's line gives (no chain of rings).
+  Size and strength fit the map until the user sets them (`brushFor`: a 25th of the map wide; 20 km and 200 m on a
+  region, where 150 m and 10 m showed nothing). Smooth takes the mean of a box that grows with the brush.
+- **D8006, free hand.** In Water (river along my line, Draw a lake) and Land a drag draws the thing along the hand
+  (thinned to 1.5 px, a ring rounded); a click is a point as before. A tick Curved rounds a clicked lake (on) or
+  area (off at first: fields have straight sides).
+- **D8007, Land and Sea brushes.** They paint to and from the sea level by the highest (lowest) of ground and
+  stroke, so strokes join without tubes; the edge moved by Roughness (0.3 at first; 0: as drawn).
+- **D8008, Mountain range and Hills brushes** (the user's decision 2, taken as recommended). A line becomes a range:
+  the brush's body times ridged noise, bent; Detail 0.7 at first (0: plain), "Another shape" for other ridges; the
+  same stroke gives the same land. Instant (no flow worked out: valleys are the noise's, not carved by water).
+- Checked in the app on an Empty region, by hand (`kit/tour7.mjs`, `built/steps5-8.jpg`). Not kept: nothing tried.
+
+## D8009 to D8012: the last steps; finer ground measured, not built (22 December 2026)
+
+- **D8009, finer ground: not built.** Measured in the test browser on a region (700,000 cells): the whole ground
+  picture is drawn again in 60 to 210 ms after a change. The next finer round cell (200 m for 500 m) is 6 times the
+  cells: about 0.4 to 1.3 s a stroke, and what it does to memory, saving and kept projects is not measured. It needs
+  a session of its own (finer cells only where worked, or the picture made in parts). Near in, relief stays soft.
+- **D8010, paper grain** (decision 3 as recommended): a mild grain over the ground in the screen's pixels, up to 5
+  in 100, a tick in the look's drawn parts ("Paper grain", on unless turned off; kept through a change of look).
+  Woods, rock and water textures of their own: not built.
+- **D8011, waters that fit.** In the Water step a ring marks a lake with ground above its water or a river that
+  would climb (more than a 150th of the map's height scale); "Fit the ground" levels under the lake and gives the
+  river a bed that never climbs, one Undo. The waters stay as drawn; nothing is done unasked.
+- **D8012, the starts remade.** Rolling hills, Hills and ridges and An island are built with ridged noise, with
+  plains between the heights (before: soft lumps). Kept maps are untouched (a start is only made when asked).
+- Checked in the app (`kit/tour8.mjs`, `built/steps10-12.jpg`); 1,638 tests pass, type check and build pass.
