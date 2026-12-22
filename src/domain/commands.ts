@@ -114,7 +114,8 @@ export const BUILTIN_EVENT_TYPES = [
   { id: 'disaster', name: 'Disaster' },
 ];
 
-const PALETTE = ['#c8553d', '#2f7f8f', '#d9a441', '#6a4c93', '#3a7d44', '#b5446e', '#3d5a80', '#e07a5f', '#81b29a', '#9c6644', '#5e60ce', '#c9a227'];
+/** The colours new countries get. */
+export const PALETTE = ['#c8553d', '#2f7f8f', '#d9a441', '#6a4c93', '#3a7d44', '#b5446e', '#3d5a80', '#e07a5f', '#81b29a', '#9c6644', '#5e60ce', '#c9a227'];
 
 export function suggestColor(world: World): string {
   const used = new Set(world.all('entity').map((e) => e.color));
@@ -3543,6 +3544,22 @@ function checkTarget(world: World, o: { spaceId: string; layerId: string; value?
 
 const NO_AREA = 'This outline encloses no area (it may be too thin at this zoom level). Draw it a little wider.';
 
+/** The parcels an outline goes round, once it is cut into the map (null: it holds none). */
+export function facesInside(arr: ReturnType<World['arrangement']>, path: PathStep[]): Set<number> | null {
+  // A simple outline paints what lies on its left (so shapes larger than a hemisphere work).
+  // Check that against the area the outline encloses, computed independently from its points: if
+  // they differ, the outline crosses, folds back or overlaps itself, and it paints every area it
+  // goes around instead (DECISIONS D23), exactly as drawn.
+  const inside = arr.facesLeftOf(path), enclosed = arr.pathLeftArea(path), full = 4 * Math.PI;
+  // A simple loop encloses exactly its left side; only other outlines need the area comparison
+  // (which on a large map costs more than the rest of the edit).
+  if (enclosed > 1e-15 && enclosed < full - 1e-15 && arr.isSimpleCycle(path) && arr.separatesFaces(path)) return inside;
+  const area = (faces: Iterable<number>) => { let a = 0; for (const f of leafDescendants(arr, faces)) a += arr.faceArea(f); return a; };
+  if (enclosed >= 1e-15 && enclosed <= full - 1e-15 && Math.abs(area(inside) - enclosed) <= 1e-9 + 1e-6 * enclosed) return inside;
+  const wound = arr.facesWoundBy(path);
+  return area(wound) < 1e-15 ? null : wound;
+}
+
 function paintInside(tx: Tx, engine: Engine, p: PaintInput, out: number[] = []): string {
   const world = tx.world;
   checkTarget(world, p);
@@ -3554,29 +3571,9 @@ function paintInside(tx: Tx, engine: Engine, p: PaintInput, out: number[] = []):
   // All rings go in together (one rebuild of the map's structure); each is then read in turn.
   const paths = tx.kernel(p.spaceId, (arr) => arr.insertPaths(rings, { closed: true, snap: p.snap, dropTooSmall: true }));
   for (const path of paths) {
-    const arr = world.arrangement(p.spaceId);
-    // A simple outline paints what lies on its left (so shapes larger than a hemisphere work).
-    // Check that against the area the outline encloses, computed independently from its points: if
-    // they differ, the outline crosses, folds back or overlaps itself, and it paints every area it
-    // goes around instead (DECISIONS D23), exactly as drawn.
-    let inside = arr.facesLeftOf(path);
-    const enclosed = arr.pathLeftArea(path);
-    const full = 4 * Math.PI;
-    // A simple loop encloses exactly its left side; only other outlines need the area comparison
-    // (which on a large map costs more than the rest of the edit).
-    const simple = enclosed > 1e-15 && enclosed < full - 1e-15 && arr.isSimpleCycle(path) && arr.separatesFaces(path);
-    let covered = enclosed;
-    if (!simple) { covered = 0; for (const f of leafDescendants(arr, inside)) covered += arr.faceArea(f); }
-    if (!simple && (enclosed < 1e-15 || enclosed > full - 1e-15 || Math.abs(covered - enclosed) > 1e-9 + 1e-6 * enclosed)) {
-      inside = arr.facesWoundBy(path);
-      let wound = 0;
-      for (const f of leafDescendants(arr, inside)) wound += arr.faceArea(f);
-      // (D482, after the star maps' D460) One loop of a stroke that crossed itself may hold nothing: it is left out.
-      if (wound < 1e-15) {
-        if (paths.length === 1) throw new Error(NO_AREA);
-        continue;
-      }
-    }
+    const inside = facesInside(world.arrangement(p.spaceId), path);
+    // (D482, after the star maps' D460) One loop of a stroke that crossed itself may hold nothing: it is left out.
+    if (!inside) { if (paths.length === 1) throw new Error(NO_AREA); continue; }
     for (const f of inside) insideAll.add(f);
   }
   if (insideAll.size === 0) throw new Error(NO_AREA);
