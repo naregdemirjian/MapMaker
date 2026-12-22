@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, airShader, compositeShader, type SceneOptions,
+  STARS_VS, STARS_FS, METER_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 
@@ -37,8 +37,19 @@ export interface Look {
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
-export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail';
-const SLOTS: Slot[] = ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_moonCol', 'u_moonNrm', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'];
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
+  | 'u_heat' | 'u_heatDay';
+
+/**
+ * (D1007) Which of the scene's programs draws a frame: its kind of world's (shaders.ts: SCENE_PARTS; what a kind's
+ * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
+ * the sharper picture of one place).
+ */
+export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown }): SceneKind {
+  const k = f.planet.kind;
+  if (f.detail || (k !== 0 && k !== 5)) return 'all';
+  return f.scene ?? (k === 5 ? 'planet' : 'earth');
+}
 
 /** One frame: what is drawn and how (scene.ts makes them). Positions are relative to the camera, kilometres. */
 export interface Frame {
@@ -92,6 +103,20 @@ export interface Frame {
   meter: boolean;
   /** (D1001) The camera the frame was made for, the gain it laid on the light, and the eye's or the fixed setting's stops. */
   light: { camera: 'eye' | 'true' | 'visible'; gain: number; stops: number };
+  /**
+   * (D1007) The kind of world drawn, where the planet's own kind does not say it: a project's invented planet. (Left
+   * out: the Earth, or by `planet.kind` a real planet or a made-up world: `sceneOf`.) (D1008) `hot`: one whose ground
+   * glows, with `heat`.
+   */
+  scene?: 'invented' | 'hot';
+  /**
+   * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
+   * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
+   * (K), whether it turns under its star (its stored heat counts); the camera's gain on the glow, with the look's
+   * strength; what ground painted with glow reflects, and how far all of it is bare rock; what the eye takes the glow
+   * toward (light.ts glowSeen); the power its light is drawn by (1; less with everything visible: heat.ts glowPower).
+   */
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; bare: number; seen: number; power: number };
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -110,6 +135,8 @@ export const STILL: Quality = { air: 0, steps: 64, stepsMin: 16, scale: 2 };
 
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: string; u: (n: string) => WebGLUniformLocation | null }
+/** (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them. */
+interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean }
 
 /** Why this computer cannot show the globe (null: it can). */
 export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
@@ -128,7 +155,14 @@ export class GlobeRenderer {
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private vao: WebGLVertexArrayObject;
-  private progs: Record<'trans' | 'ms' | 'normals' | 'air' | 'comp' | 'down' | 'up' | 'final' | 'stars' | 'meter', Program>;
+  private progs: Record<'trans' | 'ms' | 'normals' | 'down' | 'up' | 'final' | 'stars' | 'meter', Program>;
+  /**
+   * (D1007) The scene's programs by kind of world, each made when first asked for (`ready`); the kind asked for last;
+   * and whether every frame is drawn by the one that holds everything (the made-up worlds' option).
+   */
+  private scenes = new Map<SceneKind, Scene>();
+  private asked: SceneKind;
+  private everything: boolean;
   /**
    * (D1001) The eye's meter: the smallest picture of the glow's chain, its brightest lit things as bytes; a reading on
    * its way back from the card (its buffer, the card's word that it is there, how many pixels, and the eye's setting
@@ -175,14 +209,16 @@ export class GlobeRenderer {
     this.card = String((info ? gl!.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl!.getParameter(gl!.RENDERER)) ?? '');
     this.software = /swiftshader|llvmpipe|software|basic render/i.test(this.card);
     this.vao = gl!.createVertexArray()!;
-    // (All nine programs are given to the card at once; with the parallel extension it prepares them on its own
-    // threads while the page goes on, and `ready()` asks without waiting.)
+    // (The programs every world shares are given to the card at once; with the parallel extension it prepares them on
+    // its own threads while the page goes on, and `ready()` asks without waiting. D1007: the scene's two are made by
+    // kind of world, when a kind is first asked for.)
     this.progs = {
       trans: this.program('trans', TRANSMITTANCE_FS), ms: this.program('ms', MULTISCAT_FS), normals: this.program('normals', NORMALS_FS),
-      air: this.program('air', airShader(options)), comp: this.program('comp', compositeShader(options)),
       down: this.program('down', DOWN_FS), up: this.program('up', UP_FS), final: this.program('final', FINAL_FS),
       stars: this.program('stars', STARS_FS, STARS_VS), meter: this.program('meter', METER_FS),
     };
+    this.everything = !!options.madeUp;
+    this.asked = this.everything ? 'all' : 'earth';
     this.maxPoint = (gl!.getParameter(gl!.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1] || 1;
     this.blank = this.texture2D(1, 1, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, new Uint8Array([128, 128, 0, 128]), false);
   }
@@ -198,20 +234,51 @@ export class GlobeRenderer {
     return { p, vs, fs: f, name, u: (n) => { if (!locs.has(n)) locs.set(n, gl.getUniformLocation(p, n)); return locs.get(n)!; } };
   }
 
-  /** Whether the shaders are prepared (asks without waiting where the card can say; else waits once). */
-  ready(): boolean {
-    if (this.linked) return true;
+  /** (D1007) The scene's programs for a kind of world: given to the card the first time they are asked for. */
+  private scene(kind: SceneKind): Scene {
+    let s = this.scenes.get(kind);
+    if (!s) {
+      s = { air: this.program(`air (${kind})`, airShader(kind)), comp: this.program(`scene (${kind})`, compositeShader(kind)), slots: scenePictures(kind), linked: false };
+      this.scenes.set(kind, s);
+    }
+    return s;
+  }
+
+  /** (D1007) Gives the card the scene's programs for a kind of world to prepare, without asking how far it has got. */
+  prepare(kind: SceneKind): void {
+    this.asked = this.everything ? 'all' : kind;
+    this.scene(this.asked);
+  }
+
+  /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
+  foresee(kind: SceneKind): void { if (!this.everything) this.scene(kind); }
+
+  /**
+   * Whether the shaders are prepared: those every world shares, and the scene's for a kind of world (D1007: the kind
+   * asked for last where none is named; the Earth's at first). Asks without waiting where the card can say; else, or
+   * with `wait`, waits for the card.
+   */
+  ready(kind: SceneKind = this.asked, wait = false): boolean {
+    this.prepare(kind);
+    const s = this.scene(this.asked);
+    if (this.linked && s.linked) return true;
     const gl = this.gl;
-    const all = Object.values(this.progs);
-    if (this.parallel && !all.every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    const all = [...(this.linked ? [] : Object.values(this.progs)), ...(s.linked ? [] : [s.air, s.comp])];
+    if (!wait && this.parallel && !all.every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
     for (const P of all) {
       if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
         const log = gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p);
         throw new Error(`The globe's ${P.name} shader: ${log}`);
       }
     }
-    this.linked = true;
+    this.linked = s.linked = true;
     return true;
+  }
+
+  /** (For tests and their logs.) The programs given to the card so far, and whether it has prepared each (null: it cannot say). */
+  programs(): Array<{ name: string; done: boolean | null }> {
+    const gl = this.gl, all = [...Object.values(this.progs), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])];
+    return all.map((P) => ({ name: P.name, done: this.parallel ? !!gl.getProgramParameter(P.p, this.parallel.COMPLETION_STATUS_KHR) : null }));
   }
 
   // ---------------------------------------------------------------- pictures
@@ -299,6 +366,15 @@ export class GlobeRenderer {
     this.mips(t);
     this.keep(name, t);
     return t;
+  }
+
+  /**
+   * (D1008) A picture of numbers (w x h, rows from the north, one or four numbers a place), read between its places
+   * and all the way round: the ground's heat by place, and by hour and latitude. Made anew under the same name.
+   */
+  numbers(name: string, w: number, h: number, data: Float32Array, channels: 1 | 4): void {
+    const gl = this.gl;
+    this.keep(name, channels === 1 ? this.texture2D(w, h, gl.R16F, gl.RED, gl.FLOAT, data, false) : this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.FLOAT, data, false));
   }
 
   /** A height map (km, w x h, rows from the north) and an optional water mask → the relief's normals. */
@@ -520,13 +596,13 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.lutKey = key;
   }
 
-  /** Everything the two scene passes share. */
-  private sceneUniforms(P: Program, f: Frame, q: Quality, IW: number, IH: number) {
+  /** Everything the two scene passes share (`slots`: the pictures the kind of world's programs read, D1007). */
+  private sceneUniforms(P: Program, f: Frame, q: Quality, IW: number, IH: number, slots: Slot[]) {
     const gl = this.gl, u = P.u;
     gl.useProgram(P.p);
     this.setAtmosphere(P, f.atmosphere);
     const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
-    ['u_transLUT', 'u_msLUT', ...SLOTS].forEach((name, i) => {
+    ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
@@ -589,6 +665,12 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform4fv(u('u_ring'), L.ring ? [L.ring.inner, L.ring.outer, L.ring.opacity, 1] : [0, 0, 0, 0]);
     gl.uniform3fv(u('u_ringCol'), L.ring?.color ?? [0.8, 0.75, 0.65]); gl.uniform1f(u('u_ringTint'), L.ring?.tint ? 1 : 0);
     gl.uniformMatrix3fv(u('u_celestial'), false, colMajor(f.celestial));
+    // (D1008) Hot ground's glow (the `hot` kind's programs alone have these).
+    const heat = f.heat;
+    if (heat) {
+      gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
+      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen); gl.uniform1f(u('u_heatPower'), heat.power);
+    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); gl.uniform1f(u('u_heatPower'), 1); }
   }
 
   /** The size the scene is drawn at for a frame and a quality. */
@@ -599,10 +681,14 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
 
   /**
    * Draws a frame onto the canvas (or into `into`, a framebuffer of the frame's size, for pictures out). Does not wait
-   * for the card. `bands` > 1 splits the scene into strips of rows (for drawing in software without a long stall).
+   * for the card to have drawn it. (D1007: where its kind of world's programs are not prepared yet it waits for
+   * them; the view asks `ready` first and draws nothing meanwhile.) `bands` > 1 splits the scene into strips of rows
+   * (for drawing in software without a long stall).
    */
   render(f: Frame, q: Quality, bands = 1): void {
-    if (!this.ready()) return;
+    const kind: SceneKind = this.everything ? 'all' : sceneOf(f);
+    this.ready(kind, true);
+    const scene = this.scene(kind);
     const gl = this.gl;
     const W = f.width, H = f.height;
     const [IW, IH] = GlobeRenderer.sceneSize(f, q);
@@ -629,23 +715,23 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (!airMode) {
       const s = q.air;
       air = this.airTarget(Math.ceil(IW / s), Math.ceil(IH / s));
-      const A = this.progs.air;
-      this.sceneUniforms(A, f, q, IW, IH);
+      const A = scene.air;
+      this.sceneUniforms(A, f, q, IW, IH, scene.slots);
       gl.uniform1f(A.u('u_airScale'), s);
       gl.bindFramebuffer(gl.FRAMEBUFFER, air.fb);
       gl.viewport(0, 0, air.w, air.h);
       strips(air.w, air.h);
     }
     // ---- the scene
-    const C = this.progs.comp;
-    this.sceneUniforms(C, f, q, IW, IH);
+    const C = scene.comp;
+    this.sceneUniforms(C, f, q, IW, IH, scene.slots);
     gl.uniform1i(C.u('u_airMode'), airMode);
     gl.uniform1f(C.u('u_airScale'), q.air || 1);
     gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
     gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
     // (D437) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
     // two are the layers of one.
-    const unitA = 2 + SLOTS.length, unitP = unitA + 1;
+    const unitA = 2 + scene.slots.length, unitP = unitA + 1;
     this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
     gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, air && !airMode ? air.tex : this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
     gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, starsDrawn ? this.starLayer!.tex : this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
@@ -828,7 +914,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   dispose(): void {
     const gl = this.gl;
     for (const t of Object.values(this.tex)) gl.deleteTexture(t);
-    for (const P of Object.values(this.progs)) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
+    for (const P of [...Object.values(this.progs), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [this.trans, this.msT, this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars();

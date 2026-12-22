@@ -28,6 +28,22 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   are lost beside it; grain only by cause (none on a hot star or a dwarf). Sheets 1 to 3 remade in three columns
   (before, as joined, now). The Earth and the real planets are as they were (their light's numbers exactly; 93
   pictures at most one grey step a dot off). **Next: step 2 (heat).**
+- 22 December 2026: **step 2, its first part: the scene's programs by kind of world** (D1007): the Earth, a real
+  planet and an invented planet each have a program of their own, made when first needed, holding only what that
+  world draws (14, 8 and 10 pictures of the 16). Nothing looks different: 58 of 60 pictures of the Earth and the
+  real planets are the same dot for dot, the two others as stills. Heat follows.
+- 22 December 2026: **step 2 (heat) built and joined** (D1008 to D1010; the Windows check `globe` passed, the globe
+  ready there after 1.9, 2.7 and 6.1 s; 3.7, 6.3 and 6.6 before): the ground of a hot invented planet gives light of
+  its own by its temperature (the Planet Studio's, by place, day and night, never hotter than its star can make it),
+  through its air and into it; molten rock is dark, not bright paint; a setting "Heat glow" (off, True, to × 64; True
+  by default). Pictures: `docs/research/globe/overhaul/step2/`. The Earth, the real planets and planets with nothing
+  hot are as they were, but for one: a planet whose air leaked away no longer shows a sky. Not good enough: beside a
+  giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and the camera "Everything
+  visible" shows it whole, white to deep red); molten rock's mirror glint of its star is not drawn (step 9). The
+  parent's to place: the globe opens in "Your map", lit by a lamp, where a hot planet is painted hot but does not
+  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009). For step 3's first Windows check:
+  read how long each kind of world's drawing takes there ("prepared by the card", D1010). **Next: step 3 (clouds and
+  air).**
 
 ## What the user asked for
 
@@ -91,13 +107,23 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `scripts/ui-shots/lib.mjs`: a server and a test browser of their own). The test browser draws in software: it
   shows looks, never speed. The page's `window.__globe` is the view (`set`, `goTo`, `frame`, `view`, `world`).
 - **The build copies `data/` into `dist/ui/data/`**: a data file changed after the build is not seen.
-- **The scene program is at 16 pictures** (D437; `test/globe3d-shaders.test.ts` counts them). A new picture needs
-  a place freed: programs by kind of scene (the plan's section 4).
+- **The scene's programs by kind of world** (D1007; a program reads 16 pictures at most, D437). The scene's source
+  (`shaders.ts`) is one, its parts under names (`#ifdef MOON`, `CLOUDS`, `RINGS` …); `SCENE_PARTS` says which
+  parts a kind has (`earth` 14 pictures, `planet` 8, `invented` 10, `all` 16) and `PART_PICTURES` which pictures a
+  part reads. `sceneOf(frame)` names a frame's kind (`Frame.scene`; the Earth's and the real planets' frames have
+  no such key, and must not get one: step 1's frozen test). The renderer makes a kind's programs when first asked
+  (`prepare`, `ready`); the view shows "Preparing the picture…" meanwhile. **A new picture**: a name in `Slot`
+  (`renderer.ts`), in its part's list in `PART_PICTURES`, its `uniform sampler2D` inside the part's `#ifdef`, its
+  texture named in the view's `textures()`. **A new kind**: a line in `SCENE_PARTS`, a name in `SceneKind`, and
+  where `makeFrame` sets `scene`. `hot` (D1008; 12 pictures) is `invented` with the part `HEAT`: whatever a step adds
+  to `invented` it adds to `hot` too. `test/globe3d-shaders.test.ts` counts every kind's pictures: change its figures
+  with the kinds.
 - **Where the causes live** (other areas' files: read, do not change): the planet's star, light and temperatures in
   `src/planet/model/physics.ts` (`derive`); day and night in `src/planet/climate/diurnal.ts`; rain, winds and
   clouds by latitude in `src/planet/climate/`; the app's way to them in `src/ui/planet-engine.ts`; own solar
   systems in `src/space/own-system.ts`. What the globe is told of an invented planet: `specOf` in
-  `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (no star, no heat, no clouds today).
+  `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (its size, turning, star, its air as it is),
+  its heat `heatFrom` in `src/ui/globe-heat.ts` (no clouds today: step 3).
 - **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
   works the size out from the light and the temperature (D1001, `starRadiusKm`).
 - **Light since step 1** (D1001 to D1006). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
@@ -115,6 +141,21 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   is in the light (`Frame.light.gain`), never in the exposure. New light (heat's glow, clouds, a second star) must
   be multiplied by that gain, and counts for the eye's meter by being part of the scene's colour (the meter reads
   all but the star map's light).
+- **Light from the ground** (D1008), the way for any new light of a planet's own. The app works the planet's numbers
+  out from its model's products (`heatOf` in `globe-planet.ts` asks the pipeline, `heatFrom` in `globe-heat.ts` makes a
+  `HeatSpec`; tested without a store) and hands them on with the planet's pictures (`view.setHeat`; `'waiting'` while
+  they come: stills and films wait for `heatComing`). The view makes the pictures of the moment, by the moment alone
+  (`heatFor`, `renderer.numbers`: small pictures of numbers), `makeFrame` the numbers (`Frame.heat`: the light times
+  the camera's gain and the look's strength), the program adds the light to the ground's before the air. **The eye**:
+  light of the ground's own is told to the meter as a day's, not as the dark's (`glowShare`, `u_heatSeen`): without
+  that the eye takes a lava night for a dim night. The rules in numbers: `src/globe3d/heat.ts`; the program's are the
+  same, held together by `test/globe3d-heat.test.ts`.
+- **The way in for step 3's clouds**: `glowUnder(x, l)` in `shaders.ts` is the ground's glow straight under a point `x`
+  (from the planet's middle), as the camera takes it: a cloud over hot ground is lit from below by it (times the
+  cloud's own share and the air between; the air pass does the same for the air, three places a ray). It is there in
+  the kind `hot`, inside `#ifdef HEAT`, in the scene's and the air's programs. The clouds' part `CLOUDS` is the Earth's
+  today: give it to `invented` and `hot` in `SCENE_PARTS` (13 of 16 pictures for `hot`), bind the planet's cloud picture as
+  `u_clouds`, and tell the meter of light from below as `glowShare` does of the ground's.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
@@ -124,6 +165,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `GLOBE_ANGLE=swiftshader GLOBE_READY_LIMIT=600 xvfb-run -a node e2e/globe-direct3d.e2e.ts` runs its steps in the
   desktop app drawing in software (two minutes; it says nothing of Direct3D itself, and there the globe loses its
   drawing once at the first sharp frame, which Windows does not; if the app's start times out, run it again).
+- **Hot planets for a picture** (step 2): `kit/heat-views.mjs`, its planets in `kit/README.md`. Of the Studio's presets
+  only Lava has ground that glows; Hothouse and Scorched do not (450 °C).
 - **The kit's scripts for a step's pictures**: `kit/earth-views.mjs`, `kit/solar-views.mjs`, `kit/planet-views.mjs`
   (each `<out> <port> … [camera]`), `kit/step1-sheets.py <before> <now> <out> [<as joined>]` (`kit/README.md`: the
   sizes check, the far views' line that differs by the hour of the run); the three trial planets of step 1:
