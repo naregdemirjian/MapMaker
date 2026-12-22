@@ -3386,7 +3386,7 @@ export class MapRenderer {
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
       // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
-      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), onSphere: !!opts.textsApart });
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is

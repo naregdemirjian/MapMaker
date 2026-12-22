@@ -505,6 +505,8 @@ export interface LooksFrame {
    * nothing is cut). Asked for only when needed. `whole`: of all of a large picture of which a piece is drawn.
    */
   land: (whole?: boolean) => { canvas: CanvasImageSource; key: string } | null;
+  /** The layers shown (absent: all): a look is drawn while any layer its disaster lies on is; `alone`: one layer is exported by itself. */
+  layers?: readonly string[]; alone?: boolean;
   /** The picture is laid on a globe: what is drawn round on the screen elsewhere (a sign, a point of light) is round on the ground here, so that it is round on the globe. */
   onSphere?: boolean;
 }
@@ -598,6 +600,18 @@ function landReader(land: { canvas: CanvasImageSource; key: string }, W: number,
 }
 /** (D13005) Whether a thing's signs keep to the land: a brushed set of a kind that lies on the ground, placed by the new ways and not told "land and sea". */
 const signsOnLand = (th: DisasterThing, look: DisasterLook): boolean => !!th.set && th.kind !== 'nuclear' && look.ways === 4 && (look.ground === 'land' || (look.ground === 'nature' && !!th.parts[0] && natureOf(th.parts[0].type, th.parts[0].name) === 'land'));
+/** (D13007) Whether a disaster's look goes with the layers shown: with any it lies on; with one exported by itself only where that is the topmost of its own, or it would be there again in every layer's pictures. */
+function withLayers(th: DisasterThing, f: LooksFrame): boolean {
+  if (!f.layers || !th.parts.length) return true;
+  let any = false, top: string | null = null, high = -Infinity;
+  for (const p of th.parts) {
+    if (f.layers.includes(p.layerId)) any = true;
+    if (!f.alone) { if (any) return true; continue; }
+    const l = f.world.get('layer', p.layerId);
+    if (l?.visible && l.sort_order > high) { high = l.sort_order; top = l.id; }
+  }
+  return any && (top === null || f.layers.includes(top));
+}
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
   Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
   const began = nowMs();
@@ -607,7 +621,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const groups: Group[] = [];
   const at = nowMs();
   for (const th of disasterThings(world).values()) {
-    if (th.spaceId !== spaceId || !th.t || !th.look?.appearance || th.look.flat || compare(th.t, t) > 0) continue;
+    if (th.spaceId !== spaceId || !th.t || !th.look?.appearance || th.look.flat || compare(th.t, t) > 0 || !withLayers(th, f)) continue;
     const look = lookNow(th);
     if (!look?.appearance) continue;
     const s = strikesOfThing(th), t0 = th.t, tried = !!preview?.ids.has(th.id);

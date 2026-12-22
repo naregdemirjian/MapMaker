@@ -55,7 +55,9 @@ vec2 val(ivec2 o) {
   if (u_res > 1.5) return textureLod(u_far, (vec2(P + S + o) + 0.5 + u_pad) / (u_sums * u_res), 0.0).rg * u_full;
   return texelFetch(u_acc, clamp(P + S + o + ivec2(u_pad), ivec2(0), ivec2(u_sums) - 1), 0).rg * u_full;
 }
-vec3 seen(ivec2 o) { vec4 u = texelFetch(u_under, clamp(P + o, ivec2(0), ivec2(u_size) - 1), 0); return u.a > 0.004 ? u.rgb / u.a : vec3(0.6, 0.58, 0.48); }
+// (Where nothing lies beneath, an export of the conditions alone, BARE is 1 and land of a middling colour stands in.)
+const vec3 LAND = vec3(0.42, 0.44, 0.34); float BARE = 0.0;
+vec3 seen(ivec2 o) { vec4 u = texelFetch(u_under, clamp(P + o, ivec2(0), ivec2(u_size) - 1), 0); return u.a > 0.004 ? u.rgb / u.a : LAND; }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // Unevenness: a picture of it repeated on the ground, looked up twice, the second time turned and a little larger, so that
 // no repeat is seen. Its lumps are a quarter of a tile wide and finer; the finest a sixtieth.
@@ -126,15 +128,15 @@ void main() {
   vec4 under = texelFetch(u_under, P, 0);
   outColor = under;
   if (!on) return;
-  vec3 base = under.a > 0.004 ? under.rgb / under.a : vec3(0.6, 0.58, 0.48), col = base, light = vec3(0.0); float a = 0.0;
+  BARE = 1.0 - under.a;
+  vec3 base = under.a > 0.004 ? under.rgb / under.a : LAND, col = base, light = vec3(0.0); float a = 0.0;
   dress(base, col, a, light);
   a = clamp(a, 0.0, 1.0) * u_opacity; light = max(light, 0.0) * u_opacity;
   if (a <= 0.002 && max(light.r, light.g) <= 0.004) return;
-  vec3 c = mix(base, clamp(col, 0.0, 1.0), a);
-  c = c + min(light, 1.0) * (1.0 - c);
-  // (Where nothing lies beneath, an export of the conditions alone: the dress by itself, as much of it as there is.)
-  float bare = max(a, min(1.0, max(light.r, max(light.g, light.b)))), k = under.a + (1.0 - under.a) * bare;
-  outColor = vec4(c * k, k);
+  // (Laid as one picture over another: where nothing lies beneath, an export of the conditions alone, the dress by itself.)
+  light = min(light, 1.0);
+  vec3 c = under.rgb * (1.0 - a) + clamp(col, 0.0, 1.0) * a; float k = under.a * (1.0 - a) + a;
+  outColor = vec4(c + light * (1.0 - c), k + (1.0 - k) * max(light.r, max(light.g, light.b)));
 }`;
 
 const BODY: Record<FieldDress, string> = {
@@ -152,7 +154,7 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float lot = 0.4 * n1 + 0.3 * n2 + 0.3 * f;
   straw *= mix(vec3(0.95, 0.91, 0.84), vec3(1.05, 1.06, 1.08), sm(0.25, 0.75, lot));
   col = straw;
-  a *= u_much.x * (1.0 - 0.85 * river());
+  a *= u_much.x * (1.0 - 0.85 * river()) * (1.0 - 0.3 * BARE);
   // Dust, a thin warm veil in drifts where it is driest.
   float veil = 0.16 * u_much.y * sm(0.5, 1.0, v) * sm(0.45, 0.85, 0.7 * ground(1700.0, vec2(0.9, 0.35)) + 0.3 * n3);
   col = mix(col, vec3(0.86, 0.75, 0.55), veil); a = a + veil * (1.0 - a);
