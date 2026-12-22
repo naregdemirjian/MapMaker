@@ -30,6 +30,8 @@ New files of the area are yours too: name them so that it shows.
 - **Map Studio** shares `src/terrain/` (its part: sculpting, rivers, invented planets) and the terrain's
   drawing (`terrain-gl.ts`, `look.ts`): a change there changes invented planets too.
 - **Globe**: shows your pictures on the sphere.
+- **Disasters** (area 12) draw over your ground and change nothing of it. They use `PROJ`, `INVERT_PLANE` and
+  `TerrainFrame` of `terrain-gl.ts` and read the heights: keep those as they are, or say in your entry what changed.
 - **Borders** and **Looks**: countries are drawn over your ground by the shared `map-renderer.ts`.
 
 ## Read first
