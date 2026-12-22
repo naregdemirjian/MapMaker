@@ -631,7 +631,9 @@ export function recipeHeights(hs: Pick<Heights, 'cols' | 'rows' | 'cell'>, recip
       // Distance inland from the sea's side (0 at the coast's middle line), the coast wandering.
       const wob = 0.08 * fbm(recipe === 'coast-east' || recipe === 'coast-west' ? r : c, 0, size, seed + 3, 4);
       const inland = recipe === 'coast-south' ? 0.82 - v + wob : recipe === 'coast-north' ? v - 0.18 + wob : recipe === 'coast-east' ? 0.82 - u + wob : recipe === 'coast-west' ? u - 0.18 + wob
-        : 0.36 - Math.hypot(u - 0.5, (v - 0.5) * (rows / cols)) + 0.1 * n + 0.025 * fbm(c, r, size / 5, seed + 21, 4);
+        // (D8020) The island by the map's own shape (an oval on a map that is not square), and the sea sure at
+        // the edge: by the width alone it ran off the top and bottom of a map wider than about 4 to 3.
+        : 0.4 - Math.hypot(u - 0.5, v - 0.5) + 0.1 * n + 0.025 * fbm(c, r, size / 5, seed + 21, 4) - 4 * Math.max(0, Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) - 0.44);
       const land = Math.max(-1, Math.min(1, inland * 6));
       z = sea + (land > 0 ? (relief * 0.06 + relief * (0.3 * (0.5 + 0.5 * n) + 0.7 * rg) * Math.min(1, land * 1.6)) * Math.min(1, land * 4) : land * relief * 0.6);
     }
