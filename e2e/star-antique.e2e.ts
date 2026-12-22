@@ -188,7 +188,7 @@ try {
   await h.step('Every setting the Antique chart brought changes the picture', async () => {
     // (The second line's distance is seen only where there is a second line.)
     await set({ 'wash.second': 0.5 });
-    const base = { ...THEME_BY_ID.get('antique-chart')!.values, 'wash.second': 0.5 };
+    const base: Record<string, unknown> = { ...THEME_BY_ID.get('antique-chart')!.values, 'wash.second': 0.5 };
     const home = (await draw('home', null)).sum;
     const still: string[] = [];
     for (const key of NEW_KEYS) {
