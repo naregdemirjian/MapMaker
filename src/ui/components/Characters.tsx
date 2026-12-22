@@ -1,6 +1,7 @@
 // Characters on the map: points that move over time, never territory. The panel lists a character's
 // places (from which date, travelling there or appearing), and offers placing it and taking it off
 // the map; the map itself places (Characters tool) and moves (drag with Select) them.
+import { useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { seenWorld } from '../look-itself.ts';
 import { editLook } from '../look-edit.ts';
@@ -22,6 +23,9 @@ export function placementMode(): cmd.EditMode {
   if (rec) { const start = fromStore(rec.start_day, rec.start_ms); return { kind: 'new', eventId: rec.id, at: compare(s.time, start) > 0 ? s.time : null }; }
   return { kind: 'change', t: s.time };
 }
+
+/** More places than this: only the nearest to the date viewed are listed at first. */
+const MANY = 5;
 
 /** Degrees of a place, as numbers (on hover). */
 const degrees = (lon: number, lat: number) => `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
@@ -51,13 +55,16 @@ function PlaceWords({ lon, lat, t, self }: { lon: number; lat: number; t: Instan
 }
 
 export function CharacterSection({ id }: { id: string }) {
-  const s = useStore();
+  const s = useStore(), [all, setAll] = useState(false);
   const w = s.world!, e = s.engine!;
   const ent = w.get('entity', id);
   if (!ent) return null;
   const city = ent.type_id === 'settlement';
   const track = e.characterTrack(s.spaceId, id);
   const now = e.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) ?? null;
+  // (D678) Of many places the four nearest the date viewed; all of them one click away.
+  const far = (t: Instant) => (Number.isFinite(t.day) ? Math.abs(t.day + t.ms / 864e5 - (s.time.day + s.time.ms / 864e5)) : 1e12);
+  const near = new Set(track.map((wp, i) => ({ i, d: far(wp.t) })).sort((a, b) => a.d - b.d).slice(0, all || track.length <= MANY ? undefined : MANY - 1).map((x) => x.i));
   const when = (t: (typeof track)[number]['t']) => (t.day === -Infinity ? 'From the beginning' : fmt(t));
   const help = city
     ? <>A city is a point, with no borders. Click the map with the Characters and cities tool to found {ent.name} there on the date being viewed, or use “From the beginning” below; with Select, drag it to move it from that date.</>
@@ -78,6 +85,7 @@ export function CharacterSection({ id }: { id: string }) {
       {city && <CityImportance id={id} />}
       <h4>Places</h4>
       {track.map((wp, i) => {
+        if (!near.has(i)) return null;
         const prev = track[i - 1];
         return (
           <div key={wp.effectId} className="effect" data-testid="character-place">
@@ -100,6 +108,7 @@ export function CharacterSection({ id }: { id: string }) {
           </div>
         );
       })}
+      {track.length > MANY && <button className="small" data-looks="" onClick={() => setAll(!all)} data-testid="character-places-all">{all ? 'Only the nearest' : `Show all (${track.length})`}</button>}
       {!track.length && <div className="muted">Not placed on this map yet.</div>}
       {!city && <UnitSection id={id} />}
     </div>

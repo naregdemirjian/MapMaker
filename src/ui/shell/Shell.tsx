@@ -59,7 +59,7 @@ export function StudioBar() {
       {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
           and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
       {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
-        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button)`}><Icon name="arrow-left" size={12} /> Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
+        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button, goes back a step at a time)`}><Icon name="arrow-left" size={12} /> Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
       {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
       {page !== 'map' && <MapChooser />}
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}

@@ -18,3 +18,4 @@ tectonics stage, the features, the relief, the palette, the ground); any other n
 |---|---|---|---|---|
 | The project file's format | 16 | (before the streams) | the star maps' routes, places and regions (D482) | 14 December 2026 |
 | The project file's format | 17 | General interface (the main line) | chapters: groups of events with years, a summary, a status, chapters inside chapters, themes, an event's home chapter (the workflow, D656, D673) | 22 December 2026 |
+| The project file's format | 18 | Looks (area 7) | groups for everything: a sea, a road, a base in a group (`feature.group_id`), a group in another and a note on it (`entity_group.parent_id`, `entity_group.notes`) (step 5 of the Looks plan) | 22 December 2026 |

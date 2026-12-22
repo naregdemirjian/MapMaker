@@ -67,31 +67,31 @@ export function involvesText(world: World, ids: string[], most = 3, nameAt?: (id
   return names.length <= most ? names.join(', ') : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
 }
 
-const spans = new WeakMap<World, { revision: number; list: Array<[Instant, Instant]> }>();
+const spans = new WeakMap<World, { revision: number; list: Array<[Instant, Instant, string]> }>();
 
 /** The time each shot shows, from its first frame to its last (kept while the shots stay the same). */
-function shotSpans(world: World): Array<[Instant, Instant]> {
+function shotSpans(world: World): Array<[Instant, Instant, string]> {
   const revision = world.tableRevision('sequence');
   const kept = spans.get(world);
   if (kept && kept.revision === revision) return kept.list;
-  const list: Array<[Instant, Instant]> = [];
+  const list: Array<[Instant, Instant, string]> = [];
   for (const sh of world.all('sequence')) {
     const st = parseJSON<ShotSettings | null>(sh.settings, null);
     if (!st || !(st.frames > 0)) continue;
     const a = timeAt(st, 0), b = timeAt(st, st.frames - 1);
-    list.push(compare(a, b) <= 0 ? [a, b] : [b, a]);
+    list.push(compare(a, b) <= 0 ? [a, b, sh.id] : [b, a, sh.id]);
   }
   spans.set(world, { revision, list });
   return list;
 }
 
-/** How many shots show some of an event's time (its span, or its moment). */
-export function shotsOver(world: World, e: Pick<EventRow, 'start_day' | 'start_ms' | 'end_day' | 'end_ms'>): number {
+/** The shots that show some of an event's time (its span, or its moment). */
+export function shotsAcross(world: World, e: Pick<EventRow, 'start_day' | 'start_ms' | 'end_day' | 'end_ms'>): string[] {
   const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
-  let n = 0;
-  for (const [lo, hi] of shotSpans(world)) if (compare(start, hi) <= 0 && compare(end, lo) >= 0) n++;
-  return n;
+  return shotSpans(world).filter(([lo, hi]) => compare(start, hi) <= 0 && compare(end, lo) >= 0).map((x) => x[2]);
 }
+/** How many they are. */
+export const shotsOver = (world: World, e: Parameters<typeof shotsAcross>[1]): number => shotsAcross(world, e).length;
 
 // ---- The list as a CSV file ----
 
