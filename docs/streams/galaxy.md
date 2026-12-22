@@ -65,6 +65,39 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Added**: why all our pictures read as rings is found (bright bands wider than the gaps between the courses);
   a cast of few bright arms on the same courses reads as arms (`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`,
   not judged). Whatever way is chosen should use such a cast.
+- **The parent session's verdict on round 4, and its choice.** Agreed: neither way stands, and a stranger's eye
+  (the blind judge) finds today's app the hardest of the three to tell, so no trial is yet a gain. Three causes,
+  each read in the kit or drawn, none a matter of taste:
+  1. *Rings.* Today's app draws the Milky Way's seven courses thin, and they read as arms. Both trials draw them
+     broad (old light's arm wave 110 %; young stars carried 12 pc a Myr for 300 Myr, 3.6 kpc, across arms that run
+     1 to 1.5 kpc apart), so the bands join into rings. **The ruling "two arms far stronger" (round 2's verdict
+     above) was wrong for these courses and is withdrawn**: the app's two great arms are unlike (one climbs at
+     20°, one at 9°) and cross.
+  2. *The new way's flat, streaked star light.* `kit5/make5.py` bears stars of every age in today's gas and then
+     carries them: today's texture smeared along the way they are carried. Stars of an age must be born in the gas
+     of that age.
+  3. *Close in* both are far from M51 and M83, which are cream light, a dense net of thin brown lines round cream
+     "scales", small pink knots on the lanes and blue grain. A cloud field gives blobs, the history thin cracks.
+     One lead, not a result: walls of stretched cells upright through a thin gas layer
+     (`docs/research/galaxy-look/kit5/lead_walls.py`, `trials/R4-06-lead-walls-beside-M51.jpg`).
+  **The choice: round 5 goes on with the new way** (the design must set the composition, for a galaxy of the
+  user's own above all, and a trial costs a minute, not twenty), mends its star light by the cause in 2, draws arms
+  as arms, and shows **two layouts of the Milky Way**: the app's courses, and a fresh one in the reference's manner
+  (two like great arms from the bar's tips, the Sun's place kept). **Which layout the default Milky Way gets is
+  the user's choice, put with the pictures at the end, not before.** The history's pictures stay as the yardstick;
+  if the new way with mended stars still loses to them in a blind test, the next step is the two together.
+
+- 22 December 2026: **round 5 (D3005): the new way's star light and arms mended by their causes**; nothing in
+  the app changed. Kit `kit5/make6.py`. The streaks and painted bands are gone (stars of an age are born in the
+  gas of that age), and the Milky Way reads as a spiral with arms **in two layouts**: (a) the app's courses, (b)
+  a fresh one by rule (two like great arms from the bar's tips, the Sun in a gap). Pictures:
+  `docs/research/galaxy-look/r5-1-milky-way.jpg`, `r5-2-layers.jpg`, `r5-3-pieces.jpg`. **Three blind judges,
+  twice, still named all of ours: the new way 93 % sure, the history 90 %, today's app 83 %; a fresh critic: no**
+  (pink as flat round dots, a cream plate in a grey ring, fog between the arms, dust dashes in the middle).
+  **Waits for the user, put by the parent session**: which layout the default Milky Way gets. **Next** (`LOG.md`
+  section 10, "Still wrong" and "Not tried"): one cheap test of whether the judges' tells are the framing, the
+  sky and the grain; then pink (it needs the camera), the dust as a web (the walls lead, not reached), the
+  middle's edge, the disc between the arms.
 
 ## What the user asked for
 
@@ -136,3 +169,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `old=0`); a rule that carries stars by one pattern speed piles all ages up at one radius; a push or a field of
   one size shows as a wave of one length; a draft at half size is another picture, not a small copy; never start a
   rerun after an edit script without seeing it say it applied.
+- Round 5's kit is `kit5/make6.py` with `look6.py`, `shots6.py`, `sheets6.py`, `blind6.py` (run inside `kit5/`,
+  `GLX_OUT` and `GLX_PHOTOS` set): `python3 make6.py b4 "layout='b'"` (2 minutes; `N=1024` a draft),
+  `python3 look6.py b4 b4` (the picture, its layers apart, the amounts), `python3 shots6.py b4`, `python3
+  sheets6.py a4 b4 b`. Lessons: a draft hides what full size shows (pink, slabs): judge those at full size;
+  measure the reference by the same measure before setting a mark; two of ours in one blind set tell on each
+  other; an empty zone is a missing cause (nothing born there), not a matter of brightness.
