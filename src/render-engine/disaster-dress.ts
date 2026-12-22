@@ -101,11 +101,11 @@ const BODY: Record<FieldDress, string> = {
   // Dried land: its green goes to straw, unevenly, softly towards the edge; its hills, its rivers and its lakes stay.
   dry: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float v = pow(min(1.0, val(ivec2(0)).r / 0.8), 0.62);
+  float v = pow(min(1.0, val(ivec2(0)).r / 0.8), 0.55);
   if (v <= 0.02) return;
   float n1 = ground(1300.0, vec2(0.13, 0.57)), n2 = ground(260.0, vec2(0.71, 0.29)), n3 = near(420.0, vec2(0.41, 0.83)), f = fine(5.0, vec2(0.23, 0.11));
   float edge = 4.0 * v * (1.0 - v), d = v + 0.42 * (0.45 * n1 + 0.3 * n2 + 0.25 * n3 - 0.5) * edge;
-  a = 0.84 * sm(0.13, 0.72, d);
+  a = 0.84 * sm(0.11, 0.66, d);
   float L = lum(base);
   vec3 straw = u_tint * (0.14 + 0.92 * L) / max(0.05, lum(u_tint));
   // (Some of it browner, brush and bare earth; some bleached.)

@@ -23,6 +23,8 @@ export const FLOOD_RUN = 0.8;
 export const RIVER_KM = 1.2;
 
 const NB: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** (D13007) Eight ways more, between those: over even ground a fire is round, where eight ways alone make an octagon of it. */
+const NB16: Array<[number, number]> = [...NB, [1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
 
 /**
  * Works out how a source spreads from `centre` over `grid` by the new ways. A cell's two numbers: a fire's or lava's
@@ -122,11 +124,13 @@ export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, nu
         hs.sort((x, y) => x - y);
         lowest = hs[Math.min(2, hs.length - 1)];
       }
-      for (const [di, dj] of NB) {
+      for (const [di, dj] of turned ? NB16 : NB) {
         const a = i + di, b = j + dj;
         if (a < 0 || b < 0 || a >= W || b >= H) continue;
         const q = b * W + a;
         if (done[q] || !within(q)) continue;
+        // (A longer step passes between two cells: not where both are water.)
+        if (Math.abs(di) + Math.abs(dj) === 3) { const p1 = Math.abs(di) === 2 ? j * W + i + di / 2 : (j + dj / 2) * W + i, p2 = Math.abs(di) === 2 ? p1 + dj * W : p1 + di; if (ground[p1] <= 0 && ground[p2] <= 0) continue; }
         const gq = ground[q];
         if (kind === 'lava' && gq > lowest) continue;
         if (gq > 0 && gk > 0 && parted(i, j, di, dj, stepKm(k, di, dj))) continue;

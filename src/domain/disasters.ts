@@ -449,7 +449,7 @@ function inWays(id: DisasterId, plan: DisasterPlan, look?: DisasterLook): Disast
   if (look?.ways !== 4 || look.flat) return plan;
   return {
     ...plan, sources: plan.sources.map((p) => {
-      if (id === 'drought' && p.type === 'drought') return { ...p, source: { ...p.source, patches: 0.12, rise: 200, grow: 600, noise: 0.45 } };
+      if (id === 'drought' && p.type === 'drought') return { ...p, source: { ...p.source, patches: 0.06, rise: 200, grow: 600, noise: 0.34 } };
       // (A fire's front: a place burns a day or so, its embers longer; the burnt land shows as the fire there dies.)
       if (id === 'wildfire' && p.type === 'fire') return { ...p, source: { ...p.source, rise: 0.08, hold: 0.15, decay: 0.4, lot: 2 } };
       if (id === 'wildfire' && p.type === 'damage') return { ...p, source: { ...p.source, rise: 3, lot: 2 } };

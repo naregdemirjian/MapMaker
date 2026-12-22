@@ -355,7 +355,7 @@ export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: n
   const p = s.patches ?? 0;
   const n1 = p > 0 ? c01(0.5 + 1.25 * shapeNoise(qx * PATCH_SCALE * scale + 17.3, qy * PATCH_SCALE * scale + 4.1, seedHash(n, 11))) : 0;
   const n2 = c01(0.5 + 1.25 * shapeNoise(qx * 3.1 * scale + 2.9, qy * 3.1 * scale + 23.7, seedHash(n, 12)));
-  return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: p > 0 && p < 0.5 ? c01(0.86 * (1 - u2) + 0.14 * n2) : c01(0.6 * (1 - u2) + 0.4 * n2) };
+  return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: p > 0 && p < 0.5 ? c01(0.93 * (1 - u2) + 0.07 * n2) : c01(0.6 * (1 - u2) + 0.4 * n2) };
 }
 /** How many patches across a patchy circle's radius (about): the scale of the noise its arrival is drawn from. */
 export const PATCH_SCALE = 3;

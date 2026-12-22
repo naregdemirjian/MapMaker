@@ -573,7 +573,7 @@ void main() {
       float a = clamp((1.0 - pt) * u2 + pt * (0.2 * u2 + 0.8 * n1), 0.0, 1.0);
       float g = gone > 0.0 ? clamp(0.6 * (1.0 - u2) + 0.4 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0) : 1.0;
       // (D13007: one area from first to last: it leaves from its edge inwards.)
-      if (gone > 0.0 && pt > 0.0 && pt < 0.5) g = clamp(0.86 * (1.0 - u2) + 0.14 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0);
+      if (gone > 0.0 && pt > 0.0 && pt < 0.5) g = clamp(0.93 * (1.0 - u2) + 0.07 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0);
       float tl = v_g.x - v_g.y * a;
       ext = f * sm(8.0 * tl) * stayEdge(gone, g);
       f *= sm(tl) * stayShare(gone, g);
@@ -662,10 +662,11 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec2 here = both(p);
   if (u_dash == 2) {
-    // (D13006) Where it burns now: a soft band in the colour, warmer to white where it burns hardest; no line, no tint.
-    float b = smoothstep(0.02, 0.7, here.r);
-    float s = 0.85 * b * b * u_opacity;
-    outColor = vec4(mix(u_colour, vec3(1.0, 0.93, 0.74), 0.45 * b * b) * s, s);
+    // (D13006) Where it burns now: a soft band in the colour, fullest where it burns hardest; no line, no tint. (D13007:
+    // fainter, so that the ground shows through it and the outline stays the first thing seen.)
+    float b = smoothstep(0.03, 1.05, here.r);
+    float s = 0.56 * b * u_opacity;
+    outColor = vec4(mix(u_colour, vec3(1.0, 0.93, 0.74), 0.22 * b) * s, s);
     return;
   }
   float v = max(here.r, here.g);
