@@ -199,7 +199,7 @@ export function MapView() {
           borderCompare: s.starCompare.gains && s.starCompare.at ? { since: s.starCompare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
           lookPreview: s.lookPreview, moving, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? writtenName : null,
           // (D6005) The live map is where Deep space is drawn; a coarser picture while the view moves, the fine one once it rests.
-          deepSpace: { moving: !view.deep && moved },
+          deepSpace: { moving: moved, bits: true },
         };
         s.renderer.render(ctx, view, planned?.world ?? s.world, planned?.engine ?? s.engine, s.spaceId, time, opts);
       }
@@ -207,7 +207,9 @@ export function MapView() {
       console.error(e);
     }
     planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts, moves: in3D(camera) ? 'turns' : undefined }) } : null, canvasRef);
-    if ((moving || (moved && !shot)) && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, 160);
+    // (D6013) At rest Deep space in 3D is finished over a few frames: the next one follows at once, unless the hand moves on.
+    const unfinished = !moved && !shot && s.renderer.stars.lastUnfinished;
+    if (unfinished || ((moving || (moved && !shot)) && s.renderer.stars.lastApproximate)) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, unfinished ? 20 : 160);
     if (shot) {
       drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font, undefined, dateRoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

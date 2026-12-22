@@ -302,9 +302,11 @@ export interface RenderOptions {
   peopleApart?: boolean;
   /**
    * (D6005) A star map in "Deep space" is drawn so (the live view asks for it; `moving`: the view is on the move, a
-   * coarser picture will do). Absent: plain space stands in, as in 3D, shots, exports and small pictures for now.
+   * coarser picture will do). Absent: plain space stands in, as in shots, exports and posters for now.
+   * (D6013) `bits`: in 3D a view at rest may work out its ground a square to a frame, so that the hand is never kept
+   * waiting for all of it: the star map's `lastUnfinished` then says that another frame should follow.
    */
-  deepSpace?: { moving?: boolean } | null;
+  deepSpace?: { moving?: boolean; bits?: boolean } | null;
   /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
   showHiddenStars?: boolean;
   /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */

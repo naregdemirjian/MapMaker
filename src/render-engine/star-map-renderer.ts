@@ -16,6 +16,7 @@ import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
 import { drawStars, drawStarNames, shownStars, starShines, starLookOf, type StarMarks, type NamePlace, type Box } from './stars.ts';
 import { StarSpace, type SpaceLayers, type SpaceFrame, type SpaceStar, type SpaceRegion } from './star-space.ts';
+import { flatOf } from './star-space-3d.ts';
 import { deepStandIn } from '../star-look/space-fields.ts';
 import { regionOutline, openAt } from '../world-model/routes.ts';
 import { LY_PER_UNIT } from '../world-model/star-map.ts';
@@ -152,6 +153,8 @@ export class StarMapRenderer {
   private deepSpace: StarSpace | null = null;
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
+  /** (D6013) Deep space in 3D was drawn at rest with some of its ground still coarse (see `deepSpace.bits`): another frame finishes it. */
+  lastUnfinished = false;
   /** (D6009) Of the last picture with its key: the frame's room and the panels inside it; null when the look has no frame. */
   lastPanels: { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null = null;
   private probe: { renderer: StarMapRenderer; ctx: CanvasRenderingContext2D } | null = null;
@@ -181,7 +184,7 @@ export class StarMapRenderer {
   /** The look the last star map was drawn with. */
   lastLook: Look | null = null;
   /** (D6000) Set while this draws a sheet of a map seen in 3D: how strongly the table shows, and where what is written on the map goes. */
-  private onSheet: { table: number; written: Written[] } | null = null;
+  private onSheet: { table: number; written: Written[]; /** (D6013) Deep space draws the nebulae and rifts, as dust. */ dust: boolean } | null = null;
   private sheets: Array<KeptSheet | undefined> = [];
   /** (D6000) Whether no territory was drawn the last time (a sheet with none is not laid). */
   private noLand = false;
@@ -244,9 +247,9 @@ export class StarMapRenderer {
     // (D6005) Deep space: space and the stars' light are worked out by the graphics card for this frame, where the
     // caller asks for it and it can be done; everywhere else the classic drawings stand in for them.
     let deepLayers: SpaceLayers | null = null;
-    this.lastDeepSpace = false;
+    this.lastDeepSpace = false; this.lastUnfinished = false;
     if (stored && look && starCfg && scene && (look.kind('space') === 'deep' || look.kind('stars') === 'lights')) {
-      if (opts.deepSpace && !view.deep && !this.onSheet && !opts.matte) {
+      if (opts.deepSpace && !this.onSheet && !opts.matte) {
         const dustOn = look.kind('space') === 'deep';
         const lookNow = look;
         const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1, own: starLookOf(lookNow, scene, q) }));
@@ -256,8 +259,8 @@ export class StarMapRenderer {
           const outline = regionOutline(r, scene.byId);
           if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
         }
-        deepLayers = (this.deepSpace ??= new StarSpace()).begin(spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn });
-        this.lastApproximate = !!deepLayers?.approximate;
+        deepLayers = (this.deepSpace ??= new StarSpace()).begin(view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn, bits: !!opts.deepSpace.bits });
+        this.lastApproximate = !!deepLayers?.approximate; this.lastUnfinished = !!deepLayers?.unfinished;
       }
       if (!deepLayers) look = resolveLook(stored, { theme: opts.lookTheme, library, over: { ...opts.lookOver, ...deepStandIn(look.values) } });
       else this.lastDeepSpace = true;
@@ -272,9 +275,9 @@ export class StarMapRenderer {
     } else if (starCfg && look && scene && view.deep) {
       // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
-      if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula }, null);
+      if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula }, spaceParts);
       if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'deep', written: null, coreward: corewardOnMap(starCfg.frame) });
-      this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view));
+      this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view) * (spaceParts ? look.num('deep3d.table') : 1), !!spaceParts, !!deepLayers?.approximate);
       opts = { ...opts, passes: new Set([...opts.passes].filter((p) => !SHEETS.some((s) => s.includes(p)))) };
     } else if (starCfg && look) {
       // A star map has no edge: space fills the frame, and the grid is drawn round its centre.
@@ -299,7 +302,7 @@ export class StarMapRenderer {
     const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
     this.lastRoutes = []; this.lastPlaces = []; if (!view.deep) this.lastRegions = [];
     if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
-      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts, part: spaceParts ? 'shapes' : undefined });
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts || !!this.onSheet?.dust, part: spaceParts ? 'shapes' : undefined });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -519,7 +522,7 @@ export class StarMapRenderer {
 
     const curved: CurvedName[] = [];
     // (D6006) Over real dust a nebula's or a rift's name is written here, above the stars' light.
-    if (spaceParts && starCfg && look && scene && things && opts.passes.has('labels') && things.regions.length) this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, asDust: true, part: 'dustNames' });
+    if (spaceParts && starCfg && look && scene && things && opts.passes.has('labels') && things.regions.length && !view.deep) this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, asDust: true, part: 'dustNames' });
     if (opts.passes.has('labels')) for (const { states, clip, bf, look: ll } of prepared) {
       labels.push(...standing(view, this.layerLabels(view, arr, states, entities, null)));
       const ns = named(bf);
@@ -638,14 +641,14 @@ export class StarMapRenderer {
     }
   }
 
-  private laySheets(ctx: CanvasRenderingContext2D, frame: DOMMatrix, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions, reach: number, table: number): DrawnRegion[] {
+  private laySheets(ctx: CanvasRenderingContext2D, frame: DOMMatrix, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions, reach: number, table: number, dust: boolean, coarse: boolean): DrawnRegion[] {
     const fine = Math.hypot(frame.a, frame.b) || 1, most = Math.max(6e6, 2.2 * ctx.canvas.width * ctx.canvas.height);
     const wanted = sheetFor(view, reach, fine, most);
     let regions: DrawnRegion[] = [];
-    this.lastApproximate = false;
+    this.lastApproximate = coarse;
     // What a sheet shows, but for where it is seen from. (What is being tried by hand is drawn anew every time.)
-    const { passes, shot: _shot, moving, borderPlan, borderPreview, basemap: _b, plan: _plan, naming: _naming, ...rest } = opts;
-    const says = JSON.stringify([spaceId, world.revision, rest, table, t]);
+    const { passes, shot: _shot, moving, borderPlan, borderPreview, basemap: _b, plan: _plan, naming: _naming, deepSpace: _deep, ...rest } = opts;
+    const says = JSON.stringify([spaceId, world.revision, rest, table, dust, t]);
     if (wanted) SHEETS.forEach((of, i) => {
       const now = of.filter((p) => passes.has(p) && !(p === 'background' && opts.transparent));
       const aids = i === 2 && !!(opts.borderAids || opts.borderCompare || opts.borderGhost);
@@ -662,7 +665,7 @@ export class StarMapRenderer {
         if (kept.canvas.width !== w || kept.canvas.height !== h) { kept.canvas.width = w; kept.canvas.height = h; }
         const g = kept.canvas.getContext('2d') as unknown as CanvasRenderingContext2D, r = kept.renderer;
         g.setTransform(1, 0, 0, 1, 0, 0);
-        r.onSheet = { table, written: [] };
+        r.onSheet = { table, written: [], dust };
         r.render(g, sheetView(view, wanted), world, engine, spaceId, t, { ...opts, passes: new Set(now), shot: null, ...(i === 2 ? {} : { borderAids: null, borderCompare: null, borderGhost: null }) });
         Object.assign(kept, { key: tried ? '' : key, sheet: wanted, unit, stamp: ++sheetStamp, written: r.onSheet.written, regions: r.lastRegions, bare: i === 1 ? !r.lastRegions.length : i === 2 && !aids && r.noLand });
       }
@@ -1154,6 +1157,16 @@ function spaceFrame(view: View, frame: DOMMatrix): SpaceFrame {
     unit, middle: [view.cx * fs, view.cy * fs], half: [(view.own.w / 2) * fs, (view.own.h / 2) * fs],
     skyAt: [(-(turn[0] * view.cx + turn[2] * view.cy) - (tx - view.cx) * 0.3) / U, (-(turn[1] * view.cx + turn[3] * view.cy) - (ty - view.cy) * 0.3) / U],
     skyTurn: turn,
+  };
+}
+
+/** (D6013) The same for a map seen in 3D: the camera in the picture's points, and how far the far sky has slid. */
+function spaceFrame3D(view: View, frame: DOMMatrix, radius: number): SpaceFrame {
+  const fs = Math.hypot(frame.a, frame.b) || 1, d = view.deep!, [tx, ty] = view.projection.translate(), U = view.unit / SPACE_DESIGN;
+  const deep = { target: d.target, right: d.right, up: d.up, toward: d.toward, near: d.near, scale: d.scale * fs, cx: view.cx * fs, cy: view.cy * fs, radius };
+  return {
+    w: view.width * fs, h: view.height * fs, map: flatOf(deep), unit: U * fs, middle: [view.cx * fs, view.cy * fs], half: [(view.own.w / 2) * fs, (view.own.h / 2) * fs],
+    skyAt: [(-(tx - view.cx) * 0.3) / U, (-(ty - view.cy) * 0.3) / U], skyTurn: [1, 0, 0, 1], deep,
   };
 }
 

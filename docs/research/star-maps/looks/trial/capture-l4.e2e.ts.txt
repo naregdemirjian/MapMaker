@@ -1,0 +1,60 @@
+// The pictures of L4 (Deep space in 3D, D6013). Copy to e2e/_l4.e2e.ts, `npm run build`, then for each map:
+//   MAPMAKER_E2E_VIEWPORT=1916x1118 OUT=<folder> MAP=plan|real node --disable-warning=ExperimentalWarning e2e/_l4.e2e.ts
+// ONLY=open,low,...: some views alone (flat, above, open, low, close, closer, below, far). STANDIN=1: the plain space
+// that stands in for Deep space. SET='{"deep3d.wave":2}': with these settings.
+// The design's own cameras (space alone, BARE=1): CAMS='{"d-low":{"base":"open","tilt":76},"d-near":{"base":"open",
+//   "tilt":76,"lat":5.98,"height":-26.13}}' ONLY=none (the near one is flown 108 light-years forward).
+// The motion's frames: STRIP=<folder> node ... e2e/star-space-3d.e2e.ts
+import { Harness } from './harness.ts';
+import { spaceTools, planMap, realMap, PASSES } from './star-space-tools.ts';
+const OUT = process.env.OUT!, MAP = process.env.MAP ?? 'plan', ONLY = process.env.ONLY?.split(','), SET = process.env.SET ? JSON.parse(process.env.SET) : null;
+(await import('node:fs')).mkdirSync(OUT, { recursive: true });
+const h = new Harness('l4' + MAP + (process.env.TAG ?? ''), Number(process.env.PORT ?? (MAP === 'plan' ? 4496 : 4497)));
+try {
+  await h.open();
+  const p = h.page;
+  p.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 400)));
+  p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 600)); });
+  await (MAP === 'plan' ? planMap(p) : realMap(p));
+  const t = spaceTools(p);
+  if (SET) await t.set(SET);
+  if (process.env.STANDIN) (t as any).draw = (name: string, passes: string[] | null = null) => p.evaluate(([name, passes, all]) => {
+    const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement;
+    const W = Math.round(el.getBoundingClientRect().width), H = Math.round(el.getBoundingClientRect().height);
+    const canvas = new OffscreenCanvas(W, H), ctx = canvas.getContext('2d')!;
+    const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+    s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set((passes ?? all) as string[]), transparent: false, layerIds: layers, basemap: null });
+    ((window as any).__pics ??= {})[name as string] = canvas; return name as string;
+  }, [name, passes, PASSES] as const);
+  await p.getByTestId('home-view').click(); await p.waitForTimeout(600);
+  const flat = await t.home();
+  await p.getByTestId('view-3d').click(); await p.waitForTimeout(3500);
+  const open: any = { ...(await t.home()), tilt: 55, eye: 150, rotation: 0 };
+  console.log('open', JSON.stringify(open), JSON.stringify(await p.evaluate(() => (window as any).__mapmaker.starSpace())));
+  const at = async (name: string, cam: any) => {
+    if (ONLY && !ONLY.includes(name)) return;
+    await p.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), cam);
+    await t.draw('m'); await t.save('m', `${OUT}/${MAP}-${name}.png`);
+    const s = await p.evaluate(() => (window as any).__mapmaker.starSpace());
+    console.log(name, Math.round(s.ms), s.drawn, s.w + 'x' + s.h, s.generations, JSON.stringify(await t.measure('m')));
+  };
+  const at2 = async (name: string, cam: any) => {
+    await p.evaluate((c) => (window as any).__mapmaker.store.setCamera(c), cam);
+    await t.draw('m', process.env.BARE ? ['background', 'nebula', 'starGlow', 'stars'] : null); await t.save('m', `${OUT}/${MAP}-${name}.png`);
+    const s = await p.evaluate(() => (window as any).__mapmaker.starSpace());
+    console.log(name, Math.round(s.ms), s.drawn, s.w + 'x' + s.h, JSON.stringify(await t.measure('m')));
+  };
+  const star = await p.evaluate((n) => { const q = (window as any).__mapmaker.store.scene.stars.find((x: any) => x.name === n); return { lon: q.lon, lat: q.lat }; }, MAP === 'plan' ? 'Khasia' : 'Sun');
+  const star2 = await p.evaluate((n) => { const q = (window as any).__mapmaker.store.scene.stars.find((x: any) => x.name === n); return { lon: q.lon, lat: q.lat }; }, MAP === 'plan' ? 'Gleisralon' : 'Sirius');
+  await at('flat', flat);
+  await at('above', { ...open, tilt: 0.1 });
+  await at('open', open);
+  await at('low', { ...open, tilt: 82, zoom: open.zoom + 0.3 });
+  await at('close', { ...open, ...star, tilt: 62, zoom: open.zoom + 1.8, rotation: 25 });
+  await at('closer', { ...open, ...star2, tilt: 66, zoom: open.zoom + 3.2, rotation: -20 });
+  await at('below', { ...open, tilt: 125 });
+  await at('far', { ...open, zoom: open.zoom - 1.6 });
+  // CAMS={"name":{"base":"flat|open", ...camera values; dz: added to the zoom}}
+  for (const [n, c] of Object.entries(JSON.parse(process.env.CAMS ?? '{}')) as any) { const { base, dz, ...v } = c; const b = base === 'flat' ? flat : open; const o = ONLY; await at2(n, { ...b, ...v, zoom: (v.zoom ?? b.zoom) + (dz ?? 0) }); }
+  await h.finish();
+} catch (e) { await h.screenshot('FAILED'); await h.finish(e); }
