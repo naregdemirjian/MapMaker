@@ -6,6 +6,7 @@ import { compare, stepDate, fromStore, toStore, type Instant } from '../../core-
 import { byHand, type Arrival, type ArrivalUnit } from '../../domain/border-arrival.ts';
 import { moveInfo, setArrival, setKeep, setRoutine, notesOf, useSeenNotes, heldNotes, changeName, type MoveInfo } from '../border-move-ui.ts';
 import { DateField, fmt } from '../inputs.tsx';
+import { Icon } from './Icon.tsx';
 
 export const UNITS: Array<[ArrivalUnit, string]> = [['day', 'days'], ['month', 'months'], ['year', 'years']];
 
@@ -67,7 +68,7 @@ export function ArrivalRows({ ids }: { ids: string[] }) {
   const one = ids.length === 1;
   const row = (kind: Arrival['kind'], pick: () => void, body: React.ReactNode, day: string | null, testId: string) => (
     <div className={`move-row${a.kind === kind ? ' on' : ''}`} role="menuitemradio" aria-checked={a.kind === kind} tabIndex={0} onClick={pick} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) pick(); }} data-testid={testId}>
-      <span className="menu-check">{a.kind === kind ? '✓' : ''}</span>
+      <span className="menu-check">{a.kind === kind && <Icon name="check" size={12} />}</span>
       <span className="move-what">{body}</span>
       {one && day && <span className="menu-key">{day}</span>}
     </div>

@@ -3,6 +3,65 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9005. Working with border moves: click the border, say when it arrives (22 December 2026)
+
+**Why.** The plan's step 4 (D9000, section 6); the user: "just click on the border that takes a bit longer, and then
+tell it how much longer it takes", and of the kept length "These should also be toggleable". Steps 1 to 3 worked in
+the record and the picture, but nothing of them could be reached by hand.
+
+**What.**
+- **Click the border** (History, the Select tool). A border that is moving (its front, as drawn), or the outline of
+  land a change gave on the day shown, lights up under the pointer, the hand points, a line says what it is. A click
+  opens a box there: *Arrives*: Automatic · Later by [2] [months] · After · On a date · At once (it never moves), each
+  with the day it gives; the tick *A later change may not cut it short* (D9004's `keep`); *Play this move*; *How it
+  moves, where it starts…* (the change's panel). One click on "Later by" is the user's example done. Every setting is
+  one step for Undo. With an event chosen, the land of each of its changes has a faint dashed outline and can be
+  clicked anywhere.
+- **What a click did before stays**: beyond 6 pixels of such a border nothing changed (the place is chosen); the box
+  itself offers "Choose the place clicked instead"; what is chosen stays chosen while the box is open.
+- **"Later by" is kept as said**: `TransitionSpec.later` (so much later than Automatic). The engine works it out with
+  the stages' arrivals, from history as it stands, so it stays right when dates or neighbours move. **"At once, it
+  never moves"**: `never` beside the style 'instant'; a film that animates every change leaves it alone. Both
+  optional fields: the file's format is unchanged. A plain change told to take longer becomes an advancing front
+  from the border, as new work; an older moving change keeps its way of moving and its routine.
+- **The same choices** in the change's panel (one list in place of "Takes"; its old values kept) and in the recording
+  bar ("arrives by itself (Automatic)" first; new: "arrives later by…", "happens at once (it never moves)").
+- **Notes in place of glitches**, in the change's panel and the box: those of the picture shown (the renderer's
+  `lastMoveNotes`, in words), and one that holds on any date: a length set by hand still under way when a change
+  that follows on from it sets off. The latter also in History health, under "Border moves: notes (nothing to mend)".
+- **The strip "Moving on <date>"** at the foot of History's map, only while something is under way: a bar for each
+  move from setting off to arrival, the date shown as a line; the end of a bar dragged sets the day it arrives.
+- **Several changes chosen**: one arrival for all, in "N chosen" (one step for Undo).
+- **An older change recorded as moving**: a tick "Moves the new way" in its panel switches the marker on, and off
+  again exactly. Nothing made before changes by itself.
+
+**Files.** The area's own, new: `domain/border-arrival.ts` (the choices, pure), `ui/border-move-ui.ts` (what is under
+the pointer, the notes, what is drawn over the map), `ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`.
+**Shared, exactly**: `engine.ts`: the two fields; `addAssign` and `planStages` for `later`; reads `arrivalOf`,
+`landsOf`, `neverMoves`; `transitionEnd` knows `later`. `map-renderer.ts`: `lastMoves` (the fronts of the last
+picture, 4 lines); one line in `shotStates` for `never`. `commands.ts`: `setEffectTransitions`. `store.ts`: one field,
+`borderMove`. `MapView.tsx`: 6 lines (hover, click, the drawing over the map, the notes, the box and the strip).
+`Dialogs.tsx`, `Properties.tsx`: one line each. `styles.css`: a block beside `.change-length`.
+
+**Checked.** `e2e/border-moves-ui.e2e.ts` (kept; the real window at 1,916 x 1,118, the real pointer, 14 steps): the
+user's example by the record and by the picture, the other change untouched, the keeping, Undo, the moving front
+clicked, the strip dragged, the panel, the older change's switch, several at once, the recording bar, a note.
+`test/border-arrival.test.ts` (9 tests, the engine's own cross-check on). CHECKS_LINE
+
+**Limits and faults, known.** "Play this move" needs a length in the history: for a change that arrives on its date
+it is greyed, with the reason. A bar's end dragged turns "later by" into "on a date". The notes of the picture show
+only while that move is on screen; the list holds only the note of kept lengths. The line above a lit border can
+cover a country's name. Not looked at on the globe or in the terrain view (on the globe a moving front cannot be
+clicked, its outline should: a guess). Not timed on a large history. The Timeline's small map takes no such clicks.
+
+**Not as planned.** The plan's box had no "After" default of a year (it is what the panel had); "Later by" for a
+plain change in an event without an end counts from its date, since by itself it arrives on its date in History.
+
+**Pictures** (the real window): `docs/research/borders/step4-workflow.png` (four frames), `step4-1-the-box-at-the-border.png`,
+`step4-1-the-box-close.png`, `step4-2-the-strip.png`, `step4-3-a-note.png`, `step4-4-the-change-panel.png`,
+`step4-5-an-older-change.png`, `step4-6-event-chosen.png`, `step4-7-notes-in-the-list.png`, `step4-8-several-changes.png`,
+`step4-9-the-recording-bar.png`.
+
 ### D9004. No jumps: moves on the same land in layers; a length set is kept; the next step waits (22 December 2026)
 
 **Why.** The plan's step 3 (D9000, section 4 points 4 and 5); the user: "preventing that longer transition being

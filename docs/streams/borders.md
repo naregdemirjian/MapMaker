@@ -54,6 +54,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (`step3-3`, 29 April); the two moves that still set off by themselves (lots 127, 295); a change recorded twice for
   one owner at one instant shown at once (lot 23); a fade beneath another move (lot 135); the small slivers where
   fronts meet.
+- 22 December 2026, **step 4 is built** (D9005): in History a click on a border that moves, or that a change made
+  on the day shown, opens a box at the pointer: Automatic · Later by · After · On a date · At once; the tick "A later
+  change may not cut it short"; Play this move; the way to the change's panel. "Later by" is kept as said. The same
+  choices in the change's panel and the recording bar; notes in place of glitches (panel, box, History health); the
+  strip "Moving on <date>"; one arrival for several changes; an older change's switch "Moves the new way". The kept
+  test: `e2e/border-moves-ui.e2e.ts`. Pictures: `docs/research/borders/step4-*.png`. **Nothing waits for the user.
+  Next**: step 5. **Left open**, for step 6 or 7: the project's switch for the keeping has no interface yet (step 6);
+  "Play this move" for a change with no length in the history (it should play as a film does: step 5's clock);
+  border clicks on the globe and in the terrain view are not looked at.
 
 ## What the user asked for
 
@@ -93,6 +102,9 @@ In the user's words, added to as they give the tasks.
 `record-lengths`.
 
 New files of the area are yours too: name them so that it shows.
+Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/render-engine/front-moves.ts`,
+`front-layers.ts`; `src/ui/border-move-ui.ts`; `src/ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`;
+`test/border-moves`, `border-layers`, `border-arrival`; `e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`.
 
 ## Neighbours
 
@@ -169,6 +181,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The switch "A length I set is never cut short"** (D9004): `TransitionSpec.keep` on a change, the map settings'
   `borderMoves.keepLengths` for the project, `keepsLength` decides. Step 6: flipping the project's switch must make
   the history compile anew (the engine reads it at compile).
+- **Working with moves by hand is in `src/ui/border-move-ui.ts`** (D9005): `moveAt` finds the change whose border
+  is under the pointer (the renderer's `lastMoves` for a front; the land's outline; with an event chosen the land),
+  `setArrival`, `setKeep`, `setRoutine` write the change (pure rules: `domain/border-arrival.ts`), `notesOf` gives a
+  change's notes. The engine tells a change's setting off, arrival and Automatic arrival (`arrivalOf`). MapView calls
+  in with one line each; the box's state is the store's `borderMove`. The kept test: `e2e/border-moves-ui.e2e.ts`
+  (after a build, half a minute; its pictures are step 4's: copy them from `e2e/output/border-moves-ui/`).
+- **"Later by" (`later`) and "never" are read by the engine only**: a film timed "through their events" follows the
+  engine's end for `later` as for any length by hand. A new kind of arrival goes into `border-arrival.ts` first.
 - **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.
