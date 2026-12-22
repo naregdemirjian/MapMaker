@@ -111,7 +111,9 @@ export function judgeLine(drawn: readonly Pt[], at: LandAt, { sure = false, far 
   // (How far it reaches beyond what it crosses: on land hardly at all, or it is on its way somewhere.)
   // At sea it may begin the further out the more land it crosses.
   const goesOn = (l: string[]): boolean => { const on = l.filter(Boolean).length * STEP, sea = l.length * STEP - on; return on + 0.28 * sea > (on ? BEYOND : Math.max(BEYOND, 0.1 * crossed * STEP)); };
-  if (!runs.length || crossed * STEP < lengthOf(line) * 0.55) return arrow;
+  // (Over a narrow neck of land, from sea to sea: most of it may lie beside.)
+  const fromSeaToSea = !lands.slice(0, first).some(Boolean) && !lands.slice(last).some(Boolean);
+  if (!runs.length || crossed * STEP < lengthOf(line) * (fromSeaToSea ? 0.4 : 0.55)) return arrow;
   if (!sure && (goesOn(lands.slice(0, first)) || goesOn(lands.slice(last)))) return arrow;
   return { kind: 'border', line, lands: [...new Set(runs.map((r) => r.land))], runs };
 }

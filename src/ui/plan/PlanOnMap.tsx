@@ -8,26 +8,10 @@ import { labelFont } from '../../render-engine/label-style.ts';
 import { store } from '../store.ts';
 import { mapHere, type Look } from './ground.ts';
 import { bowOn, carriedAt, frameNow, inkNow, liveLine, setOver, shut, useHand, wordAt, written, type Lit } from './map-hand.ts';
+import { arrow, INK, stroke, trace, UNDER } from './paint.ts';
 import { usePlanPart } from './plan.ts';
 import { useSides, writeOn } from './turn.ts';
 
-/** The dark line under every white one, so that they read on any map. */
-const UNDER = 'rgba(8,13,20,0.78)', INK = '#ffffff';
-
-function trace(c: CanvasRenderingContext2D, l: Pt[], closed = false): void {
-  c.beginPath();
-  l.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-  if (closed) c.closePath();
-}
-function stroke(c: CanvasRenderingContext2D, colour: string, width: number, dash: number[] = []): void {
-  c.strokeStyle = colour; c.lineWidth = width; c.setLineDash(dash); c.stroke();
-}
-/** An arrow: a bow and its head. */
-function arrow(c: CanvasRenderingContext2D, bow: Pt[], strong = false): void {
-  const [x, y] = bow[bow.length - 1], [px, py] = bow[Math.max(0, bow.length - 4)], t = Math.atan2(y - py, x - px), s = strong ? 13 : 11;
-  const head: Pt[] = [[x - s * Math.cos(t - 0.45), y - s * Math.sin(t - 0.45)], [x, y], [x - s * Math.cos(t + 0.45), y - s * Math.sin(t + 0.45)]];
-  for (const [colour, w] of [[UNDER, strong ? 6 : 4.6], [INK, strong ? 3 : 2]] as const) { trace(c, bow); stroke(c, colour, w); trace(c, head); stroke(c, colour, w); }
-}
 function live(c: CanvasRenderingContext2D, k: DrawnLine): void {
   const l = liveLine(k);
   if (l.length < 2) return;

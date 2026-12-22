@@ -278,6 +278,14 @@ export class PlanView {
     return Float64Array.from(out);
   }
 
+  /** Where this map is another than the project's: places along the edges of the land that changed hands, and of countries with another name or colour. (On a map of coasts only: of its countries.) */
+  changedAt(most = 2000): Array<[number, number]> {
+    const { arr } = this.ground, named = new Set(this.map.lands.filter((l) => l.name !== undefined || l.colour !== undefined).map((l) => l.id)), faces: number[] = [], out: Array<[number, number]> = [];
+    for (const [f, o] of this.owners()) if (o !== this.base(f) || (o !== null && named.has(o))) faces.push(f);
+    const each = Math.max(1, Math.ceil(faces.length / most)), places = Math.max(6, Math.floor(most / faces.length));
+    for (let i = 0; i < faces.length; i += each) for (const r of arr.faceRingsLonLat(faces[i])) for (let k = 0, step = Math.max(1, Math.floor(r.length / places)); k < r.length; k += step) out.push(r[k]);
+    return out;
+  }
   /** The countries beside some parcels. */
   beside(faces: ReadonlySet<number>, of: Map<number, string | null> = this.owners()): Set<string> {
     const { arr } = this.ground, t = arr.topology(), out = new Set<string>();

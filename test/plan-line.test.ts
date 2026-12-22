@@ -38,6 +38,15 @@ test('from deep in one country to deep in another, or over the sea: an arrow; ha
   assert.equal(judgeLine([[200, 250]], at).kind, 'none');
 });
 
+test('from sea to sea over land: a border also over a narrow neck, and from further out the more land it crosses; past an island on its way, an arrow', () => {
+  const wide = (n: number): LandAt => (x) => (x >= 200 && x < 200 + n ? FREE : ''), kind = (n: number, a: number, b: number) => judgeLine(drawn([[a, 250], [b, 250]]), wide(n)).kind;
+  assert.equal(kind(40, 172, 268), 'border');
+  assert.equal(kind(40, 100, 300), 'arrow');
+  assert.equal(kind(200, 100, 480), 'border');
+  assert.equal(kind(200, -60, 480), 'arrow');
+  assert.equal(kind(1500, -60, 1750), 'border');
+});
+
 test('an arrow made a border by hand goes straight on to the edges', () => {
   const g = judgeLine(drawn([[150, 250], [250, 250]]), at, { sure: true });
   assert.equal(g.kind, 'border');

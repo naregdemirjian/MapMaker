@@ -228,6 +228,16 @@ test('land of no one within outlines: a country of it, but for its lakes and wha
   for (const [x, y] of [[0, -22], [0, -30], [20, -30], [0, 15], [65, 5], [80, 5.5], [120, 0]]) { const r = s.again(spur); assert.equal(s.at(r.m, x, y, r.g), s.at(spur, x, y), 'read again: the same'); }
 });
 
+test('where a note changed the map: round the land that changed hands, or the country named anew', () => {
+  const s = setup(), box = (v: ReturnType<typeof s.ground.view>) => { const p = v.changedAt(); return p.length ? [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))].map(Math.round) : null; };
+  const plain = s.fresh(), v = s.ground.view(plain, s.engine);
+  assert.equal(box(v), null);
+  assert.deepEqual(box(s.ground.view(map(plain, v.cut(line([[-13, 5], [13, 5]]), [s.id.Aldmark], CUT)!.lands), s.engine)), [-10, 5, 10, 10]);
+  assert.deepEqual(box(s.ground.view(map(plain, [{ id: s.id.Corvia, name: 'Raven' }]), s.engine)), [-8, 22, 8, 38]);
+  assert.deepEqual(box(s.ground.view(map(plain, v.take(s.id.Aldmark, s.id.Bergholt)!), s.engine)), [10, -10, 30, 10]);
+  assert.equal(box(s.ground.view({ ...plain, coasts: true, lands: [] }, s.engine)), null, 'coasts only: nothing is there');
+});
+
 test('the outline of what a country holds, and of what no one does; places close to each other are told one from the next', () => {
   const s = setup(), v = s.ground.view(s.fresh(), s.engine), round = (id: string | null) => { const r = v.rimOf(id); let n = 0; for (let i = 0; i < r.length; i += 4) n += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return n; };
   assert.ok(Math.abs(round(s.id.Aldmark) - 80) < 0.1, 'all round it');

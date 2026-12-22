@@ -81,6 +81,8 @@ export function removeNote(b: PlanBook, id: string, now: number): PlanBook {
   const n = noteOf(b, id);
   return n ? { ...b, notes: b.notes.filter((x) => x !== n), gone: { ...b.gone, [id]: Math.max(now, n.edited + 1) } } : b;
 }
+/** The map of a note as the next one begins with it: its borders, its countries and their names, without what was written and pointed out on it (null: it has none). */
+export const mapToGoOn = (n: PlanNote | undefined): PlanMap | null => (n?.map && (n.map.coasts || n.map.lands.length) ? { ...n.map, words: [], arrows: [] } : null);
 /** The note the cursor waits in as Plan is opened: the one in hand, or a fresh line after half an hour away or on a new day. */
 export function noteToWriteIn(b: PlanBook, at: string | null, now: number): string | null {
   const n = noteOf(b, at), last = b.notes[b.notes.length - 1];

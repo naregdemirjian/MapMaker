@@ -281,6 +281,33 @@ export function lightYearsPerPixel(v: View): number {
   return LY_PER_UNIT / v.projection.scale();
 }
 
+/**
+ * (D668) The camera of a frame that shows all of some places (longitudes and latitudes) with some room round them, turned as
+ * `cam` is and in its projection; no closer than `closest`. Null: there are none, or it is a view of the stars.
+ */
+export function cameraOver(places: ReadonlyArray<readonly [number, number]>, cam: Camera, w: number, h: number, closest: number, room = 1.25): Camera | null {
+  if (!places.length || cam.projection === 'starPlane' || cam.target) return null;
+  const flat = cam.projection === 'flat', rad = Math.PI / 180;
+  // (Round the planet the way that is shorter.)
+  const lons = places.map((p) => (((p[0] % 360) + 360) % 360)).sort((a, b) => a - b), n = lons.length;
+  let from = lons[0], gap = lons[0] + 360 - lons[n - 1];
+  for (let i = 1; i < n; i++) if (lons[i] - lons[i - 1] > gap) { gap = lons[i] - lons[i - 1]; from = lons[i]; }
+  const mid = ((from + (360 - gap) / 2 + 540) % 360) - 180, over: Camera = { ...cam, lon: flat ? 0 : mid, lat: 0, zoom: 0, meridian: undefined };
+  if (cam.projection === 'globe') {
+    const lats = places.map((p) => p[1]), lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+    const far = Math.min(...places.map(([x, y]) => Math.sin(lat * rad) * Math.sin(y * rad) + Math.cos(lat * rad) * Math.cos(y * rad) * Math.cos((x - mid) * rad)));
+    return { ...over, lat, zoom: Math.max(0, Math.min(closest, Math.log2(0.5 / GLOBE_FILL / room / Math.sqrt(1 - Math.max(0, far) ** 2 || 1e-12)))) };
+  }
+  const v = makeView(over, w, h);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [lon, lat] of places) {
+    const p = lonLatToScreen(v, lon, lat);
+    if (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  }
+  const at = x1 >= x0 ? screenToLonLat(v, (x0 + x1) / 2, (y0 + y1) / 2) : null;
+  return at && keptOnMap({ ...over, lon: at[0], lat: at[1], zoom: Math.min(closest, -Math.log2(room * Math.max((x1 - x0) / w, (y1 - y0) / h, 1e-9))) }, w, h);
+}
+
 /** Screen pixel -> [lon, lat] (or null when outside the map). */
 export function screenToLonLat(v: View, x: number, y: number): [number, number] | null {
   const [ux, uy] = screenToFloor(v, x, y);

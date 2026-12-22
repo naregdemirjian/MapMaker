@@ -15,24 +15,27 @@ import { planning } from './turn.ts';
 // ---------------------------------------------------------------------------------------------------------------------
 // The project's parcels, copied: the plan cuts its own.
 
-let ground: PlanGround | null = null, soon = 0;
+/** The copies at hand, the one used last first: of the map in view, and of another whose note is shown small. */
+let grounds: PlanGround[] = [], soon = 0;
 const listeners = new Set<() => void>();
 /** Told when a copy is there that was not at hand as it was first asked for. */
 export function onGround(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f); }; }
-/** Is the copy at hand? */
-export const groundReady = (): boolean => !!ground && !!store.world && ground.holds(store.world, store.spaceId);
-function groundNow(): PlanGround | null {
+/** Is the copy of the map in view at hand? */
+export const groundReady = (): boolean => !!store.world && grounds.some((g) => g.holds(store.world!, store.spaceId));
+function groundFor(space: string): PlanGround | null {
   const w = store.world;
-  if (!w?.get('map_space', store.spaceId)) return (ground = null);
-  return groundReady() ? ground : (ground = new PlanGround(w, store.spaceId));
+  if (!w?.get('map_space', space)) return null;
+  const g = grounds.find((x) => x.holds(w, space)) ?? new PlanGround(w, space);
+  grounds = [g, ...grounds.filter((x) => x !== g && x.space !== space && x.holds(w, x.space))].slice(0, 2);
+  return g;
 }
 /** Copied beforehand, the hand once over the map: it takes a moment (a quarter of a second for a thousand parcels), which nobody is to wait for with a line half drawn. */
 export function groundSoon(): void {
   if (soon || groundReady()) return;
-  soon = window.setTimeout(() => { soon = 0; if (planning() && groundNow()) for (const f of listeners) f(); }, 40);
+  soon = window.setTimeout(() => { soon = 0; if (planning() && groundFor(store.spaceId)) for (const f of listeners) f(); }, 40);
 }
 /** (The project is another one, or closed.) */
-export function forgetGround(): void { ground = null; plain = null; look = null; }
+export function forgetGround(): void { grounds = []; plain = null; look = null; }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The map of a note, where it is the one in view.
@@ -54,8 +57,8 @@ export function plainMap(): PlanMap | null {
 }
 /** Who holds what on a map (null: it has no countries). */
 export function viewOf(map: PlanMap): PlanView | null {
-  const g = store.engine && map.layer && store.world?.get('layer', map.layer)?.space_id === store.spaceId ? groundNow() : null;
-  return g && g.view(map, store.engine!);
+  const g = store.engine && map.layer && store.world?.get('layer', map.layer)?.space_id === map.space ? groundFor(map.space) : null;
+  return g && g.view(map, store.engineFor(map.branch || store.branch));
 }
 /** The note's countries, to be drawn in place of the project's (null: they are the project's, or its parcels are being copied). */
 export function countriesOf(map: PlanMap | null): PlanView | null {
