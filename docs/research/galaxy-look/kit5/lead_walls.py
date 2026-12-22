@@ -4,7 +4,7 @@
 # gas layer, their strength given by a cloud field; seen from above over smooth cream light, beside M51 at the same
 # scale (8 pc a cell). Three quick tries: thin shells round clusters gave streaks; cells in a thick layer gave
 # mottle; this gave scales in kind (too even, no thick lanes, one direction). Numpy only, 10 s.
-#   python3 lead_walls.py [key=value ...]      -> ../trials/R4-05-lead-walls-beside-M51.jpg
+#   python3 lead_walls.py [key=value ...]      -> ../trials/R4-06-lead-walls-beside-M51.jpg
 import numpy as np, time, sys, os
 from PIL import Image
 N, NZ, PC, DZ = 512, 10, 8.0, 12.0
@@ -67,5 +67,5 @@ out *= 1 + 0.035 * np.random.default_rng(1).standard_normal((N, N, 1))
 img = (np.clip(out, 0, 1) ** (1 / 1.8) * 255).astype(np.uint8)[::-1]
 HERE = os.path.dirname(os.path.abspath(__file__)); sheet = Image.open(os.path.join(HERE, '..', 'r4-3-close.jpg')).convert('RGB'); w = sheet.width // 4
 ref = np.asarray(sheet.crop((2 * w, 0, 3 * w, sheet.height - 40)))[40:552, 130:642]
-Image.fromarray(np.concatenate([img, np.zeros((N, 8, 3), np.uint8), ref], 1)).save(os.path.join(HERE, '..', 'trials', 'R4-05-lead-walls-beside-M51.jpg'), quality=90)
+Image.fromarray(np.concatenate([img, np.zeros((N, 8, 3), np.uint8), ref], 1)).save(os.path.join(HERE, '..', 'trials', 'R4-06-lead-walls-beside-M51.jpg'), quality=90)
 print('done %.1f s' % (time.time() - t0))

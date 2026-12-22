@@ -62,6 +62,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Next, the parent session's choice**: carry on with the history and mend its local faults, or try the two
   together (the history's stars and placement, the new fields for dust below the size of lanes and close in),
   which was not tried. `LOG.md` section 9.
+  **Added**: why all our pictures read as rings is found (bright bands wider than the gaps between the courses);
+  a cast of few bright arms on the same courses reads as arms (`trials/R4-05-F-a-cast-of-few-bright-arms.jpg`,
+  not judged). Whatever way is chosen should use such a cast.
 - **The parent session's verdict on round 4, and its choice.** Agreed: neither way stands, and a stranger's eye
   (the blind judge) finds today's app the hardest of the three to tell, so no trial is yet a gain. Three causes,
   each read in the kit or drawn, none a matter of taste:
@@ -76,7 +79,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   3. *Close in* both are far from M51 and M83, which are cream light, a dense net of thin brown lines round cream
      "scales", small pink knots on the lanes and blue grain. A cloud field gives blobs, the history thin cracks.
      One lead, not a result: walls of stretched cells upright through a thin gas layer
-     (`docs/research/galaxy-look/kit5/lead_walls.py`, `trials/R4-05-lead-walls-beside-M51.jpg`).
+     (`docs/research/galaxy-look/kit5/lead_walls.py`, `trials/R4-06-lead-walls-beside-M51.jpg`).
   **The choice: round 5 goes on with the new way** (the design must set the composition, for a galaxy of the
   user's own above all, and a trial costs a minute, not twenty), mends its star light by the cause in 2, draws arms
   as arms, and shows **two layouts of the Milky Way**: the app's courses, and a fresh one in the reference's manner
