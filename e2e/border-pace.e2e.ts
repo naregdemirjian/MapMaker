@@ -7,6 +7,10 @@
 //   node --disable-warning=ExperimentalWarning e2e/border-pace.e2e.ts              the table (after a build)
 //   ... --pictures      also the moving pictures and the sheets of stills (e2e/output/border-pace/; needs ffmpeg)
 //
+// The Play rows give the renderer the clock of History's Play (`playTransitions`) off screen, at one speed: they measure the
+// pace of the picture under that clock, not History's player itself. The real Play button and Space key are held by
+// `border-moves-ui.e2e.ts`.
+//
 // Each scene is played three ways in the same run:
 //   before   the software before step 5 (the renderer's `pacing` off; a film "on the dates"; Play as it was)
 //   dates    step 5 with fast films "on the dates" (every move exactly on its date)
