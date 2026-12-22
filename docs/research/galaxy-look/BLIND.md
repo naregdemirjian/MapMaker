@@ -217,3 +217,25 @@ the three on the set: ours "could pass at a glance", today's app not.
   on the bar, 10 of 13** ("a dark squiggle like a crack"); knots strung evenly "like beads", 6; stars "sprinkled evenly like
   spray" or arms as "even bands", 4. All ten who placed the dust's fault placed it in the inner disc, not between the outer
   arms as before. The first two had plain causes and were mended at once (`LOG.md` 11, trial 20).
+
+**Fifth run** (galaxy g14: the inner disc with broad long shades in place of hair, a bar without a crack, star birth in bursts, a
+brighter heart). No photograph miscalled. **For the first time ours is named no more surely than the reference: the mark
+that the first run set.**
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 96, 96, 88 | **93 %** |
+| **Ours** | 90, 93, 93 | **92 %** |
+| Today's app | 99, 99, 98 | 99 % |
+
+One of the three ranks ours above the reference, two below; today's app is last for all three. With three judges a run, a
+difference of some 3 points is chance: read it as "alike".
+
+**Pair, ours beside the reference: the reference 5 of 5 still, but four times "narrow"** (in the three runs before "plain" each
+time) and once "plain". For ours: "crisper star grain and the cleaner, more photographic sky, which keeps it close". The pair
+with today's app was not asked again (15 of 15 for ours in the three runs before).
+
+- Named in ours: **the middle, 5 of 8, all five of the pairs** ("a soft, out-of-focus glow, barely joined to the crisp arms
+  around it"); the disc's even round fade, 4 ("like a vignette"); pink patches alike or "stamped on", 4; dust as "hairline
+  cracks" or "torn scraps", 4; a sky with almost no far galaxies, 1.
+- Named in the reference, by all five of the pairs: murky, smoky outskirts, "which look painted".

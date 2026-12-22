@@ -97,7 +97,9 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                 if lane_o >= no:
                     ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
                 if lane2 > 0:                  # the lanes gather their gas once more after the small flows: long unbroken dark lines
-                    ax = lane2 * bl(DX, x, y, ext); ay = lane2 * bl(DY, x, y, ext); x += ax; y += ay
+                    # but not everywhere alike: here a crisp lane, there a feathered one (gathered whole it was one pen line)
+                    q1 = pnd(x / 1.3 + 13.7, y / 1.3 + 4.9, 0.5, seed + 905); lw = lane2 * min(max(0.55 + 0.7 * q1[0], 0.1), 1.0)
+                    ax = lw * bl(DX, x, y, ext); ay = lw * bl(DY, x, y, ext); x += ax; y += ay
                 if soft > 0:
                     # gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp. Every
                     # neighbourhood of parcels shares the way out evenly among them, so the softness adds no grain
@@ -145,10 +147,10 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
     for o in range(n):
         old = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow'] < age
         rng = np.random.default_rng(seed * 7919 + 31 * o + 40005 + (100003 * (group + 1) if old else 0)); q, _ = np.linalg.qr(rng.standard_normal((3, 3))); rots[o] = q; offs[o] = rng.random(3) * 1000
-    dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size)); inner = 1 - sm((r - 3.2) / 2.8)
+    dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size)); inner = 1 - sm((r - K['fl_in_r'][0]) / K['fl_in_r'][1]); heart = 1 - sm((r - 2.2) / 2.0)
     # in the old inner disc little stirs the gas: the middle sizes are weak there (each left a short stroke of its own, like
-    # fur): broad long shades from the largest, with the finest threads on them
-    amps = np.stack([a * (1 - K['fl_in'] * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) for a, L in zip(amps, Ls)])
+    # fur): broad long shades from the largest, with the finest threads on them, strongest across the bar
+    amps = np.stack([a * (1 - K['fl_in'] * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) * (1 + K['fl_fine'] * heart * (1 - sm((L - 0.09) / 0.12))) for a, L in zip(amps, Ls)])
     for o in range(n):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
         stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 1.0) / K['fl_wind']); tabs[o] = np.cumsum(stab[o] / r * dr)
@@ -169,7 +171,7 @@ def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def add_up(out, a, share, share_in, x0, y0, d, X0, Y0, D):
+def add_up(out, a, share, share_in, r0, rw, x0, y0, d, X0, Y0, D):
     """Adds the coarser cloud a (cell D) to out (cell d)."""
     NZ, N, _ = out.shape; M = a.shape[1]
     for l in nb.prange(NZ):
@@ -177,7 +179,7 @@ def add_up(out, a, share, share_in, x0, y0, d, X0, Y0, D):
             v = min(max((y0 + (j + 0.5) * d - Y0) / D - 0.5, 0.0), M - 1.001); jj = int(v); fv = v - jj
             for i in range(N):
                 u = min(max((x0 + (i + 0.5) * d - X0) / D - 0.5, 0.0), M - 1.001); ii = int(u); fu = u - ii
-                yy = y0 + (j + 0.5) * d; xx = x0 + (i + 0.5) * d; q = min(max((math.sqrt(xx * xx + yy * yy) - 3.2) / 2.8, 0.0), 1.0); q = share_in + (share - share_in) * q * q * (3 - 2 * q)
+                yy = y0 + (j + 0.5) * d; xx = x0 + (i + 0.5) * d; q = min(max((math.sqrt(xx * xx + yy * yy) - r0) / rw, 0.0), 1.0); q = share_in + (share - share_in) * q * q * (3 - 2 * q)
                 out[l, j, i] = (1 - q) * out[l, j, i] + q * ((a[l, jj, ii] * (1 - fu) + a[l, jj, ii + 1] * fu) * (1 - fv) + (a[l, jj + 1, ii] * (1 - fu) + a[l, jj + 1, ii + 1] * fu) * fv)
 
 
@@ -196,7 +198,7 @@ def dust(K, G, box, N, sub=2):
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
         a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
-        add_up(out, a, K['fl_warm'], K['fl_warm_in'], cx - half, cy - half, d, cx - h2, cy - h2, D)
+        add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D)
     return out, Ls
 
 
