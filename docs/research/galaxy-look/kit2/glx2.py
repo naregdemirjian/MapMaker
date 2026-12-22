@@ -297,7 +297,7 @@ def dustat(vol, x, y, z, ext):
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiicol, scatcol, KAP):
+def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiicol, scatcol, KAP, dbox, hbox):
     # cam: origin o (3), right (3), up (3), dir (3), scale kpc per pixel
     out = np.zeros((H, W, 3), np.float32)
     ext = 20.0
@@ -342,10 +342,10 @@ def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, h
                 j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
                 rho = 0.0
                 if abs(zl) < 0.6 * ZSTR and R2 < ext * ext:
-                    rho = dustat(dust, x, y, zl, ext) * kappa0
+                    rho = dustat(dust, x - dbox[0], y - dbox[1], zl, dbox[2]) * kappa0       # round 2: the dust cloud may be a finer one of the part in view
                     zz = zl / HIIZ      # round 2: glowing gas stands taller than the dust that bore it (it has broken out)
                     if zz * zz < 12:
-                        g = bil(hii, x, y, ext) * math.exp(-zz * zz) / (HIIZ * 1.7725)
+                        g = bil(hii, x - hbox[0], y - hbox[1], hbox[2]) * math.exp(-zz * zz) / (HIIZ * 1.7725)
                         j0 += g * hiicol[0]; j1 += g * hiicol[1]; j2 += g * hiicol[2]
                     if rho > 0 and scat > 0:   # the little light the dust throws back
                         f = bil(field, x, y, ext) * scat * rho
@@ -360,7 +360,7 @@ def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, h
 
 
 @nb.njit(parallel=True, fastmath=True)
-def points(W, H, cam, zw, sx, sy, sz, lum, col, dust, kappa0, KAP, out):
+def points(W, H, cam, zw, sx, sy, sz, lum, col, dust, kappa0, KAP, out, dbox):
     ext = 20.0
     n = sx.shape[0]
     dx, dy, dz = cam[9], cam[10], cam[11]
@@ -380,7 +380,7 @@ def points(W, H, cam, zw, sx, sy, sz, lum, col, dust, kappa0, KAP, out):
         while True:
             xx = x - t * dx; yy = y - t * dy; zz = z - t * dz
             if abs(zz) > 1.3 or xx * xx + yy * yy > ext * ext: break
-            tau += dustat(dust, xx, yy, zz - bil(zw, xx, yy, ext), ext) * kappa0 * ds
+            tau += dustat(dust, xx - dbox[0], yy - dbox[1], zz - bil(zw, xx, yy, ext), dbox[2]) * kappa0 * ds
             t += ds
             if tau > 12: break
         att[k, 0] = math.exp(-tau * KAP[0]); att[k, 1] = math.exp(-tau * KAP[1]); att[k, 2] = math.exp(-tau * KAP[2])
@@ -412,12 +412,12 @@ def render(G, cam, kappa0=1.0, scat=0.0, star_gain=1.0, hii_gain=1.0, old_gain=1
                   math.cos(math.radians(d['bar_angle'])), math.sin(math.radians(d['bar_angle'])), scat, 0.45], np.float32)
     scale = camv[12]
     lin = march(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'] * hii_gain, G['field'], P, kappa0,
-                OLDCOL, BULGECOL, HIICOL, SCATCOL, KAPPA)
+                OLDCOL, BULGECOL, HIICOL, SCATCOL, KAPPA, np.array(G.get('dbox', (0, 0, 20.0)), np.float32), np.array(G.get('hbox', (0, 0, 20.0)), np.float32))
     pts = np.zeros((H, W, 3), np.float32)
     s = G['stars']
     # a point's light per pixel grows as the view comes closer
     points(W, H, camv, G['zw'], s['x'], s['y'], s['z'], s['lum'] * (star_gain * 1.8e-5 / (scale * scale)), s['col'], G['dust'],
-           kappa0, KAPPA, pts)
+           kappa0, KAPPA, pts, np.array(G.get('dbox', (0, 0, 20.0)), np.float32))
     return lin, pts
 
 

@@ -143,3 +143,12 @@ reference). The Milky Way's arms are the app's (`export-arms.ts` writes `mw-arms
   star a point), dust soft, pink dull. Photographs: smooth cream light, crisp brown webs, vivid pink with white
   hearts, little grain. Next: steeper brightness law for old points, sharper dust (children of parcels and a
   sharpening move), brighter hearts.
+
+**R11. Finer dust on demand, soft and sharp stars.** For a close view the dust and glowing gas of the part in
+view are rebuilt finer from the parcels' children (`make2.local`). Faint young stars are drawn as a glow, only
+the bright as points. Whole view: bar drawn narrower, pale arm bands bolder (`trials/R2-02-from-above-pair.jpg`).
+Verdict: whole view holds beside the reference; close view better but still speckled, dust soft, pink dull.
+
+**R12. First edge on and 75° (`trials/R2-02-tilted75-and-edge-first.jpg`).** 75° reads as a real tilted
+spiral. Edge on fails: the middle is a wide white slab with a glow far above the disc, the lane is a thin even
+line, young stars smear into blue plates. To mend next.
