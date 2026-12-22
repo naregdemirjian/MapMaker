@@ -43,6 +43,11 @@ Symbol a fire has no bright front (outline and tint). Close in on the globe the 
 picture; step 6). A map with neither coast nor heights has no land to keep to. 300 Symbol fires or floods take 100
 to 200 ms a still frame, as before. Smoothness was judged from strips of frames, not from a film watched.
 
+**After it, the same day.** A look taken off a strike stayed in the tags of its look's own fallout and thin smoke, and
+those stayed drawn: both mended. A sign with its name says its size once ("1 Mt", then "Nuclear strike · the day").
+The long test's six steps of ours that still expected the look before (one thing, stages, radiation, meteor,
+earthquake, the brush) prove the new look on a new disaster and the old behaviour on a kept one.
+
 ## D13004: The Symbol look for every other kind: a sign each, an area's outline kept to the land (22 December 2026)
 
 **Why.** Step 3 of the plan (D13000): every disaster says plainly what it is, in one family with the strike's sign.

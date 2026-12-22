@@ -3798,6 +3798,9 @@ try {
     await page.getByTestId('disaster-size').fill('8.5');
     await page.getByTestId('disaster-fault').fill('30');
     await page.getByTestId('disaster-tsunami').check();
+    // (D13004) A Symbol unless chosen; here its conditions as colours, chosen in the tool.
+    assert.equal(await page.getByTestId('disaster-place-look-symbol').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('disaster-place-look-conditions').click();
     const at = await h.toPage(site);
     await page.mouse.click(at[0], at[1]);
     await h.saved();
@@ -3814,9 +3817,13 @@ try {
     for (let i = 0; i < 20 && drawn(f, 'wave') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
     assert.ok(drawn(f, 'wave') >= 1, 'its tsunami');
     await h.screenshot('quake-tsunami');
+    // (D13005) Its shaking told to lie on the land, its tsunami at sea.
+    const grounds = await page.evaluate(() => { const th = [...(window as any).__disasterLooks.things((window as any).__mapmaker.store.world)].at(-1); return [th.look.ground, ...['shaking', 'wave'].map((t) => [...new Set(th.parts.filter((p: any) => p.type === t).map((p: any) => p.source.ground ?? 'all'))].join())]; });
+    assert.deepEqual(grounds, ['nature', 'land', 'sea']);
     await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await head(), before);
+    await page.getByTestId('disaster-place-look-symbol').click();
     await page.getByTestId('tool-select').click();
   });
 
