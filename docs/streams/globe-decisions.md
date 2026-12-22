@@ -7,11 +7,13 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 
 **Why.** The step's pictures (D1004), looked at one by one as the user would, beside the pictures from before.
 
-**Good.** The Earth by day, by night, from the Moon and in its eclipses is as it was, dot for dot where the Sun is
-not in the picture; where it is, the white blob is a compact burst with six streaks and a soft veil, warm at sunrise.
-Mars is a little dimmer and Neptune half as bright, as they are. A red dwarf's planet, black before whenever its
-sun was in view, is lit, its sun an orange burst. Beside the giant star the planet is burnt out toward white under
-the eye, white under True brightness, and the star fills the sky.
+**Good.** Under the eye the Earth whole, looking down, from the Moon, its city lights at night and the Sun's total
+eclipse are the same dot for dot; its night side and the Moon's eclipses a little brighter (the eye opens half a
+stop); the Sun's partial eclipse through a long lens shows the Sun's grain. With the Sun in an ordinary picture the
+white blob is a compact burst with six streaks and a soft veil, warm at sunrise. Mars is a little dimmer and
+Neptune half as bright, as they are. A red dwarf's planet, black before whenever its sun was in view, is lit, its
+sun a warm burst. Beside the giant star the planet is burnt out toward white under the eye, white under True
+brightness, and the star fills the sky.
 
 **Mended** (`src/globe3d/scene.ts`, `view.ts`; no shader changed).
 - A partial eclipse through a long lens lay under a murky veil (the halo: none there now, and the stars dim as the
@@ -47,22 +49,23 @@ the scene program still reads 16 (D437).
 - The last pass: the glare's arithmetic when a star's glare is in the picture. The stars' points: one power a star.
   On the processor a frame: 144 rays (a wide star's share of the picture), five paths through the air (the glare).
 
-**Checked.** Type check; `npm test` (1,737 pass; 12 are new, `test/globe3d-light.test.ts`); build. In the test
-browser at 1,916 × 1,118, under each camera: the Earth (12 views), six real planets, five far views, three invented
-planets (`kit/earth-views.mjs`, `solar-views.mjs`, `planet-views.mjs`; sheets by `kit/step1-sheets.py` in
-`docs/research/globe/overhaul/step1/`). Everything visible against the pictures before, dot by dot, on all 30
-pictures of the Earth, the planets and far out: the globe's picture the same (the few dots that differ are the
-app's own lettering over it). Under the eye the sunlit Earth is the same dot for dot where the Sun is not in the
-picture. In the dark the eye opens to 18 stops in 8 seconds over the Earth's night side and comes back by day,
-without swinging. A still twice the same, also when taken while the screen's eye was elsewhere; a film's first
-frames twice the same; the app's speed test runs.
+**Checked.** Type check; `npm test` (1,874 pass on the joined state; 12 are the step's, in
+`test/globe3d-light.test.ts`); build. In the test browser at 1,916 × 1,118, under each camera: the Earth (12
+views), six real planets, five far views, three invented planets (`kit/earth-views.mjs`, `solar-views.mjs`,
+`planet-views.mjs`; sheets by `kit/step1-sheets.py` in `docs/research/globe/overhaul/step1/`). Everything visible
+against the pictures before, dot by dot, on all 30 pictures of the Earth, the planets and far out: the globe's
+picture the same (the few dots that differ are the app's own lettering over it). Under the eye the sunlit Earth is
+the same dot for dot where the Sun is not in the picture. In the dark the eye opens to 18 stops in 8 seconds over
+the Earth's night side and comes back by day, without swinging. A still twice the same, also when taken while the
+screen's eye was elsewhere; a film's first frames twice the same; the app's speed test runs.
 
-**The Windows check** (`check: globe`, run 51044095756, the first of three allowed): passed. Through Direct3D
-(Microsoft's software adapter): ready in 3.7 s (2.2 s in D437: the scene program is larger), no drawing lost; the
-meter read back (0.24 for the sunlit Earth); the Sun's glare 434 burnt-out dots against 1 with the glare off; the
-eye opened to 18 stops over the night; true brightness; a planet beside a giant star and one with a Sun of its own
-drawn (`e2e/globe-direct3d.e2e.ts` does these after the Earth's). The mends of D1005 came
-after it, none in a shader; with them the check's steps passed again here, drawn in software.
+**The Windows check** (`check: globe`; two runs of the three allowed, both passed: 51044095756 before D1005's
+mends, 51057262435 after them on the joined state). Through Direct3D (Microsoft's software adapter): no drawing
+lost; the meter read back (0.22 to 0.24 for the sunlit Earth); the Sun's glare 434 burnt-out dots against 1 with
+the glare off; the eye opened to 18 stops over the night; true brightness; a planet beside a giant star and one
+with a Sun of its own drawn (`e2e/globe-direct3d.e2e.ts` does these after the Earth's). **Ready in 3.7 s and in
+6.3 s** (2.2 s in D437): the scene program is larger, and preparing it took 1.2 s on one of the check's machines
+and 4.5 s on the other, from the same code. The check's limit is 90 s.
 
 ### D1003. Glare that follows true brightness (22 December 2026)
 

@@ -28,6 +28,7 @@ import { groupStyle } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { isFeatureKind } from '../render-engine/feature-style.ts';
 import { preloadImages, prepareVideos, preloadAnimations, imageNow } from '../render-engine/assets.ts';
+import { disasterImages } from '../render-engine/disaster-draw.ts';
 import { makeLocator, wantsLocator } from './locator.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
@@ -701,7 +702,7 @@ export async function preloadShot(world: World, shot: ShotSettings, frame: numbe
   // A flat map's own pictures, animations, videos and symbols' pictures (D386).
   const flat = isFlatMap(world.get('map_space', shot.spaceId)) ? mapFiles(world, shot.spaceId) : [];
   const flatVideos = flat.filter((f) => /\.(mp4|webm|mov)$/i.test(f));
-  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...flat.filter((f) => !flatVideos.includes(f))]);
+  await preloadImages([eventsBoxOf(shot.eventsBox).image, ...fills.filter((f) => f.kind === 'image').map((f) => f.asset), ...iconPictures, ...disasterImages(world), ...flat.filter((f) => !flatVideos.includes(f))]);
   await preloadAnimations(flat);
   // (D643) A flat map's sheet with a locator: the wider map drawn small first, at a size for this picture.
   if (isFlatMap(world.get('map_space', shot.spaceId)) && wantsLocator(world, shot.spaceId)) await makeLocator(world, null, shot.spaceId, timeAt(shot, frame), Math.max(480, Math.min(2400, Math.round(shot.width * 0.3))));
