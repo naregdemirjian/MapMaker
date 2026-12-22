@@ -317,7 +317,12 @@ export interface InkRegion { kind: string; ring: P[]; path: Path2D; colour: stri
  * broken line; every other region as a broken outline alone. The dots are the map's: they are cast on a grid of
  * light-years, so they stay where they are as the map is slid, and a finer grid takes over as it is zoomed in.
  */
+/** The kinds of region the ink has a drawing for; any other kind (one added later) is drawn as a nebula is. */
+const INK_KINDS = ['nebula', 'rift', 'hazard', 'zone'];
+const inkKind = (kind: string): string => (INK_KINDS.includes(kind) ? kind : 'nebula');
+
 export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkRegion, look: Look): void {
+  if (r.kind !== inkKind(r.kind)) r = { ...r, kind: 'nebula' };
   const u = view.unit, density = Math.max(0.2, look.num('regions.stipple')), ink = r.colour;
   const strength = Math.max(0.25, Math.min(1, 0.35 + r.fill * 3.2));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -379,6 +384,7 @@ export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkR
 
 /** A kind of region as the key shows it, drawn as ink regions are. */
 export function inkRegionSample(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, w: number, h: number, colour: string, u: number): void {
+  kind = inkKind(kind);
   const top = y + h * 0.12, hh = h * 0.76;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, top, w, hh); ctx.clip();
