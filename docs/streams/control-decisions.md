@@ -23,6 +23,7 @@ long test, "Working with many", fails there: D675 moved the number of a country'
 the test still reads the row. The app is right; with that one line read from the hint the whole step passes. Given to
 the general interface, whose list it is.
 At `9d3f6fe1` (23:05 UTC; the globe to D1014, Map Studio to D4018 in it): type check, build, 2,156 of 2,156.
+At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested, by its own count 2,168 of 2,168; not run again.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -34,7 +35,7 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
 - **Globe, step 2, heat** (D1007 to D1011; 22 December, 21:55 UTC; its sheets, and a lava world made in the app, the joined copy at
   `1995fc79`). Good, nothing goes back. Its open points since then, D1012 to D1014 (23:20 UTC; the Mongol
   example played on the globe, two planets opened): good. The map on the globe follows the date and history as it plays; an own
-  planet with nothing drawn on it opens in "Photo" (the session's rule, wider than mine and better); never another planet's
+  planet with nothing drawn on it opens in "Photo" (the session's rule, wider than mine; agreed to, taken back below); never another planet's
   picture meanwhile (the Earth did show on own planets, on a slow card). Asked for next, if it stays small: borders on their way
   (D9006) also on the globe. **Step 3, clouds and
   air, waits for the main session**: the session read "Continue on max effort" as the user's go at 21:44, but it was typed at
@@ -44,6 +45,17 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   bare rock keeps its own colours) and D4018 (no green tints on a dead or frozen world as it opens): good. For the main session,
   four points on the area's page (the frozen sea's straight end, smooth tubes on high dry land, a dry world's land in steps
   and flat greys in detail, a lava world's wavy edge), and the app's own look has the same brown pole (D261, a planet's stage).
+- **Globe, D1015 and D1016** (22 December, 23:55 UTC): airless worlds grey, borders moving on the globe as on the flat map:
+  both good. **Sent back: which own planets open in "Photo"** (D1013). The control room had agreed to all bare ones (22:14)
+  without having seen them large; seen large, wrong for now. Seven worlds in both looks beside the Earth by day
+  (`docs/research/control-room/globe-opens.jpg`, `.mjs` beside it): with air and no glow, "Photo" loses rivers, shallows and
+  relief, a third is dark, the frozen world opens brown and green, the gas giant's brown bands purple. The air is right (the
+  real Earth's sea is as pale); the Earth is rich by its clouds and its ground. Asked for: "Photo" only where the ground may
+  glow or there is no air, "Your map" for the rest as before, until step 3's clouds are in; then judged again on that sheet.
+  For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
+- **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
+  blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
+  climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
