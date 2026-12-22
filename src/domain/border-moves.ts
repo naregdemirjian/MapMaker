@@ -28,6 +28,17 @@ export function recordedNow<T extends { inTurn?: boolean }>(spec: T): T {
   return { ...spec, inTurn: true };
 }
 
+/**
+ * The switch "A length I set is never cut short" (plan, section 7; D9004). On: a length set by hand is part of the
+ * history and is kept exactly; a later change on its land is drawn over it, and the next step of its advance waits.
+ * Off: the move is sped up to have arrived when the change that follows on from it sets off (still no jump). A
+ * change's own word (`TransitionSpec.keep`) wins; without one the project's (`WorldSettings.borderMoves.keepLengths`
+ * of the map); without either: on.
+ */
+export function keepsLength(own: boolean | undefined | null, project: boolean | undefined | null): boolean {
+  return own ?? project ?? true;
+}
+
 /** A later change of a parcel, as the planner needs it. */
 export interface LaterChange { t: Instant; value: string | null }
 

@@ -3,18 +3,19 @@
 import { Icon } from '../../components/Icon.tsx';
 import { useStore, store, type MenuItem } from '../../store.ts';
 import { keyWords } from '../../keys.ts';
-import * as cmd from '../../../domain/commands.ts';
-import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { groupMembers, groupLooksPlain, groupStyle } from '../../../domain/group-looks.ts';
-import { countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
+import { PARTS, partOf } from '../../../domain/part-looks.ts';
+import { wearersOf } from '../../../domain/looks-store.ts';
+import { againDesigned, lookToDesigned, partsOffered, setItself, setMaking, staged, wornNow, type Designed } from '../../look-itself.ts';
+import { openLook } from '../../change-stage.ts';
+import { LookSelect } from './Yours.tsx';
 import { openMenu } from '../../components/ContextMenu.tsx';
 import { FillSwatch } from '../../components/CountryFill.tsx';
-import { Line } from '../../components/LookFields.tsx';
 import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { manyChosen } from '../../look-edit.ts';
 import { kindsOf, manyWords, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
 import { kindSets, sameIds, setsOf } from '../../look-sets.ts';
-import { citiesInCountries } from '../Lists.tsx';
+import { citiesInCountries } from '../CastRows.tsx';
 import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
@@ -39,17 +40,17 @@ export const SIGNS: Record<string, ReactNode> = {
 };
 
 /** The strip of parts. */
-export function Strip({ tabs, open, pick }: { tabs: PartTab[]; open: string; pick: (id: string) => void }) {
-  if (tabs.length < 2) return null;
+export function Strip({ tabs, open, pick, more }: { tabs: PartTab[]; open: string; pick: (id: string) => void; more?: ReactNode }) {
+  if (tabs.length < 2 && !more) return null;
   return (
     <div className="lk-strip" role="tablist" aria-label="Its parts" data-testid="look-strip">
-      {tabs.map((t) => <button key={t.id} role="tab" aria-selected={open === t.id} className={open === t.id ? 'on' : ''} onClick={() => pick(t.id)} data-testid={t.testId}>{SIGNS[t.id]}<span>{t.name}</span></button>)}
+      {tabs.map((t) => <button key={t.id} role="tab" aria-selected={open === t.id} className={open === t.id ? 'on' : ''} onClick={() => pick(t.id)} data-testid={t.testId}>{SIGNS[t.id]}<span>{t.name}</span></button>)}{more}
     </div>
   );
 }
 
 /** What a change here goes to (D7005): this one, those chosen, the sets it belongs to, each with how many; last, the looks laid over many. */
-function ChangeRow({ sub, part }: { sub: Subject; part: string }) {
+function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed | null }) {
   const s = useStore(), w = s.lookWorld!, id = sub.ids[0];
   const to: Array<{ v: string; name: string; go: () => void }> = [];
   const table: ManyTable = sub.kind === 'area' || sub.kind === 'line' || sub.kind === 'point' || (sub.kind === 'mixed' && !!w.get('feature', id)) ? 'feature' : 'entity';
@@ -73,65 +74,52 @@ function ChangeRow({ sub, part }: { sub: Subject; part: string }) {
     if (kind === 'city') to.push({ v: 'cities', name: 'How cities are drawn that have no look of their own', go: () => s.set({ selection: null, multi: null, designAll: 'cities' }) });
     else if (l && (table === 'feature' || (kind === 'country' && l.kind === 'partition'))) to.push({ v: 'layer', name: `The look of the layer ${l.name}, for those without their own`, go: () => s.set({ selection: { kind: 'layer', id: l.id }, multi: null }) });
   }
+  // (D7006) The look worn in the part that is open, itself: not where the shot open is changed alone.
+  const worn = d && !s.looksShot() ? wornNow(s.world!, d) : null, look = worn && !worn.differ ? worn.look : null, n = look ? wearersOf(s.world!, look.id).length : 0;
+  if (look) {
+    if (!to.length) to.push({ v: 'this', name: sub.kind === 'map' && d!.at[0].on !== 'layer' ? (d!.at[0].on === 'names' ? 'All names' : 'All cities') : 'Only this layer', go: () => undefined });
+    const at = to.findIndex((x) => x.v === 'group' || x.v === 'cities' || x.v === 'layer');
+    to.splice(at < 0 ? to.length : at, 0, { v: 'look', name: n > 1 ? `The look itself: all ${n} that wear it` : 'The look itself', go: () => setItself(look.id) });
+    if (staged(s)) now = 'look';
+  }
   if (to.length < 2) return null;
   return (
     <label className="lk-row" title="What a change here goes to"><span className="lk-name">Change</span><span className="lk-field">
-      <select value={now} onChange={(e) => to.find((t) => t.v === e.target.value)?.go()} data-testid="look-change">{to.map((t) => <option key={t.v} value={t.v}>{t.name}</option>)}</select>
+      <select value={now} onChange={(e) => { if (e.target.value !== 'look') setItself(null); to.find((t) => t.v === e.target.value)?.go(); }} data-testid="look-change">{to.map((t) => <option key={t.v} value={t.v}>{t.name}</option>)}</select>
     </span></label>
   );
 }
 
-const lookOf = (w: World, sub: Subject, id: string): CountryLook | null => {
-  const style = w.get(sub.table!, id)?.style ?? '{}';
-  return sub.table === 'layer' ? layerLookOf(parseJSON<{ look?: unknown }>(style, {}).look) : countryLookOf(parseJSON<{ look?: unknown }>(style, {}).look);
-};
-
-/** The saved looks (D185, D250): the one it wears, another given, its own saved under a name; copying and pasting. */
-function LookRow({ sub }: { sub: Subject }) {
-  const s = useStore(), w = s.lookWorld!, presets = cmd.lookPresets(s.world!);
-  if (!sub.table) {
-    // (D7002) A city, a person, an area, a line, a point: its look copied, and one pasted.
-    const b = lookThing(s), n = manyChosen(w)?.ids.length ?? 1, how = b && pastes(b.wearer), from = lookCopied();
-    return b && <Line label="Look">
-      <button className="small" onClick={() => { copyThing(); s.notify(); }} title={keyWords(`Copy ${n > 1 ? `the look of ${w.get(b.where as 'entity', b.ids[0])?.name}` : 'its look'} (Ctrl+Alt+C)`)} data-testid="thing-copy">Copy</button>
-      <button className="small" disabled={!how} onClick={() => { pasteThing(); }} title={keyWords(how === 'all' ? `The look of ${from} (Ctrl+Alt+V)` : how ? `The effects of ${from} (Ctrl+Alt+V)` : from ? `Nothing in the look of ${from} works on it` : 'Copy a look first')} data-testid="thing-paste">{how === 'effects' ? 'Paste its effects' : 'Paste'}</button>
-    </Line>;
-  }
-  const own = lookOf(w, sub, sub.ids[0]), same = sub.ids.every((id) => JSON.stringify(lookOf(w, sub, id)) === JSON.stringify(own));
-  const bare = (l: CountryLook | null) => l && JSON.stringify({ elevation: l.elevation, opacity: l.opacity, effects: l.effects });
-  const wears = same && own ? presets.find((p) => bare(p.look) === bare(own)) : undefined;
-  const prefix = sub.table === 'layer' ? 'layer' : sub.table === 'entity_group' ? 'group' : 'country';
-  // (Given to all of them by one command, none of it carried over.)
-  const give = (look: CountryLook | null, name: string) => s.executeLooks((wd) => sub.table === 'layer' ? cmd.setLayerEffects(wd, sub.ids[0], look ? { ...look, blend: layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', sub.ids[0])?.style ?? '{}', {}).look)?.blend ?? 'normal' } : null)
-    : sub.table === 'entity_group' ? cmd.setGroupStyle(wd, sub.ids[0], { look }) : cmd.setCountriesLook(wd, sub.ids, look, name));
-  const save = async () => {
-    if (!own) return;
-    const name = await store.askText('Save this look', 'Its name (for example "Raised, gold edge")', `${sub.name}'s look`, 'Save');
-    if (!name || store.execute((wd) => cmd.saveLookPreset(wd, name, own)) === undefined) return;
-    store.result(`Saved as "${name.trim()}": give it to anything under Look.`);
-  };
-  const none = sub.table === 'entity' ? 'As the layer\'s' : 'None of its own';
+/** The look it wears in the part that is open (D7006), another given, and in the dots: copy and paste, a new look of all its parts, the look worn. */
+function LookRow({ sub, d, part }: { sub: Subject; d: Designed | null; part: string }) {
+  const s = useStore(), w = s.lookWorld!, thing = lookThing(s), land = sub.table === 'entity';
+  if (!d && !land && !sub.table && !thing) return null;
+  const worn = d && wornNow(w, d), look = worn && !worn.differ ? worn.look : null, all = d ? partsOffered(w, d).some((p) => p.own) : false;
   const menu = (e: React.MouseEvent) => {
-    const countries = sub.table === 'entity', from = lookCopied();
-    const items: MenuItem[] = [];
-    if (countries && sub.kind === 'country') items.push({ label: 'Copy look', shortcut: keyWords('Ctrl+Alt+C'), testId: 'look-copy', run: () => { copyLook(sub.ids[0]); } });
-    if (countries) {
+    const from = lookCopied(), items: MenuItem[] = [];
+    if (land) {
+      if (sub.kind === 'country') items.push({ label: 'Copy look', shortcut: keyWords('Ctrl+Alt+C'), testId: 'look-copy', run: () => { copyLook(sub.ids[0]); } });
       items.push({ label: from ? `Paste look of ${from}` : 'Paste look', shortcut: keyWords('Ctrl+Alt+V'), testId: 'look-paste', disabled: !from, why: from ? undefined : 'Copy a country\'s look first', run: () => { pasteLook(sub.ids); } });
-      if (from) items.push({ heading: 'Paste only' }, ...LOOK_PARTS.map(([k, name]): MenuItem => ({ label: name, indent: true, testId: `look-paste-part-${k}`, run: () => { pasteLook(sub.ids, [k]); } })), 'divider');
+      if (from) items.push({ heading: 'Paste only' }, ...LOOK_PARTS.map(([k, name]): MenuItem => ({ label: name, indent: true, testId: `look-paste-part-${k}`, run: () => { pasteLook(sub.ids, [k]); } })));
+      items.push('divider');
+    } else if (thing) {
+      // (D7002) A city, a person, an area, a line, a point: its look copied, and one pasted.
+      const how = pastes(thing.wearer), n = manyChosen(w)?.ids.length ?? 1;
+      items.push({ label: n > 1 ? `Copy look of ${w.get(thing.where as 'entity', thing.ids[0])?.name}` : 'Copy look', shortcut: keyWords('Ctrl+Alt+C'), testId: 'thing-copy', run: () => { copyThing(); s.notify(); } },
+        { label: how === 'effects' ? `Paste the effects of ${from}` : from ? `Paste look of ${from}` : 'Paste look', shortcut: keyWords('Ctrl+Alt+V'), testId: 'thing-paste', disabled: !how, why: from ? `Nothing in the look of ${from} works on it` : 'Copy a look first', run: () => { pasteThing(); } }, 'divider');
     }
-    items.push({ label: 'Save this look…', testId: 'look-save', disabled: !own || !same, why: 'It has no look of its own yet', run: () => { void save(); } }, { label: 'Saved looks and effects…', testId: 'look-saved', run: () => { if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved'); store.openPanel('effects'); } });
+    if (d && !staged(s)) items.push({ label: 'New look from all its parts…', testId: 'look-new-all', disabled: !all, why: 'It has nothing of its own yet', run: () => setMaking(true, true) });
+    if (d && look && !s.looksShot()) items.push(staged(s) ? { label: 'Change only this one again', testId: 'look-not-itself', run: () => setItself(null) } : { label: 'Change the look itself', testId: 'look-itself', run: () => setItself(look.id) });
+    if (d && look && worn!.changed && !staged(s)) items.push({ label: 'As the look again', testId: 'look-menu-again', run: () => againDesigned(d) }, ...(d.at.length === 1 && !s.looksShot() ? [{ label: 'Change the look to this', testId: 'look-menu-to-this', run: () => lookToDesigned(d) }] : []));
+    if (look) items.push({ label: 'Its own page', testId: 'look-page', run: () => openLook(look.id) });
     openMenu(e, items);
   };
+  const name = d ? PARTS[d.kind][d.part].name : '', prefix = d?.at[0].on === 'layer' ? 'layer' : d?.at[0].on === 'group' ? 'group' : d?.kind === 'country' && d.at[0].on === 'entity' ? 'country' : d && (d.at[0].on === 'names' || d.at[0].on === 'cities') ? d.at[0].on : 'thing';
+  const none = d?.at[0].on === 'entity' && d.kind === 'country' ? (d.part === 'name' ? 'As all names' : d.part === 'fill' ? 'None of its own' : 'As the layer\'s') : d?.at[0].on === 'entity' && d.kind === 'city' ? 'As all cities' : d?.at[0].on === 'feature' && d.part !== 'name' ? 'As its layer\'s' : 'None of its own';
   return (
-    <div className="lk-row" title="Its effects, elevation and strength as one look, saved under a name"><span className="lk-name">Look</span><span className="lk-field">
-      <select value={!same ? '?' : wears ? wears.id : own ? 'own' : ''} aria-label="Look" onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) give(p.look, `the look "${p.name}"`); else if (e.target.value === '') give(null, 'their layer\'s look'); }} data-testid={`${prefix}-preset-use`}>
-        {!same && <option value="?">They differ</option>}
-        <option value="">{none}</option>
-        {same && own && !wears && <option value="own">Its own, not saved</option>}
-        {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-      {same && own && !wears && <button type="button" className="small" onClick={() => void save()} title="Its effects, elevation and strength saved under a name, to give to anything" data-testid="parts-save-effect">Save…</button>}
-      <button type="button" className="small icon-only lk-dots" onClick={menu} title="Copy, paste, save" aria-label="Copy, paste, save" data-testid="look-menu"><Icon name="more" size={12} /></button>
+    <div className="lk-row" title={d ? 'A look of yours, with a name, worn in this part' : undefined}><span className="lk-name">{d ? `${name === 'Ends and marks' ? 'Ends' : name} look` : 'Look'}</span><span className="lk-field">
+      {d ? <LookSelect d={d} none={none} own={partOf(w, d.at[0], d.part) !== null} testId={`${prefix}-preset-use`} /> : <span className="muted">{part === 'border' ? 'one neighbour\'s border has none' : part === 'drawings' ? 'drawings have none' : 'different kinds of things'}</span>}
+      <button type="button" className="small icon-only lk-dots lk-end" onClick={menu} title="Copy, paste, a new look" aria-label="Copy, paste, a new look" data-testid="look-menu"><Icon name="more" size={12} /></button>
     </span></div>
   );
 }
@@ -147,15 +135,15 @@ export function GroupNote({ id }: { id: string }) {
     <span className="muted">The look of its group is laid over it:</span> <button className="small link" onClick={() => s.set({ selection: { kind: 'group', id: g.id }, multi: null })} data-testid="looks-open-group">{g.name}</button></div>;
 }
 
-export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void }) {
+export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick, d = null, more }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void; /** (D7006) What is designed there, as what wears looks. */ d?: Designed | null; more?: ReactNode }) {
   return (
     <div className="lk-headbox">
       <div className="lk-title">{sub.swatch}{sub.title ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
-      <ChangeRow sub={sub} part={open} />
-      {sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : <LookRow sub={sub} />}
+      {!sub.title && <ChangeRow sub={sub} part={open} d={d} />}
+      {sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : !sub.title && <LookRow sub={sub} d={d} part={open} />}
       {sub.note && <p className="muted small-text lk-note" data-testid="look-note">{sub.note}</p>}
       {sub.kind === 'country' && <GroupNote id={sub.ids[0]} />}
-      <Strip tabs={tabs} open={open} pick={pick} />
+      <Strip tabs={tabs} open={open} pick={pick} more={more} />
     </div>
   );
 }

@@ -58,18 +58,16 @@ import * as dock from './shell/dock.ts';
 import { defaultDock, type Page } from './shell/studios.ts';
 
 /** The lists, in the order the one column of all of them had before they were panels of their own (D199, D234). */
-const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'events'];
+const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'story'];
 const withAllLists = (n: dock.DockNode): dock.DockNode => n.kind === 'stack'
   ? (n.panels.some((p) => LISTS.includes(p)) ? dock.split('col', LISTS.map((p) => dock.stack([p])), n.size)
-    // (In the Timeline studio, the lists under its own panels, D241.)
-    : n.panels.includes('groups') ? dock.split('col', [n, ...LISTS.map((p) => dock.stack([p]))], n.size)
     // (In History, the timeline in place of the time bar, D244, as the steps written before it expect.)
     : n.panels.includes('timebar') ? dock.stack(['timeline'], 190) : n)
   // (A column of lists alone, as Map Studio's Maps over Layers (D530), becomes the one column of them all.)
   : n.children.every((c) => c.kind === 'stack' && c.panels.every((p) => LISTS.includes(p))) ? dock.split('col', LISTS.map((p) => dock.stack([p])), n.size)
   // (In the Timeline studio, the small map its fixed height of before D553 over its panels and all the lists, which
   // would not fit under half the column.)
-  : n.dir === 'col' && n.children.some((c) => c.kind === 'stack' && c.panels.includes('groups'))
+  : n.dir === 'col' && n.children.some((c) => c.kind === 'stack' && c.panels.includes(dock.VIEWER)) && n.children.some((c) => c.kind === 'stack' && c.panels.includes('story'))
     ? { ...n, children: n.children.map((c) => (c.kind === 'stack' && c.panels.includes(dock.VIEWER) ? { ...c, size: 260 } : withAllLists(c))) }
   : { ...n, children: n.children.map(withAllLists) };
 
@@ -83,6 +81,7 @@ function shown(width: number, height: number) {
 import { currentShot as starCurrentShot, frameRect as starFrameRect } from './star/StarMapView.tsx';
 import { territoryAt } from '../star-borders/scene.ts';
 import { starScene } from '../world-model/stars.ts';
+import { spaceMeter, loseSpaceCard, setSpaceCard } from '../render-engine/star-space.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { shownStars, starPoint } from '../render-engine/stars.ts';
 import { stripLayout } from './star/side-strip.ts';
@@ -121,6 +120,9 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   /** (D900) The galaxy's part of the computer test (`quick`: small sizes), and the card lost on purpose, as a reset would. */
   galaxyCardTest(quick = false) { return runGalaxyCardTest({ quick }); },
   loseGalaxyCard: loseCardForTest,
+  /** (D6005) Deep space on a star map: what its last frame cost (ms, the quality, its size), for a computer's speed; the card lost or left out on purpose. */
+  starSpace() { return { ...spaceMeter, drawn: store.renderer.stars.lastDeepSpace }; },
+  loseStarSpaceCard: loseSpaceCard, setStarSpaceCard: setSpaceCard,
   /** (D900) The slices' times as seen lately (ms, a frame's wait included), and whether the 3D is there now. */
   galaxySlices() { const v = galaxyVolume(); return v ? { ok: v.ok, times: [...v.sliceTimes], ends: [...v.sliceEnds] } : null; },
   /**

@@ -53,7 +53,7 @@ test('the list of settings is sound: one of each, every one in a category, every
     if (f.itemOnly) assert.ok(f.per, `${f.key} belongs to single items, so it says of which sort`);
   }
   for (const c of CATEGORIES) assert.ok(FIELDS.some((f) => f.cat === c.id), `${c.name} has settings`);
-  assert.equal(CATEGORIES.length, 10);
+  assert.equal(CATEGORIES.length, 13);   // (D6005) three of them are Deep space's own, shown only for it
   assert.ok(STAR_FIELDS.length >= 10 && POWER_FIELDS.length >= 12 && THEME_FIELDS.length >= 90, 'the levels have their settings');
   // Values are made fit or refused, never passed on as they came.
   const fill = FIELD.get('territory.fill')!, line = FIELD.get('territory.line')!, colour = FIELD.get('names.colour')!, own = FIELD.get('star.colour')!, font = FIELD.get('names.font')!;
@@ -81,7 +81,7 @@ test('the list of settings is sound: one of each, every one in a category, every
 });
 
 test('every shipped theme is complete, and they differ from one another', () => {
-  assert.equal(THEMES.length, 10);
+  assert.equal(THEMES.length, 11);   // (D6005) the template Deep space and the ten classic looks
   assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length);
   assert.equal(new Set(THEMES.map((t) => t.name)).size, THEMES.length);
   assert.ok(THEME_BY_ID.has(DEFAULT_THEME));
@@ -100,7 +100,7 @@ test('every shipped theme is complete, and they differ from one another', () => 
   }
   // The pale themes are pale and the dark ones dark.
   for (const id of ['atlas', 'old-chart', 'print']) assert.ok(luminance(String(THEME_BY_ID.get(id)!.values['background.colour'])) > 0.6, `${id} is pale`);
-  for (const id of ['deep-field', 'holo-table', 'command', 'night-sky', 'ember', 'flat']) assert.ok(luminance(String(THEME_BY_ID.get(id)!.values['background.colour'])) < 0.05, `${id} is dark`);
+  for (const id of ['deep-space', 'deep-field', 'holo-table', 'command', 'night-sky', 'ember', 'flat']) assert.ok(luminance(String(THEME_BY_ID.get(id)!.values['background.colour'])) < 0.05, `${id} is dark`);
   // Every typeface a theme names is shipped, with its licence.
   const manifest = JSON.parse(readFileSync(join(root, 'data', 'fonts', 'fonts.json'), 'utf8')) as Array<{ family: string; file: string }>;
   for (const f of FONTS) {

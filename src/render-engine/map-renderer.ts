@@ -14,13 +14,14 @@ import { geoPath, geoCircle, geoCentroid, geoArea, type GeoPermissibleObjects, t
 import type { World } from '../world-model/world.ts';
 import type { Engine, FaceState, Assignment, CompiledTransition } from '../temporal-engine/engine.ts';
 import { globeGL, globeInView } from './globe-gl.ts';
-import { parseJSON, slerpLonLat } from '../temporal-engine/engine.ts';
+import { parseJSON, slerpLonLat, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, diffMs, addMs } from '../core-time/index.ts';
 import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { Moves, partyOf, movesFront, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
@@ -290,6 +291,11 @@ export interface RenderOptions {
   textsApart?: boolean;
   /** (D7002) People left out as well: drawn upright over the sphere (the round Earth of a flat view). */
   peopleApart?: boolean;
+  /**
+   * (D6005) A star map in "Deep space" is drawn so (the live view asks for it; `moving`: the view is on the move, a
+   * coarser picture will do). Absent: plain space stands in, as in 3D, shots, exports and small pictures for now.
+   */
+  deepSpace?: { moving?: boolean } | null;
   /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
   showHiddenStars?: boolean;
   /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */
@@ -537,6 +543,10 @@ interface ChangeGroup {
   /** Every parcel in the change, and those whose owner actually changes. */
   region: FaceSet;
   changing: FaceSet;
+  /** (D9004) A parcel on which it is the top move; absent: its first (it is the only move on all its parcels). −1: it is beneath another move everywhere. */
+  lead?: number;
+  /** (D9004) The moves drawn over it on some of its parcels. */
+  above?: string[];
 }
 
 /**
@@ -580,6 +590,8 @@ interface TransitionGroup {
   a: Assignment;
   /** (D9003) New work: the move it is (front-moves.ts); its front starts by the new routine. Absent: as before. */
   move?: string;
+  /** (D9004) The moves drawn over it on some of its land: its front and its lines are not drawn where theirs have come. */
+  above?: TransitionGroup[];
   faces: number[];
   /** The parcels whose owner actually changes. */
   changingFaces: number[];
@@ -621,6 +633,11 @@ interface BorderPaths {
    * 2 * reachedA + reachedB). Each side's owner there is the one before or after its own change.
    */
   meet: Array<{ a: string; b: string; paths: Array<Path2D | null> }>;
+  /**
+   * (D9004) Along a parcel that shows several moves at once: for the changes `ids`, the borders shown for each
+   * combination of their fronts having come or not (bit i: the front of `ids[i]` has come).
+   */
+  stack?: Array<{ ids: string[]; paths: Array<Path2D | null> }>;
 }
 
 /** Paths prepared on one sheet for one parcel map. */
@@ -791,7 +808,7 @@ export class MapRenderer {
    * (D9003) What the last picture's border moves say of how they started: 'at once' (no front could be made: shown on
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
-  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' }> = [];
+  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | LayerNote['note']; by?: string }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -1262,20 +1279,38 @@ export class MapRenderer {
   /** A snapshot worked out from the states of every parcel. */
   private snapWhole(key: string, arr: Arrangement, states: Map<number, FaceState>, changing: number[], moveOf: ((f: number, st: FaceState) => string) | null = null): LayerSnap {
     const groups = new Map<string, ChangeGroup>(), groupOf = new Map<number, ChangeGroup>();
-    const members = new Map<string, { all: number[]; changing: number[] }>();
+    const members = new Map<string, { all: number[]; own: number[]; changing: number[]; a: Assignment; above?: Set<string> }>();
+    // (D9004) Parcels that show several moves at once: each move beneath the top one is drawn there too, in its own group.
+    let stacked = false;
     for (const f of [...changing].sort((x, y) => x - y)) {
       const st = states.get(f);
       if (!st?.transition || !st.assignment) continue;
       const id = moveOf && inTurn(st.transition.spec.inTurn) ? moveOf(f, st) : st.assignment.effectId;
       let m = members.get(id);
-      if (!m) members.set(id, (m = { all: [], changing: [] }));
+      if (!m) members.set(id, (m = { all: [], own: [], changing: [], a: st.assignment }));
       m.all.push(f);
+      m.own.push(f);
       if ((st.transition.from ?? '') !== (st.value ?? '')) m.changing.push(f);
+      const under = underOf(st);
+      if (!under) continue;
+      stacked = true;
+      const over = [id];
+      for (const u of under) {
+        let mu = members.get(u.move);
+        if (!mu) members.set(u.move, (mu = { all: [], own: [], changing: [], a: u.a }));
+        mu.all.push(f);
+        if ((u.from ?? '') !== (u.a.value ?? '')) mu.changing.push(f);
+        for (const o of over) (mu.above ??= new Set()).add(o);
+        over.push(u.move);
+      }
     }
-    for (const [id, m] of members) {
+    // (Drawn in the record's order then: a move beneath before the one over it.)
+    const inOrder = stacked ? [...members].sort((x, y) => orderCmp(x[1].a, y[1].a)) : members;
+    for (const [id, m] of inOrder) {
       const g: ChangeGroup = { id, region: this.faceSet(arr, m.all), changing: this.faceSet(arr, m.changing) };
+      if (stacked) { g.lead = m.own.length ? m.own[0] : -1; if (m.above) g.above = [...m.above]; }
       groups.set(id, g);
-      for (const f of m.all) groupOf.set(f, g);
+      for (const f of m.own) groupOf.set(f, g);
     }
     const owned = new Map<string, number[]>(), reach = new Map<string, number[]>();
     const before = new Map<string, number[]>(), after = new Map<string, number[]>();
@@ -1283,7 +1318,9 @@ export class MapRenderer {
     const add = (m: Map<string, number[]>, v: string, f: number) => { const l = m.get(v); if (l) l.push(f); else m.set(v, [f]); };
     for (const [face, st] of states) {
       const inGroup = groupOf.has(face);
-      const from = inGroup ? st.transition!.from : st.value;
+      // (D9004: under several moves, the owner under the lowest of them.)
+      const lowest = stacked && inGroup ? underOf(st) : undefined;
+      const from = lowest ? lowest[lowest.length - 1].from : inGroup ? st.transition!.from : st.value;
       if (from) add(owned, from, face);
       if (st.value) add(reach, st.value, face);
       if (inGroup && from && from !== st.value) add(reach, from, face);
@@ -1482,6 +1519,13 @@ export class MapRenderer {
     // 2. Around the parcels of animated changes: chain by chain.
     const inside = new Map<string, Path2D>(), outside = new Map<string, Path2D>();
     const meet = new Map<string, { a: string; b: string; paths: Array<Path2D | null> }>();
+    // (D9004) Along parcels that show several moves at once: what each side shows, the top move's owner first.
+    const stack = new Map<string, { ids: string[]; paths: Array<Path2D | null> }>();
+    const sideOf = (st: FaceState, g: ChangeGroup | undefined): { tops: Array<{ id: string; owner: string | null }>; base: string | null } => {
+      if (!g) return { tops: [], base: st.value };
+      const under = underOf(st) ?? [];
+      return { tops: [{ id: g.id, owner: st.value }, ...under.map((u) => ({ id: u.move, owner: u.a.value }))], base: under.length ? under[under.length - 1].from : st.transition!.from };
+    };
     if (inGroup.size) {
       const differs = (x: string | null, y: string | null) => (x ?? '') !== (y ?? '');
       const addTo = (m: Map<string, Path2D>, g: ChangeGroup, lines: Float32Array[]) => { if (!lines.length) return; let p = m.get(g.id); if (!p) m.set(g.id, (p = new Path2D())); for (const l of lines) addLine(p, l); };
@@ -1496,6 +1540,24 @@ export class MapRenderer {
             if (gb && !cg.canonical[i]) continue;
             const b = states.get(other);
             if (!b) continue;
+            if (underOf(a) || (gb && underOf(b))) {
+              const A = sideOf(a, ga), B = sideOf(b, gb);
+              const ids = [...new Set([...A.tops, ...B.tops].map((e) => e.id))];
+              if (ids.length > 6) continue;
+              const shown = (side: typeof A, k: number): string | null => { for (const e of side.tops) if (k & (1 << ids.indexOf(e.id))) return e.owner; return side.base; };
+              const n = 1 << ids.length;
+              let any = false, all = true;
+              const on: boolean[] = [];
+              for (let k = 0; k < n; k++) { const d = differs(shown(A, k), shown(B, k)); on.push(d); if (d) any = true; else all = false; }
+              if (!any) continue;
+              const lines = this.chainLines(sp, sheet, geom, c, i);
+              if (all) { for (const l of lines) { addLine(loose, l); anyLoose = true; } continue; }
+              const sk = ids.join('|');
+              let m = stack.get(sk);
+              if (!m) stack.set(sk, (m = { ids, paths: new Array<Path2D | null>(n).fill(null) }));
+              for (let k = 0; k < n; k++) if (on[k]) { const p = m.paths[k] ?? (m.paths[k] = new Path2D()); for (const l of lines) addLine(p, l); }
+              continue;
+            }
             if (gb && gb !== ga) {
               // Where two changes meet, each side shows the owner before or after its own change, as
               // far as its own front has come: a border wherever those two differ.
@@ -1523,7 +1585,7 @@ export class MapRenderer {
       }
     }
     if (anyLoose) plain.push(loose);
-    bp = { plain, loose: anyLoose ? loose : null, open, openBy, inside, outside, meet: [...meet.values()] };
+    bp = { plain, loose: anyLoose ? loose : null, open, openBy, inside, outside, meet: [...meet.values()], ...(stack.size ? { stack: [...stack.values()] } : {}) };
     if (sp.borders.size >= 8) sp.borders.delete(sp.borders.keys().next().value!);
     sp.borders.set(snap.key, bp);
     return bp;
@@ -2714,6 +2776,13 @@ export class MapRenderer {
         ({ states, sig } = movedStates(states, changing, sig, eventLooks, moved));
         if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
       }
+      // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
+      if (this.layering && (changing.length || engine.handMoves(layerId).length)) {
+        const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, t, states, changing, sig);
+        ({ states, changing, sig } = got);
+        clock = got.clock;
+        for (const n of got.notes) this.lastMoveNotes.push(n);
+      }
       const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(t)}|${sig}`, arr, states, changing, engine, spaceId, layerId);
       const ls = parseJSON<LayerStyle>(layer.style, {});
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
@@ -3113,6 +3182,7 @@ export class MapRenderer {
             const color = fr.color === 'auto' ? lighten(colorOf(g.a.value) ?? colorOf(g.from) ?? style.frontGlow, 0.45) : fr.color;
             hc.save();
             this.clip(hc, g.changing);
+            if (g.above) this.clipAbove(hc, g);
             if (wake) this.drawWake(hc, g, fxOf(g), g.look.wakeColor ?? color);
             if (!fr.show) { hc.restore(); continue; }
             if (g.field) {
@@ -4416,6 +4486,13 @@ export class MapRenderer {
       }
       for (const [id, e] of index) {
         if (o.mode !== 'all' && !own(e.a)) continue;
+        // (D9004, new work) A change recorded as moving that the film shows as recorded has had its move when that is
+        // over: the film does not move it a second time (it did: land already taken turned back and was taken again).
+        if (turn && !o.restyleRecorded && !own(e.a) && e.a.transition && compare(e.a.end, e.a.t) > 0) {
+          const p0 = progressOf(e.a);
+          if (p0 >= 0 && p0 < 1) this.lastMoveNotes.push({ effectId: id, note: 'once' });
+          continue;
+        }
         let p = progressOf(e.a);
         if (!(p >= 0 && p < 1)) continue;
         // Its land changing hands again before this animation would end (maps of years close together, a
@@ -4468,7 +4545,7 @@ export class MapRenderer {
         const h = how(a);
         if (!h) return 1;
         if (compare(at, a.t) < 0) return -1;
-        if (h.end) return compare(at, h.end) < 0 ? diffMs(a.t, at) / Math.max(1, diffMs(a.t, h.end)) : 1;
+        if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, diffMs(a.t, at) / Math.max(1, diffMs(a.t, h.end)));
         const s0 = o.secondsSince(at), sa = o.secondsSince(a.t);
         // (Outside the film nothing is under way.)
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
@@ -4493,8 +4570,12 @@ export class MapRenderer {
   private transitionGroups(view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, lookOf: (a: Assignment) => FrontLookOptions, history: { engine: Engine; spaceId: string; layerId: string; clock: MoveClock } | null = null): { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> } {
     const groups = new Map<string, TransitionGroup>(), of = new Map<number, TransitionGroup>();
     let menv: (MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }) | null = null;
+    let stacked = false;
     for (const cg of snap.groups.values()) {
-      const st = states.get(cg.region.faces[0])!;
+      let st = states.get(cg.lead === undefined || cg.lead < 0 ? cg.region.faces[0] : cg.lead)!;
+      // (D9004) A move that is beneath another on all its parcels: as the layers say it is there.
+      if (cg.lead !== undefined && cg.lead < 0) { const u = underOf(st)?.find((x) => x.move === cg.id); if (!u) continue; st = { value: u.a.value, assignment: u.a, transition: { from: u.from, progress: u.progress, spec: u.spec, prior: null } }; }
+      if (cg.above) stacked = true;
       const spec = st.transition!.spec;
       const advance = spec.style === 'advance' || spec.style === 'wipe' || spec.style === 'border' || spec.style === 'dissolve';
       // Shot-made animations use the shot's easing; recorded fronts their own; recorded fades stay even.
@@ -4515,8 +4596,7 @@ export class MapRenderer {
     for (const g of groups.values()) {
       if (g.move !== undefined && history) {
         if (!menv) {
-          const env = { moves: this.movesFor(arr, history.engine, history.spaceId, history.layerId), clock: history.clock, lookOf, fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth) };
-          menv = env;
+          menv = this.moveEnv(arr, history.engine, history.spaceId, history.layerId, history.clock, lookOf);
         }
         this.moveFront(view, arr, g, menv);
         continue;
@@ -4554,7 +4634,35 @@ export class MapRenderer {
       g.disc = disc;
       if (centres.length > 1) g.discRule = 'nonzero';
     }
+    if (stacked) for (const cg of snap.groups.values()) if (cg.above) { const g = groups.get(cg.id); if (g) g.above = cg.above.map((id) => groups.get(id)).filter((x): x is TransitionGroup => !!x); }
     return { groups, of };
+  }
+
+  // ---- (D9004) moves that overlap (front-layers.ts)
+
+  /** For tests and for before-and-after pictures: off, moves that overlap are drawn as before D9004 (the later one wins outright). */
+  layering = true;
+  private layersKept = new Map<string, Layers>();
+  private moveEnv(arr: Arrangement, engine: Engine, spaceId: string, layerId: string, clock: MoveClock, lookOf: (a: Assignment) => FrontLookOptions): MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } {
+    const lkey = `${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`;
+    const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
+      moves: this.movesFor(arr, engine, spaceId, layerId), clock, lookOf,
+      fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
+      ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id) } : {}),
+    };
+    return env;
+  }
+  /** The states of a picture with its overlapping moves as layers, and what they say to the user. */
+  private layersOf(arr: Arrangement, engine: Engine, spaceId: string, layerId: string, clock: MoveClock, lookOf: (a: Assignment) => FrontLookOptions, t: Instant, states: Map<number, FaceState>, changing: number[], sig: string): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; notes: LayerNote[] } {
+    const lkey = `${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`;
+    let L = this.layersKept.get(lkey);
+    if (!L) {
+      if (this.layersKept.size >= 4) this.layersKept.delete(this.layersKept.keys().next().value!);
+      this.layersKept.set(lkey, (L = new Layers()));
+    }
+    const env = this.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
+    const got = layered({ moves: env.moves, clock, stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
+    return { ...got, clock };
   }
 
   /** Fields of the changes under way, the last used last, with the cells they hold together. */
@@ -4614,6 +4722,8 @@ export class MapRenderer {
   /** Fields of moves that go as one front, by the moves' names. */
   private partyFields = new Map<string, FrontField | null>();
   private moveNotes = new WeakMap<FrontField, MoveNote>();
+  /** (D9004) How many times its own time a move takes that waits long for another's front, by its field. */
+  private moveStretch = new WeakMap<FrontField, number>();
   private movesBusy = new Set<string>();
 
   /**
@@ -4646,7 +4756,7 @@ export class MapRenderer {
           const front = movesFront(env, party, spec, depth);
           if (front) for (const way of front.ways()) {
             f = buildFrontField(front.rings, way.source, { roughness: look.roughness, seed: seedOf(party[0].effectId), cells: fine, slowAt: ground ? terrainSlowness(ground.grid, ground.seaLevel, look.terrain) : undefined });
-            if (f) { if (way.note) this.moveNotes.set(f, way.note); break; }
+            if (f) { if (way.note) this.moveNotes.set(f, way.note); if (way.stretch) this.moveStretch.set(f, way.stretch); break; }
           }
           if (this.partyFields.size > 400) this.partyFields.clear();
           this.partyFields.set(pkey, f);
@@ -5928,7 +6038,25 @@ export class MapRenderer {
         if (alpha > 0) this.strokeWhere(ctx, path, width, inside, outside, alpha, [A, B], boxOf);
       }
     }
+    // (D9004) Along parcels that show several moves at once: each combination of their fronts having come or not.
+    for (const m of bp.stack ?? []) {
+      const gs = m.ids.map((id) => tg.groups.get(id));
+      if (gs.some((g) => !g)) continue;
+      for (let k = 0; k < m.paths.length; k++) {
+        const path = m.paths[k];
+        if (!path) continue;
+        const inside: TransitionGroup[] = [], outside: TransitionGroup[] = [];
+        let alpha = 1;
+        gs.forEach((g, i) => { const reached = (k >> i) & 1; if (!g!.advance) alpha *= reached ? g!.progress : 1 - g!.progress; else (reached ? inside : outside).push(g!); });
+        if (alpha > 0) this.strokeWhere(ctx, path, width, inside, outside, alpha, gs as TransitionGroup[], boxOf);
+      }
+    }
     ctx.restore();
+  }
+
+  /** (D9004) Within a move's land, not where a move drawn over it has come: its front and its glow end there. */
+  private clipAbove(ctx: CanvasRenderingContext2D, g: TransitionGroup): void {
+    for (const b of g.above ?? []) if (b.advance && b.disc && b.discRule === 'evenodd') ctx.clip(outsideOf(b.disc), 'evenodd');
   }
 
   /**
@@ -6133,6 +6261,7 @@ export class MapRenderer {
       if (!g.line || alpha <= 0) return;
       ctx.save();
       this.clip(ctx, g.changing);
+      if (g.above) this.clipAbove(ctx, g);
       ctx.globalAlpha *= alpha;
       ctx.stroke(g.line);
       ctx.restore();
@@ -7531,7 +7660,7 @@ const FIELD_CELLS = [32, 48, 72, 108, 160];
 const RECORDED_CLOCK: MoveClock = {
   key: 'recorded',
   specOf: (a) => (a.transition && compare(a.end, a.t) > 0 ? a.transition : null),
-  progressAt: (a, t) => (!a.transition || compare(a.end, a.t) <= 0 ? 1 : compare(t, a.t) < 0 ? -1 : compare(t, a.end) < 0 ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, a.end)) : 1),
+  progressAt: (a, t) => (!a.transition || compare(a.end, a.t) <= 0 ? 1 : compare(t, a.t) < 0 ? -1 : Math.max(compare(t, a.end) < 0 ? 0 : 1, diffMs(a.t, t) / Math.max(1, diffMs(a.t, a.end)))),
   lengthKey: (a) => `h${a.end.day}:${a.end.ms}`,
   whenAt: (a, raw) => addMs(a.t, Math.round(raw * diffMs(a.t, a.end))),
 };

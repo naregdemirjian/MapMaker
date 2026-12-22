@@ -112,6 +112,9 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
     const u = Math.min(fw - 1, Math.max(0, ((((g.west + (x + 0.5) * g.dLon - patch.west) % 360) + 360) % 360) / fine.d - 0.5));
     fAt[x] = Math.min(Math.max(0, fw - 2), Math.floor(u)); fF[x] = fw > 1 ? u - fAt[x] : 0;
   }
+  // (D4008) Where the grid's cells are much finer than the woods' data, the woods' edges are made firm: shapes with
+  // an edge, not a blur beside sharp mountains.
+  const firm = 0.85 * ss((fine ? fine.d : patch.d) / g.dLon, 1, 3);
   const rows = (ya: number, yb: number) => {
     for (let y = Math.max(0, ya); y < Math.min(H, yb); y++) {
       const lat = north0 - (y + 0.5) * g.dLat, dx2 = 2 * g.dLon * M_PER_DEG * Math.max(0.05, Math.cos(lat / DEG)), tl0 = treeLine(lat), north = lat > 0 ? 1 : -1;
@@ -141,7 +144,8 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
         open[0] = (line[p] * e + line[q] * f) / 255; open[1] = (line[p + 1] * e + line[q + 1] * f) / 255; open[2] = (line[p + 2] * e + line[q + 2] * f) / 255;
         woods[0] = (line[p + 3] * e + line[q + 3] * f) / 255; woods[1] = (line[p + 4] * e + line[q + 4] * f) / 255; woods[2] = (line[p + 5] * e + line[q + 5] * f) / 255;
-        const share = fine ? (fline[fAt[x]] * (1 - fF[x]) + fline[Math.min(fw - 1, fAt[x] + 1)] * fF[x]) / 255 : (line[p + 6] * e + line[q + 6] * f) / 255, plants = (line[p + 7] * e + line[q + 7] * f) / 255;
+        const share0 = fine ? (fline[fAt[x]] * (1 - fF[x]) + fline[Math.min(fw - 1, fAt[x] + 1)] * fF[x]) / 255 : (line[p + 6] * e + line[q + 6] * f) / 255;
+        const share = share0 + firm * (ss(share0, 0.32, 0.68) - share0), plants = (line[p + 7] * e + line[q + 7] * f) / 255;
         out[o + 3] = 255;
         if (h < -20) { landColour(open, 0, woods, 0, share, plants, 0, 0, 0, 0, out, o, 255); continue; }
         const ice = (line[p + 8] * e + line[q + 8] * f) / 255, sl = line[p + 9] * e + line[q + 9] * f;
@@ -158,7 +162,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const woodsA = Math.min(0.96, Math.max(0, share * (1 + r * (0.9 * ss(slope, 3, 14) - 0.45)))) * (1 - up);
         const thin = ss(h, tl + 150, Math.max(tl + 500, sl - 150));
         const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
-        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), ss(ice, 0.35, 0.7) * ss(h, sl - 900, sl - 600));
+        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), ss(ice, 0.35, 0.7) * ss(h, sl - 600, sl - 350));
         landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, snow, out, o, 255);
       }
     }
