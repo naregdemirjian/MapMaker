@@ -172,3 +172,23 @@ some 12 pixels wide, eight notches in some 60).
   and seen sharply they show. Mended next for land made from then on (D8016).
 - **Guesses**: speeds on the user's computers (their screens draw pictures by the graphics card; the test browser
   does not); a screen of twice the fineness makes four times the pictures (still under half a second by the numbers).
+
+## D8016: land made without the grid's squares (22 December 2026)
+
+Found while building D8015: the starts' land (Island, Landscape and the others) and what the builders and rough
+brushes add had straight north-south and east-west edges, squares and level lines, at every size. Drawn sharply
+from near they were plain to see; from afar they showed as blocky ranges.
+
+- **Cause**: the noise the land is made of drew a height by lot at each corner of a square grid and joined them: it is
+  level across every grid line, so every form lay along the grid.
+- **Mend**: the same noise now draws a slope at each corner (the usual way for made land); nothing lies along the
+  grid. One routine (`noise` in `flat-ground.ts`); its users and their settings are unchanged.
+- **What changes**: only land made from now on (a start, a builder's stroke, a rough brush, Land and Sea edges).
+  **Kept maps are untouched**: their heights are kept, not made again. The same variant number gives another land
+  than before.
+- **Checked** in the app with the same seed, before and after (`built/land-without-squares-far.jpg`, `-near.jpg`):
+  Island and Landscape at 500 × 350 km, Landscape at 40 × 30 and 4 × 3 km; whole maps as calm and as coloured as
+  before; no straight edges from near. Heights by number (1,000 × 700 cells, two seeds, five starts): highest, lowest
+  and the share of land the same to a few in 100; "Open ground" spreads a third less (52 for 78 m). 208 tests pass.
+- **Not done**: land kept before keeps its squares (to lose them a start is made anew). The cell-to-cell jags
+  along steep crests remain in the heights (the near drawing evens them).

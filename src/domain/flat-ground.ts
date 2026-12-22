@@ -264,12 +264,19 @@ function hash2(x: number, y: number, seed: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-/** Smooth value noise (0..1) at cell coordinates, at a wavelength of `size` cells. */
+/**
+ * Smooth noise (0..1, 0.5 in the middle) at cell coordinates, at a wavelength of `size` cells. (D8016) By slopes drawn
+ * by lot at the grid's corners, not by heights drawn there: heights at the corners made every form lie along the
+ * grid (level along its lines, so land made of it had straight north-south and east-west edges and squares, plain to
+ * see once the ground was drawn sharply from near, D8015). Land kept before is as it was: this is only asked when
+ * land is made.
+ */
 export function noise(x: number, y: number, size: number, seed: number): number {
   const fx = x / size, fy = y / size, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
-  const s = (t: number) => t * t * (3 - 2 * t);
-  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
-  return (a * (1 - s(u)) + b * s(u)) * (1 - s(v)) + (c * (1 - s(u)) + d * s(u)) * s(v);
+  const s = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+  const at = (cx: number, cy: number, dx: number, dy: number) => { const a = hash2(cx, cy, seed) * Math.PI * 2; return Math.cos(a) * dx + Math.sin(a) * dy; };
+  const a = at(ix, iy, u, v), b = at(ix + 1, iy, u - 1, v), c = at(ix, iy + 1, u, v - 1), d = at(ix + 1, iy + 1, u - 1, v - 1), su = s(u), sv = s(v);
+  return Math.max(0, Math.min(1, 0.5 + 0.75 * ((a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv)));
 }
 /** Fractal noise (about -1..1) of several octaves. */
 export function fbm(x: number, y: number, size: number, seed: number, octaves = 5): number {

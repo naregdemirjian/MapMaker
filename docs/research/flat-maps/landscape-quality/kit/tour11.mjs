@@ -28,6 +28,7 @@ for (const k of which) {
     // The same land every time: the start made anew with a fixed seed (a new map's seed is drawn by lot).
     await page.evaluate((recipe) => { const m = window.__mapmaker, s = m.store; s.execute((w) => m.bench.flat.applyRecipe(w, s.spaceId, recipe, 7, s.flatTool.ground.relief)); }, start === 'Island' ? 'island' : 'mountains');
     await wait(page, 1500);
+    console.log(k, 'heights', JSON.stringify(await page.evaluate(() => { const m = window.__mapmaker, s = m.store, hs = m.bench.flat.heightsOf(s.world, s.spaceId); let sum = 0; for (const v of hs.h) sum += v; return { min: Math.round(hs.min), max: Math.round(hs.max), mean: Math.round(sum / hs.h.length) }; })));
     await T.off();
     for (const v of ['terrain', 'light']) { await view(v); await T.map(`${k}-n0-${v}`); }
     await T.zoom(P[0], P[1], 4); await T.off();
