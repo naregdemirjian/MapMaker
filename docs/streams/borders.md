@@ -34,6 +34,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   held by a kept test (`--old`). Pictures: `docs/research/borders/step2-*.png`. **Nothing waits for the user.**
   **Next**: step 3 (what happens when a later change takes some of a move's land; the 7 moves that "set off by
   themselves" should wait there; picture 5's jump).
+- 22 December 2026, **step 2 checked by the parent session** on the joined result (`c08a2b93`): type check, build,
+  all 1,789 tests, the yardstick (the recorded numbers; one mark of rule 7 wavers, 182 or 183), the kept test of
+  old work. Seen in the pictures and passed on to step 3 as small leftovers: a landing across water takes a little
+  round the corner, so its front is stepped or dented on plain shapes (`step2-1`, `step2-2`); the hairline and the
+  kink of a counter-attack (`step2-4`). **Now**: step 3, in the sub-session "Border shifts and transitions · step 3".
 
 ## What the user asked for
 
