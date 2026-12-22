@@ -251,3 +251,68 @@ made again (198 s, a picture 40 s).
   necklace (star birth happens only in the shock); the dust is hairlines, not banks with body (the dense gas is
   thin threads: it needs the cold clouds' width, or a thicker layer); two bright tubes at the rim where the
   pattern turns with the stars; the rim on the right is cut.
+
+## 8. Round 3, second part (22 December): bold arms, the bar, two critics
+
+Kit: `kit4/` (`found4.py` the foundation with broad arms, `dyn4.py` the history with ripening clouds, `make4.py`
+the light, `look4.py` the layers of light exposed apart, `shots4.py` tilted and close, `sheets4.py` the sheets).
+Mark as before: the whole picture at 1,916 × 1,118 and the pieces sheet beside the reference. Coarse history 3
+minutes, fine 20; a made galaxy 80 s, a picture of its three layers 2 minutes.
+
+- **T1. Arms as broad waves (kept).** Each arm's well has its own width: the two strong arms 0.8 kpc (spread),
+  the weak ones 0.3 to 0.4; no strength of the strong arms inside 4.2 kpc; the pull fades to nothing within
+  1.5 kpc of where the pattern turns with the stars (11 kpc). Gas alone (`trials/R3-08`, middle): broader banks
+  along the two strong arms; **the two bright tubes at the rim are gone**. The newborn still sit on the lanes.
+- **T2. A cloud ripens before it bears (kept).** Gas must have been dense for 10 to 40 Myr (each parcel its own
+  time) before it may bear stars, and may then bear at lower density. Newborn alone (`trials/R3-08`, right): ragged
+  groups across the bank, **no string**. So the necklace was star birth at the instant of the squeeze.
+- **T3. Which light carries the picture (kept).** The three layers exposed apart, each through the dust: in the
+  disc the smooth old light was 60 % of all. With old × 0.45, stars × 2, a steeper tone curve (knee 0.6) the arms
+  stand out and the gaps darken (`trials/R3-09`, lower row). Highlights keep their colour (cream, not white).
+- **T4. Stars past their first youth follow the arms' wave (kept; the largest gain).** A second, broader field
+  from the same courses (1.1 kpc for the strong arms): the old light swells by up to 1.5 times on it, members older
+  than some 50 Myr and the older generations' groups are weighted by it. **Bold bands with dark gaps**
+  (`trials/R3-10`). First try too strong (a near ring of two white bands, weak arms gone): the weak arms got
+  light weights of their own (0.6 to 0.9), the floor was raised, the wave made ragged at 2 and 0.6 kpc and more
+  uneven along each arm.
+- **T5. The disc's reach, the speckle, the colour (kept).** Arms and young light now fade between 11 and 19 kpc
+  (they ended at 10: the disc was smaller than the reference's); a faint far haze; more of the stars drawn as a
+  soft mottle, fewer as salt grains; the older generations warm inside 3 kpc, blue-white beyond 9. No dust beyond
+  16 kpc (the black cracks in the outskirts).
+- **T6. Pink.** The gas's own shape (power 2.6) drew loops at the fine level (shells round torn clouds); power 1
+  drew round balls (not kept, as in the first part). Kept: a young cluster's glow is shared among its own stars
+  where they are now (groups within groups), each unequal: ragged knots of mixed size.
+- **T7. Dust with body (kept, by eye).** Strength 0.15 (the real number 0.055; the first part had 0.11), the layer
+  65 pc. The share that falls outward was already in the kit (0.05 dex a kpc).
+- **T8. The middle: five tries, not solved.** (a) A long thin bar as flat light with a steep climb, a small
+  heart: better than the oval. (b) No dust inside 2 to 2.5 kpc: an egg with a hard rim. (c) Dust kept: a whorl of
+  thin loops (the gas inside the bar turns in closed loops). (d) The loops blurred: a soft target; not kept. (e) A
+  bar pull a third as strong (a coarse history): the same ring and whorl. Kept: (a) with dim bays beside the bar
+  and dust from 2.2 kpc. **The cause is in the history**: the kit's bar sweeps the gas into an oval ring round
+  itself, and between the bar's reach and the arms' start nothing leads gas from the ring to the arms.
+- **C1. The first critic (on a state before T5 to T8's last tries), worst first**: "a smooth cream oval with a hard
+  rim, like a clipped egg with thin brown scribbles"; "the disc stops abruptly against pure black"; "nearly closed
+  concentric rings"; pink "same-size round blobs ... like beads on a string"; dust "thin, even-width brown lines,
+  drawn like pen strokes"; "airbrushed lilac-white with a uniform sprinkle of white dots"; "a flat tan-brown wash,
+  then lilac". Good: sharp sky stars, "palette family ... plausible", "crisp thin lanes hold fine detail". No.
+- **C2. The second critic (on `trials/R3-13-whole-fine.jpg`, `R3-13-pieces-fine.jpg`), worst first**: "Core: a
+  flat, cream, blown-out oval with a hard rim and a thin brown curl drawn across it"; "Right edge: the disc stops
+  at a hard white, scalloped rim and drops to pure black"; "concentric shells around a hole, like onion rings";
+  dust "thin, dark brown, even-width squiggles like cracks or veins"; pink "round, same-size, speckled pink blobs
+  sprinkled evenly"; inner disc "a smoky brown-mauve wash with tree-ring banding"; outer left "grey smears and
+  streaks like motion blur"; "almost no true blue". Good: "fine crisp filaments in the bright lower-right arm, and
+  natural lopsidedness with no repeated stamp". **Verdict: no** ("the hard-edged, flat, cream core inside
+  ring-like shells"). **Against today's app: "plainly better"** ("real cloud structure and depth").
+- **Tilted 55° and close** (`r3-4-milky-way.jpg`, `r3-6-close.jpg`): tilted it reads as one body in space. Close
+  (8 pc a pixel) beside M51 and M83 it is soft and airbrushed where the photographs are a crisp web: the soft
+  mottle that helps the whole picture hurts here. Not shown to a critic.
+- **Not done**: the blind test (two critics said no; a blind judge would name it); the level of 20 pc; the other
+  kinds.
+- **Still wrong, worst first**: the middle (above); the right rim of the great arm ends hard against black; the
+  arms still read as shells (the tight courses; the two strong arms wrap more than once round); dust lanes thin
+  and even beside the reference's broad mottled banks; pink too even; little true blue; the close view soft.
+- **Guesses for the next try, none proven**: a bar and arms as one pull (the strong arms' wells reaching the
+  bar's tips, so that gas streams from the ring into the arms) or the bar's pattern turning with the arms'; the
+  great arm's light fading outward across its width; dust drawn from the gas at two sizes (threads and the bank
+  round them); point sharpness chosen by the view's scale (soft from afar, sharp close in).
+
