@@ -11,6 +11,8 @@ import { Icon } from './Icon.tsx';
 /** The row whose looks the fields inside set, the way from it to them, and the name of that part ("Drop shadow"). */
 export interface KeyPlace { table: RestyleTable; id: string; base: PathStep[]; label: string; make?: boolean }
 const Place = createContext<KeyPlace | null>(null);
+/** Where the fields inside are. */
+export const usePlace = (): KeyPlace | null => useContext(Place);
 
 /** The fields inside set the looks of a row (from its colour, or its style: `base` is where they are). */
 export function KeyThing({ table, id, base = [], label = '', make, children }: { table: RestyleTable; id: string; base?: PathStep[]; label?: string; make?: boolean; children: ReactNode }) {
@@ -34,7 +36,9 @@ const pathName = (p: PathStep[]) => p.map((s) => (typeof s === 'string' ? s : `$
 export function Keyed({ path, value, label, testId, children }: { path: PathStep[]; value: unknown; label: string; testId?: string; children: ReactNode }) {
   const s = useStore();
   const place = useContext(Place);
-  const sh = place ? s.looksShot() : null;
+  // (Of several chosen together there is no key: a key is one thing's.)
+  const several = !!s.multi && s.multi.ids.length > 1 && s.multi.kind === place?.table;
+  const sh = place && !several ? s.looksShot() : null;
   if (!place || !sh || !isKeyValue(value)) return <>{children}</>;
   const full = [...place.base, ...path];
   const row = s.lookWorld?.get(place.table, place.id);

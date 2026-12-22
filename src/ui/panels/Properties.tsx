@@ -8,7 +8,7 @@ import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
-import { entityMenu, eventMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
+import { entityMenu, eventMenu, featureMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -341,8 +341,8 @@ function ManyChosen() {
   if (!m || m.ids.length < 2 || s.selection?.kind !== m.kind) return null;
   const ids = m.ids.filter((id) => (m.kind === 'change' ? w.get('effect', id) : w.get(m.kind, id)));
   if (ids.length < 2) return null;
-  const name = (id: string) => (m.kind === 'entity' ? w.get('entity', id)?.name : m.kind === 'event' ? w.get('event', id)?.name : describeEffect(s, w.get('effect', id)!)) ?? '';
-  const items: MenuItem[] = m.kind === 'entity' ? entityMenu(w, ids) : m.kind === 'event' ? eventMenu(w, ids) : [{ label: `Delete ${ids.length} changes`, danger: true, run: () => deleteChanges(ids) }];
+  const name = (id: string) => (m.kind === 'entity' ? w.get('entity', id)?.name : m.kind === 'event' ? w.get('event', id)?.name : m.kind === 'feature' ? w.get('feature', id)?.name : describeEffect(s, w.get('effect', id)!)) ?? '';
+  const items: MenuItem[] = m.kind === 'entity' ? entityMenu(w, ids) : m.kind === 'event' ? eventMenu(w, ids) : m.kind === 'feature' ? featureMenu(w, ids) : [{ label: `Delete ${ids.length} changes`, danger: true, run: () => deleteChanges(ids) }];
   const last = name(s.selection.id);
   return (
     <div className="panel many-chosen" data-testid="many-chosen">

@@ -15,7 +15,7 @@ import { guide, guiding } from './guide.ts';
 import { goesIn, mapIntoProject } from './into.ts';
 import { useHand } from './map-hand.ts';
 import { findInNotes, goesOn, nextFrom, nextNote, notesFull, openPlan, pickNote, planBack, planNow, takeNoteAway, usePlan, usePlanPart, writeNote } from './plan.ts';
-import { noSmallMap, SMALL_H, SMALL_W, smallMap } from './small.ts';
+import { noSmallMap, smallMap, smallSize } from './small.ts';
 import { eventMenu, toEvent, useTimeHand } from './time-hand.ts';
 import { planning, setPlanHand, turn, useSides } from './turn.ts';
 
@@ -34,9 +34,10 @@ export const PlanLine = () => <div className="options-bar plan-line plan-only" d
 
 /** What Plan's bottom line says: what the hand would do now, else what can be done. */
 export function PlanHint() {
-  const says = usePlanPart((p) => p.says), can = useHand((h) => h.can), timeline = useTimeHand((h) => h.there > 0);
-  const all = can === 'countries' ? 'Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a country: it takes it · Right click: more'
-    : can === 'words' ? 'Type: a note · Click the map: write there · Drag: an arrow · Right click: more'
+  const says = usePlanPart((p) => p.says), can = useHand((h) => h.can), moves = useHand((h) => h.moves), timeline = useTimeHand((h) => h.there > 0);
+  const right = `${moves === 'still' ? '' : `Right-drag: ${moves ? 'turn the view' : 'move the map'} · `}Right click: more`;
+  const all = can === 'countries' ? `Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a country: it takes it · ${right}`
+    : can === 'words' ? `Type: a note · Click the ${moves === 'still' ? 'picture' : 'map'}: write there · Drag: an arrow · ${right}`
       : timeline ? 'Type: a note · Click the timeline: an event there · Drag: a stretch of time · Right click: more'
         : 'Type: a note · Ctrl+Enter: the next note · Right click a note: more';
   return <span className="status-hint plan-only" data-testid="plan-hint"><b>Plan (\)</b> · {keyWords(says ?? all)}</span>;
@@ -78,7 +79,8 @@ function SmallMap({ n }: { n: PlanNote }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => { smallMap(ref.current!, n); });
   useLayoutEffect(() => { const el = ref.current!; return () => noSmallMap(el); }, []);
-  return <canvas ref={ref} className="plan-small" width={SMALL_W} height={SMALL_H} role="img" aria-label="Its map" data-testid="note-map" />;
+  const [w, h] = smallSize(n.map!);
+  return <canvas ref={ref} className="plan-small" style={{ maxWidth: w, aspectRatio: `${w} / ${h}` }} role="img" aria-label="Its map" data-testid="note-map" />;
 }
 
 /** What is planned in time, in its order: when, and what. A click leads to it on the timeline. */
@@ -99,10 +101,10 @@ const Note = memo(function Note({ n, on, when, hidden, day, cal }: { n: PlanNote
   return (
     <div className={`plan-note${on ? ' on' : ''}`} data-id={n.id} data-day={day} hidden={hidden} data-testid="plan-note" onContextMenu={(e) => noteMenu(e, n)}
       onPointerDown={(e) => {
-        // (Beside its words: the note in hand, the cursor at its end, its date and map with it.)
+        // (Beside its words: the note in hand, the cursor at its end, its date and map with it, from another room too.)
         if (e.button || (e.target as HTMLElement).closest('textarea')) return;
         e.preventDefault();
-        pickNote(n.id, { go: true, end: true });
+        pickNote(n.id, { go: true, end: true, room: true });
       }}>
       <div className="plan-stamp"><span>{writtenAt(blank ? Date.now() : n.made, Date.now())}</span>{when && <span>{when}</span>}</div>
       {mapTouched(n.map) && <SmallMap n={n} />}
@@ -115,16 +117,17 @@ const Note = memo(function Note({ n, on, when, hidden, day, cal }: { n: PlanNote
   );
 });
 
-/** The story's date (and its map, where the project has several) each note belongs to, said only where it is another than before. */
+/** The story's date (and its map, where the project has several, or its shot) each note belongs to, said only where it is another than before. */
 function datesOf(notes: PlanNote[]): Map<string, string> {
   const w = store.world, out = new Map<string, string>(), many = (w?.all('map_space').length ?? 0) > 1;
   let was = '', map = '';
   if (w) for (const n of notes) {
     const sp = n.place && !isBlank(n) ? w.get('map_space', n.place.space) : undefined;
     if (!sp) continue;
-    const date = calendarOfSpace(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = many && map !== sp.id;
-    if (other || date !== was) out.set(n.id, other ? `${sp.name}, ${date}` : date);
-    was = date; map = sp.id;
+    const shot = w.get('sequence', (n.map ? n.map.shot : n.place!.shot)?.id ?? ''), where = shot?.id ?? sp.id;
+    const date = calendarOfSpace(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = map !== where && (many || !!shot || (!!map && map !== sp.id));
+    if (other || date !== was) out.set(n.id, other ? `${shot?.name ?? sp.name}, ${date}` : date);
+    was = date; map = where;
   }
   return out;
 }
@@ -187,7 +190,7 @@ export function PlanNotes() {
         <button className="dock-menu-button more icon-only" aria-label="More of the notes" title="More of the notes" onClick={more} data-testid="notes-menu"><Icon name="menu" /></button>
       </div>
       <input className="plan-find" value={p.find} placeholder="Find in the notes" spellCheck={false} onChange={(e) => findInNotes(e.target.value)} data-testid="notes-find"
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { const first = p.book.notes.find((n) => hits?.has(n.id)); if (first) { e.preventDefault(); pickNote(first.id, { go: true, end: true }); } } }} />
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { const first = p.book.notes.find((n) => hits?.has(n.id)); if (first) { e.preventDefault(); pickNote(first.id, { go: true, end: true, room: true }); } } }} />
       <div className="plan-list" ref={box} data-testid="notes-list"
         onPointerDown={(e) => { if (e.button || e.target !== e.currentTarget || e.clientX > e.currentTarget.getBoundingClientRect().left + e.currentTarget.clientWidth) return; e.preventDefault(); nextNote(); }}>
         {p.book.notes.map((n, i, all) => (

@@ -353,16 +353,17 @@ export function lightYearsPerPixel(v: View): number {
 
 /**
  * (D668) The camera of a frame that shows all of some places (longitudes and latitudes) with some room round them, turned as
- * `cam` is and in its projection; no closer than `closest`. Null: there are none, or it is a view of the stars.
+ * `cam` is and in its projection (a star map laid flat); no closer than `closest`. Null: there are none, or it is a view of
+ * space, which turns round what it looks at.
  */
 export function cameraOver(places: ReadonlyArray<readonly [number, number]>, cam: Camera, w: number, h: number, closest: number, room = 1.25): Camera | null {
-  if (!places.length || cam.projection === 'starPlane' || cam.target) return null;
-  const flat = cam.projection === 'flat', rad = Math.PI / 180;
+  if (!places.length || cam.target) return null;
+  const stars = cam.projection === 'starPlane', flat = cam.projection === 'flat' || stars, rad = Math.PI / 180;
   // (Round the planet the way that is shorter.)
   const lons = places.map((p) => (((p[0] % 360) + 360) % 360)).sort((a, b) => a - b), n = lons.length;
   let from = lons[0], gap = lons[0] + 360 - lons[n - 1];
   for (let i = 1; i < n; i++) if (lons[i] - lons[i - 1] > gap) { gap = lons[i] - lons[i - 1]; from = lons[i]; }
-  const mid = ((from + (360 - gap) / 2 + 540) % 360) - 180, over: Camera = { ...cam, lon: flat ? 0 : mid, lat: 0, zoom: 0, meridian: undefined };
+  const mid = ((from + (360 - gap) / 2 + 540) % 360) - 180, over: Camera = { ...cam, ...(stars ? { tilt: undefined, eye: undefined, height: undefined } : {}), lon: flat ? 0 : mid, lat: 0, zoom: 0, meridian: undefined };
   if (cam.projection === 'globe') {
     const lats = places.map((p) => p[1]), lat = (Math.min(...lats) + Math.max(...lats)) / 2;
     const far = Math.min(...places.map(([x, y]) => Math.sin(lat * rad) * Math.sin(y * rad) + Math.cos(lat * rad) * Math.cos(y * rad) * Math.cos((x - mid) * rad)));

@@ -1,6 +1,7 @@
 // The parts of everything that is not a country or a group (D7001): a city's dot, name and symbol; a person's marker
 // and route; a layer's fill, borders, coasts and effects; the looks shared by a layer's areas, lines or points; and
 // the drawings of a country or a layer.
+import { useMany } from '../../components/Many.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { useStore, store } from '../../store.ts';
 import * as cmd from '../../../domain/commands.ts';
@@ -18,7 +19,7 @@ import { CityAlwaysShown } from '../../components/Characters.tsx';
 import { Row, Line, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
 import { DrawingLooks, drawingNow } from '../DrawingLooks.tsx';
 import { EffectCards } from './CountryParts.tsx';
-import { editAll, editLook } from '../../look-edit.ts';
+import { editAll, editLook, giveLook } from '../../look-edit.ts';
 
 // ---- A city, a person, another thing
 
@@ -27,7 +28,7 @@ import { editAll, editLook } from '../../look-edit.ts';
  * until one is chosen for it here; then its own, with the way back to the group's.
  */
 export function EntityColour({ id }: { id: string }) {
-  const s = useStore();
+  const s = useStore(), mixed = (useMany()?.kinds.size ?? 1) > 1;
   const w = s.lookWorld!, e = w.get('entity', id);
   if (!e) return null;
   const g = e.group_id ? w.get('entity_group', e.group_id) : undefined;
@@ -36,11 +37,11 @@ export function EntityColour({ id }: { id: string }) {
   const set = (color: string) => editLook((wd) => (city ? cmd.run(wd, `Colour of ${e.name}`, (tx) => { const now = cmd.entityStyle(wd.get('entity', id)); tx.patch('entity', id, { color, style: JSON.stringify({ ...now, cityLook: { ...(now.cityLook ?? {}), colored: true } }) }); }) : cmd.setEntityColor(wd, id, color)));
   const groups = !!g && !!groupStyle(g).colorMembers, own = st.ownColor === true;
   return (
-    <Row label="Colour">
+    <Row label="Colour" set={['color']}>
       <Keyed path={['color']} value={groups && !own ? g!.color : e.color} label="Colour" testId="entity-color"><input type="color" value={groups && !own ? g!.color : e.color} onChange={(ev) => set(ev.target.value)} data-testid="entity-color" /></Keyed>
-      {groups && (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); editLook((wd) => cmd.setEntityColor(wd, id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again (its own is kept for when it leaves)`} data-testid="entity-group-color">The group's colour</button>
+      {groups && (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setEntityColor(wd, id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again (its own is kept for when it leaves)`} data-testid="entity-group-color">The group's colour</button>
         : <span className="muted" title={`The group "${g!.name}" draws its members in its colour; choosing one here gives it a colour of its own`}>the group's</span>)}
-      {city && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); editLook((wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
+      {city && !mixed && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
     </Row>
   );
 }
@@ -66,9 +67,9 @@ export function CityPart({ id, part }: { id: string; part: string }) {
       {part === 'dot' ? <>
         <ReadyRow testId="city-own-dot" across={5} items={DOTS.map((d) => ({ id: d.id, name: d.name, picture: d.picture, on: cl.dot === d.dot, edit: change({ dot: d.dot }) }))} />
         <EntityColour id={id} />
-        <Row label="Dot size (%)" title="Beside the size of all cities"><Percent value={cl.dotSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ dotSize: v === 1 ? undefined : v }))} testId="city-own-dot-size" /></Row>
-        <Line label="From afar"><CityAlwaysShown id={id} /></Line>
-      </> : <Row label="Name size (%)" title="Beside the size of all cities"><Percent value={cl.nameSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ nameSize: v === 1 ? undefined : v }))} testId="city-own-name-size" /></Row>}
+        <Row label="Dot size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'dotSize']}><Percent value={cl.dotSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ dotSize: v === 1 ? undefined : v }))} testId="city-own-dot-size" /></Row>
+        <Line label="From afar" set={['style', 'alwaysShown']}><CityAlwaysShown id={id} /></Line>
+      </> : <Row label="Name size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'nameSize']}><Percent value={cl.nameSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ nameSize: v === 1 ? undefined : v }))} testId="city-own-name-size" /></Row>}
       <AllCitiesLink />
     </div>
   );
@@ -82,12 +83,12 @@ export function RoutePart({ id }: { id: string }) {
   const sides = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="lk-fields" data-testid="character-unit">
-      <Row label="Its route" title="Trail: where it has been. Arrow: journey's start to now. Shots can show all trails.">
+      <Row label="Its route" title="Trail: where it has been. Arrow: journey's start to now. Shots can show all trails." set={['style', 'route']}>
         <select value={st.route ?? ''} onChange={(ev) => editAll((wd) => cmd.setEntityStyle(wd, id, { route: (ev.target.value || null) as 'trail' | 'arrow' | null }))} data-testid="character-route">
           <option value="">Not shown (a shot can show every trail)</option><option value="trail">A trail of where it has been</option><option value="arrow">An arrow of advance while it travels</option>
         </select>
       </Row>
-      <Row label="Belongs to" title="A unit belonging to a country or faction is drawn in its colour">
+      <Row label="Belongs to" title="A unit belonging to a country or faction is drawn in its colour" set={['style', 'side']}>
         <select value={st.side ?? ''} onChange={(ev) => editAll((wd) => cmd.setEntityStyle(wd, id, { side: ev.target.value || null }))} data-testid="character-side">
           <option value="">Nobody (its own colour)</option>{sides.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>

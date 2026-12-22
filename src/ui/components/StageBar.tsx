@@ -3,6 +3,8 @@
 // colours, looks, fills and names left out (stage.ts), so that what is designed stands out as it will look.
 // (D533) The bar names whatever is chosen, holds the date viewed with a slider and steps, and shows Alone and the
 // framings only when something is chosen they work on; every kind of thing can be framed (looks-stage.ts).
+import { manyChosen } from '../look-edit.ts';
+import { kindsOf, manyWords } from '../look-carry.ts';
 import { useEffect, useRef } from 'react';
 import { useStore, store } from '../store.ts';
 import { keyWords } from '../keys.ts';
@@ -11,7 +13,7 @@ import { stepChange } from './Timeline.tsx';
 import { fromApproxYear, fromStore, toApproxYear } from '../../core-time/index.ts';
 import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
 import type { Framing } from '../stage.ts';
-import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
+import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, eventsChosen, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
 import { SAMPLES } from '../look-samples.ts';
 import { lookNamed } from '../../domain/looks-store.ts';
 import { Icon } from './Icon.tsx';
@@ -27,7 +29,10 @@ if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) =>
 /** The name of what is chosen, of any kind (looks-21). */
 function chosenName(s: ReturnType<typeof useStore>): string | null {
   const w = s.world!, sel = s.selection;
-  if (s.multi?.kind === 'entity' && s.multi.ids.length > 1) return `${s.multi.ids.length} chosen`;
+  const many = manyChosen(w);
+  if (many) return manyWords(kindsOf(w, many));
+  const evs = s.multi?.kind === 'event' ? eventsChosen(s) : [];
+  if (evs.length > 1) return `${evs.length} events, shown: ${w.get('event', evs[0])?.name}`;
   if (sel?.kind === 'entity') return w.get('entity', sel.id)?.name ?? null;
   if (sel?.kind === 'group') return w.get('entity_group', sel.id)?.name ?? null;
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }

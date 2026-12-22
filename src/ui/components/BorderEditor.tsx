@@ -45,19 +45,19 @@ function readyOf(v: BorderStyle): string | null {
 export function BorderStyleEditor({ value, change, idPrefix, none, layerWidth = 1.4 }: { value: BorderStyle; change: (next: BorderStyle) => LookChange; idPrefix: string; none?: boolean; layerWidth?: number }) {
   const set = (patch: Partial<BorderStyle>) => editLook(change({ ...value, ...patch }));
   const n = (key: keyof BorderStyle, label: string, min: number, max: number, step: number, top?: number, title?: string) => (
-    <Row label={label} title={title}><Keyed path={[key]} value={value[key]} label={label} testId={`${idPrefix}-${key}`}><Num min={min} max={max} step={step} top={top} value={value[key] as number} def={typeof DEFAULT_BORDER[key] === 'number' ? DEFAULT_BORDER[key] as number : undefined} onCommit={(x) => set({ [key]: x } as Partial<BorderStyle>)} testId={`${idPrefix}-${key}`} /></Keyed></Row>
+    <Row label={label} title={title} set={[key]}><Keyed path={[key]} value={value[key]} label={label} testId={`${idPrefix}-${key}`}><Num min={min} max={max} step={step} top={top} value={value[key] as number} def={typeof DEFAULT_BORDER[key] === 'number' ? DEFAULT_BORDER[key] as number : undefined} onCommit={(x) => set({ [key]: x } as Partial<BorderStyle>)} testId={`${idPrefix}-${key}`} /></Keyed></Row>
   );
   const is = none ? null : readyOf(value);
   return (
     <div className="lk-fields" data-testid={`${idPrefix}-style`}>
       <ReadyRow testId={`${idPrefix}-ready`} items={READY.map((r) => ({ id: r.id, name: r.name, picture: <LinePicture s={r.set} />, on: is === r.id, edit: change({ ...DEFAULT_BORDER, ...keepsOf(value), ...r.set }) }))} />
-      <Row label="Colour">
+      <Row label="Colour" set={['color']}>
         <Keyed path={['color']} value={value.color ?? undefined} label="Colour" testId={`${idPrefix}-color`}><input type="color" value={value.color ?? '#101820'} onChange={(e) => set({ color: e.target.value })} data-testid={`${idPrefix}-color`} /></Keyed>
         {value.color === null ? <span className="muted">the map's own</span> : <button type="button" className="small link" onClick={(e) => { e.preventDefault(); set({ color: null }); }} data-testid={`${idPrefix}-own-color`}>The map's colour</button>}
       </Row>
-      <Row label="Width" title="In pixels of a picture 1920 wide"><Keyed path={['width']} value={value.width ?? undefined} label="Width" testId={`${idPrefix}-width`}><Num min={0} max={40} step={0.25} top={12} value={value.width ?? layerWidth} def={layerWidth} onCommit={(x) => set({ width: x > 0 && x !== layerWidth ? x : null })} testId={`${idPrefix}-width`} /></Keyed></Row>
-      <Row label="Strength (%)"><Keyed path={['opacity']} value={value.opacity} label="Strength (%)" testId={`${idPrefix}-opacity`}><Percent value={value.opacity} def={DEFAULT_BORDER.opacity} onCommit={(x) => set({ opacity: x })} testId={`${idPrefix}-opacity`} /></Keyed></Row>
-      <Row label="Dashes">
+      <Row label="Width" title="In pixels of a picture 1920 wide" set={['width']}><Keyed path={['width']} value={value.width ?? undefined} label="Width" testId={`${idPrefix}-width`}><Num min={0} max={40} step={0.25} top={12} value={value.width ?? layerWidth} def={layerWidth} onCommit={(x) => set({ width: x > 0 && x !== layerWidth ? x : null })} testId={`${idPrefix}-width`} /></Keyed></Row>
+      <Row label="Strength (%)" set={['opacity']}><Keyed path={['opacity']} value={value.opacity} label="Strength (%)" testId={`${idPrefix}-opacity`}><Percent value={value.opacity} def={DEFAULT_BORDER.opacity} onCommit={(x) => set({ opacity: x })} testId={`${idPrefix}-opacity`} /></Keyed></Row>
+      <Row label="Dashes" set={['dash']}>
         <select value={value.dash} onChange={(e) => set({ dash: e.target.value as DashKind })} data-testid={`${idPrefix}-dash`}>
           {DASHES.map((d) => <option key={d} value={d}>{DASH_NAMES[d]}</option>)}
         </select>
@@ -65,10 +65,10 @@ export function BorderStyleEditor({ value, change, idPrefix, none, layerWidth = 
       {value.dash !== 'solid' && n('dashScale', 'Dash length', 0.25, 8, 0.25, 4, 'Times the usual length')}
       {n('double', 'Double, its gap', 0, 30, 0.5, 12, 'Two lines with this gap between them (0: one line)')}
       {n('glow', 'Glow', 0, 80, 1, 40, 'A glow round the line (0: none)')}
-      {value.glow > 0 && <Row label="Glow colour"><Keyed path={['glowColor']} value={value.glowColor} label="Glow colour" testId={`${idPrefix}-glowColor`}><input type="color" value={value.glowColor} onChange={(e) => set({ glowColor: e.target.value })} /></Keyed></Row>}
+      {value.glow > 0 && <Row label="Glow colour" set={['glowColor']}><Keyed path={['glowColor']} value={value.glowColor} label="Glow colour" testId={`${idPrefix}-glowColor`}><input type="color" value={value.glowColor} onChange={(e) => set({ glowColor: e.target.value })} /></Keyed></Row>}
       <More id="border" words="a line under it, ticks, drawn by hand, soft edge, moving dashes">
         {n('casing', 'Line under it', 0, 30, 0.5, 12, 'A wider line under it in another colour (0: none)')}
-        {value.casing > 0 && <Row label="Its colour"><Keyed path={['casingColor']} value={value.casingColor} label="Casing colour" testId={`${idPrefix}-casingColor`}><input type="color" value={value.casingColor} onChange={(e) => set({ casingColor: e.target.value })} /></Keyed></Row>}
+        {value.casing > 0 && <Row label="Its colour" set={['casingColor']}><Keyed path={['casingColor']} value={value.casingColor} label="Casing colour" testId={`${idPrefix}-casingColor`}><input type="color" value={value.casingColor} onChange={(e) => set({ casingColor: e.target.value })} /></Keyed></Row>}
         {n('ticks', 'Ticks every', 0, 200, 1, 60, 'Short lines across it, as on old maps\' frontiers and railways (0: none)')}
         {value.ticks > 0 && n('tickLength', 'Tick length', 1, 40, 0.5, 20)}
         {n('sketch', 'By hand', 0, 3, 1, undefined, 'Drawn as if by hand: up to three strokes a little apart')}

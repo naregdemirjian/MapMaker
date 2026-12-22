@@ -2,7 +2,7 @@
 // line, so that they read on any map.
 import type { Pt } from '../../domain/plan-line.ts';
 import type { PlanBorder } from '../../domain/plan-map.ts';
-import { lonLatToScreen, type View } from '../../render-engine/camera.ts';
+import type { Picture } from './picture.ts';
 
 export const UNDER = 'rgba(8,13,20,0.78)', INK = '#ffffff';
 
@@ -12,12 +12,12 @@ export function trace(c: CanvasRenderingContext2D, l: Pt[], closed = false): voi
   if (closed) c.closePath();
 }
 /** Lines of places on a map, as they lie on a picture of it (broken off where they go round to the far side of a globe). */
-export function traceOn(c: CanvasRenderingContext2D, view: View, lines: readonly PlanBorder[]): void {
+export function traceOn(c: CanvasRenderingContext2D, pic: Picture, lines: readonly PlanBorder[]): void {
   c.beginPath();
   for (const line of lines) {
     let on = false;
     for (const [lon, lat] of line) {
-      const p = lonLatToScreen(view, lon, lat);
+      const p = pic.on([lon, lat]);
       if (p) { if (on) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
       on = !!p;
     }

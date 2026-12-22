@@ -1,4 +1,4 @@
-# Star maps: the looks' overhaul (a plan; nothing is built yet)
+# Star maps: the looks' overhaul (the plan; being built since the user's go of 22 December 2026)
 
 D6003, 22 December 2026. The user: "I also want a big overhaul on the actual appearance of star maps. But first just
 plan it out. [...] the big priority here is the aesthetic realistic view - which is a new main view of star maps."
@@ -75,16 +75,17 @@ Today's ten stay, as "Classic looks". **A map kept before never changes by itsel
 
 ## 5. The steps
 
-Each step ends with something seen in the app, in pictures, before and after.
+Each step ends with something seen in the app, in pictures, before and after. Where each stands: the table on the
+area's page (`docs/streams/star-maps.md`).
 
 1. **Groundwork** (nothing seen): a look can choose another drawing for space, stars, territory, routes and the frame.
    Today's ten looks draw exactly as now, proved by a test.
-2. **Deep space on the flat map**: the far sky, the dust and its light, shadows, stars as lights, the lens. The default
-   of new maps.
-3. **Its controls and moods; nebulae and rifts as real dust.**
+2. **Deep space on the flat map**: the far sky, the dust and its light, shadows, stars as lights, the lens; nebulae and
+   rifts as real dust.
+3. **Adjusting it in depth**: moods in one click, a short list, and every single value behind it.
 4. **Deep space in 3D.**
-5. **Shots, exports with their layers, posters and small pictures** in it.
-6. **The other templates**, one step each, in the order the user chooses.
+5. **Shots, exports with their layers, posters and small pictures** in it. Then new maps start in Deep space.
+6. **The other templates**, one step each: Atlas, Antique chart, Command table, Route diagram, Survey chart.
 
 ## 6. What is checked, and what is not
 
@@ -106,9 +107,11 @@ Not known:
 - **The dust in 3D** will need the most work; its trial picture is softer than the flat one.
 - **Large maps**: the trial map has 120 stars; thousands are untried.
 
-## 7. The user's to decide
+## 7. The user's answers (22 December 2026)
 
-1. Is Deep space, as in the pictures, the look to build? What should be otherwise?
-2. Which of the other templates, and in what order? (Proposed: Atlas, Antique chart, Command table, Route diagram,
-   Survey chart.)
-3. The name "Deep space" is a working name.
+"Yes do the templates you did. And ok the deep space looks good in the pictures but also, maybe after you first build
+it, I want to be able to fully customise it in depth. Do not ask anymore questions or stop until you're done the entire
+thing or if you really need to. Just do what you recommend."
+
+So: Deep space as in the pictures; all five other templates, in the order above; Deep space adjustable in depth
+(step 3); "Deep space" stays the name until the user gives another.

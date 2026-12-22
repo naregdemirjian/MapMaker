@@ -10,7 +10,10 @@ import { setEventScreenSeconds } from '../domain/commands.ts';
 import { fullLook, projectChangeLook, type ChangeLook, type ChangeSet } from '../presentation/change-look.ts';
 import { isSpaceMap } from '../world-model/world-settings.ts';
 import { stageClock } from './stage-clock.ts';
-import { editAll } from './look-edit.ts';
+import { editAll, setting } from './look-edit.ts';
+import type { Read } from './look-carry.ts';
+import type { PathStep } from '../presentation/shot-looks.ts';
+import type { CommandResult } from '../domain/commands.ts';
 import { SAMPLES, SAMPLE_COLOURS, eventChange, lookNow, scenePace, sceneAt, worldWithLook, type SampleId, type Scene } from './look-samples.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
 import { DEFAULT_TRANSITIONS } from '../presentation/sequence.ts';
@@ -25,10 +28,26 @@ export interface ChangeSubject { event: string | null; look?: string }
 /** The one on the Looks page now: an event's (one that changes borders of this map), the project's, a look's, or none. */
 export function changeSubject(s: AppStore): ChangeSubject | null {
   if (!s.world || !s.engine || s.pageNow() !== 'looks' || isSpaceMap(s.world.get('map_space', s.spaceId))) return null;
-  if (s.selection) return s.selection.kind === 'event' && eventChange(s.world, s.engine, s.spaceId, s.selection.id) ? { event: s.selection.id } : null;
+  if (s.selection) { const [event] = eventsChosen(s); return event ? { event } : null; }
   if (s.designAll?.startsWith('look:')) { const look = s.designAll.slice(5); return lookNamed(s.world, look) ? { event: null, look } : { event: null }; }
   return s.designAll === 'changes' ? { event: null } : null;
 }
+/** (D7005) The events chosen that change a border of this map: the one shown first. Those that change none are left out. */
+export function eventsChosen(s: AppStore): string[] {
+  const sel = s.selection;
+  if (sel?.kind !== 'event' || !s.world || !s.engine) return [];
+  const ids = s.multi?.kind === 'event' && s.multi.ids.length > 1 ? [sel.id, ...s.multi.ids.filter((id) => id !== sel.id)] : [sel.id];
+  return ids.filter((id) => eventChange(s.world!, s.engine!, s.spaceId, id));
+}
+/** Those a change goes to that is made on one: it alone, or all chosen with it. */
+const together = (event: string): string[] => { const ids = eventsChosen(store); return ids.includes(event) ? [event, ...ids.filter((id) => id !== event)] : [event]; };
+/** One change made on each of them, by what it is itself: one undo step. */
+function onEach(event: string, one: (w: World, id: string) => CommandResult): void {
+  const ids = together(event);
+  if (ids.length < 2) { editAll((w) => one(w, event)); return; }
+  editAll((w) => { const done = ids.map((id) => one(w, id)); return { label: `${ids.length} events: ${setting.name ?? 'Look of their changes'}`, diffs: done.flatMap((r) => r.diffs), result: undefined }; });
+}
+
 /** Whether the stage shows them alone, the map out of sight and not drawn. */
 export const stageShown = (s: AppStore): boolean => !s.changeOnMap && !!changeSubject(s);
 /** Escape's: the stage left for the map. */
@@ -75,6 +94,7 @@ let toAll: string | null = null;
 const allKey = (sub: ChangeSubject, look: string) => `${sub.event ?? ''}|${look}`;
 export function changesAll(w: World, sub: ChangeSubject): string | null {
   if (sub.look) return lookNamed(w, sub.look) ? sub.look : null;
+  if (sub.event && together(sub.event).length > 1) return null;
   const worn = toAll && lookShown(w, sub).worn;
   return worn && toAll === allKey(sub, worn.id) ? worn.id : null;
 }
@@ -87,7 +107,7 @@ export function setChangesAll(sub: ChangeSubject, look: string | null): void {
 
 /** Changes the look of an event or of the project (`wears`: the look with a name it comes from); an event without one of its own starts from the project's. */
 export function setLook(event: string | null, look: ChangeLook | null, wears: string | null = null): void {
-  editAll((w) => (event ? cl.setEventChangeLook(w, event, look, wears) : cl.setProjectChangeLook(w, look, wears)));
+  if (event) onEach(event, (w, id) => cl.setEventChangeLook(w, id, look, wears)); else editAll((w) => cl.setProjectChangeLook(w, look, wears));
 }
 /** A look with a name set anew, and all that wear it with it. */
 function setNamed(sub: ChangeSubject, id: string, value: ChangeLook, settings: string[] | 'all'): void {
@@ -99,13 +119,13 @@ export function changeLook(sub: ChangeSubject, patch: ChangeSet): void {
   // (Mountains matter only where there are some: the example that has them.)
   if (!sub.event && patch.terrain && stageSettings.sample !== 'mountains') setStage({ sample: 'mountains' });
   if (all) { setNamed(sub, all, cl.lookWith(lookNamed<ChangeLook>(w, all)!.value, patch), cl.settingsIn(patch)); return; }
-  const wears = sub.event && !lookNow(w, sub.event).own ? cl.wornLook(w, cl.changeWearer(null)) : cl.wornLook(w, cl.changeWearer(sub.event));
-  setLook(sub.event, cl.lookWith(lookNow(w, sub.event).look ?? { look: 'clean', set: {} }, patch), wears);
+  const next = (x: World, id: string | null) => cl.lookWith(lookNow(x, id).look ?? { look: 'clean', set: {} }, patch), worn = (x: World, id: string | null) => cl.wornLook(x, cl.changeWearer(id && !lookNow(x, id).own ? null : id));
+  if (sub.event) onEach(sub.event, (x, id) => cl.setEventChangeLook(x, id, next(x, id), worn(x, id))); else setLook(null, next(w, null), worn(w, null));
 }
 /** How long a change takes on screen: the project's, a look's, or an event's own time (D92); null: none said. */
 export function changeSeconds(sub: ChangeSubject, seconds: number | null): void {
   const w = store.world!, all = changesAll(w, sub);
-  if (sub.event && !all) { editAll((x) => setEventScreenSeconds(x, sub.event!, seconds)); return; }
+  if (sub.event && !all) { onEach(sub.event, (x, id) => setEventScreenSeconds(x, id, seconds)); return; }
   // (The usual time is none said, but where a look says another.)
   const says = all !== null || lookShown(w, sub).worn?.value.set.seconds !== undefined;
   changeLook(sub, { seconds: seconds === null || (!says && seconds === DEFAULT_TRANSITIONS.seconds) ? undefined : seconds });
@@ -118,7 +138,7 @@ export function giveReady(sub: ChangeSubject, id: string): void {
 }
 /** A look of one's own given: to the thing designed, or to all that wear the look it wears. */
 export function giveNamed(sub: ChangeSubject, id: string): void {
-  const w = store.world!, all = changesAll(w, sub), to = all ? wearersOf(w, all) : [cl.changeWearer(sub.event)];
+  const w = store.world!, all = changesAll(w, sub), to = all ? wearersOf(w, all) : sub.event ? together(sub.event).map((id) => cl.changeWearer(id)) : [cl.changeWearer(null)];
   editAll((x) => wearLook(x, id, to));
   if (all) setChangesAll(sub, id);
 }
@@ -133,9 +153,27 @@ export function lookToThis(sub: ChangeSubject): void {
 /** What is set now kept as a look with a name, worn by what was designed. Whether it was made. */
 export function newLook(sub: ChangeSubject, name: string): string | undefined {
   const at = cl.changeWearer(sub.event), w = store.world!, value = CHANGE_LOOK.read(w, at) ?? lookNow(w, sub.event).look ?? { look: 'clean', set: {} };
-  const id = editAll((x) => makeLook(x, CHANGE_LOOK, name, value, at));
-  if (id) store.result(`"${lookNamed(store.world!, id)?.name}" is kept, and ${sub.event ? 'this event wears it' : 'every change without a look of its own wears it'}.`);
+  const others = sub.event ? together(sub.event).slice(1) : [];
+  const id = editAll((x) => { const r = makeLook(x, CHANGE_LOOK, name, value, at); return others.length ? { ...r, diffs: [...r.diffs, ...wearLook(x, r.result, others.map((o) => cl.changeWearer(o))).diffs] } : r; });
+  if (id) store.result(`"${lookNamed(store.world!, id)?.name}" is kept, and ${others.length ? `the ${others.length + 1} chosen wear it` : sub.event ? 'this event wears it' : 'every change without a look of its own wears it'}.`);
   return id;
+}
+
+/** (D7005) How the changes of the events chosen look, read once for the lines of the panel; and all made as the first one's. */
+export const readEvents = (w: World, ids: string[]): Read[] => ids.map((id) => { const now = lookShown(w, { event: id }); return { id, color: '', style: {}, shown: { ...fullLook(now.look), wakeLong: fullLook(now.look).wakeLong ?? 1, seconds: now.seconds, look: now.worn && !now.changed ? now.worn.id : now.look } as unknown as Record<string, unknown> }; });
+export function eventsAlike(event: string, paths: PathStep[][], name: string): void {
+  const [first] = readEvents(store.world!, [event]), patch: Record<string, unknown> = {};
+  setting.name = `${name} alike`;
+  for (const p of paths) {
+    const [, k, sub] = p as string[], v = first.shown[k];
+    if (sub) patch[k] = { ...(patch[k] as object | undefined), [sub]: (v as Record<string, unknown>)[sub] }; else if (k !== 'seconds') patch[k] = v;
+  }
+  const seconds = paths.some((p) => p[1] === 'seconds') ? first.shown.seconds as number : null;
+  onEach(event, (w, id) => {
+    const at = cl.changeWearer(!lookNow(w, id).own ? null : id), a = Object.keys(patch).length ? cl.setEventChangeLook(w, id, cl.lookWith(lookNow(w, id).look ?? { look: 'clean', set: {} }, patch as ChangeSet), cl.wornLook(w, at)) : null;
+    const b = seconds !== null ? setEventScreenSeconds(w, id, seconds) : null;
+    return { label: name, diffs: [...(a?.diffs ?? []), ...(b?.diffs ?? [])], result: undefined };
+  });
 }
 
 /** One's own looks of border changes for the list of a shot (its Transitions; TransitionLook.tsx): their names, the one it wears, and giving one. */

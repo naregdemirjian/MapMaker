@@ -15,7 +15,7 @@ import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
 import { drawStars, drawStarNames, shownStars, type StarMarks, type NamePlace, type Box } from './stars.ts';
-import { drawRoutes, drawPlaces, drawRanges, drawFurniture, RegionPainter, standingPoint, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { drawRoutes, drawPlaces, drawRanges, drawFurniture, drawFrame, RegionPainter, standingPoint, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
 import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
@@ -203,7 +203,7 @@ export class StarMapRenderer {
     } else if (starCfg && look && scene && view.deep) {
       // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
-      if (base || nebula) this.backdrop.draw(ctx, view, look, frame, { base, nebula });
+      if (base || nebula) this.drawSpace(ctx, view, look, frame, { base, nebula });
       this.lastRegions = this.laySheets(ctx, frame, view, world, engine, spaceId, t, opts, Math.max(starCfg.radiusLy * 1.15 + 4, reachOf(scene.stars, things)), leanOf(view));
       opts = { ...opts, passes: new Set([...opts.passes].filter((p) => !SHEETS.some((s) => s.includes(p)))) };
     } else if (starCfg && look) {
@@ -213,7 +213,7 @@ export class StarMapRenderer {
       if (base || nebula) {
         ctx.save();
         applyFloor(ctx, { ...view, tilt: 0, squash: 1 });
-        this.backdrop.draw(ctx, view, look, frame, { base, nebula });
+        this.drawSpace(ctx, view, look, frame, { base, nebula });
         ctx.restore();
       }
       applyFloor(ctx, view);
@@ -487,16 +487,28 @@ export class StarMapRenderer {
     if (starCfg && look && things && opts.passes.has('legend')) {
       const powers: Array<{ name: string; colour: string }> = [];
       for (const { bs } of prepared) for (const p of bs?.powers ?? []) if (!p.hidden && !powers.some((q) => q.name === p.name)) powers.push({ name: p.name, colour: colorOf(p.id) ?? p.color });
-      drawFurniture(ctx, view, {
+      const furniture = {
         title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
-      });
+      };
+      drawFrame(ctx, view, furniture);
+      drawFurniture(ctx, view, furniture);
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
   }
 
   /** (D6000) The sheets of a map seen in 3D, drawn where they are not kept, and laid in space. Returns where its regions are on the picture. */
+  /**
+   * (D6004) Space itself, behind everything, on the flat map and in 3D: a look chooses how it is drawn
+   * (`space.kind`). Another drawing is one more case here.
+   */
+  private drawSpace(ctx: CanvasRenderingContext2D, view: View, look: Look, frame: DOMMatrix, parts: { base: boolean; nebula: boolean }): void {
+    switch (look.kind('space')) {
+      case 'plain': default: this.backdrop.draw(ctx, view, look, frame, parts);
+    }
+  }
+
   private laySheets(ctx: CanvasRenderingContext2D, frame: DOMMatrix, view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions, reach: number, table: number): DrawnRegion[] {
     const fine = Math.hypot(frame.a, frame.b) || 1, most = Math.max(6e6, 2.2 * ctx.canvas.width * ctx.canvas.height);
     const wanted = sheetFor(view, reach, fine, most);

@@ -27,13 +27,14 @@ import { mapMenuItems } from '../link-actions.ts';
 import { deleteWorldLayer, moveWorldLayer, orderMaps, layerHoldings, showLayers } from '../../domain/map-ops.ts';
 import { renameMap } from '../../domain/links.ts';
 import { fieldLayerStyleOf, FIELD_TYPES } from '../../domain/fields.ts';
-import { FeatureRows, featureLayers } from '../components/Features.tsx';
+import { FeatureRows, featureLayers, featuresListed } from '../components/Features.tsx';
 import { typeColor } from '../../domain/event-types.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
 import { Icon, Fold, signed } from '../components/Icon.tsx';
 import { asRow } from '../rows.ts';
+import { keyWords } from '../keys.ts';
 
 /**
  * `quiet` (D530, mapstudio-97): no heading line where the panel's tab already names it; its + stays at the right.
@@ -55,7 +56,7 @@ let cityMemo: { key: string; map: Map<string, string> } | null = null;
 
 const cityFaces = new Map<string, { arr: unknown; lon: number; lat: number; face: number; stamp: number }>();
 
-function citiesInCountries(s: ReturnType<typeof useStore>): Map<string, string> {
+export function citiesInCountries(s: ReturnType<typeof useStore>): Map<string, string> {
   const w = s.world!;
   const key = `${w.revision}|${s.spaceId}|${s.layerId}|${s.time.day}:${s.time.ms}`;
   if (cityMemo?.key === key) return cityMemo.map;
@@ -261,6 +262,16 @@ const EventRows = memo(function EventRows({ filter }: { sig: string; filter: str
 
 export type ListKind = 'maps' | 'layers' | 'countries' | 'places' | 'areas' | 'events';
 
+/** (D7005) All a list shows, chosen together. */
+function listed(s: ReturnType<typeof useStore>, list: ListKind, filter: string): { kind: 'entity' | 'event' | 'feature'; ids: string[] } | null {
+  const w = s.world!;
+  if (list === 'events') return { kind: 'event', ids: sortedEvents(w).filter((e) => eventVisible(w, e.id) && (!filter.trim() || nameMatches(e.name, filter))).map((e) => e.id) };
+  if (list === 'areas') return { kind: 'feature', ids: featuresListed(s, filter) };
+  if (list !== 'countries' && list !== 'places') return null;
+  const l = outlinerLists(s), named = (e: { id: string; name: string }) => !filter.trim() || nameMatches(e.name, filter) || (s.engine?.namesOf(e.id) ?? []).some((n) => nameMatches(n.name, filter));
+  return { kind: 'entity', ids: (list === 'countries' ? l.political : [...l.characters, ...l.others]).filter(named).map((e) => e.id) };
+}
+
 /** One of the lists, as a panel (S1, D234). */
 export function ListPanel({ list }: { list: ListKind }) {
   const s = useStore();
@@ -325,11 +336,23 @@ export function ListPanel({ list }: { list: ListKind }) {
   }, [list, s.time.day]);
   const filtered = list === 'countries' || list === 'places' || list === 'events' || list === 'areas';
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, [list]: v } });
+  // (D7005) Ctrl+A in the list, or in its filter with something typed: all it shows, the one chosen staying first.
+  const all = filtered && filter.trim() ? listed(s, list, filter) : null;
+  const chooseListed = (m = listed(s, list, filter)) => {
+    if (!m?.ids.length) return;
+    const now = s.selection?.kind === m.kind && m.ids.includes(s.selection.id) ? s.selection.id : m.ids[0];
+    s.set({ selection: { kind: m.kind, id: now }, multi: m.ids.length > 1 ? m : null, designAll: null });
+  };
   return (
-    <div className="list-panel" data-list={list} ref={listBox}>
+    <div className="list-panel" data-list={list} ref={listBox} onKeyDown={(e) => {
+      if (!filtered || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'a') return;
+      if (e.target instanceof HTMLInputElement && !(filter.trim() && e.target.type === 'search')) return;
+      e.preventDefault(); e.stopPropagation(); chooseListed();
+    }}>
       {filtered && (
         <div className="list-filter">
           <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
+          {all && all.ids.length > 1 && <button className="small" onClick={() => chooseListed(all)} title={keyWords('All the filter shows (Ctrl+A)')} data-testid={`choose-listed-${list}`}>Choose all {all.ids.length}</button>}
           {/* (scale-26, D587) Which groups the Events list shows, here too (the same choice as the Timeline page's Groups). */}
           {list === 'events' && s.world && sortedGroups(s.world).length > 0 && <button className={`small${s.eventFilter ? ' on' : ''}`} onClick={(ev) => {
             const groups = sortedGroups(s.world!), all = [...groups.map((g) => g.id), cmd.UNGROUPED], chosen = new Set(s.eventFilter ?? all);

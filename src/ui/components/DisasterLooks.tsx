@@ -8,7 +8,7 @@ import { useStore } from '../store.ts';
 import { Icon } from './Icon.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { compare } from '../../core-time/index.ts';
-import { strikesOn, type DisasterThing } from '../../domain/disaster-things.ts';
+import { strikesOn, strikeCount, type DisasterThing } from '../../domain/disaster-things.ts';
 import type { LookChange } from '../../domain/disasters.ts';
 import { APPEARANCES, EXTRAS, STRIKE_SIGNS, SIGN_COLOUR, SIGN_SIZE, SIGN_SIZES, STAYS, type Appearance, type ExtraId, type LookStyle, type StrikeSign } from '../../domain/disaster-looks.ts';
 import { drawLookPicture, drawSignPicture } from '../../render-engine/disaster-draw.ts';
@@ -64,14 +64,16 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
   /** Its settings and what is shown with it go to the strikes that have a look named (one kept from before is given a look by its picture). */
   const tune = (change: LookChange) => apply(change, named.map((x) => x.id));
   const tryOn = (change: LookChange | null) => tryLook(change ? named.map((x) => x.id) : null, change ?? undefined);
-  const what = scope === 'one' ? 'this strike' : scope === 'all' ? `all ${count(all.length)} on this map` : `the ${count(targets.length)} chosen`;
+  // (D13002) Many strikes brushed at once are one thing here: "this attack"; the numbers count strikes, not things.
+  const set = th.set, total = strikeCount(all);
+  const what = scope === 'one' ? (set ? `all ${count(set.count)} of this attack` : 'this strike') : scope === 'all' ? `all ${count(total)} on this map` : `the ${count(strikeCount(targets))} chosen`;
   return (
     <div className="disaster-looks" data-testid="disaster-looks">
       <div className="dlook-line">
         <span className="dlook-label">Change</span>
         <span className="seg" role="group" aria-label="What a change goes to">
-          <button className={`small ${scope === 'one' ? 'on' : ''}`} onClick={() => setLookScope('one')} title="Changes go to this strike alone" data-testid="disaster-scope-one">This one</button>
-          <button className={`small ${scope === 'all' ? 'on' : ''}`} disabled={all.length < 2} onClick={() => setLookScope('all')} title="Changes go to every nuclear strike on this map" data-testid="disaster-scope-all">All {count(all.length)}</button>
+          <button className={`small ${scope === 'one' ? 'on' : ''}`} onClick={() => setLookScope('one')} title={set ? `Changes go to the ${count(set.count)} of this attack` : 'Changes go to this strike alone'} data-testid="disaster-scope-one">{set ? 'All of this attack' : 'This one'}</button>
+          <button className={`small ${scope === 'all' ? 'on' : ''}`} disabled={all.length < 2} onClick={() => setLookScope('all')} title="Changes go to every nuclear strike on this map" data-testid="disaster-scope-all">All {count(total)}</button>
           <button className={`small ${scope === 'chosen' ? 'on' : ''}`} disabled={chosen.length < 1} onClick={() => setLookScope('chosen')} title="Changes go to the strikes chosen together: Ctrl+click strikes on the map to add them or take them out" data-testid="disaster-scope-chosen">Chosen{chosen.length ? ` ${chosen.length}` : ''}</button>
         </span>
       </div>
@@ -95,8 +97,8 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
       </div>
       {kept.length > 0 && (
         <div className="dlook-kept">
-          <span className="muted">{kept.length === all.length ? (all.length === 1 ? 'This strike has the earlier look.' : `This map's ${count(all.length)} have the earlier look.`) : `${count(kept.length)} on this map ${kept.length === 1 ? 'has' : 'have'} the earlier look.`}</span>
-          <button className="small" onClick={() => apply({}, kept.map((x) => x.id))} title="Gives every strike on this map that still has the earlier look a ready-made one: a Symbol, or Rings where it was drawn as map rings. Their smoke and fallout are switched off. One undo takes it back." data-testid="disaster-look-new">Give {kept.length === 1 ? 'it' : 'them'} the new look</button>
+          <span className="muted">{kept.length === all.length ? (total === 1 ? 'This strike has the earlier look.' : `This map's ${count(total)} have the earlier look.`) : `${count(strikeCount(kept))} on this map ${strikeCount(kept) === 1 ? 'has' : 'have'} the earlier look.`}</span>
+          <button className="small" onClick={() => apply({}, kept.map((x) => x.id))} title="Gives every strike on this map that still has the earlier look a ready-made one: a Symbol, or Rings where it was drawn as map rings. Their smoke and fallout are switched off. One undo takes it back." data-testid="disaster-look-new">Give {strikeCount(kept) === 1 ? 'it' : 'them'} the new look</button>
         </div>
       )}
       {look && <>
@@ -141,15 +143,15 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
         )}
         <div className="dlook-also">Also shown, with any look</div>
         <div className="dlook-extras">
-          {EXTRAS.map((x) => <Extra key={x.id} id={x.id} name={x.name} about={x.about} on={!!extras[x.id]} set={(on) => tune({ extras: { [x.id]: on } })} />)}
+          {EXTRAS.filter((x) => !(set && x.id === 'name')).map((x) => <Extra key={x.id} id={x.id} name={x.name} about={x.about} on={!!extras[x.id]} set={(on) => tune({ extras: { [x.id]: on } })} />)}
           {look === 'symbol' && (
             <label className="check" title="Its yield in words under its sign, where there is room">
               <input type="checkbox" checked={style.yieldText !== false} onChange={(e) => tune({ style: { yieldText: e.target.checked ? undefined : false } })} data-testid="disaster-look-yield" /> Its yield under it
             </label>
           )}
-          <label className="check" title="Radiation drifting with the winds for days, thinning out.">
+          {!set && <label className="check" title="Radiation drifting with the winds for days, thinning out.">
             <input type="checkbox" checked={!!th.look?.air} onChange={(e) => { const on = e.target.checked; s.execute((wd) => cmd.updateDisaster(wd, th.id, { air: on })); }} data-testid="disaster-look-air" /> Radiation in the air
-          </label>
+          </label>}
         </div>
       </>}
     </div>
