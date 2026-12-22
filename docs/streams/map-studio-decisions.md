@@ -33,7 +33,8 @@ shows as pale patches (real, but man-made); a few white specks remain on salt pa
 rather too little snow; close in, flat farmland is still nearly plain (a river's woods show, no more).
 
 **Round one's check.** One of 1,623 tests failed once and passed on a second whole run with no change (no program
-file was touched; the failing test was not named, the first run's output was cut). Round one was joined after that.
+file was touched). Round one was joined after that. Before round two's join it showed again and was named: the
+plate history's speed mark in `test/planet-tectonics.test.ts` (20 s under the whole suite's load; it passes alone).
 
 **Recommended.** D Clear, the Earth as it is today. **Waits for the user**: whether this look is good enough to
 build (step 2), and D or E.
