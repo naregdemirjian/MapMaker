@@ -220,3 +220,28 @@ test('the one button mends a kept drought that lay on the sea: its look given, i
   cmd.updateDisaster(world, id, { ground: 'nature' });
   assert.equal(one().parts[0].source.ground, 'land');
 });
+
+test('a fire and lava cross no water wider than a river, whatever the coarse heights say (D13006)', async () => {
+  const { spreadWays, RIVER_KM } = await import('../src/domain/spread-ways.ts');
+  const { NEVER } = await import('../src/domain/spread.ts');
+  // Even ground 50 m high everywhere: heights that do not know of the water. A channel runs north to south 12 km east.
+  const km = 1 / 111.2, fire = fieldSourceOf({ ...planDisaster('wildfire', 60, 90, defaultLook('wildfire')).sources[0].source, windKmPerDay: 0 }, 'fire');
+  const run = (wide: number | null) => spreadWays('fire', fire, [0, 0], () => 50, 'even', 6371, undefined, wide === null ? null : (lon) => lon > 12 * km && lon < (12 + wide) * km);
+  const burnt = (r: ReturnType<typeof run>, from: number) => { let n = 0; for (let k = 0; k < r.width * r.height; k++) if (r.data[2 * k] < NEVER / 2 && r.west + ((k % r.width) + 0.5) * r.dLon > from * km) n++; return n; };
+  assert.ok(burnt(run(null), 18) > 500, 'without the coast it burns on eastward');
+  assert.equal(burnt(run(5), 18), 0, 'a gulf of 5 km stops it');
+  assert.equal(burnt(run(RIVER_KM + 0.6), 15), 0, 'so does a strait narrower than the grid can tell by its cells alone');
+  assert.ok(burnt(run(0.5), 18) > 500, 'a river does not');
+  // Land the heights put under the sea (a polder) burns where the map draws land.
+  const low = spreadWays('fire', fire, [0, 0], () => -3, 'low', 6371, undefined, () => false);
+  assert.ok(burnt(low, 5) > 500);
+});
+
+test('a wildfire as a Symbol shows where it burns now, quietly; its outline switched off takes both away (D13006)', () => {
+  const plan = (style?: object) => planDisaster('wildfire', 60, 90, strikeLook(defaultLook('wildfire'), 'symbol', undefined, style, undefined, 'wildfire')).sources;
+  const fire = plan().find((p) => p.type === 'fire')!, burnt = plan().find((p) => p.name === 'Burnt land')!;
+  assert.deepEqual([fire.source.dress, fire.source.hidden, fire.source.ground], ['front', undefined, 'land']);
+  assert.deepEqual([burnt.source.dress, burnt.source.outline], [undefined, fire.source.outline]);
+  assert.equal(fieldSourceOf(fire.source, 'fire').dress, 'front', 'kept through a file');
+  assert.ok(plan({ area: false }).every((p) => p.source.hidden));
+});

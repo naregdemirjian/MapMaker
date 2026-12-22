@@ -57,6 +57,7 @@ import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, waysKey, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
 import { spreadWays } from '../domain/spread-ways.ts';
+import { waterRound } from './spread-land.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
 import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, waysDrawn, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
@@ -126,14 +127,19 @@ function parseCss(c: string): [number, number, number] | null {
   const r = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(c.trim());
   return r ? [Number(r[1]), Number(r[2]), Number(r[3])] : null;
 }
+/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines). */
+const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}!` : s.outline!);
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
-function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number): SpreadRaster {
+function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, coast: Basemap | null = null): SpreadRaster {
+  // (D13006: a fire or lava of the new ways keeps to the land by the coast the map draws, where it draws the Earth's.)
+  const water = coast && s.ways === 4 && kind !== 'flood' ? waterRound(coast, centre, 2 * Math.max(0.05, s.radiusKm), planetKm) : null;
+  if (water) gridKey += `|${water.key}`;
   const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}${s.ways === 4 ? `|ways${kind === 'flood' ? s.intensity : ''}` : ''}`;
   let g = spreads.get(key);
   if (!g) {
     // (D13005: one of the new ways by them.)
-    g = s.ways === 4 ? spreadWays(kind, s, centre, grid, gridKey, planetKm) : spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
+    g = s.ways === 4 ? spreadWays(kind, s, centre, grid, gridKey, planetKm, undefined, water?.at ?? null) : spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
     spreads.set(key, g);
     while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
   }
@@ -3532,10 +3538,10 @@ export class MapRenderer {
           // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
           const g = flatGround
             ? (a.source.level && a.source.spread === 'flood' ? levelFor(a.source, [a.lon, a.lat], flatGround) : spreadFor(a.source.spread, a.source, [a.lon, a.lat], flatGround.at, flatGround.key, radiusKm))
-            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm);
+            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
           const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
           for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: a.source.outline } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
+            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
           }
           if (g.ways && a.source.ground) grounded = true;
           continue;
@@ -3568,7 +3574,7 @@ export class MapRenderer {
             phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
             ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
             // (D13004: a disaster's area shown as an outline; the conditions' drawing sums these apart.)
-            ...(a.source.outline ? { outline: a.source.outline } : {}),
+            ...(a.source.outline ? { outline: outlineWord(a.source) } : {}),
           });
         }
       }

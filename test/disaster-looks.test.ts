@@ -348,7 +348,9 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
     assert.equal(look.zones ?? false, false, 'no danger zone unless chosen');
     const plan = planDisaster(d.id, d.size.value, 60, look), before = planDisaster(d.id, d.size.value, 60, base);
     assert.deepEqual(plan.sources.map((p) => [p.type, p.name]), before.sources.map((p) => [p.type, p.name]), d.id);
-    const lined = plan.sources.filter((p) => p.source.outline);
+    // (D13006: a wildfire shows where it burns now too, as a soft band inside its outline; its test is in disaster-ways.)
+    const lined = plan.sources.filter((p) => p.source.outline && !p.source.dress);
+    assert.deepEqual(plan.sources.filter((p) => p.source.dress).map((p) => p.name), d.id === 'wildfire' ? ['Fire'] : [], d.id);
     assert.equal(lined.length, K.area ? 1 : 0, d.id);
     for (const p of lined) assert.deepEqual([p.source.outline, p.source.ground, p.source.hidden], [K.colour, 'land', undefined]);
     for (const p of plan.sources) if (!p.source.outline) assert.equal(p.source.hidden, true, `${d.id}: ${p.name}`);
@@ -399,10 +401,12 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
   const fires = [...disasterThings(world).values()].at(-1)!;
   assert.deepEqual([fires.kind, fires.set?.count, fires.set?.least, fires.set?.most, fires.look?.appearance], ['wildfire', 300, 20, 200, 'symbol']);
   assert.equal(new Set(fires.parts.map((p) => p.source.scatter!.seed)).size, 1, 'its conditions lie at the same places');
-  assert.deepEqual(fires.parts.filter((p) => !p.source.hidden).map((p) => !!p.source.outline), [true]);
+  assert.deepEqual(fires.parts.filter((p) => !p.source.hidden).map((p) => [!!p.source.outline, p.source.dress]), [[true, 'front'], [true, undefined]], 'its burning front and its outline (D13006)');
   const all = cmd.setDisasterLooks(world, [fires.id], { appearance: null });
   assert.equal(all.result, 1);
-  assert.ok(disasterThings(world).get(fires.id)!.parts.every((p) => !p.source.outline));
+  assert.ok(disasterThings(world).get(fires.id)!.parts.every((p) => !p.source.outline && !p.source.dress));
+  const plain = planDisaster('wildfire', 60, 60, defaultLook('wildfire')).sources[0].source, back = disasterThings(world).get(fires.id)!.parts[0].source;
+  assert.deepEqual([back.rise, back.hold, back.decay], [plain.rise, plain.hold, plain.decay], 'its colours burn as long as they did');
 });
 
 test('a look taken off a strike is off in every one of its conditions, the two only a look has among them (D13006)', async () => {
