@@ -959,7 +959,7 @@ export function MapView() {
     // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
     if (!presentation) for (const th of chosenStrikes()) { if (th.set) { setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height, '#7cc7ff'); continue; } const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
-    if (s.selection?.kind === 'disaster') {
+    if (s.selection?.kind === 'disaster' && !(s.changeOnMap && s.pageNow() === 'looks')) {
       const th = disasterThings(w).get(s.selection.id);
       const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId && !th.set ? th.at : null;
       // ((D13002) Many brushed at once and chosen: a thin ring round each of its strikes.)
@@ -1639,7 +1639,7 @@ export function MapView() {
     }
     // A disaster chosen (D363): its mark under the pointer is picked up, and the disaster moved to where it is let go.
     // (With Select or the Disasters tool: there a click anywhere else places another.)
-    if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
+    if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster' && store.pageNow() !== 'looks') {
       const th = disasterThings(s.world).get(store.selection.id);
       const q = th && th.spaceId === s.spaceId && !th.set ? lonLatToScreen(view, th.at[0], th.at[1]) : null;
       if (th && q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 12) { drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }

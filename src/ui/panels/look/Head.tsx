@@ -17,6 +17,7 @@ import { kindsOf, manyWords, thingKind, type Many, type ManyTable } from '../../
 import { kindSets, sameIds, setsOf } from '../../look-sets.ts';
 import { citiesInCountries } from '../Lists.tsx';
 import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
+import { StrikeLookSelect, StrikesGoTo } from './StrikeHead.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
 import type { ReactNode } from 'react';
@@ -36,6 +37,8 @@ export const SIGNS: Record<string, ReactNode> = {
   cities: S(<><circle cx="6" cy="7" r="2" /><circle cx="14" cy="5" r="1.5" /><circle cx="12" cy="14" r="2.5" /></>), shown: S(<><path d="M2.5 10C5 6 7.5 5 10 5S15 6 17.5 10C15 14 12.5 15 10 15S5 14 2.5 10Z" /><circle cx="10" cy="10" r="2" /></>), terrain: S(<path d="M2.5 16L8 6L11 11L13 8.5L17.5 16Z" />),
   ready: S(<><rect x="3" y="3" width="6" height="6" /><rect x="11" y="3" width="6" height="6" /><rect x="3" y="11" width="6" height="6" /><rect x="11" y="11" width="6" height="6" /></>), planets: S(<><circle cx="10" cy="10" r="4" /><path d="M3 13C6 14 15 9.5 17 6.5" /></>), seen: S(<path d="M10 3L16.5 6.5V13.5L10 17L3.5 13.5V6.5ZM3.5 6.5L10 10L16.5 6.5M10 10V17" />),
   stars: S(<path d="M10 3V17M3 10H17M6 6L14 14M14 6L6 14" />), sky: S(<path d="M15 12.5A6.5 6.5 0 1 1 8 4.5A5 5 0 0 0 15 12.5Z" />), lines: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3.5" /></>), realms: S(<path d="M3 10C5 5 9 9 10 10S15 15 17 10M10 10V3M10 10V17" />),
+  strikes: S(<><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="5" /><circle cx="10" cy="10" r="8" opacity="0.4" /></>), sign: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="2.5" fill="currentColor" stroke="none" /></>), come: S(<path d="M10 3V13M6 9L10 13L14 9M4 17H16" />), waves: S(<><circle cx="10" cy="10" r="2.5" /><circle cx="10" cy="10" r="5" opacity="0.7" /><circle cx="10" cy="10" r="7.5" opacity="0.4" /></>), stays: S(<><circle cx="10" cy="10" r="7" /><path d="M10 6V10L13 12" /></>),
+  play: S(<path d="M6 4L16 10L6 16Z" />), ball: S(<circle cx="10" cy="10" r="6" fill="currentColor" fillOpacity="0.45" />), shock: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="1" fill="currentColor" stroke="none" /></>), cloud: S(<path d="M6 15A3.5 3.5 0 0 1 6 8A4.5 4.5 0 0 1 14.5 8.5A3.3 3.3 0 0 1 14 15Z" />), ground: S(<path d="M3 12C6 9.5 14 9.5 17 12S14 16 10 16S0.5 14.5 3 12M7 7L6 5M10 6.5V4M13 7L14 5" />), rings: S(<><circle cx="10" cy="10" r="3" /><circle cx="10" cy="10" r="7" /></>),
   look: S(<circle cx="10" cy="10" r="6" />), kind: S(<path d="M4 5H16M4 10H16M4 15H16" />), own: S(<circle cx="10" cy="10" r="3.5" />),
 };
 
@@ -136,11 +139,13 @@ export function GroupNote({ id }: { id: string }) {
 }
 
 export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick, d = null, more }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void; /** (D7006) What is designed there, as what wears looks. */ d?: Designed | null; more?: ReactNode }) {
+  const strike = sub.kind.startsWith('strike-');
   return (
     <div className="lk-headbox">
       <div className="lk-title">{sub.swatch}{sub.title ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
-      {!sub.title && <ChangeRow sub={sub} part={open} d={d} />}
-      {sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : !sub.title && <LookRow sub={sub} d={d} part={open} />}
+      {strike && !sub.title && <><StrikesGoTo strike={sub.ids[0] ?? null} />{sub.ids[0] && <StrikeLookSelect strike={sub.ids[0]} />}</>}
+      {!strike && !sub.title && <ChangeRow sub={sub} part={open} d={d} />}
+      {strike ? null : sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : !sub.title && <LookRow sub={sub} d={d} part={open} />}
       {sub.note && <p className="muted small-text lk-note" data-testid="look-note">{sub.note}</p>}
       {sub.kind === 'country' && <GroupNote id={sub.ids[0]} />}
       <Strip tabs={tabs} open={open} pick={pick} more={more} />
