@@ -11,6 +11,7 @@ import { APPEARANCE_PARTS, DEFAULT_APPEARANCE, appearanceOf, sameAppearance, cur
 import { placeMark, ATLAS_COLOURS } from '../../space/galaxy-marks.ts';
 import { Slider } from './LabelStyles.tsx';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const FONTS: Array<[NameFont, string]> = [['sans', 'Plain'], ['serif', 'Serif'], ['mono', 'Typewriter'], ['display', 'Rounded']];
@@ -75,8 +76,8 @@ export function GalaxyLookDialog({ onStars, inPanel }: { onStars: () => void; in
   return (
     <div className={inPanel ? 'sky-look-panel' : 'modal-back see-through'}>
       <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label="How the galaxy looks" data-testid={inPanel ? 'galaxy-look-panel' : 'galaxy-look-dialog'}>
-        {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
-        <p className="muted">The galaxy's look <Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
+        {!inPanel && <div className="modal-head"><h2>How the galaxy looks</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>}
+        <p className="muted">The galaxy's look{'\u00a0'}<Help text="Changes show at once in 3D; a render keeps its look until rendered again." /></p>
 
         <h4>The galaxy</h4>
         {APPEARANCE_PARTS.map((p) => (

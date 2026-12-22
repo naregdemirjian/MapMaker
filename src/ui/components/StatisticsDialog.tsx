@@ -11,6 +11,7 @@ import { fromJSONValue, toJSONValue, gregorian } from '../../core-time/index.ts'
 import { STAT_EASES, STAT_FORMATS, formatStatistic, parseAmount, type Statistic } from '../../presentation/statistics.ts';
 import { DateField } from '../inputs.tsx';
 import { HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 /** (dialogs-98) Cells pasted from a spreadsheet: one value a line, or a date and a value a line (a tab, or a comma
  *  and a space, between them). Null when the text is not that, so a plain paste goes on as usual. */
@@ -149,7 +150,7 @@ export function StatisticsBody({ onDone, onClose = { current: null } }: { onDone
                   <td><DateField value={fromJSONValue(k.at)} onChange={(t) => t && put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, at: toJSONValue(t) as [number, number] } : x)).sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]) })} /></td>
                   <td><AmountField value={k.value} onCommit={(n) => put(i, { keys: st.keys.map((x, m) => (m === j ? { ...x, value: n } : x)) })} onPasteLines={(rows) => put(i, { keys: pasteInto(st.keys, j, rows) })} testId={`statistic-${i}-value-${j}`} /></td>
                   <td className="muted stat-written">{formatStatistic(k.value, st.format, st.decimals)}</td>
-                  <td><button className="link" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })} title="Remove this value" aria-label="Remove this value">×</button></td>
+                  <td><button className="link icon-only" onClick={() => put(i, { keys: st.keys.filter((_, m) => m !== j) })} title="Remove this value" aria-label="Remove this value"><Icon name="close" size={12} /></button></td>
                 </tr>
               ))}
             </tbody></table>

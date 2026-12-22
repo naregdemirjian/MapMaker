@@ -10,6 +10,7 @@ import { Api } from '../api.ts';
 import { startJob, jobFor, endOf, forgetEnd, guessSeconds, learnPace, timeWords, useJobs } from '../jobs.ts';
 import { JobLine } from './Jobs.tsx';
 import type { ExportResult } from '../../presentation/export-driver.ts';
+import { Icon } from './Icon.tsx';
 
 /** (D570, present-41) The key of the export of several shots at once (one at a time on this computer). */
 export const SEVERAL = 'several-shots';
@@ -145,7 +146,7 @@ export function ShotExportPlace({ shotId, buttons, resultText, where = 'this pro
         <details className="full-path"><summary>The full path</summary><span className="path" data-testid={r.file ? 'export-video-file' : undefined}>{r.file ?? r.dir}</span></details>
         <button onClick={() => void Api.showFolder(s.projectId!, 'exports', r.dir)} data-testid="export-show-folder">Show in folder</button>
         {r.file && <button onClick={() => void Api.openFile(s.projectId!, r.file!).catch((e: Error) => s.toast(e.message, 'refusal'))} data-testid="export-open">Open it</button>}
-        <button className="link" onClick={() => forgetEnd('film', shotId)} title="Put this away">×</button>
+        <button className="link icon-only" onClick={() => forgetEnd('film', shotId)} title="Put this away"><Icon name="close" size={12} /></button>
       </div>
     )}
     {failed && !job && <p className="error" data-testid="export-failed">The export could not be finished: {failed.error} <button className="small" onClick={() => failed.again()} data-testid="export-again">Try again</button></p>}

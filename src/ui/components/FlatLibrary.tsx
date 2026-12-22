@@ -132,7 +132,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           })}
           <div className="library-block" data-testid="library-stamps">
             <h4>Stamps</h4>
-            {stamps.length === 0 && <div className="muted">None yet <Help text="Choose things with Select (Shift and a box), then &quot;Save as a stamp&quot;." /></div>}
+            {stamps.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="Choose things with Select (Shift and a box), then &quot;Save as a stamp&quot;." /></div>}
             {stamps.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => take({ step: 'stamp', stamp: { ...s.flatTool.stamp, id: m.id } })} title="Place it: Copies comes in hand holding it" data-testid={`library-use-stamp-${m.id}`}>{m.name}</button>
@@ -143,7 +143,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-layouts">
             <h4>Layouts</h4>
-            {layouts.length === 0 && <div className="muted">None yet <Help text="Made in the Layout tool with &quot;Save as my layout&quot;." /></div>}
+            {layouts.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="Made in the Layout tool with &quot;Save as my layout&quot;." /></div>}
             {layouts.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => { const l = s.flatTool.layout; take({ step: 'layout', layout: { ...l, id: m.ask.id, numbers: { ...l.numbers, [m.ask.id]: { ...l.numbers[m.ask.id], ...m.ask.numbers } }, main: m.ask.main, wide: m.ask.wide, cover: m.ask.cover, steep: m.ask.steep, seed: m.ask.seed } }); }} title="Lay it out: the Layout tool comes in hand with it" data-testid={`library-use-layout-${m.id}`}>{m.name}</button>
@@ -154,7 +154,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-recipes">
             <h4>Fill templates</h4>
-            {recipes.length === 0 && <div className="muted">None yet <Help text="Made in the Fill tool with &quot;Save as my template&quot;." /></div>}
+            {recipes.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="Made in the Fill tool with &quot;Save as my template&quot;." /></div>}
             {recipes.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => take({ step: 'fill', fill: { ...s.flatTool.fill, template: `my:${m.id}`, recipe: { ...m.recipe }, seed: 1 } })} title="Fill with it: the Fill tool comes in hand with this template" data-testid={`library-use-recipe-${m.id}`}>{m.name}</button>
@@ -165,7 +165,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-names">
             <h4>Lists of names</h4>
-            {lists.length === 0 && <div className="muted">None yet <Help text="In the Names tool, write a list and keep it." /></div>}
+            {lists.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="In the Names tool, write a list and keep it." /></div>}
             {lists.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => take({ step: 'names', names: { ...s.flatTool.names, list: m.id } })} title="Name with it: Names comes in hand with this list" data-testid={`library-use-names-${m.id}`}>{m.name}</button>
@@ -176,7 +176,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-looks">
             <h4>Looks</h4>
-            {looks.length === 0 && <div className="muted">None yet <Help text="Made with &quot;Colours…&quot; beside Look at the top." /></div>}
+            {looks.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="Made with &quot;Colours…&quot; beside Look at the top." /></div>}
             {looks.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => { s.execute((wd) => setFlat(wd, s.spaceId, { look: m.base, own: m.id }, 'Change the look')); }} title="Show this map in it" data-testid={`library-use-look-${m.id}`}>{m.name}</button>
@@ -187,7 +187,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-starts">
             <h4>Starts</h4>
-            {starts.length === 0 && <div className="muted">None yet <Help text="A map of yours, saved with &quot;Save this map as a start…&quot; below; offered for new maps under Start with." /></div>}
+            {starts.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="A map of yours, saved with &quot;Save this map as a start…&quot; below; offered for new maps under Start with." /></div>}
             {starts.map((m) => (
               <div key={m.id} className="library-kind">
                 <span className="library-name" title="Offered for new maps: New map › Start with">{m.name}</span>
@@ -198,7 +198,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
           </div>
           <div className="library-block" data-testid="library-pictures">
             <h4>Pictures</h4>
-            {pictures.length === 0 && <div className="muted">None yet <Help text="Choose a picture on the map, then &quot;Keep in the library&quot; in its settings." /></div>}
+            {pictures.length === 0 && <div className="muted">None yet{'\u00a0'}<Help text="Choose a picture on the map, then &quot;Keep in the library&quot; in its settings." /></div>}
             {pictures.map((m) => (
               <div key={m.id} className="library-kind">
                 <button className="small link library-name" onClick={() => take({ step: 'pictures', pictures: { ...s.flatTool.pictures, file: m.file } })} title="Place it: Pictures comes in hand holding it" data-testid={`library-use-picture-${m.id}`}><img className="library-thumb" src={assetUrl(m.file)} alt="" />{m.name}</button>
@@ -209,7 +209,7 @@ export function FlatLibraryDialog({ onClose }: { onClose?: () => void } = {}) {
         </div>
         <div className="library-shared" data-testid="library-shared">
           <h4>Shared library <span className="muted small">every project sees it</span></h4>
-          {shared === null ? <div className="muted">Looking…</div> : shared.length === 0 ? <div className="muted">Nothing there yet <Help text="&quot;Save to the shared library…&quot; puts all of yours there; packs dropped in its folder show here too." /></div> : shared.map((p) => (
+          {shared === null ? <div className="muted">Looking…</div> : shared.length === 0 ? <div className="muted">Nothing there yet{'\u00a0'}<Help text="&quot;Save to the shared library…&quot; puts all of yours there; packs dropped in its folder show here too." /></div> : shared.map((p) => (
             <div key={p.file} className="library-kind" data-testid={`library-shared-${p.file}`}>
               <span className="library-name">{p.name}</span>
               <span className="muted small">{p.bad ? 'cannot be read' : packSummary(p)}</span>

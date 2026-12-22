@@ -106,7 +106,7 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
           {history.length > 0 && <details className="show-fold" data-testid="show-history-fold"><summary>History on the map</summary><table className="show-table">{head}<tbody>{history.map(row)}</tbody></table></details>}
         </> : <table className="show-table">{head}<tbody>{[...history, ...ground].map(row)}</tbody></table>}
         {/* (D530, mapstudio-35) The long notes behind a ?. */}
-        <p className="muted small-note">A shot's own choices still apply <Help label="About a shot's own choices">A shot's own choices (names, cities, characters, grid lines) still apply.</Help></p>
+        <p className="muted small-note">A shot's own choices still apply{'\u00a0'}<Help label="About a shot's own choices">A shot's own choices (names, cities, characters, grid lines) still apply.</Help></p>
         {(earth || simLakes) && (
           // (dialogs-135) The value at the slider's right end, as in Label style.
           <label className="range-row">Smallest lake shown

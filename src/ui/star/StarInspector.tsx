@@ -17,6 +17,7 @@ import { standingOf } from './territory.ts';
 import * as cmd from '../../domain/commands.ts';
 import { RoutePanel, PlacePanel, RegionPanel, useThings, useRouteTypes, placeTitle, PLACE_ICONS } from './Routes.tsx';
 import { routeTitle, routeTypeName } from '../../world-model/routes.ts';
+import { Icon } from '../components/Icon.tsx';
 
 export function StarInspector() {
   const s = useStore();
@@ -139,7 +140,7 @@ function StarPanel({ star }: { star: Star }) {
         <h4>Places at {star.name}</h4>
         {placesHere.map((p) => (
           <div key={p.id} className="row nowrap" onClick={() => s.set({ selection: { kind: 'place', id: p.id } })} data-testid="star-place-row">
-            <span className="mark">{PLACE_ICONS[p.kind]}</span><span className="grow ellipsis">{placeTitle(p)}</span>
+            <span className="mark"><Icon name={PLACE_ICONS[p.kind]} size={12} /></span><span className="grow ellipsis">{placeTitle(p)}</span>
           </div>
         ))}
       </>}
@@ -239,7 +240,7 @@ function GroupPanel({ group }: { group: StarGroup }) {
         {members.slice(0, 200).map((x) => (
           <div key={x.id} className="row" onClick={() => s.selectStars([x.id])} data-testid="group-member">
             <span className="dot" style={{ background: STAR_COLOURS[x.cls] }} />{x.name}
-            <button className="small hover-x" title="Take this star out of the group" aria-label="Remove" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.setStarGroupMembers(w, group.id, [x.id], false)); }}>×</button>
+            <button className="small hover-x icon-only" title="Take this star out of the group" aria-label="Remove" onClick={(e) => { e.stopPropagation(); s.execute((w) => cmd.setStarGroupMembers(w, group.id, [x.id], false)); }}><Icon name="close" size={12} /></button>
           </div>
         ))}
         {members.length > 200 && <div className="muted pad">…and {members.length - 200} more.</div>}
@@ -271,7 +272,7 @@ function MapPanel() {
       </div>
       {/* (starmap-65) Once the map has stars, its list's four buttons fold into one "Star list ▾". */}
       <details className="list-menu star-list-menu" open={scene.stars.length === 0 || undefined} data-testid="star-list-menu">
-        <summary className="button-like">Star list ▾</summary>
+        <summary className="button-like">Star list <Icon name="down" size={12} /></summary>
         <div className="popover column">
           <button onClick={() => s.set({ dialog: 'add-stars' })} data-testid="add-stars">Add stars…</button>
           <button onClick={() => s.set({ dialog: 'import-stars' })} title="Stars from a spreadsheet: a CSV or Excel file, or cells copied from one" data-testid="import-stars">Import a star list…</button>

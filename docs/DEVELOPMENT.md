@@ -9,6 +9,12 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D665** (22 December): the tidy-up's stages 3 to 5. The window's frame (one-row top bar, tabs on one row, the Time bar's
+  own handle, zoom buttons joined), every panel, window, the start, the star maps, flat maps and Planet Studio on one set of
+  rules (`--edge`, sections, forms, rows); a project opens with its map filling its room. The rules stand in
+  `src/ui/styles.css` in the blocks marked D664 and D665.
+- **D664** (22 December): the tidy-up's stage 2. One set of parts (four kinds of buttons, fields, chips, sliders) and drawn icons
+  (`src/ui/components/Icon.tsx`: `<Icon name>`, `Fold`, `signed`); list rows are real controls (`src/ui/rows.ts`).
 - **D663** (22 December): the tidy-up's stage 1. One shipped font, five text sizes, one spacing ruler, one small set of
   named colours, in both style sheets and in what the interface draws; held by `test/ui-style.test.ts`.
 - **D662** (22 December): Plan mode, nothing built, with a page to try (`docs/research/ideas/third/try-it.html`), in place of D661's sketchbook, whose look the user did not want: every room has a Work and a Plan side, turned over at once by `\` or a switch at the top right (held: only a look across); wholly in the software's own look; what changes the project goes out of sight, notes come at the right, the map stays where it is; type = a note, on the map = words there, drag = a border, a country or an arrow, judged while drawn; planned events on the timeline; into the project only on a right click (`docs/IDEAS_PLAN.md` part 3; pictures `docs/research/ideas/third-*.jpg`; its parts and 60 checks `docs/research/ideas/third/`).

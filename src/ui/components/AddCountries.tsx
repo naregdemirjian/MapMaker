@@ -13,6 +13,7 @@ import { keptKind } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
 import { store } from '../store.ts';
 import { CountryMap } from './CountryMap.tsx';
+import { Icon } from './Icon.tsx';
 
 let loading: Promise<CountryShape[]> | null = null;
 export const loadCountries = () => (loading ??= fetch('data/natural-earth/countries-50m.json').then(async (r) => decodeCountries(await r.json() as CountriesFile)));
@@ -132,7 +133,7 @@ export function AddCountriesDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide add-countries" role="dialog" aria-label="Add today's countries" data-testid="add-countries">
-        <div className="modal-head"><h2>Add today's countries</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Add today's countries</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <LeftOff draft={form} />
         <p className="muted">Present-day countries and their borders (from Natural Earth, at a scale fit for whole continents). Choose some or all; you can change them like any other country afterwards.</p>
         {error && <p className="error">{error}</p>}

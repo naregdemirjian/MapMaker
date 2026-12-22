@@ -14,6 +14,7 @@ import {
   BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, EFFECT_KINDS, EFFECT_NAMES, PRESET_FILE_KIND, countryLookOf, layerLookOf, lookPresetsOf, takesMapLight,
   type BlendMode, type CountryLook, type Effect, type EffectKind, type LayerLook, type Motion, type Pulse, type Ease,
 } from '../../render-engine/country-look.ts';
+import { Icon, Fold } from './Icon.tsx';
 
 /** The settings of an effect that can change over time (numbers and strengths), as [key, label, percent?]. */
 const movable = (kind: EffectKind) => EFFECTS[kind].fields.flatMap((f) => (f.type === 'number' || f.type === 'percent' ? [[f.key, f.label, f.type === 'percent'] as const] : []));
@@ -48,7 +49,7 @@ function EffectMotion({ e, onChange, idPrefix }: { e: Effect; onChange: (patch: 
           <label>On<DateField value={{ day: m.start[0], ms: m.start[1] }} onChange={(t) => t && setMotion(i, { start: [t.day, t.ms] })} /></label>
           <label>until<DateField value={{ day: m.end[0], ms: m.end[1] }} onChange={(t) => t && setMotion(i, { end: [t.day, t.ms] })} /></label>
           <label>How it speeds up<select value={m.ease} onChange={(ev) => setMotion(i, { ease: ev.target.value as Ease })}>{EASES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-          <button className="small danger" onClick={() => onChange({ motions: motions.filter((_, k) => k !== i) })} title="Remove this change">✕</button>
+          <button className="small danger icon-only" onClick={() => onChange({ motions: motions.filter((_, k) => k !== i) })} title="Remove this change"><Icon name="close" size={12} /></button>
         </div>
       ))}
       {pulses.map((q, i) => (
@@ -57,7 +58,7 @@ function EffectMotion({ e, onChange, idPrefix }: { e: Effect; onChange: (patch: 
           <label title="How far it moves either side of its value">How far<NumberField min={0} step={1} value={shown(q.field, q.amount)} onCommit={(n) => setPulse(i, { amount: stored(q.field, n) })} testId={`${idPrefix}-pulse-amount`} /></label>
           <label title="Seconds on screen for one beat">One beat every (seconds)<NumberField min={0.05} max={120} step={0.05} value={q.period} onCommit={(n) => setPulse(i, { period: n })} /></label>
           <label>Kind of beat<select value={q.kind} onChange={(ev) => setPulse(i, { kind: ev.target.value as Pulse['kind'] })}><option value="sine">A pulse (even)</option><option value="wiggle">A flicker (uneven)</option></select></label>
-          <button className="small danger" onClick={() => onChange({ pulses: pulses.filter((_, k) => k !== i) })} title="Remove this pulse">✕</button>
+          <button className="small danger icon-only" onClick={() => onChange({ pulses: pulses.filter((_, k) => k !== i) })} title="Remove this pulse"><Icon name="close" size={12} /></button>
         </div>
       ))}
       <div className="buttons">
@@ -130,13 +131,13 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath }: { valu
             draggable onDragStart={(ev) => { setDragged(i); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/x-effect', String(i)); }}
             onDragOver={(ev) => { if (dragged !== null) ev.preventDefault(); }} onDrop={(ev) => { ev.preventDefault(); if (dragged !== null) moveTo(dragged, i); setDragged(null); }} onDragEnd={() => setDragged(null)}>
             <div className="effect-head">
-              <span className="effect-grip" title="Drag to put it over or under the others" aria-hidden="true">⋮⋮</span>
+              <span className="effect-grip" title="Drag to put it over or under the others" aria-hidden="true"><Icon name="grip" size={12} /></span>
               <label className="check"><input type="checkbox" checked={e.on} onChange={(ev) => setEffect(i, { on: ev.target.checked })} title="Turn this effect on or off" /></label>
-              <button className="effect-open" onClick={() => setOpened({ ...opened, [i]: !isOpen(i) })} aria-expanded={isOpen(i)} title={isOpen(i) ? 'Fold its settings' : 'Show its settings'} data-testid={`${idPrefix}-effect-open`}>{isOpen(i) ? '▾' : '▸'} {EFFECT_NAMES[e.kind]}</button>
+              <button className="effect-open" onClick={() => setOpened({ ...opened, [i]: !isOpen(i) })} aria-expanded={isOpen(i)} title={isOpen(i) ? 'Fold its settings' : 'Show its settings'} data-testid={`${idPrefix}-effect-open`}><Fold open={isOpen(i)} /> {EFFECT_NAMES[e.kind]}</button>
               {'opacity' in e && <span className="muted effect-strength" title="Its strength">{Math.round((e.opacity as number) * 100)}%</span>}
               <span className="buttons">
-                <button className="small" disabled={i === value.effects.length - 1} onClick={() => move(i, 1)} title="Bring forward (drawn over the effect above it)">↑</button>
-                <button className="small" disabled={i === 0} onClick={() => move(i, -1)} title="Send back (drawn under the effect below it)">↓</button>
+                <button className="small icon-only" disabled={i === value.effects.length - 1} onClick={() => move(i, 1)} title="Bring forward (drawn over the effect above it)"><Icon name="arrow-up" size={12} /></button>
+                <button className="small icon-only" disabled={i === 0} onClick={() => move(i, -1)} title="Send back (drawn under the effect below it)"><Icon name="arrow-down" size={12} /></button>
                 <button className="small" onClick={() => set({ effects: [...value.effects.slice(0, i + 1), { ...e }, ...value.effects.slice(i + 1)] })} title="Another like it">Copy</button>
                 <button className="small danger" onClick={() => set({ effects: value.effects.filter((_, k) => k !== i) })} title="Remove this effect" data-testid={`${idPrefix}-effect-remove`}>Remove</button>
               </span>
@@ -212,7 +213,7 @@ function LookPresets({ current, onUse, useLabel, idPrefix }: { current: CountryL
           <summary>Saved looks ({presets.length})</summary>
           <ul className="presets">
             {presets.map((p) => (
-              <li key={p.id}><span>{p.name}</span> <button className="small danger" onClick={() => s.execute((w) => cmd.deleteLookPreset(w, p.id))} title="Forget this look (countries keep theirs)">✕</button></li>
+              <li key={p.id}><span>{p.name}</span> <button className="small danger icon-only" onClick={() => s.execute((w) => cmd.deleteLookPreset(w, p.id))} title="Forget this look (countries keep theirs)"><Icon name="close" size={12} /></button></li>
             ))}
           </ul>
         </details>

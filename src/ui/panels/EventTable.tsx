@@ -18,6 +18,7 @@ import { openMenu, eventMenu, groupItems } from '../components/ContextMenu.tsx';
 import { eventFacts, changesText, involvesText, shotsOver, eventsCsv, parseEventsCsv } from '../../domain/event-table.ts';
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
+import { Icon, Fold } from '../components/Icon.tsx';
 
 type Cell = { id: string; col: 'name' | 'start' | 'end' | 'type' };
 
@@ -74,7 +75,7 @@ export function EventTablePanel() {
   };
   const head = (col: typeof sort.col, label: string) => (
     <th className={`et-sortable ${sort.col === col ? 'sorted' : ''}`} onClick={() => setSort(sort.col === col ? { col, up: !sort.up } : { col, up: true })} aria-sort={sort.col === col ? (sort.up ? 'ascending' : 'descending') : 'none'} title="Click to sort by this column (again: the other way)" data-testid={`et-sort-${col}`}>
-      {label}{sort.col === col ? (sort.up ? ' ▴' : ' ▾') : ''}
+      {label}{sort.col === col && <> <Icon name={sort.up ? 'up' : 'down'} size={12} /></>}
     </th>
   );
   const save = (id: string, patch: Parameters<typeof cmd.updateEvent>[2]) => { setEditing(null); s.execute((wd) => cmd.updateEvent(wd, id, patch)); };
@@ -108,12 +109,12 @@ export function EventTablePanel() {
         <button className="small" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
         {/* (D524, timeline-129, -125) Lists in and out, and the Shots column, behind the Table's ☰. */}
         <input ref={importBox} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
-        <button className="small" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
+        <button className="small icon-only" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
           { label: 'Import a list (CSV)…', run: () => importBox.current?.click(), testId: 'et-import-menu' },
           { label: 'Export the list (CSV)', run: exportList, disabled: !events.length, testId: 'et-export' },
           'divider', { heading: 'Columns' },
           { label: 'Shots', checked: shotsCol, run: () => { const v = !shotsCol; setShotsCol(v); try { localStorage.setItem('mapmaker.table.shots', v ? '1' : ''); } catch { /* storage may be unavailable */ } }, testId: 'et-col-shots' },
-        ])}>☰</button>
+        ])}><Icon name="menu" /></button>
         <input type="search" className="et-find" placeholder="Filter by name or who takes part" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setFind('')} data-testid="et-filter" aria-label="Filter the table by name or who takes part" />
       </div>
       {shift && (
@@ -137,7 +138,7 @@ export function EventTablePanel() {
             {chapters.map((c) => (
               <Fragment key={c.id || 'none'}>
                 <tr className="et-chapter" data-testid={`et-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
-                  <td colSpan={shotsCol ? 9 : 8}><span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
+                  <td colSpan={shotsCol ? 9 : 8}><span className="twisty" aria-hidden="true"><Fold open={!shut(c.id)} /></span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {span(c.rows)} · {c.rows.length} event{c.rows.length === 1 ? '' : 's'}</span></td>
                 </tr>
                 {!shut(c.id) && c.rows.map((e) => {
                   const f = facts.get(e.id);
@@ -146,7 +147,7 @@ export function EventTablePanel() {
                     <tr key={e.id} className={`${chosen.has(e.id) ? 'sel' : ''} ${e.variant_group && !e.variant_active ? 'dim' : ''}`} data-testid={`et-row-${e.name}`} data-drop={`event:${e.id}`}
                       onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, select, button')) return; s.pick('event', e.id, ev, ids); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) s.setTime(fromStore(e.start_day, e.start_ms)); }}
                       onContextMenu={(ev) => { const cur = s.chosen('event'); const sel = cur.includes(e.id) ? cur : [e.id]; if (!cur.includes(e.id)) s.pick('event', e.id, {}, ids); openMenu(ev, eventMenu(store.world!, sel), sel.length === 1 ? e.name : `${sel.length} events`); }}>
-                      <td className="et-drawn">{f ? <span className="et-yes" title={`${f.drawn} change${f.drawn === 1 ? '' : 's'} drawn`}>✓</span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}</td>
+                      <td className="et-drawn">{f ? <span className="et-yes" title={`${f.drawn} change${f.drawn === 1 ? '' : 's'} drawn`}><Icon name="check" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}</td>
                       <td className="et-date" onDoubleClick={() => setEditing({ id: e.id, col: 'start' })}>
                         {edit('start') ? <DateField value={date(e, false)} onChange={(t) => t && save(e.id, { start: t })} testId="et-edit-start" /> : show(date(e, false), e)}
                       </td>

@@ -15,6 +15,7 @@ import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { shiftDates, MAX_SHIFT_STEPS } from '../../domain/border-shifts.ts';
 import { DateField } from '../inputs.tsx';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 type Unit = 'day' | 'week' | 'month' | 'year';
 
@@ -55,7 +56,7 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
   const body = (
       <>
         {/* (D579, history-110) The help behind a ?: the settings first. */}
-        <p className="muted">Border shifts step by step <Help label="What border shifts are"><>The change gives {gainer} its land all at once. Here the border is moved there step by step instead, as real changes in “{ev.name}”: at each step {gainer} holds more, from its own border onward, and the other side takes some back here and there. From {fmt(start)}; at the end {gainer} holds all of it. Each step's border cuts the land into pieces. The shifts start where {gainer}'s own land touches the change (or where the change was set to spread from). Undo takes them all away in one step.</></Help></p>
+        <p className="muted">Border shifts step by step{'\u00a0'}<Help label="What border shifts are"><>The change gives {gainer} its land all at once. Here the border is moved there step by step instead, as real changes in “{ev.name}”: at each step {gainer} holds more, from its own border onward, and the other side takes some back here and there. From {fmt(start)}; at the end {gainer} holds all of it. Each step's border cuts the land into pieces. The shifts start where {gainer}'s own land touches the change (or where the change was set to spread from). Undo takes them all away in one step.</></Help></p>
         <label>A step every
           <span className="row-inline">
             <input type="number" min={1} max={999} step={1} value={n} onChange={(e) => setN(Math.max(1, Math.round(Number(e.target.value) || 1)))} data-testid="shifts-every" style={{ width: 70 }} />
@@ -85,7 +86,7 @@ export function BorderShiftsDialog({ effectId }: { effectId?: string } = {}) {
   return (
     <div className="modal-back see-through">
       <div className="modal" role="dialog" aria-label="Generate border shifts" data-testid="border-shifts-dialog">
-        <div className="modal-head"><h2>Generate border shifts</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Generate border shifts</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         {body}
       </div>
     </div>

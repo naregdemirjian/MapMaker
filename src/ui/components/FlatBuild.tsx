@@ -46,6 +46,7 @@ import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { visiblePanels, type DockLayout } from '../shell/dock.ts';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon, Fold } from './Icon.tsx';
 
 export const LOOKS = APP_LOOKS;
 
@@ -103,7 +104,7 @@ const STEP_ICONS: Record<BuildStep, { __html: string }> = Object.fromEntries(Obj
 }).map(([id, html]) => [id, { __html: html }])) as Record<BuildStep, { __html: string }>;
 const SELECT_ICON = { __html: '<path d="M6 3l12 10-6 1 4 7-3 1-3-7-4 4z"/>' };
 const LIBRARY_ICON = { __html: '<path d="M4 4h3v12H4zM8.5 4h3v12h-3zM13.2 5.2l2.8-.8 2.6 11-2.8.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' };
-const Icon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" dangerouslySetInnerHTML={html} />;
+const StepIcon = ({ html }: { html: { __html: string } }) => <svg aria-hidden="true" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" dangerouslySetInnerHTML={html} />;
 
 function useSteps() {
   const s = useStore();
@@ -157,14 +158,14 @@ export function BuildTools() {
     <div className="build-tools" data-testid="tool-strip">
       <div className="build-col" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-testid="build-bar">
         <button className={`build-step ${s.tool === 'select' ? 'on' : ''}`} aria-pressed={s.tool === 'select'} onClick={() => s.set({ tool: 'select' })} title="Select (V)&#10;Click a thing to choose it and change it at the right; drag a thing to move it, empty ground to move the map; wheel to zoom." data-testid="tool-select">
-          <Icon html={SELECT_ICON} /><span className="build-name">Select</span>
+          <StepIcon html={SELECT_ICON} /><span className="build-name">Select</span>
         </button>
         {/* (flatcity-22) Choose by rule (was Find) chooses things, as Select does: beside it. */}
         {HELP_STEPS.filter((st) => st.id === 'find').map((st) => {
           const on = s.tool === 'build' && s.flatTool.step === st.id;
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}>
-              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
+              <StepIcon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
             </button>
           );
         })}
@@ -175,20 +176,20 @@ export function BuildTools() {
           const on = s.tool === 'build' && homeStep(s.flatTool.step) === st.id, done = stepDone(st.id, f, spaceId);
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name} (${STEP_KEYS[st.id]})${done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
-              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
+              <StepIcon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className="build-dot" data-testid={`build-done-${st.id}`} />}
             </button>
           );
         })}
         <span className="build-title">Made for you</span>
         {[...OWN_MAKERS.filter((st) => !region || !CITY_MAKERS.has(st.id)), ...(region ? [null] : []), ...(region && (moreMakers || CITY_MAKERS.has(s.flatTool.step)) ? OWN_MAKERS.filter((st) => CITY_MAKERS.has(st.id)) : [])].map((st) => {
-          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name">{moreMakers ? '▾' : '▸'} More makers</span></button>;
+          if (!st) return <button key="more" className="build-step build-more" aria-expanded={moreMakers} onClick={() => setMoreMakers(!moreMakers)} title="Sized for a city: Years (Layout and Connect are under Roads; Fill, Divide and Skyline under Buildings; Strip and Site under Land)" data-testid="build-more-makers"><span className="build-name"><Fold open={moreMakers} /> More makers</span></button>;
           const on = s.tool === 'build' && (s.flatTool.step === st.id || (st.id === 'stamp' && isCopies(s.flatTool.step)));
           // (flatcity-53) Copies is dim until a stamp exists or something is chosen (still open on a click).
           const stamps = s.world ? myStamps(s.world).length > 0 : false;
           const idle = (st.id === 'stamp' && !stamps && s.selection?.kind !== 'flat' && !s.flatMany.length) ? 'Choose something first, or save a stamp (Properties › Save as a stamp…)' : '';
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${idle ? 'idle' : ''}`} aria-pressed={on} onClick={() => (st.id === 'stamp' ? (isCopies(s.flatTool.step) && s.tool === 'build' ? undefined : takeCopies()) : go(st.id))} title={`${st.name}\n${idle || st.hint}`} data-testid={`build-${st.id}`}>
-              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
+              <StepIcon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>
             </button>
           );
         })}
@@ -198,34 +199,34 @@ export function BuildTools() {
           const on = s.tool === 'build' && s.flatTool.step === st.id, done = f.guides.length > 0;
           return (
             <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} aria-pressed={on} onClick={() => go(st.id)} title={`${st.name}${f.symmetry ? ' (symmetry is on)' : done ? ' (the map has some)' : ''}\n${st.hint}`} data-testid={`build-${st.id}`}>
-              <Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className={`build-dot ${f.symmetry ? 'sym' : ''}`} data-testid={`build-done-${st.id}`} />}
+              <StepIcon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span>{done && <i className={`build-dot ${f.symmetry ? 'sym' : ''}`} data-testid={`build-done-${st.id}`} />}
             </button>
           );
         })}
         {/* (flatcity-54) Tools used rarely (Pictures, Guides) wait under "More" at the foot, until the map has some, the
             tool is in hand, or it is pinned back into the list (📌, kept on this computer). */}
         {RARE_TOOLS.some((id) => folded(id) || pins.includes(id)) && <>
-          <button className="build-step build-more" aria-expanded={moreTools} onClick={() => setMoreTools(!moreTools)} title="Tools used rarely: Pictures, Guides" data-testid="build-more-tools"><span className="build-name">{moreTools ? '▾' : '▸'} More</span></button>
+          <button className="build-step build-more" aria-expanded={moreTools} onClick={() => setMoreTools(!moreTools)} title="Tools used rarely: Pictures, Guides" data-testid="build-more-tools"><span className="build-name"><Fold open={moreTools} /> More</span></button>
           {moreTools && [...BUILD_STEPS, ...HELP_STEPS].filter((st) => RARE_TOOLS.includes(st.id)).map((st) => (
             <span key={st.id} className="build-pinrow">
-              {folded(st.id) && <button className="build-step" onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}><Icon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span></button>}
+              {folded(st.id) && <button className="build-step" onClick={() => go(st.id)} title={`${st.name}\n${st.hint}`} data-testid={`build-${st.id}`}><StepIcon html={STEP_ICONS[st.id]} /><span className="build-name">{st.name}</span></button>}
               {!folded(st.id) && <span className="build-name muted">{st.name}</span>}
-              <button className={`small link build-pin ${pins.includes(st.id) ? 'on' : ''}`} onClick={() => setPins(pins.includes(st.id) ? pins.filter((x) => x !== st.id) : [...pins, st.id])} title={pins.includes(st.id) ? 'Unpin: back under More' : 'Pin it in the list of tools'} data-testid={`build-pin-${st.id}`}>📌</button>
+              <button className={`icon-only small link build-pin ${pins.includes(st.id) ? 'on' : ''}`} onClick={() => setPins(pins.includes(st.id) ? pins.filter((x) => x !== st.id) : [...pins, st.id])} title={pins.includes(st.id) ? 'Unpin: back under More' : 'Pin it in the list of tools'} data-testid={`build-pin-${st.id}`}><Icon name="pin" /></button>
             </span>
           ))}
         </>}
         {/* (flatcity-126) The Library opens a window (↗); the dot beside a tool is explained in a line, not only on hover. */}
         <button className={`build-step build-library ${lib ? 'on' : ''}`} aria-pressed={lib} onClick={() => setLib(!lib)} title="Your library, beside the tools&#10;The kinds, stamps, layouts, templates, lists of names and looks of this project; a click on one draws with it." data-testid="tool-library">
-          <Icon html={LIBRARY_ICON} /><span className="build-name">Library</span>
+          <StepIcon html={LIBRARY_ICON} /><span className="build-name">Library</span>
         </button>
         <span className="build-legend muted" data-testid="build-legend"><i className="build-dot" /> the map has some</span>
       </div>
       <div className="build-side" data-testid="build-side">
         {/* (flatcity-56) The Library opens beside the tools, not as a window over the map: browse and build at once. */}
-        {lib ? <div className="flat-options side flat-library-side" data-testid="flat-library"><b className="flat-step-name">Library</b><button className="small link library-close" onClick={() => setLib(false)} aria-label="Close the library" title="Close the library">×</button>
+        {lib ? <div className="flat-options side flat-library-side" data-testid="flat-library"><b className="flat-step-name">Library</b><button className="small link library-close icon-only" onClick={() => setLib(false)} aria-label="Close the library" title="Close the library"><Icon name="close" size={12} /></button>
           <InlineDialog.Provider value={true}><FlatLibraryDialog onClose={() => setLib(false)} /></InlineDialog.Provider></div>
         : s.tool === 'build' ? <FlatToolOptions side /> : (
-          <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag a thing to move it; drag empty ground, or with the right button, to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Several: Shift+drag a box or Shift+click. <Help text="Shift+drag a box or Shift+click several; then move, turn, copy, lock or stamp them together." /></span></HelpNote><SymmetryNote f={f} /></div>
+          <div className="flat-options side"><b className="flat-step-name">Select</b><HelpNote id="tool-select" times={0}><span>Click a thing on the map to choose it: its settings are at the right. Drag a thing to move it; drag empty ground, or with the right button, to move the map; the wheel zooms.</span> <span data-testid="select-many-hint">Several: Shift+drag a box or Shift+click.{'\u00a0'}<Help text="Shift+drag a box or Shift+click several; then move, turn, copy, lock or stamp them together." /></span></HelpNote><SymmetryNote f={f} /></div>
         )}
       </div>
     </div>
@@ -246,7 +247,7 @@ export function BuildBar() {
         const on = s.tool === 'build' && s.flatTool.step === st.id, done = stepDone(st.id, f, spaceId);
         return (
           <button key={st.id} className={`build-step ${on ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => go(st.id)} title={`${st.hint} (${STEP_KEYS[st.id]})`} data-testid={`build-${st.id}`}>
-            <span className="build-num">{done ? '✓' : i + 1}</span>{st.name}
+            <span className="build-num">{done ? <Icon name="check" size={12} /> : i + 1}</span>{st.name}
           </button>
         );
       })}
@@ -349,7 +350,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       </>}
       {t.step === 'land' && <>
         <KindChooser block="area" value={t.land.cover} onChoose={(k) => set('land', { cover: k.id })} testId="land-cover" />
-        <span className="muted">{n ? '' : <>Click round the area. <Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
+        <span className="muted">{n ? '' : <>Click round the area.{'\u00a0'}<Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
         {t.roads.mode === 'grid'
@@ -383,7 +384,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           <label className="inline" title="How deep the houses are">Deep <LenInput min={2} max={200} value={t.buildings.depth} onValue={(v) => set('buildings', { depth: v })} /></label>
           <label className="inline" title="The gap between houses (0: a terrace)">Gaps <LenInput min={0} max={200} value={t.buildings.gap} onValue={(v) => set('buildings', { gap: v })} /></label>
         </>}
-        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : <>Drag out a building, or click its corners. <Help text="Drag: a building squared to the street. Or click corners for any shape; double-click ends." /></>}</span>{drafting}
+        <span className="muted">{t.buildings.mode === 'along' ? 'Click a road or street.' : t.buildings.mode === 'block' ? (t.buildings.pick !== false ? 'Click in a block of streets: houses along its edges, yards behind.' : 'Click round the block; Enter or a double-click finishes.') : <>Drag out a building, or click its corners.{'\u00a0'}<Help text="Drag: a building squared to the street. Or click corners for any shape; double-click ends." /></>}</span>{drafting}
       </>}
       {t.step === 'symbols' && <>
         <SymbolPicker value={t.symbols.sym} onChange={(sym) => { set('symbols', { sym }); rememberSymbol(sym); }} />
@@ -393,7 +394,7 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
       {t.step === 'names' && <>
         <KindChooser block="name" value={t.names.nk} onChoose={(k) => set('names', { nk: k.id })} testId="name-kind" />
         <label className="inline">Name <input value={t.names.text} placeholder="asked when you click" onChange={(e) => set('names', { text: e.target.value })} data-testid="name-text" /></label>
-        <span className="muted">Click to place it. <Help text="Click to place a name. Named roads and rivers carry theirs along them." /></span>
+        <span className="muted">Click to place it.{'\u00a0'}<Help text="Click to place a name. Named roads and rivers carry theirs along them." /></span>
         <NamesFromList f={f} spaceId={spaceId} />
       </>}
       {t.step === 'pictures' && <PictureOptions />}
@@ -415,7 +416,7 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
   // time": a date or year, its level, ×; "Add a date"). Here a level holds from its year until the next (the Earth's
   // rises or falls steadily between its dates): said in the help.
   return <div className="sea-flat" data-testid="sea-flat">
-    <div className="sea-flat-head">Sea level over time <Help label="About sea level over time">Ground below the sea's level is sea. The first row is the level at first; from each year below on, the sea stands at that year's level until the next year. The map shows the shore of the year the timeline stands at.</Help></div>
+    <div className="sea-flat-head">Sea level over time{'\u00a0'}<Help label="About sea level over time">Ground below the sea's level is sea. The first row is the level at first; from each year below on, the sea stands at that year's level until the next year. The map shows the shore of the year the timeline stands at.</Help></div>
     <table className="sea-level-table sea-keys">
       <thead><tr><th>From</th><th>Sea level ({fu.short})</th><th /></tr></thead>
       <tbody>
@@ -431,7 +432,7 @@ function SeaLevels({ g, spaceId }: { g: NonNullable<FlatSettings['ground']>; spa
               onBlur={(ev) => { const y = Math.round(Number(ev.target.value)); if (Number.isFinite(y) && ev.target.value.trim() && y !== e.year) s.execute((w) => seaYearMoved(w, spaceId, e.year, y)); else ev.target.value = String(e.year); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} /></td>
             <td><LenInput unit={false} step={1} min={-11000} max={9000} value={e.sea} onValue={(v) => s.execute((w) => seaFrom(w, spaceId, e.year, v))} testId={`sea-year-level-${e.year}`} /></td>
-            <td><button className="link" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Remove this year" aria-label="Remove this year" data-testid={`sea-year-remove-${e.year}`}>×</button></td>
+            <td><button className="link icon-only" onClick={() => s.execute((w) => seaFrom(w, spaceId, e.year, null))} title="Remove this year" aria-label="Remove this year" data-testid={`sea-year-remove-${e.year}`}><Icon name="close" size={12} /></button></td>
           </tr>
         ))}
       </tbody>
@@ -453,7 +454,7 @@ function GroundYears({ spaceId, now, from }: { spaceId: string; now: number; fro
     {years.map((y) => (
       <span className="ground-year" key={y.year} data-testid={`ground-year-${y.year}`} title={`From ${y.year} on the ground is changed here: ${areaText(y.area)}${y.up > 0 ? `, raised by up to ${high(y.up)}` : ''}${y.down < 0 ? `, dug by up to ${high(y.down)}` : ''}. Move the timeline before ${y.year} to see it as it was`}>
         <span>Ground from {y.year}: {areaText(y.area)}{y.up > 0 ? `, up ${high(y.up)}` : ''}{y.down < 0 ? `, down ${high(y.down)}` : ''}</span>
-        <button className="small" onClick={() => s.execute((w) => groundYearGone(w, spaceId, y.year))} title={`Take the ground's changes from ${y.year} away (later years keep their own)`} data-testid={`ground-year-remove-${y.year}`}>×</button>
+        <button className="small icon-only" onClick={() => s.execute((w) => groundYearGone(w, spaceId, y.year))} title={`Take the ground's changes from ${y.year} away (later years keep their own)`} data-testid={`ground-year-remove-${y.year}`}><Icon name="close" size={12} /></button>
       </span>
     ))}
     {from === null && years.length > 0 && <span className="muted" data-testid="ground-year-all">A stroke changes all years alike.</span>}
@@ -528,7 +529,7 @@ function SymbolPicker({ value, onChange }: { value: string; onChange: (id: strin
   return (
     <span className="symbol-picker">
       <button className="small" onClick={() => setOpen(!open)} data-testid="symbol-pick" title="Choose a symbol (about 220, free to use)">
-        <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(value, '#ddd'))}`} width={14} height={14} alt="" /> {symbolName(value)} ▾
+        <img src={`data:image/svg+xml;utf8,${encodeURIComponent(symbolSvg(value, '#ddd'))}`} width={14} height={14} alt="" /> {symbolName(value)} <Icon name="down" size={12} />
       </button>
       {open && (
         <div className="popover symbol-grid" data-testid="symbol-grid">
@@ -612,7 +613,7 @@ function PictureOptions() {
     {t.file && <Thumb file={t.file} />}
     {t.mode !== 'pin' && <label className="inline">Opacity <input type="range" min={0} max={1} step={0.05} value={t.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /> <span className="range-value">{Math.round(t.opacity * 100)} %</span></label>}
     {t.mode !== 'pin' && <label className="inline">Blend<select value={t.blend} onChange={(e) => set({ blend: e.target.value })}>{BLENDS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
-    <span className="muted">{t.mode === 'trace' && t.file ? <>Click the map to place the scan. <Help text="Then line it up: its properties › Line up by two points." /></> : t.file ? 'Click the map to place it.' : <Help text="Photos, pictures, GIF or WebP animations, videos." />}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' It plays in shots and exports.' : ''}</span>
+    <span className="muted">{t.mode === 'trace' && t.file ? <>Click the map to place the scan.{'\u00a0'}<Help text="Then line it up: its properties › Line up by two points." /></> : t.file ? 'Click the map to place it.' : <Help text="Photos, pictures, GIF or WebP animations, videos." />}{t.file && /\.(gif|webp|mp4|webm|mov)$/i.test(t.file) ? ' It plays in shots and exports.' : ''}</span>
   </>;
 }
 
@@ -691,14 +692,14 @@ export function FlatLayers() {
         return (
           <div key={g.id} className="flat-group" data-testid={`flat-group-${g.id}`}>
             <div className="flat-group-head">
-              <button className="link twisty" onClick={() => setOpen({ ...open, [g.id]: !isOpen })}>{isOpen ? '▾' : '▸'}</button>
+              <button className="link twisty" onClick={() => setOpen({ ...open, [g.id]: !isOpen })}><Fold open={isOpen} /></button>
               {/* (flatcity-88) The Sheet's tick is its real switch, "Show the sheet". */}
               {g.id === 'sheet'
                 ? <input type="checkbox" checked={shown && f.sheet.on} onChange={(e) => s.execute((w) => setFlat(w, spaceId, { sheet: { on: e.target.checked }, ...(e.target.checked && !shown ? { hidden: f.hidden.filter((x) => x !== 'sheet') } : {}) }, e.target.checked ? 'Show the sheet' : 'Hide the sheet'))} title="Show the sheet (as in the Sheet tool)" data-testid={`flat-group-show-${g.id}`} />
                 : <input type="checkbox" checked={shown} onChange={() => toggleGroup(g.id)} title="Show or hide the whole group" data-testid={`flat-group-show-${g.id}`} />}
-              <span className="flat-group-name">{(g.id === 'pictures' ? 'Pictures' : g.name).toUpperCase()}</span>
+              <span className="flat-group-name">{g.id === 'pictures' ? 'Pictures' : g.name}</span>
               <span className="muted">{g.id === 'ground' ? (f.ground ? '' : 'none') : g.id === 'sheet' ? (shown && f.sheet.on ? 'on' : 'off') : total.toLocaleString('en')}</span>
-              {!fixed && <button className="small link" title={`A new layer in ${g.name}`} onClick={async () => { const n = await s.askText('New layer', `Name of the new layer in ${g.name}`, '', 'Create'); if (n) s.execute((w) => addLayer(w, spaceId, g.id, n)); }} data-testid={`flat-layer-add-${g.id}`}>+</button>}
+              {!fixed && <button className="small link icon-only" title={`A new layer in ${g.name}`} onClick={async () => { const n = await s.askText('New layer', `Name of the new layer in ${g.name}`, '', 'Create'); if (n) s.execute((w) => addLayer(w, spaceId, g.id, n)); }} data-testid={`flat-layer-add-${g.id}`}><Icon name="plus" /></button>}
             </div>
             {isOpen && g.id === 'ground' && f.ground && (
               <div className="flat-sublayers">
@@ -715,11 +716,11 @@ export function FlatLayers() {
                     {/* (flatcity-74, -75) A double-click renames (its tooltip says so), and so does the ✎ shown on hover. */}
                     <span className="flat-layer-name" onDoubleClick={() => void renameLayer(l.id, l.name)} title="Double-click to rename">{l.name}</span>
                     <span className="muted">{count(l.id).toLocaleString('en')}</span>
-                    <button className="small link row-hover" onClick={() => void renameLayer(l.id, l.name)} title="Rename the layer" data-testid="flat-layer-rename">✎</button>
-                    <button className={`small link row-hover ${l.locked ? 'on' : ''}`} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { locked: !l.locked }))} title={l.locked ? 'Locked: click to unlock' : 'Lock it (nothing on it can be chosen or drawn)'}>{l.locked ? '🔒' : '🔓'}</button>
-                    <button className="small link row-hover" disabled={i === 0} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: -1 }))} title="Up">↑</button>
-                    <button className="small link row-hover" disabled={i === layers.length - 1} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: 1 }))} title="Down">↓</button>
-                    {layers.length > 1 && <button className="small link row-hover" onClick={() => { const n = count(l.id); s.execute((w) => deleteLayer(w, spaceId, l.id)); if (!flatOf(s.world?.get('map_space', spaceId))?.layers.some((x) => x.id === l.id)) s.toast(`The layer "${l.name}" is deleted${n ? `, with ${n === 1 ? 'the one thing' : `the ${n.toLocaleString('en')} things`} on it` : ''}.`, 'info', { label: 'Undo', run: () => s.undo() }); }} title="Delete the layer and what is on it (Undo brings it back)" data-testid="flat-layer-delete">×</button>}
+                    <button className="small link row-hover icon-only" onClick={() => void renameLayer(l.id, l.name)} title="Rename the layer" data-testid="flat-layer-rename"><Icon name="edit" size={12} /></button>
+                    <button className={`icon-only small link row-hover ${l.locked ? 'on' : ''}`} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { locked: !l.locked }))} title={l.locked ? 'Locked: click to unlock' : 'Lock it (nothing on it can be chosen or drawn)'}><Icon name={l.locked ? 'lock' : 'unlock'} size={14} /></button>
+                    <button className="small link row-hover icon-only" disabled={i === 0} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: -1 }))} title="Up"><Icon name="arrow-up" size={12} /></button>
+                    <button className="small link row-hover icon-only" disabled={i === layers.length - 1} onClick={() => s.execute((w) => changeLayer(w, spaceId, l.id, { move: 1 }))} title="Down"><Icon name="arrow-down" size={12} /></button>
+                    {layers.length > 1 && <button className="small link row-hover icon-only" onClick={() => { const n = count(l.id); s.execute((w) => deleteLayer(w, spaceId, l.id)); if (!flatOf(s.world?.get('map_space', spaceId))?.layers.some((x) => x.id === l.id)) s.toast(`The layer "${l.name}" is deleted${n ? `, with ${n === 1 ? 'the one thing' : `the ${n.toLocaleString('en')} things`} on it` : ''}.`, 'info', { label: 'Undo', run: () => s.undo() }); }} title="Delete the layer and what is on it (Undo brings it back)" data-testid="flat-layer-delete"><Icon name="close" size={12} /></button>}
                   </div>
                 ))}
               </div>
@@ -820,7 +821,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       </div>}
       {t.kind === 'area' && <>
         <label>Kind<select value={coverOf(t.props.cover).id} onChange={(e) => up({ cover: e.target.value }, 'Change the land')} data-testid="flat-area-cover">{kindOptions(s.world!, 'area', t.props.cover)}</select></label>
-        <label>Spacing ({fu.short}) <Help text="How far apart its trees or pattern marks are." /><LenField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
+        <label>Spacing ({fu.short}){'\u00a0'}<Help text="How far apart its trees or pattern marks are." /><LenField min={1} def={coverOf(t.props.cover).spacing} value={Number(t.props.spacing ?? coverOf(t.props.cover).spacing)} onCommit={(n) => up({ spacing: num(String(n), 1, 10000, 10) }, 'Change the spacing')} /></label>
         {/* (D549, properties-114) "Seed" in plain words, with a Shuffle beside the number. */}
         <label title="Which of the many ways the trees or the pattern are laid out">Arrangement<span className="row-inline"><NumberField min={1} def={1} value={Number(t.props.seed ?? 1)} onCommit={(n) => up({ seed: Math.max(1, Math.round(n || 1)) }, 'Change the arrangement')} /><button type="button" className="small" onClick={() => up({ seed: Number(t.props.seed ?? 1) + 1 }, 'Shuffle the arrangement')} title="Another arrangement" data-testid="flat-shuffle">Shuffle</button></span></label>
       </>}
@@ -883,7 +884,7 @@ export function FlatThingProperties({ id }: { id: string }) {
       <label className="check" title="Can't be moved, reshaped or deleted, by hand or by any tool."><input type="checkbox" checked={locked} onChange={(e) => up({ locked: e.target.checked ? true : undefined }, e.target.checked ? 'Lock' : 'Unlock')} data-testid="flat-thing-locked" /> Locked</label>
       <div className="buttons"><button className="small danger" disabled={locked} onClick={() => { deleteFlat([t.id]); s.set({ selection: null }); }} data-testid="flat-thing-delete">Delete</button></div>
       </PropGroup>
-      <div className="muted small-hint">{locked ? null : <>Drag to move; drag its points to reshape. <Help text="Drag to move; drag points to reshape; Alt+click removes a point; Delete removes it." /></>}</div>
+      <div className="muted small-hint">{locked ? null : <>Drag to move; drag its points to reshape.{'\u00a0'}<Help text="Drag to move; drag points to reshape; Alt+click removes a point; Delete removes it." /></>}</div>
     </div>
   );
 }
@@ -961,8 +962,8 @@ export function NewFlatForm({ value, onChange }: { value: { width: string; heigh
         <label>Its name<input value={value.ownName} placeholder="e.g. league" onChange={(e) => onChange({ ...value, ownName: e.target.value })} data-testid="new-map-own-name" /></label>
         <label>Metres in one<input type="number" min={0.001} value={value.ownMetres} placeholder="e.g. 4800" onChange={(e) => onChange({ ...value, ownMetres: e.target.value })} data-testid="new-map-own-metres" /></label>
       </div>}
-      <label className="check"><input type="checkbox" checked={value.ground} onChange={(e) => onChange({ ...value, ground: e.target.checked })} data-testid="new-map-ground" /> Ground of its own <Help text="Heights, contours and hill shading. Can be added later in the Ground tool." /></label>
-      <p className="muted"><Help text="Drawn like a topographic map; exports in layers to Photoshop, Illustrator, Inkscape, After Effects." /></p>
+      <label className="check"><input type="checkbox" checked={value.ground} onChange={(e) => onChange({ ...value, ground: e.target.checked })} data-testid="new-map-ground" /> Ground of its own{'\u00a0'}<Help text="Heights, contours and hill shading. Can be added later in the Ground tool." /></label>
+      <p className="muted"><Help said label="About this map" text="Drawn like a topographic map; exports in layers to Photoshop, Illustrator, Inkscape, After Effects." /></p>
     </div>
   );
 }

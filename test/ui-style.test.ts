@@ -3,7 +3,7 @@
 // to be drawn with the nearest one; a colour that stands for something in a picture gets a name in :root.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const SHEETS = ['src/ui/styles.css', 'src/ui/star/star.css'];
 
@@ -42,7 +42,9 @@ test('five text sizes, two weights', () => {
 });
 
 test('one ruler of room: 2, 4, 8, 12, 16, 24, 32', () => {
-  wrong(all.filter((d) => /^(padding|margin)(-|$)|^(row-|column-)?gap$/.test(d.prop) && !onRuler(d.value, [0, 2, 4, 8, 12, 16, 24, 32])));
+  // (Buttons joined in one box share their line: -1 px.)
+  const joined = (d: Decl) => /-1px/.test(d.value) && /^\.(seg|hud-buttons|flat-options\.side \.seg)\b/.test(d.selector);
+  wrong(all.filter((d) => /^(padding|margin)(-|$)|^(row-|column-)?gap$/.test(d.prop) && !joined(d) && !onRuler(d.value, [0, 2, 4, 8, 12, 16, 24, 32])));
 });
 
 test('two corners: 3 for controls, 6 for windows and cards', () => {
@@ -54,11 +56,22 @@ test('two shadows, and rings and edges drawn as shadows', () => {
 });
 
 test('every colour by its name', () => {
-  // (The little pictures of the views wait for the drawn icons, the tidy-up's next stage.)
-  wrong(all.filter((d) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(d.value) && !d.prop.startsWith('--') && !/^\.view-icon/.test(d.selector)));
+  wrong(all.filter((d) => /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(d.value) && !d.prop.startsWith('--')));
   // … and every name used exists.
   const named = new Set([...SHEETS.map((s) => readFileSync(s, 'utf8')).join('\n').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   // Set by the code on the element itself, not in the sheets.
   const byCode = new Set(['--lw', '--rw', '--bh', '--options-over', '--modal-max', '--railw']);
   wrong(all.filter((d) => [...d.value.matchAll(/var\((--[a-z0-9-]+)/g)].some((m) => !named.has(m[1]!) && !byCode.has(m[1]!))));
+});
+
+test('icons are drawn (components/Icon.tsx), not typed', () => {
+  // Kept: the arrow some names end in, drawn by `signed`; the Story line's folds, drawn in its picture; words about ✓.
+  const kept = /↗[`',]|endsWith\(' ↗'\)|<\/title>\{down \?|<\/title>▾<\/text>|title="✓/;
+  const files = readdirSync('src/ui', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+  const typed: string[] = [];
+  for (const f of files) {
+    const text = readFileSync(`src/ui/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+    text.split('\n').forEach((l, i) => { const code = l.replace(/(^|\s)\/\/.*$/, ''); if (/[▾▸▴◂▼▶◀✕✖✎☰≡⋯⋮🔒🔓👁⚙↗✓✔★☆🗑]/u.test(code) && !kept.test(code)) typed.push(`${f}:${i + 1} ${code.trim().slice(0, 80)}`); });
+  }
+  assert.deepEqual(typed, []);
 });

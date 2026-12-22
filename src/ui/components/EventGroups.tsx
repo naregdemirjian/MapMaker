@@ -6,6 +6,7 @@ import { useStore, store } from '../store.ts';
 import { useOverPanels } from '../over-panels.ts';
 import * as cmd from '../../domain/commands.ts';
 import type { World } from '../../world-model/world.ts';
+import { Icon } from './Icon.tsx';
 
 export const sortedGroups = (w: World) => w.all('event_group').sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 
@@ -40,11 +41,11 @@ export function GroupFilter() {
   const real = all.filter((g) => g !== cmd.UNGROUPED), shownReal = (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED).length;
   const summary = !s.eventFilter ? 'All events' : shownReal === real.length ? 'all groups, not Other events' : `${shownReal} of ${real.length} groups${s.eventFilter.includes(cmd.UNGROUPED) ? ' and Other events' : ''}`;
   // (starmap-79) Until there are groups, a small "Groups ▾".
-  const label = groups.length || s.eventFilter ? `Groups: ${summary} ▾` : 'Groups ▾';
+  const label = groups.length || s.eventFilter ? `Groups: ${summary}` : 'Groups';
   return (
     <div className={`group-filter ${open ? 'open' : ''}`} data-testid="group-filter">
       <button className={`small ${s.eventFilter ? 'on' : ''}`} onClick={() => setOpen(!open)} title="Choose which groups of events the timeline shows" data-testid="group-filter-button">
-        {label}
+        {label} <Icon name="down" size={12} />
       </button>
       {/* (D575, timeline-51) A short show-and-hide list, each colour once; renaming, colours and deleting are the Groups
           tab's ("Edit groups…"), not said a second time here in other words. */}
@@ -52,7 +53,7 @@ export function GroupFilter() {
           <div className="group-actions">
             <button className="small" onClick={() => s.set({ eventFilter: null })} disabled={!s.eventFilter} title="Every group shown" data-testid="group-all">All</button>
             <button className="small" onClick={() => s.set({ eventFilter: [] })} title="No group shown" data-testid="group-none">None</button>
-            <button className="small close" onClick={() => setOpen(false)} aria-label="Close">×</button>
+            <button className="small close icon-only" onClick={() => setOpen(false)} aria-label="Close"><Icon name="close" size={12} /></button>
           </div>
           {groups.map((g) => (
             <div key={g.id} className="group-row">

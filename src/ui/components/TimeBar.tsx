@@ -29,6 +29,7 @@ import { FoldOut } from './FoldOut.tsx';
 import { keyWords } from '../keys.ts';
 import type { World } from '../../world-model/world.ts';
 import { uiFont } from '../ui-font.ts';
+import { Icon } from './Icon.tsx';
 
 /**
  * Which event what is drawn goes into: none, or one of the timeline viewed. (D537, history-28) The events around the
@@ -45,13 +46,13 @@ function RecordChooser() {
   const opt = (e: (typeof all)[number]) => <option key={e.id} value={e.id}>{e.name} · {cal.format(fromStore(e.start_day, e.start_ms), 'year')}</option>;
   return (
     <span className={`tb-record ${rec ? 'on' : ''}`} title={rec ? `What you draw goes into "${rec.name}", without asking` : 'Choose an event: what you draw goes into it (type any word of its name)'}>
-      <span className="tb-rec-dot" aria-hidden="true">●</span>
+      <span className="tb-rec-dot" aria-hidden="true"><Icon name="record" size={12} /></span>
       {rec && <span className="tb-rec-label">Recording into</span>}
       <select value={rec?.id ?? ''} onChange={(e) => s.recordInto(e.target.value || null)} onKeyDown={(e) => findByAnyWord(e, (v) => s.recordInto(v || null))} aria-label="The event what you draw goes into" data-testid="timebar-record">
         <option value="">{rec ? 'Stop recording' : 'Record into…'}</option>
         {near.length ? <><optgroup label="Around the date viewed">{near.map(opt)}</optgroup><optgroup label="All, in order">{all.map(opt)}</optgroup></> : all.map(opt)}
       </select>
-      {rec && <FoldOut label="▾" up title="How long each change you record takes" testId="timebar-record-length"><RecordLengthControls /></FoldOut>}
+      {rec && <FoldOut label="" up title="How long each change you record takes" testId="timebar-record-length"><RecordLengthControls /></FoldOut>}
       {rec && <button className="small tb-rec-stop" onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop</button>}
     </span>
   );
@@ -100,14 +101,15 @@ function yearStep(span: number, n: number): number {
 // (D503, comfort-3) 11.5 pixels (was 10.5).
 const FONT = uiFont(12, 600);
 const SMALL = uiFont(11);
-// (D537, history-2) Taller by a line of faint years under the marks.
-const H = 28;
+// (D537, history-2) The marks, with a line of faint years under them. (D665) As high as the room under the bar's row, the years clear of its foot.
+const LEAST = 36;
 
 /** The strip: the changes near the date, the event recorded into (or chosen), the date. */
 function TimeStrip() {
   const s = useLive();
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [w, setW] = useState(600);
+  const [H, setH] = useState(LEAST);
   /** Where the pointer hovers (pixels from the left), for the date under it. */
   const [hover, setHover] = useState<number | null>(null);
   const drag = useRef(false);
@@ -131,7 +133,7 @@ function TimeStrip() {
 
   useEffect(() => {
     const el = ref.current!;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    const ro = new ResizeObserver(() => { setW(el.clientWidth); setH(Math.max(LEAST, el.clientHeight)); });
     ro.observe(el);
     // (The wheel zooms here rather than scrolling what holds the bar.)
     const wheel = (e: WheelEvent) => {
@@ -159,7 +161,7 @@ function TimeStrip() {
     const c = ref.current;
     if (!c) return;
     // (Drawn again only when something it shows changes: not as the map is moved.)
-    const key = [w, start, end, s.time.day, s.time.ms, hover, ev?.id, ev?.name, ys, ye, ev?.type_id, s.recordEventId, world.serial, world.tableRevision('event_type'), world.tableRevision('effect'), s.engine?.revision ?? 0, own, ownColour, cal.name].join('|');
+    const key = [w, H, start, end, s.time.day, s.time.ms, hover, ev?.id, ev?.name, ys, ye, ev?.type_id, s.recordEventId, world.serial, world.tableRevision('event_type'), world.tableRevision('effect'), s.engine?.revision ?? 0, own, ownColour, cal.name].join('|');
     if (drawn.current === key) return;
     drawn.current = key;
     const dpr = window.devicePixelRatio || 1;
@@ -176,18 +178,19 @@ function TimeStrip() {
     const fine = (end - start) < 3, unit = (end - start) * 365.2425 / Math.max(1, w) < 1 ? 'day' : fine ? 'month' : 'year';
     const first = cal.format(timeAt(0), unit), last = cal.format(timeAt(w), unit);
     const fw = ctx.measureText(first).width, lw = ctx.measureText(last).width;
-    ctx.fillText(first, 3, 25);
+    const foot = H - 10, mid = Math.round((H - 14) / 2);
+    ctx.fillText(first, 8, foot);
     // (The last before the "whole history" button at the right end.)
-    const lastX = w - lw - 84;
-    if (lastX > fw + 16) ctx.fillText(last, lastX, 25);
+    const lastX = w - lw - 96;
+    if (lastX > fw + 16) ctx.fillText(last, lastX, foot);
     if (!fine) {
       const step = Math.max(1, yearStep(end - start, Math.floor(w / 110)));
-      let right = fw + 3 + 14, said = first;
+      let right = fw + 8 + 14, said = first;
       for (let y = Math.ceil(start / step) * step; y < end; y += step) {
         const x = xOf(y), text = cal.format(fromApproxYear(y + 0.01), 'year'), tw = ctx.measureText(text).width;
         if (text === said || x - tw / 2 < right || x + tw / 2 > lastX - 14) continue;
-        ctx.fillRect(Math.round(x), 22, 1, 2);
-        ctx.fillText(text, x - tw / 2, 25);
+        ctx.fillRect(Math.round(x), foot - 11, 1, 3);
+        ctx.fillText(text, x - tw / 2, foot);
         right = x + tw / 2 + 14; said = text;
       }
     }
@@ -198,20 +201,20 @@ function TimeStrip() {
     ctx.fillStyle = own ? 'rgba(255,209,102,0.3)' : 'rgba(255,209,102,0.6)';
     for (const t of times) {
       const x = xOf(toApproxYear(t));
-      if (x >= -2 && x <= w + 2) ctx.fillRect(Math.round(x), 4, 2, 12);
+      if (x >= -2 && x <= w + 2) ctx.fillRect(Math.round(x), mid - 7, 2, 14);
     }
     if (own) {
       ctx.fillStyle = ownColour;
       for (const t of countryChangeTimes(world, own)) {
         const x = xOf(toApproxYear(t));
-        if (x >= -2 && x <= w + 2) ctx.fillRect(Math.round(x) - 1, 2, 3, 18);
+        if (x >= -2 && x <= w + 2) ctx.fillRect(Math.round(x) - 1, mid - 10, 3, 20);
       }
     }
     // (D539, history-124) A new project's strip says what it is for.
     if (!times.length && !ev) {
       ctx.fillStyle = '#6a6a6a';
       const t = 'Changes you draw show here', tw = ctx.measureText(t).width;
-      ctx.fillText(t, (w - tw) / 2, 11);
+      ctx.fillText(t, (w - tw) / 2, mid);
     }
     // The event recorded into (red, as on the timeline), else the one chosen in its type's colour; dashed while
     // nothing is drawn into it yet (planned, D243). Its name on it where it fits.
@@ -220,7 +223,7 @@ function TimeStrip() {
       if (b > -4 && a < w + 4) {
         const colour = s.recordEventId === ev.id ? '#d1495b' : typeColor(world, ev.type_id) ?? '#4f9bd9';
         const planned = !eventFacts(world).has(ev.id);
-        ctx.beginPath(); ctx.roundRect(a, 3, b - a, 16, 4);
+        ctx.beginPath(); ctx.roundRect(a, mid - 9, b - a, 18, 3);
         if (planned) {
           ctx.fillStyle = 'rgba(14,14,14,0.75)'; ctx.fill();
           ctx.setLineDash([4, 3]); ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
@@ -228,10 +231,10 @@ function TimeStrip() {
         const x0 = Math.max(a, 0) + 6, room = Math.min(b, w) - x0 - 4;
         if (room > 24) {
           ctx.save();
-          ctx.beginPath(); ctx.rect(x0, 3, room, 16); ctx.clip();
+          ctx.beginPath(); ctx.rect(x0, mid - 9, room, 18); ctx.clip();
           // (D503, comfort-4, comfort-11) Letters dark or light by the bar's brightness; a ● before the event recorded into.
           ctx.fillStyle = planned ? '#e6e6e6' : inkOn(colour);
-          ctx.fillText(`${s.recordEventId === ev.id ? '● ' : ''}${ev.name}`, x0, 11.5);
+          ctx.fillText(`${s.recordEventId === ev.id ? '● ' : ''}${ev.name}`, x0, mid + 0.5);
           ctx.restore();
         }
       }
@@ -242,8 +245,8 @@ function TimeStrip() {
     ctx.fillStyle = '#ff5d6c';
     if (now < 0 || now > w) {
       const e0 = now < 0 ? 1 : w - 1, d = now < 0 ? 1 : -1;
-      ctx.beginPath(); ctx.moveTo(e0, 11); ctx.lineTo(e0 + d * 9, 4); ctx.lineTo(e0 + d * 9, 18); ctx.closePath(); ctx.fill();
-    } else ctx.fillRect(Math.round(now) - 1, 0, 3, 22);
+      ctx.beginPath(); ctx.moveTo(e0, mid); ctx.lineTo(e0 + d * 9, mid - 7); ctx.lineTo(e0 + d * 9, mid + 7); ctx.closePath(); ctx.fill();
+    } else ctx.fillRect(Math.round(now) - 1, 0, 3, foot - 8);
     // The date under the pointer.
     if (hover !== null && !drag.current) {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
@@ -257,9 +260,9 @@ function TimeStrip() {
       while (tw > w - 8 && label.length > 12) { label = `${label.slice(0, -2)}…`; tw = ctx.measureText(label).width + 10; }
       const lx = hover + 6 + tw > w ? Math.max(0, hover - 6 - tw) : hover + 6;
       ctx.fillStyle = 'rgba(28,28,28,0.94)';
-      ctx.beginPath(); ctx.roundRect(lx, 2, tw, 18, 3); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(lx, mid - 9, tw, 18, 3); ctx.fill();
       ctx.fillStyle = '#e0e0e0';
-      ctx.fillText(label, lx + 5, 11.5);
+      ctx.fillText(label, lx + 5, mid + 0.5);
     }
   });
 
@@ -282,7 +285,7 @@ function TimeStrip() {
   const before = useRef<{ at: number; time: Instant } | null>(null);
 
   return (
-    <canvas ref={ref} className="tb-strip" style={{ height: H }} data-testid="timebar-strip" data-event={ev?.id ?? ''}
+    <canvas ref={ref} className="tb-strip" data-testid="timebar-strip" data-event={ev?.id ?? ''}
       title="The changes near the date (point at one to see what changes): click or drag to move the date there; the wheel zooms, double-click for the whole history"
       // (input-24, D497) Right- and middle-drag slide the strip along the years, as they do on the Timeline.
       // (D504, input-15) A right-click that did not move: a menu of that date (a right-drag opens none, gestures.ts).
@@ -337,8 +340,8 @@ export function TimeBar() {
         <DateBar />
         {studio && <WorkYear />}
         <span className="spacer" />
-        {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline">▴ Timeline</button>}
-        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline ↗</button>
+        {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline"><Icon name="up" size={12} /> Timeline</button>}
+        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their groups and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline <Icon name="open" size={12} /></button>
         </>}
       </div>
       {!full && <div className="tb-strip-box">

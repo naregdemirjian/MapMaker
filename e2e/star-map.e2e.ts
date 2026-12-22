@@ -191,7 +191,7 @@ try {
     await page.mouse.click(p[0], p[1]);
     await page.getByTestId('star-panel').waitFor();
     assert.equal(await page.getByTestId('star-name').inputValue(), target.name);
-    assert.equal(await text('selection-count'), '1 star selected ×');
+    assert.equal(await text('selection-count'), '1 star selected');
     // Rename it: the list, the map and the search all follow, and the name it came with is kept.
     await page.getByTestId('star-name').fill('Haven');
     await page.getByTestId('star-name').press('Enter');
@@ -202,7 +202,7 @@ try {
     await until('s.scene.stars.find((x) => x.name === "Haven").rank === 2');
     await page.getByTestId('star-search').fill('hav');
     assert.equal(await text('star-count'), '1 of 60');
-    assert.match((await page.getByTestId('star-row').first().textContent()) ?? '', /Haven★/);
+    assert.match((await page.getByTestId('star-row').first().textContent()) ?? '', /Haven/);
     await page.getByTestId('star-search').fill(target.name);
     assert.match((await page.getByTestId('star-row').first().textContent()) ?? '', /Haven/, 'the old name still finds it');
     await page.getByTestId('star-search').fill('');
@@ -251,7 +251,7 @@ try {
     assert.equal(await text('star-count'), `${n} of 60`);
     await page.getByTestId('star-select-all').click();
     await page.getByTestId('bulk-panel').waitFor();
-    assert.equal(await text('selection-count'), `${n} stars selected ×`);
+    assert.equal(await text('selection-count'), `${n} stars selected`);
     // One change, every selected star, one undo.
     await page.getByTestId('bulk-vis-1').click();
     await until(`s.scene.stars.filter((x) => x.visibility === 1).length === ${n}`);
@@ -277,7 +277,7 @@ try {
     await page.mouse.move(box.x + box.width - 6, box.y + box.height - 6, { steps: 6 });
     await page.mouse.up();
     await page.keyboard.up('Shift');
-    assert.equal(await text('selection-count'), '60 stars selected ×');
+    assert.equal(await text('selection-count'), '60 stars selected');
     await page.keyboard.press('Escape');
     assert.equal(await page.getByTestId('selection-count').count(), 0);
     // The Group brush puts a star in the group; again takes it out.
@@ -756,7 +756,7 @@ try {
     assert.equal((await claim('Dog Star', '2200'))?.owner, UNION);
     assert.equal((await claim('Procyon', '2200'))?.owner, UNION);
     const held = await read<number>('[...s.engine.claimState(s.layerId, s.time).stars.values()].filter((c) => c.owner).length');
-    assert.equal(await page.getByTestId('entity-row').filter({ hasText: UNION }).getByTestId('power-stars').textContent(), `${held} ★`);
+    assert.equal(await page.getByTestId('entity-row').filter({ hasText: UNION }).getByTestId('power-stars').textContent(), `${held}`);
     await page.getByTestId('claim-sweep').selectOption('0');
     // Alt releases a star; undo gives it back.
     await page.keyboard.down('Alt');

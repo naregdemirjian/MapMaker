@@ -21,6 +21,7 @@ import type { MapSpaceRow } from '../../world-model/schema.ts';
 import { ownSystemOn, linkMapAsNewBody, bodyOfMap, bodyFrom, bodyProblem, mapProblem, type NewBody } from '../../domain/own-system.ts';
 import { orbitOf, type OwnOrbit } from '../../space/own-system.ts';
 import { OrbitFields, orbitForm, orbitFromForm, usualOrbit, makeBodyMapNow, type OrbitForm, type OrbitExtra } from './OwnSystem.tsx';
+import { Icon } from './Icon.tsx';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -30,13 +31,13 @@ export function MapCrumb() {
   const sp = w.get('map_space', s.spaceId), l = sp ? linkOf(w, sp) : null;
   // (D551, views-102) Come up a link: the way back down to the map it came from.
   const back = s.linkBack && s.linkBack.to === s.spaceId && w.get('map_space', s.linkBack.from) ? s.linkBack : null;
-  const backButton = back ? <button className="map-crumb" onClick={() => goLinkBack()} title="Back to the map you came up from (Alt+←)" data-testid="map-link-back">← Back to {back.name}</button> : null;
+  const backButton = back ? <button className="map-crumb" onClick={() => goLinkBack()} title="Back to the map you came up from (Alt+←)" data-testid="map-link-back"><Icon name="arrow-left" size={12} /> Back to {back.name}</button> : null;
   if (!sp || !l) return backButton;
   const thing = linkThing(w, l.link);
   return (<>{backButton}
     <button className="map-crumb" title={`This map is ${linkPlace(w, sp)}. Click to open “${l.on.name}”${thing?.name ? ` at ${thing.name}` : ''}.`} onClick={() => openThingOf(sp.id)} data-testid="map-crumb">
       {/* (D551, views-90) The place named the same way everywhere: "Karakorum, a city on Earth". */}
-      {linkPlace(w, sp, true)} <span aria-hidden="true">↗</span>
+      {linkPlace(w, sp, true)} <span aria-hidden="true"><Icon name="open" size={12} /></span>
     </button></>
   );
 }
@@ -161,7 +162,7 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
       <button className="small" onClick={() => s.askLink({ mode: 'attach', thing, on: on.id })} data-testid="thing-map-attach" title={space ? `A map of this project that exists already: ${kind === 'body' ? 'a planet map' : kind === 'star' ? 'a solar system' : 'a star map'}` : 'A flat map of this project that exists already'}>Link a map to it…</button>
   </>;
   // (D547, properties-30, views-105) No map of its own: one short line, at the end of Properties.
-  if (!maps.length) return <div className="link-line thing-map-line" data-testid="thing-map-none"><span className="muted">No map of its own</span> · {actions}</div>;
+  if (!maps.length) return <div className="link-line thing-map-line" data-testid="thing-map-none"><span className="muted">No map of its own</span>{actions}</div>;
   return (
     <PropGroup id="thing:maps" title="Map of its own">
       {maps.map((m) => {

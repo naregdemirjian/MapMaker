@@ -12,17 +12,17 @@ import * as cmd from '../../domain/commands.ts';
 import { type Instant, add } from '../../core-time/index.ts';
 import { storedAt, type Recipe, type WaveRecipe, type RetreatRecipe } from '../../star-borders/plan.ts';
 
-export const TERRITORY_TOOLS: Array<{ id: Tool; name: string; key: string; icon: string; hint: string }> = [
-  { id: 'select', name: 'Select', key: 'V', icon: '➤', hint: 'Click anything to open it; right-click a star to give it to a power.' },
-  { id: 'claim', name: 'Claim stars', key: 'C', icon: '⚑', hint: 'Click or sweep stars to give them. Alt releases. Keys 1–9 choose the power, 0 nobody.' },
-  { id: 'handle', name: 'Border handle', key: 'H', icon: '◈', hint: 'Click empty space to place a handle; drag one to move it.' },
-  { id: 'treaty', name: 'Treaty line', key: 'L', icon: '╱', hint: 'Click points for a line borders can\'t cross. Drag points to reshape.' },
-  { id: 'wave', name: 'Wave', key: 'W', icon: '◌', hint: 'Click the star it spreads from.' },
-  { id: 'front', name: 'War front', key: 'F', icon: '➹', hint: 'Drag an arrow the way the attack goes; stars fall in order. Shift+drag adds another.' },
-  { id: 'lasso', name: 'Territory brush', key: 'B', icon: '✎', hint: 'Draw round an area: it goes to the power or zone above.' },
-  { id: 'polygon', name: 'Precise shape', key: 'G', icon: '⬠', hint: 'Click corners; double-click or Enter finishes, Esc cancels.' },
-  { id: 'vertex', name: 'Border points', key: 'A', icon: '◇', hint: 'Drag corners of hand-drawn areas (all dates). Double-click an edge adds one; Delete removes.' },
-  { id: 'measure', name: 'Measure', key: 'R', icon: '⟷', hint: 'Click two stars or places to measure between them.' },
+export const TERRITORY_TOOLS: Array<{ id: Tool; name: string; key: string; hint: string }> = [
+  { id: 'select', name: 'Select', key: 'V', hint: 'Click anything to open it; right-click a star to give it to a power.' },
+  { id: 'claim', name: 'Claim stars', key: 'C', hint: 'Click or sweep stars to give them. Alt releases. Keys 1–9 choose the power, 0 nobody.' },
+  { id: 'handle', name: 'Border handle', key: 'H', hint: 'Click empty space to place a handle; drag one to move it.' },
+  { id: 'treaty', name: 'Treaty line', key: 'L', hint: 'Click points for a line borders can\'t cross. Drag points to reshape.' },
+  { id: 'wave', name: 'Wave', key: 'W', hint: 'Click the star it spreads from.' },
+  { id: 'front', name: 'War front', key: 'F', hint: 'Drag an arrow the way the attack goes; stars fall in order. Shift+drag adds another.' },
+  { id: 'lasso', name: 'Territory brush', key: 'B', hint: 'Draw round an area: it goes to the power or zone above.' },
+  { id: 'polygon', name: 'Precise shape', key: 'G', hint: 'Click corners; double-click or Enter finishes, Esc cancels.' },
+  { id: 'vertex', name: 'Border points', key: 'A', hint: 'Drag corners of hand-drawn areas (all dates). Double-click an edge adds one; Delete removes.' },
+  { id: 'measure', name: 'Measure', key: 'R', hint: 'Click two stars or places to measure between them.' },
 ];
 
 export const SLOT_WORDS: Record<ClaimSlot, { name: string; verb: string }> = {

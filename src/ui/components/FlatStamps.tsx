@@ -10,6 +10,7 @@ import { Help } from './Help.tsx';
 import { ManyChange } from './FlatFind.tsx';
 import { ManyNames } from './FlatNames.tsx';
 import { MakeReal } from './FlatReal.tsx';
+import { Icon } from './Icon.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const WORDS: Record<FlatKind, [string, string]> = { road: ['line', 'lines'], area: ['area of land', 'areas of land'], building: ['building', 'buildings'], river: ['river', 'rivers'], lake: ['lake', 'lakes'], symbol: ['symbol', 'symbols'], name: ['name', 'names'], picture: ['picture', 'pictures'] };
@@ -54,7 +55,7 @@ export function FlatManyProperties({ f, spaceId }: { f: FlatSettings; spaceId: s
       <MakeReal things={things} />
       <ManyNames />
       <button className="small" onClick={() => void saveAsStamp(ids)} title="Keep them as one stamp, to place again anywhere, turned or resized" data-testid="many-stamp">Save as a stamp…</button>
-      <div className="muted small-hint"><Help text="Drag one: all move. Shift+click: add or remove. Shift+drag: add a box. Esc: let go." /></div>
+      <div className="muted small-hint"><Help said label="Working with several" text="Drag one: all move. Shift+click: add or remove. Shift+drag: add a box. Esc: let go." /></div>
     </div>
   );
 }
@@ -74,7 +75,7 @@ export function StampOptions({ f }: { f: FlatSettings }) {
             <button role="option" aria-selected={t.id === m.id} className={`layout-item ${t.id === m.id ? 'on' : ''}`} onClick={() => set({ id: m.id })} title={`${m.count.toLocaleString('en')} thing${m.count === 1 ? '' : 's'}, ${formatLength(m.w, f.unit)} × ${formatLength(m.h, f.unit)}`} data-testid={`stamp-${m.id}`}>
               <b>{m.name}</b><span className="muted small">{m.count.toLocaleString('en')}</span>
             </button>
-            <button className="small link" onClick={() => s.execute((w) => deleteStamp(w, m.id))} title={`Delete the stamp ${m.name} (what was placed with it stays)`} aria-label={`Delete the stamp ${m.name}`} data-testid={`stamp-delete-${m.id}`}>×</button>
+            <button className="small link icon-only" onClick={() => s.execute((w) => deleteStamp(w, m.id))} title={`Delete the stamp ${m.name} (what was placed with it stays)`} aria-label={`Delete the stamp ${m.name}`} data-testid={`stamp-delete-${m.id}`}><Icon name="close" size={12} /></button>
           </div>
         ))}
       </div>}
@@ -107,8 +108,8 @@ export function TurnSize({ ids, free, onDone }: { ids: readonly string[]; free: 
   return <>
     <div className="many-row">
       <label className="inline">Turn by <input type="number" min={1} max={359} value={turn} style={{ width: 66, flex: 'none' }} onChange={(e) => setTurn(num(e.target.value, 1, 359, 15))} data-testid="many-turn" /> °</label>
-      <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the left, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-left">↺ Left</button>
-      <button className="small" disabled={!free} onClick={() => change({ turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the right, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-right">↻ Right</button>
+      <button className="small" disabled={!free} onClick={() => change({ turn: -turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the left, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-left"><Icon name="reset" size={12} /> Left</button>
+      <button className="small" disabled={!free} onClick={() => change({ turn }, one ? 'Turn it' : 'Turn them')} title={`Turn ${one ? 'it' : 'them'} to the right, about ${one ? 'its' : 'their'} middle`} data-testid="many-turn-right"><Icon name="turn" size={12} /> Right</button>
     </div>
     <div className="many-row">
       <label className="inline">Size <input type="number" min={1} max={10000} value={size} style={{ width: 66, flex: 'none' }} onChange={(e) => setSize(num(e.target.value, 1, 10000, 100))} data-testid="many-size" /> %</label>

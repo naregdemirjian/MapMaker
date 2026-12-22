@@ -26,6 +26,7 @@ import { NewStarMapForm } from '../star/StarDialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
 import { GALAXY_BETA } from './GalaxyStudio.tsx';
 import { readDraft } from '../drafts.ts';
+import { Icon } from './Icon.tsx';
 
 export type MapKind = 'earth' | 'round' | 'paleo' | 'planet' | 'sim' | 'flat' | 'region' | 'city' | 'starworld' | 'stars' | 'solar' | 'customsolar' | 'invented' | 'milkyway' | 'galaxy';
 /** A card of the gallery: a kind of map, or (`group`) a family of them whose cards open beneath it (D354). */
@@ -333,7 +334,7 @@ export function MapGallery() {
         {/* (start-54) The badge on a line of its own (the title stays whole); its ? opens the note on a click too. */}
         {k.beta && <span className="beta" title={k.beta} data-testid={`beta-${k.id}`} role="button" tabIndex={0}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!on) (isGroup(k.id) ? open(k.id) : pick(k.id as MapKind)); setBetaOpen(betaOpen === k.id ? null : k.id); }}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBetaOpen(betaOpen === k.id ? null : k.id); } }}>Beta <span className="beta-q">?</span></span>}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setBetaOpen(betaOpen === k.id ? null : k.id); } }}>Beta</span>}
         <span className="map-card-blurb" title={typeof k.blurb === 'string' ? k.blurb : undefined}>{k.blurb}</span>
         {k.beta && betaOpen === k.id && <span className="map-card-beta-note" data-testid={`beta-note-${k.id}`}>{k.beta}</span>}
       </label>
@@ -385,7 +386,7 @@ export function MapGallery() {
               {/* (start-60) How the arms wind, as a slider from tight to open (the degrees beside it). */}
               <label className="slider" title={`How far the arms open out: ${gal.pitch}°`}>Winding<span className="range-line"><span className="muted">Tight</span><input type="range" min={4} max={40} step={1} value={gal.pitch} onChange={(e) => setGal({ ...gal, pitch: Number(e.target.value) })} data-testid="new-map-galaxy-pitch" /><span className="muted">Open</span></span></label>
               <label>Radius (light-years)<NumberField min={1000} max={500000} step={1000} value={gal.radiusLy} onCommit={(n) => setGal({ ...gal, radiusLy: n })} testId="new-map-galaxy-radius" /></label>
-              <label title="The same variation and settings always make the same galaxy">Variation<span className="variation"><NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /><button type="button" className="small" onClick={() => setGal({ ...gal, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-galaxy-seed-again">⟳</button></span></label>
+              <label title="The same variation and settings always make the same galaxy">Variation<span className="variation"><NumberField min={1} step={1} value={gal.seed} onCommit={(n) => setGal({ ...gal, seed: Math.round(n) })} testId="new-map-galaxy-seed" /><button type="button" className="small icon-only" onClick={() => setGal({ ...gal, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-galaxy-seed-again"><Icon name="again" /></button></span></label>
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>
             </>}
           </div>
@@ -394,7 +395,7 @@ export function MapGallery() {
           <div className="two">
             <label>Stars<NumberField min={2} max={3000} step={1} value={inv.count} onCommit={(n) => setInv({ ...inv, count: Math.round(n) })} testId="new-map-invented-count" /></label>
             <label>Reaching (light-years)<NumberField min={5} max={5000} value={inv.radiusLy} onCommit={(n) => setInv({ ...inv, radiusLy: n })} testId="new-map-invented-radius" /></label>
-            <label title="The same variation and settings always make the same stars">Variation<span className="variation"><NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /><button type="button" className="small" onClick={() => setInv({ ...inv, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-invented-seed-again">⟳</button></span></label>
+            <label title="The same variation and settings always make the same stars">Variation<span className="variation"><NumberField min={1} step={1} value={inv.seed} onCommit={(n) => setInv({ ...inv, seed: Math.round(n) })} testId="new-map-invented-seed" /><button type="button" className="small icon-only" onClick={() => setInv({ ...inv, seed: newSeed() })} title="Another variation" aria-label="Another variation" data-testid="new-map-invented-seed-again"><Icon name="again" /></button></span></label>
             <label>Shape<select value={inv.shape} onChange={(e) => setInv({ ...inv, shape: e.target.value as 'sphere' | 'disc' })}><option value="sphere">A sphere round the home star</option><option value="disc">A flat disc</option></select></label>
           </div>
           <KindNote testId="new-map-invented-note" tip={"Mostly red dwarfs round a home star, named or numbered. Same seed, same stars."}></KindNote>

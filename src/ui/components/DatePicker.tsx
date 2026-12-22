@@ -7,6 +7,7 @@ import { type Instant, type Calendar, gregorian, stepDate } from '../../core-tim
 import { useOverPanels } from '../over-panels.ts';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { store } from '../store.ts';
+import { Icon } from './Icon.tsx';
 export { stepDate } from '../../core-time/index.ts';
 
 export function CalendarPopover({ value, onPick, onClose, testId, cal = gregorian }: { value: Instant; onPick: (t: Instant) => void; onClose: () => void; testId?: string; cal?: Calendar }) {
@@ -62,16 +63,16 @@ export function CalendarPopover({ value, onPick, onClose, testId, cal = gregoria
   return (
     <div className="date-popover" ref={box} tabIndex={-1} onKeyDown={key} data-testid={testId ?? 'date-popover'} onPointerDown={(e) => e.stopPropagation()}>
       <div className="date-popover-head">
-        <button className="small" title="A year earlier (Shift+Page Up)" onClick={() => setFocus(stepDate(focus, 'year', -1, cal))} data-testid="cal-year-back">«</button>
-        <button className="small" title="A month earlier (Page Up)" onClick={() => setFocus(stepDate(focus, 'month', -1, cal))} data-testid="cal-month-back">‹</button>
+        <button className="small icon-only" title="A year earlier (Shift+Page Up)" onClick={() => setFocus(stepDate(focus, 'year', -1, cal))} data-testid="cal-year-back"><Icon name="far-left" size={12} /></button>
+        <button className="small icon-only" title="A month earlier (Page Up)" onClick={() => setFocus(stepDate(focus, 'month', -1, cal))} data-testid="cal-month-back"><Icon name="left" size={12} /></button>
         <span className="date-popover-title">
           <select value={c.month} onChange={(e) => { const m = Number(e.target.value); setFocus(at(c.year, m, Math.min(c.day, cal.daysIn(c.year, m)))); }} data-testid="cal-month">
             {months.map((m) => <option key={m} value={m}>{cal.monthName(c.year, m)}</option>)}
           </select>
           <input value={yearText} onChange={(e) => setYearText(e.target.value)} onBlur={jumpYear} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); jumpYear(); } }} title={cal === gregorian ? 'Any year: 1450, 44 BCE' : `Any year: ${cal.yearLabel(12)}, ${cal.yearLabel(-11)}`} data-testid="cal-year" />
         </span>
-        <button className="small" title="A month later (Page Down)" onClick={() => setFocus(stepDate(focus, 'month', 1, cal))} data-testid="cal-month-forward">›</button>
-        <button className="small" title="A year later (Shift+Page Down)" onClick={() => setFocus(stepDate(focus, 'year', 1, cal))} data-testid="cal-year-forward">»</button>
+        <button className="small icon-only" title="A month later (Page Down)" onClick={() => setFocus(stepDate(focus, 'month', 1, cal))} data-testid="cal-month-forward"><Icon name="right" size={12} /></button>
+        <button className="small icon-only" title="A year later (Shift+Page Down)" onClick={() => setFocus(stepDate(focus, 'year', 1, cal))} data-testid="cal-year-forward"><Icon name="far-right" size={12} /></button>
       </div>
       <div className="date-grid" style={cols !== 7 ? { gridTemplateColumns: `repeat(${cols}, 1fr)` } : undefined}>
         {week && week.map((d, i) => <span key={`${d}${i}`} className="date-weekday" title={d}>{d.slice(0, 2)}</span>)}

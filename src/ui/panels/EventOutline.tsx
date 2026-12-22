@@ -17,6 +17,7 @@ import { eventFacts } from '../../domain/event-table.ts';
 import { outline, heldCount, visibleRows, parentOf, type OutlineNode } from '../../domain/event-outline.ts';
 import { fromStore, MS_PER_DAY } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
+import { Icon, Fold } from '../components/Icon.tsx';
 
 const fold = (id: string) => `ol:${id}`;
 /** (D501, scale-24) A chapter (a group's events) folded under its heading, in the Outline and the Table alike. */
@@ -100,7 +101,7 @@ export function EventOutlinePanel() {
         {shown.map((c) => (
           <Fragment key={c.id || 'none'}>
             <div className="ol-chapter" data-testid={`ol-chapter-${c.name}`} onClick={() => store.toggleCollapsed(chapterKey(c.id))} title={shut(c.id) ? 'Open: show its events' : 'Fold: hide its events'} aria-expanded={!shut(c.id)}>
-              <span className="twisty" aria-hidden="true">{shut(c.id) ? '▸' : '▾'}</span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {c.count} event{c.count === 1 ? '' : 's'}</span>
+              <span className="twisty" aria-hidden="true"><Fold open={!shut(c.id)} /></span><span className="swatch" style={{ background: c.color }} /> <b>{c.name}</b> <span className="muted">· {c.count} event{c.count === 1 ? '' : 's'}</span>
             </div>
             {c.rows.map((n) => {
               const e = byId.get(n.id)!;
@@ -112,9 +113,9 @@ export function EventOutlinePanel() {
                   onDoubleClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) setRenaming(e.id); }}
                   onContextMenu={(ev) => { const cur = s.chosen('event'); const sel = cur.includes(e.id) ? cur : [e.id]; if (!cur.includes(e.id)) s.pick('event', e.id, {}, ids); openMenu(ev, eventMenu(store.world!, sel), sel.length === 1 ? e.name : `${sel.length} events`); }}>
                   {held
-                    ? <button className="ol-twisty" aria-expanded={open} aria-label={open ? `Fold ${e.name}` : `Open ${e.name}`} onClick={() => setFolded(n.id, open)} data-testid={`ol-twisty-${e.name}`}>{open ? '▾' : '▸'}</button>
+                    ? <button className="ol-twisty" aria-expanded={open} aria-label={open ? `Fold ${e.name}` : `Open ${e.name}`} onClick={() => setFolded(n.id, open)} data-testid={`ol-twisty-${e.name}`}><Fold open={open} /></button>
                     : <span className="ol-twisty" />}
-                  {drawn.has(e.id) ? <span className="et-yes" title="Something is drawn into it">✓</span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}
+                  {drawn.has(e.id) ? <span className="et-yes" title="Something is drawn into it"><Icon name="check" size={12} /></span> : <span className="et-planned" title="Planned: nothing drawn into it yet" />}
                   {renaming === e.id
                     ? <input autoFocus defaultValue={e.name} onBlur={(ev) => rename(e, ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); else if (ev.key === 'Escape') setRenaming(null); }} data-testid="ol-rename" />
                     : <span className="ol-name">{e.name}{e.variant_group && !e.variant_active ? <span className="muted"> (inactive)</span> : null}</span>}

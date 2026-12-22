@@ -12,6 +12,7 @@ import { routeScene, routeTypesOf, routeTypeName, routeTitle, PLACE_KINDS, REGIO
 import { starMapSettings } from '../../world-model/star-map.ts';
 import { saveStarList } from './ImportStars.tsx';
 import { helpTextsOn, setHelpTexts } from '../help.ts';
+import { Icon } from '../components/Icon.tsx';
 
 /** The menu opened by right-clicking the map: actions for the star under the pointer (or the whole selection it belongs to), or for the empty place. */
 export function StarContextMenu() {
@@ -70,7 +71,7 @@ export function StarContextMenu() {
           const inAll = ids.every((id) => g.members.has(id));
           return (
             <button key={g.id} onClick={act(() => s.execute((w) => cmd.setStarGroupMembers(w, g.id, ids, !inAll)))} data-testid="menu-group">
-              <span className="tick">{inAll ? '✓' : ''}</span><span className="swatch" style={{ background: g.color }} /> {g.name}
+              <span className="tick">{inAll && <Icon name="check" size={12} />}</span><span className="swatch" style={{ background: g.color }} /> {g.name}
             </button>
           );
         })}
@@ -88,7 +89,7 @@ export function StarContextMenu() {
         {!many && <button onClick={act(() => s.centreOn(star))}>Centre the view here</button>}
         {/* (starmap-68) The rare ones under "More ▸" at the bottom. */}
         <details className="ctx-more" data-testid="menu-more">
-          <summary>More ▸</summary>
+          <summary>More <Icon name="right" size={12} /></summary>
           {!many && <button onClick={act(() => { toStars(); s.selectStars([star.id]); s.set({ dialog: 'reframe' }); })} title="Re-centre the whole map on this star: distances are then measured from it" data-testid="menu-make-centre">Make this the centre of the map…</button>}
           {many && <button onClick={act(() => { toStars(); s.set({ dialog: 'reframe' }); })} title="Lay the map's plane through these stars, or re-centre it" data-testid="menu-reframe">Lay the map flat through these stars…</button>}
         </details>

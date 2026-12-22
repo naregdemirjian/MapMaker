@@ -116,7 +116,7 @@ export function FieldToolOptions() {
           {num('at', 'windKmPerDay', 'km a day', 'How strong the wind is: how far it carries things in a day', 0, 10)}
         </>}
         {/* (D537, history-38) The timing folded under one button: the strip stays one line. */}
-        <FoldOut label={`Timing: ${lengthText(lifespan(src))} ▾`} title="How fast it rises, how long it lasts, how fast it fades" testId="field-timing">
+        <FoldOut label={`Timing: ${lengthText(lifespan(src))}`} title="How fast it rises, how long it lasts, how fast it fades" testId="field-timing">
         {num(flood ? 'Rises over' : 'Rises over', 'rise', 'days', flood ? 'How long the water takes to rise' : 'How long it takes to reach its peak (each place, from when it arrives)', 0, 0.5)}
         {num('Lasts', 'hold', 'days', 'How long it stays at its peak', 0, 1)}
         {num(flood ? 'Recedes, halving every' : 'Halves every', 'decay', 'days', 'Then it fades, halving every so many days (0: gone at once)', 0, 1)}
@@ -297,7 +297,7 @@ export function DisasterToolOptions() {
         </label>
       </>}
       {/* (D537, history-35) Ground and wind folded under one button. */}
-      <FoldOut label="Settings ▾" title="Where it lies and the wind" testId="disaster-settings">
+      <FoldOut label="Settings" title="Where it lies and the wind" testId="disaster-settings">
       <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
         <select value={look.ground} onChange={(e) => set({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-ground">
           <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>

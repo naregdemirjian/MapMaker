@@ -15,6 +15,7 @@ import { JobLine } from './Jobs.tsx';
 import { reliefSeconds, sayMinutes, learnTestPace } from '../planet-relief.ts';
 import { defaultWorkers } from '../planet-engine.ts';
 import { galaxyCardLine } from '../../space/galaxy-card-test.ts';
+import { Icon } from './Icon.tsx';
 
 /** What is kept of a run (its pictures only while the app runs). */
 interface Kept { at: number; result: DetailTestResult }
@@ -86,7 +87,7 @@ export function DetailTestDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={`modal detail-test${result ? ' has-result' : ''}`} role="dialog" aria-label="Test this computer for detailed planet maps" data-testid="detail-test-dialog">
-        <div className="modal-head"><h2>Test this computer for detailed planet maps</h2><button className="close" onClick={close} aria-label="Close" title="Close (a test under way goes on; it is in the status bar)">×</button></div>
+        <div className="modal-head"><h2>Test this computer for detailed planet maps</h2><button className="close icon-only" onClick={close} aria-label="Close" title="Close (a test under way goes on; it is in the status bar)"><Icon name="close" /></button></div>
         <HelpNote id="detail-test"><p className="muted">
           This makes a test planet (the same on every computer), times the calculations the detailed map needs on this
           computer, using all its processor's cores, and draws three of the planet's regions at four zooms so that you

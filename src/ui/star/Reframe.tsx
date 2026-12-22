@@ -12,6 +12,7 @@ import {
 import { centreName, type Star, type StarSeed } from '../../world-model/stars.ts';
 import { FieldPreview } from './FieldPreview.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { Icon } from '../components/Icon.tsx';
 
 type CentreChoice = 'keep' | 'star';
 type FacingChoice = 'keep' | 'galaxy' | 'plane' | 'free';
@@ -102,7 +103,7 @@ export function ReframeDialog() {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wider" role="dialog" aria-label="Centre and direction" data-testid="reframe-dialog">
-        <div className="modal-head"><h2>Centre and direction</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Centre and direction</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <p className="muted">Put another star at the middle of “{space.name}”, or turn and tilt its plane. Stars keep their true distances from each other; routes, places, regions, borders, areas drawn by hand, war fronts and the cameras of shots move with them. Undo puts everything back.</p>
         <div className="generator">
           <div className="generator-form">

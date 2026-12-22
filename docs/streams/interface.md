@@ -21,9 +21,10 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   user. When built it touches the frame (top bar, panels, keys), the map view and the start window; its planned events
   touch the Timeline page, which is area 10's: agree with it first.
 - 22 December 2026, **being built** ("Ok I want you to implement all of them"): the tidy-up (D654), then Plan mode
-  (D662), the workflow (D656), the timeline (D659). The tidy-up's stage 1 is in (D663): sizes, room and colours only from
-  the sets at the top of `src/ui/styles.css`, held by `test/ui-style.test.ts`. The frame changes under every area: take in
-  the joined copy before starting.
+  (D662), the workflow (D656), the timeline (D659). **The tidy-up is in** (D663 to D665): sizes, room and colours only from
+  the sets at the top of `src/ui/styles.css`, icons only drawn (`src/ui/components/Icon.tsx`), both held by
+  `test/ui-style.test.ts`; how a button, a field, a section and a form look: the blocks marked D664 and D665 there. The
+  frame changes under every area: take in the joined copy before starting. Plan mode is next.
 
 ## What the user asked for
 

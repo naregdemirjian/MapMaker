@@ -10,6 +10,7 @@ import { changeThings } from '../../domain/flat-stamps.ts';
 import { FIND_WHAT, hasKinds, findThings, ruleCount, keptQuestions, keepQuestion, dropQuestion, type Question } from '../../domain/flat-find.ts';
 import { chooseFlat, flatManyThings } from '../flat-tool.ts';
 import { Help } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 const BLOCK: Record<string, KindBlock> = { building: 'building', road: 'road', area: 'area' };
 const closed = (k: string) => k === 'building' || k === 'area' || k === 'lake';
@@ -93,7 +94,7 @@ export function FindOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }
             <div key={k.id} className="find-kept-row" data-testid={`find-kept-${k.name}`}>
               <button className="small link" onClick={() => { s.set({ flatTool: { ...s.flatTool, find: { q: k.q } } }); setCounted({ ...counted, [k.id]: true }); }} title="Ask this question again; its rules return above">{k.name}</button>
               <b data-testid={`find-kept-n-${k.name}`}>{n === null ? '…' : n.toLocaleString('en')}</b>
-              <button className="small link" onClick={() => s.execute((wd) => dropQuestion(wd, spaceId, k.id))} title="Let this question go" data-testid={`find-kept-out-${k.name}`}>×</button>
+              <button className="small link icon-only" onClick={() => s.execute((wd) => dropQuestion(wd, spaceId, k.id))} title="Let this question go" data-testid={`find-kept-out-${k.name}`}><Icon name="close" size={12} /></button>
             </div>
           );
         })}

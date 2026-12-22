@@ -13,6 +13,7 @@ import type { Reach } from '../../globe3d/far.ts';
 import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
+import { Icon } from './Icon.tsx';
 
 const FRAME_MS = 1000 / 60;
 
@@ -113,11 +114,11 @@ export function GlobePanel() {
                   { label: 'Previous eclipse of the Sun', run: () => void goToEclipse('solar', -1), testId: 'globe-eclipse-solar-prev' },
                   { label: 'Next eclipse of the Moon', run: () => void goToEclipse('lunar', 1), testId: 'globe-eclipse-lunar-next' },
                   { label: 'Previous eclipse of the Moon', run: () => void goToEclipse('lunar', -1), testId: 'globe-eclipse-lunar-prev' }] : []),
-              ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to ▾</button>
+              ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to <Icon name="down" size={12} /></button>
               <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far)).map((p): MenuItem => ({
                 label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
                 run: () => setGlobePath(g.path === p.id ? 'still' : p.id), testId: `globe-path-${p.id}`,
-              })))} data-testid="globe-camera" title="The camera's paths: each starts from where the camera is; chosen again, or the camera moved, it stops">Camera ▾</button>
+              })))} data-testid="globe-camera" title="The camera's paths: each starts from where the camera is; chosen again, or the camera moved, it stops">Camera <Icon name="down" size={12} /></button>
             </div>
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
@@ -162,7 +163,7 @@ export function GlobePanel() {
           <aside className="globe-sheet" data-testid="globe-sheet">
             <div className="globe-sheet-head">
               <b>{sheet === 'look' ? 'Globe look' : 'Pictures and films'}</b>
-              <button className="small" onClick={() => setSheet(null)} aria-label="Close" title="Close" data-testid="globe-sheet-close">×</button>
+              <button className="small icon-only" onClick={() => setSheet(null)} aria-label="Close" title="Close" data-testid="globe-sheet-close"><Icon name="close" size={12} /></button>
             </div>
             <div className="globe-sheet-body" key={sheet}>{sheet === 'look' ? <GlobeLookPanel /> : <GlobeSpeedPanel />}</div>
           </aside>
@@ -193,7 +194,7 @@ function EclipseNote({ e }: { e: NonNullable<GlobeUi['eclipse']> }) {
       <span className="globe-ecl-from">
         <button className={`small ${e.from === 'space' ? 'on' : ''}`} onClick={() => void seeEclipseFrom('space')} title={e.kind === 'solar' ? 'The Moon’s shadow on the Earth, from above' : 'The Moon in the Earth’s shadow, from near it'} data-testid="globe-eclipse-space">From space</button>
         <button className={`small ${e.from === 'ground' ? 'on' : ''}`} onClick={() => void seeEclipseFrom('ground')} title={e.kind === 'solar' ? 'From the ground where it is greatest, looking at the Sun' : 'From the ground with the Moon overhead'} data-testid="globe-eclipse-ground">From the ground</button>
-        <button className="small" onClick={forgetEclipse} title="Close this note" aria-label="Close" data-testid="globe-eclipse-close">×</button>
+        <button className="small icon-only" onClick={forgetEclipse} title="Close this note" aria-label="Close" data-testid="globe-eclipse-close"><Icon name="close" size={12} /></button>
       </span>
     </div>
   );
@@ -273,7 +274,7 @@ function KeptLooks({ looks }: { looks: GlobeUi['looks'] }) {
         {looks.map((l) => (
           <span key={l.name} className="globe-kept">
             <button className="small" title={`Show ${l.name} again`} onClick={() => showLook(l.name)} data-testid={`globe-kept-${l.name}`}>{l.name}</button>
-            <button className="small" title={`Forget ${l.name}`} aria-label={`Forget ${l.name}`} onClick={() => forgetLook(l.name)}>×</button>
+            <button className="small icon-only" title={`Forget ${l.name}`} aria-label={`Forget ${l.name}`} onClick={() => forgetLook(l.name)}><Icon name="close" size={12} /></button>
           </span>
         ))}
       </div>}
@@ -412,14 +413,14 @@ export function GlobeTimePanel() {
   if (!open && !s.speed) {
     return (
       <div className="globe-time globe-time-small" data-testid="globe-time">
-        <button className="small" onClick={() => setOpen(true)} title={`Sun and sky: the globe's own clock (its day, time and the Sun's place); Space runs it.${sky ? ` ${sky}.` : ''}`} data-testid="globe-clock-open">🕓 Sun and sky</button>
+        <button className="small" onClick={() => setOpen(true)} title={`Sun and sky: the globe's own clock (its day, time and the Sun's place); Space runs it.${sky ? ` ${sky}.` : ''}`} data-testid="globe-clock-open"><Icon name="clock" size={14} /> Sun and sky</button>
       </div>
     );
   }
   return (
     <div className="globe-time" data-testid="globe-time" title={sky}>
       <span className="globe-row-name" title="The globe's own clock: the light of the Sun and the sky, apart from the map's date">Sun and sky</span>
-      <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play">{s.speed ? '❚❚ Stop the clock' : '▶ Run the clock'}</button>
+      <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play"><Icon name={s.speed ? 'pause' : 'play'} size={12} /> {s.speed ? 'Stop the clock' : 'Run the clock'}</button>
       <select value={s.speed || pick} onChange={(e) => { const v = Number(e.target.value); setPick(v); if (s.speed) setGlobe({ speed: v }); }} title="How fast the clock runs" data-testid="globe-speed">
         {SPEEDS.map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
       </select>
@@ -433,7 +434,7 @@ export function GlobeTimePanel() {
       <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span>
       {own && stats && <span className="muted globe-sun">the Sun over {place(stats.sunLon, stats.sunLat)}</span>}
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
-      {!s.speed && <button className="small" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close">×</button>}
+      {!s.speed && <button className="small icon-only" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close"><Icon name="close" size={12} /></button>}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function DivideOptions({ f: _f }: { f: FlatSettings }) {
       </span>
       {t.way === 'cut' ? (
         <span className="muted" data-testid="divide-hint">{n ? `${n} point${n === 1 ? '' : 's'} · Enter or double-click cuts, Backspace takes one back, Esc gives up`
-          : <>Click across the area, outside to outside; double-click cuts. <Help text="Start and end outside the area; double-click cuts. Locked areas stay whole." /></>}</span>
+          : <>Click across the area, outside to outside; double-click cuts.{'\u00a0'}<Help text="Start and end outside the area; double-click cuts. Locked areas stay whole." /></>}</span>
       ) : <>
         {made && <span className="muted" data-testid="divide-made">{made.lots.length.toLocaleString('en')} lot{made.lots.length === 1 ? '' : 's'}{made.lots.length ? ` · usually ${Math.round(made.usual).toLocaleString('en')} m²` : ''}{t.lines ? ` · ${made.lines.length.toLocaleString('en')} line${made.lines.length === 1 ? '' : 's'} between` : ''}</span>}
         {!place ? <span className="muted" data-testid="divide-hint">Click a block or area to divide.</span> : <>

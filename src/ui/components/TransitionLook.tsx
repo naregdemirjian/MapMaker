@@ -12,6 +12,7 @@ import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { gregorian, lerp, NEG_INF, type Instant } from '../../core-time/index.ts';
 import { TRANSITION_LOOKS, withTransitionLook, DEFAULT_TRANSITIONS, type ShotTransitions } from '../../presentation/sequence.ts';
 import { NumberField } from '../inputs.tsx';
+import { Icon } from './Icon.tsx';
 
 interface Sample { world: World; engine: Engine; space: string; layer: string; start: Instant; end: Instant }
 let sample: Sample | null = null;
@@ -128,7 +129,7 @@ function Amount({ label, value, def, hint, onDraft, onCommit, testId }: { label:
         <span className="muted amount-value">{shown}</span>
         {/* (present-87, D528) Back to the look's own value, as the other values have. */}
         <button type="button" className="reset-default" disabled={Math.round(value * 100) === Math.round(def * 100) && drag === null} title={`Back to ${Math.round(def * 100)}`} aria-label={`Back to ${Math.round(def * 100)}`} data-testid={`${testId}-reset`}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(null); onDraft(null); onCommit(def); }}>↺</button>
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(null); onDraft(null); onCommit(def); }}><Icon name="reset" size={12} /></button>
       </span>
     </label>
   );

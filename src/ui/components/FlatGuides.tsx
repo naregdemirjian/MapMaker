@@ -7,6 +7,7 @@ import { setFlat, formatLength, type FlatSettings, type Guide } from '../../doma
 import { guideName, partsOf } from '../../domain/flat-guides.ts';
 import type { FlatToolState } from '../flat-tool-state.ts';
 import { Help, HelpNote } from './Help.tsx';
+import { Icon } from './Icon.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const DRAW: Array<[FlatToolState['guides']['draw'], string, string]> = [
@@ -52,7 +53,7 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
               <div key={g.id} className={`guide-row ${sym ? 'on' : ''}`} data-testid={`guide-${i}`}>
                 <div className="guide-head">
                   <b>{guideName(g, fmt)}</b>
-                  <button className="small" onClick={() => save({ guides: f.guides.filter((x) => x.id !== g.id) }, 'Take a guide away')} title={sym ? 'Take this guide away: symmetry ends with it, and each part is its own' : 'Take this guide away'} aria-label="Take this guide away" data-testid={`guide-delete-${i}`}>×</button>
+                  <button className="small icon-only" onClick={() => save({ guides: f.guides.filter((x) => x.id !== g.id) }, 'Take a guide away')} title={sym ? 'Take this guide away: symmetry ends with it, and each part is its own' : 'Take this guide away'} aria-label="Take this guide away" data-testid={`guide-delete-${i}`}><Icon name="close" size={12} /></button>
                 </div>
                 <div className="guide-set">
                   {g.kind === 'ways' && <>
@@ -72,7 +73,7 @@ export function GuideOptions({ f, spaceId }: { f: FlatSettings; spaceId: string 
           })}
         </div>
       )}
-      {on ? <SymmetryNote f={f} full /> : <HelpNote id="tool-symmetry" times={0}><span>For symmetry: draw ways or a line, then press its "Symmetry". <Help text="Draw ways round a centre or a mirror line, then press its Symmetry button." /></span></HelpNote>}
+      {on ? <SymmetryNote f={f} full /> : <HelpNote id="tool-symmetry" times={0}><span>For symmetry: draw ways or a line, then press its "Symmetry".{'\u00a0'}<Help text="Draw ways round a centre or a mirror line, then press its Symmetry button." /></span></HelpNote>}
     </div>
   );
 }

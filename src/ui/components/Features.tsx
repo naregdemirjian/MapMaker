@@ -27,6 +27,8 @@ import { FIELD_TYPES, type FieldType } from '../../domain/fields.ts';
 import { PicturesSection } from './Pictures.tsx';
 import { Keyed } from './Keyed.tsx';
 import { useEscapeCloses, useAnswerKeys } from '../keys.ts';
+import { Icon } from './Icon.tsx';
+import { asRow } from '../rows.ts';
 
 const KIND_NAME: Record<FeatureKind, { one: string; many: string; example: string }> = {
   area: { one: 'area', many: 'Areas', example: 'claims, influence zones, occupied zones' },
@@ -202,7 +204,7 @@ export function FeaturePrompt({ p }: { p: Extract<PendingEdit, { kind: 'feature'
     // (D537, history-4) At the side of the map, the map left bright, as Advance's question is.
     <div className="modal-back side">
       <div className="modal" role="dialog" aria-label="feature" data-testid="feature-prompt">
-        <div className="modal-head"><h2>{feature ? `A new shape for “${feature.name}”` : `A new ${what} on “${layer?.name ?? ''}”`}</h2><button className="close" onClick={aside} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>{feature ? `A new shape for “${feature.name}”` : `A new ${what} on “${layer?.name ?? ''}”`}</h2><button className="close icon-only" onClick={aside} aria-label="Close"><Icon name="close" /></button></div>
         {!feature && <>
           <label>Name<input autoFocus value={name} onChange={(ev) => setName(ev.target.value)} data-testid="feature-name" /></label>
           <label>Belongs to (optional; its colour follows)
@@ -411,7 +413,7 @@ export function FeaturePanel({ id }: { id: string }) {
             <span className="row-tools">
               {x.t.day !== -Infinity && <button className="small" onClick={() => s.setTime(x.t)}>Go to</button>}
               {!inEvent && x.t.day !== -Infinity && x.parts && x === steps[0] && <button className="small" title="Shown from the beginning of time instead of from this date" onClick={() => s.execute((wd) => cmd.shapeFromBeginning(wd, x.effectId))}>From the beginning</button>}
-              {steps.length > 1 && <button className="remove-x" title="Remove this step" aria-label="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}>×</button>}
+              {steps.length > 1 && <button className="remove-x icon-only" title="Remove this step" aria-label="Remove this step" onClick={() => s.execute((wd) => cmd.deleteEffect(wd, x.effectId))}><Icon name="close" size={12} /></button>}
             </span>
             {/* In an event with a length, the shape can appear over it (D79). */}
             {inEvent && x.parts && ev!.end_day !== null && kind && (
@@ -467,7 +469,7 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
               const color = featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null);
               const sel = s.selection?.kind === 'feature' && s.selection.id === f.id;
               return (
-                <div key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })}
+                <div {...asRow} key={f.id} className={`row ${sel ? 'sel' : ''} ${here.has(f.id) ? '' : 'dim'}`} onClick={() => s.set({ selection: { kind: 'feature', id: f.id } })}
                   // (D537, history-47) A double-click goes there, and to a date when it is there.
                   onDoubleClick={() => showOnMap('feature', f.id)}
                   // (D538, history-103) Its own right-click menu, as countries and events have.
@@ -521,7 +523,7 @@ export function NewLayerDialog() {
   return (
     <div className="modal-back" onPointerDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal" role="dialog" aria-label="New layer" data-testid="new-layer-dialog">
-        <div className="modal-head"><h2>New layer</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>New layer</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         {kinds.map((k) => (
           <div key={k.id} className={`choice ${kind === k.id ? 'on' : ''}`} onClick={() => setKind(k.id)} data-testid={`layer-kind-${k.id}`}>
             <b>{k.name}</b>

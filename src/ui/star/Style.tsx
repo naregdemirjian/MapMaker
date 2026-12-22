@@ -22,6 +22,9 @@ import { PALETTES, paletteColours, alikePairs, SIGHT_WORDS } from '../../star-lo
 import { routeScene, routeTypesOf, routeTypeName, routeTitle } from '../../world-model/routes.ts';
 import { placeTitle, regionTitle } from './Routes.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { Icon, type IconName } from '../components/Icon.tsx';
+
+const CAT_ICONS: Record<CategoryId, IconName> = { background: 'picture', grid: 'grid', stars: 'stars', names: 'text', territory: 'half', routes: 'curve', places: 'key', legend: 'list', depth: 'depth', motion: 'arrow-right' };
 
 /** Choices for hiding faint stars (by absolute magnitude; the Sun is 4.85). */
 const STAR_LIMITS: Array<{ value: number | null; name: string }> = [
@@ -89,7 +92,7 @@ function Control({ field, scopes, star }: ControlProps) {
   const from = shown.own ? (scope.level === 'map' ? 'Changed for this map. ' : 'Set here. ') : scope.level === 'map' ? '' : `${FROM_WORDS[shown.from]}. `;
   const title = `${field.hint}.${from ? `\n${from.trim()}` : ''}`;
   const reset = shown.own
-    ? <button className="look-reset" title={scope.level === 'map' ? 'Reset: back to the theme’s value' : 'Reset: back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}>↺</button>
+    ? <button className="look-reset icon-only" title={scope.level === 'map' ? 'Reset: back to the theme’s value' : 'Reset: back to what it would be without this'} onClick={() => write(undefined)} data-testid={`${id}-reset`}><Icon name="reset" /></button>
     : <span className="look-reset none" />;
   let body: React.ReactNode;
   if (field.type === 'num') {
@@ -234,7 +237,7 @@ export function ThemeGallery() {
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="modal gallery" data-testid="theme-gallery">
-        <div className="modal-head"><h2>Themes</h2><button className="close" onClick={close} title="Close">×</button></div>
+        <div className="modal-head"><h2>Themes</h2><button className="close icon-only" onClick={close} title="Close"><Icon name="close" /></button></div>
         <p className="muted">Each picture is this map, as it stands, drawn with that theme. Click one to use it. {changes > 0 ? <>The {changes === 1 ? 'one change' : `${changes} changes`} you made to the present theme {changes === 1 ? 'goes' : 'go'} with it (Undo brings {changes === 1 ? 'it' : 'them'} back); what you set for single stars, groups and powers stays.</> : <>What you set for single stars, groups and powers stays.</>}</p>
         <div className="theme-grid">
           {themes.map((t) => (
@@ -294,7 +297,7 @@ function ThemeCard() {
         {changes > 0 && (
           <div className="small" data-testid="theme-changes">
             <span className="look-dot" /> {changes === 1 ? 'One setting changed' : `${changes} settings changed`} on this map ·{' '}
-            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset">↺ Reset to the theme</button>
+            <button className="link" onClick={() => s.execute((w) => cmd.applyTheme(w, s.spaceId, saved.theme))} title="Take back every change made to the theme on this map" data-testid="theme-reset"><Icon name="reset" size={12} /> Reset to the theme</button>
           </div>
         )}
         <div className="buttons">
@@ -358,7 +361,7 @@ export function StyleLists() {
             const n = changedIn(c.id);
             return (
               <div key={c.id} className={`row cat${picked && s.styleCat === c.id ? ' sel' : ''}`} onClick={() => s.set({ styleCat: c.id, selection: null })} title={c.note} data-testid={`style-cat-${c.id}`}>
-                <span className="cat-icon">{c.icon}</span>
+                <span className="cat-icon"><Icon name={CAT_ICONS[c.id]} /></span>
                 <span className="grow"><span className="cat-name">{c.name}</span><span className="cat-note">{c.note}</span></span>
                 {n > 0 && <span className="look-dot" title={`${n} changed on this map`} />}
               </div>
@@ -430,7 +433,7 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
         {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
       </select></label>
       <h4>The slice of space</h4>
-      <p className="muted small"><Help text="A slice of space at a chosen height; Side view shows it from the side." label="About the slice" /></p>
+      <p className="muted small"><Help said text="A slice of space at a chosen height; Side view shows it from the side." label="About the slice" /></p>
       <label title="Show every star, or only the stars inside the slice: the others can be dimmed or left out altogether (their names and the routes to them go with them)">Stars outside the slice<select data-testid="star-slab" value={cfg.slab} onChange={(e) => opt({ slab: e.target.value as StarMapSettings['slab'] }, 'Change which stars the slice shows')}>
         <option value="off">Shown as ever</option>
         <option value="faint">Dimmed</option>
@@ -515,7 +518,7 @@ function CategoryPanel() {
   const kindName = routeKind ? routeTypeName(types, routeKind) : '';
   return (
     <div className="panel style-panel" data-testid="style-panel">
-      <h3><span className="cat-icon">{cat.icon}</span> {cat.name}</h3>
+      <h3><span className="cat-icon"><Icon name={CAT_ICONS[cat.id]} /></span> {cat.name}</h3>
       <p className="muted small">{cat.note}.</p>
       {tabs && (
         <div className="seg fill" data-testid="style-kinds">
@@ -566,7 +569,7 @@ function StarsLookPanel({ stars }: { stars: Star[] }) {
   return (
     <div className="panel style-panel" data-testid="star-look-panel">
       <h3>{stars.length === 1 ? `The look of ${first.name}` : `The look of ${stars.length} stars`}</h3>
-      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back"><Icon name="arrow-left" size={12} /> Back to the map’s settings</button></div>
       <p className="muted small">{stars.length === 1 ? <Help text="Only this star; the rest comes from its groups, rank and the map." label="About this star's look" /> : `Whatever you change here is set for each of the ${stars.length} stars, as one step. The values shown are those of ${first.name}.`}</p>
       <ItemActions scopes={scopes} sort="star" />
       <Controls fields={fields} scopes={scopes} star={{ rank: first.rank, groups }} more={s.styleMore} />
@@ -584,7 +587,7 @@ function GroupLookPanel({ id }: { id: string }) {
   return (
     <div className="panel style-panel" data-testid="group-look-panel">
       <h3><span className="swatch big" style={{ background: g.color }} /> The look of “{g.name}”</h3>
-      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back"><Icon name="arrow-left" size={12} /> Back to the map’s settings</button></div>
       <p className="muted small">What the {g.members.size} {g.members.size === 1 ? 'star' : 'stars'} of this group change. A group wins over a star’s rank; a single star’s own look wins over its groups.</p>
       <ItemActions scopes={[scope]} sort="star" />
       <div className="look-group">
@@ -608,8 +611,8 @@ function PowerLookPanel({ id }: { id: string }) {
   return (
     <div className="panel style-panel" data-testid="power-look-panel">
       <h3><span className="swatch big" style={{ background: e.color }} /> The look of {e.name}</h3>
-      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
-      <p className="muted small"><Help text="Only this power, on this map; the rest follows the map's settings." label="About this power's look" /></p>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back"><Icon name="arrow-left" size={12} /> Back to the map’s settings</button></div>
+      <p className="muted small"><Help said text="Only this power, on this map; the rest follows the map's settings." label="About this power's look" /></p>
       <ItemActions scopes={[scope]} sort="power" />
       <div className="look-group">
         <h4>The power itself</h4>
@@ -644,7 +647,7 @@ function ThingLookPanel({ thing }: { thing: { kind: 'route' | 'place' | 'region'
   return (
     <div className="panel style-panel" data-testid="thing-look-panel">
       <h3>The look of {name}</h3>
-      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back">← Back to the map’s settings</button></div>
+      <div className="buttons back-top"><button className="link" onClick={() => s.set({ selection: null })} data-testid="style-back"><Icon name="arrow-left" size={12} /> Back to the map’s settings</button></div>
       <p className="muted small">{note}</p>
       <ItemActions scopes={[scope]} sort={thing.kind} />
       {route && <div className="buttons"><button className="link" onClick={() => s.set({ selection: null, styleCat: 'routes', styleRouteKind: route.type })} data-testid="style-route-kind-link">Style every {kindName} instead</button></div>}
@@ -677,7 +680,7 @@ export function StyleOptions() {
   const sel = s.selection;
   return (
     <div className="toolbar options" data-testid="tool-options">
-      <span className="muted"><Help text="How this map is drawn, here and in every shot and export." label="About the style" /></span>
+      <span className="muted"><Help said text="How this map is drawn, here and in every shot and export." label="About the style" /></span>
       {scene.groups.length > 0 && (
         <label className="inline">Style a group
           <select value={sel?.kind === 'starGroup' ? sel.id : ''} onChange={(e) => s.set({ selection: e.target.value ? { kind: 'starGroup', id: e.target.value } : null })} data-testid="style-group-pick">

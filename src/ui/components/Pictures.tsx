@@ -6,6 +6,7 @@ import { useStore } from '../store.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
+import { Icon } from './Icon.tsx';
 
 export function PicturesSection({ holder }: { holder: cmd.PictureHolder }) {
   const s = useStore();
@@ -40,7 +41,7 @@ export function PicturesSection({ holder }: { holder: cmd.PictureHolder }) {
           {list.map((f, i) => (
             <div key={`${f}-${i}`} className="picture">
               <img src={assetUrl(f)} alt="" onClick={() => setBig(f)} data-testid="picture-thumb" />
-              <button className="small danger" title="Remove this picture" onClick={() => s.execute((w) => cmd.setPictures(w, holder, list.filter((_, j) => j !== i)))}>×</button>
+              <button className="small danger icon-only" title="Remove this picture" onClick={() => s.execute((w) => cmd.setPictures(w, holder, list.filter((_, j) => j !== i)))}><Icon name="close" size={12} /></button>
             </div>
           ))}
         </div>

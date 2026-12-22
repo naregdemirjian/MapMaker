@@ -7,6 +7,7 @@ import { transformThings, boxOfThings } from '../../domain/flat-stamps.ts';
 import { chosenOnScreen, chooseFlat, deleteFlat, pasteCopied, flatTakes } from '../flat-tool.ts';
 import { kindOptions } from './FlatKinds.tsx';
 import type { View } from '../../render-engine/camera.ts';
+import { Icon } from './Icon.tsx';
 
 export function FlatChosenBar({ view, frame }: { view: View; frame: { x: number; y: number; w: number; h: number } }) {
   const s = useStore();
@@ -33,8 +34,8 @@ export function FlatChosenBar({ view, frame }: { view: View; frame: { x: number;
       {kind && one && <select value={kind.value} disabled={one.props.locked === true} onChange={(e) => s.execute((w) => updateThing(w, one.id, { props: { [kind.prop]: e.target.value, ...(kind.block === 'road' ? { width: undefined } : {}) } }, kind.label))} title="Its kind" aria-label="Its kind" data-testid="chosen-bar-kind">{kindOptions(s.world!, kind.block, one.props[kind.prop])}</select>}
       <button className="small" onClick={() => pasteCopied(ids)} title={`A copy beside ${word}, chosen: drag it where it belongs (Ctrl+C, Ctrl+V)`} data-testid="chosen-bar-copy">Copy</button>
       {!screenPic && <>
-        <button className="small" disabled={!free.length} onClick={() => turn(-BAR_TURN)} title={`Turn ${word} ${BAR_TURN}° to the left (more ways to turn and resize: its settings at the right)`} aria-label={`Turn ${BAR_TURN}° left`} data-testid="chosen-bar-turn-left">↺</button>
-        <button className="small" disabled={!free.length} onClick={() => turn(BAR_TURN)} title={`Turn ${word} ${BAR_TURN}° to the right`} aria-label={`Turn ${BAR_TURN}° right`} data-testid="chosen-bar-turn-right">↻</button>
+        <button className="small icon-only" disabled={!free.length} onClick={() => turn(-BAR_TURN)} title={`Turn ${word} ${BAR_TURN}° to the left (more ways to turn and resize: its settings at the right)`} aria-label={`Turn ${BAR_TURN}° left`} data-testid="chosen-bar-turn-left"><Icon name="reset" size={12} /></button>
+        <button className="small icon-only" disabled={!free.length} onClick={() => turn(BAR_TURN)} title={`Turn ${word} ${BAR_TURN}° to the right`} aria-label={`Turn ${BAR_TURN}° right`} data-testid="chosen-bar-turn-right"><Icon name="turn" /></button>
       </>}
       <button className="small danger" disabled={!free.length} onClick={() => { const keep = things.filter((t) => t.props.locked === true).map((t) => t.id); if (deleteFlat(ids)) { if (one) s.set({ selection: null }); else chooseFlat(keep); } }} title={free.length ? `Delete ${word} (Delete key; Undo brings ${word} back)` : 'Locked: unlock in its settings first'} data-testid="chosen-bar-delete">Delete</button>
     </div>

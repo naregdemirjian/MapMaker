@@ -12,6 +12,7 @@ import { fmt } from '../inputs.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { keptKind } from '../drafts.ts';
 import { useForm, useField, LeftOff } from './Kept.tsx';
+import { Icon } from './Icon.tsx';
 
 let loading: Promise<TodayPlace[]> | null = null;
 export const loadPlaces = () => (loading ??= fetch('data/natural-earth/places-10m.json').then(async (r) => decodePlaces(await r.json() as PlacesFile)));
@@ -102,9 +103,9 @@ export function AddCitiesDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal wide" role="dialog" aria-label="Add today's cities" data-testid="add-cities">
-        <div className="modal-head"><h2>Add today's cities</h2><button className="close" onClick={close} aria-label="Close">×</button></div>
+        <div className="modal-head"><h2>Add today's cities</h2><button className="close icon-only" onClick={close} aria-label="Close"><Icon name="close" /></button></div>
         <LeftOff draft={form} />
-        <p className="muted"><Help text={'7,289 present-day cities (Natural Earth), editable like yours; narrow later in What the map shows.'} /></p>
+        <p className="muted"><Help said label="About these cities" text={'7,289 present-day cities (Natural Earth), editable like yours; narrow later in What the map shows.'} /></p>
         {error && <p className="error">{error}</p>}
         {!all && !error && <p className="muted">Loading…</p>}
         {all && <>

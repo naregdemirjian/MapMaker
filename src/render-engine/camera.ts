@@ -136,6 +136,13 @@ function nearSideOnly(p: GeoProjection, lon0: number, lat0: number): GeoProjecti
  * east and west it carries on round), and kept from showing past a pole. Other cameras as they are.
  */
 export function fillingCamera(cam: Camera, width: number, height: number): Camera {
+  return onMap(cam, width, height, true);
+}
+/** (D665) A camera at the zoom it has, moved north or south only as far as leaves no empty band over a pole (a map less tall than the frame: as it is). */
+export function keptOnMap(cam: Camera, width: number, height: number): Camera {
+  return onMap(cam, width, height, false);
+}
+function onMap(cam: Camera, width: number, height: number, fill: boolean): Camera {
   if (!(width > 0 && height > 0) || (cam.projection !== 'equirectangular' && cam.projection !== 'equalEarth' && cam.projection !== 'naturalEarth')) return cam;
   const mid = meridianOf(cam);
   const p = factories[cam.projection]().rotate([-mid, 0]).scale(1).translate([0, 0]);
@@ -143,7 +150,9 @@ export function fillingCamera(cam: Camera, width: number, height: number): Camer
   if (!a || !b || !top || !bottom) return cam;
   const worldW = Math.abs(b[0] - a[0]), worldH = Math.abs(bottom[1] - top[1]);
   const base = (width * 0.96) / worldW;
-  const zoom = Math.max(cam.zoom, Math.log2(height / (base * worldH)));
+  const fills = Math.log2(height / (base * worldH));
+  if (!fill && cam.zoom < fills) return cam;
+  const zoom = Math.max(cam.zoom, fills);
   // (Then no further north or south than leaves the frame on the map.)
   const half = height / 2 / (base * Math.pow(2, zoom));
   const yc = p([mid, Math.max(-89.9, Math.min(89.9, cam.lat))])?.[1] ?? 0;

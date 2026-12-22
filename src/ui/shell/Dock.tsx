@@ -15,6 +15,7 @@ import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
+import { Icon, Fold } from '../components/Icon.tsx';
 
 // ---- each panel's own element, moved to where its tab is
 const hosts = new Map<PanelId, HTMLDivElement>();
@@ -206,7 +207,7 @@ function Edge({ node, index }: { node: DockSplit; index: number }) {
       // (shell-62) A clumsy resize undone in one go: the two sides back to their sizes in the saved (else the first) layout.
       onDoubleClick={() => { if (near) return; const p = store.dockKey(), saved = store.docks[p].saved; store.setDock(resetSizesAt(store.dockNow(), node.id, index, ...(saved ? [saved] : []), defaultDock(p), homeDock(p))); }}>
       {fold && <button className={`dock-fold ${fold.side}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.foldColumn(fold.node.id, true)}
-        aria-label={`Fold ${namesIn(fold.node)}`} title={`Fold this column to a thin strip (${namesIn(fold.node)}); a click on the strip opens it again`} data-testid={`dock-fold-${fold.node.id}`}>{fold.side === 'left' ? '‹' : '›'}</button>}
+        aria-label={`Fold ${namesIn(fold.node)}`} title={`Fold this column to a thin strip (${namesIn(fold.node)}); a click on the strip opens it again`} data-testid={`dock-fold-${fold.node.id}`}><Icon name={fold.side === 'left' ? 'left' : 'right'} size={12} /></button>}
     </div>
   );
 }
@@ -244,7 +245,7 @@ function FoldedStrip({ node, side }: { node: DockNode; side: 'left' | 'right' | 
   const names = namesIn(node);
   return (
     <button className={`dock-folded ${side}`} onClick={() => store.foldColumn(node.id, false)} title={`Open again: ${names}`} aria-label={`Open ${names}`} data-testid={`dock-folded-${node.id}`}>
-      <span className="dock-folded-sign" aria-hidden="true">{side === 'left' ? '›' : side === 'right' ? '‹' : '▸'}</span>
+      <span className="dock-folded-sign" aria-hidden="true"><Icon name={side === 'right' ? 'left' : 'right'} size={12} /></span>
       <span className="dock-folded-names">{names}</span>
     </button>
   );
@@ -344,14 +345,15 @@ function NodeView({ node, page, top, inCol = false }: { node: DockNode; page: Pa
 
 /**
  * A group's row of tabs. Tabs keep their width: more than fit, the row scrolls (the wheel scrolls it; the tab in front is
- * kept in view), and the group's menu lists them all. Where tabs are cut off, an arrow on that side says so and
- * scrolls to them.
+ * kept in view), and the group's menu, a » while some are out of sight, lists them all.
  */
 function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFloat; page: Page; onEmptyPress?: (e: React.PointerEvent<HTMLDivElement>) => void; shut?: boolean | null }) {
   const floating = store.dockNow().floats.some((f) => f.id === holder.id);
   // (A narrow panel alone shows a grip for a tab; the Tools panel as wide as a flat map's building tools, D390, its name.)
   const wide = buildToolsLeft(useStore()) && holder.active === 'tools';
   const lone = holder.panels.length === 1 && (panelInfo(holder.panels[0])?.minW ?? MIN_W) < 80 && !wide;
+  // (D665) The Time bar alone in its group needs no row above it: its grip, × and ≡ stand at the bar's own right end.
+  const inBar = !floating && holder.panels.length === 1 && holder.panels[0] === 'timebar';
   const strip = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = strip.current, on = el?.querySelector<HTMLElement>('.dock-tab.on');
@@ -360,14 +362,15 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
     if (l < el.scrollLeft) el.scrollLeft = l;
     else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth;
   }, [holder.active, holder.panels.length]);
-  // Tabs out of sight on either side: [left, right].
-  const [cut, setCut] = useState<[boolean, boolean]>([false, false]);
+  // (D665) One row always: the tabs that do not fit whole are not shown, and the group's menu becomes a ».
+  const [cut, setCut] = useState<PanelId[]>([]);
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
     const look = () => {
-      const l = el.scrollLeft > 1, r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setCut((c) => (c[0] === l && c[1] === r ? c : [l, r]));
+      const l = el.scrollLeft - 1, r = el.scrollLeft + el.clientWidth + 1;
+      const now = holder.panels.filter((_, i) => { const t = el.children[i] as HTMLElement | undefined; return !!t && (t.offsetLeft < l || t.offsetLeft + t.offsetWidth > r); });
+      setCut((c) => (c.join() === now.join() ? c : now));
     };
     look();
     const ro = new ResizeObserver(look);
@@ -375,8 +378,7 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
     for (const t of el.children) ro.observe(t);
     el.addEventListener('scroll', look);
     return () => { ro.disconnect(); el.removeEventListener('scroll', look); };
-  }, [holder.panels.length, holder.active]);
-  const slide = (dir: -1 | 1) => { const el = strip.current; if (el) el.scrollBy({ left: dir * Math.max(60, el.clientWidth * 0.7), behavior: 'smooth' }); };
+  }, [holder.panels.join(), holder.active]);
   const menu = (e: React.MouseEvent) => {
     const p = holder.active;
     // (D501, history-9, timeline-74) The panels whose place is this group but which are closed now (History's Layers,
@@ -411,26 +413,24 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
   return (
     <div className={`dock-tabs ${lone ? 'lone' : ''}`} onPointerDown={empty} onDoubleClick={dbl}>
-      {!lone && cut[0] && <button className="dock-tab-more" aria-label="Tabs to the left" title="More tabs this way" data-testid="dock-tabs-left" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(-1)}>‹</button>}
       <div className="dock-tab-strip" role="tablist" ref={strip} onWheel={(e) => { if (strip.current) strip.current.scrollLeft += e.deltaY || e.deltaX; }}>
         {holder.panels.map((p) => {
           const title = panelTitle(p, page), on = p === holder.active;
           return (
-            <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}`} title={lone ? `Drag to move the ${title.toLowerCase()} (with Ctrl held: to float them); right-click to float or close them` : `${panelInfo(p)?.hint ?? title}. Drag to move it (with Ctrl held: to float it).`} data-testid={`dock-tab-${p}`}
+            <div key={p} role="tab" tabIndex={0} aria-selected={on} className={`dock-tab ${on ? 'on' : ''}${cut.includes(p) ? ' cut' : ''}`} title={lone || inBar ? `Drag to move the ${title.toLowerCase()} (with Ctrl held: to float them); right-click to float or close them` : `${panelInfo(p)?.hint ?? title}. Drag to move it (with Ctrl held: to float it).`} data-testid={`dock-tab-${p}`}
               // (shell-60) The grip of a narrow panel (the tools) has the ≡ menu of the others on a right click.
               onContextMenu={lone ? (e) => { e.preventDefault(); menu(e); } : undefined}
               onPointerDown={(e) => pressTab(e, p, holder.id)} onDoubleClick={() => store.toggleBigPanel(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
-              <span className="dock-tab-name">{lone ? '⋮⋮' : title}</span>
+              <span className="dock-tab-name">{lone || inBar ? <Icon name="grip" size={12} /> : title}</span>
               {/* (shell-59) The × of any tab under the pointer, not only the one in front. */}
-              {!lone && closableOn(p, page) && <button className={`dock-tab-close${on ? '' : ' hover-only'}`} aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
-                onPointerDown={(e) => e.stopPropagation()} onClick={() => closeWithNote([p])}>×</button>}
+              {!lone && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
+                onPointerDown={(e) => e.stopPropagation()} onClick={() => closeWithNote([p])}><Icon name="close" size={12} /></button>}
             </div>
           );
         })}
       </div>
-      {!lone && cut[1] && <button className="dock-tab-more" aria-label="Tabs to the right" title="More tabs this way" data-testid="dock-tabs-right" onPointerDown={(e) => e.stopPropagation()} onClick={() => slide(1)}>›</button>}
-      {!lone && shut != null && <button className="dock-shut-button" aria-label={shut ? 'Open the group' : 'Fold the group to its tabs'} title={shut ? 'Open this group again' : 'Fold this group down to its tabs (a click opens it again)'} data-testid={`dock-shut-${holder.panels[0]}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.shutGroup(holder.panels[0], !shut)}>{shut ? '▸' : '▾'}</button>}
-      {!lone && <button className="dock-menu-button" aria-label="Panel menu" title={holder.panels.length > 1 ? 'The panels of this group; float or close one' : 'Float or close this panel'} data-testid={`dock-menu-${holder.active}`} onPointerDown={(e) => e.stopPropagation()} onClick={menu}>≡</button>}
+      {!lone && shut != null && <button className="dock-shut-button icon-only" aria-label={shut ? 'Open the group' : 'Fold the group to its tabs'} title={shut ? 'Open this group again' : 'Fold this group down to its tabs (a click opens it again)'} data-testid={`dock-shut-${holder.panels[0]}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => store.shutGroup(holder.panels[0], !shut)}><Fold open={!shut} /></button>}
+      {!lone && <button className={`dock-menu-button icon-only${cut.length ? ' more' : ''}`} aria-label="Panel menu" title={cut.length ? `More tabs: ${cut.map((q) => panelTitle(q, page)).join(', ')}` : holder.panels.length > 1 ? 'The panels of this group; float or close one' : 'Float or close this panel'} data-testid={`dock-menu-${holder.active}`} onPointerDown={(e) => e.stopPropagation()} onClick={menu}><Icon name={cut.length ? 'far-right' : 'menu'} /></button>}
     </div>
   );
 }
@@ -444,7 +444,7 @@ function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; 
   // row would cover their own buttons at the top right (+ Map, + Layer, ☰), so they keep their row.
   const single = s.panels.length === 1 && s.panels[0] === VIEWER && !shut && (panelInfo(s.panels[0])?.minW ?? MIN_W) >= 80;
   return (
-    <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}${shut ? ' shut' : ''}${single ? ' single' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
+    <div className={`dock-stack ${top ? 'top' : ''} ${s.panels.includes(VIEWER) ? 'viewer-stack' : ''}${shut ? ' shut' : ''}${single ? ' single' : ''}${s.panels.length === 1 && s.panels[0] === 'timebar' ? ' in-bar' : ''}`} data-dock-holder={s.id} data-testid={`dock-stack-${s.panels.join('-')}`}>
       <Tabs holder={s} page={page} shut={shut} />
       {!shut && <PanelSlot id={s.active} />}
     </div>

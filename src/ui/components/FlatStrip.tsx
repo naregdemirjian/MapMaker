@@ -12,6 +12,7 @@ import type { FlatToolState } from '../flat-tool-state.ts';
 import { KindChooser } from './FlatKinds.tsx';
 import { MakerFoot } from './MakerFoot.tsx';
 import { HelpNote } from './Help.tsx';
+import { Icon, Fold } from './Icon.tsx';
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const NEW: Record<Band['what'], Band> = {
@@ -91,11 +92,11 @@ export function StripOptions({ f: _f }: { f: FlatSettings }) {
           <div key={k} className={`strip-band ${open === k ? 'open' : 'shut'}`} data-testid={`strip-band-${k}`}>
             <div className="strip-band-head">
               {/* (flatcity-70) Each band one line (number, what, its kind, its width) that opens on a click. */}
-              <button className="small link strip-band-open" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)} data-testid={`strip-${k}-open`}><b>{open === k ? '▾' : '▸'} {k + 1}. {BAND_NAMES[b.what]}</b>{open !== k && <span className="muted"> · {bandKind(b)}</span>}</button><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
-              <button className="small link" disabled={k === 0} onClick={() => set({ bands: t.bands.map((x, i) => (i === k - 1 ? t.bands[k] : i === k ? t.bands[k - 1] : x)) })} title="Nearer the line" data-testid={`strip-${k}-up`}>↑</button>
+              <button className="small link strip-band-open" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)} data-testid={`strip-${k}-open`}><b><Fold open={!!(open === k)} /> {k + 1}. {BAND_NAMES[b.what]}</b>{open !== k && <span className="muted"> · {bandKind(b)}</span>}</button><span className="muted nowrap">{(b.what === 'piers' ? b.length : bandRoom(b)).toLocaleString('en', { maximumFractionDigits: 1 })} m</span>
+              <button className="small link icon-only" disabled={k === 0} onClick={() => set({ bands: t.bands.map((x, i) => (i === k - 1 ? t.bands[k] : i === k ? t.bands[k - 1] : x)) })} title="Nearer the line" data-testid={`strip-${k}-up`}><Icon name="arrow-up" size={12} /></button>
               {/* (flatcity-120) And down, away from the line. */}
-              <button className="small link" disabled={k === t.bands.length - 1} onClick={() => set({ bands: t.bands.map((x, i) => (i === k + 1 ? t.bands[k] : i === k ? t.bands[k + 1] : x)) })} title="Farther from the line" data-testid={`strip-${k}-down`}>↓</button>
-              <button className="small link" onClick={() => set({ bands: t.bands.filter((_, i) => i !== k) })} title="Take this band out" data-testid={`strip-${k}-out`}>×</button>
+              <button className="small link icon-only" disabled={k === t.bands.length - 1} onClick={() => set({ bands: t.bands.map((x, i) => (i === k + 1 ? t.bands[k] : i === k ? t.bands[k + 1] : x)) })} title="Farther from the line" data-testid={`strip-${k}-down`}><Icon name="arrow-down" size={12} /></button>
+              <button className="small link icon-only" onClick={() => set({ bands: t.bands.filter((_, i) => i !== k) })} title="Take this band out" data-testid={`strip-${k}-out`}><Icon name="close" size={12} /></button>
             </div>
             {open === k && <>
             {b.what === 'land' && <><KindChooser block="area" value={b.cover} onChoose={(c) => band(k, { cover: c.id })} testId={`strip-${k}-cover`} tag={`band ${k + 1}`} />{width(k, 'width', 'Wide', 1, 5000, 'm', 'How wide this band is, across the strip')}</>}

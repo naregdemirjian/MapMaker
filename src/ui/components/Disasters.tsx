@@ -15,6 +15,7 @@ import { PropGroup } from '../shell/Group.tsx';
 import { Help } from './Help.tsx';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { STRIKE_SIZES, ACCIDENT_SIZES, FLAT_STRIKE_SIZES } from './Fields.tsx';
+import { asRow } from '../rows.ts';
 
 const DAY_MS = 86_400_000;
 /** A moment so many days after another. */
@@ -99,7 +100,7 @@ export function DisasterPanel({ id }: { id: string }) {
           </label>
         </>}
         {th.kind === 'nuclear' && !look.burst && <div className="buttons"><button className="small" onClick={() => update({ burst: 'air' })} title="Adds the flash, fireball, shock wave, mushroom cloud and fires' smoke." data-testid="disaster-sel-stages">Show it in stages</button></div>}
-        <p className="muted">How to move it <Help text="Drag its mark on the map to move it (Select or Disasters tool)." /></p>
+        <p className="muted">How to move it{'\u00a0'}<Help text="Drag its mark on the map to move it (Select or Disasters tool)." /></p>
         {th.t && (
           <label title={th.ownEvent ? 'When it strikes: its event starts then' : `When it strikes, within "${ev?.name ?? 'its event'}"`}>Strikes on
             <DateField value={th.t} onChange={(v) => { if (v && compare(v, th.t!) !== 0) s.execute((wd) => cmd.retimeDisaster(wd, id, v)); }} testId="disaster-sel-date" />
@@ -151,7 +152,7 @@ export function DisasterPanel({ id }: { id: string }) {
           {stages.map((st, i) => {
             const now = Number.isFinite(age) && Math.abs(age - st.days) < 1e-6;
             return (
-              <div key={i} className={`row disaster-stage ${now ? 'sel' : ''}`} onClick={() => s.setTime(daysAfter(th.t!, st.days))} title={`Go to ${fmt(daysAfter(th.t!, st.days))}`} data-testid={`disaster-sel-stage-${i}`}>
+              <div {...asRow} key={i} className={`row disaster-stage ${now ? 'sel' : ''}`} onClick={() => s.setTime(daysAfter(th.t!, st.days))} title={`Go to ${fmt(daysAfter(th.t!, st.days))}`} data-testid={`disaster-sel-stage-${i}`}>
                 <span className="disaster-stage-name">{st.name}</span>
                 <span className="muted">{st.days > 0 ? `after ${spanText(st.days)}` : fmt(th.t!)}</span>
               </div>
