@@ -19,6 +19,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   before is drawn as it was, with a checkbox in the film's Transitions. **The user decided: "Only new work"** (settled;
   plan section 10). Nothing waits for the user. **Next**: step 2 of the plan; every step leaves old work exactly as
   it is (ask `inTurn` in `src/domain/border-moves.ts`). An older change's own switch: step 4's panel.
+- 22 December 2026, **steps 0 and 1 checked by the parent session** on the joined result: type check, build, all
+  1,684 tests; old work drawn by the software without the steps and with them is the same (the note "Old work,
+  two builds" below). **Waits for the user**: the go for step 2. **First thing of step 2**: a kept test that holds
+  old work to what it draws today (the yardstick keeps rule marks only).
 
 ## What the user asked for
 
@@ -99,5 +103,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   without an end still happens at once.
 - **Step 1's pictures**: `docs/research/borders/photos-step1.e2e.ts` (before beside after in one run: a change or a
   film with `inTurn: false` beside one with `true`).
+- **Old work, two builds** (22 December): the scenes of `photos.e2e.ts`, all made the old way (four stages of one
+  event, a film animating every change fast and slow, lengths by hand cut into, the overlapping step, two changes on
+  one day), were drawn by a scratch copy of `cd15c621` (everything of the other areas, none of this area's steps)
+  and by the joined result. Every moving front is the same in every pixel. What differs is a line one pixel wide on
+  a border at rest between two countries, a shade apart; it differs as much between two runs of the same build
+  (probably the order the two are drawn in, which follows their ids: a guess). A test of old work to the pixel must
+  leave that line out, or read owners at points as the yardstick does.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.
