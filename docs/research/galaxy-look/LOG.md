@@ -179,3 +179,35 @@ The critic: plainly better than today's, not beside the reference. One mend roun
 (`trials/R2-05-after-the-judges.jpg`): bar light with a softer, longer fall (no flat plate), more old light and
 less young (warmer inner disc), pink less even. A gain, kept; the judges' deeper marks stay (arms as rings, dust
 as beads, pink on every bead). The proof sheets are drawn after this mend; the judges saw the pictures before it.
+
+## 7. Round 3 (22 December): the Milky Way from above alone, beside the reference
+
+Kit: `kit3/` (`dyn3.py` the history, `found3.py` the foundation in physical units and the history kept on disc,
+`make3.py` dust, stars, glowing gas, `glx3.py` and `shot3.py` the photograph, `look.py` one whole picture with its
+values). Mark: the whole picture at 1,916 × 1,118 and `kit2/pieces.py`'s sheet. Baseline here: round 2's Milky Way
+made again (198 s, a picture 40 s).
+
+- **S1. The laws in physical units (kept).** Gas in solar masses per square parsec (10 at the Sun, 18 at 4.5 kpc,
+  6 × 10⁹ in all); pressure, gravity, star birth and the spent clouds written in them and in parsecs. The level is
+  the softening h alone (mesh cells h/2, step h × 12.5 Myr/kpc); random fields are made on fixed meshes. **Proof**:
+  h 80 pc with 2 million parcels (118 s) and h 40 pc with 8 million (19 minutes, two jobs sharing the processor)
+  give the same galaxy, the fine one a sharper copy: the same lanes in the same places (`trials/R3-01-…`).
+- **S2. A cloud's life (kept).** Gas within a newborn cluster's reach (none for the least clusters, 25 pc at mass 3,
+  110 pc at mass 300) is torn for some 25 Myr: it bears no stars, pulls on its neighbours at 15 %, and gets ragged
+  kicks its neighbours share (10, 8, 6 km/s at 0.3, 0.1, 0.04 kpc, renewed every 5 Myr). No round push from the
+  cluster. First try wrong: the reach was 120 pc for every cluster, two thirds of all gas was torn and no cloud
+  formed (smooth scalloped gas). With the reach by mass a quarter is torn. **The beads are gone at both levels**:
+  lanes are ragged fronts with threads and feathers. So the beads were the spent cloud that stayed, more than the
+  mesh.
+- **S3. Star members (kept).** Each cluster's stars are born as free bodies (6 for a unit of mass, in sub-groups
+  with 4 km/s between groups and 3 km/s within) and move in the galaxy's field: 8 million in all. Drawn by age
+  (`trials/R3-02-…`): the newborn sit in knots on the lanes, those of 10 to 50 Myr in a band 0.3 to 0.5 kpc wide
+  beside them, the older in broad bands and through the inner disc. Near the pattern's own turning (11 kpc) all
+  ages stay on the arm: two bright tubes at the rim (mended in S6).
+- **S4. Dust in real numbers (kept).** Optical depth 0.055 for a solar mass per square parsec, richer inward
+  (0.05 dex a kpc), no law bent by hand; the layer scaled to 45 pc (rms); children of each parcel laid along the line
+  of its ten nearest neighbours (long along a thread, narrow across). The dust reads at once as thin brown threads
+  and see-through mottling in place of black chains; the colour rings fall in the reference's family without tuning
+  (156/136/143 and 80/76/91 against 134/118/123 and 76/75/93).
+- **S5. The camera (kept).** A tone curve with a long shoulder (asinh, knee 0.15, white 9): no pixel is white; the
+  bar's light mended in the march (round 2's stood out of the disc as a pillar: its height now falls as the disc's).
