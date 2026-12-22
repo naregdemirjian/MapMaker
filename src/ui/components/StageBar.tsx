@@ -16,6 +16,9 @@ import type { Framing } from '../stage.ts';
 import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, eventsChosen, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
 import { SAMPLES } from '../look-samples.ts';
 import { lookNamed } from '../../domain/looks-store.ts';
+import { wornWords, type LookedKind } from '../../domain/part-looks.ts';
+import { lookInHand, lookOpen, putDown } from '../look-hand.ts';
+import { LookPicture } from './LookPicture.tsx';
 import { Icon } from './Icon.tsx';
 import { useSides } from '../plan/turn.ts';
 
@@ -123,20 +126,30 @@ export function StageBar() {
   const change = changeSubject(s);
   useEffect(() => { if (!change && store.changeOnMap) store.set({ changeOnMap: false }); }, [!change]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
-  const name = chosenName(s);
+  // (D7006) A look in hand: what a press does, and how many wear it.
+  const given = lookInHand(s), page = lookOpen(s);
+  if (given) return (
+    <div className="stage-bar hand-bar" data-testid="hand-bar">
+      <span className="part-pic" aria-hidden="true"><LookPicture kind={given.kind as LookedKind} look={given.value} /></span>
+      <b className="stage-name">{given.name}</b><span className="hand-words" title="Shift and a drag: all in a box">Press what is to wear it; press again to take it off.</span>
+      <span className="muted" data-testid="hand-count">{wornWords(w, given)}</span>
+      <button className="small" onClick={() => putDown()} title={keyWords('Put it down (Esc)')} data-testid="hand-done">Done</button>
+    </div>
+  );
+  const name = page?.name ?? chosenName(s);
   // (In Plan the map itself is there, at its date.)
   if (change && !plan) return <ChangeBar sub={change} name={change.event ? name ?? '' : lookNamed(w, change.look)?.name ?? 'Border changes'} />;
-  const can = framable(w, sel);
+  const can = framable(w, sel), alone = can || !!page;
   return (
     <div className="stage-bar" data-testid="stage-bar">
       <span className="stage-name" data-testid="stage-name">{name ?? ''}</span>
       <StageDate />
-      {can && <>
+      {alone && <>
         <span className="seg plan-away" role="group" aria-label="How it is shown">
           <button className={`small ${s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: true })} aria-pressed={s.stageAlone} title={keyWords('It alone: everything else pale and faint, other countries\' looks and names left out (A)')} data-testid="stage-alone">Alone</button>
           <button className={`small ${!s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: false })} aria-pressed={!s.stageAlone} title={keyWords('On the map, with everything else as it is (A)')} data-testid="stage-on-map">On the map</button>
         </span>
-        <Frames />
+        {can && <Frames />}
       </>}
     </div>
   );

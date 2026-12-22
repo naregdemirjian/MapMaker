@@ -146,3 +146,80 @@ is a file of values, not a stored picture (typefaces differ between computers, v
   no chooser shown, no heading in the gallery).
 **Changed in an older test.** `test/star-look.test.ts` asked every list setting for two choices; a chooser may now
 hold one. Shared file touched: `src/domain/commands.ts` (three lines in `createStarMap`).
+
+## D6005 (22 December 2026): the looks' overhaul, step L2: "Deep space" on the flat map
+
+**Why.** The plan's main view (D6003): space drawn by light, in the app. **What a user sees**: the template "Deep
+space", first in the gallery under "Templates"; on the flat map the far sky behind dust, dust lit by the map's own
+stars with shadows, drawn nebulae and rifts as real dust, stars as lights, borders as thin lines of light.
+**What.**
+- **Where it lives**: `src/render-engine/star-space.ts` (the pipeline, WebGL2, float pictures),
+  `star-space-shaders.ts` (its programs), `src/star-look/space-math.ts` (the sums, tested in Node),
+  `space-fields.ts` (the settings, their values, the stand-in). `StarMapRenderer` asks it once a frame for four
+  layers and lays them in the passes `background`, `nebula`, `starGlow`, `stars`.
+- **Kept pictures**: the dust map (map coordinates, a margin round the view; made anew when the zoom, a dust
+  setting or a region changes, or the view leaves it), the light map (half size; made anew with a light setting or
+  a star), the four layers (kept while nothing changes, so every pass of a frame and an export reuse them).
+  Lens, mood and mix settings remake only the last step.
+- **Noise is worked out in the program, not read from a baked picture**: whole-number hashes (PCG), each place
+  split into whole cells and a fraction, so far-in zooms stay exact and every machine gives the same lots. No
+  sine, no clock, no `Math.random` (a test reads the sources for them).
+- **Settings**: 72, each with label, hint and range, on three new pages (Dust, Light on the dust, Lens and film)
+  and in Background and Stars; shown only for Deep space. Choosers: `space.kind: deep`, `stars.kind: lights`,
+  `territory.kind: light` (with `territory.core`).
+- **Quality**: `space.quality` automatic, fine, medium, coarse, off. Half size while the view moves, a fine frame
+  at rest; "automatic" steps down by measured frame time, at its lowest it slides the kept picture while moving.
+  The readout: the test hook `starSpace()` (ms, size, step, the map's usual light).
+- **Where it cannot be drawn** (no WebGL2 or float pictures, the card lost, quality off, and for now 3D, shots,
+  exports, posters and small pictures): plain space and dots stand in (`deepStandIn`); the picture comes back.
+**Chosen where the notes were silent.**
+- **Star light is balanced to the map** (`light.even`, `light.level`) with a soft limit (`light.most`): the trial's
+  numbers fit its map of faint stars; the real stars round the Sun throw four times the light and washed the dust
+  out white. The trial map sits under the level and is not changed by it.
+- A star's light ends at 40 light-years (`light.reach`; the notes said about 25: too dark between far stars).
+- Rifts are thicker (2.5) and thick dust gives back less light, so a rift is dark also among bright stars.
+- The far sky slides 0.3 as fast as the map, exactly as the classic dust does.
+**Measured** (test browser, imitated card).
+- Classic looks before and after, 26 pictures at 1,916 × 1,118: **largest difference 0**. The pin is green.
+- Layers stacked against the full picture: largest difference 3 of 255 (rounding of 8-bit layers), mean 0.03.
+- Dust moved 90 points with the map: mean difference 0.6 against 17 unmoved. Four times closer the dust holds as
+  much fine detail (0.70 against 0.74); the far sky the same (0.66, 0.66). Drawn twice: the same point for point.
+- A fine frame at rest, 1,274 × 970: 4 to 8 seconds here (no real card); the user's computer is not measured.
+- Type check clean; `npm test` 1,887 of 1,887 (on the joined state); build; `e2e/star-space.e2e.ts` 4 of 4; `e2e/star-map.e2e.ts` 20 of 20.
+**Where the look falls short of the design** (pictures `looks/L2-*.jpg`): the dust is greyer, dimmer on the whole map and a little softer,
+with fewer crisp combed threads; 64 times closer than the whole map it is a smooth haze (its finest detail is too
+faint); a rift reads as darker cloud, not as a marked gap; a region's name can sit under star names.
+**Tried and not kept.** A limit on the light alone (no balance): the real-stars map stayed white at any limit that
+left the trial map as designed.
+**Shared files touched**: `map-renderer.ts` (one option), `main.tsx` (three test hooks, one import).
+
+## D6006: Deep space, round 2: the look (22 December)
+
+**Why.** Round 1 drew the design's pipeline, but its pictures fell short: the whole map grey and dim, a flat veil
+far in, dense maps white marble, rifts only darker cloud, region names under the stars' light.
+**What changed** (the template's values and five new parts; classic looks untouched).
+- **Clumps within clumps**: the dust is multiplied by up to 16 layers of equal strength, each half the size of the
+  last, down to 9 points on screen, drawn out along the dust's own flow. The clouds' relief follows the dust without
+  its clumps (else every clump is embossed: a dimpled skin).
+- **A hollow round each star**, wider the brighter it is (`hollowSize`: a faint dwarf 0.2 light-years, the Sun 0.9,
+  Sirius 1.9), with a lit rim outside it. Close to a bright star: dark space, the star, the far sky, lit wisps.
+- **A rift's dust is kept apart** (the dust map's fourth number): it takes almost no light, hides the far sky and
+  dims the glow behind it.
+- **Colour**: the star light's far reach is kept (it ends at a floor of 0.0004, not 0.0012; reach 60 light-years:
+  the faint orange stars' summed light was cut by 10 to 40 %), and light scattered deep in thick dust reddens.
+  The balance of round 1 changes strength only; each star's colour reaches the dust.
+- **The film exposes lower where the view is mostly lit dust**, from the picture's own mean (the widest blur halved
+  down to one point): the same view gives the same picture.
+- **Region names of dust regions** are written in the `labels` pass, above the stars' light.
+- Values: star light 1.6 (was 1.2), dust 1.2, clumps 0.36 of size 1.5 light-years.
+**Measured** (1,916 by 1,118; pictures `looks/L2b-*.jpg`). Share of dark space and the dust's contrast (light tenth
+less dark tenth, of 255): real stars round Sirius 8 times closer 0.31 and 116, 64 times 0.37 and 72 (round 1: a veil,
+no dark space); trial map round Khasia 0.07 and 89, 0.24 and 105. A rift among bright stars: 13 against 106 beside it.
+Held by `e2e/star-space.e2e.ts` (5 steps) and the new `e2e/star-space-real.e2e.ts`; the marks sit well under these.
+Classic looks before and after: largest difference 0. Layers stacked: largest 3 of 255. `npm test` 1,892 of 1,892.
+**Where it still falls short of the design**: the clouds are finer-grained and less smoothly billowed than the
+design's, with a faint ripple far in; the whole trial map is a little dimmer in the Karaz League; a bright star's
+lit rim can show as a thin ring (Rigil Kentaurus).
+**Tried and not kept.** Clumps at strength 0.6 down to 2 points: sand. Each clump layer bent by the one before:
+a crinkled skin. Relief from the clumped dust: dimples. Hollow of one size for all stars: Sirius sat in fog.
+**For L5**: tiles and posters must take the exposure from the whole picture's mean, not each tile's.

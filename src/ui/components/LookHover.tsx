@@ -3,6 +3,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { store } from '../store.ts';
 import type { View } from '../../render-engine/camera.ts';
+import { handUnder, lookInHand } from '../look-hand.ts';
 import { thingsUnder, onTurnHandle, type Mark, type Under } from '../look-press.ts';
 
 /** Whether the map is one whose things are pressed here now. */
@@ -50,7 +51,8 @@ export function LookHover({ view, canvas, busy }: { view: View; canvas: RefObjec
       if (!e || e.buttons || busyRef.current() || !pressesNow()) { show(null); return; }
       const r = el.getBoundingClientRect(), p: [number, number] = [e.clientX - r.left, e.clientY - r.top];
       if (onTurnHandle(viewRef.current, p)) { show(null); return; }
-      show(thingsUnder(viewRef.current, p)[0] ?? null, p);
+      const under = thingsUnder(viewRef.current, p), given = lookInHand();
+      show((given ? handUnder(under, given.kind) : under[0]) ?? null, p);
     };
     const move = (e: PointerEvent) => { last = e; if (!frame) frame = requestAnimationFrame(look); };
     const off = () => { last = null; if (frame) cancelAnimationFrame(frame); frame = 0; show(null); };

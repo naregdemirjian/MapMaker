@@ -47,7 +47,7 @@ const windowNow = () => app.evaluate(({ BrowserWindow, screen }) => {
 async function openTab(page: Page, id: string): Promise<void> {
   const tab = page.getByTestId(`dock-tab-${id}`);
   if (!(await tab.count())) {
-    const strip = page.locator('.dock-folded', { hasText: /Countries/ }).first();
+    const strip = page.locator('.dock-folded', { hasText: /Cast/ }).first();
     if (await strip.count()) await strip.click();
   }
   await tab.click();
@@ -101,16 +101,16 @@ try {
     const full = await windowNow();
     assert.ok(full.max || (full.size[0] >= full.area[0] - 8 && full.size[1] >= full.area[1] - 8), `the window made full once a project is open (${JSON.stringify(full)})`);
     await page.waitForFunction(() => (window as any).__mapmaker.store.basemap, null, { timeout: 20000 });
-    await openTab(page, 'countries');
+    await openTab(page, 'cast');
     await page.getByTestId('new-country').click();
     await page.getByTestId('new-entity-name').fill('Desktop Country');
     await page.getByTestId('new-entity-create').click();
     await page.getByTestId('entity-panel').waitFor();
     // Naming works in the desktop app (it has no browser prompt): a new layer.
     // (D501) Layers opens into the lists' group from its ≡ menu.
-    await page.getByTestId('dock-menu-countries').click();
-    await page.getByTestId('dock-menu-open-layers').click();
-    await page.getByRole('button', { name: '+ Layer' }).click();
+    // (D674) Or they stand under the maps, in the Maps list.
+    await openTab(page, 'maps');
+    await page.getByTestId('add-layers').click();
     await page.getByTestId('new-layer-name').fill('Religion');
     await page.getByTestId('new-layer-name').press('Enter');
     await page.locator('.list-panel .row', { hasText: 'Religion' }).waitFor();
@@ -207,7 +207,7 @@ try {
     await row.waitFor();
     await row.dblclick();
     await page.getByTestId('map-canvas').waitFor();
-    await openTab(page, 'countries');
+    await openTab(page, 'cast');
     await page.locator('.list-panel .row', { hasText: 'Desktop Country' }).waitFor();
     await capture(page, join(OUT, '02-reopened.png'));
   });

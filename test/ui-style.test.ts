@@ -60,7 +60,7 @@ test('every colour by its name', () => {
   // … and every name used exists.
   const named = new Set([...SHEETS.map((s) => readFileSync(s, 'utf8')).join('\n').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   // Set by the code on the element itself, not in the sheets.
-  const byCode = new Set(['--lw', '--rw', '--bh', '--options-over', '--modal-max', '--railw']);
+  const byCode = new Set(['--lw', '--rw', '--bh', '--options-over', '--modal-max', '--railw', '--land-at']);
   wrong(all.filter((d) => [...d.value.matchAll(/var\((--[a-z0-9-]+)/g)].some((m) => !named.has(m[1]!) && !byCode.has(m[1]!))));
 });
 

@@ -134,7 +134,8 @@ export function changesOf(w: World, m: Many, before: Obj, after: Obj): Op[] {
   const out: Op[] = [];
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
     const b = before[k], a = after[k];
-    if (same(b, a)) continue;
+    // (`wears`: whose looks it wears, D7006, is each one's own.)
+    if (k === 'wears' || same(b, a)) continue;
     if (isFx(k, a, b)) { out.push(a === undefined ? { path: [k] } : { path: [k], fx: fxChange((b ?? []) as Fx[], a as Fx[]) }); continue; }
     const which = WHICH[k];
     if (which && plain(a) && (!plain(b) || which.some((x) => b[x] !== a[x]))) { out.push({ path: [k], value: a, which }); continue; }
