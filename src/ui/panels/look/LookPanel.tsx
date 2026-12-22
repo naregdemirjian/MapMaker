@@ -37,7 +37,7 @@ import { kindsOf, partPaths, sharedPaths, thingKind } from '../../look-carry.ts'
 import { eventsChosen } from '../../change-stage.ts';
 import { chooseStrikes, strikeKind, strikePart, strikeShown, strikeSubject, strikesChosen, strikesNote, type StrikeSubject } from '../../strike-stage.ts';
 import { strikeOf } from '../../../domain/strike-look-commands.ts';
-import { strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
+import { disasterThings, strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
 import { fmt } from '../../inputs.tsx';
 import { StrikePart } from './StrikeParts.tsx';
 import type { World } from '../../../world-model/world.ts';
@@ -182,6 +182,9 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
     return <><LookHead sub={{ kind: 'flat', name: 'On this map', word: '', ids: [sel.id] }} open={part} pick={pick} /><Body kind="flat" part={part} testId="looks-flat">{part === 'kind' ? <FlatThingKindLooks id={sel.id} /> : <FlatThingLooks id={sel.id} />}</Body></>;
   }
   if (strikeSubject(s)) return <Strikes sub={strikeSubject(s)!} />;
+  // (D7007) Another kind of disaster has no stage: said, with the way to its look.
+  const other = sel.kind === 'disaster' ? disasterThings(w).get(sel.id) : undefined;
+  if (other && s.pageNow() === 'looks') return <><LookHead sub={{ kind: 'thing', name: other.name, word: other.t ? fmt(other.t, 'day') : '', ids: [other.id] }} tabs={[]} open="" pick={pick} /><Body kind="disaster" part="none" testId="looks-disaster"><p className="muted">Its look is set in its Properties.</p><button type="button" className="small" onClick={() => s.setPage('history')} data-testid="disaster-to-properties">Open its Properties</button></Body></>;
   if (sel.kind === 'river') return <Body kind="river" part="look" testId="looks-river"><RiverLooks id={sel.id} spaceId={sel.spaceId} /></Body>;
   // (D7005) Several together: the first one's settings, and what the others have beside them.
   const id = (sel as { id: string }).id, many = manyChosen(w), kinds = new Set(many ? kindsOf(w, many) : []);
