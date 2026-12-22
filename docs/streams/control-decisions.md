@@ -3,6 +3,19 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12002. A twelfth area: disasters and effects on a map (22 December 2026)
+
+The user asked for one more area: "disasters and that sort of stuff, like nuclear bombs and those kind of
+effects", to add onto an Earth map, and not the effects of the Looks page (first heard so, then corrected by the
+user). Branch `claude/disasters`, page `docs/streams/disasters.md`, numbers D13000 to D13999, a parent session.
+Until now disasters were no area's. **Whether it gets in the Earth area's way** (the user's question; read in the
+code): little. Disasters have files of their own and draw over the ground without changing it; they meet the
+Earth's files in two places only (the terrain's maths that `fields-gl.ts` takes from `terrain-gl.ts`, and the
+heights that spreading conditions read), named on both pages. **Where it does meet another area**: Looks, whose
+plan's step 3 (the nuclear detonation's looks) was agreed before; it stands, and the new area keeps clear of the
+strike's drawing while that step runs. Corrected on the way: `fields-gl.ts` draws conditions, not fronts, and was
+wrongly on the Borders page (that area had not started).
+
 ### D12001. The user's answers on the areas; the old branches stay until the user deletes them (22 December 2026)
 
 Asked after D12000, the user said: "maps of the solar system and solar system map are the same thing" (area 5

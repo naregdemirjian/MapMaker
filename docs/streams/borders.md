@@ -18,7 +18,7 @@ In the user's words, added to as they give the tasks.
 
 `src/domain/border-shifts.ts`, `border-points.ts`, `spread.ts`, `reach.ts`; `src/ui/components/BorderShifts.tsx`,
 `TransitionLook.tsx`, `ChangePanel.tsx`, `RecordLength.tsx`, `Reach.tsx`; `src/ui/record-length.ts`;
-`src/render-engine/front-*.ts`, `fields-gl.ts`; `test/border-shifts`, `front-*`, `spread`, `pincers`, `reach`,
+`src/render-engine/front-*.ts`; `test/border-shifts`, `front-*`, `spread`, `pincers`, `reach`,
 `record-lengths`.
 
 New files of the area are yours too: name them so that it shows.
@@ -28,6 +28,8 @@ New files of the area are yours too: name them so that it shows.
 - **Looks**: how a border looks is theirs; how it moves is yours.
 - **The timeline and the story line**: a change belongs to an event; the events' pages are theirs, a change's own
   panel (`ChangePanel.tsx`) is yours.
+- **Disasters** (area 12): a condition spreading (fire, fallout, floods; `fields-gl.ts`) is theirs; a front moving
+  through land is yours.
 - **The Earth**: fronts follow its ground (`front-terrain.ts` reads the heights).
 - The frame that draws a moving border is in the shared `map-renderer.ts`; who holds what, when, in the shared
   `temporal-engine/engine.ts`: take the greatest care there, every map's history runs through it.
