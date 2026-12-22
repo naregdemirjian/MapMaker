@@ -146,3 +146,50 @@ is a file of values, not a stored picture (typefaces differ between computers, v
   no chooser shown, no heading in the gallery).
 **Changed in an older test.** `test/star-look.test.ts` asked every list setting for two choices; a chooser may now
 hold one. Shared file touched: `src/domain/commands.ts` (three lines in `createStarMap`).
+
+## D6005 (22 December 2026): the looks' overhaul, step L2: "Deep space" on the flat map
+
+**Why.** The plan's main view (D6003): space drawn by light, in the app. **What a user sees**: the template "Deep
+space", first in the gallery under "Templates"; on the flat map the far sky behind dust, dust lit by the map's own
+stars with shadows, drawn nebulae and rifts as real dust, stars as lights, borders as thin lines of light.
+**What.**
+- **Where it lives**: `src/render-engine/star-space.ts` (the pipeline, WebGL2, float pictures),
+  `star-space-shaders.ts` (its programs), `src/star-look/space-math.ts` (the sums, tested in Node),
+  `space-fields.ts` (the settings, their values, the stand-in). `StarMapRenderer` asks it once a frame for four
+  layers and lays them in the passes `background`, `nebula`, `starGlow`, `stars`.
+- **Kept pictures**: the dust map (map coordinates, a margin round the view; made anew when the zoom, a dust
+  setting or a region changes, or the view leaves it), the light map (half size; made anew with a light setting or
+  a star), the four layers (kept while nothing changes, so every pass of a frame and an export reuse them).
+  Lens, mood and mix settings remake only the last step.
+- **Noise is worked out in the program, not read from a baked picture**: whole-number hashes (PCG), each place
+  split into whole cells and a fraction, so far-in zooms stay exact and every machine gives the same lots. No
+  sine, no clock, no `Math.random` (a test reads the sources for them).
+- **Settings**: 72, each with label, hint and range, on three new pages (Dust, Light on the dust, Lens and film)
+  and in Background and Stars; shown only for Deep space. Choosers: `space.kind: deep`, `stars.kind: lights`,
+  `territory.kind: light` (with `territory.core`).
+- **Quality**: `space.quality` automatic, fine, medium, coarse, off. Half size while the view moves, a fine frame
+  at rest; "automatic" steps down by measured frame time, at its lowest it slides the kept picture while moving.
+  The readout: the test hook `starSpace()` (ms, size, step, the map's usual light).
+- **Where it cannot be drawn** (no WebGL2 or float pictures, the card lost, quality off, and for now 3D, shots,
+  exports, posters and small pictures): plain space and dots stand in (`deepStandIn`); the picture comes back.
+**Chosen where the notes were silent.**
+- **Star light is balanced to the map** (`light.even`, `light.level`) with a soft limit (`light.most`): the trial's
+  numbers fit its map of faint stars; the real stars round the Sun throw four times the light and washed the dust
+  out white. The trial map sits under the level and is not changed by it.
+- A star's light ends at 40 light-years (`light.reach`; the notes said about 25: too dark between far stars).
+- Rifts are thicker (2.5) and thick dust gives back less light, so a rift is dark also among bright stars.
+- The far sky slides 0.3 as fast as the map, exactly as the classic dust does.
+**Measured** (test browser, imitated card).
+- Classic looks before and after, 26 pictures at 1,916 × 1,118: **largest difference 0**. The pin is green.
+- Layers stacked against the full picture: largest difference 3 of 255 (rounding of 8-bit layers), mean 0.03.
+- Dust moved 90 points with the map: mean difference 0.6 against 17 unmoved. Four times closer the dust holds as
+  much fine detail (0.70 against 0.74); the far sky the same (0.66, 0.66). Drawn twice: the same point for point.
+- A fine frame at rest, 1,274 × 970: 4 to 8 seconds here (no real card); the user's computer is not measured.
+- Type check clean; `npm test` 1,887 of 1,887 (on the joined state); build; `e2e/star-space.e2e.ts` 4 of 4; `e2e/star-map.e2e.ts` 20 of 20.
+**Where the look falls short of the design** (pictures `looks/L2-*.jpg`): the dust is greyer, dimmer on the whole map and a little softer,
+with fewer crisp combed threads; 64 times closer than the whole map it is a smooth haze (its finest detail is too
+faint); a rift reads as darker cloud, not as a marked gap; a region's name can sit under star names.
+**Tried and not kept.** A limit on the light alone (no balance): the real-stars map stayed white at any limit that
+left the trial map as designed.
+**Shared files touched**: `map-renderer.ts` (one option), `main.tsx` (three test hooks, one import).
+

@@ -47,6 +47,8 @@ for shp in shapefile.Reader(W + '/ref/ne-ice/ne_10m_glaciated_areas.shp').shapes
         ring = [((x + 180) / 360 * 10240, (90 - y) / 180 * 5120) for x, y in pts[parts[i]:parts[i + 1]]]
         if len(ring) > 2: d.polygon(ring, fill=255)
 glac = np.asarray(im, dtype=np.float32) / 255
+# (D4008) where ice may count: within some 25 km of mapped glaciers, or in the far north and south (the second build's gate)
+save('glnear.u8', to_target(np.maximum(ss(gaussian_filter(glac, 5.0 * 10240 / 8192, mode=('nearest', 'wrap')), 0.01, 0.08), ss(np.abs(90 - (np.arange(5120) + 0.5) * 180 / 5120), 78, 84)[:, None] * np.ones((1, 10240), dtype=np.float32))))
 save('ice.u8', to_target(gaussian_filter(np.maximum(ice, glac), 0.6))); save('icecover.u8', to_target(gaussian_filter(ice, 0.6)))
 # plants: the three greenest months; water, wet ground and their banks not counted; farmland smoothed wider
 pl = world['plants']; bad = gaussian_filter(np.maximum(half(water.astype(np.float32)), half((kind == 11).astype(np.float32))), 1.0)

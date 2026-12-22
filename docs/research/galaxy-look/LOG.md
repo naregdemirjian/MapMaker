@@ -99,3 +99,83 @@ proof sheets show where it ended.
   history; arms must be broad bands of young light; dust must be threads; edge on needs lumps. What to try is in
   `PLAN.md` section 8, "The next round". Order: the gas picture alone; then the Milky Way from above and at 55
   degrees beside the reference; then edge on; then the kinds and a third blind test.
+
+## 6. Round 2 (22 and 23 December): the history as gas dynamics
+
+Kit: `kit2/` (`found.py` the foundation from the app's own arm courses, `dyn.py` the history, `make2.py` the made
+galaxy, `glx2.py` and `shot2.py` the photograph, `layer.py` one layer alone, `pair.py` beside today's and the
+reference). The Milky Way's arms are the app's (`export-arms.ts` writes `mw-arms.json`: seven courses, the bar).
+
+- **R1. Real forces in place of round 1's rules** (`dyn.py`). Parcels move under the disc's pull, the arms' wave and
+  the bar (turning patterns; the arms end where the design puts them), pressure, shocks (a parcel that runs into a
+  crowd takes the crowd's motion), the gas's own gravity, star birth and the newborn's push. First gas picture
+  (1 million parcels, 44 s): lanes on the arms' inner edges, a ring round the bar, bar lanes, feathers, by
+  themselves. **Kept: this replaces round 1's history.**
+- **R2. Gravity and the newborn's push by strength**: gravity 2 = beads on strings (not kept); push 1 = round
+  bubbles, "pearls" (not kept); gravity 0.4, push 0.3 = threads and feathers (kept).
+- **R3. Random speeds per parcel** (2 to 3 km/s a step): washes the structure out, pink in bead strings. Not kept.
+  **Shared stirring** (a push neighbours share, four sizes, renewed every 20 Myr): 1.0 = a fleecy galaxy (arms gone:
+  kept as the fleecy kind's setting), 0.3 to 0.45 = ragged lanes with feathers on bold arms. Kept at 0.3.
+- **R4. Why the dust was orange lace**: half the old stars lie in front of a thin dust sheet, so no lane gets dark.
+  Mends kept: the dust layer's real thickness, a soft envelope round the threads (0.1 kpc, a third), a greyer law
+  (0.8 / 1 / 1.25), old stars' layer 0.2 kpc. Lanes are then dark brown and ragged.
+- **R5. Each layer alone** (`layer.py`): glowing gas was strings of equal dots (now: lit gas, brightness as gas
+  density squared within a cluster's reach, star birth in unequal complexes: ragged and unequal); stars were flat
+  white patches ("plates" again: old clusters too tight and too bright); dust on old light alone already reads as
+  a photograph.
+- **R6. The bar**: its light 4 times stronger and longer; no star birth inside 3 kpc; the gas ring inside the bar
+  (an "eye") taken out of the dust.
+- The app's own view of the Milky Way: camera from above, turned 180 degrees (the Sun below the middle).
+- **R7. Star birth law was far too steep** (a parcel's chance rose as density to the 1.5 on top of the parcels' own
+  crowding): all young light in a few saturated patches. Now a chance rising as density to the 0.6 above a
+  threshold. **A cloud that bore a cluster is spent for some 40 Myr**: without it dense clumps bore stars for the
+  whole history at one place (the flat white patches). Young groups are loose, lopsided, in five sub-groups;
+  glowing gas takes its shape from each cluster's own stars times the gas squared, and stands taller than the dust.
+  First pair that stands in the reference's family: `trials/R2-01-from-above-pair.jpg`, `R2-01-tilted-pair.jpg`
+  (2 million parcels, made in 176 s, a picture 30 s). Open: a clean oval rim, the middle burnt out with faint nested
+  rings, pink too much on the outer arms, the arms' pale band airbrushed.
+- **R8. Quality levels differ in look**: at 3 million parcels and half the step the threads are finer and the lanes
+  fainter than at 2 million (the standard since: `mid`, 2 million parcels, 1 Myr steps, made in about 155 s). The
+  plan must make draft and finished share the dust's strength (open).
+- **R9. The middle**: bar light that climbs to a small bright heart (no flat top); dust cleared inside 2.3 kpc.
+  Outer arms break into patches (`patch` 0.9). Standing pair: `mw@Q`.
+- **R10. Close in beside M51 and M83 at the same scale** (10.7 pc a pixel): ours is salt-and-pepper grain (every old
+  star a point), dust soft, pink dull. Photographs: smooth cream light, crisp brown webs, vivid pink with white
+  hearts, little grain. Next: steeper brightness law for old points, sharper dust (children of parcels and a
+  sharpening move), brighter hearts.
+
+**R11. Finer dust on demand, soft and sharp stars.** For a close view the dust and glowing gas of the part in
+view are rebuilt finer from the parcels' children (`make2.local`). Faint young stars are drawn as a glow, only
+the bright as points. Whole view: bar drawn narrower, pale arm bands bolder (`trials/R2-02-from-above-pair.jpg`).
+Verdict: whole view holds beside the reference; close view better but still speckled, dust soft, pink dull.
+
+**R12. First edge on and 75° (`trials/R2-02-tilted75-and-edge-first.jpg`).** 75° reads as a real tilted
+spiral. Edge on fails: the middle is a wide white slab with a glow far above the disc, the lane is a thin even
+line, young stars smear into blue plates. To mend next.
+
+**R13. Edge on mended (`trials/R2-03-edge-on-and-above.jpg`).** Three causes found. (1) The camera kept the
+from-above exposure, so the piled-up light was a white slab: the exposure now falls toward edge on, as a
+photographer's would. (2) The lane was an even line: the gas layer is now uneven (puffed in places, thicker
+outward, a few wisps thrown high). (3) Measured: the gas layer had come out twice as thick as meant (0.12 to
+0.17 kpc against 0.07; the young stars' push lifts it), so the lane hid the whole star layer: heights × 0.6,
+old stars' thick share 14 → 22 %. Young stars kept inside the gas (no blue plates). Verdict: lumpy brown-black
+lane inside a visible star layer, middle above the disc, no orange glow; 84° has the dark near side and clean
+far side. From above not harmed (the lanes stay dark). Still: a flat grey sheet of thick-disc light.
+
+**R14. The other kinds are the same method with other dials** (`make2.KINDS`). First two-armed galaxy
+(`trials/R2-04-two-armed-first.jpg`): reads as a real grand design at first glance; lanes a little too clean a
+ribbon, the space between arms an even fog.
+
+**R15. Lens-shaped and ragged kinds (two tries each).** First: blue-white fog and rays. Cause: a kind with few
+young stars got few clusters but the same number of star points, so each cluster was a streak of thousands.
+Mend: fainter stars, not fewer clusters (`star_lum`). Lens-shaped now reads as NGC 7049's kind. Ragged: better,
+still a tidy swirl, not a loose swarm; left there (budget of two).
+
+**R16. Close view: the finer dust must cover the whole frame** (it covered a part: bare straight-edged bands,
+`r2-2-close.jpg` before the mend). Sharp star points only for the truly bright (`sharp_over` 8 → 30): less sand.
+
+**R17. The blind tests (`BLIND.md`, round 2 of the study).** 7 of 7 of ours named, no photograph miscalled.
+The critic: plainly better than today's, not beside the reference. One mend round after it
+(`trials/R2-05-after-the-judges.jpg`): bar light with a softer, longer fall (no flat plate), more old light and
+less young (warmer inner disc), pink less even. A gain, kept; the judges' deeper marks stay (arms as rings, dust
+as beads, pink on every bead). The proof sheets are drawn after this mend; the judges saw the pictures before it.

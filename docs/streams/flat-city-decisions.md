@@ -291,3 +291,7 @@ off the top and bottom edges: land on 11.6 in 100 of the border cells.
   6 × 4 km and a tall 300 × 450 km, the app's own seed and seed 7: sea all round, the coast wanders, the island
   fills the map. Tests pass.
 - **What changes**: only an Island made from now on; kept maps are untouched.
+- **Mended once more after the parent's look**: the ground was first drawn down by the distance to the map's
+  edge, which showed in the sea as a frame (depth lines straight along each side). Now it falls by the island's
+  own oval and the coast's wandering: the depth lines follow the coast (`built/island-sea-without-frame.jpg`:
+  500 × 350 and 6 × 4 km, the app's seed and seed 7). Land on the border cells still 0 on the seven shapes.

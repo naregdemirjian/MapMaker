@@ -87,24 +87,106 @@ try {
   log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
   await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
   if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
-  if (ok) {
-    // The Earth is in the picture: once the sharp frame is drawn, a good share of the globe's box is lit, and part of it blue.
-    await page.waitForFunction(() => (document.querySelector('[data-testid=globe-panel]') as HTMLElement | null)?.dataset.kind === 'sharp', undefined, { timeout: 300000, polling: 500 });
-    await new Promise((r) => setTimeout(r, 1000));
-    const shot = (await page.getByTestId('globe-canvas').screenshot({ path: join(OUT, 'globe-canvas.png') })).toString('base64');
-    // (Counted in the page, which reads any PNG.)
-    const { lit, blue, n } = await page.evaluate(async (b64) => {
+  /** A picture of the globe's canvas, counted in the page (which reads any PNG): lit, bright (near white) and blue pixels. */
+  const picture = async (name: string) => {
+    const shot = (await page.getByTestId('globe-canvas').screenshot({ path: join(OUT, `${name}.png`) })).toString('base64');
+    return page.evaluate(async (b64) => {
       const img = new Image();
       await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = `data:image/png;base64,${b64}`; });
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
-      let lit = 0, blue = 0;
-      for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] > 90) lit++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++; }
-      return { lit, blue, n: c.width * c.height };
+      let lit = 0, blue = 0, bright = 0;
+      for (let i = 0; i < d.length; i += 4) { const sum = d[i] + d[i + 1] + d[i + 2]; if (sum > 90) lit++; if (sum > 700) bright++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++; }
+      return { lit, blue, bright, n: c.width * c.height };
     }, shot);
+  };
+  /** The sharp frame drawn, and the eye's camera settled on it (D1001: its meter read back from the card). */
+  const sharp = async () => {
+    await new Promise((r) => setTimeout(r, 700));
+    await page.waitForFunction(() => {
+      const p = document.querySelector('[data-testid=globe-panel]') as HTMLElement | null, g = (window as any).__globe;
+      return p?.dataset.kind === 'sharp' && (g?.settled?.() ?? true);
+    }, undefined, { timeout: 300000, polling: 500 });
+    await new Promise((r) => setTimeout(r, 700));
+  };
+  const light = () => page.evaluate(() => (window as any).__globe.light() as { S: number; camera: string; eyeStops: number; settled: boolean });
+  const fail = (why: string) => { ok = false; log(why); };
+  if (ok) {
+    // The Earth is in the picture: once the sharp frame is drawn, a good share of the globe's box is lit, and part of it blue.
+    await sharp();
+    const { lit, blue, n } = await picture('globe-canvas');
     log(`the picture: ${((100 * lit) / n).toFixed(1)}% lit, ${((100 * blue) / n).toFixed(1)}% blue`);
-    if (lit / n < 0.1 || blue / n < 0.02) { ok = false; log('the Earth is not in the picture'); }
+    if (lit / n < 0.1 || blue / n < 0.02) fail('the Earth is not in the picture');
+  }
+  if (ok) {
+    // (D1001) The light in true amounts, through Direct3D: the eye's camera with its meter read back from the card,
+    // the star's glare, the camera of true brightness, and an invented planet with its own star drawn by rule.
+    const go = (preset: string, set: Record<string, unknown> = {}) => page.evaluate(([p, s]) => { const g = (window as any).__globe; g.set(s); g.goToPreset(p, true); }, [preset, set] as const);
+    // (As a photograph: the map's own looks are lit by a lamp, which no camera meters.)
+    await go('photo', { mapLook: 'photo', camera: 'eye' }); await sharp();
+    const l0 = await light(), m0 = await page.evaluate(() => (window as any).__globe.renderer.meterNow() as number | null);
+    log('the camera:', JSON.stringify(l0), '· the meter reads', m0);
+    if (l0.camera !== 'eye' || l0.eyeStops !== 0) fail('the sunlit Earth should be seen by the eye at the day\'s setting');
+    if (!(m0 !== null && m0 > 0.02 && m0 < 5)) fail('the meter does not read the sunlit Earth');
+    // Sunrise from low orbit, the Sun in the picture: its glare burns out more of the picture than the Sun without it.
+    await go('sun', { glare: 1 }); await sharp();
+    const withGlare = await picture('eye-glare');
+    await go('sun', { glare: 0 }); await sharp();
+    const noGlare = await picture('eye-no-glare');
+    log(`the Sun's glare: ${withGlare.bright} bright pixels with it, ${noGlare.bright} without`);
+    if (withGlare.bright < noGlare.bright + 300) fail('the Sun has no glare');
+    // Over the night side with the sky as faint as it truly is: the eye opens (its meter reads the dark).
+    await page.evaluate(async () => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
+      g.set({ glare: 1, trueSky: true, lights: 0, moon: false });
+      // (Straight down from 400 km over the night's middle, found by trying places: nothing lit in the picture.)
+      const unit = (v: number[]) => { const d = Math.hypot(v[0], v[1], v[2]); return [v[0] / d, v[1] / d, v[2] / d]; };
+      let best = [2, 0, 0];
+      for (let lon = -180; lon < 180; lon += 20) for (const lat of [-30, 0, 30]) {
+        const f = g.frame(64, 36, A.overPlace(lon, lat, 400, 0, -90)), up = unit(f.planet.c).map((v: number) => -v), sun = unit(f.sun.c);
+        const c = up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2];
+        if (c < best[0]) best = [c, lon, lat];
+      }
+      g.goTo(A.overPlace(best[1], best[2], 400, 0, -90), true);
+    });
+    await sharp();
+    const night = await light();
+    await picture('eye-night');
+    log('the night side, the sky as faint as it is:', JSON.stringify(night));
+    if (!(night.eyeStops > 1)) fail('the eye did not open in the dark: its meter was not read');
+    // True brightness at the setting for the Earth by day: the Earth lit, as by the eye.
+    await go('photo', { camera: 'true', trueStops: 0, trueSky: false, lights: 1, moon: true }); await sharp();
+    const fixed = await picture('true-day');
+    log(`true brightness: ${((100 * fixed.lit) / fixed.n).toFixed(1)}% lit, ${((100 * fixed.blue) / fixed.n).toFixed(1)}% blue`);
+    if (fixed.lit / fixed.n < 0.1 || fixed.blue / fixed.n < 0.02) fail('the Earth is not in the picture at true brightness');
+    // Everything visible: the picture as before.
+    await go('photo', { camera: 'visible' }); await sharp();
+    const vis = await picture('visible-day');
+    if (vis.lit / vis.n < 0.1) fail('the Earth is not in the picture with everything visible');
+    // An invented planet beside a giant star (the plan's trial: 315,000 times the Earth's sunlight): the star by rule fills
+    // much of the picture from low orbit; then one with a Sun of its own, small, with its glare.
+    const planet = (key: string, star: Record<string, number> | undefined, au: number) => page.evaluate(([k, st, d]) => {
+      const g = (window as any).__globe, W = 128, H = 64;
+      const colour = new ImageData(W, H), water = new ImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; colour.data.set([70 + ((x * 7 + y * 3) % 90), 105, 60, 255], 4 * i); water.data.set([0, 0, 0, 255], 4 * i); }
+      g.setInvented({
+        key: k, colour, water, heights: { width: 32, height: 16, km: new Float32Array(32 * 16) },
+        spec: { name: 'Test', R: 6371, tiltDeg: 10, dayHours: 24, yearDays: 40, au: d, locked: false, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8, ...(st ? { star: st } : {}) },
+      });
+      g.set({ world: 'invented', camera: 'eye', glare: 1, mapLook: 'photo' });
+      g.goToPreset('station', true);
+    }, [key, star, au] as const);
+    await planet('test-giant', { lightSun: 126.16, teffK: 12005, S: 315452, seed: 7 }, 0.02); await sharp();
+    const giant = await picture('giant-star'), lg = await light();
+    log(`beside a giant star: ${JSON.stringify(lg)} · ${((100 * giant.lit) / giant.n).toFixed(1)}% lit`);
+    if (!(lg.S > 3e5) || giant.lit / giant.n < 0.3) fail('the giant star is not in the picture');
+    await planet('test-sun', undefined, 1); await sharp();
+    const own = await picture('own-sun');
+    log(`a planet with a Sun of its own: ${own.bright} bright pixels, ${((100 * own.lit) / own.n).toFixed(1)}% lit`);
+    if (own.bright < 300 || own.lit / own.n < 0.1) fail('the planet\'s own Sun and its glare are not in the picture');
+    const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
+    if (glErr) fail(`the card reports an error: ${glErr}`);
   }
 } catch (e) {
   ok = false;

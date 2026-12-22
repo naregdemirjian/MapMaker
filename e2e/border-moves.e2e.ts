@@ -11,6 +11,13 @@
 //                    (`border-moves.old-work.json.gz`; with --keep: kept anew). It fails when old work is drawn otherwise.
 //                    Points on an edge in the picture (a border at rest, a front's own line) are left out: a pixel
 //                    there is two owners' at once. Dissolves are left out: their patches are drawn by lot anew each run.
+//   ... --new        the pin of new work (D9004): the same pictures of every scenario made the new way, compared with
+//                    the kept ones of step 2 (`border-moves.new-work.json.gz`). A scenario may be drawn otherwise only
+//                    when one of its pictures says two moves were under way on the same land, or one waited for another
+//                    (the renderer's `lastMoveNotes`: 'over', 'again', 'waits long', 'overrules'): what step 3 is for; or that
+//                    a film did not move a change a second time after its recorded move ('once'), or that a country
+//                    gaining land while losing all it has set off from the land it still shows ('last land'): faults mended in D9004. Any other
+//                    scenario drawn otherwise fails. With --keep: kept anew.
 //
 // It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept, and when a
 // pinned scenario (nothing in it follows on closely) is not drawn to the pixel as with the timing of before. Written to
@@ -36,9 +43,10 @@ import { named, byLot, OWNERS, type Scenario } from './border-moves.scenarios.ts
 const here = dirname(fileURLToPath(import.meta.url));
 const KEPT = join(here, 'border-moves.score.json');
 const keep = process.argv.includes('--keep');
-const oldWork = process.argv.includes('--old');
-const asBefore = process.argv.includes('--before') || oldWork;
-const OLD = join(here, 'border-moves.old-work.json.gz');
+const newWork = process.argv.includes('--new');
+const oldWork = process.argv.includes('--old') || newWork;
+const asBefore = process.argv.includes('--before') || (oldWork && !newWork);
+const OLD = join(here, newWork ? 'border-moves.new-work.json.gz' : 'border-moves.old-work.json.gz');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
 let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
@@ -66,7 +74,7 @@ try {
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
   };
 
-  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]> };
+  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]>; layered?: string[] };
   const out: Out = { rows: [], sheet: '', seconds: 0, film: null };
   // The named ones together (the sheet of the worst cases and the film's timing are made in their project), then those by lot, fifty at a time.
   const batches: Scenario[][] = [scenarios.filter((x) => x.kind !== 'By lot')];
@@ -154,7 +162,7 @@ try {
       const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
       const fills = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
       const passes = new Set(['fills']);
-      interface Pic { own: Uint8Array; raw: Uint8ClampedArray }
+      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean }
       /** Each point's owner (1 and up: the scenario's owners in OWNERS' order; 0 nobody; 255 not told), and its colour with its opacity worked in. */
       let palette: number[] = names.map((_, j) => j);
       const read = (): Pic => {
@@ -189,8 +197,9 @@ try {
       const RULES = 7;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
-      let atOnce = new Set<string>(), heldUp = new Set<string>();
-      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); };
+      let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
+      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land'];
+      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); else if (LAYERED.includes(n.note)) layered.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
         // 0 not judged, 1 kept, 2 broken
@@ -316,7 +325,10 @@ try {
             if (isFilm) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
             else r.render(cx, b.view, s.world, engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
             noted(r);
-            return read();
+            const pic = read();
+            // (D9004) A move that waits long behind a kept length is under way beyond its own recorded end.
+            pic.waits = (r.lastMoveNotes ?? []).some((n: any) => n.note === 'waits long');
+            return pic;
           };
           const pics = new Map<number, Pic>();
           const at = (pos: number): Pic => { let pic = pics.get(pos); if (!pic) pics.set(pos, (pic = draw(fresh, pos))); return pic; };
@@ -335,7 +347,10 @@ try {
           /** The place on the clock just before a day: where the map stands when a change of that day sets off. */
           const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 1e-4) : p - EPS * 1000; };
           if ((window as any).__dump) { const L: string[] = []; for (let k = 0; k < pos.length; k++) { const pic = at(pos[k]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push(`${pos[k].toFixed(3).padStart(9)} d${days[k].toFixed(2).padStart(8)} ${ln}`); } const rec = recordAt(days[0]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = rec[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('record at start      ' + ln); let col = ''; for (let y = 0; y < H; y += 2) { const o = at(pos[0]).own[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 picture ' + col); col = ''; for (let y = 0; y < H; y += 2) { const o = rec[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 record  ' + col); { const pic = at(pos[0]), rec = recordAt(days[0]); for (let y = 0; y < H; y += 2) { let l1 = '', l2 = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[y * W + x], r2 = rec[y * W + x]; l1 += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; l2 += o === 255 || o === r2 ? ' ' : (inside(rec, y * W + x) ? '#' : '+'); } L.push(l1 + '   ' + l2); } } ((window as any).__dumped ??= []).push(L.join('\n')); }
-          const meant = (mv: Move): boolean => (isFilm && play.mode === 'all') || mv.changes.some((c: any) => (c.tr && (!isFilm || play.mode !== 'instant')) || (isFilm && c.ev !== undefined && sc.events[c.ev].seconds));
+          // (D9004) A stage of an event without an end has no length in the history: its length is one for showing,
+          // which shows when playing, not when standing on a date (plan 4.6). Standing on dates it is not meant to move.
+          const noLength = (c: any): boolean => !isFilm && c.tr && c.tr.until === undefined && !c.tr.forDays && c.ev !== undefined && sc.events[c.ev].end === null;
+          const meant = (mv: Move): boolean => (isFilm && play.mode === 'all') || mv.changes.some((c: any) => (c.tr && !noLength(c) && (!isFilm || play.mode !== 'instant')) || (isFilm && c.ev !== undefined && sc.events[c.ev].seconds));
           const frontOf = (mv: Move): boolean => {
             const st = isFilm && (play.mode === 'all' || play.restyle) && !mv.changes.some((c: any) => c.tr && !play.restyle) ? play.style ?? 'border' : mv.changes.find((c: any) => c.tr)?.tr.style ?? (play.style ?? 'border');
             return st === 'border';
@@ -436,7 +451,24 @@ try {
               const pB = justBefore(A.follower.d);
               // (In a film, two set-offs less than a frame apart: no frame shows the first one under way, so there is nothing to judge.)
               const pA = posOf(A.d), pF = posOf(A.follower.d);
-              if (pB !== null && !(isFilm && pA !== null && pF !== null && pF - pA < 1)) {
+              // (D9004) A length that is part of the history, still under way when the next sets off, is kept (plan 4.5):
+              // the move has not arrived then and is not meant to. What the plan asks is that it arrives at its own
+              // recorded end, on the land the record still gives its owner then. (That the next neither jumps over it
+              // nor sets off away from land shown as its owner's is rules 1, 2 and 4.) Films that give their own lengths
+              // are judged as before.
+              const endA = Math.max(-Infinity, ...A.changes.filter((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays)).map(endOf));
+              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || (play.mode === 'recorded' && !play.restyle && play.timing !== 'event'));
+              if (keptLength) {
+                const pE = posOf(endA);
+                const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;
+                if (pEnd !== null) {
+                  const pic = at(pEnd), rec = recordAt(dayAt(pEnd));
+                  let el = 0, un = 0;
+                  for (let p = 0; p < N; p++) if (A.inner[p] && rec[p] === A.g) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
+                  if (el >= 12) judge(3, Math.min(un / (0.03 * el + 0.01), un / 12), un / el, `${label}: ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (a kept length) not arrived at its own recorded end, day ${endA}`, pi, [pEnd]);
+                }
+              } else if (pB !== null && !(isFilm && pA !== null && pF !== null && pF - pA < 1) && !(A.follower.g === A.g && at(pB).waits)) {
+                // (Not judged, D9004: a move that itself waits behind a kept length when its own owner records the land again: it goes on.)
                 const pic = at(pB), rb = beforeOf.get(A.follower.d)!;
                 let el = 0, un = 0;
                 for (let p = 0; p < N; p++) if (A.inner[p] && rb[p] === A.g) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
@@ -474,7 +506,11 @@ try {
                 return p === null || (pos[k] - p) / 24 >= secondsOf(c) + 0.25;
               });
               if (!rest) continue;
-              const pic = at(pos[k]), rec = recordAt(day);
+              let pic = at(pos[k]), rec = recordAt(day);
+              // (D9004) Something is under way after all: a move that had to wait for a kept length. Standing on dates,
+              // "after everything" is then later: when it has arrived. (A film's last frame is judged as it is.)
+              if (pic.waits && k < pos.length - 1) continue;
+              if (!isFilm && k === pos.length - 1) for (let i = 1, pl = pos[k]; i <= 6 && pic.waits; i++) { pl += Math.max(10, (hi - lo) / 2); pic = at(pl); rec = recordAt(pl); }
               let bad = 0;
               for (let p = 0; p < N; p++) if (pic.own[p] !== 255 && pic.own[p] !== rec[p] && inside(rec, p)) bad++;
               if (bad > worst) { worst = bad; where = pos[k]; what = k === pos.length - 1 ? (isFilm ? 'on the film\'s last frame' : 'after everything') : 'with nothing under way'; }
@@ -596,6 +632,7 @@ try {
             cx.clearRect(0, 0, W, H);
             if (isFilm) B.renderFrame(cx, r, s.world, s.engine, shot, pos, fills, W, H, null);
             else r.render(cx, b.view, s.world, s.engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            noted(r);
             const own = read().own;
             let line = '', run = 0, last = '';
             for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
@@ -616,8 +653,9 @@ try {
       if (oldWork) {
         const old: Record<string, string[]> = {};
         const lot = (sc: any) => sc.changes.some((c: any) => c.tr?.style === 'dissolve') || sc.plays.some((p: any) => p.style === 'dissolve');
-        for (const b of built) if (!lot(b.sc)) old[b.sc.name] = oldWorkOf(b);
-        return { rows: [], sheet: '', seconds: (performance.now() - started) / 1000, film: null, old };
+        const over: string[] = [];
+        for (const b of built) if (!lot(b.sc)) { layered = new Set(); old[b.sc.name] = oldWorkOf(b); if (layered.size) over.push(b.sc.name); }
+        return { rows: [], sheet: '', seconds: (performance.now() - started) / 1000, film: null, old, layered: over };
       }
       const rows: any[] = [], all: Array<{ b: Built; c: Case }> = [];
       for (const b of built) {
@@ -716,6 +754,7 @@ try {
     const first = bi === 0, got = await measured(batch, first);
     out.rows.push(...got.rows); out.seconds += got.seconds;
     if (got.old) out.old = { ...(out.old ?? {}), ...got.old };
+    if (got.layered) out.layered = [...(out.layered ?? []), ...got.layered];
     if (first) { out.sheet = got.sheet; out.film = got.film; }
     if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
   });
@@ -725,7 +764,8 @@ try {
   if (oldWork) {
     const now = out.old ?? {};
     const expand = (line: string): string => line.slice(line.indexOf(':') + 1).replace(/(\d+)(.)/g, (_, n, ch) => ch.repeat(Number(n)));
-    await h.step(`Old work is drawn as it was (${Object.keys(now).length} scenarios, ${Object.values(now).reduce((n, l) => n + l.length, 0)} pictures)`, async () => {
+    const layered = new Set(newWork ? out.layered ?? [] : []);
+    await h.step(`${newWork ? 'New work with no two moves on the same land is drawn as step 2 drew it' : 'Old work is drawn as it was'} (${Object.keys(now).length} scenarios, ${Object.values(now).reduce((n, l) => n + l.length, 0)} pictures)`, async () => {
       writeFileSync(join(h.out, 'old-work.json'), JSON.stringify(now, null, 0).replace(/"\],"/g, '"],\n"') + '\n');
       if (keep || !existsSync(OLD)) { if (!only) writeFileSync(OLD, gzipSync(Buffer.from(JSON.stringify(now)), { level: 9 })); return; }
       const was = JSON.parse(gunzipSync(readFileSync(OLD)).toString('utf8')) as Record<string, string[]>;
@@ -733,6 +773,7 @@ try {
       let points = 0, told = 0;
       for (const [name, lines] of Object.entries(now)) {
         const kept = was[name];
+        if (layered.has(name)) continue;
         if (!kept) { if (!only) off.push(`${name}: not among the kept ones`); continue; }
         if (kept.length !== lines.length) { off.push(`${name}: ${lines.length} pictures, ${kept.length} kept`); continue; }
         let worst = 0, where = '', fewer = 0;
@@ -752,7 +793,8 @@ try {
       }
       for (const name of Object.keys(was)) if (!only && !(name in now)) off.push(`${name}: kept, not drawn now`);
       console.log(`${told} of ${points} points compared (the rest on an edge in one of the two pictures).`);
-      if (off.length) throw new Error(`Old work is drawn otherwise than kept, in ${off.length} scenarios:\n${off.slice(0, 40).join('\n')}`);
+      if (newWork) console.log(`${layered.size} scenarios left out, two moves on the same land in one of their pictures: ${[...layered].join('; ')}`);
+      if (off.length) throw new Error(`${newWork ? 'New' : 'Old'} work is drawn otherwise than kept, in ${off.length} scenarios:\n${off.slice(0, 40).join('\n')}`);
     });
     await h.finish();
     process.exit(Number(process.exitCode ?? 0));
@@ -768,7 +810,7 @@ try {
   const noHand = rows.filter((r) => !r.hand);
   md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
   const once = rows.filter((r) => r.atOnce), late = rows.filter((r) => r.held);
-  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (step 3 makes them wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
+  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (since D9004 only behind a move of their own day; behind a kept length they wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
   if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
   md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
   const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');

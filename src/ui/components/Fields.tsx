@@ -152,8 +152,8 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).
   if (d.id === 'nuclear' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
     const p = looksUi.place;
-    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style }) };
-    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style);
+    if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style, wears: p.wears }) };
+    return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style, p.wears);
   }
   return base;
 }

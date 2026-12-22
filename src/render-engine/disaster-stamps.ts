@@ -12,7 +12,7 @@ type Picture = OffscreenCanvas | HTMLCanvasElement;
 type Ctx2 = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** A growing row of numbers. */
-class Rows {
+export class Rows {
   data: Float32Array; n = 0;
   readonly width: number;
   constructor(width: number, room = 256) { this.width = width; this.data = new Float32Array(width * room); }
@@ -62,17 +62,33 @@ export class StampLayers {
   // Summed apart, then laid on once (the ground: cut by the land).
   burn = new Rows(14); fallout = new Rows(14); fire = new Rows(14);
   ringed = new Rows(11);
+  /** (D13003) Strikes of the Rings look whose rings have colours, a line width or a tint of their own: summed and laid on apart, a batch for each such look. */
+  ringSets = new Map<string, RingSet>();
   pall = new Rows(14);
   // Laid on one after another.
   shock = new Rows(12); shadow = new Rows(14); cloud = new Rows(14); light = new Rows(14); halo = new Rows(14); arrive = new Rows(12); sign = new Rows(14); point = new Rows(14); mark = new Rows(12);
   /** The Rings look's colours (light damage, burns, houses, heavy damage). */
   ringColours: Array<[number, number, number]> = [[127, 181, 230], [243, 156, 52], [201, 201, 201], [224, 69, 58]];
+  /** The Rings look's line, as half its width in design points. */
+  ringLine = 0.75;
   /** The wind the pall's streaks run with (radians from north), and how far the date has carried them (plane units). */
   pallWind = 1.05; pallDrift = 0;
   /** How strongly the Rings look tints each effect's reach (more far out, where the reaches are small). */
   ringFill = 0.15;
-  clear(): void { for (const r of this.all()) r.clear(); }
-  all(): Rows[] { return [this.burn, this.fallout, this.fire, this.ringed, this.pall, this.shock, this.shadow, this.cloud, this.light, this.halo, this.arrive, this.sign, this.point, this.mark]; }
+  clear(): void {
+    for (const r of this.all()) r.clear();
+    // (A batch not used by the frame before is let go.)
+    for (const [k, b] of this.ringSets) { if (!b.used) this.ringSets.delete(k); b.used = false; }
+  }
+  all(): Rows[] { return [this.burn, this.fallout, this.fire, this.ringed, ...[...this.ringSets.values()].map((b) => b.rows), this.pall, this.shock, this.shadow, this.cloud, this.light, this.halo, this.arrive, this.sign, this.point, this.mark]; }
+  /** The rows of the Rings look for rings of these colours (0 to 255 each), this line (half its width, design points) and this tint (times the usual): the usual ones' rows, or a batch of their own. */
+  ringRows(key: string, colours: () => Array<[number, number, number]>, line: number, tint: number): Rows {
+    if (!key) return this.ringed;
+    let b = this.ringSets.get(key);
+    if (!b) { b = { rows: new Rows(11), colours: colours(), line, tint, used: true }; this.ringSets.set(key, b); }
+    b.used = true;
+    return b.rows;
+  }
   get empty(): boolean { return this.all().every((r) => r.n === 0); }
   get count(): number { return this.all().reduce((n, r) => n + r.n, 0); }
 
@@ -93,12 +109,14 @@ export class StampLayers {
     f[o] = x; f[o + 1] = y; f[o + 2] = shape[0]; f[o + 3] = shape[1]; f[o + 4] = shape[2]; f[o + 5] = shape[3]; f[o + 6] = radius; f[o + 7] = width; f[o + 8] = r; f[o + 9] = g; f[o + 10] = b; f[o + 11] = Math.min(1, alpha);
   }
   /** A strike of the Rings look: its four reaches (screen points), and how much of it is there (1; less while it leaves). */
-  rings(x: number, y: number, shape: readonly number[], r0: number, r1: number, r2: number, r3: number, share: number): void {
-    const o = this.ringed.next(), f = this.ringed.data;
+  rings(x: number, y: number, shape: readonly number[], r0: number, r1: number, r2: number, r3: number, share: number, rows: Rows = this.ringed): void {
+    const o = rows.next(), f = rows.data;
     f[o] = x; f[o + 1] = y; f[o + 2] = shape[0]; f[o + 3] = shape[1]; f[o + 4] = shape[2]; f[o + 5] = shape[3]; f[o + 6] = r0; f[o + 7] = r1; f[o + 8] = r2; f[o + 9] = r3; f[o + 10] = share;
   }
 }
 
+/** A batch of the Rings look with settings of its own. */
+export interface RingSet { rows: Rows; colours: Array<[number, number, number]>; line: number; tint: number; used: boolean }
 /** How far (screen points) the Rings look's sums reach either side of a ring's line. */
 const RANGE = 6;
 /** The pall is summed at a share of the picture's size. */
@@ -181,12 +199,12 @@ void main() {
 /** The Rings look, laid on: for each effect one tint (on the land) and one outline round all the strikes together. */
 const FS_RINGS = `#version 300 es
 precision highp float;
-uniform sampler2D u_acc; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform vec3 u_col[4]; uniform float u_unit; uniform float u_scale; uniform float u_fill; out vec4 o;
+uniform sampler2D u_acc; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform vec3 u_col[4]; uniform float u_unit; uniform float u_scale; uniform float u_fill; uniform float u_line; out vec4 o;
 void main() {
   vec4 s = texelFetch(u_acc, ivec2(gl_FragCoord.xy), 0);
   if (max(max(s.x, s.y), max(s.z, s.w)) <= 0.0) discard;
   float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
-  float soft = 0.55 / u_scale, lw = 0.75 * u_unit, cw = 1.5 * u_unit;
+  float soft = 0.55 / u_scale, lw = u_line * u_unit, cw = (u_line + 0.75) * u_unit;
   // (All four effects at once: how far inside its reach, then its tint, its line's dark casing and its line.)
   vec4 d = (s - 0.5) * ${(2 * RANGE).toFixed(1)}, ad = abs(d), on = step(0.004, s);
   vec4 fill = clamp((d + soft) / (2.0 * soft), 0.0, 1.0) * (u_fill * land);
@@ -271,7 +289,7 @@ class StampGL {
     this.pallP = program(gl, VS_TILE, FS_PALL, ['a_corner', 'i_rect']);
     const names: Record<string, [WebGLProgram, string[]]> = {
       sprite: [this.sprite, ['u_size', 'u_scale', 'u_sheet', 'u_mode']], ring: [this.ringP, ['u_size', 'u_scale']], ringed: [this.ringedP, ['u_size', 'u_scale']],
-      ground: [this.groundP, ['u_acc', 'u_land', 'u_masked', 'u_size']], rings: [this.ringsP, ['u_acc', 'u_land', 'u_masked', 'u_size', 'u_col', 'u_unit', 'u_scale', 'u_fill']],
+      ground: [this.groundP, ['u_acc', 'u_land', 'u_masked', 'u_size']], rings: [this.ringsP, ['u_acc', 'u_land', 'u_masked', 'u_size', 'u_col', 'u_unit', 'u_scale', 'u_fill', 'u_line']],
       pall: [this.pallP, ['u_acc', 'u_noise', 'u_size', 'u_plane', 'u_wind', 'u_drift']],
     };
     for (const [k, [p, list]] of Object.entries(names)) { this.u[k] = {}; for (const n of list) this.u[k][n] = gl.getUniformLocation(p, n); }
@@ -348,7 +366,8 @@ class StampGL {
     const pw = Math.max(1, Math.ceil(w / PALL_SCALE)), ph = Math.max(1, Math.ceil(h / PALL_SCALE));
     gl.activeTexture(gl.TEXTURE0);
     const ground = layers.burn.n + layers.fallout.n + layers.fire.n > 0 ? this.target('ground', w, h, 'rgba', false) : null;
-    const ringed = layers.ringed.n ? this.target('ringed', w, h, 'rgba', false) : null;
+    const ringSets = [...layers.ringSets.values()].filter((b) => b.rows.n > 0);
+    const ringed = layers.ringed.n || ringSets.length ? this.target('ringed', w, h, 'rgba', false) : null;
     const pall = layers.pall.n ? this.target('pall', pw, ph, 'float', true) : null;
     gl.bindTexture(gl.TEXTURE_2D, this.sheetTex);
     if (this.sheetVersion !== sheet.version) {
@@ -361,7 +380,7 @@ class StampGL {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       this.sheetVersion = sheet.version;
     }
-    const masked = !!f.land && (layers.burn.n + layers.fallout.n + layers.fire.n + layers.ringed.n > 0);
+    const masked = !!f.land && (layers.burn.n + layers.fallout.n + layers.fire.n + layers.ringed.n + ringSets.length > 0);
     if (masked && f.land) {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.landTex);
@@ -427,13 +446,15 @@ class StampGL {
       add(); gl.colorMask(false, false, true, false); sprites(layers.fire, 1, w, h, scale);
       gl.colorMask(true, true, true, true);
     }
-    if (ringed) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ringed.fbo); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+    // (The Rings look: each batch summed as "how far inside the nearest ring" for each effect, then laid on.)
+    const sumRings = (r: Rows) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ringed!.fbo); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(this.ringedP);
       gl.uniform2f(this.u.ringed.u_size, w, h); gl.uniform1f(this.u.ringed.u_scale, scale);
-      rows(layers.ringed, this.vaoRinged);
-    }
+      rows(r, this.vaoRinged);
+    };
+    if (ringed && layers.ringed.n) sumRings(layers.ringed);
     if (pall) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, pall.fbo); gl.viewport(0, 0, pw, ph); gl.clear(gl.COLOR_BUFFER_BIT);
       add();
@@ -450,13 +471,21 @@ class StampGL {
       gl.uniform1i(this.u.ground.u_acc, 0); gl.uniform1i(this.u.ground.u_land, 1); gl.uniform1i(this.u.ground.u_masked, masked ? 1 : 0); gl.uniform2f(this.u.ground.u_size, w, h);
       full();
     }
-    if (ringed && cover([[layers.ringed, ringedReach]], 1)) {
+    const layRings = (r: Rows, colours: Array<[number, number, number]>, line: number, fill: number) => {
+      if (!cover([[r, ringedReach]], 1)) return;
       gl.useProgram(this.ringsP);
-      gl.bindTexture(gl.TEXTURE_2D, ringed.tex);
+      gl.bindTexture(gl.TEXTURE_2D, ringed!.tex);
       gl.uniform1i(this.u.rings.u_acc, 0); gl.uniform1i(this.u.rings.u_land, 1); gl.uniform1i(this.u.rings.u_masked, masked ? 1 : 0); gl.uniform2f(this.u.rings.u_size, w, h);
-      gl.uniform3fv(this.u.rings.u_col, Float32Array.from(layers.ringColours.flat().map((v) => v / 255)));
-      gl.uniform1f(this.u.rings.u_unit, f.unit * scale); gl.uniform1f(this.u.rings.u_scale, 1); gl.uniform1f(this.u.rings.u_fill, layers.ringFill);
+      gl.uniform3fv(this.u.rings.u_col, Float32Array.from(colours.flat().map((v) => v / 255)));
+      gl.uniform1f(this.u.rings.u_unit, f.unit * scale); gl.uniform1f(this.u.rings.u_scale, 1); gl.uniform1f(this.u.rings.u_fill, fill); gl.uniform1f(this.u.rings.u_line, line);
       full();
+    };
+    if (ringed && layers.ringed.n) layRings(layers.ringed, layers.ringColours, layers.ringLine, layers.ringFill);
+    // (Rings with settings of their own: each batch summed where the usual ones were, then laid on over them.)
+    for (const b of ringSets) {
+      sumRings(b.rows);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); over();
+      layRings(b.rows, b.colours, b.line, Math.min(0.9, layers.ringFill * b.tint));
     }
     if (pall && cover([[layers.pall, spriteReach]], 2 * PALL_SCALE)) {
       gl.useProgram(this.pallP);

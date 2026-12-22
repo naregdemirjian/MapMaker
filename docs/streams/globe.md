@@ -11,6 +11,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   today and a first trial. **Nothing built.** Waits for the user: the go and the order; the real Earth's sky;
   fine shapes by lot; glow true or stronger; two Windows checks and their own speed test (the plan's section 6).
   Next, on the user's go: step 1 (light), in a sub-session.
+- 22 December 2026: **the user's go**: all ten steps, in the plan's order, one after the other without asking.
+  Decided as the plan recommends (its section 6): our own sky everywhere, the real bright stars only from a list
+  checked free; fine shapes by lot; glow true, with a setting to make it stronger; the Windows check after steps 1
+  and 5 (the parent starts it). Each step is a sub-session at the highest effort (the user: usage does not matter
+  here); the parent starts the next when the last has joined, and sends the user its pictures.
+- 22 December 2026: **step 1 (light) built and joined** (D1001 to D1005): an invented planet shows its own star
+  (size, colour, a face by rule), every world is lit by what its star gives, the camera three ways (As the eye, the
+  default; True brightness; Everything visible, which is the picture as before), glare from true brightness. The
+  Windows check `globe` passed twice (3.7 s and 6.3 s to be ready against 2.2 s in D437; no drawing lost). Pictures:
+  `docs/research/globe/overhaul/step1/`. The light shows under the Sun-lit looks ("Shown as: Photo"); the map's own
+  looks are lit by a lamp as before. **Next: step 2 (heat).** Not good enough yet, said in D1005: a giant star's
+  face is a pale textured wall, not blinding; two suns light as one (step 5).
 
 ## What the user asked for
 
@@ -32,6 +44,9 @@ In the user's words, added to as they give the tasks.
   which we will not be doing now. But yeah, plan this giant overhaul. Appearance is #1 priority, and other
   usability things are extremely important as well. Like the globe working with linked solar systems and all like
   that. But yeah right now plan, and also plan how you will make this as well."
+- 22 December 2026, after the plan: "start with step 1 and do all the other steps automatically. And shift the
+  model and effort to what you think is best. But I do not care much about usage since I have a lot, so do not do
+  too cheap models, it's good to use effort on max and using fable and whatever if you need to"
 
 ## What is yours
 
@@ -62,6 +77,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 
 - **The overhaul's plan and kit**: `docs/research/globe/overhaul/` (D1000). Build its steps in its order unless the
   user says otherwise; each step ends with pictures made by its kit, before and after.
+- **How the steps run** (the user's go, 22 December): one sub-session a step, titled "Globe view · Step n: …",
+  never two at once. A step's session builds, photographs before and after into `docs/research/globe/overhaul/stepN/`,
+  writes its entries (D1001 on) and this page, joins, and sends the parent one short message. The parent looks at
+  the pictures, sends them to the user, and starts the next step. No questions to the user on the way: decide as
+  the plan recommends, record it, carry on.
 - **Looking at the globe here**: `npm ci`, `node scripts/build.mjs`, then the kit's scripts (they use
   `scripts/ui-shots/lib.mjs`: a server and a test browser of their own). The test browser draws in software: it
   shows looks, never speed. The page's `window.__globe` is the view (`set`, `goTo`, `frame`, `view`, `world`).
@@ -74,4 +94,26 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   systems in `src/space/own-system.ts`. What the globe is told of an invented planet: `specOf` in
   `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (no star, no heat, no clouds today).
 - **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
-  should work the size out from the light and the temperature (D1000).
+  works the size out from the light and the temperature (D1001, `starRadiusKm`).
+- **Light since step 1** (D1001 to D1005). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
+  colour, the eye's rule, the face's bound, the glare's and the halo's limits, the sky's true values); a frame's
+  light is made in `makeFrame` (`scene.ts`) from `FrameOptions.light`: **without it, or with the camera
+  `visible`, the frame of the Earth and the real planets is the old one, number for number**
+  (`test/globe3d-light.test.ts` holds a frozen copy of the old code: change the old path and that test tells; an
+  invented planet's own star is new there too: no Sun filter, a large one's face and halo as under the eye). The picture's 1 is the Earth's sunlight; the camera's setting
+  is in the light (`Frame.light.gain`), never in the exposure. New light (heat's glow, clouds, a second star) must
+  be multiplied by that gain, and counts for the eye's meter by being part of the scene's colour (the meter reads
+  all but the star map's light).
+- **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
+  from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
+  says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
+  (lit by a lamp) have no camera and no meter. The eye does not open where the solar system's map shows
+  (`darkMost`): a new far view with lit things in the dark must say whether it may.
+- **Trying the Windows check here**: `node node_modules/electron/install.js` once, then
+  `GLOBE_ANGLE=swiftshader GLOBE_READY_LIMIT=600 xvfb-run -a node e2e/globe-direct3d.e2e.ts` runs its steps in the
+  desktop app drawing in software (two minutes; it says nothing of Direct3D itself, and there the globe loses its
+  drawing once at the first sharp frame, which Windows does not; if the app's start times out, run it again).
+- **The kit's scripts for a step's pictures**: `kit/earth-views.mjs`, `kit/solar-views.mjs`, `kit/planet-views.mjs`
+  (each `<out> <port> … [camera]`), `kit/step1-sheets.py <before> <now> <out>`; the three trial planets of step 1:
+  `reddwarf tidally-locked '{}'`, `giantfar - '{"starMass":1000,"distance":1000}'`,
+  `giantstar - '{"starMass":1000,"distance":0}'`.
