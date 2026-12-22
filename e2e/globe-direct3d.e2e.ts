@@ -89,9 +89,15 @@ try {
   log(ok ? `ready after ${took.toFixed(1)} s` : `not ready after ${took.toFixed(1)} s`);
   await Promise.race([page.screenshot({ path: join(OUT, 'globe.png') }), new Promise((r) => setTimeout(r, 30000))]).catch(() => undefined);
   if (ok && took > LIMIT) { ok = false; log(`too slow: the limit is ${LIMIT} s`); }
-  /** A picture of the globe's canvas, counted in the page (which reads any PNG): lit, bright (near white) and blue pixels. */
+  /**
+   * A picture of the globe's canvas, counted in the page (which reads any PNG): lit, bright (near white) and blue
+   * pixels. The canvas alone, without the buttons and the hint that lie over it: the runner's window is small, and once
+   * the interface left the globe 410 dots of its height the hint covered the little Sun whose glare is counted (D1010).
+   */
   const picture = async (name: string) => {
+    const bare = await page.addStyleTag({ content: '[data-testid=globe-panel] * { visibility: hidden !important } [data-testid=globe-panel] [data-testid=globe-canvas] { visibility: visible !important }' });
     const shot = (await page.getByTestId('globe-canvas').screenshot({ path: join(OUT, `${name}.png`) })).toString('base64');
+    await bare.evaluate((e) => (e as HTMLElement).remove());
     return page.evaluate(async (b64) => {
       const img = new Image();
       await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = `data:image/png;base64,${b64}`; });

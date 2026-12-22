@@ -8,7 +8,8 @@
 // setting: it is left alone there. VIEWS: a list of the views wanted, left out for all. SHOTS: instead of every view
 // under every camera at every strength, a list of camera:strength:views, as 'eye:1:whole,noon;visible:8:noon'.)
 // LOCKED=true or false sets "Always one face to the star" (left out: the tides decide).
-// PANELS: strengths at which the Look panel is photographed too.
+// PANELS: strengths at which the Look panel is photographed too. STILLS=1: a still of the whole planet, one after its
+// clock has stood in three other seasons, one after its glow was off, and one more at once: the same each time?
 import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -159,6 +160,23 @@ try {
       for (const n of ['noon', 'dusk', 'evening', 'dawn', 'midnight', 'low-dusk', 'low-noon', 'down-noon', 'down-midnight', 'low-midnight', 'down-edge', 'low-edge', 'down-night', 'low-night', 'before-star', 'star-edge']) if (at[n] && want(n)) await place(at[n], `${n}-${tag}`);
       if (want('sunrise') && await go('sun')) await shot(`sunrise-${tag}`);
     }
+  }
+  if (process.env.STILLS) {
+    await go('photo');
+    const still = () => page.evaluate(async () => {
+      const b = await window.__globe.picture(1280, 936), h = new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()));
+      return [...h].slice(0, 8).map((x) => x.toString(16).padStart(2, '0')).join('');
+    });
+    const time = await page.evaluate(() => window.__globe.settings.time), year = 1000 * 86400 * (await page.evaluate(() => window.__globe.world().yearDays ?? 365));
+    const first = await still(), others = [];
+    for (const part of [0.25, 0.5, 0.75]) { await page.evaluate((v) => window.__globe.set({ time: v }), time + part * year); await wait(page, 300); others.push(await still()); }
+    await page.evaluate((v) => window.__globe.set({ time: v }), time); await wait(page, 300);
+    const back = await still(), glow = await page.evaluate(() => window.__globe.settings.heatGlow);
+    await page.evaluate(() => window.__globe.set({ heatGlow: 0 })); await wait(page, 300);
+    const off = await still();
+    await page.evaluate((v) => window.__globe.set({ heatGlow: v }), glow); await wait(page, 300);
+    const on = await still(), again = await still();
+    log('stills:', JSON.stringify({ first, others, back, off, on, again }), first === back && back === on && on === again ? 'THE SAME EVERY TIME' : 'NOT THE SAME');
   }
   // The Look panel with the setting (as the user finds it); with PANELS=0,1,8 the panel at each of those strengths
   // too (the whole planet behind it).
