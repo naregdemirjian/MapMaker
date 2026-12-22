@@ -15,6 +15,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   as a photograph by eye; **a fresh judge still tells it from photographs every time** (two blind tests, `BLIND.md`). **Not ready to build.** Next: a second round of the study in a fresh session (what to try: `PLAN.md`
   section 8, "The next round"; `LOG.md` section 5), until a Milky Way from above and at 55° stands beside the
   reference. The first round's last trial already cured the brown colour (`trials/C-…`).
+- 22 December 2026, the parent session's verdict on round 1, agreed by the study: close in the made history is near
+  a photograph; the whole Milky Way from above and tilted is not (rings and combed grain where bold arms should
+  stand, dust as fog, an edge-on ribbon with orange rims), and beside the user's reference it would read as worse
+  than today's. **Round 2** (a sub-session, "Galaxy · the new look: round 2") goes deep on exactly that. The plan's
+  decisions are not put to the user until its pictures stand beside the reference.
+- 23 December 2026: **round 2 is done (D3001)**; nothing in the app changed. The gas now moves by real forces
+  (`kit2/`). Pictures: `docs/research/galaxy-look/r2-1-milky-way.jpg` to `r2-4-kinds.jpg`. **Plainly better than
+  today's, by a fresh critic; not beside the reference, and a blind judge named 7 of 7** (`BLIND.md`). `PLAN.md` is
+  rewritten whole. **Waits for the user** (its section 10): the Milky Way's arms (strengths or courses), build the
+  engine now or study a third round, whether a wait of up to three minutes is acceptable. Nothing is to be built
+  before the user answers.
 
 ## What the user asked for
 
@@ -63,4 +74,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - Lessons paid for there: whatever is drawn or made by bending a pattern shows; draw each layer alone before
   mending (the "plates" were holes in the dust, not stars); the blind judge sees tidiness first (round, centred,
   even), then stamped spots, then a missing foreground sky.
+- Round 2's lessons: rules of thumb for the gas give rings, real forces give lanes and feathers; the app's Milky
+  Way courses are tight, so its arms read as rings whatever the look; measure the gas layer's thickness before
+  judging edge on; one kit trial costs four minutes, so tune the look only once the photograph runs on a graphics
+  card. Round 2's kit is `kit2/` (`dyn.py` the history, `make2.py` the rest).
 - The kit's times are on a processor; nothing of the new look has run on a graphics card.

@@ -83,6 +83,7 @@ function shown(width: number, height: number) {
 import { currentShot as starCurrentShot, frameRect as starFrameRect } from './star/StarMapView.tsx';
 import { territoryAt } from '../star-borders/scene.ts';
 import { starScene } from '../world-model/stars.ts';
+import { spaceMeter, loseSpaceCard, setSpaceCard } from '../render-engine/star-space.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { shownStars, starPoint } from '../render-engine/stars.ts';
 import { stripLayout } from './star/side-strip.ts';
@@ -121,6 +122,9 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   /** (D900) The galaxy's part of the computer test (`quick`: small sizes), and the card lost on purpose, as a reset would. */
   galaxyCardTest(quick = false) { return runGalaxyCardTest({ quick }); },
   loseGalaxyCard: loseCardForTest,
+  /** (D6005) Deep space on a star map: what its last frame cost (ms, the quality, its size), for a computer's speed; the card lost or left out on purpose. */
+  starSpace() { return { ...spaceMeter, drawn: store.renderer.stars.lastDeepSpace }; },
+  loseStarSpaceCard: loseSpaceCard, setStarSpaceCard: setSpaceCard,
   /** (D900) The slices' times as seen lately (ms, a frame's wait included), and whether the 3D is there now. */
   galaxySlices() { const v = galaxyVolume(); return v ? { ok: v.ok, times: [...v.sliceTimes], ends: [...v.sliceEnds] } : null; },
   /**
