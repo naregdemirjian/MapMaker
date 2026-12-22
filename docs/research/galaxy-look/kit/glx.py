@@ -58,7 +58,7 @@ def smooth01(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def design(**kw):
     d = dict(seed=1, N=2048,
              arms=2, pitch=14.0, arm_start=3.0, arm_phase=0.0, arm_strength=1.0, arm_wobble=0.5, minor=0.5,
-             ragged=0.0,          # 0 clean arms .. 1 fleecy (many short pieces)
+             alt=0.0, ragged=0.0,          # 0 clean arms .. 1 fleecy (many short pieces)
              bar=0.0, bar_len=3.5, bar_axis=0.35, bar_angle=25.0,
              hR=3.4, rmax=15.0, hz_old=0.30, bulge=1.0, bulge_r=0.55, bulge_q=0.7,
              gas=1.0, gas_hole=0.0, young=1.0, hii=1.0, dust=1.0, corot=11.0,
@@ -76,18 +76,18 @@ def make(d, log=print, **hkw):
     # --- arms: wound curves that wander, swell and fade (never perfect spirals) ---
     cot = 1 / math.tan(math.radians(d['pitch']))
     wob = d['arm_wobble']
-    ph_n = wob * 0.9 * grf(N, 9.0, sd + 1) + wob * 0.35 * grf(N, 3.5, sd + 2)   # the phase wanders
-    pitch_n = 1 + 0.18 * wob * grf(N, 14.0, sd + 3)                              # the winding changes with place
+    ph_n = wob * (0.55 * grf(N, 10.0, sd + 1) + 0.2 * grf(N, 4.0, sd + 2))        # the phase wanders (a tenth of the arm spacing)
+    pitch_n = 1 + 0.07 * wob * grf(N, 16.0, sd + 3)                             # the winding changes with place
     m = d['arms']
-    psi = m * (TH - cot * pitch_n * np.log(R / d['arm_start']) - d['arm_phase']) + ph_n
-    amp = np.exp(0.55 * wob * grf(N, 5.0, sd + 4)) * smooth01((R - 0.75 * d['arm_start']) / (0.5 * d['arm_start'] + 0.1))
-    # each arm its own strength
-    arm_id = np.floor(((psi / (2 * np.pi)) % 1.0) * 1.0 + (TH - cot * np.log(R / d['arm_start'])) * 0)  # (kept simple)
-    psi2 = (2 * m) * (TH - cot * 1.35 * np.log(R / d['arm_start']) - 0.7) + 1.6 * ph_n + 2.0 * grf(N, 6.0, sd + 5)
-    minor = d['minor'] * smooth01((R - 1.2 * d['arm_start']) / 3.0) * smooth01(0.6 + 0.6 * grf(N, 7.0, sd + 6))
-    A_old = amp * np.exp(1.6 * (np.cos(psi) - 1)) + 0.5 * minor * np.exp(1.6 * (np.cos(psi2) - 1))
+    lr = np.log(R / d['arm_start'])
+    psi = m * (TH - cot * pitch_n * lr - d['arm_phase']) + ph_n
+    fade = smooth01((R - 0.75 * d['arm_start']) / (0.5 * d['arm_start'] + 0.1)) * smooth01((1.2 * d['rmax'] - R) / (0.35 * d['rmax']))
+    amp = (1 + d['alt'] * np.cos(psi / 2 + 0.4)) * np.exp(0.45 * wob * grf(N, 5.0, sd + 4)) * fade
+    psi2 = (2 * m) * (TH - cot * 1.3 * lr - 0.7) + 0.8 * grf(N, 7.0, sd + 5)
+    minor = d['minor'] * smooth01((R - 1.2 * d['arm_start']) / 3.0) * smooth01(0.6 + 0.6 * grf(N, 7.0, sd + 6)) * fade
+    A_old = amp * np.exp(1.6 * (np.cos(psi - 0.3) - 1)) + 0.5 * minor * np.exp(1.6 * (np.cos(psi2) - 1))
     shift = 0.55                                                               # the gas piles up on the inner edge
-    A_gas = amp * np.exp(5.0 * (np.cos(psi - shift) - 1)) + 0.7 * minor * np.exp(4.0 * (np.cos(psi2 - shift) - 1))
+    A_gas = amp * np.exp(2.4 * (np.cos(psi - shift) - 1)) + 0.7 * minor * np.exp(4.0 * (np.cos(psi2 - shift) - 1))
     A_sf = amp * np.exp(3.0 * (np.cos(psi - 0.15) - 1)) + 0.7 * minor * np.exp(3.0 * (np.cos(psi2 - 0.15) - 1))
     if d['ragged'] > 0:   # fleecy discs: many short wound pieces in place of long arms
         fl = np.zeros_like(R)
@@ -105,42 +105,48 @@ def make(d, log=print, **hkw):
     barfoot = np.exp(-((np.abs(xb) / bl) ** 2.2 + (np.abs(yb) / (bl * d['bar_axis'])) ** 2.0)) * d['bar']
     # the bar's two dust lanes: on its leading edges, offset, curving into the middle
     lane = np.zeros_like(R)
+    # --- turbulence fields (used to keep the bar's lanes from being ruler lines) ---
+    dxs = 0.35 * grf(N, 2.5, sd + 10) + 0.14 * grf(N, 0.9, sd + 11)
+    dys = 0.35 * grf(N, 2.5, sd + 13) + 0.14 * grf(N, 0.9, sd + 14)
     if d['bar'] > 0:
-        off = 0.22 * bl * d['bar_axis'] * (1.0 + 1.2 * np.abs(xb) / bl)
+        xw = xb + 0.25 * dxs; yw = yb + 0.2 * dys
+        off = 0.22 * bl * d['bar_axis'] * (1.0 + 1.2 * np.abs(xw) / bl)
         for sg in (1, -1):
-            lane += np.exp(-((yb - sg * off * np.tanh(xb * sg * 3 / bl + 0.0) * np.sign(xb * sg + 1e-9)) / (0.07 * bl)) ** 2) \
-                    * (xb * sg > 0) * smooth01(1.15 - np.abs(xb) / bl) * smooth01(np.abs(xb) / (0.12 * bl))
-        lane *= d['bar']
+            lane += np.exp(-((yw - sg * off * np.tanh(xw * sg * 3 / bl)) / (0.11 * bl)) ** 2) \
+                    * smooth01(xw * sg / (0.2 * bl)) * smooth01(1.15 - np.abs(xw) / bl)
+        lane *= d['bar'] * np.exp(0.6 * grf(N, 1.5, sd + 16))
 
     # --- old light, face on (the smooth cream ground) ---
-    disc = d['disc'] * np.exp(-R / d['hR']) * smooth01((d['rmax'] * 1.25 - R) / (0.45 * d['rmax']))
-    old = disc * (1 + 0.45 * (A_old - 0.25)) + 0.0 * barfoot
+    disc = d['disc'] * np.exp(-R / d['hR']) * smooth01((d['rmax'] * 1.25 - R) / (0.8 * d['rmax']))
+    old = disc * (1 + 1.5 * (ndi.gaussian_filter(A_old, 0.45 * N / (2 * EXT)) - 0.25)) + 0.0 * barfoot
     if d['ring'] > 0:
         old += d['ring'] * 0.25 * np.exp(-d['ring_r'] / d['hR']) * np.exp(-((R - d['ring_r']) / (1.6 * d['ring_w'])) ** 2)
+    if d['irregular'] > 0: old = old * np.exp(0.6 * d['irregular'] * grf(N, 3.0, sd + 70))
     G['old2d'] = old.astype(np.float32)
-
-    # --- turbulence: every field is looked up through a ragged shove, so no curve stays clean ---
-    dxs = 0.35 * grf(N, 2.5, sd + 10) + 0.14 * grf(N, 0.9, sd + 11) + 0.05 * grf(N, 0.35, sd + 12)
-    dys = 0.35 * grf(N, 2.5, sd + 13) + 0.14 * grf(N, 0.9, sd + 14) + 0.05 * grf(N, 0.35, sd + 15)
 
     # --- gas ---
     gas_env = np.exp(-R / (1.6 * d['hR'])) * smooth01((d['rmax'] * 1.35 - R) / (0.5 * d['rmax'])) \
               * (1 - d['gas_hole'] * np.exp(-(R / (0.9 * max(bl, 1.5))) ** 2) * (1 - 0.0))
-    arm_gas = 0.22 + 2.6 * A_gas
+    if 'gas_r' in d: gas_env = np.exp(-((R - d['gas_r']) / (0.3 * d['gas_r'])) ** 2).astype(np.float32)
+    if d['irregular'] > 0: gas_env = gas_env * np.exp(1.0 * d['irregular'] * grf(N, 2.5, sd + 71))
+    arm_gas = 0.5 + 2.6 * A_gas
     if d['ring'] > 0: arm_gas += 3.0 * d['ring'] * np.exp(-((R - d['ring_r']) / d['ring_w']) ** 2)
-    if d['bar'] > 0: arm_gas = arm_gas * (1 - 0.85 * barfoot / max(d['bar'], 1e-3) * (d['bar'] > 0)) + 3.0 * lane \
-                               + 2.5 * d['bar'] * np.exp(-((R - 0.16 * bl) / (0.05 * bl)) ** 2)
+    if d['bar'] > 0: arm_gas = arm_gas * (1 - 0.8 * barfoot / max(d['bar'], 1e-3)) + 1.6 * lane \
+                               + 0.5 * d['bar'] * np.exp(-((np.hypot(X + 0.3 * dxs, Y + 0.3 * dys) - 0.16 * bl) / (0.08 * bl)) ** 2)
     sfmask = (0.25 + A_sf + (3.0 * d['ring'] * np.exp(-((R - d['ring_r']) / d['ring_w']) ** 2) if d['ring'] > 0 else 0)) \
         * smooth01((d['rmax'] * 1.3 - R) / (0.5 * d['rmax']))
-    if d['bar'] > 0: sfmask = sfmask * (1 - 0.9 * barfoot / d['bar'] * (R > 0.25 * bl))
+    if d['bar'] > 0: sfmask = sfmask * (1 - 0.8 * smooth01(barfoot / d['bar'] * 1.3))
     import hist
     start = gas_env * arm_gas
     G['arm_gas'] = arm_gas
     vol, cl = hist.history(d, start[::2, ::2], (arm_gas / 2.6).astype(np.float32), sfmask[::4, ::4].astype(np.float32), rng, N=N,
-                           log=log, nclusters=int(60000 * d['young']), **hkw)
+                           log=log, nclusters=int(100000 * d['young']), **hkw)
     gas = vol.sum(0)
     G.update(stars_from(cl, d, rng, log))
-    vol *= 0.45 * d['dust'] / gas[(R > 3) & (R < 9)].mean() / (0.72 / vol.shape[0])   # face on, the middle disc dims green light by about a third
+    vol *= 1.8 * d['dust'] / gas[(R > 0.2 * d['rmax']) & (R < 0.6 * d['rmax'])].mean() / (0.72 / vol.shape[0])   # face on, the middle disc dims green light by about a third
+    # what dims light is the cold dense part of the gas: thin gas is nearly clear, lanes are dark, the densest knots capped
+    col = vol.sum(0) * (0.72 / vol.shape[0]) + 1e-6
+    vol *= ((col / 1.3) ** 0.8 / (1 + col / 9.0))[None]
     G['dust'] = vol
     cl = G['clusters']
 
@@ -151,9 +157,26 @@ def make(d, log=print, **hkw):
     pxk = 1 / (2 * EXT / N)
     glow = ndi.gaussian_filter(sp, 0.018 * pxk) * 1.0 + ndi.gaussian_filter(sp, 0.05 * pxk) * 0.9 + ndi.gaussian_filter(sp, 0.13 * pxk) * 0.5
     fine = gas / (ndi.gaussian_filter(gas, 0.15 * pxk) + 1e-6)
-    G['hii'] = (1.5 * d['hii'] * glow * (0.25 + np.clip(fine, 0, 4.0)) ** 1.2).astype(np.float32)
+    G['hii'] = (1.1 * d['hii'] * glow * (0.25 + np.clip(fine, 0, 4.0)) ** 1.2).astype(np.float32)
 
     # the light that falls on the dust (for the little it scatters back): the stars' glow, blurred
+    no = d.get('nold', 1_500_000)
+    p = (old * (R < 1.4 * d['rmax'])).ravel().astype(np.float64); p /= p.sum()
+    idx = rng.choice(p.size, no, p=p)
+    ox = X.ravel()[idx] + (rng.random(no) - 0.5) * 2 * EXT / N; oy = Y.ravel()[idx] + (rng.random(no) - 0.5) * 2 * EXT / N
+    ol = (1 - rng.random(no) * (1 - 300.0 ** -1.8)) ** (-1 / 1.8) * 0.14
+    oc = np.tile(np.array([1.0, 0.78, 0.55], np.float32), (no, 1)); oc[rng.random(no) < 0.3] = np.array([1.0, 0.9, 0.8], np.float32)
+    st = G['stars']
+    G['stars'] = dict(x=np.concatenate([st['x'], ox.astype(np.float32)]), y=np.concatenate([st['y'], oy.astype(np.float32)]),
+                      z=np.concatenate([st['z'], (0.25 * rng.standard_normal(no)).astype(np.float32)]),
+                      lum=np.concatenate([st['lum'], ol.astype(np.float32)]), col=np.concatenate([st['col'], oc]),
+                      age=np.concatenate([st['age'], np.full(no, 5000, np.float32)]))
+    M = 256
+    axm = (np.arange(M, dtype=np.float32) + 0.5) / M * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
+    zw = (0.035 * grf(M, 5.0, sd + 90) + 0.02 * grf(M, 2.0, sd + 91)) * smooth01(Rm / 3.0) \
+        + d['warp'] * 0.9 * smooth01((Rm - 0.55 * d['rmax']) / (0.8 * d['rmax'])) ** 2 * np.sin(np.arctan2(Ym, Xm) - 0.6)
+    G['zw'] = zw.astype(np.float32)
+    st = G['stars']; st['z'] = (st['z'] + sample(G['zw'], st['x'], st['y'], mode='nearest')).astype(np.float32)
     young2d = splat2d(512, G['stars']['x'], G['stars']['y'], G['stars']['lum'])
     G['field'] = ndi.gaussian_filter(young2d, 3.0).astype(np.float32)
     G['bar3'] = (cb, sb)
@@ -198,9 +221,11 @@ def stars_from(clusters, d, rng, log):
     Nothing is drawn as a blob: a star cloud is many points."""
     cx = clusters['x'].astype(np.float64); cy = clusters['y'].astype(np.float64); mass = clusters['mass'].astype(np.float64)
     age = clusters['age'].astype(np.float64); nc = cx.size
+    # every cluster has a small motion of its own (some 7 km/s): no birth line stays a sharp edge
+    cx = cx + age * 0.007 * rng.standard_normal(nc); cy = cy + age * 0.007 * rng.standard_normal(nc)
     # stars of each cluster
-    ns = d['nstars']
-    w = mass * (age + 4.0) ** -0.6
+    ns = int(d['nstars'] * min(1.0, d['young']))
+    w = mass * (age + 4.0) ** -0.25
     cnt = rng.multinomial(ns, w / w.sum())
     ci = np.repeat(np.arange(nc), cnt)
     a = age[ci]
@@ -210,13 +235,19 @@ def stars_from(clusters, d, rng, log):
     subdx = rng.standard_normal((nc, 5)).astype(np.float32); subdy = rng.standard_normal((nc, 5)).astype(np.float32)
     sx = cx[ci] + spread * (0.9 * subdx[ci, sub] + 0.6 * rng.standard_normal(ns))
     sy = cy[ci] + spread * (0.9 * subdy[ci, sub] + 0.6 * rng.standard_normal(ns))
+    ox = sx - cx[ci]; oy = sy - cy[ci]
+    rr = np.hypot(cx[ci], cy[ci]) + 0.3
+    ux = cx[ci] / rr; uy = cy[ci] / rr                      # outward
+    dr = ox * ux + oy * uy; dt_ = -ox * uy + oy * ux        # across, along the turning
+    dt_ = dt_ - dr * (0.225 / np.maximum(rr, 1.0)) * np.minimum(a, 120.0) * 0.3   # outer stars fall behind
+    sx = cx[ci] + dr * ux - dt_ * uy; sy = cy[ci] + dr * uy + dt_ * ux
     sz = (0.035 + 0.0012 * a) * rng.standard_normal(ns)
     # brightness: a steep law, very few bright; fading with age
     lum = (1 - rng.random(ns) * (1 - 1000.0 ** -1.6)) ** (-1 / 1.6)
-    lum *= (a + 3.0) ** -0.75 * 6.0
+    lum *= (a + 3.0) ** -0.85 * 9.0
     # colour by age (linear r,g,b): newborn blue-white, then white, then cream
     t = np.clip(np.log10(a + 1.0) / 2.2, 0, 1)[:, None]
-    col = (1 - t) * np.array([0.62, 0.78, 1.0]) + t * np.array([0.95, 0.93, 0.92])
+    col = (1 - t) * np.array([0.55, 0.74, 1.0]) + t * np.array([0.88, 0.92, 1.0])
     # a few red supergiants
     red = rng.random(ns) < 0.03
     col[red] = np.array([1.0, 0.6, 0.35])
@@ -228,9 +259,9 @@ def stars_from(clusters, d, rng, log):
 
 # ---------- the picture: light marched through the dust, colour by colour ----------
 KAPPA = np.array([0.72, 1.0, 1.38], np.float32)      # red, green, blue: blue is dimmed most (reddening)
-OLDCOL = np.array([1.0, 0.86, 0.68], np.float32)
-BULGECOL = np.array([1.0, 0.83, 0.60], np.float32)
-HIICOL = np.array([1.0, 0.22, 0.34], np.float32)
+OLDCOL = np.array([1.0, 0.92, 0.80], np.float32)
+BULGECOL = np.array([1.0, 0.87, 0.68], np.float32)
+HIICOL = np.array([1.0, 0.30, 0.45], np.float32)
 SCATCOL = np.array([0.55, 0.72, 1.0], np.float32)
 
 
@@ -259,7 +290,7 @@ def dustat(vol, x, y, z, ext):
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march(W, H, cam, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiicol, scatcol, KAP):
+def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiicol, scatcol, KAP):
     # cam: origin o (3), right (3), up (3), dir (3), scale kpc per pixel
     out = np.zeros((H, W, 3), np.float32)
     ext = 20.0
@@ -283,25 +314,29 @@ def march(W, H, cam, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiico
                 R2 = x * x + y * y; az = abs(z)
                 m = math.sqrt(R2 + z * z / (q * q))
                 # step: fine in the dust layer, coarser outside, always fine near the middle
-                if az < 0.45: ds = min(0.012 / (abs(dz) + 0.08), 0.09)
-                else: ds = max(0.03, 0.3 * (az - 0.4) / (abs(dz) + 1e-3)); ds = min(ds, 1.0)
+                if az < 1.3: ds = min(0.012 / (abs(dz) + 0.08), 0.09)
+                else: ds = max(0.03, 0.3 * (az - 1.25) / (abs(dz) + 1e-3)); ds = min(ds, 1.0)
                 ds = min(ds, 0.12 * m + 0.02)
                 if first: t += ds * jit; first = False; x = ox + t * dx; y = oy + t * dy; z = oz + t * dz; R2 = x * x + y * y; m = math.sqrt(R2 + z * z / (q * q)); az = abs(z)
                 # old stars
                 e = 0.0
-                if az < 6 * hzo and R2 < ext * ext:
-                    sz = 1.0 / math.cosh(z / hzo)
-                    e = Ld * bil(old2d, x, y, ext) * sz * sz / (2 * hzo)
-                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.75 * math.exp(-(m / (9 * rb)) ** 2)
+                zl = z
+                if az < 5.0 and R2 < ext * ext:
+                    zl = z - bil(zw, x, y, ext)
+                    sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
+                    e = Ld * bil(old2d, x, y, ext) * (0.86 * sz * sz / (2 * hzo) + 0.14 * s2z * s2z / 1.8)
+                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2)
                 if Lbar > 0:
                     xb = cb * x + sb * y; yb = -sb * x + cb * y
                     s2 = (abs(xb) / bl) ** 2.4 + (abs(yb) / (bl * bax)) ** 2 + (az / bz) ** 2
                     if s2 < 20: eb += Lbar * math.exp(-s2)
-                j0 = e * oldcol[0] + eb * bulgecol[0]; j1 = e * oldcol[1] + eb * bulgecol[1]; j2 = e * oldcol[2] + eb * bulgecol[2]
+                wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
+                j0 = e * (oldcol[0] * (1 - wo) + 0.78 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.86 * wo) + eb * bulgecol[1]
+                j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
                 rho = 0.0
-                if az < 0.6 and R2 < ext * ext:
-                    rho = dustat(dust, x, y, z, ext) * kappa0
-                    zz = z / 0.06
+                if abs(zl) < 0.6 and R2 < ext * ext:
+                    rho = dustat(dust, x, y, zl, ext) * kappa0
+                    zz = zl / 0.06
                     if zz * zz < 12:
                         g = bil(hii, x, y, ext) * math.exp(-zz * zz) / (0.06 * 1.7725)
                         j0 += g * hiicol[0]; j1 += g * hiicol[1]; j2 += g * hiicol[2]
@@ -318,7 +353,7 @@ def march(W, H, cam, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, hiico
 
 
 @nb.njit(parallel=True, fastmath=True)
-def points(W, H, cam, sx, sy, sz, lum, col, dust, kappa0, KAP, out):
+def points(W, H, cam, zw, sx, sy, sz, lum, col, dust, kappa0, KAP, out):
     ext = 20.0
     n = sx.shape[0]
     dx, dy, dz = cam[9], cam[10], cam[11]
@@ -337,8 +372,8 @@ def points(W, H, cam, sx, sy, sz, lum, col, dust, kappa0, KAP, out):
         t = ds * (h / 65536.0)
         while True:
             xx = x - t * dx; yy = y - t * dy; zz = z - t * dz
-            if abs(zz) > 0.6 or xx * xx + yy * yy > ext * ext: break
-            tau += dustat(dust, xx, yy, zz, ext) * kappa0 * ds
+            if abs(zz) > 1.3 or xx * xx + yy * yy > ext * ext: break
+            tau += dustat(dust, xx, yy, zz - bil(zw, xx, yy, ext), ext) * kappa0 * ds
             t += ds
             if tau > 12: break
         att[k, 0] = math.exp(-tau * KAP[0]); att[k, 1] = math.exp(-tau * KAP[1]); att[k, 2] = math.exp(-tau * KAP[2])
@@ -366,20 +401,20 @@ def camera(incl=0.0, az=0.0, width_kpc=44.0, W=1916, H=1118, target=(0, 0, 0), r
 def render(G, cam, kappa0=1.0, scat=0.0, star_gain=1.0, hii_gain=1.0, old_gain=1.0):
     camv, W, H = cam
     d = G['d']
-    P = np.array([d['hz_old'], 2.2 * d['bulge'], d['bulge_r'], d['bulge_q'], 0.55 * old_gain, 0.9 * d['bar'], d['bar_len'], d['bar_axis'],
+    P = np.array([d['hz_old'], 2.2 * d['bulge'], d['bulge_r'], d['bulge_q'], 1.3 * old_gain, 1.6 * d['bar'], d['bar_len'], d['bar_axis'],
                   math.cos(math.radians(d['bar_angle'])), math.sin(math.radians(d['bar_angle'])), scat, 0.45], np.float32)
     scale = camv[12]
-    lin = march(W, H, camv, G['old2d'], G['dust'], G['hii'] * hii_gain, G['field'], P, kappa0,
+    lin = march(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'] * hii_gain, G['field'], P, kappa0,
                 OLDCOL, BULGECOL, HIICOL, SCATCOL, KAPPA)
     pts = np.zeros((H, W, 3), np.float32)
     s = G['stars']
     # a point's light per pixel grows as the view comes closer
-    points(W, H, camv, s['x'], s['y'], s['z'], s['lum'] * (star_gain * 2.4e-5 / (scale * scale)), s['col'], G['dust'],
+    points(W, H, camv, G['zw'], s['x'], s['y'], s['z'], s['lum'] * (star_gain * 1.8e-5 / (scale * scale)), s['col'], G['dust'],
            kappa0, KAPPA, pts)
     return lin, pts
 
 
-def develop(lin, pts, seed=0, Q=9.0, soft=0.06, white=1.0, noise=0.006, sky=0.012, psf=0.75, glow=True):
+def develop(lin, pts, seed=0, Q=8.0, soft=0.3, white=14.0, noise=0.006, sky=0.012, psf=0.75, glow=True):
     """The camera: the telescope's blur and glow, the asinh stretch that keeps colours (Lupton and others 2004),
     the sensor's grain."""
     img = lin + ndi.gaussian_filter(pts, (psf, psf, 0))

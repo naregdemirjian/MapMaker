@@ -4,7 +4,7 @@
 # places of clusters and their ages all come out of the one history.
 import numpy as np, numba as nb, math
 from scipy import ndimage as ndi
-from glx import grf, powerfield, EXT
+from glx import grf, powerfield, EXT, sample
 
 VC = 0.225      # kpc per Myr (220 km/s)
 NZ = 12; ZH = 0.36   # the dust volume: 12 slices between -0.36 and +0.36 kpc
@@ -35,7 +35,7 @@ def step(x, y, z, vx, vy, vz, qx, qy, dt, omp, armmap, armc, ax, ay, fx, fy, fz,
         vz[k] += (pz * sgn * 1.0 - nu * nu * z[k]) * dt
         # sticky: gas that runs into dense gas loses its own motion
         d = bil(dens, X, Y, ext) / (bil(dens0, X, Y, ext) + 1e-6)
-        damp = math.exp(-dt / tau * (0.2 + min(d, 3.0)))
+        damp = math.exp(-dt / tau * (0.2 + min(d, 1.5)))
         vx[k] *= damp; vy[k] *= damp; vz[k] *= math.exp(-dt / 25.0)
         # a little random walk (cheap integer hash: the same on every computer)
         h = (k * 2654435761 + seed * 40503) & 0xffffffff
@@ -80,8 +80,8 @@ def splat3(N, x, y, z, w, ext=20.0):
     return out
 
 
-def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.0, log=print, armc=2.6,
-            stir=1.0, feedback=1.0, nclusters=60000, rigid=1.0, snapshot=None, press=2.5, diff=0.014, tau=45.0, armpull=1.0):
+def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.0, log=print, armc=2.0,
+            stir=1.5, feedback=0.45, nclusters=60000, rigid=1.0, snapshot=None, press=4.0, diff=0.014, tau=45.0, armpull=0.25, sfpow=1.6):
     """env: where the gas starts (face-on map, any size); armmap: the arms' slow-down map; sfmask: where stars may form."""
     M = 1024
     sd = d['seed'] * 1000
@@ -95,6 +95,8 @@ def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.
     z = (0.04 * rng.standard_normal(nparc)).astype(np.float32)
     vx = np.zeros(nparc, np.float32); vy = np.zeros(nparc, np.float32); vz = (0.002 * rng.standard_normal(nparc)).astype(np.float32)
     qx = x.copy(); qy = y.copy()
+    # how readily each parcel's gas forms stars: great cloud complexes, moving with the gas (heavy-tailed)
+    fert = np.exp(1.2 * sample(grf(1024, 1.2, sd + 77), x, y)).astype(np.float32)
     omp = VC / d['corot']
     nsteps = int(T / dt)
     cl = dict(x=[], y=[], mass=[], born=[])
@@ -111,7 +113,7 @@ def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.
         t = it * dt
         if it % 5 == 0:   # new stirring every 20 Myr: big slow swirls and small quick ones
             c2 = 1 / (2 * math.pi)   # a field of size L and unit spread has slopes near 2 pi / L
-            phi = (0.012 * 3.0 * grf(M, 3.0, sd + 500 + it, 0.5) + 0.010 * 1.2 * grf(M, 1.2, sd + 600 + it, 0.5)
+            phi = (0.006 * 3.0 * grf(M, 3.0, sd + 500 + it, 0.5) + 0.010 * 1.2 * grf(M, 1.2, sd + 600 + it, 0.5)
                    + 0.007 * 0.45 * grf(M, 0.45, sd + 700 + it, 0.5) + 0.005 * 0.18 * grf(M, 0.18, sd + 800 + it, 0.5)) * stir * c2
             gy, gx = np.gradient(phi, 2 * EXT / M)
             ax = (-gx / 20.0).astype(np.float32); ay = (-gy / 20.0).astype(np.float32)   # speed gained over 20 Myr
@@ -124,28 +126,28 @@ def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.
         ds = ndi.gaussian_filter(dens, 0.8)
         cand = rng.integers(0, nparc, per * 40)
         u = np.clip(((x[cand] + EXT) / (2 * EXT) * M).astype(int), 0, M - 1); v = np.clip(((y[cand] + EXT) / (2 * EXT) * M).astype(int), 0, M - 1)
-        wgt = (ds[v, u] / (dens0[v, u] * 0 + ds.mean() * 4)) ** 1.0 * sfmask[(v * sfmask.shape[0]) // M, (u * sfmask.shape[0]) // M]
-        wgt = np.minimum(wgt, 6.0).astype(np.float64)
+        wgt = (ds[v, u] / (dens0[v, u] * 0 + ds.mean() * 4)) ** sfpow * sfmask[(v * sfmask.shape[0]) // M, (u * sfmask.shape[0]) // M]
+        wgt = (np.minimum(wgt, 6.0) * fert[cand]).astype(np.float64)
         if wgt.sum() > 0:
             pick = rng.choice(cand.size, per, p=wgt / wgt.sum())
             pc = cand[pick]
             cl['x'].append(x[pc].copy()); cl['y'].append(y[pc].copy())
-            cl['mass'].append(((1 - rng.random(per) * (1 - 300.0 ** -1.0)) ** (-1.0)).astype(np.float32))
+            cl['mass'].append(((1 - rng.random(per) * (1 - 150.0 ** -1.0)) ** (-1.0)).astype(np.float32))
             cl['born'].append(np.full(per, t, np.float32))
         # clusters turn with the disc (they do not feel the gas's slow-down, so they drift out of the lanes)
         for a in range(len(cl['x'])):
             cx, cy = cl['x'][a], cl['y'][a]
             r = np.hypot(cx, cy) + 1e-4
-            dth = (VC / np.maximum(r, rigid) - omp) * dt / (1.0 + 0.5 * armc * 0)
+            dth = (VC / np.maximum(r, rigid) - omp) * dt / (1.0 + 0.5 * armc * sample(armmap, cx, cy, mode='nearest'))
             c, s = np.cos(dth), np.sin(dth)
             cl['x'][a], cl['y'][a] = c * cx - s * cy, s * cx + c * cy
         # the push of the young on the gas
         if feedback > 0 and len(cl['x']) > 0:
             pot = np.zeros((M, M), np.float32); up = np.zeros((M, M), np.float32)
-            for a in range(max(0, len(cl['x']) - 8), len(cl['x'])):
+            for a in range(max(0, len(cl['x']) - 5), len(cl['x'])):
                 age = t - cl['born'][a][0] + dt
                 sp = splat(M, cl['x'][a], cl['y'][a], np.minimum(cl['mass'][a], 400.0) ** 0.7)
-                sig = (0.03 + 0.008 * age) * pxk
+                sig = (0.03 + 0.0045 * age) * pxk
                 g = ndi.gaussian_filter(sp, sig) * (2 * np.pi * sig * sig) ** 0.5
                 pot += g * (1.0 if age < 28 else 0.4)
                 if age < 16: up += g
@@ -155,7 +157,7 @@ def history(d, env, armmap, sfmask, rng, N=2048, nparc=8_000_000, T=260.0, dt=4.
             fx = np.clip(fx, -0.004, 0.004); fy = np.clip(fy, -0.004, 0.004)
             fz = np.clip(up * 0.0006 * feedback, 0, 0.0035).astype(np.float32)
         # pressure: gas pushes out of its own crowds, so threads keep a width and thin gas stays between them
-        lg = np.log(ndi.gaussian_filter(dens, 1.2) + 0.05 * dens0 + 1e-3)
+        lg = np.log(ndi.gaussian_filter(dens, 2.5) + 0.05 * dens0 + 1e-3)
         gy, gx = np.gradient(lg, 2 * EXT / M)
         cs2 = press * 0.008 ** 2
         fx = fx + np.clip(-cs2 * gx, -0.003, 0.003).astype(np.float32) if feedback > 0 else np.clip(-cs2 * gx, -0.003, 0.003).astype(np.float32)
