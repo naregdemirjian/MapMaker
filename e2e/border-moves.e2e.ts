@@ -6,6 +6,11 @@
 //   node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts            the score, against the kept one
 //   node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts --keep     and keep it as the new score
 //   ... --before     with the timing of before the planner (D9002): films not in turn, changes without the marker
+//   ... --old        the kept test of old work (D9003): every scenario made the old way (no marker, films not in
+//                    turn), drawn frame after frame as a film is, and each point's owner compared with the kept ones
+//                    (`border-moves.old-work.json.gz`; with --keep: kept anew). It fails when old work is drawn otherwise.
+//                    Points on an edge in the picture (a border at rest, a front's own line) are left out: a pixel
+//                    there is two owners' at once. Dissolves are left out: their patches are drawn by lot anew each run.
 //
 // It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept, and when a
 // pinned scenario (nothing in it follows on closely) is not drawn to the pixel as with the timing of before. Written to
@@ -24,20 +29,23 @@
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { Harness } from './harness.ts';
 import { named, byLot, OWNERS, type Scenario } from './border-moves.scenarios.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const KEPT = join(here, 'border-moves.score.json');
 const keep = process.argv.includes('--keep');
-const asBefore = process.argv.includes('--before');
+const oldWork = process.argv.includes('--old');
+const asBefore = process.argv.includes('--before') || oldWork;
+const OLD = join(here, 'border-moves.old-work.json.gz');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
 let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
 if (only) scenarios = scenarios.filter((s) => s.name.includes(only));
 
 type Mark = 'ok' | 'broken' | 'na';
-interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values: number[]; over: number[]; notes: string[]; pin?: number }
+interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values: number[]; over: number[]; notes: string[]; pin?: number; atOnce?: number; held?: number }
 
 const h = new Harness('border-moves', 4463);
 try {
@@ -58,7 +66,7 @@ try {
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
   };
 
-  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[] };
+  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]> };
   const out: Out = { rows: [], sheet: '', seconds: 0, film: null };
   // The named ones together (the sheet of the worst cases and the film's timing are made in their project), then those by lot, fifty at a time.
   const batches: Scenario[][] = [scenarios.filter((x) => x.kind !== 'By lot')];
@@ -68,7 +76,7 @@ try {
     await project();
     const scenarios = batch;
     if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
-    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore }) => {
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork }) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const started = performance.now();
       const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
@@ -180,6 +188,9 @@ try {
       // ---- measuring one scenario as it stands
       const RULES = 7;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
+      /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
+      let atOnce = new Set<string>(), heldUp = new Set<string>();
+      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
         // 0 not judged, 1 kept, 2 broken
@@ -304,6 +315,7 @@ try {
             cx.clearRect(0, 0, W, H);
             if (isFilm) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
             else r.render(cx, b.view, s.world, engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            noted(r);
             return read();
           };
           const pics = new Map<number, Pic>();
@@ -321,7 +333,7 @@ try {
           const pos = [...set].sort((x, y) => x - y);
           const days = pos.map(dayAt);
           /** The place on the clock just before a day: where the map stands when a change of that day sets off. */
-          const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 0.01) : p - EPS * 1000; };
+          const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 1e-4) : p - EPS * 1000; };
           if ((window as any).__dump) { const L: string[] = []; for (let k = 0; k < pos.length; k++) { const pic = at(pos[k]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push(`${pos[k].toFixed(3).padStart(9)} d${days[k].toFixed(2).padStart(8)} ${ln}`); } const rec = recordAt(days[0]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = rec[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('record at start      ' + ln); let col = ''; for (let y = 0; y < H; y += 2) { const o = at(pos[0]).own[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 picture ' + col); col = ''; for (let y = 0; y < H; y += 2) { const o = rec[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 record  ' + col); { const pic = at(pos[0]), rec = recordAt(days[0]); for (let y = 0; y < H; y += 2) { let l1 = '', l2 = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[y * W + x], r2 = rec[y * W + x]; l1 += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; l2 += o === 255 || o === r2 ? ' ' : (inside(rec, y * W + x) ? '#' : '+'); } L.push(l1 + '   ' + l2); } } ((window as any).__dumped ??= []).push(L.join('\n')); }
           const meant = (mv: Move): boolean => (isFilm && play.mode === 'all') || mv.changes.some((c: any) => (c.tr && (!isFilm || play.mode !== 'instant')) || (isFilm && c.ev !== undefined && sc.events[c.ev].seconds));
           const frontOf = (mv: Move): boolean => {
@@ -377,15 +389,44 @@ try {
                 for (let i = 0; i < 14 && gained(at(z)) > 0.3; i++) { const mid = (a + z) / 2; if (gained(at(mid)) >= 0.015) z = mid; else a = mid; }
                 const g = gained(at(z));
                 if (g <= 0.3 && g >= 0.015) {
-                  const pic = at(z), rb = beforeOf.get(A.d)!, wide = near(A.mask, 2);
-                  let adj = false, shown = false;
-                  for (let p = 0; p < N; p++) { if (pic0.own[p] === A.g) shown = true; if (wide[p] && !A.mask[p] && rb[p] === A.g) adj = true; }
+                  // (D9003) The land its owner shows just before the move's first land is taken (a move may wait at the
+                  // border of land its owner is still taking): outside the move as it then is, inside as it was at set-off.
+                  const pic = at(z), picA = at(a), rb = beforeOf.get(A.d)!, wide = near(A.mask, 2);
+                  const theirs = (p: number): boolean => (A.mask[p] ? pic0.own[p] === A.g : picA.own[p] === A.g);
+                  // A shared border is more than a corner's touch: ten points of the owner's land beside the move.
+                  let touch = 0, shown = false;
+                  for (let p = 0; p < N; p++) { if (theirs(p)) shown = true; if (wide[p] && !A.mask[p] && (rb[p] === A.g || picA.own[p] === A.g)) touch++; }
+                  const adj = touch >= 10;
                   if (shown) {
-                    const dist = distTo((p) => pic0.own[p] === A.g);
+                    const dist = distTo(theirs);
                     let ds = 1e6, dm = 1e6;
                     for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
                     const far = adj ? ds - 1 : ds - dm;
                     judge(2, far / 3.51, far / PX, `${label}: ${who}'s move of day ${A.d} starts ${(far / PX).toFixed(1)}° from ${adj ? 'the land it shows as its own' : 'the nearest part of its land'}`, pi, [p0, z]);
+                    // (D9003) Overseas: from the stretch of coast nearest to its owner's land, not a corner. When it has
+                    // taken three times that stretch's worth of land, the stretch itself must be taken.
+                    if (!adj) {
+                      const S: number[] = [];
+                      for (let p = 0; p < N; p++) if (A.mask[p] && dist[p] <= dm + 1.5) S.push(p);
+                      const want = Math.max(3 * S.length, 0.015 * A.n) / A.n;
+                      let k2 = k0;
+                      while (k2 < pos.length && gained(at(pos[k2])) < want) k2++;
+                      if (S.length && want <= 0.3 && k2 < pos.length && k2 > 0) {
+                        let a2 = pos[Math.max(k0, k2 - 1)], z2 = pos[k2];
+                        for (let i = 0; i < 14 && gained(at(z2)) > 1.6 * want; i++) { const mid = (a2 + z2) / 2; if (gained(at(mid)) >= want) z2 = mid; else a2 = mid; }
+                        if (gained(at(z2)) <= 1.6 * want) {
+                          const pz = at(z2);
+                          // A front that leaves from a long stretch has not gone deep yet: a point of the stretch counts
+                          // as missed only when the land taken is not right beside it either.
+                          const got = new Uint8Array(N);
+                          for (let p = 0; p < N; p++) if (A.mask[p] && pz.own[p] === A.g && pic0.own[p] !== A.g) got[p] = 1;
+                          const by = near(got, 3);
+                          let miss = 0;
+                          for (const p of S) if (pz.own[p] !== A.g && pz.own[p] !== 255 && !by[p]) miss++;
+                          judge(2, miss / S.length / 0.3, miss / S.length, `${label}: ${who}'s move of day ${A.d} leaves from a corner: ${Math.round((100 * miss) / S.length)}% of the coast nearest to its owner's land is not taken first`, pi, [p0, z2]);
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -528,11 +569,59 @@ try {
         await s.flush();
       };
 
+      // ---- old work (D9003): what each scenario, made the old way, draws at each sampled moment. One renderer a play,
+      // its frames drawn in order as a film's are; each point's owner as a letter ('.' nobody, '?' on an edge or not
+      // told), every second point each way, runs of the same letter counted.
+      const oldWorkOf = (b: Built): string[] => {
+        const sc = b.sc, lines: string[] = [];
+        const order = names.filter((k) => b.ids[k]);
+        palette = order.map((k) => names.indexOf(k));
+        const dates = [...new Set<number>(sc.changes.map((c: any) => c.at))].sort((x, y) => x - y);
+        const endOf = (c: any): number => { if (!c.tr) return c.at; if (c.tr.until !== undefined) return c.tr.until; if (c.tr.forDays) return c.at + c.tr.forDays; const ev = c.ev !== undefined ? sc.events[c.ev] : null; return ev && ev.end !== null ? Math.max(c.at, ev.end) : c.at; };
+        const first = dates[0], lastEnd = Math.max(...sc.changes.map(endOf), ...sc.changes.map((c: any) => c.at));
+        sc.plays.forEach((play: any, pi: number) => {
+          const isFilm = play.clock === 'film';
+          const r = new B.MapRenderer(); r.caching = 'off';
+          let shot: any = null, lo: number, hi: number;
+          if (isFilm) { const pad = Math.max(3, 2 * play.dps); shot = filmSettings(b, play, play.from ?? first - pad, play.to ?? lastEnd + pad); r.quality = { ...B.EXPORT_QUALITY }; lo = 0; hi = shot.frames - 1; }
+          else { lo = first - 10; hi = lastEnd + 10; }
+          const dayAt = (pos: number): number => (isFilm ? daysOf(B.timeAt(shot, pos)) - b.base : pos);
+          const set = new Set<number>([lo, hi]);
+          for (let k = 0; k <= 24; k++) set.add(isFilm ? Math.round(lo + ((hi - lo) * k) / 24) : Math.round((lo + ((hi - lo) * k) / 24) * 64) / 64);
+          for (const d of dates) {
+            if (isFilm) { let a = lo, z = hi; if (dayAt(lo) > d || dayAt(hi) < d) continue; for (let i = 0; i < 40 && z - a > 1e-5; i++) { const mid = (a + z) / 2; if (dayAt(mid) < d) a = mid; else z = mid; } for (const f of [Math.ceil(z), Math.ceil(z) + 2, Math.ceil(z) + 6, Math.ceil(z) + 14]) if (f >= lo && f <= hi) set.add(f); }
+            else for (const p of [d, d + 0.5, d + 2, d + 7]) if (p <= hi) set.add(p);
+          }
+          for (const pos of [...set].sort((x, y) => x - y)) {
+            cx.clearRect(0, 0, W, H);
+            if (isFilm) B.renderFrame(cx, r, s.world, s.engine, shot, pos, fills, W, H, null);
+            else r.render(cx, b.view, s.world, s.engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            const own = read().own;
+            let line = '', run = 0, last = '';
+            for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
+              const p = y * W + x, o = own[p];
+              const ch = o === 255 || own[p - 1] !== o || own[p + 1] !== o || own[p - W] !== o || own[p + W] !== o ? '?' : o === 0 ? '.' : names[o - 1];
+              if (ch === last) run++; else { if (run) line += (run > 1 ? run : '') + last; last = ch; run = 1; }
+            }
+            line += (run > 1 ? run : '') + last;
+            lines.push(`${pi}@${pos}:${line}`);
+          }
+        });
+        return lines;
+      };
+
       // ---- all of them
       const built: Built[] = scenarios.map((sc: any, i: number) => build(sc, i));
       await s.flush();
+      if (oldWork) {
+        const old: Record<string, string[]> = {};
+        const lot = (sc: any) => sc.changes.some((c: any) => c.tr?.style === 'dissolve') || sc.plays.some((p: any) => p.style === 'dissolve');
+        for (const b of built) if (!lot(b.sc)) old[b.sc.name] = oldWorkOf(b);
+        return { rows: [], sheet: '', seconds: (performance.now() - started) / 1000, film: null, old };
+      }
       const rows: any[] = [], all: Array<{ b: Built; c: Case }> = [];
       for (const b of built) {
+        atOnce = new Set(); heldUp = new Set();
         const r = measure(b, '');
         if (b.sc.edits) {
           await edit(b, []);
@@ -541,7 +630,7 @@ try {
           r.cases.push(...r2.cases);
         }
         const pin = b.sc.pin && !asBefore ? pinned(b) : undefined;
-        rows.push({ name: b.sc.name, kind: b.sc.kind, hand: !!b.sc.hand, ...(pin !== undefined ? { pin } : {}), rules: r.marks.map((x) => (x === 2 ? 'broken' : x === 1 ? 'ok' : 'na')), values: r.values.map((v) => Math.round(v * 100) / 100), over: r.overs.map((v) => Math.round(v * 100) / 100), notes: r.cases.map((c) => `rule ${c.rule}: ${c.note}`) });
+        rows.push({ name: b.sc.name, kind: b.sc.kind, hand: !!b.sc.hand, ...(pin !== undefined ? { pin } : {}), atOnce: atOnce.size, held: heldUp.size, rules: r.marks.map((x) => (x === 2 ? 'broken' : x === 1 ? 'ok' : 'na')), values: r.values.map((v) => Math.round(v * 100) / 100), over: r.overs.map((v) => Math.round(v * 100) / 100), notes: r.cases.map((c) => `rule ${c.rule}: ${c.note}`) });
         for (const c of r.cases) all.push({ b, c });
       }
 
@@ -620,17 +709,54 @@ try {
         }
       }
       return { rows, sheet: btoa(bin), seconds, film, dumped: (window as any).__dumped };
-    }, { scenarios, OWNERS, timeFilm: first && !only, sheet: first, asBefore });
+    }, { scenarios, OWNERS, timeFilm: first && !only && !oldWork, sheet: first && !oldWork, asBefore, oldWork });
     return got;
   };
   for (const [bi, batch] of batches.entries()) if (batch.length) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {
     const first = bi === 0, got = await measured(batch, first);
     out.rows.push(...got.rows); out.seconds += got.seconds;
+    if (got.old) out.old = { ...(out.old ?? {}), ...got.old };
     if (first) { out.sheet = got.sheet; out.film = got.film; }
     if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
   });
 
   if (out.dumped) writeFileSync(join(h.out, 'dump.txt'), out.dumped.join('\n\n'));
+  // ---- old work, held to what it drew when its marks were kept
+  if (oldWork) {
+    const now = out.old ?? {};
+    const expand = (line: string): string => line.slice(line.indexOf(':') + 1).replace(/(\d+)(.)/g, (_, n, ch) => ch.repeat(Number(n)));
+    await h.step(`Old work is drawn as it was (${Object.keys(now).length} scenarios, ${Object.values(now).reduce((n, l) => n + l.length, 0)} pictures)`, async () => {
+      writeFileSync(join(h.out, 'old-work.json'), JSON.stringify(now, null, 0).replace(/"\],"/g, '"],\n"') + '\n');
+      if (keep || !existsSync(OLD)) { if (!only) writeFileSync(OLD, gzipSync(Buffer.from(JSON.stringify(now)), { level: 9 })); return; }
+      const was = JSON.parse(gunzipSync(readFileSync(OLD)).toString('utf8')) as Record<string, string[]>;
+      const off: string[] = [];
+      let points = 0, told = 0;
+      for (const [name, lines] of Object.entries(now)) {
+        const kept = was[name];
+        if (!kept) { if (!only) off.push(`${name}: not among the kept ones`); continue; }
+        if (kept.length !== lines.length) { off.push(`${name}: ${lines.length} pictures, ${kept.length} kept`); continue; }
+        let worst = 0, where = '', fewer = 0;
+        for (let k = 0; k < lines.length; k++) {
+          const head = lines[k].slice(0, lines[k].indexOf(':'));
+          if (!kept[k].startsWith(head + ':')) { worst = Infinity; where = `${head} against ${kept[k].slice(0, kept[k].indexOf(':'))}`; break; }
+          const a = expand(lines[k]), z = expand(kept[k]);
+          let n = 0, both = 0, zt = 0;
+          for (let q = 0; q < z.length; q++) { if (z[q] !== '?') zt++; if (a[q] === '?' || z[q] === '?') continue; both++; if (a[q] !== z[q]) n++; }
+          points += z.length; told += both;
+          // (A point told before and on an edge now: a few may be, where a shade tips; many mean the picture moved.)
+          if (zt - both > 0.02 * z.length) fewer++;
+          if (n > worst) { worst = n; where = `play ${head.replace('@', ', at ')}: ${n} points show another owner`; }
+        }
+        if (worst > 0) off.push(`${name}: ${where}`);
+        else if (fewer) off.push(`${name}: ${fewer} pictures with many more points on an edge than before`);
+      }
+      for (const name of Object.keys(was)) if (!only && !(name in now)) off.push(`${name}: kept, not drawn now`);
+      console.log(`${told} of ${points} points compared (the rest on an edge in one of the two pictures).`);
+      if (off.length) throw new Error(`Old work is drawn otherwise than kept, in ${off.length} scenarios:\n${off.slice(0, 40).join('\n')}`);
+    });
+    await h.finish();
+    process.exit(Number(process.exitCode ?? 0));
+  }
   // ---- the score
   const rows = out.rows;
   const total = (k: number, mark: Mark, of: Row[] = rows) => of.filter((r) => r.rules[k] === mark).length;
@@ -641,6 +767,8 @@ try {
   ruleNames.forEach((n, k) => md.push(`| ${n} | ${total(k, 'broken')} | ${total(k, 'ok')} | ${total(k, 'na')} |`));
   const noHand = rows.filter((r) => !r.hand);
   md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
+  const once = rows.filter((r) => r.atOnce), late = rows.filter((r) => r.held);
+  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (step 3 makes them wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
   if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
   md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
   const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');
@@ -653,7 +781,7 @@ try {
   const score = Object.fromEntries(rows.map((r) => [r.name, r.rules.map((x) => (x === 'broken' ? 'X' : x === 'ok' ? '.' : '-')).join('')]));
   writeFileSync(join(h.out, 'score.json'), JSON.stringify({ rows, film: out.film }, null, 1));
   if (out.sheet) writeFileSync(join(h.out, 'worst.png'), Buffer.from(out.sheet, 'base64'));
-  console.log(md.slice(0, 14).join('\n'));
+  console.log(md.slice(0, 16).join('\n'));
 
   await h.step('No scenario breaks a rule it kept before', async () => {
     if (asBefore) return;
@@ -671,6 +799,10 @@ try {
       for (const k of still) worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`);
     }
     if (worse.length) throw new Error(`${worse.length} rules kept before are broken now:\n${worse.slice(0, 40).join('\n')}`);
+  });
+  await h.step('No move is shown at once for want of a front', async () => {
+    const once = rows.filter((r) => r.atOnce);
+    if (once.length) throw new Error(`Shown at once, no front could be made: ${once.map((r) => r.name).join('; ')}`);
   });
   await h.step('Pinned scenarios are drawn to the pixel as before the planner', async () => {
     const off = rows.filter((r) => r.pin);

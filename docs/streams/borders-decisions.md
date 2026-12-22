@@ -3,6 +3,52 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9003. Where a border move starts (22 December 2026)
+
+**Why.** The plan's step 2 (D9000, section 5); the user: "sometimes the border transitions starts not even where the
+border first was". New work only (`inTurn`). **First, a kept test of old work**: `e2e/border-moves.e2e.ts --old`
+draws every scenario made the old way, frame after frame, and compares each point's owner with the kept ones
+(`border-moves.old-work.json.gz`, 318 scenarios, 12,469 pictures). It passes on this step; fed new work it fails.
+
+**What.** `src/render-engine/front-moves.ts` (new, the area's). A *move* is what one change gives one owner in one
+piece; touching moves of one owner on one day with one length share one front. Where the front leaves from is asked
+of the map as it stands when the move sets off, in this order: (1) the border with land its owner holds for certain
+then; land of the move its owner still stands on is its from the first moment (a counter-attack leaves from where
+the advance stands); (2) else the border with land its owner is still taking, each stretch when the front beside it
+arrives: it waits there; (3) else the stretch of coast nearest to its owner's land, far pieces each by themselves at
+the same time; (4) the heart. A place the user gave wins; a new country and land to nobody as before. A piece across
+a gap is landed on all along the facing coast. A move's shape is made once and kept (by the history's revision, the
+move, its length, the clock): the same frame is the same whatever was drawn before it. `front-field.ts`: a new
+source kind `seeds` (with times, with held land), three tests; the old kinds untouched.
+
+**The shared files, exactly.** `engine.ts`: `CompiledTransition.inTurn` (set in `addAssign`), a read-only `landOf`
+beside `planStages`. `map-renderer.ts`: `ShotTransitionOptions.clockKey`, `TransitionGroup.move`, `lastMoveNotes`;
+`snapFor`/`snapWhole` group new work by move; `shotStates` hands back the film's clock; `transitionGroups` calls the
+new `moveFront` for new work before the lines of before; `withOwnLand` leaves out, for new work, parcels of another
+move under way; `movedStates` keeps the marker. `export-driver.ts`: `clockKey` handed on.
+
+**Measured** (385 scenarios; before = the software before the step by the same measure; `step2-score-*.md`,
+`step2-worst-*.png`), broken before to after: rule 1: 51 to 50 · **rule 2: 113 to 6** · rule 3: 40 to 40 (0 of 199
+with no length by hand) · rule 4: 17 to 8 · rule 5: 0 · **rule 6: 39 to 0** · rule 7: 182 to 182. At least one: 262 to
+200; 156 marks better, none worse. Moves shown at once for want of a front: 0 (the test now fails on one). Pinned
+scenes the same to the pixel; all 1,780 tests of the joined result. A picture with a move under way at 1,916 × 1,118: 11 to 23 ms before,
+13 to 17 after (four scenes; noise). Before beside after: `step2-1-several-divide-one.png`, `step2-2-overseas.png`,
+`step2-3-next-step-during-a-move.png`, `step2-4-counter-attack.png` (`photos-step2.e2e.ts`).
+
+**The yardstick, amended**: 9 scenarios added; rule 2 judges against the land the owner shows just before the
+move's first land is taken, needs more than a corner's touch, judges overseas by the nearest stretch of coast.
+
+**Not as planned.** A move whose neighbour front would come after three quarters of its own time does not wait (it
+would flip at its end): it sets off by itself from the nearest side (7 moves in 6 scenarios, counted; 5 of the 6
+rule-2 breaks left; the sixth, lot 96, gains land while losing all it has). Waiting needs its length moved: step 3.
+
+**Seen, not mended.** An overlapping step still jumps (picture 5: step 3). On an island the front leaves from the
+nearest side and a little round its corner: stepped for a while (`step2-2`). A hairline a shade darker between land
+a counter-attack leaves and land it takes back, and a small kink in its front (`step2-4`). A new move leaning on a
+move of old work reads that move's front from the new routine (close, not the same). Rule 7 is unchanged.
+
+**Tried and not kept.** A front that waits however late its neighbour comes: 9 scenarios flipped at the end.
+
 ### D9002. The planner's timing: each change arrives before the next one sets off (22 December 2026)
 
 **Why.** The plan's step 1 (D9000, section 4, points 1 and 2); the user: "they all don't even finish by the time the

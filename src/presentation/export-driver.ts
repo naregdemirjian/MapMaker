@@ -255,7 +255,7 @@ export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; b
 
 /** The shot's transition settings for one frame, as the renderer takes them. */
 export function transitionOptions(shot: ShotSettings, frame: number) {
-  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps) };
+  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}` };
 }
 
 /** The basemap a shot's world shows (loaded on first use), or null. */
