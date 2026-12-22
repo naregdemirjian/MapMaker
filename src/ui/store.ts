@@ -28,7 +28,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
-import { simMapCover } from './mapcolour-sim.ts';
+import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -501,6 +501,8 @@ export class AppStore {
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
   castLargest = false;
+  /** (D676) The lists narrowed to what is on the map in view, for this visit. */
+  listInView = false;
   storyUndrawn = false;
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
@@ -585,7 +587,7 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | 'strikes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
   /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
   changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
@@ -764,6 +766,8 @@ export class AppStore {
   recordEventId: string | null = null;
   /** A change whose expansion is given another starting point by the next click on the map (D91). */
   pickOrigin: string | null = null;
+  /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
+  borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number] } | null } = { hover: null, box: null };
   /** The change whose border shifts are being generated (D195: the dialog is open on it). */
   shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
@@ -775,6 +779,8 @@ export class AppStore {
   keptViews: Record<string, KeptView> = loadKeptViews();
   /** The maps seen as a globe (this visit only: a session opens on the flat view, the globe's pictures load when asked). */
   globeFor = new Set<string>();
+  /** (D7007) Whether the Looks page plays border changes or strikes now: set by change-stage.ts. */
+  onStage: () => boolean = () => false;
   /** The Globe view has just been chosen (it opens over the place the flat map was looking at). */
   globeFresh = false;
   /**
@@ -860,7 +866,8 @@ export class AppStore {
   workingLook(space: MapSpaceRow | null | undefined): TerrainLook | null { return space && this.flatView(space.id) === 'terrain' ? viewLook(space) : null; }
   /** Whether the globe stands in the map's place (in the studios, never in Presentation). */
   // (shell-9, D553) Never on the Timeline page: its small map is a flat reference (Map or Terrain), not a globe with a clock.
-  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && this.pageNow() !== 'timeline' && !!globeScope(this.world?.get('map_space', spaceId)); }
+  // (D7007) Nor while border changes or strikes are designed on the Looks page: they play alone or flat; the globe is back after.
+  globeShown(spaceId = this.spaceId): boolean { return this.mode === 'world' && this.globeFor.has(spaceId) && this.pageNow() !== 'timeline' && !this.onStage() && !!globeScope(this.world?.get('map_space', spaceId)); }
   /** The view of the map open now. */
   viewNow(): ViewId {
     const space = this.world?.get('map_space', this.spaceId);
@@ -891,6 +898,8 @@ export class AppStore {
     const presenting = this.mode === 'present';
     if (id === 'globe') {
       if (presenting || !globeScope(space) || this.previewing()) return;
+      // (Chosen while border changes or strikes play: they are left for it.)
+      if (this.onStage()) this.set({ designAll: null, selection: null, multi: null, changeOnMap: false });
       this.globeFor.add(space.id);
       this.globeFresh = true;
       // (History stops playing: each of its dates would draw the map for the globe again. D551, views-72: said.)
@@ -1396,7 +1405,7 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false;
+    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false;
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
@@ -1645,6 +1654,8 @@ export class AppStore {
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
       // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
+      // (D4009: today's land in detail by the close-in rule from its own heights, once made; the climate's picture meanwhile.)
+      if (own && def && ground.key.includes(':relief:')) { const whole = simWholeCover(def, ground.grid, ground.key, () => this.notify()); if (whole) return whole; }
       if (own) return def ? this.simCoverAt(def, age ? Number(age[1]) : 0, true) : null;
       // (Today's land in detail, D279: its ground's colours at 5 km once made, the foundation's meanwhile.)
       if (def && ground.key.includes(':relief:')) {
@@ -2010,6 +2021,16 @@ export class AppStore {
       if (box.east - box.west > 300) return null;
       return cameraOn(defaultCamera(), box, this.mapSize[0], this.mapSize[1], 0.85);
     } catch { return null; }
+  }
+  /** (D676) A map as it was last seen here; the whole of it where it was never open. */
+  seenCamera(id: string): Camera {
+    const sp = this.world?.get('map_space', id), picture = !!this.galaxyPicture(id), star = starMapSettings(sp), flat = picture || sp?.kind === 'plane', [w, h] = this.mapSize;
+    const kept = this.cameras.get(picture ? `${id}#picture` : id), shape = star ? 'starPlane' : flat ? 'flat' : null;
+    if (kept && (shape ? kept.projection === shape : kept.projection !== 'flat' && kept.projection !== 'starPlane')) return kept;
+    if (picture) return pictureCamera();
+    if (star) return fitStarCamera(star.radiusLy, w, h);
+    const f = flat ? flatOf(sp) : null;
+    return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
@@ -2416,35 +2437,37 @@ export class AppStore {
     return [...base, ...more].sort(compare);
   }
 
-  shotOfWholeHistory(openIt = false, format?: ShotSettings['format']): string | null {
-    const w = this.world;
+  /** (`chapter`, D676: from its first event to its last, framed on what its events change.) */
+  shotOfWholeHistory(openIt = false, format?: ShotSettings['format'], chapter?: { id: string; from: Instant; to: Instant; events: string[] }): string | null {
+    const w = this.world, name = (chapter && w?.get('event_group', chapter.id)?.name) || 'Whole history';
     const times = this.changeTimes().filter((t) => Number.isFinite(t.day));
-    if (!w || !times.length) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
-    const first = times[0], last = times[times.length - 1];
+    if (!w || (!times.length && !chapter)) { this.toast('No history yet: draw or import some.', 'refusal'); return null; }
+    const first = chapter?.from ?? times[0], last = chapter?.to ?? times[times.length - 1];
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
     const seconds = Math.max(10, Math.min(120, years / 8));
     // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
     let cam = this.camera;
-    const box = this.engine ? eventsBox(w, this.engine, [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
+    const box = this.engine ? eventsBox(w, this.engine, chapter?.events ?? [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
     const settings = defaultShot(this.spaceId, cam, start, end, 24, seconds);
+    if (chapter) settings.chapter = chapter.id;
     if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
     settings.time = settings.time.map((k) => ({ ...k, ease: 'linear' as Ease }));
     const precision = years > 30 ? 'year' : years > 2 ? 'month' : 'day';
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
     if (format) settings.format = format;
-    const oldRow = w.all('sequence').find((q) => q.name === 'Whole history' && parseJSON<ShotSettings | null>(q.settings, null)?.spaceId === this.spaceId);
+    const oldRow = w.all('sequence').find((q) => { const st = q.name === name ? parseJSON<ShotSettings | null>(q.settings, null) : null; return !!st && st.spaceId === this.spaceId && st.chapter === chapter?.id; });
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
     const id = old
-      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: 'Whole history: brought up to date' })), old.id)
-      : this.execute((wd) => createSequence(wd, 'Whole history', settings));
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: `${name}: brought up to date` })), old.id)
+      : this.execute((wd) => createSequence(wd, name, settings));
     if (!id) return null;
     if (openIt) this.jumpTo('shots');
     this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
-    if (old) this.result('The "Whole history" shot now runs from the first change to the last');
+    if (old) this.result(`The “${name}” shot now runs from the first ${chapter ? 'event' : 'change'} to the last`);
     return id;
   }
 

@@ -35,6 +35,13 @@ import type { AppStore } from '../../store.ts';
 import { manyChosen, setting } from '../../look-edit.ts';
 import { kindsOf, partPaths, sharedPaths, thingKind } from '../../look-carry.ts';
 import { eventsChosen } from '../../change-stage.ts';
+import { chooseStrikes, strikeKind, strikePart, strikeShown, strikeSubject, strikesChosen, strikesNote, type StrikeSubject } from '../../strike-stage.ts';
+import { strikeOf } from '../../../domain/strike-look-commands.ts';
+import { disasterThings, strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
+import { fmt } from '../../inputs.tsx';
+import { StrikePart } from './StrikeParts.tsx';
+import { DisasterLooks } from '../../components/DisasterLooks.tsx';
+import type { World } from '../../../world-model/world.ts';
 import { AlikeFoot, ManyThings } from '../../components/Many.tsx';
 import { bearerOf } from '../../../domain/thing-looks.ts';
 import { LookHead, subjectOf, type Subject } from './Head.tsx';
@@ -80,16 +87,18 @@ function partBody(kind: LookKind, ids: string[], part: string): ReactNode {
 function Effects({ sel }: { sel: { kind: string; id: string } }) { const b = bearerOf(seenWorld(useStore())!, sel); return b && <ThingEffects b={b} />; }
 const Named = ({ t }: { t: Parameters<typeof NamePart>[0]['t'] }) => <KeyThing table={t.table} id={t.ids[0]}><NamePart t={t} /></KeyThing>;
 
-const WHOLE_OF: Record<string, 'labels' | 'cities' | 'borders' | 'changes' | 'map' | 'terrain'> = { name: 'labels', cities: 'cities', border: 'borders', changes: 'changes', shown: 'map', terrain: 'terrain' };
+const strikesOf = (w: World, spaceId: string, event: string): string[] => strikesOn(w, spaceId).filter((th) => th.eventId === event).map((th) => th.id);
+
+const WHOLE_OF: Record<string, 'labels' | 'cities' | 'borders' | 'changes' | 'strikes' | 'map' | 'terrain'> = { name: 'labels', cities: 'cities', border: 'borders', changes: 'changes', strikes: 'strikes', shown: 'map', terrain: 'terrain' };
 const PART_OF = Object.fromEntries(Object.entries(WHOLE_OF).map(([k, v]) => [v, k]));
 
 /** The parts the whole map's look has, on the map viewed. */
 export function wholeParts(s: AppStore): PartTab[] {
   const w = seenWorld(s)!, space = w.get('map_space', s.spaceId), cities = w.all('entity').some((e) => e.type_id === 'settlement'), partition = w.get('layer', s.layerId)?.kind === 'partition';
-  return partTabs('map').filter((t) => (t.id !== 'cities' || cities) && ((t.id !== 'border' && t.id !== 'changes') || partition) && (t.id !== 'terrain' || !!terrainSourceOf(space)));
+  return partTabs('map').filter((t) => (t.id !== 'cities' || cities) && ((t.id !== 'border' && t.id !== 'changes') || partition) && (t.id !== 'strikes' || space?.kind === 'sphere') && (t.id !== 'terrain' || !!terrainSourceOf(space)));
 }
 /** One of them opened. */
-export const openWhole = (id: string): void => store.set(id === 'changes' ? { lookPart: 'move', designAll: 'changes', changeOnMap: false, drawingId: null } : { lookPart: id, designAll: WHOLE_OF[id] });
+export const openWhole = (id: string): void => store.set(id === 'changes' ? { lookPart: 'move', designAll: 'changes', changeOnMap: false, drawingId: null } : id === 'strikes' ? { lookPart: '', designAll: 'strikes', changeOnMap: false, drawingId: null } : { lookPart: id, designAll: WHOLE_OF[id] });
 
 /** (D7006) A look's own page: the parts it holds as tabs, + for one more; every change goes to all that wear it. */
 function LookPage({ look }: { look: NamedLook<PartLook> }) {
@@ -104,6 +113,25 @@ function LookPage({ look }: { look: NamedLook<PartLook> }) {
       {held.length > 1 && <div className="lk-foot"><button type="button" className="small link" onClick={() => setHeld(look, part, false)} title="What wears it there keeps what it has" data-testid="look-take-part">Take the {one.toLowerCase()} out of the look</button></div>}
       <WhereUsed id={look.id} />
     </Body></>;
+}
+
+/** (D7007) Nuclear strikes: one of them, what every new one gets, or a look's own page. */
+function Strikes({ sub }: { sub: StrikeSubject }) {
+  const s = useStore(), w = s.world!, l = strikeShown(w, sub).look, kind = strikeKind(l), part = strikePart(s, l), mine = sub.look ? lookNamed(w, sub.look) : undefined, whole = { name: 'The whole map', go: () => s.set({ designAll: null, lookPart: 'name' }) };
+  const th = sub.strike ? strikeOf(w, sub.strike) : null, chosen = th ? strikesChosen(th.id) : [], n = strikeCount(chosen);
+  const head: Subject = mine ? { kind, ids: [], name: mine.name, word: '', title: <LookTitle id={mine.id} />, note: strikesNote(w, mine.id), back: { name: 'Nuclear strikes', go: () => s.set({ designAll: 'strikes' }) } }
+    : th ? { kind, ids: [th.id], name: chosen.length > 1 ? `${n.toLocaleString('en')} strikes` : th.name, word: chosen.length > 1 ? '' : th.set ? `${n.toLocaleString('en')} strikes` : th.t ? fmt(th.t, 'day') : '' }
+    : { kind, ids: [], name: 'Nuclear strikes', word: '', note: 'What every new strike gets. Those that are there stay as they are.', back: whole };
+  return <><LookHead sub={head} open={part} pick={pick} />
+    <Body kind={mine ? `look:${mine.id}` : `strike:${sub.strike ?? ''}`} part={part} testId={mine ? 'looks-own-look' : th ? 'looks-strike' : 'looks-strikes'}><StrikePart sub={sub} part={part} />{mine && <WhereUsed id={mine.id} />}</Body></>;
+}
+
+/** Another kind of disaster (D13004): its look, as Properties has it. On a flat map none has one. */
+function OtherDisaster({ id }: { id: string }) {
+  const th = disasterThings(useStore().world!).get(id);
+  if (!th) return null;
+  return <><LookHead sub={{ kind: 'thing', ids: [id], name: th.name, title: <h3 title={th.name} data-testid="looks-name">{th.name}</h3>, word: th.t ? fmt(th.t, 'day') : '' }} tabs={[]} open="" pick={pick} />
+    <Body kind={`disaster:${id}`} part="look" testId="looks-disaster">{th.look?.flat ? <p className="muted">On a flat map a disaster is drawn by its conditions: Properties has them.</p> : <DisasterLooks th={th} />}</Body></>;
 }
 
 /** Nothing chosen on the Looks page: the looks of the whole map, by parts as a thing's. */
@@ -121,6 +149,7 @@ function WholeMap() {
   // (D7004) A look of one's own, designed for all that wear it.
   const mine = s.designAll?.startsWith('look:') ? lookNamed(w, s.designAll.slice(5)) : undefined;
   if (isPartLook(mine)) return <LookPage look={mine} />;
+  if (strikeSubject(s)) return <Strikes sub={strikeSubject(s)!} />;
   if (mine) {
     const part = partOpen('changes', s.lookPart), n = wearersOf(w, mine.id).length;
     return <><LookHead sub={{ kind: 'changes', name: mine.name, word: '', ids: [space.id], title: <LookTitle id={mine.id} />, note: n > 1 ? `A change here goes to all ${n} that wear it.` : n ? 'A change here goes to the one that wears it.' : 'Worn by nothing yet.', back: { name: 'Border changes', go: () => s.set({ designAll: 'changes' }) } }} open={part} pick={pick} />
@@ -161,6 +190,8 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
     const part = partOpen('flat', s.lookPart);
     return <><LookHead sub={{ kind: 'flat', name: 'On this map', word: '', ids: [sel.id] }} open={part} pick={pick} /><Body kind="flat" part={part} testId="looks-flat">{part === 'kind' ? <FlatThingKindLooks id={sel.id} /> : <FlatThingLooks id={sel.id} />}</Body></>;
   }
+  if (strikeSubject(s)) return <Strikes sub={strikeSubject(s)!} />;
+  if (sel.kind === 'disaster') return <OtherDisaster id={sel.id} />;
   if (sel.kind === 'river') return <Body kind="river" part="look" testId="looks-river"><RiverLooks id={sel.id} spaceId={sel.spaceId} /></Body>;
   // (D7005) Several together: the first one's settings, and what the others have beside them.
   const id = (sel as { id: string }).id, many = manyChosen(w), kinds = new Set(many ? kindsOf(w, many) : []);
@@ -170,7 +201,7 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
     // (D7003) One that changes no border has no looks: said, and nothing offered. (D7005: of several, those are left out.)
     const chosen = s.multi?.kind === 'event' ? s.multi.ids.length : 1, ids = eventsChosen(s), sub = subjectOf(w, kind, ids.length ? ids : [id]), part = partOpen(kind, s.lookPart), out = chosen - ids.length;
     if (!sub) return null;
-    if (!ids.length) return <><LookHead sub={chosen > 1 ? { ...sub, name: `${chosen} events` } : sub} tabs={[]} open="" pick={pick} /><Body kind={`event:${id}`} part="none" testId="looks-event"><p className="muted" data-testid="event-no-change">{chosen > 1 ? `None of the ${chosen} chosen changes a border of this map.` : 'This event changes no border of this map.'}</p></Body></>;
+    if (!ids.length) return <><LookHead sub={chosen > 1 ? { ...sub, name: `${chosen} events` } : sub} tabs={[]} open="" pick={pick} /><Body kind={`event:${id}`} part="none" testId="looks-event"><p className="muted" data-testid="event-no-change">{chosen > 1 ? `None of the ${chosen} chosen changes a border of this map.` : 'This event changes no border of this map.'}</p>{strikesOf(w, s.spaceId, id).length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(strikesOf(w, s.spaceId, id)[0], strikesOf(w, s.spaceId, id))} data-testid="event-strikes">The look of its nuclear strikes</button>}</Body></>;
     return <><LookHead sub={out > 0 && chosen > 1 ? { ...sub, note: `${out} of the ${chosen} chosen ${out === 1 ? 'changes' : 'change'} no border: left out.` } : sub} open={part} pick={pick} /><Body kind={`event:${ids[0]}`} part={part} testId={ROOT[kind]}>{partBody(kind, ids, part)}</Body></>;
   }
   const ids = many ? many.ids : [id], sub = subjectOf(w, kind, ids);

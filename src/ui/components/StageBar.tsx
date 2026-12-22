@@ -13,14 +13,20 @@ import { stepChange } from './Timeline.tsx';
 import { fromApproxYear, fromStore, toApproxYear } from '../../core-time/index.ts';
 import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
 import type { Framing } from '../stage.ts';
-import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, eventsChosen, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
+import { changeSubject, eventPlayed, eventsChosen, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
+import { BACKGROUNDS, PALE_LAND } from '../stage-grounds.ts';
 import { SAMPLES } from '../look-samples.ts';
 import { lookNamed } from '../../domain/looks-store.ts';
-import { wornWords, type LookedKind } from '../../domain/part-looks.ts';
+import { wornWords, type LookedKind, type PartLook } from '../../domain/part-looks.ts';
 import { lookInHand, lookOpen, putDown } from '../look-hand.ts';
 import { LookPicture } from './LookPicture.tsx';
 import { Icon } from './Icon.tsx';
 import { useSides } from '../plan/turn.ts';
+import { setStrikeStage, stepStrike, strikeGround, strikePlayed, strikeSettings, strikeShown, strikeSubject, strikesChosen, wornStrikes, type StrikeSubject } from '../strike-stage.ts';
+import { SAMPLE_YIELDS, STRIKE_SAMPLES } from '../strike-samples.ts';
+import { isStrikeLook, strikeOf } from '../../domain/strike-look-commands.ts';
+import { disasterThings, strikeCount } from '../../domain/disaster-things.ts';
+import { StrikePicture } from '../panels/look/StrikeParts.tsx';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
 export function frameThing(which: Framing): boolean { return frameAny(which); }
@@ -41,6 +47,7 @@ function chosenName(s: ReturnType<typeof useStore>): string | null {
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }
   if (sel?.kind === 'feature') { const f = w.get('feature', sel.id); return f ? f.name || 'Unnamed' : null; }
   if (sel?.kind === 'event') { const e = w.get('event', sel.id); return e ? `Event: ${e.name}` : null; }
+  if (sel?.kind === 'disaster') { const n = strikeCount(strikesChosen(sel.id)), th = strikeOf(w, sel.id); return !th ? disasterThings(w).get(sel.id)?.name ?? null : n > 1 && !(th.set && strikesChosen(sel.id).length === 1) ? `${n.toLocaleString('en')} strikes, shown: ${th.name}` : th.name; }
   return null;
 }
 
@@ -91,6 +98,35 @@ function ChangeBar({ sub, name }: { sub: ChangeSubject; name: string }) {
   );
 }
 
+/** (D7007) The bar while nuclear strikes are designed: alone on the stage, with its example, size and background, or on the map. */
+function StrikeBar({ sub, name }: { sub: StrikeSubject; name: string }) {
+  const s = useStore(), w = s.world!, alone = !s.changeOnMap, set = strikeSettings, at = strikeShown(w, sub).look.appearance, ground = strikeGround(at), played = alone || sub.strike ? null : strikeOf(w, strikePlayed(s) ?? '');
+  return (
+    <div className="stage-bar" data-testid="stage-bar">
+      <span className="stage-name" data-testid="stage-name">{name}</span>
+      <span className="seg" role="group" aria-label="How it is shown">
+        <button className={`small ${alone ? 'on' : ''}`} onClick={() => s.set({ changeOnMap: false })} aria-pressed={alone} title={keyWords('The strike alone, on a plain background (A)')} data-testid="stage-alone">Alone</button>
+        <button className={`small ${!alone ? 'on' : ''}`} onClick={() => s.set({ changeOnMap: true })} aria-pressed={!alone} title={keyWords('On the map (A, Esc)')} data-testid="stage-on-map">On the map</button>
+      </span>
+      {alone && <>
+        {!sub.strike && <>
+          <select value={set.sample} onChange={(e) => setStrikeStage({ sample: e.target.value as typeof set.sample })} aria-label="The example" title="The example" data-testid="stage-sample">{STRIKE_SAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select value={set.kt} onChange={(e) => setStrikeStage({ kt: Number(e.target.value) })} aria-label="Its yield" title="Its yield" data-testid="stage-yield">{SAMPLE_YIELDS.map(([kt, words]) => <option key={kt} value={kt}>{words}</option>)}</select>
+        </>}
+        <span className="seg" role="group" aria-label="How large">
+          <button className={`small ${set.large ? 'on' : ''}`} onClick={() => setStrikeStage({ large: true })} aria-pressed={set.large} title="So large that every part of it is seen" data-testid="stage-large">Large</button>
+          <button className={`small ${!set.large ? 'on' : ''}`} onClick={() => setStrikeStage({ large: false })} aria-pressed={!set.large} title="As large as on the map, as it is zoomed now" data-testid="stage-map-size">As on the map</button>
+        </span>
+        <span className="stage-grounds" role="group" aria-label="Background"><span className="muted">Background</span>
+          {BACKGROUNDS.map((b) => { const color = b.id === 'map' ? PALE_LAND : b.color; return <button key={b.id} className={`stage-ground ${ground === b.id ? 'on' : ''}`} aria-pressed={ground === b.id} style={{ background: color }} onClick={() => setStrikeStage({ background: { ...set.background, [at]: b.id } })} title={b.name} aria-label={b.name} data-testid={`stage-ground-${b.id}`} />; })}
+        </span>
+      </>}
+      {!alone && (sub.strike ? <><StageDate /><Frames /></> : <><StageDate step={stepStrike} what="strike" />
+        <span className="stage-plays" title={played?.name} data-testid="stage-plays">{played?.t ? <>{played.name} <span className="muted">{fmt(played.t, 'day')}</span></> : <span className="muted">No strike on this map yet.</span>}</span></>)}
+    </div>
+  );
+}
+
 /** (looks-113) One-time zooms: plain buttons, not a lasting choice. */
 function Frames() {
   return (
@@ -123,22 +159,23 @@ export function StageBar() {
     frameAny('middle', true);
   }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // (D7003) Border changes left: the next ones open alone again.
-  const change = changeSubject(s);
+  const strike = strikeSubject(s), change = strike ?? changeSubject(s);
   useEffect(() => { if (!change && store.changeOnMap) store.set({ changeOnMap: false }); }, [!change]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
   // (D7006) A look in hand: what a press does, and how many wear it.
   const given = lookInHand(s), page = lookOpen(s);
   if (given) return (
     <div className="stage-bar hand-bar" data-testid="hand-bar">
-      <span className="part-pic" aria-hidden="true"><LookPicture kind={given.kind as LookedKind} look={given.value} /></span>
+      <span className="part-pic" aria-hidden="true">{isStrikeLook(given) ? <StrikePicture look={given.value} row /> : <LookPicture kind={given.kind as LookedKind} look={given.value as PartLook} />}</span>
       <b className="stage-name">{given.name}</b><span className="hand-words" title="Shift and a drag: all in a box">Press what is to wear it; press again to take it off.</span>
-      <span className="muted" data-testid="hand-count">{wornWords(w, given)}</span>
+      <span className="muted" data-testid="hand-count">{isStrikeLook(given) ? wornStrikes(w, given.id) : wornWords(w, given)}</span>
       <button className="small" onClick={() => putDown()} title={keyWords('Put it down (Esc)')} data-testid="hand-done">Done</button>
     </div>
   );
   const name = page?.name ?? chosenName(s);
   // (In Plan the map itself is there, at its date.)
-  if (change && !plan) return <ChangeBar sub={change} name={change.event ? name ?? '' : lookNamed(w, change.look)?.name ?? 'Border changes'} />;
+  if (strike && !plan) return <StrikeBar sub={strike} name={strike.strike ? name ?? '' : lookNamed(w, strike.look)?.name ?? 'Nuclear strikes'} />;
+  if (change && 'event' in change && !plan) return <ChangeBar sub={change} name={change.event ? name ?? '' : lookNamed(w, change.look)?.name ?? 'Border changes'} />;
   const can = framable(w, sel), alone = can || !!page;
   return (
     <div className="stage-bar" data-testid="stage-bar">

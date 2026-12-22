@@ -19,6 +19,8 @@ export class StageClock {
   held = false;
   /** How much of a slow example's loop is there to be played (1: all, or none needed). */
   ready = 1;
+  /** What the bar says of the moment, instead of its seconds (D7007: the days after). */
+  says: ((at: number) => string) | null = null;
   setReady(n: number): void { if (n !== this.ready) { this.ready = n; this.tell(); } }
   private listeners = new Set<() => void>();
   subscribe = (f: () => void): (() => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };

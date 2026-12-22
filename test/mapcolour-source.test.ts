@@ -1,0 +1,53 @@
+// Satellite colours on a simulated planet close in (Map Studio, D4009): its climate as the rule's picture.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { climatePictureOf, climatePictureMaker, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { climateCells, growingWarmth, snowLineOf, SNOW_FLOOR } from '../src/terrain/mapcolour-climate.ts';
+import { meshAt } from '../src/planet/mesh/icosphere.ts';
+
+/** A small planet's foundation: warm at its equator and cold at its poles, a season of 8 °C, 900 mm a year; its northern half 2 km high. */
+function source(more: Partial<ClimateSource> = {}): ClimateSource {
+  const level = 4, mesh = meshAt(level), n = mesh.n, temp = new Float32Array(12 * n), precip = new Float32Array(12 * n), height = new Float32Array(n), iceM = new Float32Array(n);
+  for (let c = 0; c < n; c++) {
+    const z = mesh.xyz[3 * c + 2];
+    height[c] = z > 0 ? 2000 : 0;
+    for (let m = 0; m < 12; m++) { temp[m * n + c] = 28 - 45 * z * z - (6.5 * height[c]) / 1000 + 8 * Math.cos((2 * Math.PI * (m - 6.5)) / 12); precip[m * n + c] = 75; }
+    if (z < -0.95) iceM[c] = 800;
+  }
+  return { meshLevel: level, radiusKm: 6371, height, iceM, caps: null, temp, precip, lapse: 6.5, bare: null, bareMean: null, world: { thin: false, life: { vegetation: 'earthlike' } }, ...more } as ClimateSource;
+}
+const at = (pic: { width: number; height: number }, lon: number, lat: number): number => Math.floor(((90 - lat) / 180) * pic.height) * pic.width + Math.floor(((lon + 180) / 360) * pic.width);
+
+test('a planet\'s climate picture: warmth brought to sea level, the snow line from its months, lasting ice, in slices as at once', () => {
+  const src = source(), pic = climatePictureOf(src, null, 128, 64);
+  assert.equal(pic.mean.length, 128 * 64);
+  // Brought to sea level: the high northern half reads as warm as the low southern one at the same latitude.
+  for (const j of [12, 16, 24]) {
+    const lat = 90 - ((j + 0.5) * 180) / 64, x = 75, north = pic.mean[j * 128 + x], south = pic.mean[(63 - j) * 128 + x], z = Math.sin((lat * Math.PI) / 180);
+    assert.ok(Math.abs(north - south) < 0.6, `${lat}°: ${north.toFixed(1)} north, ${south.toFixed(1)} south`);
+    assert.ok(Math.abs(south - (28 - 45 * z * z)) < 1.2, `${lat}°: ${south.toFixed(1)} beside ${(28 - 45 * z * z).toFixed(1)}`);
+    assert.ok(Math.abs(pic.grow[(63 - j) * 128 + x] - growingWarmth(south, south + 8)) < 0.6);
+    assert.ok(Math.abs(pic.rain[j * 128 + x] - 900) < 1);
+  }
+  // The snow line: high at the equator, low towards the poles, as the months say.
+  const eq = pic.snow[at(pic, 0, -3)], mid = pic.snow[at(pic, 0, -50)];
+  assert.ok(eq > 4500 && eq < 5700 && mid < eq - 2000, `the equator's ${Math.round(eq)} m, 50°'s ${Math.round(mid)} m`);
+  const months = Array.from({ length: 12 }, (_, m) => 28 + 8 * Math.cos((2 * Math.PI * (m - 6.5)) / 12));
+  assert.ok(Math.abs(eq - snowLineOf(months, Array(12).fill(75), 6.5)) < 250);
+  // Lasting ice at the southern pole alone; there the rule's snow line lies at the ground.
+  assert.ok(pic.ice[at(pic, 0, -88)] > 0.8 && pic.ice[at(pic, 0, 0)] === 0 && pic.ice[at(pic, 0, 88)] === 0);
+  assert.equal(climateCells(pic)[10 * at(pic, 0, -88) + 9], SNOW_FLOOR);
+  assert.ok(pic.plants && pic.lapse === 6.5 && pic.radiusKm === 6371 && !pic.rock);
+  const m = climatePictureMaker(src, null, 128, 64);
+  for (let j = 0; j < 64; j += 7) m.rows(j, j + 7);
+  assert.deepEqual(m.picture.mean, pic.mean); assert.deepEqual(m.picture.snow, pic.snow);
+});
+
+test('a planet\'s climate picture: nothing grows without life or with thin air; the rock\'s tone where the planet has one', () => {
+  assert.equal(climatePictureOf(source({ world: { thin: false, life: { vegetation: 'none' } } }), null, 32, 16).plants, false);
+  assert.equal(climatePictureOf(source({ world: { thin: true, life: { vegetation: 'earthlike' } } }), null, 32, 16).plants, false);
+  const n = meshAt(4).n, bare = new Float32Array(3 * n);
+  for (let c = 0; c < n; c++) bare.set([0.6, 0.3, 0.2], 3 * c);
+  const pic = climatePictureOf(source({ bare, bareMean: [0.5, 0.4, 0.3] } as Partial<ClimateSource>), null, 32, 16);
+  assert.ok(pic.rock && pic.rock[0] > 1.05 && pic.rock[1] < 0.9 && pic.rock[2] < 0.85, `redder than the mean: ${pic.rock?.slice(0, 3)}`);
+});

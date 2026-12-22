@@ -30,6 +30,8 @@ export interface FieldInstance {
    * only, 2 at sea only), how far a plume's path bends, and the wind's speed (km a day).
    */
   form?: { v2: boolean; seed: number; ground: number; bend: number; wind: number };
+  /** (D13004) Drawn as a quiet outline with a faint tint in this colour ('#rrggbb'), summed apart from the layer's colours. */
+  outline?: string;
 }
 
 const FLOATS = 20;
@@ -45,6 +47,8 @@ export interface FieldMask { canvas: OffscreenCanvas | HTMLCanvasElement; key: s
 export interface FieldRaster {
   raster: SpreadRaster; rect: [number, number, number, number];
   age: number; rise: number; hold: number; decay: number; value: number; level: number;
+  /** (D13004) As a source's: drawn as an outline in this colour. */
+  outline?: string;
 }
 
 const RASTER_VERTEX = `#version 300 es
@@ -76,6 +80,7 @@ uniform int u_flood;
 uniform vec4 u_life;
 uniform float u_value;
 uniform float u_level;
+uniform int u_soft;
 out vec4 outV;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
@@ -106,8 +111,22 @@ void main() {
   vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
   w *= vec4(step(c00.x, 5.0e8), step(c10.x, 5.0e8), step(c01.x, 5.0e8), step(c11.x, 5.0e8));
   float reach = w.x + w.y + w.z + w.w;
+  vec2 v = c00 * w.x + c10 * w.y + c01 * w.z + c11 * w.w;
+  if (u_soft == 1) {
+    // (D13004) For an outline: between the sixteen nearest cells, smoothly, so that the line round what the
+    // spread reached is a rounded one and not the cells' steps.
+    vec2 f2 = f * f, f3 = f2 * f;
+    vec4 wx = vec4((1.0 - f.x) * (1.0 - f.x) * (1.0 - f.x), 3.0 * f3.x - 6.0 * f2.x + 4.0, -3.0 * f3.x + 3.0 * f2.x + 3.0 * f.x + 1.0, f3.x) / 6.0;
+    vec4 wy = vec4((1.0 - f.y) * (1.0 - f.y) * (1.0 - f.y), 3.0 * f3.y - 6.0 * f2.y + 4.0, -3.0 * f3.y + 3.0 * f2.y + 3.0 * f.y + 1.0, f3.y) / 6.0;
+    reach = 0.0; v = vec2(0.0);
+    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+      vec2 c = cell(i0 + ivec2(i - 1, j - 1));
+      float ww = wx[i] * wy[j] * step(c.x, 5.0e8);
+      reach += ww; v += c * ww;
+    }
+  }
   if (reach <= 0.0) discard;
-  vec2 v = (c00 * w.x + c10 * w.y + c01 * w.z + c11 * w.w) / reach;
+  v /= reach;
   float val = 0.0;
   {
     // A flood: as deep as the water stands above the ground, where it has spilled to; a fire or lava:
@@ -115,7 +134,7 @@ void main() {
     if (u_flood == 1) val = v.x <= u_level ? max(0.0, u_level - v.y) : 0.0;
     else val = u_value * strengthAt(u_life.w - v.x);
   }
-  outV = vec4(val * smoothstep(0.2, 0.8, reach) * u_scale, 0.0, 0.0, 1.0);
+  outV = vec4(val * (u_soft == 1 ? smoothstep(0.4, 0.6, reach) : smoothstep(0.2, 0.8, reach)) * u_scale, 0.0, 0.0, 1.0);
 }`;
 
 const VERTEX = `#version 300 es
@@ -317,13 +336,59 @@ void main() {
   outColor = vec4(c.rgb * a, a);
 }`;
 
+/**
+ * (D13004) An area as a quiet outline: where the summed values pass `u_level` of the full value, a thin line in one
+ * colour with a dark edge under it (so that it reads on light and dark ground), and inside it a faint tint with faint
+ * hatching. Where sources of one colour overlap they are one area with one outline. How far a pixel is from the line is
+ * read from the values round it, so the line is as thin where the values fall off slowly as where they are cut (by
+ * the coast).
+ */
+const OUTLINE = `#version 300 es
+precision highp float;
+uniform sampler2D u_acc;
+uniform float u_full;
+uniform float u_level;
+uniform float u_unit;
+uniform float u_opacity;
+uniform vec3 u_colour;
+out vec4 outColor;
+float at(ivec2 p) { ivec2 s = textureSize(u_acc, 0); return texelFetch(u_acc, clamp(p, ivec2(0), s - 1), 0).r / u_full; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  float v = at(p);
+  float l = at(p - ivec2(2, 0)), r = at(p + ivec2(2, 0)), d = at(p - ivec2(0, 2)), t = at(p + ivec2(0, 2));
+  float most = max(max(l, r), max(d, t)), least = min(min(l, r), min(d, t));
+  if (max(v, most) < u_level * 0.5) { outColor = vec4(0.0); return; }
+  float g = length(vec2(r - l, t - d)) / 4.0;
+  // (Pixels from the line: inside positive. Where the values are cut sharply, the line lies between the two sides.)
+  float dist = (v - u_level) / max(g, 1e-5);
+  if (min(v, least) < u_level && max(v, most) >= u_level) dist = clamp(dist, -2.0, 2.0);
+  float lw = 0.8 * u_unit, inside = smoothstep(-0.6, 0.6, dist);
+  float line = 1.0 - smoothstep(lw - 0.5, lw + 0.6, abs(dist));
+  float edge = (1.0 - smoothstep(lw + 0.6, lw + 1.9, abs(dist))) * 0.42;
+  if (line + edge > 0.0) {
+    // (No line round a speck of water inside the area, a pond or a reservoir: only where the area truly ends.)
+    int q = int(7.0 * u_unit), q2 = int(5.0 * u_unit), n = 0;
+    n += int(at(p + ivec2(q, 0)) >= u_level) + int(at(p - ivec2(q, 0)) >= u_level) + int(at(p + ivec2(0, q)) >= u_level) + int(at(p - ivec2(0, q)) >= u_level);
+    n += int(at(p + ivec2(q2, q2)) >= u_level) + int(at(p - ivec2(q2, q2)) >= u_level) + int(at(p + ivec2(q2, -q2)) >= u_level) + int(at(p + ivec2(-q2, q2)) >= u_level);
+    if (n >= 7) { line = 0.0; edge = 0.0; inside = 1.0; }
+  }
+  float hatch = 1.0 - smoothstep(0.5, 1.1, abs(mod(gl_FragCoord.x + gl_FragCoord.y, 9.0 * u_unit) - 4.5 * u_unit) / u_unit);
+  float tint = inside * (0.07 + 0.09 * hatch);
+  float a = max(line, tint);
+  vec3 c = u_colour;
+  float dark = edge * (1.0 - a);
+  outColor = vec4(c * a, a + dark) * u_opacity;
+}`;
+
 class FieldGL {
   readonly canvas: OffscreenCanvas;
   readonly gl: WebGL2RenderingContext;
   readonly max: number;
   /** Whether sums are kept as floats (else as bytes, the value as a share of the field's full value). */
   readonly floats: boolean;
-  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram;
+  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram; private outline: WebGLProgram;
+  private uo: Record<string, WebGLUniformLocation | null> = {};
   private vaoRaster: WebGLVertexArrayObject;
   private ur: Record<string, WebGLUniformLocation | null> = {};
   private rasterTextures = new WeakMap<SpreadRaster, WebGLTexture>();
@@ -358,9 +423,11 @@ class FieldGL {
     this.acc2 = program(VERTEX, accumulate(true));
     this.colour = program(COLOUR_VERTEX, COLOUR);
     this.raster = program(RASTER_VERTEX, RASTER);
-    for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level']) this.ur[n] = gl.getUniformLocation(this.raster, n);
+    for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level', 'u_soft']) this.ur[n] = gl.getUniformLocation(this.raster, n);
     for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) { this.ua[n] = gl.getUniformLocation(this.acc, n); this.ua2[n] = gl.getUniformLocation(this.acc2, n); }
     for (const n of ['u_acc', 'u_full', 'u_opacity', 'u_stopC', 'u_stopT', 'u_stops']) this.uc[n] = gl.getUniformLocation(this.colour, n);
+    this.outline = program(COLOUR_VERTEX, OUTLINE);
+    for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour']) this.uo[n] = gl.getUniformLocation(this.outline, n);
     // The sources: a unit square, drawn once for each (its rectangle and settings per instance).
     this.vaoAcc = gl.createVertexArray()!;
     gl.bindVertexArray(this.vaoAcc);
@@ -460,10 +527,62 @@ class FieldGL {
   }
   private mask: { tex: WebGLTexture; key: string } | null = null;
 
-  draw(type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, whole: [number, number] = [w, h]): void {
+  draw(type: FieldType, opacity: number, allSources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, allRasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, whole: [number, number] = [w, h], unit = 1): void {
     const gl = this.gl, def = { ...FIELD_TYPES[type], full: fullAt ?? FIELD_TYPES[type].full };
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     this.target(w, h);
+    // (D13004) What is drawn as outlines is summed apart, colour by colour, and laid over the layer's colours.
+    const colours = new Set<string>();
+    for (const x of allSources) if (x.outline) colours.add(x.outline);
+    for (const x of allRasters) if (x.outline) colours.add(x.outline);
+    const plain = colours.size ? allSources.filter((x) => !x.outline) : allSources, plainRasters = colours.size ? allRasters.filter((x) => !x.outline) : allRasters;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (plain.length || plainRasters.length || !colours.size) {
+      this.sum(def.full, plain, plainRasters, f, offset, w, h, radiusKm, mask, whole);
+      // Coloured by the ramp.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(this.colour);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.uniform1i(this.uc.u_acc, 0);
+      gl.uniform1f(this.uc.u_full, this.floats ? def.full : 1);
+      gl.uniform1f(this.uc.u_opacity, opacity);
+      const stops = def.ramp.slice(0, 8);
+      gl.uniform4fv(this.uc.u_stopC, Float32Array.from(Array.from({ length: 8 }, (_, i) => { const s = stops[Math.min(i, stops.length - 1)]; return [s[1] / 255, s[2] / 255, s[3] / 255, s[4]]; }).flat()));
+      gl.uniform1fv(this.uc.u_stopT, Float32Array.from(Array.from({ length: 8 }, (_, i) => stops[Math.min(i, stops.length - 1)][0])));
+      gl.uniform1i(this.uc.u_stops, stops.length);
+      gl.bindVertexArray(this.vaoColour);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    for (const colour of colours) {
+      this.sum(def.full, allSources.filter((x) => x.outline === colour), allRasters.filter((x) => x.outline === colour), f, offset, w, h, radiusKm, mask, whole);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(this.outline);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
+      gl.uniform1i(this.uo.u_acc, 0);
+      gl.uniform1f(this.uo.u_full, this.floats ? def.full : 1);
+      gl.uniform1f(this.uo.u_level, OUTLINE_LEVEL);
+      gl.uniform1f(this.uo.u_unit, unit);
+      gl.uniform1f(this.uo.u_opacity, opacity);
+      gl.uniform3f(this.uo.u_colour, parseInt(colour.slice(1, 3), 16) / 255, parseInt(colour.slice(3, 5), 16) / 255, parseInt(colour.slice(5, 7), 16) / 255);
+      gl.bindVertexArray(this.vaoColour);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  /** The values of sources and spreads added up in the picture of numbers. */
+  private sum(full: number, sources: FieldInstance[], rasters: FieldRaster[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, mask: FieldMask | null, whole: [number, number]): void {
+    const gl = this.gl, def = { full };
     // The sums.
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, w, h);
@@ -527,6 +646,7 @@ class FieldGL {
         gl.uniform2i(u.u_rsize, g.width, g.height);
         gl.uniform4f(u.u_box, g.west * rad, g.north * rad, g.width * g.dLon * rad, g.height * g.dLat * rad);
         gl.uniform1i(u.u_flood, g.kind === 'flood' ? 1 : 0);
+        gl.uniform1i(u.u_soft, r.outline ? 1 : 0);
         gl.uniform4f(u.u_life, r.rise, r.hold, r.decay, r.age);
         gl.uniform1f(u.u_value, r.value);
         gl.uniform1f(u.u_level, r.level);
@@ -535,25 +655,10 @@ class FieldGL {
       gl.activeTexture(gl.TEXTURE0);
     }
     gl.disable(gl.BLEND);
-    // Coloured by the ramp.
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, w, h);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(this.colour);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    gl.uniform1i(this.uc.u_acc, 0);
-    gl.uniform1f(this.uc.u_full, this.floats ? def.full : 1);
-    gl.uniform1f(this.uc.u_opacity, opacity);
-    const stops = def.ramp.slice(0, 8);
-    gl.uniform4fv(this.uc.u_stopC, Float32Array.from(Array.from({ length: 8 }, (_, i) => { const s = stops[Math.min(i, stops.length - 1)]; return [s[1] / 255, s[2] / 255, s[3] / 255, s[4]]; }).flat()));
-    gl.uniform1fv(this.uc.u_stopT, Float32Array.from(Array.from({ length: 8 }, (_, i) => stops[Math.min(i, stops.length - 1)][0])));
-    gl.uniform1i(this.uc.u_stops, stops.length);
-    gl.bindVertexArray(this.vaoColour);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindVertexArray(null);
   }
 }
+/** (D13004) Where an area's outline runs: at this share of the condition's full value (about where its colours begin to show). */
+export const OUTLINE_LEVEL = 0.05;
 
 let shared: FieldGL | null | undefined;
 let failed = false;
@@ -580,22 +685,26 @@ export class FieldPictures {
   private kept = new Map<string, { key: string; image: ImageBitmap | OffscreenCanvas }>();
 
   /** The picture of a field layer for a frame (all of it), or null without WebGL2. `key`: what the picture shows. */
-  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null): ImageBitmap | OffscreenCanvas | null {
+  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, unit = 1): ImageBitmap | OffscreenCanvas | null {
     const W = Math.max(1, Math.round(f.width)), H = Math.max(1, Math.round(f.height));
     const k = this.kept.get(layerId);
-    const full = `${key}|${W}x${H}|${mask?.key ?? ''}`;
+    // (D13004: which are outlines, and in what colour, is part of what the picture shows.)
+    let lined = '';
+    for (let i = 0; i < sources.length; i++) if (sources[i].outline) lined += `${i}${sources[i].outline}`;
+    for (let i = 0; i < rasters.length; i++) if (rasters[i].outline) lined += `r${i}${rasters[i].outline}`;
+    const full = `${key}|${W}x${H}|${mask?.key ?? ''}${lined ? `|${lined}|${unit}` : ''}`;
     if (k && k.key === full) return k.image;
     const gl = fieldGL();
     if (!gl) return null;
     let image: ImageBitmap | OffscreenCanvas;
     if (W <= gl.max && H <= gl.max) {
-      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H]);
+      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H], unit);
       image = gl.canvas.transferToImageBitmap();
     } else {
       const out = new OffscreenCanvas(W, H), ctx = out.getContext('2d')!;
       for (let y = 0; y < H; y += gl.max) for (let x = 0; x < W; x += gl.max) {
         const tw = Math.min(gl.max, W - x), th = Math.min(gl.max, H - y);
-        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H]);
+        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H], unit);
         ctx.drawImage(gl.canvas, x, y);
       }
       image = out;

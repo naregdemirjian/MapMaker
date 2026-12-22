@@ -108,7 +108,7 @@ way: where a choice comes up, take the plainer one and write it down.
 | **4** | Many at once: every kind of thing chosen together, in a list, on the map or by a set ("All 36 cities"); a change goes to all of them, only the setting changed | change 6 or 300 things in one go |
 | **4b** | Looks with names for everything (a country's border, a city's dot, an area…), that stay linked; given by pressing things | one look, worn by many, changed in one place |
 | **4c** | The names of cities, people, areas, lines and points in a style of their own (font, colour, letters, outline, shadow and glow), as countries' names have | press any name on the map: its settings |
-| **5** | The Library in full: folders, notes, search, by kind, group, look; opened wide, with large pictures | the user's own order |
+| **5** | The project's groups become the folders of everything (areas, lines, points, looks too; one in another, with notes); the Library in full: by groups, kinds, looks; one search; opened wide | the user's own order |
 | **6** | A project with hundreds of things tried through; the long test's Looks steps brought up to date and run; faults mended | all of it, quick with hundreds |
 
 **Each step**: take in the joined copy; build in small commits; the fast checks (type check, `npm test`, build, a look in
@@ -394,26 +394,60 @@ and its looks with names. Tried first: `step-3/trial.jpg`)
 - Ground: `look-carry.ts` (`partPaths`: what each part holds; `giveLook(name, fn)`: a look given whole), `looks-store.ts` (`LookKind`; its marks
   are one to a wearer today, and become one to a part), `OwnLooks.tsx`, `library-rows.ts`, `effect-drag.ts` (a drag onto the map and the lists).
 
-**Step 4c: names in a style of their own**
-- **Today** (seen on 22 December): a country's name has font, size, colour, letters, spacing, weight, outline and effects. A city's own
-  has a size, an area's, line's or point's is shown or not, a person's has nothing: no sea in blue italics, no capital in bold.
-- The same Name part for all of them (`CountryLabelSection`'s editor), the same settings kept the same way (`label` in the thing's
-  style), over what all cities' names or the layer's have. One drawing for all kinds (`featureName`, the cities' and the
-  people's names in `map-renderer.ts`), on the map, the globe and in films. A map without them: the same pixels.
-- Many at once, sets and looks with names take them in through `TAKES` and `partPaths` (steps 4, 4b).
-- The whole map's *Cities* page is longer than the panel: the same strip as one city's (Dot · Effects · Name), and a setting of one city
-  under the same name as that of all.
-- **A size of one city's own counts beside that of all cities**: a look of 200 % worn by all cities and by one of them makes that one
-  four times as large (seen when step 4b was tried). In a look with a name a size is what the thing shows, whoever wears it.
+**Step 4c: names in a style of their own** (written anew on 22 December, while step 3 was built)
+- **Today** (seen in the app): a country's name has a whole page: eight ready-made letters as pictures, looks with names, font, size, colour,
+  capitals, italic, spacing, weight, outline, strength, effects, its text, shown or not, dragged and turned on the map. A city's name has a
+  size alone, an area's, line's and point's only whether it shows, a person's has nothing. No sea in blue italics, no capital in bold.
+- **One page for all of them** (`LabelStyleEditor`, `CountryLabelSection`, taken apart so that every kind uses it): for a city, a person
+  (*Name* is new on their strip), an area, line and point; several chosen, also of different kinds (*Name* joins `sharedTabs`: letters are
+  letters); a layer of areas, lines or points (what all in it have: *Name* is new on its strip); all cities (their page is longer than the
+  panel: it gets the strip of one city, *Dot · Effects · Name*, *which are shown* stays at the foot of *Dot*); all people (new beside it in
+  *The whole map*: *Marker · Name*, with the size that stands on the Cities page today).
+- **Kept** as a country's: `label` (`CountryLabel`) in the thing's or the layer's style; all cities' in the city style, all people's in a row of
+  `meta`. What is not set is drawn as today, by today's own letters of each kind (cities: the city style's font, its weight by importance;
+  people: 600, white on dark; areas, lines, points: italic 600 Georgia): **a project without them is the same to the pixel**.
+- **Written by one routine** (`writeLabel` with its effects), and measured in the letters in which it is written (`placeTexts`, `nameFree`,
+  `pointNameFree`, the places tried for people): a larger name takes more room, no two overlap. On the map, on the round Earth, in films,
+  pictures, SVG and "This shot only".
+- **A size says what is seen.** Today one city's size is a share of that of all cities: a look of 200 % worn by all cities and by one of them
+  makes that one four times as large. In a look with a name a size is what the thing shows, whoever wears it; the same for the dot. A size
+  set by hand before this step stays as it is seen until it is changed.
+- Many at once, sets, *Make all alike* and looks with names take it in through `PARTS` (`open`), `TAKES` and `partPaths`. A name's text and
+  place are each one's own and never part of a look.
+- Pressed on the map, a name opens *Name*, a dot, marker or symbol its own part. An area's name can be dragged and turned as a country's
+  (D566) if that comes with little; the others stand where the map puts them.
 
-**Step 5: the Library** (`src/ui/panels/LooksLibrary.tsx`, `src/domain/thing-folders.ts`)
-- Folders (one `meta` row): name, colour, note, place in one another; a look or a thing is in one folder at most, moved by
-  dragging or by a menu; *Not in a folder* holds the rest. The folders are the project's, not only this page's: the planned
-  Organiser (D656) can show the same ones.
-- *My folders · Kind · Group · Look* · one search over names, looks and notes. Rows drawn only where seen (hundreds). A
-  folder pressed lights its things on the map; *Choose all in it*; a look dragged onto a thing or a folder dresses it.
-- It takes the lists' place in the first layout (the lists still open from the Window menu). Opened wide it covers the
-  stage: the same folders with large pictures, for a look over the whole project.
+**Step 5: the user's own order: groups for everything, the Library whole** (written anew on 22 December, after the five lists of D674)
+- **One system.** The project has folders of the user's own already: the *groups* of the Cast (a name, a colour; countries, cities and people;
+  a look laid over the countries in it, D237). They become the folders of everything on this page; no second kind of folder is made beside
+  them. (The plan of D7000 had one: two would be hard to remember.) Events have their chapters (D673); a border change is found by its chapter.
+- **New of a group**: areas, lines, points and disasters can be in one; looks with names too; a group stands in another where wished; it has a
+  note. A look has a note as well ("claimed, not held"). In the file: `feature.group_id`, `entity_group.parent_id`, `entity_group.notes` (the
+  project file's next format: claimed first, `docs/streams/CLAIMS.md`); in a look's row `group` and `note`. The look of a group goes down to the
+  groups in it, the nearer one winning.
+- **The Library** lists what each thing looks like, the Cast who is there and when. On top *The whole map* (as now) and one search; then,
+  by three words the user presses (kept per project): **Groups** (each a folder that opens: its note, the looks in it, the things in it by kind;
+  last *In no group*, by kind, closed), **Kinds** (Countries 41, Cities 36, Lines 14 …: the looks with names first, then the things),
+  **Looks** (each look with who wears it; *Set by hand*; *As the whole map*). A thing's row: a small picture of how it is drawn, its name, and
+  at the right the look it wears, or a dot where something is set by hand. A small project shows no more than today: *Groups* is chosen by
+  itself only once there is a group.
+- **Search** goes over names, looks, groups and notes, in all three orders alike, and offers *Choose all 14*: then one change goes to all.
+- **Pressed**: a thing is chosen (and flown to by a double press, as in the lists); a look opens its page; a group chooses everything in it: lit on
+  the map, and at the right the group's own page: name, colour, note, what is in it by kind (*Countries 4 · Cities 1 · Lines 3*: a press
+  goes to those), under it the parts of the kind open, *Change* saying *All 4 countries in it* or *laid over each in it*.
+- **Put in order** by dragging rows, one or many chosen (Ctrl, Shift), onto a group; by a right click on a row or on the map (*Move to …*, *New group
+  from these 5 …*), which today serves countries, cities and people and then every kind; from the panel's head. A look dropped on a group asks
+  with two words what is meant: *Put it in here · Give it to the 14 in it*. Everything one undo step.
+- **Opened wide** (last; left out if it costs too much): the Library over the stage, the groups at the left, large pictures at the right with name,
+  note and who wears it: a look over the whole project. A press opens its page, Esc goes back to the map.
+- Rows drawn only where seen; the marks: a project of 1,500 things, 200 looks and 60 groups opens it in under 0.1 s, a group of 300 is
+  chosen in 0.2 s, 300 things moved in 0.3 s.
+
+**Step 6: tried with hundreds of things**
+- A project made by a script as a user's would be: 200 countries, 500 cities, 100 people, 300 areas, lines and points, 60 strikes, 150 events, 40 looks,
+  25 groups. Ten tasks done by real presses, with their clicks and seconds, before (the build of D660) and now. What is slow or hard is mended.
+- The long test's steps on Looks run one after another and each alone; the open points gathered on the way (this section's entries and the
+  decisions' last lines) are done or put down as not wanted.
 
 **Checks in the test browser**: the app from `node scripts/build.mjs`, `node dist/server.mjs --port … --projects …`,
 Playwright's Chromium. A single step of the long test: `MAPMAKER_E2E_FROM=none MAPMAKER_E2E_ALSO="<how its name begins>"
@@ -433,9 +467,9 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
 | 2b | done, 22 December (D7004), checked in the app | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
-| 3 | being built | begun on 22 December, when area 12 had joined the settings of how a strike plays (D13003); tried first: `step-3/trial.jpg` |
+| 3 | done, 22 December (D7007), checked in the app | `step-3/`; the stage: `StrikeStage.tsx`, `strike-stage.ts`, its examples `strike-samples.ts`, what lies under the pointer `strike-under.ts`; the looks: `strike-look-commands.ts`; the row of pictures and the foot shared with border changes: `look/LookCards.tsx`. Left: other kinds of disaster, a shot's own look |
 | 4 | done, 22 December (D7005), checked in the app | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
 | 4b | done, 22 December (D7006), checked in the app | `step-4b/`; looks by parts: `src/domain/part-looks.ts`; the look itself or this one: `look-itself.ts` behind `look-edit.ts`; the look in hand: `look-hand.ts`; the row *Yours*: `look/Yours.tsx`; pictures: `LookPicture.tsx`. A look worn by 300 changed: under 0.3 s |
-| 4c | – | |
+| 4c | being built | |
 | 5 | – | |
 | 6 | – | |

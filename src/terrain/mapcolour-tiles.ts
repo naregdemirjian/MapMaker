@@ -3,7 +3,7 @@
 // docs/research/map-studio/satellite-colours/kit/pack_tiles.py), read as needed and kept a while; and the colours of
 // a finer grid of heights made from them, a slice at a time so that the map stays smooth. Nothing is downloaded.
 import type { DetailGrid } from './detail.ts';
-import { bandsOf, finerFor, finerPatch, gridColourer, gridColours, type BandJob, type LandPatch } from './mapcolour-close.ts';
+import { bandColours, bandsOf, finerFor, finerPatch, gridColourer, gridColours, type BandJob, type LandPatch } from './mapcolour-close.ts';
 
 const T = 1024, COLS = 8, ROWS = 4, CELL = 360 / (T * COLS);
 /** (D4007: `fine`, the woods' share on cells half the size, 2,048 x 2,048, from woods-<x>-<y>.webp; null where that picture is missing.) */
@@ -131,8 +131,31 @@ const inWorker = (w: Worker, job: BandJob): Promise<Uint8Array | null> => new Pr
   const id = nextId++;
   waiting.set(id, resolve);
   const p = job.patch;
-  w.postMessage({ id, job }, [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer, ...(p.fine ? [p.fine.data.buffer as ArrayBuffer] : [])]);
+  // (D4009: a planet's patch hands over its climate's cells alone; its other parts are empty and shared.)
+  w.postMessage({ id, job }, p.climate ? [job.data.buffer as ArrayBuffer, p.climate.data.buffer as ArrayBuffer] : [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer, ...(p.fine ? [p.fine.data.buffer as ArrayBuffer] : [])]);
 });
+
+/**
+ * (D4009) A grid's colours by the rule from a patch, off the interface's thread: its bands shared among the workers
+ * (or, where there are none, here in slices of a few milliseconds). Null if a worker failed. `half`: as bandsOf.
+ */
+export function coloursInWorkers(g: DetailGrid, patch: LandPatch, half?: boolean): Promise<Uint8Array | null> {
+  const ws = workers(), jobs = bandsOf(g, patch, ws ? ws.length : 1, half);
+  if (ws) {
+    const out = new Uint8Array(4 * g.width * g.height);
+    return Promise.all(jobs.map((j, i) => { const y0 = j.y0; return inWorker(ws[i % ws.length], j).then((band) => { if (band) out.set(band, 4 * g.width * y0); return !!band; }); })).then((ok) => (ok.every(Boolean) ? out : null));
+  }
+  return new Promise((resolve) => {
+    const out = new Uint8Array(4 * g.width * g.height);
+    let i = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (i < jobs.length && performance.now() - t0 < SLICE_MS) { out.set(bandColours(jobs[i]), 4 * g.width * jobs[i].y0); i++; }
+      if (i < jobs.length) setTimeout(step, 0); else resolve(out);
+    };
+    step();
+  });
+}
 
 /**
  * A finer grid's land in the satellite colours (RGBA for its cells), if made; otherwise null, and `onReady` is called

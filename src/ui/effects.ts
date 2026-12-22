@@ -8,6 +8,9 @@ import { isPartLook, kindWords, lookedKind, partsFor } from '../domain/part-look
 import { eventChange } from './look-samples.ts';
 import { store } from './store.ts';
 import { eventsChosen } from './change-stage.ts';
+import { strikesChosen } from './strike-stage.ts';
+import { strikeOf, strikeWearer } from '../domain/strike-look-commands.ts';
+import { strikesOn } from '../domain/disaster-things.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { groupStyle } from '../domain/group-looks.ts';
@@ -30,6 +33,8 @@ export type Target =
   | { kind: 'feature'; id: string }
   | { kind: 'event'; id: string }
   | { kind: 'shot'; id: string }
+  // (D7007) A nuclear strike, or an attack brushed at once.
+  | { kind: 'disaster'; id: string }
   // (A drawing of a country's design, chosen in the Looks studio, D255.)
   | { kind: 'drawing'; owner: string; id: string };
 
@@ -44,6 +49,7 @@ export function chosenTargets(): Target[] {
   }
   // (D7005) Several areas, lines or points; several events, those that change a border.
   if (sel?.kind === 'feature' || sel?.kind === 'event') { const ids = sel.kind === 'event' ? eventsChosen(s) : s.chosen('feature'); return (ids.length ? ids : [sel.id]).map((id) => ({ kind: sel.kind, id })); }
+  if (sel?.kind === 'disaster') return strikesChosen(sel.id).map((th) => ({ kind: 'disaster', id: th.id }));
   if (sel?.kind === 'group' || sel?.kind === 'layer') return [{ kind: sel.kind, id: sel.id }];
   if (s.mode === 'present' && s.shotId) return [{ kind: 'shot', id: s.shotId }];
   return [];
@@ -61,13 +67,14 @@ export function targetsText(targets: Target[]): string {
     case 'layer': return `the layer “${w.get('layer', t.id)?.name ?? ''}”`;
     case 'feature': return w.get('feature', t.id)?.name || 'it';
     case 'event': return `the event “${w.get('event', t.id)?.name ?? ''}”`;
+    case 'disaster': return `the strike “${strikeOf(w, t.id)?.name ?? ''}”`;
     case 'shot': return `the shot “${w.get('sequence', t.id)?.name ?? ''}”`;
     case 'drawing': return `the drawing “${cmd.drawingsOfOwner(w, t.owner).find((x) => x.id === t.id)?.name ?? ''}”`;
   }
 }
 
 const isCountry = (id: string) => { const t = store.world?.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; };
-const receiverOf = (t: Target): Receiver | null => (t.kind === 'entity' ? (isCountry(t.id) ? 'country' : null) : t.kind === 'drawing' || t.kind === 'feature' ? null : t.kind);
+const receiverOf = (t: Target): Receiver | null => (t.kind === 'entity' ? (isCountry(t.id) ? 'country' : null) : t.kind === 'drawing' || t.kind === 'feature' ? null : t.kind === 'disaster' ? 'strike' : t.kind);
 /** (D7002) A city, a person, an area, a line, a point or a layer of them, as what wears effects. */
 const bearer = (t: Target | undefined) => (t && store.lookWorld && (t.kind === 'entity' || t.kind === 'feature' || t.kind === 'layer') ? bearerOf(store.lookWorld, t) : null);
 /** (D7006) A thing as what wears a look with a name, where it is of the look's kind. */
@@ -102,6 +109,13 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
   if (!w) return { ok: false, message: 'Open a project first.' };
   if (!targets.length) return { ok: false, message: `Choose something to give “${item.name}” to (${receiversText(item)}), or drag it there.` };
   const first = targets[0];
+  // (D7007) A look of nuclear strikes: to strikes, or to those of an event.
+  if (item.folder === 'strikes') {
+    const here = strikesOn(w, s.spaceId), ids = targets.flatMap((t) => (t.kind === 'disaster' ? (strikeOf(w, t.id) ? [t.id] : []) : t.kind === 'event' ? here.filter((th) => th.eventId === t.id).map((th) => th.id) : [])), own = item.own;
+    if (!ids.length) return { ok: false, message: `“${item.name}” is a look for nuclear strikes.` };
+    s.execute((wd) => (own ? wearLook(wd, own, ids.map((id) => strikeWearer(id))) : cmd.setDisasterLooks(wd, ids, { appearance: item.appearance, wears: null })));
+    return { ok: true, message: `${item.name} given to ${targetsText(targets)}.` };
+  }
   // (D7006) A look with a name: to those of its kind.
   if (item.folder === 'named') {
     const to = targets.flatMap((t) => wearerFor(item, t) ?? []);

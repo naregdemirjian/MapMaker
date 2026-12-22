@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D676. The workflow, stage 4: pictures in the lists, only what is in view, rows dragged onto the map (22 December 2026)
+
+**Files of other areas touched:** Presentation's Shots panel (now `src/ui/panels/Shots.tsx`) and its clips, the shots' own small pictures (gone), the
+map's right-click menu (one line), the event's "Who takes part", the Regions tool's loading.
+
+**Why.** D656, ideas 12, 14, 15, 62, 64: maps and shots were names alone (the shots' pictures empty or black until each was opened), the lists
+said nothing of what is on the map in front of you, and a row could not be used where it is wanted.
+
+**What.** *Small pictures* (`src/ui/map-pictures.tsx`, `<MapPicture of={…}>`): any map at any date and view, 80 by 45, drawn one at a time while nothing
+moves, without names or marks (nobody can read them that small), kept on this computer between visits, drawn again when what they show has
+changed. A planet, or land that must first be worked out, only once its map has been open. The pages and the timeline's cards are to use them too.
+**Shots**: picture, name on two lines, its years and length; under the chapter it tells (that of the event it was made from, or chosen on its
+menu; kept in the shot, no new format). In a chapter: its shots, the rest under "Other shots"; "+ Whole chapter". **Maps**: each as last seen, with dots for the
+chapters whose events change something on it, where there are several maps; linked maps under theirs.
+*Only what is in view* (`src/ui/in-view.ts`; the ▾ of the Cast and of the Story, for this visit): countries with land in the window, cities, people,
+areas, and the events that change something there. From the parcels' outlines against the view: flat maps, sheets, the globe.
+*Rows dragged out* (`src/ui/list-drag.ts`): a city or person onto the map stands there from the date viewed (or in the event being recorded); a country asks what
+it takes there: this piece of its neighbour, all of it, today's state or country, or a drawn land. The same by a right click with another country in hand ("Give land here to …").
+Onto an event's "Who takes part": they do. Into a text: their names. Nothing of it in Plan.
+
+**Tried and not kept.** Pictures with names: 160 to 580 ms each, against some 110. In view by asking 700 places who holds them: 2 s.
+
+**Checked.** In the app: nine shots' pictures in 1.0 s, pauses of 150 ms at most, there again 250 ms after a reload; a town, a star map, linked maps, the
+globe, 1,000 events with 243 countries (in view: some 15 ms), Plan, Presentation, a window of 1,000 × 640; every drop and its Undo. 1 new test; all ordinary ones.
+**Not checked:** a simulated planet's picture (the slow way), maps of space in the list.
+
 ### D675. The workflow, stage 3: every country's land over time, and the Cast by the date viewed (22 December 2026)
 
 **Files of other areas touched:** the right-click menus of countries, people, cities, areas (one line: Pin); a country's ☰ (a tick: pinned).

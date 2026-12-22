@@ -5,8 +5,9 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { store } from './store.ts';
 import { countryAtPage, shownMapView } from './components/MapView.tsx';
 import { give, chosenTargets, targetsText, takesEffect, type Target } from './effects.ts';
-import { thingsUnder } from './look-press.ts';
-import { changeSubject } from './change-stage.ts';
+import { strikeUnder, thingsUnder } from './look-press.ts';
+import { changeSubject, stageShown } from './change-stage.ts';
+import { strikeSubject, strikesChosen } from './strike-stage.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
 
 function smallThingAt(x: number, y: number, item: EffectItem): Target | null {
@@ -17,6 +18,12 @@ function smallThingAt(x: number, y: number, item: EffectItem): Target | null {
     if ((o?.kind === 'entity' || o?.kind === 'feature') && takesEffect(item, { kind: o.kind, id: o.id })) return { kind: o.kind, id: o.id };
   }
   return null;
+}
+
+/** (D7007) The nuclear strike at a place of the page, on the map. */
+function strikeAt(x: number, y: number): string | null {
+  const shown = shownMapView(), r = document.querySelector('[data-testid=map-canvas]')?.getBoundingClientRect();
+  return shown && r && !shown.preview ? strikeUnder(shown.view, [x - r.left, y - r.top])?.id ?? null : null;
 }
 
 /** (D7006) A look let go on one of several chosen goes to all of them. */
@@ -38,6 +45,11 @@ export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets
     // (In Presentation, a shot's graphics and changes go to the shot open, D239; anything else to the country under the
     // point, on the working map or the shot's preview.)
     if (store.mode === 'present' && (item?.folder === 'graphics' || item?.folder === 'transitions')) return { targets: store.shotId ? [{ kind: 'shot', id: store.shotId }] : [], el, onMap: true };
+    // (D7007) A look of nuclear strikes: the one that plays there, else the one under the pointer.
+    if (item?.folder === 'strikes') {
+      const one = stageShown(store) ? strikeSubject(store)?.strike : strikeAt(x, y), many = one ? strikesChosen(one) : [];
+      return { targets: many.map((th) => ({ kind: 'disaster', id: th.id })), el, onMap: true };
+    }
     // (D7004) A look of changes, onto the stage or the map playing an event's: that event.
     const played = item?.folder === 'transitions' ? changeSubject(store)?.event : null;
     if (played) return { targets: [{ kind: 'event', id: played }], el, onMap: true };
@@ -101,7 +113,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     if (!e) return;
     const t = dropTargetAt(e.clientX, e.clientY, item);
     if (!t) return;
-    if (!t.targets.length) { store.toast(t.onMap ? `Let “${item.name}” go over a country, or a thing on the map that takes it.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'refusal'); return; }
+    if (!t.targets.length) { store.toast(item.folder === 'strikes' ? `Let “${item.name}” go over a nuclear strike.` : t.onMap ? `Let “${item.name}” go over a country, or a thing on the map that takes it.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'refusal'); return; }
     const r = give(item, t.targets);
     store.toast(r.message, r.ok ? 'done' : 'refusal');
   };

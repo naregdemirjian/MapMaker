@@ -52,19 +52,28 @@ export interface Frame {
     cap: number;
     /** (D1001) Its face's light and shade this much stronger (1: as they are): for a face held down from far past white. */
     contrast: number;
-    /** (D1001) A large star's halo: the light it is reckoned from (none: 0), and the star's radius as the camera sees it (radians). */
+    /** (D1001, D1006) A star's glow along its edge when it is large in the picture: the light it is reckoned from (none: 0), and the star's radius as the camera sees it (radians). */
     halo: Vec3; edge: number;
+    /** (D1006) Beside an invented star large in the picture the sky's stars are lost in its light: this share of them at its edge (0: none), all back this far from it (radians). */
+    drown: [number, number];
     /**
-     * (D1001) An invented star's face, drawn by rule (null: the Sun's photograph): how dark and what colour its edge,
-     * its grain and mottle (cells across, strength, each), its spots (four numbers each: where on it, how large; six at most).
+     * (D1001, D1006) An invented star's face, drawn by rule (null: the Sun's photograph): how dark and what colour its
+     * edge, its grain (its skin's cells along its radius, their strength), its spots (four numbers each: where on it,
+     * how large; six at most).
      */
-    face: { limb: number; tint: Vec3; grain: [number, number, number, number]; spots: number[]; offset: Vec3 } | null;
+    face: { limb: number; tint: Vec3; grain: [number, number]; spots: number[]; offset: Vec3 } | null;
   };
   moon: { c: Vec3; p: Vec3; pm: Vec3; R: number; frame: Mat3; albedo: number; relief: number; solarEclipse: boolean; lunarEclipse: boolean } | null;
   look: Look;
   celestial: Mat3;
   textures: Partial<Record<Slot, WebGLTexture>>;
   exposure: number; bloom: number; bloomClamp: number; vignette: number; grain: number;
+  /**
+   * (D1006) A large star's light spilt (null: the glow as for all else, every copy of its chain alike): the copies of
+   * `below` dots across or fewer count `fall` times the one before, each; the chain is carried on down to two dots
+   * across, and the first of `veil` dots or fewer counts `wide` times the one before (0: those are not drawn).
+   */
+  spill: { below: number; fall: number; veil: number; wide: number } | null;
   curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
   detail: { box: [number, number, number, number]; night: boolean } | null;
   /** (D445) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
@@ -143,6 +152,8 @@ export class GlobeRenderer {
   private airFb: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
   private blankAir: WebGLTexture | null = null;
   private blooms: Target[] = [];
+  /** (D1006) The glow's chain carried on, down to two dots across: for a large star's spill. */
+  private spills: Target[] = [];
   private queries: Array<{ q: WebGLQuery; at: number }> = [];
   /** The card's time for the last frame it has reported (ms), or null where it keeps no clock. */
   gpuMs: number | null = null;
@@ -472,6 +483,9 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.blooms = [];
     let w = IW, h = IH;
     for (let i = 0; i < 7 && w > 8 && h > 8; i++) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); this.blooms.push(this.target(w, h)); }
+    this.spills.forEach((b) => this.freeTarget(b));
+    this.spills = [];
+    for (let i = 0; i < 8 && this.blooms.length && (w > 2 || h > 2); i++) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); this.spills.push(this.target(w, h)); }
   }
 
   private setAtmosphere(P: Program, a: Atmosphere) {
@@ -543,10 +557,11 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // (D1001) How bright its face is shown at most, and an invented star's face.
     gl.uniform1f(u('u_sunCap'), f.sun.cap);
     gl.uniform4f(u('u_starHalo'), f.sun.halo[0], f.sun.halo[1], f.sun.halo[2], f.sun.edge);
+    gl.uniform2f(u('u_starDrown'), f.sun.drown[0], f.sun.drown[1]);
     const face = f.sun.face;
     gl.uniform4f(u('u_starFace'), face?.limb ?? 0, f.sun.contrast, 0, face ? 1 : 0);
     if (face) {
-      gl.uniform3fv(u('u_starLimb'), face.tint); gl.uniform4fv(u('u_starGrain'), face.grain); gl.uniform3fv(u('u_starOff'), face.offset);
+      gl.uniform3fv(u('u_starLimb'), face.tint); gl.uniform2fv(u('u_starGrain'), face.grain); gl.uniform3fv(u('u_starOff'), face.offset);
       const n = Math.min(6, Math.floor(face.spots.length / 4));
       gl.uniform1i(u('u_starSpotN'), n);
       if (n) gl.uniform4fv(u('u_starSpots[0]'), face.spots.slice(0, 4 * n));
@@ -666,13 +681,35 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       this.meterDrawn = true;
     }
     const U = this.progs.up;
+    // (D1006) A large star's spill: the chain carried on from its last copy down to two dots across (some dozens of
+    // dots drawn; nothing without such a star), and its copies weighted by their size in dots. (By dots, not by
+    // their place in the chain: a copy of so many dots across spreads light over the same share of the picture
+    // whatever the picture's own size, so the spill is the same on a screen of two dots a point, in a still at four
+    // samples a dot and in a frame drawn smaller while the camera moves: kit/planet-views.mjs with SIZES=1.)
+    const sp = f.spill, chain = sp && this.blooms.length ? [...this.blooms, ...this.spills.filter((b) => b.w > sp.veil || sp.wide > 0)] : this.blooms;
+    if (chain.length > this.blooms.length) {
+      gl.useProgram(D.p);
+      gl.uniform1f(D.u('u_clampMax'), 65000); gl.uniform1i(D.u('u_meter'), 0);
+      for (let i = this.blooms.length; i < chain.length; i++) {
+        const from = chain[i - 1], b = chain[i];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb); gl.viewport(0, 0, b.w, b.h);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.tex);
+        gl.uniform1i(D.u('u_src'), 0); gl.uniform2f(D.u('u_texel'), 1 / from.w, 1 / from.h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
     gl.useProgram(U.p);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = this.blooms.length - 1; i > 0; i--) {
-      const from = this.blooms[i], to = this.blooms[i - 1];
+    gl.enable(gl.BLEND);
+    for (let i = chain.length - 1; i > 0; i--) {
+      const from = chain[i], to = chain[i - 1], extra = i >= this.blooms.length;
+      // (How much this copy, with all the smaller ones in it, counts against the one before.)
+      const g = !sp || from.w > sp.below ? 1 : from.w > sp.veil ? sp.fall : to.w > sp.veil ? sp.wide : 1;
+      if (g === 1) gl.blendFunc(gl.ONE, gl.ONE); else { gl.blendColor(g, g, g, g); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE); }
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb); gl.viewport(0, 0, to.w, to.h);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.tex);
-      gl.uniform1i(U.u('u_src'), 0); gl.uniform2f(U.u('u_texel'), 1 / from.w, 1 / from.h); gl.uniform1f(U.u('u_radius'), 1.0);
+      // (The carried-on copies: over the whole of the smaller one, whatever the rounding of its size.)
+      gl.uniform1i(U.u('u_src'), 0); gl.uniform1f(U.u('u_radius'), 1.0);
+      if (extra) gl.uniform2f(U.u('u_texel'), 2 / to.w, 2 / to.h); else gl.uniform2f(U.u('u_texel'), 1 / from.w, 1 / from.h);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.disable(gl.BLEND);
@@ -792,7 +829,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const gl = this.gl;
     for (const t of Object.values(this.tex)) gl.deleteTexture(t);
     for (const P of Object.values(this.progs)) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
-    [this.trans, this.msT, this.hdr, this.starLayer, this.meterT, ...this.blooms].forEach((t) => this.freeTarget(t));
+    [this.trans, this.msT, this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars();
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }

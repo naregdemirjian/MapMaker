@@ -422,7 +422,7 @@ export function FeaturePanel({ id }: { id: string }) {
 /** The areas, lines and points of the list, in its order (D7005: a run of them, all of them). */
 export const featuresListed = (s: ReturnType<typeof useStore>, filter: string): string[] => featureLayers(s).flatMap((l) => s.world!.all('feature').filter((f) => f.layer_id === l.id && (!filter.trim() || nameMatches(f.name, filter))).sort((a, b) => a.created_seq - b.created_seq).map((f) => f.id));
 
-export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
+export function FeatureRows({ filter = '', only }: { filter?: string; /** (D676) These alone: what is in view. */ only?: Set<string> } = {}) {
   const s = useStore();
   const w = s.world!, e = s.engine!;
   const layers = featureLayers(s);
@@ -430,18 +430,18 @@ export function FeatureRows({ filter = '' }: { filter?: string } = {}) {
   // (D538, history-101) The advice names the button the list really has.
   if (!layers.length) return <div className="muted pad">None yet. Press <b>+ Area…</b> to make a layer of areas, lines or points, then draw with the <b>Areas, lines and points</b> tool{s.pageNow() === 'history' ? '' : ' on the History page'}.{w.get('map_space', s.spaceId)?.kind === 'plane' ? ' On this map they are drawn apart from its own roads, land and buildings (Map Studio\'s building tools), which are not listed here.' : ''}</div>;
   // (D535, looks-146) Said once above the list: dimmed rows are not there at the date viewed.
-  const someGone = layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
+  const someGone = !only && layers.some((l) => { const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature)); return w.all('feature').some((f) => f.layer_id === l.id && !here.has(f.id)); });
   let shown = 0;
-  const chosen = new Set(s.chosen('feature')), order = featuresListed(s, filter);
+  const chosen = new Set(s.chosen('feature')), order = featuresListed(s, filter).filter((id) => !only || only.has(id));
   const out = (
     <>
       {someGone && <div className="muted small-hint" data-testid="features-dim-note">Dimmed: not there on {fmt(s.time)}.</div>}
       {layers.map((l) => {
         const here = new Set(e.featuresAt(l.id, s.time).map((x) => x.feature));
         // (D538, history-102) The filter by name, as the other lists have.
-        const list = w.all('feature').filter((f) => f.layer_id === l.id && (!filter.trim() || nameMatches(f.name, filter))).sort((a, b) => a.created_seq - b.created_seq);
+        const list = w.all('feature').filter((f) => f.layer_id === l.id && (!filter.trim() || nameMatches(f.name, filter)) && (!only || only.has(f.id))).sort((a, b) => a.created_seq - b.created_seq);
         shown += list.length;
-        if (filter.trim() && !list.length) return null;
+        if ((filter.trim() || only) && !list.length) return null;
         return (
           <div key={l.id} className="feature-group">
             <div className="group-head muted">{l.name}</div>

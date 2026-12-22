@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13004: The Symbol look for every other kind: a sign each, an area's outline kept to the land (22 December 2026)
+
+**Why.** Step 3 of the plan (D13000): every disaster says plainly what it is, in one family with the strike's sign.
+- **A sign for each kind**, drawn as the strike's (dark disc, one colour, a soft glow, its size in words under it):
+  earthquake (waves, white), eruption (cone, orange), flood (water, blue), wildfire (flame, orange), impact (falling
+  stone, white), drought (sun over cracked ground, sand), nuclear accident (warning triangle, yellow), bombardment.
+  The table is `KIND_LOOKS` in `disaster-looks.ts`; a kind's own sign and colour are the usual, so not stored.
+- **A kind that covers ground** (flood, wildfire, drought) shows its true extent as a thin line with a faint hatched
+  tint, in the sign's colour, **kept to the land**, following the days. It is the kind's own condition (burnt land,
+  flood, drought) drawn another way: `FieldSource.outline` (a colour); `fields-gl.ts` sums outlined sources apart,
+  colour by colour, and lays the line over the layer's colours (overlapping ones of a colour join). A spread's cells
+  are read smoothly for it, so the line is rounded; a pond inside gets no line. "Its area outlined" switches it off.
+- Every other condition of the kind is hidden (`asSymbol` in `disasters.ts`), the danger zone too unless chosen.
+- **A new one's usual look** on a round map, from the tool, the brush and the famous ones. The tool offers
+  "Symbol | Conditions"; the panel the same row of pictures, "This one / All (of its kind) / Chosen", the sign,
+  size, "Larger for a larger one", colour, how long it stays, its size under it, its name, and "More". "Conditions"
+  gives it its colours as before (`appearance: null`). **Kept ones** are drawn as before, with the one button.
+- **Many at once** go the strike's way: a size is taken as a yield (`sizeAsYield`), so signs keep clear room, shrink
+  and pass into points of light, here in the kind's colour; a brushed set is one thing; its outlines join.
+- **The Conditions tool**: "Shown as: its colours | an outline" for a new condition; its colours stay the usual.
+  Shared files touched: `commands.ts` (the look by kind in the disaster commands), `map-renderer.ts` (three lines).
+
+**Checked** (test browser, Earth, 1,916 × 1,118; pictures `docs/research/disasters/overhaul/step-3/b-*.jpg`).
+- By eye: every kind once, six of a kind, 300 of a kind and every kind together at three and four distances (told
+  apart by sign and colour far out and close in), the map view, through time, the globe.
+- By hand (`hand.mjs`): each kind placed with the tool; pressed on its sign; **clicks to change a look: 2 for one
+  (its sign, then a picture or sign), 3 for all of its kind**; a kept one given its sign; one undo each.
+- **Unchanged**: 19 photographs of every kind without a look (`same-kinds.mjs`), the 20 of strikes (`same.mjs`) and
+  step 1's 13 kept scenes, on the build before and after: all the same to the pixel.
+- **Frame times** (software drawing; whole frame / our part): 300 of a kind 50 to 84 ms / 21 to 64; every kind
+  together 50 to 100 / 23 to 57. Tests: the kinds' table, the plan as a Symbol, one undo, conditions again, sets.
+
+**Faults and not done.** A brush puts signs of land kinds on the sea too. A flood's outline shows the round limit
+of how far its water is followed, and brushed floods are one very large area (as their colours were). A drought has
+no outline in its first weeks (it grows). On the globe close in the outline is coarse. The line is plain, not
+dashed as designed. A placed condition has no name label. Re-measured, not mended: 1,000 strikes with smoke and
+fallout take 98 to 158 ms (our part) from Europe's size inwards: large soft stamps in software drawing.
+
 ## D13003: The settings of how a strike plays, for our panel's "More" and for the Looks page (22 December 2026)
 
 **Why.** Agreed with the Looks area: their page gets a stage and a panel for how a strike plays (their plan's step
