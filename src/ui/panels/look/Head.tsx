@@ -79,7 +79,7 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
   if (look) {
     if (!to.length) to.push({ v: 'this', name: sub.kind === 'map' && d!.at[0].on !== 'layer' ? (d!.at[0].on === 'names' ? 'All names' : 'All cities') : 'Only this layer', go: () => undefined });
     const at = to.findIndex((x) => x.v === 'group' || x.v === 'cities' || x.v === 'layer');
-    to.splice(at < 0 ? to.length : at, 0, { v: 'look', name: n > 1 ? `The look ${look.name} itself: all ${n} that wear it` : `The look ${look.name} itself`, go: () => setItself(look.id) });
+    to.splice(at < 0 ? to.length : at, 0, { v: 'look', name: n > 1 ? `The look itself: all ${n} that wear it` : 'The look itself', go: () => setItself(look.id) });
     if (staged(s)) now = 'look';
   }
   if (to.length < 2) return null;

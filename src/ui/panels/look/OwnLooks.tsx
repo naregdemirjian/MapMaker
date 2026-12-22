@@ -55,7 +55,7 @@ export function ChangesGoTo({ event }: { event: string | null }) {
         <option value="this">{event ? 'Only this event' : 'Only these'}</option>
         {chosen.length > 1 && !set && <option value="chosen">The {chosen.length} chosen</option>}
         {sets.map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
-        {worn && <option value="all">{n > 1 ? `The look ${worn.name} itself: all ${n} that wear it` : `The look ${worn.name}`}</option>}
+        {worn && <option value="all">{n > 1 ? `The look itself: all ${n} that wear it` : 'The look itself'}</option>}
       </select>
     </span></label>
   );
