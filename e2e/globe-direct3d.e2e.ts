@@ -179,8 +179,10 @@ try {
     }, [key, star, au] as const);
     await planet('test-giant', { lightSun: 126.16, teffK: 12005, S: 315452, seed: 7 }, 0.02); await sharp();
     const giant = await picture('giant-star'), lg = await light();
-    log(`beside a giant star: ${JSON.stringify(lg)} · ${((100 * giant.lit) / giant.n).toFixed(1)}% lit`);
+    log(`beside a giant star: ${JSON.stringify(lg)} · ${((100 * giant.lit) / giant.n).toFixed(1)}% lit, ${((100 * giant.bright) / giant.n).toFixed(1)}% burnt out`);
     if (!(lg.S > 3e5) || giant.lit / giant.n < 0.3) fail('the giant star is not in the picture');
+    // (D1006) Its face burnt out to white, its light spilt through the glow's copies carried on (their own passes).
+    if (giant.bright / giant.n < 0.1) fail('the giant star\'s face is not burnt out to white');
     await planet('test-sun', undefined, 1); await sharp();
     const own = await picture('own-sun');
     log(`a planet with a Sun of its own: ${own.bright} bright pixels, ${((100 * own.lit) / own.n).toFixed(1)}% lit`);

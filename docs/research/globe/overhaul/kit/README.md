@@ -48,13 +48,29 @@ at 1,916 × 1,118, 21 June 2026 at noon; the last argument is the camera: `eye`,
     node docs/research/globe/overhaul/kit/earth-views.mjs <out> 4801 eye
     node docs/research/globe/overhaul/kit/solar-views.mjs <out> 4811 eye
     node docs/research/globe/overhaul/kit/planet-views.mjs <out> 4814 giantstar - '{"starMass":1000,"distance":0}' visible,eye,true
-    python3 docs/research/globe/overhaul/kit/step1-sheets.py <shots before> <shots now> docs/research/globe/overhaul/step1
+    python3 docs/research/globe/overhaul/kit/step1-sheets.py <shots before> <shots now> docs/research/globe/overhaul/step1 [<shots as joined before D1006>]
 
 `earth-views.mjs`: the Earth's six views of "Go to", city lights at night, an eclipse of the Sun (from space, from
 the ground, before totality) and of the Moon. `solar-views.mjs`: six real planets and five views far out.
 `planet-views.mjs`: a planet made in the Planet Studio as `planet.mjs` makes it, whole, from low orbit, looking down
-and at sunrise, under each camera named. They wait for the eye to settle (`window.__globe.settled()`). Two runs at
-once went well here; a run takes three to five minutes. `step1-sheets.py` cuts the globe's own picture out of each
-shot and lays before and now side by side with captions (sheets 2,000 dots wide, single pictures 1,000): a later
-step copies it and names its own shots.
+and at sunrise, under each camera named, at 12:00 of its own clock (an invented planet's clock has no date: two runs
+on one day give the same pictures dot for dot, on another day another sky; all but a run's first shot, `look-` of
+its first camera, which is of the view as the globe opened and goes by the minute of the run). Since D1006, where its star is large in
+its sky: the planet before its star's face (`before-star`) and the star's edge beside the whole planet
+(`star-edge`); and the star's face where the camera is set for it (`star-face`: a small star through a long lens
+under the eye; any star under True brightness at the setting it works out, which it logs). With `SIZES=1` it also
+saves `before-star` as stills 320, 640, 1,280 and 2,560 dots wide (`size-<width>`): a look must be the same at
+each (a star's spill is, measured; one that went by the copies' share of the picture's width was not).
+They wait for the eye to settle (`window.__globe.settled()`). Two runs at once went well here; a run takes three
+to five minutes. `step1-sheets.py` cuts the globe's own picture out of each shot and lays before and now side by
+side with captions (sheets 2,000 dots wide, single pictures 1,000); with a fourth folder (the same shots from the
+app as joined before D1006: `git archive <commit>` into a scratch folder, built there, this kit's `planet-views.mjs`
+copied in) sheets 1 to 3 get a middle column; `ONLY=1,2,3` makes those sheets alone. A later step copies it and
+names its own shots. **The far views' thin orbit line** (the app's own, over the picture) came out half a dot
+differently in runs after 14:00 world time than in the morning's, in the app as joined just the same (the cause was
+not looked for): compare far views with shots of the same hours. **The window's layout changed on 22 December**
+(the interface's wider left panel, taken in after D1006): the globe's picture now lies at 352 to 1,562 dots across
+the window (it was 282 to 1,562), so the sheets' `BOX` fits step 1's shots only. A later step sets its copy's
+`BOX` anew and photographs its "before" in the app as it then stands; shots from before and after that day cannot
+be laid dot on dot, the globe's own stills can (`SIZES=1`: the same in the joined app, measured).
 

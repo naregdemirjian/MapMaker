@@ -40,6 +40,7 @@ import { strikeOf } from '../../../domain/strike-look-commands.ts';
 import { disasterThings, strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
 import { fmt } from '../../inputs.tsx';
 import { StrikePart } from './StrikeParts.tsx';
+import { DisasterLooks } from '../../components/DisasterLooks.tsx';
 import type { World } from '../../../world-model/world.ts';
 import { AlikeFoot, ManyThings } from '../../components/Many.tsx';
 import { bearerOf } from '../../../domain/thing-looks.ts';
@@ -125,6 +126,14 @@ function Strikes({ sub }: { sub: StrikeSubject }) {
     <Body kind={mine ? `look:${mine.id}` : `strike:${sub.strike ?? ''}`} part={part} testId={mine ? 'looks-own-look' : th ? 'looks-strike' : 'looks-strikes'}><StrikePart sub={sub} part={part} />{mine && <WhereUsed id={mine.id} />}</Body></>;
 }
 
+/** Another kind of disaster (D13004): its look, as Properties has it. On a flat map none has one. */
+function OtherDisaster({ id }: { id: string }) {
+  const th = disasterThings(useStore().world!).get(id);
+  if (!th) return null;
+  return <><LookHead sub={{ kind: 'thing', ids: [id], name: th.name, title: <h3 title={th.name} data-testid="looks-name">{th.name}</h3>, word: th.t ? fmt(th.t, 'day') : '' }} tabs={[]} open="" pick={pick} />
+    <Body kind={`disaster:${id}`} part="look" testId="looks-disaster">{th.look?.flat ? <p className="muted">On a flat map a disaster is drawn by its conditions: Properties has them.</p> : <DisasterLooks th={th} />}</Body></>;
+}
+
 /** Nothing chosen on the Looks page: the looks of the whole map, by parts as a thing's. */
 function WholeMap() {
   const s = useStore();
@@ -182,9 +191,7 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
     return <><LookHead sub={{ kind: 'flat', name: 'On this map', word: '', ids: [sel.id] }} open={part} pick={pick} /><Body kind="flat" part={part} testId="looks-flat">{part === 'kind' ? <FlatThingKindLooks id={sel.id} /> : <FlatThingLooks id={sel.id} />}</Body></>;
   }
   if (strikeSubject(s)) return <Strikes sub={strikeSubject(s)!} />;
-  // (D7007) Another kind of disaster has no stage: said, with the way to its look.
-  const other = sel.kind === 'disaster' ? disasterThings(w).get(sel.id) : undefined;
-  if (other && s.pageNow() === 'looks') return <><LookHead sub={{ kind: 'thing', name: other.name, word: other.t ? fmt(other.t, 'day') : '', ids: [other.id] }} tabs={[]} open="" pick={pick} /><Body kind="disaster" part="none" testId="looks-disaster"><p className="muted">Its look is set in its Properties.</p><button type="button" className="small" onClick={() => s.setPage('history')} data-testid="disaster-to-properties">Open its Properties</button></Body></>;
+  if (sel.kind === 'disaster') return <OtherDisaster id={sel.id} />;
   if (sel.kind === 'river') return <Body kind="river" part="look" testId="looks-river"><RiverLooks id={sel.id} spaceId={sel.spaceId} /></Body>;
   // (D7005) Several together: the first one's settings, and what the others have beside them.
   const id = (sel as { id: string }).id, many = manyChosen(w), kinds = new Set(many ? kindsOf(w, many) : []);

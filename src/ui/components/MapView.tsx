@@ -958,7 +958,8 @@ export function MapView() {
     // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
     if (!presentation) for (const th of chosenStrikes()) { if (th.set) { setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height, '#7cc7ff'); continue; } const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
-    if (s.selection?.kind === 'disaster' && !(s.changeOnMap && s.pageNow() === 'looks')) {
+    // (Not on the Looks page: it would lie on the sign being designed.)
+    if (s.selection?.kind === 'disaster' && s.pageNow() !== 'looks') {
       const th = disasterThings(w).get(s.selection.id);
       const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId && !th.set ? th.at : null;
       // ((D13002) Many brushed at once and chosen: a thin ring round each of its strikes.)

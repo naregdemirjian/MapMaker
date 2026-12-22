@@ -9,7 +9,7 @@ import { assetUrl } from '../../../render-engine/assets.ts';
 import { STRIKE_LOOK, strikeOf, strikeWearer, type StrikeLook } from '../../../domain/strike-look-commands.ts';
 import { wearLook } from '../../../domain/looks-store.ts';
 import { strikeCount, strikesOn } from '../../../domain/disaster-things.ts';
-import { changeStrike, giveFirstLook, giveNamedStrike, giveReadyStrike, giveToMap, newStrikeLook, strikeAsFirst, strikeKind, strikeLookToThis, strikeLookedAt, strikeShown, strikeSubject, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
+import { changeStrike, giveFirstLook, giveNamedStrike, giveReadyStrike, giveToMap, newStrikeLook, strikeAsFirst, strikeByHand, strikeKind, strikeLookToThis, strikeLookedAt, strikePaths, strikeShown, strikeSubject, strikesAll, strikesChosen, wornByStrikes, type StrikeSubject } from '../../strike-stage.ts';
 import { stageClock } from '../../stage-clock.ts';
 import { editAll } from '../../look-edit.ts';
 import { Api } from '../../api.ts';
@@ -23,8 +23,8 @@ import type { Read } from '../../look-carry.ts';
 import type { PathStep } from '../../../presentation/shot-looks.ts';
 import { LookCards, LookFoot } from './LookCards.tsx';
 
-/** A look as a small picture of itself. */
-export const StrikePicture = ({ look, row = false }: { look: StrikeLook; /** In a row of a list: smaller. */ row?: boolean }) => <LookPicture look={look.appearance} kt={1000} style={look.style} width={row ? 40 : 72} height={row ? 24 : 40} />;
+/** A look as a small picture of itself; in a card its middle, as wide as the card is. */
+export const StrikePicture = ({ look, row = false }: { look: StrikeLook; /** In a row of a list: smaller. */ row?: boolean }) => <LookPicture look={look.appearance} kt={1000} style={look.style} width={row ? 40 : 200} height={row ? 24 : 40} />;
 
 function Cards({ sub, on, worn, now }: { sub: StrikeSubject; on: string | null; worn: string | null; now: StrikeLook }) {
   const s = useStore();
@@ -121,17 +121,11 @@ function Settings({ sub, part, l, d }: { sub: StrikeSubject; part: string; l: St
   }
 }
 
-/** What each part holds, for making several strikes alike in it. */
-const PATHS: Record<string, string[]> = {
-  sign: ['sign', 'image', 'size', 'byYield', 'colour', 'disc', 'yieldText'], come: ['arrive', 'arriveSeconds', 'shake', 'flash', 'ringSeconds'], waves: ['waves', 'waveReach', 'waveColour'], play: ['playSeconds', 'larger', 'trueSize'], ball: ['parts.flash', 'parts.fireball', 'fireColour'], shock: ['parts.shock'],
-  cloud: ['parts.cloud', 'cloudColour'], ground: ['parts.ground', 'parts.fires'], rings: [...RINGS.flatMap((r) => [`ringsShown.${r.id}`, `ringColours.${r.id}`]), 'ringNames'], line: ['ringWidth', 'ringTint', 'trueSize'], stays: ['stays', 'glow', 'faint', 'smoke', 'fallout', 'zone', 'name'],
-};
-
 /** One part of the look of nuclear strikes: a strike's, what new ones get, or a look's with a name. */
 export function StrikePart({ sub, part }: { sub: StrikeSubject; part: string }) {
   const s = useStore(), w = s.world!, { look: has, before, worn, changed } = strikeShown(w, sub), all = strikesAll(w, sub), l = all && worn ? worn.value : has, alone = !!worn && !all;
   const things = sub.strike ? strikesChosen(sub.strike) : [], many = things.length > 1, here = strikesOn(w, s.spaceId), old = here.filter((th) => !th.look?.appearance), n = worn ? wornByStrikes(w, worn.id).n : 0;
-  const first: StrikeLook = { appearance: l.appearance, extras: {}, style: {} }, byHand = !before && (Object.keys(l.style).length > 0 || Object.keys(l.extras).length > 0), name = APPEARANCES.find((a) => a.id === l.appearance)!.name;
+  const first: StrikeLook = { appearance: l.appearance, extras: {}, style: {} }, byHand = !before && strikeByHand(l), name = APPEARANCES.find((a) => a.id === l.appearance)!.name;
   const rows: Read[] = many ? things.filter((th) => th.look?.appearance).map((th) => ({ id: th.id, color: '', style: {}, shown: { ...th.look!.extras, ...th.look!.style } as unknown as Record<string, unknown> })) : [];
   const alike = (paths: PathStep[][]) => {
     const style: Record<string, unknown> = {}, extras: Record<string, boolean> = {}, mine = l.style as Record<string, unknown>;
@@ -147,7 +141,7 @@ export function StrikePart({ sub, part }: { sub: StrikeSubject; part: string }) 
           {old.length > 1 && <button type="button" className="small" onClick={() => giveFirstLook(old.map((th) => th.id))} data-testid="strike-give-first-all">Give all {strikeCount(old).toLocaleString('en')} from before one</button>}</div></div>
         : <ManyEvents rows={rows} name="the one shown" alike={alike}>
           <Settings sub={sub} part={part} l={l} d={alone ? worn!.value : first} />
-          <AlikeFoot paths={(PATHS[part] ?? []).map((p) => ['style', ...p.split('.')])} name={partTabs(strikeKind(l)).find((x) => x.id === part)?.name ?? 'Look'} />
+          <AlikeFoot paths={strikePaths(l.appearance, part).map((p) => ['style', ...p.split('.')])} name={partTabs(strikeKind(l)).find((x) => x.id === part)?.name ?? 'Look'} />
         </ManyEvents>}
       {alone ? changed && <LookFoot name={worn!.name} own more={n} again={() => (many ? giveNamedStrike(sub, worn!.id) : editAll((x) => wearLook(x, worn!.id, [strikeWearer(sub.strike)])))} toThis={many ? undefined : () => strikeLookToThis(sub)} back={() => undefined} />
         : byHand && <LookFoot name={name} own={false} again={() => undefined} back={() => strikeAsFirst(sub, l.appearance)} />}
