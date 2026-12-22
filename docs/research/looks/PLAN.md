@@ -107,6 +107,7 @@ way: where a choice comes up, take the plainer one and write it down.
 | **3** | The nuclear detonation alone on the stage, played again and again, in the looks area 12 draws: its symbol, its animation, its rings, each part's settings beside it; looks of one's own | the second wish |
 | **4** | Many at once: every kind of thing chosen together, in a list, on the map or by a set ("All 36 cities"); a change goes to all of them, only the setting changed | change 6 or 300 things in one go |
 | **4b** | Looks with names for everything (a country's border, a city's dot, an area…), that stay linked; given by pressing things | one look, worn by many, changed in one place |
+| **4c** | The names of cities, people, areas, lines and points in a style of their own (font, colour, letters, outline, shadow and glow), as countries' names have | press any name on the map: its settings |
 | **5** | The Library in full: folders, notes, search, by kind, group, look; opened wide, with large pictures | the user's own order |
 | **6** | A project with hundreds of things tried through; the long test's Looks steps brought up to date and run; faults mended | all of it, quick with hundreds |
 
@@ -128,6 +129,8 @@ part, which border, how a change is carried over to many), not for how it looks.
 3. A film's frame is the same whenever it is made. A strike without a look is drawn as before.
 4. 300 countries, 300 cities, 300 areas: one setting changed in one undo step, under half a second. Undo brings back exactly
    what was; what was not touched is as it was on each.
+   Step 4b: a look worn by 300 things changed: on all of them in under half a second. A project without such looks: the
+   same pixels as before.
 5. 1,000 rows open in under 0.2 s and scroll smoothly.
 
 ## 5. Notes for building
@@ -336,20 +339,51 @@ draws it, for every kind; the user gave that area its go. `docs/research/disaste
 - Dragging a slider with 300 chosen stays smooth, measured; if it cannot, the first follows the hand and the rest when let go.
 - Strikes chosen together are area 12's (`disaster-looks-ui.ts`, `ctrlClickStrike`): the same ways of choosing, not one built anew.
 
-**Step 4b: looks with names for everything; given by pressing**
-- `looks-store.ts` gets the kinds country (and group), city, person, area, line, point. **A look holds one or more parts** (Fill,
-  Border, Coast, Effects, Name; a city's Dot, Name, Effects): ticks when it is made, first those set by hand. The mark is
-  kept by part (`wears: { border: <id> }`), so a country can wear *Khanates* in its fill and *Contested frontier* in its
-  border. The wearer keeps whole values, as in 2b; a look changed goes on setting by setting; what was set by hand stays,
-  with *As the look again*.
-- The head's *Look* row speaks of the part open: *Look of its border: Contested frontier*; *+ New look* named in place. *Change*
-  gains *All 9 with the look Contested frontier*.
-- Today's saved looks (`look_presets`: effects, elevation, strength) are shown as such looks and moved over when first changed.
-- **Give it to…**: in the Library and at a look's foot: the look in hand, a line says so, each thing pressed on the map or in a
-  list wears it, a box takes many, Escape ends it.
-- The Library lists the kinds (one without looks is not shown); a look pressed there shows on the stage one that wears it. A
-  look the whole map wears too says so in its row (today "3 changes" beside "all 4 that wear it").
-- "This shot only": a change goes on the things, never on the look.
+**Step 4b: looks with names for everything; given by pressing** (written anew after step 4, 22 December)
+- **Seen when step 4 was tried, mended first of all**: one city or person chosen alone has no mark on the map (among forty
+  dots nobody sees which one the panel means): a faint ring on this page, as a country has its faint outline; none on the
+  stage's *Alone*. Escape in a list's empty filter does nothing: it leaves the field, so that the next one lets go of what is
+  chosen. "7 things in the look …" (the undo step): "7 events in the look …".
+- **What a look is**: settings with a name for one kind of thing: countries (groups and layers with them), cities, people, areas,
+  lines, points. It **holds one or more of that kind's parts**, by their names on the strip. **The colour is a part by itself**:
+  on most maps every country has its own, so a look for fills must not paint ten countries alike unless it says so.
+- **Made where one is**, as for border changes: in every part, under the ready-made pictures, the row *Yours* with *+ New look*;
+  the name typed in place and under it one line, *It holds*: a tick for each part (the part open is ticked; the others are
+  offered where the thing has something of its own there). All that are chosen wear it at once; nothing on the map changes by
+  making one. In the head's dots: *New look from all its parts*.
+- **Worn part by part** (`wears: { border: <id>, … }` in the thing's style, the whole values kept beside it as in 2b): a country can wear
+  *Khanates* in its fill and its name and *Contested frontier* in its border. A look is given with all it holds; *Only its border*
+  stands in its right-click menu. A look changed reaches a thing only in the parts where that thing wears it.
+- **The head's Look row speaks of the part open** and says so: *Border look: Contested frontier, changed*. One list for every kind:
+  none of its own · *Yours* · its own, without a name. In its dots, for every kind: copy, paste, *New look from all its parts*, and
+  where one is worn *Change the look itself*, *As the look again*, *Change the look to this*. (Cities, areas and the rest have two
+  buttons there today, *Copy* and *Paste*, and no list.)
+- **Change** gains, last of the things and before the looks laid over many: *The look Contested frontier itself: all 9 that wear it*.
+- **The look's own page** (from there, from the dots, from the Library): its name in the head, with rename, copy, delete; on the strip
+  the parts it holds and a *+* for the others (a part can be taken out again); its settings, every change to all that wear it;
+  *Where it is used*, as for border changes. On the map all that wear it are lit; *Alone* shows them alone, or a made-up one
+  where none wears it.
+- **Given** by its picture in the part, by the list in the head, by a drag of its picture (from the row or the Library) onto a thing on
+  the map or onto its row in a list (onto one of several chosen: all of them), and by **Give it to…** (its right click, its page):
+  the look is in hand, the bar over the map shows it and says "Press what is to wear it; press again to take it off"; those that
+  wear it are lit; a box takes many, a row in a list is pressed as a thing on the map; Escape or *Done* ends it. One undo step a press.
+- **The Library** lists the kinds that have looks (*Countries*, *Cities*, … *Border changes*), each row a picture of the look, its name
+  and how many wear it. A look the whole map wears says so in its row (today "3 changes" beside "all 4 that wear it").
+- **The saved looks of today** (`look_presets`: effects, elevation, strength; D185, D250) are such looks for countries, holding *Effects*: shown
+  in the row, the list and the Library from the start, moved over when one is first given, changed or renamed; no map changes by it.
+- **The usual looks can wear one too**: a layer's borders, coasts and effects, all names, all cities (the parts of *The whole map* and of a
+  layer). Last in the order: left out if it costs far more than the rest.
+- "This shot only": the things have the values in that shot; the look and every other wearer stay as they are.
+- Ground: `look-carry.ts` (`partPaths`: what each part holds; `giveLook(name, fn)`: a look given whole), `looks-store.ts` (`LookKind`; its marks
+  are one to a wearer today, and become one to a part), `OwnLooks.tsx`, `library-rows.ts`, `effect-drag.ts` (a drag onto the map and the lists).
+
+**Step 4c: names in a style of their own**
+- **Today** (seen on 22 December): a country's name has font, size, colour, letters, spacing, weight, outline and effects. A city's own
+  has a size, an area's, line's or point's is shown or not, a person's has nothing: no sea in blue italics, no capital in bold.
+- The same Name part for all of them (`CountryLabelSection`'s editor), the same settings kept the same way (`label` in the thing's
+  style), over what all cities' names or the layer's have. One drawing for all kinds (`featureName`, the cities' and the
+  people's names in `map-renderer.ts`), on the map, the globe and in films. A map without them: the same pixels.
+- Many at once, sets and looks with names take them in through `TAKES` and `partPaths` (steps 4, 4b).
 
 **Step 5: the Library** (`src/ui/panels/LooksLibrary.tsx`, `src/domain/thing-folders.ts`)
 - Folders (one `meta` row): name, colour, note, place in one another; a look or a thing is in one folder at most, moved by
@@ -379,7 +413,8 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
 | 2b | done, 22 December (D7004), checked in the app | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
 | 3 | waits for area 12 | it builds the settings of how a strike plays (first part of its step 3) and says when they have joined (22 December) |
-| 4 | done, 22 December (D7005) | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
-| 4b | – | |
+| 4 | done, 22 December (D7005), checked in the app | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
+| 4b | being built, 22 December | looks with names for everything, given by pressing |
+| 4c | – | |
 | 5 | – | |
 | 6 | – | |

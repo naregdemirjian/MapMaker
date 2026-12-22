@@ -32,6 +32,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 4 built** (D7005; pictures: `docs/research/looks/step-4/`): cities, people, countries, areas, lines, points and
   events chosen together and changed at once; the sets in *Change*, *they differ*, *Make all alike*. Next: step 4b (looks with
   names for everything), and step 3 once area 12 says so.
+- 22 December 2026: step 4 checked in the app by the parent session: it holds (three small things are written at the head of
+  step 4b in the plan). **Step 4b is being built** (looks with names for everything, given by pressing). Step 3 still waits
+  for area 12.
 
 ## What the user asked for
 
