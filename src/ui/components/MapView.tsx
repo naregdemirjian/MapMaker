@@ -960,7 +960,8 @@ export function MapView() {
     } else
     // Selected owner: outline its territory at the current date (every one of several chosen, D189; every member of a
     // group chosen, D237).
-    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId) {
+    // (D7001: none over the very border, or the edge effects, being designed.)
+    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
       const sel = s.selection;
       const ids = new Set(sel.kind === 'group' ? w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)

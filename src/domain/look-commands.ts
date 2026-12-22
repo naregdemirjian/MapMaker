@@ -3,7 +3,7 @@
 import { run, entityStyle, setLayerBorders, type CommandResult, type EntityStyle } from './commands.ts';
 import type { GroupStyle } from './group-looks.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
-import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, pairKey, type BorderStyle, type LayerBorders } from '../render-engine/border-look.ts';
+import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, ownBorderOf, pairKey, type BorderStyle, type OwnBorder, type LayerBorders } from '../render-engine/border-look.ts';
 import type { World } from '../world-model/world.ts';
 
 /** Whose looks are changed: one or several countries (cities, characters), or a group. */
@@ -36,11 +36,11 @@ export function pairBorder(world: World, layerId: string, a: string, b: string):
   return bordersOf(world, layerId).pairs.find((p) => pairKey(p.a, p.b) === pairKey(a, b))?.style ?? null;
 }
 
-/** Sets the special border of two countries (null takes it away). */
+/** Sets the special border of two countries (null takes it away). Set from now on it is drawn alone (`own`), so its gaps are gaps. */
 export function setPairBorder(world: World, layerId: string, a: string, b: string, style: BorderStyle | null): CommandResult {
   const all = bordersOf(world, layerId), key = pairKey(a, b), at = all.pairs.findIndex((p) => pairKey(p.a, p.b) === key);
   const clean = style ? borderStyleOf(style) ?? DEFAULT_BORDER : null;
-  const pairs = clean ? (at < 0 ? [...all.pairs, { a, b, style: clean }] : all.pairs.map((p, i) => (i === at ? { ...p, style: clean } : p))) : all.pairs.filter((_, i) => i !== at);
+  const pairs = clean ? (at < 0 ? [...all.pairs, { a, b, style: clean, own: true as const }] : all.pairs.map((p, i) => (i === at ? { ...p, style: clean, own: true as const } : p))) : all.pairs.filter((_, i) => i !== at);
   return setLayerBorders(world, layerId, { ...all, pairs });
 }
 
@@ -49,14 +49,6 @@ export function setLayerBorder(world: World, layerId: string, which: 'between' |
   return setLayerBorders(world, layerId, { ...bordersOf(world, layerId), [which]: style });
 }
 
-/** A border of a thing's own, with when it was set: of two neighbours with one each, the one set last is drawn. */
-export type OwnBorder = BorderStyle & { set: number };
-export function ownBorderOf(o: unknown): OwnBorder | null {
-  const style = borderStyleOf(o);
-  if (!style) return null;
-  const set = (o as { set?: unknown }).set;
-  return { ...style, set: typeof set === 'number' && Number.isFinite(set) ? set : 0 };
-}
 /** A country's or a group's own border (`border`: between it and others; `coast`: where it meets nobody). */
 export const ownBorder = (row: { style?: string } | null | undefined, which: 'border' | 'coast'): OwnBorder | null => ownBorderOf(parseJSON<Record<string, unknown>>(row?.style || '{}', {})?.[which]);
 

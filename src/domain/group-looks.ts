@@ -6,6 +6,7 @@
 // Pure data and functions here: the renderer, the exports and the interface share them.
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { countryLookOf, type CountryLook } from '../render-engine/country-look.ts';
+import { ownBorderOf, type OwnBorder } from '../render-engine/border-look.ts';
 import type { CountryLabel } from '../render-engine/label-style.ts';
 import type { EntityGroupRow, EntityRow } from '../world-model/schema.ts';
 import type { World } from '../world-model/world.ts';
@@ -21,6 +22,8 @@ export interface GroupStyle {
   look?: CountryLook;
   /** Label settings for every member, each setting a member has of its own winning. */
   label?: CountryLabel;
+  /** (D7001) Its members' borders with others, and their coasts, where they have none of their own. */
+  border?: OwnBorder; coast?: OwnBorder;
 }
 
 /** A group's looks as stored, checked (unknown parts dropped). */
@@ -32,6 +35,7 @@ export function groupStyle(g: { style?: string } | null | undefined): GroupStyle
   if (fill && typeof fill === 'object' && typeof fill.asset === 'string' && fill.asset && (fill.kind === 'image' || fill.kind === 'video')) out.fill = fill;
   const look = raw.look ? countryLookOf(raw.look) : null;
   if (look) out.look = look;
+  for (const k of ['border', 'coast'] as const) { const b = ownBorderOf(raw[k]); if (b) out[k] = b; }
   if (raw.label && typeof raw.label === 'object') {
     const label = Object.fromEntries(Object.entries(raw.label as Record<string, unknown>).filter(([k, v]) => k !== 'text' && k !== 'at' && k !== 'angle' && v !== undefined && v !== null && v !== '')) as CountryLabel;
     if (Object.keys(label).length) out.label = label;
@@ -40,7 +44,7 @@ export function groupStyle(g: { style?: string } | null | undefined): GroupStyle
 }
 
 /** Whether a group sets anything of its members' looks. */
-export const groupLooksPlain = (gs: GroupStyle): boolean => !gs.colorMembers && !gs.fill && !gs.look && !gs.label;
+export const groupLooksPlain = (gs: GroupStyle): boolean => !gs.colorMembers && !gs.fill && !gs.look && !gs.label && !gs.border && !gs.coast;
 
 /** A label with the group's settings under the member's own (each of the member's own winning). */
 export function labelWithGroup(group: CountryLabel | undefined, own: CountryLabel | undefined): CountryLabel | undefined {

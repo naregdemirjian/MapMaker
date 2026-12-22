@@ -8,6 +8,7 @@ import { groupStyle, labelWithGroup } from '../../../domain/group-looks.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { EFFECTS, countryLookOf, effectsFor, layerLookOf, type CountryLook, type EffectKind, type EffectWearer } from '../../../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf, type BorderStyle } from '../../../render-engine/border-look.ts';
+import { ownBordersOf } from '../../../render-engine/own-borders.ts';
 import { catalogue, givenEffect } from '../../../render-engine/effects-catalogue.ts';
 import { LABEL_PLACE_KEYS, labelPlaceOf, resolveLabelStyle, type CountryLabel } from '../../../render-engine/label-style.ts';
 import { Keyed, KeyPart, KeyThing } from '../../components/Keyed.tsx';
@@ -83,11 +84,11 @@ export function BorderPart({ t }: { t: Wearers }) {
   const near = useMemo(() => (one && partition ? neighboursOf(s, partition.id, id) : []), [partition?.id, id, one, s.time.day, s.time.ms, w]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = layerBordersOf(parseJSON<{ borders?: unknown }>(partition?.style ?? '{}', {}).borders);
   const special = one ? (all?.pairs ?? []).filter((p) => p.a === id || p.b === id).map((p) => (p.a === id ? p.b : p.a)) : [];
-  const which: WhichBorder = !one && s.lookBorder.startsWith('pair:') ? 'all' : whichBorder(s.lookBorder, id, (o) => !!w.get('entity', o));
   if (!partition) return <p className="muted">Borders are on a layer of countries: choose one in the Layers list.</p>;
   const name = (o: string) => w.get('entity', o)?.name ?? '?';
   const byName = (a: string, b: string) => name(a).localeCompare(name(b));
   const nearIds = [...new Set([...near, ...special])].sort(byName);
+  const which: WhichBorder = !one && s.lookBorder.startsWith('pair:') ? 'all' : whichBorder(s.lookBorder, id, (o) => (nearIds.length ? nearIds.includes(o) : !!w.get('entity', o)));
   const rest = one && !nearIds.length ? w.all('entity').filter((e) => (e.type_id === 'polity' || e.type_id === 'faction') && e.id !== id).map((e) => e.id).sort(byName) : [];
   const other = which.startsWith('pair:') ? which.slice(5) : null;
   const pick = (v: WhichBorder) => s.set({ lookBorder: v });
@@ -95,8 +96,9 @@ export function BorderPart({ t }: { t: Wearers }) {
   const between = all?.between ?? null, coast = all?.coast ?? null;
   const ownAll = ownBorder(first(w, t).row, 'border'), ownCoast = ownBorder(first(w, t).row, 'coast');
   const own: BorderStyle | null = other ? pairBorder(w, partition.id, id, other) : which === 'all' ? ownAll : which === 'coast' ? ownCoast : between;
+  const drawn = other ? ownBordersOf([id, other], (x) => w.get('entity', x), (x) => w.get('entity_group', x), all) ?? { between: () => between } : null;
   // (What is drawn there while it has none of its own, so the fields start from what is seen.)
-  const seen = own ?? (other ? ownAll ?? between : which === 'all' ? between : which === 'coast' ? coast : null) ?? DEFAULT_BORDER;
+  const seen = own ?? (other ? drawn?.between(id, other) ?? null : which === 'all' ? between : which === 'coast' ? coast : null) ?? DEFAULT_BORDER;
   const change = (v: BorderStyle | null) => (wd: World) => (other ? setPairBorder(wd, partition.id, id, other, v) : which === 'layer' ? setLayerBorder(wd, partition.id, 'between', v) : setOwnBorder(wd, t, which === 'coast' ? 'coast' : 'border', v));
   const fields = <BorderStyleEditor value={seen} none={!own} change={change} layerWidth={width} idPrefix={other ? 'pair' : which === 'layer' ? 'border-between' : which === 'coast' ? 'own-coast' : 'own-border'} />;
   const its = one ? 'its' : 'their';
@@ -108,8 +110,8 @@ export function BorderPart({ t }: { t: Wearers }) {
           {other && !nearIds.includes(other) && !rest.includes(other) && <option value={other}>With {name(other)}</option>}
           {[...nearIds, ...rest].map((o) => <option key={o} value={o}>With {name(o)}{special.includes(o) ? ' ·' : ''}</option>)}
         </select>}
-        {([['all', `All ${its} borders`], ['coast', `${one ? 'Its' : 'Their'} coasts`], ['layer', 'All on this layer']] as Array<[WhichBorder, string]>).map(([v, n]) => (
-          <button key={v} className={`small ${which === v ? 'on' : ''}`} aria-pressed={which === v} onClick={() => pick(v)} data-testid={`which-${v}`}>{n}</button>
+        {([['all', `All ${its} neighbours`, `The borders with ${its} neighbours`], ['coast', 'Coasts, open edges', `Where ${one ? 'it meets' : 'they meet'} the sea or land that is nobody's`], ['layer', 'Whole layer', 'Every border between countries of this layer']] as Array<[WhichBorder, string, string]>).map(([v, n, tip]) => (
+          <button key={v} className={`small ${which === v ? 'on' : ''}`} aria-pressed={which === v} onClick={() => pick(v)} title={tip} data-testid={`which-${v}`}>{n}</button>
         ))}
       </div>
       {other ? <KeyThing table="layer" id={partition.id} base={['style', 'borders', 'pairs', { where: pairWhere(all, id, other), nth: 0 }, 'style']} label={`Border of ${name(id)} and ${name(other)}`}>{fields}</KeyThing>
@@ -117,7 +119,7 @@ export function BorderPart({ t }: { t: Wearers }) {
           : <Keys t={t} path={['style', which === 'coast' ? 'coast' : 'border']}>{fields}</Keys>}
       <div className="lk-foot">
         {own && <button className="small" onClick={() => editLook(change(null))} title="Its own style taken away" data-testid="border-plain">{other ? 'As its other borders' : which === 'layer' ? 'Plain again' : 'As the layer\'s'}</button>}
-        {own && other && <button className="small" onClick={() => { editLook((wd) => setOwnBorder(wd, t, 'border', own)); pick('all'); }} title="This look for every border of its own" data-testid="border-use-all">Use on all its borders</button>}
+        {own && other && <button className="small" onClick={() => { editLook((wd) => setOwnBorder(wd, t, 'border', own)); pick('all'); }} title="This look for every border with its neighbours" data-testid="border-use-all">Use for all its neighbours</button>}
         {!own && <span className="muted" data-testid="border-none">{other ? 'As its other borders, until you change it.' : 'As the layer\'s, until you change it.'}</span>}
       </div>
     </div>

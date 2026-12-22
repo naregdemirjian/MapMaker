@@ -28,7 +28,7 @@ function LinePicture({ s }: { s: Partial<BorderStyle> }) {
 /** The ready-made borders: each the line drawn one way, the colour, width and strength kept. */
 const READY: Array<{ id: string; name: string; set: Partial<BorderStyle> }> = [
   { id: 'plain', name: 'Plain', set: {} }, { id: 'dashed', name: 'Dashed', set: { dash: 'dashed' } }, { id: 'dotted', name: 'Dotted', set: { dash: 'dotted' } }, { id: 'double', name: 'Double', set: { double: 3 } },
-  { id: 'cased', name: 'Cased', set: { casing: 3 } }, { id: 'ticked', name: 'Ticked', set: { ticks: 14, tickLength: 6 } }, { id: 'glow', name: 'Glow', set: { glow: 12 } }, { id: 'sketch', name: 'By hand', set: { sketch: 2 } },
+  { id: 'cased', name: 'Cased', set: { casing: 3 } }, { id: 'ticked', name: 'Ticked', set: { ticks: 14, tickLength: 6 } }, { id: 'glow', name: 'Glow', set: { glow: 16, glowColor: '#ffe9a6', casing: 2, casingColor: '#ffe9a6' } }, { id: 'sketch', name: 'By hand', set: { sketch: 2 } },
 ];
 const keepsOf = (v: BorderStyle) => ({ color: v.color, width: v.width, opacity: v.opacity });
 /** Which ready-made one a style is (its colour, width, strength and sizes aside), if one. */

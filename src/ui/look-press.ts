@@ -130,7 +130,7 @@ export function thingsUnder(view: View, p: Pt, river: string | null = null): Und
     const mine = b.b && (chosen === b.b || (chosen !== b.a && land === b.b)) ? b.b : b.a, other = mine === b.a ? b.b : b.a;
     const which: WhichBorder = other ? `pair:${other}` : 'coast', id = other ? pairKey(mine, other) : `${mine}|`;
     out.push({
-      key: `border:${id}`, words: other ? `${nameOf(mine)} and ${nameOf(other)}: border` : `${nameOf(mine)}: coast and open edge`,
+      key: `border:${id}`, words: other ? `${nameOf(mine)} and ${nameOf(other)}: border` : `${nameOf(mine)}: coast, open edge`,
       opens: { selection: { kind: 'entity', id: mine }, multi: null, drawingId: null, lookPart: 'border', lookBorder: which },
       mark: (v) => ({ lines: linesOf(v, bordersIn(b.states).get(id) ?? []) }),
     });
