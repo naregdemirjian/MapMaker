@@ -18,7 +18,7 @@ export interface Heights {
   /** The year these heights stand in (D426; null: the map's own ground, with no year's changes). */
   year: number | null;
   /** (D8013) A brush stroke under way, shown before it is kept: `h` changes in place; `n` counts its changes, `box` holds the cells of the last. */
-  live?: { n: number; box: [number, number, number, number] };
+  live?: { n: number; box: [number, number, number, number]; /** All the cells the stroke has changed so far. */ all: [number, number, number, number] };
 }
 
 export function gridSize(f: FlatSettings, g: FlatGround): { cols: number; rows: number } {
@@ -302,7 +302,7 @@ export const strokeEpoch = (): number => strokeCount;
 export function showStroke(world: World, spaceId: string, st: GroundStroke | null, box?: [number, number, number, number] | null): void {
   strokeCount++;
   if (!st) { shown = null; return; }
-  const live = { n: ++st.n, box: box ?? [0, 0, -1, -1] as [number, number, number, number] };
+  const live = { n: ++st.n, box: box ?? [0, 0, -1, -1] as [number, number, number, number], all: st.box ?? [0, 0, -1, -1] as [number, number, number, number] };
   if (shown && shown.world === world && shown.spaceId === spaceId && shown.hs.h === st.h) { shown.hs.live = live; return; }
   shown = { world, spaceId, hs: { ...st.hs, h: st.h, key: `${st.hs.key}|live`, live } };
 }
@@ -393,8 +393,12 @@ function strokeHeights(st: GroundStroke, box: [number, number, number, number]):
   }
 }
 /** The stroke kept: one step of Undo. (A press without a drag: one dab of the brush.) */
+/** (D8015) The stroke kept last: its heights and the cells it changed (a picture of the stroke under way is handed on to the kept ground by it). */
+export const strokeKept = (): { h: Float32Array; box: [number, number, number, number] | null } | null => keptLast;
+let keptLast: { h: Float32Array; box: [number, number, number, number] | null } | null = null;
 export function commitStroke(world: World, spaceId: string, st: GroundStroke) {
   shown = null;
+  keptLast = st;
   const o = st.o, paint = o.brush === 'land' || o.brush === 'sea';
   if (!paint && !st.moved && st.first) {
     const { hs } = st, rc = Math.max(0.5, o.radius / hs.cell), [cx, cy] = st.first;

@@ -16,6 +16,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   recommended). **Built and joined: steps 1 to 8 and 10 to 12 (D8001 to D8012), the brush as paint (D8013), and the
   mends after the parent's look (D8014: small maps calm, the grain fine, a stroke lands in a third of a second).**
 - **Next, the user's word ("Build sharp close-ups"): step 9, in a session of its own** (D8009; the notes below).
+- **22 December 2026, step 9 under way in its own session.** Part one built (D8015): from near the ground is drawn
+  for the screen's pixels (sharp light, smooth height lines); nothing kept changes. Next in the same session: the
+  starts' squares (D8016), then finer heights where the user works (part two). **The user wants to be told when
+  every part of step 9 is done.**
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
@@ -47,6 +51,7 @@ In the user's words, added to as they give the tasks.
 
 - 22 December 2026 (step 9, asked by the area's parent "Shall the sharp close-ups be built once the mends are
   in?"): "Build sharp close-ups"
+- 22 December 2026 (step 9, after the go): "tell me when every part of this is done"
 - 22 December 2026 (asked by the area's parent "Shall the building session carry on and save its work?", after the
   session was stopped from its own window): "Yes"; and in the session's own window: "Carry on"
 
@@ -118,5 +123,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   of made land (`startRelief`, 30·√km) and the colours' scale (`heightScale`, 147·√km). **If cells become finer,
   the steepening must not follow them** (take it from the map's size, or the look changes with the cell).
   (5) Parts sent to other software (`colours`, `shading`) go through the same loop as the Terrain view.
+- **The near view (D8015)**: `render-engine/flat-fine.ts` is the surface; in `flat-draw.ts` `gp.fine` shades a part
+  of it, `drawFine` keeps the pictures (`FineSet`, one for a map and look; `lastFine` tells the tours what is
+  pending). A picture's key is its fineness and place; what it was painted from is the set's `h`: other heights in
+  the same look make only the differing cells dirty (`differing`, and `strokeKept()` for the stroke just kept, whose
+  last pieces may not have been drawn). The far picture is handed on the same way (`handed`, `taken`). Whatever
+  changes a height's meaning for the drawing must be in the picture's `rest` key. `kit/tour11.mjs` photographs and
+  times (a fixed seed: a new map's own is drawn by lot); `kit/tour12.mjs` checks themes, parts sent out, a city.
 - The sheets are remade with `kit/sheets.py <scratch> sheets` from the tours' pictures in a scratch folder (`t2` to
   `t5`, `mock`, `refs`); the sketches with `land.py` then `looks.py`.
