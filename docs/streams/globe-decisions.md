@@ -3,6 +3,75 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1009. The ground under the glow, and the air as it is (22 December 2026)
+
+**Why.** D1008's glow lay on ground still painted as glowing rock and lit like sand: at true strength a tan ball.
+
+**What** (`globe-heat.ts`, `shaders.ts`, `globe-paint.ts`).
+- **Dark rock, and less of it the more it is melt.** Where the Studio paints rock with its glow (from 650 °C) the
+  ground reflects as its rock at 650 °C, dark; its matt reflection goes as it melts, all of it at 1,100 °C (the
+  Studio's mark for molten). Lava worlds' melt and fresh glass are measured dark: a tenth of the light at most, the
+  melt as a mirror (Essack, Seager and Pajusalu 2020, arXiv 2008.02789). **Departure**: that mirror's glint of the
+  star is not drawn; it belongs to the plan's step 9 (reflection by kind of ground). Molten ground is level.
+- **The edge of the day.** The Studio's star is a point, the globe's a lava world's 18 degrees wide: ground at the
+  day's edge (one face to its star) and about the poles (turning) is baked by the star's rim, and is dark by the
+  temperature the globe gives it. The strip of solid land that stays is real: wide on a milder world, narrow here.
+- **Grey rock without air.** The globe's land colours are fitted to the Earth's soils and made the airless rock
+  (84, 83, 82) olive. A hot world without air takes the rock's own hue over all its ground, as bright as before.
+- **The air as it is** (`specOf`, **departure**: seen on every invented planet of the second calculation, also a cold
+  one, whose air leaked away: D261): it no longer shows a sky it does not have. The Studio and the heat say none.
+
+**Measured.** Tests: the lava world's molten share is the Studio's 42 % within 2; its day's edge 700 °C, dark. Seen:
+the same planet under 170, 310, 560 and 1,110 times the Earth's light, a small dark red lake to a glowing sea.
+
+**Fault left, reported:** cold airless planets still come out olive on the globe (the same fit; the ground's
+pictures are not this step's, and kept planets would change): `airless` is (70, 67, 44) there for (84, 83, 82).
+
+**Not kept.** Matt dark rock on molten ground (the tan ball: its star's light drowned the glow). "Molten now" by the
+hour's temperature (a hard line). A glassy shore of a quarter's reflection (hides this strip, blackens milder
+worlds' land). A mush fading from 1,100 to 1,500 °C (a wide tan band).
+
+### D1008. Hot ground glows (22 December 2026)
+
+**Why.** The user: "extremely hot planets and stuff like that should glow". A lava world was bright paint lit like
+sand, its night black; the plan's idea 8.
+
+**What** (`src/globe3d/heat.ts`, `src/ui/globe-heat.ts`; a kind `hot` of the scene's programs, D1007).
+- **The temperature is the Planet Studio's**, by place, month and hour: what its air evens out (its months), and the
+  ground's own day (in balance with the light it takes in now, and the heat it stored, by the Studio's own column of
+  ground), shared by the air's rule there. **Bounded**: the Studio gives days of 15,243 °C under a star of 11,700
+  (its solver stops after six rounds; the first lit step of a day ends at 27,000 K). The globe's goes to the end:
+  8,760 °C there, never over the balance with the star or the star's face. The Studio is as it was.
+- **The light is a black body's**, on step 1's one scale: its brightness as the eye weighs it (3 % off at most, 800
+  to 12,000 K), its colour; none under 490 °C, whole from 560. It glows, spills and glares as all the scene's light does, dims and
+  reddens through the air over it, and lights that air from below (scattered any number of times).
+- **The camera.** True brightness: the camera's gain. As the eye: glowing ground is taken as white ground under a
+  star of the same light would be, and before such worlds the eye may open as far as from the Earth's night.
+  Everything visible: all that glows is seen, the hottest ground as white ground, ground just red hot at a ninetieth
+  of it, the rest between by one power of its light (`glowPower`: 0.17 beside the giant star, 1 under thick air).
+- **The setting** "Heat glow" in the Globe look, "The ground" (the camera has a "Glow", the lens's): off, True (the
+  default), doublings to × 64; there only where ground glows. Off is the picture before this step. A kept look from
+  before opens with it off.
+
+**A frame costs**, on glowing worlds only: no new pass; a ground dot two picture reads and four exponentials more, a
+dot of air three places of ground worked out; 12 pictures read of 16. A new place on the orbit remakes two small
+pictures (30 to 46 ms a degree of the star's height, once each: a hitch when the clock runs a year on). Speed not
+measured.
+
+**Measured** (1,916 × 1,118, before and after). The Earth and the real planets: 58 of 60 the same dot for dot (the
+Moon's eclipse as stills; D1007's fault). An ordinary invented planet: 15 of 17 (as in D1007). Off against before:
+the same on the lava worlds and under thick air. The Studio's figures against the globe's: 1,928 °C at noon, 1,921
+and 233 by day and night on the turning one, within 10. Type check; tests.
+
+**Seen.** Lava worlds and hot ground under thick air read as glowing at True. The night of the planet beside a giant
+star is dull red just after dusk and black by midnight at True; × 8 makes it read. Cooling ground beside a white-hot
+day looks tan, not red: thousands of times dimmer, it is taken for lit ground. Everything visible shows that
+planet whole: white, gold, orange, a deep red night.
+
+**Not kept.** Glow by one exponential (the plan's: a third too dim at 1,230 °C). Step 1's three-wavelength colour (too
+pale for cool bodies: a fault of the star colours, left). The eye by a fixed glow of 0.3. Everything visible against the
+day (a fiftieth of white), or in its true proportions (beside the giant star white, tan and black: no red).
+
 ### D1007. The scene's programs by kind of world (22 December 2026)
 
 **Why.** The scene program read 16 pictures, the most Direct3D allows (D437): heat needs two more, clouds more.

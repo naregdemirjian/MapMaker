@@ -95,7 +95,7 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   assert.equal(sceneOf(makeFrame({ ...base, world: own })), 'invented');
   // (D1008) ...one whose ground glows now, by the kind with its heat: where its heat's picture is given, the glow is
   // not switched off, and its own star lights it (not a lamp, and not far out where its star gives no light here).
-  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: false, rock: [0.02, 0.01, 0.004] as [number, number, number], bare: 1, mostK: 2200, strength: 1 };
+  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: false, rock: [0.02, 0.01, 0.004] as [number, number, number], bare: 1, mostK: 2200, leastK: 0, strength: 1 };
   const picture = {} as WebGLTexture, glowing = makeFrame({ ...base, world: own, heat, textures: { u_heat: picture } });
   assert.equal(sceneOf(glowing), 'hot');
   assert.equal(glowing.textures.u_heat, picture);

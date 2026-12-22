@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SIGMA, SUN_FACE, GLOW_FROM, GLOW_HUE, GLOW_TERMS, DAY_STEPS, DAY_ROWS, glowLight, glowColour, dayCurve, storedHeat, noonK, groundK, takenAt, glows, monthsAt, placePicture,
+  SIGMA, SUN_FACE, GLOW_FROM, GLOW_HUE, GLOW_TERMS, DAY_STEPS, DAY_ROWS, RED_HOT, JUST_SEEN, glowPower, glowLight, glowColour, dayCurve, storedHeat, noonK, groundK, takenAt, glows, monthsAt, placePicture,
   declinationAt, type HeatSpec,
 } from '../src/globe3d/heat.ts';
 import { starColour, SUN_TEFF } from '../src/globe3d/light.ts';
@@ -223,7 +223,7 @@ const spec = (over: Partial<HeatSpec> = {}): HeatSpec => {
   return {
     W, H, months, lambda: Array.from({ length: 12 }, (_, m) => orbitAt((m + 0.5) / 12, 0, 0).lambda), thin: 0, locked: false, tilt: 0.4, starK: 5772,
     overheadW: 1e5, daySeconds: 86400, inertia: 60, hold: 1, paint: Float32Array.from({ length: W * H }, (_, i) => i / 8), shade: new Float32Array(W * H).fill(0.9),
-    rock: [0.02, 0.01, 0.004], bare: 0, mostK: 2100, ...over,
+    rock: [0.02, 0.01, 0.004], bare: 0, mostK: 2100, leastK: 0, ...over,
   };
 };
 
@@ -263,7 +263,7 @@ test('the picture by place is the Planet Studio\'s months, blended by where the 
 test('the glow goes through the camera as the star\'s light does; the setting makes it stronger, or none (D1008)', () => {
   const own = (S: number, teffK: number) => inventedWorld({ name: 'Hot', R: 6000, tiltDeg: 0, dayHours: 30, yearDays: 20, au: 0.1, locked: false, pressureBar: 0, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: S * 0.01, teffK, S, seed: 3 } });
   const cam = lookAt([0, -30000, 0], [0, 0, 0], [0, 0, 1], 40), date = new Date('2026-06-21T12:00:00Z'), picture = {} as WebGLTexture;
-  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: true, rock: [0.02, 0.01, 0.004] as [number, number, number], bare: 1, mostK: 2200, strength: 1 };
+  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: true, rock: [0.02, 0.01, 0.004] as [number, number, number], bare: 1, mostK: 2200, leastK: 0, strength: 1 };
   const frame = (S: number, teffK: number, camera: 'eye' | 'true' | 'visible' | null, strength = 1, stops = 0) => makeFrame({
     W: 640, H: 360, cam, date, world: own(S, teffK), textures: { u_heat: picture, u_heatDay: picture }, heat: { ...heat, strength },
     ...(camera ? { light: { camera, S, stops, glare: 1, trueSky: false, stars: 1, lights: 1 } } : {}),
@@ -280,8 +280,17 @@ test('the glow goes through the camera as the star\'s light does; the setting ma
   for (let k = 0; k < 3; k++) assert.ok(Math.abs(red.gain[k] / eyeGain(50) - seen[k] / tint[k]) < 1e-9);
   assert.ok(red.gain[2] > red.gain[1] && red.gain[1] > red.gain[0] && fair.gain[0] === fair.gain[2]);
   // Everything visible (every world's day drawn alike, whatever its light): the planet's hottest ground as white
-  // ground is drawn (1/pi), the rest in its true proportion to it.
-  for (const f of [frame(1111, 5772, 'visible'), frame(1111, 5772, null), frame(3, 5772, null)]) for (const v of f.heat!.gain) assert.ok(Math.abs(v * glowLight(2200) * Math.PI - 1) < 1e-12);
+  // ground is drawn (1/pi), ground just red hot at a ninetieth of it (a dark red: seen), the rest between by the same
+  // power of its light. The other cameras leave it as it is.
+  for (const f of [frame(1111, 5772, 'visible'), frame(1111, 5772, null), frame(3, 5772, null)]) for (const v of f.heat!.gain) {
+    const at = (T: number) => v * glowLight(T) ** f.heat!.power * Math.PI;
+    assert.ok(Math.abs(at(2200) - 1) < 1e-12 && Math.abs(at(RED_HOT) - JUST_SEEN) < 1e-9 && f.heat!.power < 0.4, `${f.heat!.power}`);
+    assert.ok(at(1200) > at(1000) && at(1600) > 2 * at(1200) && at(1600) < 0.5, 'in its order');
+  }
+  assert.ok(t.power === 1 && e.power === 1);
+  // A planet's own range: beside a giant star it is far wider; hot ground under thick air lies within what is seen, and
+  // keeps its true proportions (its cooler ground a clear shade darker); so does ground that hardly glows.
+  assert.ok(glowPower(9035, 0) < 0.2 && glowPower(9035, 0) > 0.15 && glowPower(2100, 1700) === 1 && glowPower(880, 0) === 1 && glowPower(700, 0) === 1);
   // The eye before glowing ground. Its meter is told of the glow as of a day's light (`seen`: what white ground
   // under the world's star is drawn at), so the dark's own rule takes glowing ground as it takes white ground under a
   // star that gives the same light: dull red ground dim, white-hot ground dazzling, whatever the star.

@@ -75,12 +75,13 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
   // them (stages.ts, temperature: k * (1 + thin * (mean - 1)); for the land's ground: a sea under thin air is cold).
   const table = thin > 0 && turning ? dayCycles(sunlightOf(d, x), albedo, daySeconds, inertia, hold) : null;
   const months: Float32Array[] = [], lambda: number[] = [], cell = new Float32Array(n);
-  let hottest = 0;
+  let hottest = 0, coldest = Infinity;
   for (let m = 0; m < 12; m++) {
     for (let c = 0; c < n; c++) {
       const k = monthly[m * n + c] + 273.15;
       cell[c] = table ? k / (1 + thin * (cycleAt(table.mean, table.lats, m, mesh.lat[c]) - 1)) : k;
       if (cell[c] > hottest) hottest = cell[c];
+      if (cell[c] < coldest) coldest = cell[c];
     }
     months.push(rasterize(mesh, cell, HEAT_W, HEAT_H));
     lambda.push(orbitAt((m + 0.5) / 12, d.orbit.eccentricity, d.orbit.perihelionDeg).lambda);
@@ -139,6 +140,6 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
   return {
     W: HEAT_W, H: HEAT_H, months, lambda, thin, locked, tilt: (def.body.tiltDeg * Math.PI) / 180, starK,
     overheadW, daySeconds, inertia, hold, paint: paintBy, shade: shadeBy,
-    rock, bare: airless, mostK,
+    rock, bare: airless, mostK, leastK: Math.min(starK, (1 - thin) * coldest),
   };
 }

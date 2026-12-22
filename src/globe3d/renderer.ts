@@ -113,9 +113,10 @@ export interface Frame {
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
    * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
    * (K), whether it turns under its star (its stored heat counts); the camera's gain on the glow, with the look's
-   * strength; what ground painted with glow reflects; what the eye takes the glow toward (light.ts glowSeen).
+   * strength; what ground painted with glow reflects, and how far all of it is bare rock; what the eye takes the glow
+   * toward (light.ts glowSeen); the power its light is drawn by (1; less with everything visible: heat.ts glowPower).
    */
-  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; bare: number; seen: number };
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; bare: number; seen: number; power: number };
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -665,8 +666,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const heat = f.heat;
     if (heat) {
       gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
-      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen);
-    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); }
+      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen); gl.uniform1f(u('u_heatPower'), heat.power);
+    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); gl.uniform1f(u('u_heatPower'), 1); }
   }
 
   /** The size the scene is drawn at for a frame and a quality. */

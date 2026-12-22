@@ -259,9 +259,10 @@ uniform sampler2D u_ringTex;
 // stored by day (K). u_heatK: the ground in balance under its star overhead (K), the share its own day has, its
 // star's face (K: no ground is hotter), 1 where the planet turns. u_heatGain: the camera's gain on the glow (with
 // the look's strength). u_heatRock: what ground painted with glow reflects; how far all the planet's ground is bare
-// rock without air (alpha).
+// rock without air (alpha). u_heatSeen: what the eye takes the glow toward. u_heatPower: the power its light is drawn
+// by (1: as it is; less with everything visible).
 uniform sampler2D u_heat, u_heatDay;
-uniform vec4 u_heatK, u_heatRock; uniform vec3 u_heatGain; uniform float u_heatSeen;
+uniform vec4 u_heatK, u_heatRock; uniform vec3 u_heatGain; uniform float u_heatSeen, u_heatPower;
 // The ground's glow in this pixel, as the camera takes it (for the eye's meter).
 vec3 g_glow = vec3(0.0);
 #endif
@@ -497,7 +498,10 @@ vec3 glowOf(float T) {
   float l = ${GLOW_TERMS.map(([k, w]) => `${(w * (Math.exp(k / SUN_TEFF) - 1)).toFixed(5)} / (exp(${k.toFixed(1)} / T) - 1.0)`).join(' + ')};
   float u = ${(1 / SUN_TEFF).toExponential(8)} - 1.0 / T;
   vec3 c = vec3(1.0, max(vec2(0.0), vec2(${(1 + GLOW_HUE[0][0]).toFixed(4)}, ${(1 + GLOW_HUE[1][0]).toFixed(4)}) * exp(vec2(${GLOW_HUE[0][1].toFixed(1)}, ${GLOW_HUE[1][1].toFixed(1)}) * u) - vec2(${GLOW_HUE[0][0].toFixed(4)}, ${GLOW_HUE[1][0].toFixed(4)})));
-  return c * (l * ${SUN_FACE.toFixed(2)} * smoothstep(${GLOW_FROM[0].toFixed(1)}, ${GLOW_FROM[1].toFixed(1)}, T) / dot(c, vec3(0.2126, 0.7152, 0.0722)));
+  float y = l * ${SUN_FACE.toFixed(2)} * smoothstep(${GLOW_FROM[0].toFixed(1)}, ${GLOW_FROM[1].toFixed(1)}, T);
+  // (With everything visible, so that all that glows is seen: heat.ts glowPower.)
+  if (u_heatPower < 1.0) y = pow(y, u_heatPower);
+  return c * (y / dot(c, vec3(0.2126, 0.7152, 0.0722)));
 }
 // The ground's temperature (K) at a place (b: on the planet's own axes), now (heat.ts groundK): the part its air evens
 // out (the picture's), and of its own day what its star's light makes of it (taken: the share of the star overhead

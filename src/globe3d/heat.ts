@@ -196,6 +196,19 @@ export function groundK(evened: number, thin: number, noon: number, taken: numbe
   return Math.min((1 - thin) * evened + thin * own, starK);
 }
 
+/**
+ * With everything visible the glow's light is drawn by this power of it, so that all that glows is seen, in its own
+ * colour and in its order: the planet's hottest ground as white ground is drawn, ground just red hot (RED_HOT, kelvin)
+ * at JUST_SEEN of that, a dark red. (In its true proportions what glows red beside a white-hot day is a millionth of
+ * it: black. The other two cameras draw it so.) 1, its true proportions, where all of the planet's ground, from its
+ * coolest (`leastK`), lies within that range already.
+ */
+export const RED_HOT = 900, JUST_SEEN = 1 / 90;
+export function glowPower(mostK: number, leastK: number): number {
+  const share = glowLight(Math.min(mostK, Math.max(RED_HOT, leastK))) / Math.max(glowLight(mostK), 1e-30);
+  return share >= JUST_SEEN || !(share > 0) ? 1 : Math.log(JUST_SEEN) / Math.log(share);
+}
+
 // ---------------------------------------------------------------- what the app tells of a planet's heat
 /**
  * An invented planet's heat, from the Planet Studio's own figures (the app works it out: src/ui/globe-heat.ts). By
@@ -226,8 +239,11 @@ export interface HeatSpec extends GroundDay {
    * that rock's own grey, as bright as it is painted.
    */
   bare: number;
-  /** The hottest the ground gets anywhere, at any hour (K): under GLOW_FROM nothing of all this is drawn. */
-  mostK: number;
+  /**
+   * The hottest the ground gets anywhere, at any hour (K): under GLOW_FROM nothing of all this is drawn; and what it
+   * never falls under (K: the part of its coldest month's coldest place that its air evens out; 0 without air).
+   */
+  mostK: number; leastK: number;
 }
 
 /** Whether a planet's ground glows at all, anywhere, at any hour. */
