@@ -35,8 +35,9 @@ shot's own look for a strike.
 **Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
 
 **For area 12.** A Symbol with its name switched on says the yield twice ("1 Mt", under it "1 Mt · 1 January 2000"). Realistic on the full map without a
-graphics card is slow: the card's picture is read back. Three steps of the long test expect what was before D13001: ten conditions (12 now), the
-setting *Look* in the tool (flat maps only now), and thousands of sources drawn for a brushed attack.
+graphics card is slow: the card's picture is read back. Five steps of the long test expect what was before D13001 to D13004 and fail without
+this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
+many*, *Event types*, *A shot framed*, *Current events*; and this area's *The Effects panel (D238)*, which looks for folders not shown now.
 
 ## D7006: looks with names for everything (step 4b, built, 22 December 2026)
 
