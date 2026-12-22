@@ -45,6 +45,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   or the project (no interface yet: steps 4 and 6). Jumps: 40 scenarios to 9; turning back: 8 to 1. Old work and
   new work without overlaps are held by kept tests (`--old`, `--new`). Pictures: `docs/research/borders/step3-*.png`.
   **Nothing waits for the user. Next**: step 4.
+- 22 December 2026, **step 3 checked by the parent session** on the joined result (`d9c88e83`): type check, build,
+  all 1,884 tests, the yardstick (rule 1: 9, rule 2: 1, rule 3: 5, rule 4: 1, rules 5 and 6: 0, rule 7: 182; any
+  rule: 185 of 385), `--old` and `--new`. All six picture sheets looked at: plainly better, the user's own example
+  among them. **Now**: step 4, in the sub-session "Border shifts and transitions · step 4". **Left for step 7**
+  (the last rough edges), gathered from D9003 and D9004: the stepped or dented front of a landing across water; the
+  hairline and kink of a counter-attack; the slanted front of a step that waited (`step3-4`); the small notch
+  (`step3-3`, 29 April); the two moves that still set off by themselves (lots 127, 295); a change recorded twice for
+  one owner at one instant shown at once (lot 23); a fade beneath another move (lot 135); the small slivers where
+  fronts meet.
 
 ## What the user asked for
 
