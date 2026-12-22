@@ -338,6 +338,18 @@ test('a fast film: who marches with a front stays with it, and nothing on the ma
   assert.deepEqual(options.clockLayers, visibleLayers(w, film));
 });
 
+test('where each change falls on a film\'s clock is looked for once, and is what it was', () => {
+  const { w, engine, spaceId, layerId } = strips([5, 40, 400, 900]);
+  const plainFilm = plain(spaceId, 0, 1000, 8), film = movingFilm(w, engine, plainFilm), ts = [...engine.changesOf(layerId).map((a) => a.t), on(-50), on(0), on(1000), on(5000), START];
+  for (const s of [film, plainFilm, { ...film, fps: 30 }, { ...film, standing: { before: 3, after: 0 } }, { ...film, frames: 500 }] as ShotSettings[]) {
+    // (Twice over: found, then kept; frames in no order; a frame's own object each time, as the interface has it.)
+    for (const f of [0, 77.5, 12, s.frames - 1, 0, 77.5]) {
+      const o = transitionOptions({ ...s }, f), e = o.earlier(1);
+      for (const t of ts) { assert.equal(o.secondsSince(t), screenSecondsSince(s, f, t)); assert.equal(e.secondsSince(t), screenSecondsSince(s, Math.max(0, f - s.fps), t)); }
+    }
+  }
+});
+
 test('films of random histories: every change is seen moving, the borders stand before the first and rest after the last', () => {
   const day0 = (st: ShotSettings, i: number) => fromJSONValue(st.time[i]!.at), dayOf = (t: Instant) => t.day - base.day;
   for (let seed = 1; seed <= 26; seed++) {

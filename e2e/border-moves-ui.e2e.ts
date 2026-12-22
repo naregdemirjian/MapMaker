@@ -907,8 +907,13 @@ async function switches(theMap: boolean, theFilms: boolean): Promise<void> {
     await shot('s8-an-older-map');
     const before = await record();
     assert.equal(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0), 0, 'its plain changes jump while it plays, as before');
+    const high = (await page.getByTestId('border-moves-old').boundingBox())!.height;
     await page.getByTestId('border-moves-switch-over').click();
     await page.getByTestId('border-moves-old').waitFor({ state: 'detached' });
+    // (Said where the button was, as high as before: nothing below it moves under the pointer.)
+    assert.equal(await page.getByTestId('border-moves-switched').textContent(), 'Switched to the new way: 2 changes recorded as moving, 1 film and History\'s Play.');
+    assert.equal((await page.getByTestId('border-moves-switched').boundingBox())!.height, high);
+    assert.equal(await page.getByTestId('help-pop').count(), 0);
     assert.equal(await select.inputValue(), 'all');
     assert.ok(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0) >= 3, 'now they move');
     await shot('s9-switched-over');

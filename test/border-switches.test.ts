@@ -146,6 +146,20 @@ test('a film with the switch off: every change its full time, the next one waits
   assert.ok(under(w, engine, each).two <= 1);
 });
 
+test('with the switch off, a film of moves as recorded shows a march as the map does, whatever else is in the project', () => {
+  // (Four steps recorded to last until the next one: by history's own dates they run on into each other. An event with its
+  // own time on screen anywhere makes such a film ask its own clock, which eased each of them by itself.)
+  const { w, engine, spaceId, ids } = strips([0, 30, 60, 90], (k) => ({ style: 'border', easing: 'smooth', inTurn: true, until: [base.day + 30 * (k + 1), 0] }));
+  setBorderMoves(w, spaceId, { full: true }, 'x');
+  cmd.setEventScreenSeconds(w, cmd.createEvent(w, { name: 'Elsewhere', start: on(5000), end: null }).result, 2);
+  const film = { ...defaultShot(spaceId, cam, on(-10), on(130), 24, 10) };
+  film.transitions = { ...film.transitions!, mode: 'recorded', full: true };
+  const inRun = (f: number | null, t: Instant): string => { const r = new MapRenderer(); r.lastMoveNotes = []; r.movesAt(w, engine, spaceId, visibleLayers(w, film), t, f === null ? undefined : transitionOptions(film, f)); return r.lastMoveNotes.filter((n) => n.note === 'pace').map((n) => ids.indexOf(n.effectId)).join(','); };
+  const seen = new Set<string>();
+  for (let f = 0; f < film.frames; f += 4) { const t = timeAt(film, f), map = inRun(null, t); seen.add(map); assert.equal(inRun(f, t), map, `frame ${f}`); }
+  assert.deepEqual([...seen].sort(), ['', '0', '1', '2', '3'], 'every step is a part of the march');
+});
+
 test('an older map switched over as a whole: it says how many of each, and Undo brings all of it back exactly', () => {
   const { w, engine, spaceId, ids } = strips([0, YEAR, 2 * YEAR], (k) => (k === 2 ? null : { style: 'border' }), () => 3 * YEAR);
   // As a project of before: no word on the map, a film that jumps between plain changes, one that does not move at all.

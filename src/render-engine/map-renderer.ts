@@ -4526,9 +4526,10 @@ export class MapRenderer {
     /** Whether a step arrives just as the next step of its advance sets off, in this film. */
     const flows = (p: Assignment, n: Assignment): boolean => {
       const hp = how(p), hn = how(n);
-      if (!hp || !hn || full) return false;
+      if (!hp || !hn) return false;
       if (hp.end) return compare(hp.end, n.t) === 0;
-      if (!pacing) return false;
+      // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
+      if (!pacing || full) return false;
       const gap = o.secondsSince(p.t) - o.secondsSince(n.t);
       return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
     };
@@ -4826,7 +4827,8 @@ export class MapRenderer {
       if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
     }
     // (D9006) A run of steps keeps a steady pace: a step eases only at its run's ends.
-    if (this.pacing && changing.length) {
+    // (D9008: each its full time, also between the moves: the same clock throughout, whose moves are then gone through once.)
+    if (this.pacing && (changing.length || clock.full)) {
       const got = pacedStates(engine, spaceId, layerId, states, changing, sig, clock);
       ({ states, sig, clock } = got);
       for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });

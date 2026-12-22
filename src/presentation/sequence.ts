@@ -384,13 +384,29 @@ export function shotProgress(a: { t: Instant; end: Instant }, t: Instant, o: { t
  * shot starts (that change is over).
  */
 export function screenSecondsSince(shot: ShotSettings, frame: number, t0: Instant): number {
+  return (frame - frameShowing(shot, t0)) / shot.fps;
+}
+/** The frame (and part of one) that shows an instant; before the shot starts −Infinity, after its end Infinity. */
+function frameShowing(shot: ShotSettings, t0: Instant): number {
   const last = shot.frames - 1;
   const cmp = (f: number) => { const x = timeAt(shot, f); return x.day !== t0.day ? x.day - t0.day : x.ms - t0.ms; };
-  if (cmp(0) > 0) return Infinity;
-  if (cmp(last) < 0) return -Infinity;
+  if (cmp(0) > 0) return -Infinity;
+  if (cmp(last) < 0) return Infinity;
   let lo = 0, hi = last;
   for (let i = 0; i < 40 && hi - lo > 1e-4; i++) { const mid = (lo + hi) / 2; if (cmp(mid) < 0) lo = mid; else hi = mid; }
-  return (frame - hi) / shot.fps;
+  return hi;
+}
+const clocks = new Map<string, WeakMap<Instant, number>>();
+/**
+ * (D9008) The same for a picture of a film, which asks it of every change of the history: where each instant falls is
+ * looked for once and kept (by the film's clock, `key`: all that says when it shows what), not anew for every frame.
+ */
+export function filmClock(shot: ShotSettings): { key: string; since: (frame: number) => (t0: Instant) => number } {
+  const key = `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}${shot.standing ? `|${shot.standing.before}|${shot.standing.after}` : ''}`;
+  let at = clocks.get(key);
+  if (!at) { if (clocks.size >= 12) clocks.delete(clocks.keys().next().value!); clocks.set(key, (at = new WeakMap())); }
+  const places = at;
+  return { key, since: (frame) => (t0) => { let f = places.get(t0); if (f === undefined) places.set(t0, (f = frameShowing(shot, t0))); return (frame - f) / shot.fps; } };
 }
 
 export const RESOLUTIONS = [

@@ -7,7 +7,7 @@ import { filmBack, filmOver, standBy } from '../../presentation/film-moves.ts';
 import { shotTransitions, type ShotSettings, type ShotTransitions } from '../../presentation/sequence.ts';
 import type { PlayWay } from '../../domain/border-settings.ts';
 import { NumberField } from '../inputs.tsx';
-import { WAYS } from './BorderMovesGroup.tsx';
+import { SHORT_ONES, WAYS } from './BorderMovesGroup.tsx';
 
 type Change = (next: ShotSettings) => void;
 /** The film's own names for the three ways (kept as they were in every film saved). */
@@ -18,7 +18,7 @@ const SAYS: Record<ShotTransitions['mode'], string> = { all: 'Every change is se
 export function FilmWay({ shot, onChange }: { shot: ShotSettings; onChange: Change }) {
   const tr = shotTransitions(shot);
   return <>
-    <label>Border changes<select value={tr.mode} onChange={(e) => onChange({ ...shot, transitions: { ...tr, mode: e.target.value as ShotTransitions['mode'] } })} data-testid="transition-mode">
+    <label>Border changes<select value={tr.mode} onChange={(e) => onChange({ ...shot, transitions: { ...tr, mode: e.target.value as ShotTransitions['mode'] } })} data-testid="transition-mode" title={SHORT_ONES}>
       {WAYS.map(([way, name]) => <option key={way} value={MODE[way]}>{name}</option>)}
     </select></label>
     <p className="muted under-box">{SAYS[tr.mode]}</p>

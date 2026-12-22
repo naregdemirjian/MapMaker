@@ -6,8 +6,9 @@
 //     --gifs=<before>,<now>   the two moving pictures and their stills, from two such folders (needs ffmpeg)
 //     --switches         the switches of the map, each on and off
 //     --window           the real window: the map's switches, the film's Transitions and Timing, an older map switched over
-//     --flow             a fast film with a march and cities: what shows beside the borders' steady flow
+//     --flow [--beside=<frames of an older build>]   a fast war with a general and new towns, beside the borders' steady flow
 // Without a part: --switches, --window and --flow. Written to e2e/output/photos-step6/; copy what is kept to docs/research/borders/.
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -23,6 +24,12 @@ interface Step { name: string; at: [number, number, number]; bands: Array<{ from
 interface Story { name: string; /** Where its borders lie (degrees north), the first the one it begins with; after the last the sea. */ levels: number[]; steps: Step[]; view?: { lon: number; lat: number; wide: number } }
 const six = (years: number[], levels: number[]): Step[] => years.map((y, i) => ({ name: ['The crossing of the pass', 'The fall of the old capital', 'The river march', 'The treaty of the plains', 'The southern campaign', 'The last harbour'][i] ?? `Step ${i + 1}`, at: [y, 5, 1], bands: [{ from: i, to: i + 1 }] }));
 
+/** One event with a plain change beside one recorded "later by 3 months"; two plain steps a year apart; one set for eight months with a step that follows after three. */
+const SWITCHES: Story = { name: 'The switches', levels: [42.1, 41.2, 40.35, 39.5, 38.6, 37.75], steps: [
+  { name: 'The spring of 1140', at: [1140, 3, 1], bands: [{ from: 0, to: 1, half: 'west' }, { from: 0, to: 1, half: 'east', how: { later: { n: 3, unit: 'month' } } }] },
+  { name: 'The first step', at: [1150, 6, 1], bands: [{ from: 1, to: 2 }] }, { name: 'The second step', at: [1151, 6, 1], bands: [{ from: 2, to: 3 }] },
+  { name: 'The long march', at: [1160, 1, 1], bands: [{ from: 3, to: 4, how: { for: { n: 8, unit: 'month' } } }] }, { name: 'What follows', at: [1160, 4, 1], bands: [{ from: 4, to: 5, how: {} }] },
+] };
 const FILMS: Story = { name: 'Six changes, two years apart', levels: [42.1, 41.2, 40.35, 39.5, 38.6, 37.75], steps: six([1100, 1102, 1104, 1106, 1108, 1110], []) };
 
 try {
@@ -177,8 +184,147 @@ try {
     console.log(`The film: ${facts.frames} frames at ${facts.fps}`);
     const first = facts.days.findIndex((d) => d >= facts.war[0]!), k = Math.round(facts.fps / 2), list = [-1, 1, 2, 3, 4, 5].map((i) => Math.min(facts.frames - 1, first + i * k));
     const got = await framesOf(id, list, 640);
-    await compose(got.pngs.map((png, i) => ({ png, head: `${(list[i]! / facts.fps).toFixed(1)} s` })), 'A war of two years in a film of twenty: the general and the new cities beside the borders', 3, 640, 'step6-flow.png');
+    const dir = join(h.out, 'frames'), beside = arg('beside')?.slice(9), kept = (d: string) => list.map((_, i) => readFileSync(join(d, `${i}.png`)).toString('base64')), row = (head: string, pngs: string[]) => pngs.map((png, i) => ({ png, head: i ? '' : head, foot: `${(list[i]! / facts.fps).toFixed(1)} s` }));
+    mkdirSync(dir, { recursive: true });
+    got.pngs.forEach((png, i) => writeFileSync(join(dir, `${i}.png`), Buffer.from(png, 'base64')));
+    await compose([...(beside ? row('Before: the general and the new towns run ahead of the borders', kept(beside)) : []), ...row('Now: they go with the borders', got.pngs)], 'A war of two years in a film of twenty', 6, 400, 'step6-c-a-fast-film.png');
   });
+
+  type D = [number, number, number];
+  const said = ([y, m, d]: D) => `${d} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1]} ${y}`;
+  /** Where the peninsula lies on the map's canvas, in its own pixels. */
+  const crop = () => page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, v = m.bench.makeView(s.camera, c.clientWidth, c.clientHeight), k = c.width / c.clientWidth, a = v.projection([-10.4, 44.2]), b = v.projection([4.6, 35.6]); return [a[0] * k, a[1] * k, (b[0] - a[0]) * k, (b[1] - a[1]) * k].map(Math.round) as [number, number, number, number]; });
+  /** The map as it stands. */
+  const taken = async () => { await page.waitForTimeout(350); return page.evaluate(([x, y, w, hh]) => { const o = document.createElement('canvas'); o.width = w!; o.height = hh!; o.getContext('2d')!.drawImage(document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, x!, y!, w!, hh!, 0, 0, w!, hh!); return o.toDataURL('image/png').split(',')[1]!; }, await crop()); };
+  /** History played with its real button from a date: the map's own picture nearest to each date asked for. */
+  const played = async (from: D, yearsPerSecond: number, dates: D[]) => {
+    await page.evaluate((v) => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: v }, speedChosen: true }); }, yearsPerSecond);
+    await day(...from);
+    const at = await crop();
+    await page.getByTestId('history-play').click();
+    const got = await page.evaluate(([[x, y, w, hh], want]) => new Promise<Array<{ png: string; date: string }>>((done) => {
+      const m = (window as any).__mapmaker, s = m.store, c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, days = (want as number[][]).map(([year, month, d]) => m.bench.gregorian.fromCivil({ year, month, day: d }).day);
+      const best = days.map(() => { const o = document.createElement('canvas'); o.width = w!; o.height = hh!; return { off: Infinity, o, t: s.time }; });
+      const look = () => {
+        const now = s.time.day + s.time.ms / 864e5;
+        best.forEach((b, i) => { const off = Math.abs(now - days[i]!); if (off < b.off) { b.off = off; b.t = s.time; b.o.getContext('2d')!.drawImage(c, x!, y!, w!, hh!, 0, 0, w!, hh!); } });
+        if (now < days[days.length - 1]! + 5 && s.historyPlay.on) requestAnimationFrame(look);
+        else done(best.map((b) => { const q = m.bench.gregorian.toCivil(b.t); return { png: b.o.toDataURL('image/png').split(',')[1]!, date: `${q.day} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][q.month - 1]} ${q.year}` }; }));
+      };
+      requestAnimationFrame(look);
+    }), [at, dates] as [number[], number[][]]);
+    if (await page.evaluate(() => (window as any).__mapmaker.store.historyPlay.on)) await page.getByTestId('history-play').click();
+    await page.waitForTimeout(1900);
+    return got;
+  };
+  const undo = async () => { await page.keyboard.press('Control+z'); await page.waitForTimeout(250); };
+
+  if (wants('switches')) {
+    let evs: string[] = [];
+    await h.step('The switches of the map: a project of its own', async () => { evs = (await begin(SWITCHES)).events; await choose({ selection: null }); await page.getByTestId('border-moves-set').waitFor(); });
+    await h.step('While History plays, borders: three ways', async () => {
+      const cells: Array<{ png: string; head?: string; foot?: string }> = [], dates: D[] = [[1140, 2, 20], [1140, 3, 20], [1140, 4, 20], [1140, 5, 20], [1140, 7, 25]];
+      for (const [way, name] of [['all', 'Move by themselves: both are seen moving, the later one arrives later'], ['recorded', 'Only those recorded as moving: the west is done on its date, the east goes by its own dates'], ['jump', 'Jump: both are done on their date']] as const) {
+        await page.getByTestId('border-moves-play').selectOption(way);
+        (await played([1140, 1, 25], 0.25, dates)).forEach((g, i) => cells.push({ png: g.png, head: i ? '' : name, foot: g.date }));
+      }
+      await undo(); await undo();
+      await compose(cells, 'While History plays, borders… (two changes of 1 March: in the west a plain one, in the east one recorded “later by 3 months”; a year in four seconds)', dates.length, 330, 'step6-1-while-history-plays.png');
+    });
+    await h.step('Each change arrives before the next one sets off: on and off', async () => {
+      const cells: Array<{ png: string; head?: string; foot?: string }> = [], dates: D[] = [[1150, 9, 1], [1151, 2, 1], [1151, 5, 25], [1151, 8, 15], [1152, 1, 1], [1152, 7, 1]];
+      for (const on of [true, false]) {
+        if (!on) await page.getByTestId('border-moves-each').uncheck();
+        (await played([1150, 5, 1], 1, dates)).forEach((g, i) => cells.push({ png: g.png, head: i ? '' : on ? 'On: the first step is there before the second sets off' : 'Off: the first takes its full time, the second waits at its border', foot: g.date }));
+      }
+      await undo();
+      await compose(cells, '“Each change arrives before the next one sets off”: two steps, 1 June 1150 and 1 June 1151, played a year a second', dates.length, 330, 'step6-2-each-arrives-first.png');
+    });
+    await h.step('A length I set is never cut short: on and off', async () => {
+      const cells: Array<{ png: string; head?: string; foot?: string }> = [], dates: D[] = [[1160, 1, 20], [1160, 2, 20], [1160, 3, 28], [1160, 4, 2], [1160, 6, 15], [1160, 9, 2]];
+      for (const on of [true, false]) {
+        if (!on) { await page.getByTestId('border-moves-keep').uncheck(); await page.waitForTimeout(300); }
+        for (const [i, d] of dates.entries()) { await day(...d); cells.push({ png: await taken(), head: i ? '' : on ? 'On: eight months, as set; the next one waits at its border' : 'Off: sped up, there when the next one sets off', foot: said(d) }); }
+      }
+      await undo();
+      await compose(cells, '“A length I set is never cut short”: a change set for 8 months from 1 January, and the next one on 1 April', dates.length, 330, 'step6-3-a-length-i-set.png');
+    });
+    await h.step('Outline the land of the event chosen: on and off', async () => {
+      const cells: Array<{ png: string; head?: string; foot?: string }> = [];
+      await day(1140, 4, 10);
+      for (const on of [true, false]) {
+        if (!on) { await choose({ selection: null }); await page.getByTestId('border-moves-outline').uncheck(); }
+        await choose({ selection: { kind: 'event', id: evs[0] } });
+        cells.push({ png: await taken(), head: on ? 'On' : 'Off', foot: said([1140, 4, 10]) });
+      }
+      await choose({ selection: null });
+      await undo();
+      await compose(cells, '“Outline the land of the event chosen” (History only; never in films)', 2, 560, 'step6-4-the-outline.png');
+    });
+  }
+
+  if (wants('window')) {
+    const shot = async (clip?: { x: number; y: number; width: number; height: number }) => (await page.screenshot(clip ? { clip } : {})).toString('base64');
+    /** The panel at the right, scrolled so that a control stands near its top. */
+    const panel = async (testId: string, more = 0) => {
+      await page.getByTestId(testId).first().evaluate((e, up) => { let p = e.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; if (p) p.scrollTop += e.getBoundingClientRect().top - p.getBoundingClientRect().top - 70 + (up as number); }, more);
+      await page.waitForTimeout(200);
+      return shot({ x: 1586, y: 40, width: 330, height: 950 });
+    };
+    /** Messages in the corner put away. */
+    const quiet = async () => { await page.evaluate(() => (window as any).__mapmaker.store.set({ toasts: [] })); await page.mouse.move(700, 1000); await page.waitForTimeout(250); };
+    let evs: string[] = [];
+    await h.step('The map\'s switches in the real window', async () => {
+      evs = (await begin(SWITCHES)).events;
+      await day(1140, 4, 10);
+      await choose({ selection: null });
+      await page.getByTestId('border-moves-set').waitFor();
+      await quiet();
+      writeFileSync(join(h.out, 'step6-5-the-switches-of-the-map.png'), Buffer.from(await shot(), 'base64'));
+    });
+    await h.step('A film\'s Transitions and Timing in the real window', async () => {
+      await presenting();
+      await made(() => page.getByTestId('new-shot-history').click());
+      await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ shotFrame: 158 }); });
+      await page.getByTestId('shot-tab-look').click();
+      await quiet();
+      const look = await panel('transition-mode');
+      writeFileSync(join(h.out, 'step6-6-the-film.png'), Buffer.from(await shot(), 'base64'));
+      await page.getByTestId('shot-tab-camera').click();
+      await page.getByTestId('shot-stands-before').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      await compose([{ png: look, head: 'Transitions' }, { png: await shot({ x: 1586, y: 40, width: 330, height: 950 }), head: 'Timing' }], 'A film\'s own switches', 2, 330, 'step6-6-the-film-panels.png');
+    });
+    await h.step('An older film and an older map, switched over', async () => {
+      await page.evaluate(() => {
+        const m = (window as any).__mapmaker, s = m.store, B = m.bench, day0 = (y: number) => B.gregorian.fromCivil({ year: y, month: 1, day: 1 }), st = B.defaultShot(s.spaceId, s.camera, day0(1149), day0(1153), 24, 8);
+        delete st.transitions.inTurn;
+        const id = s.execute((w: any) => B.commands.createSequence(w, 'A film made before', st));
+        s.execute((w: any) => m.bench.commands.run(w, 'The map as made before', (tx: any) => {
+          for (const f of w.all('effect')) if (f.transition) { const { inTurn: _i, ...sp } = JSON.parse(f.transition); tx.update('effect', { ...f, transition: JSON.stringify(sp) }); }
+          const sp = w.get('map_space', s.spaceId), set = JSON.parse(sp.settings); delete set.borderMoves; tx.update('map_space', { ...sp, settings: JSON.stringify(set) });
+        }));
+        s.set({ shotId: id, shotFrame: 0 });
+      });
+      await page.getByTestId('shot-tab-look').click();
+      await quiet();
+      const cells = [{ png: await panel('transition-new-way', -430), head: 'A film made before' }];
+      await page.getByTestId('transition-new-way').check();
+      await quiet();
+      cells.push({ png: await panel('transition-new-way', -430), head: 'Its tick set' });
+      await undo();
+      await inHistory();
+      await choose({ selection: null });
+      await page.getByTestId('border-moves-old').waitFor();
+      await quiet();
+      cells.push({ png: await shot({ x: 1586, y: 40, width: 330, height: 950 }), head: 'An older map: nothing chosen' });
+      await page.getByTestId('border-moves-switch-over').click();
+      await page.waitForTimeout(500);
+      assert.equal(await page.getByTestId('help-pop').count(), 0, 'nothing opens under the pointer');
+      cells.push({ png: await shot({ x: 1586, y: 40, width: 330, height: 1050 }), head: 'After the button (one Undo brings all back)' });
+      await compose(cells, 'What was made before plays as it did until it is switched over by hand', 4, 330, 'step6-7-made-before.png');
+    });
+  }
 
   await h.finish();
 } catch (e) { await h.finish(e); }
