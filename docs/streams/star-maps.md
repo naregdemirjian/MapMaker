@@ -15,7 +15,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   with its pictures: `docs/research/star-maps/looks/PLAN.md`; what each step must deliver: `BUILD.md` there, "The
   steps". One sub-session a step; two tracks side by side while they share no files (Deep space L2 to L5, the
   templates L6 to L10). Since L6 a sub-session writes its records into `looks/L<step>-notes.md` and the parent session
-  alone writes this page, the decisions and `BUILD.md`, folding the notes in. Decision numbers are given out by the
+  alone writes this page, the decisions and `BUILD.md`, folding the notes in. Every file has one track that may edit
+  it (each brief lists them); a change wanted in the other track's file is asked of the parent. Decision numbers are given out by the
   parent: D6011 L7, D6012 L3; the next free one is D6013.
 
   | Step | What | State |
@@ -23,6 +24,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   | L1 | Groundwork: a look chooses its drawings; the classic looks pinned | done (D6004): nothing seen changes; pictures before and after differ by 0 |
   | L2 | Deep space on the flat map | **done** (D6005; round 2 D6006; round 3 D6008: far in, the same clouds again at an eighth of the size, no hollow round a star; pictures `looks/L2c-*.jpg` beside the design's). The template "Deep space" draws on the flat map; classic looks differ by 0. **In 3D, shots, exports, posters and small pictures a Deep space map draws plain space with dots for now** (L4, L5). For the next builders: the pipeline is `render-engine/star-space.ts` (+ `star-space-shaders.ts`), the sums `star-look/space-math.ts`, the settings `star-look/space-fields.ts`; kept pictures: dust map (remade by `DUST_KEYS`, regions, zoom), light map (`LIGHT_KEYS`, stars), the four layers (anything else remakes only lens and mix). The dust map holds every generation of clouds; those whose weight the zoom can change while it is stretched lie apart in `dustGens` and `compose` brings them to the zoom's weights (`genShift`): **L4's 3D must do the same or zooming jumps**. A new dust setting goes into `DUST_KEYS`. The stand-in is `deepStandIn`, used whenever `opts.deepSpace` is not given; the test hook `starSpace()` reads the frame time and the generations; tests: `test/star-space.test.ts`, `e2e/star-space.e2e.ts`, `e2e/star-space-real.e2e.ts` (their marks are read in the design's points, so any window size will do); the far-in pictures are taken with `looks/trial/capture-far.e2e.ts.txt`, the design's views with `trial/far.py`, the mark against grain with `trial/grain.py` |
   | L3 | Deep space adjustable in depth; moods | being built (D6012; its notes: `looks/L3-notes.md`) |
+  | L3b | Dust placed by hand: a region kind "dust cloud" (BUILD.md part 3) | to do, after L3 |
   | L4 | Deep space in 3D | to do; **designed** (D6010): `looks/design-3d-sharp.jpg`, `trial/deep2.py`, BUILD.md part 4 |
   | L5 | Shots, exports, posters, small pictures; then new maps start in Deep space | to do |
   | L6 | Atlas | **built and joined** (D6009): the template "Atlas" (`atlas-plate`); the classic one is shown as "Atlas (classic)" (`atlas`, unchanged). Pictures `looks/L6-*.jpg`; notes for the next templates' builders: `looks/L6-notes.md` and BUILD.md part 6, "Built so far". A small round 2 is being mended: a power's name on a crowded map, a shot's date box on the scale panel |

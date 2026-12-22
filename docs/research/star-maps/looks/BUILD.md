@@ -13,7 +13,9 @@ also, maybe after you first build it, I want to be able to fully customise it in
 stop until you're done the entire thing or if you really need to. Just do what you recommend."
 
 One sub-session a step. Two tracks may run side by side while they share no files: Deep space (L2 to L5) and the
-templates (L6 to L10). The state of each is kept in the table on the area's page, by the parent session.
+templates (L6 to L10). **Every file has one track that may edit it** (each brief lists them); a session that needs a
+change in the other track's file asks the parent, who passes it on. The state of each step is kept in the table on
+the area's page, by the parent session.
 
 | Step | What | Done when |
 |---|---|---|
@@ -258,9 +260,10 @@ moves the picture while it is dragged (the coarse frame), and only the caches th
 the Deep space look saved as a theme of one's own and loaded again is the same picture.
 
 Added before the build (the parent, 22 December):
-- **Dust placed by hand**: a new kind of region, "dust cloud", lit like the look's own dust (a rift is dark dust that
-  takes no light, a nebula glows). With the look's dust at nothing the map shows only the clouds the user drew. In
-  the other looks it is drawn as today's regions are.
+- **Dust placed by hand** (a step of its own, "L3b", after L3: it needs the map's drawing routines, which the
+  templates' track holds while L3 is built): a new kind of region, "dust cloud", lit like the look's own dust (a rift
+  is dark dust that takes no light, a nebula glows). With the look's dust at nothing the map shows only the clouds the
+  user drew. In the other looks it is drawn as today's regions are.
 - **The cloud size suits the map**: set once, when the look is put on a map, to about a sixth of the map's width (24
   light-years on the plan's map of 50 light-years' radius), then the user's number; the setting's range widened for
   large maps. A map that has the look keeps its number.
