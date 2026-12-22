@@ -19,6 +19,8 @@
 .star-screen .hud-depth .sliders input[type=range] { width: 130px; margin: 0; }
 .star-screen .hud-depth .sliders span { text-align: right; font-variant-numeric: tabular-nums; }
 .star-screen .hud-depth .sliders select { grid-column: 2 / span 2; min-width: 0; }
+.star-screen .hud-depth .sliders label.wide { display: block; }
+.star-screen .hud-depth .sliders label.wide select { width: 100%; margin: 2px 0 0; }
 .star-screen .side-strip { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line-strong); background: var(--input-bg); }
 .star-screen .side-strip canvas { display: block; cursor: crosshair; }
 .star-screen .timeline { height: 100%; background: var(--input-bg); position: relative; }

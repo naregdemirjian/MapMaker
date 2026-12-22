@@ -3,8 +3,9 @@
 // arithmetic on the look's own numbers, so the same map, view and look give the same picture on every
 // machine, in the preview and in every frame of an export.
 import type { View } from './camera.ts';
-import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach, cornerReach } from './camera.ts';
-import { TILT_BLEND } from './stars.ts';
+import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach, cornerReach, deepPoint } from './camera.ts';
+import { leanOf } from './stars.ts';
+import type { Written } from './star-depth.ts';
 import { LY_PER_UNIT, planeToLonLat } from '../world-model/star-map.ts';
 import type { Look } from '../star-look/look.ts';
 import { rgbOf, rgba } from '../star-look/colour.ts';
@@ -29,6 +30,41 @@ function noise(x: number, y: number, seed: number): number {
 /** Three sizes of lump laid over each other: cloud-like. */
 function clouds(x: number, y: number, seed: number): number {
   return (noise(x, y, seed) * 4 + noise(x * 2.13 + 7.7, y * 2.13 - 3.1, seed + 1) * 2 + noise(x * 4.37 - 1.3, y * 4.37 + 9.2, seed + 2)) / 7;
+}
+
+/** The same in space (one lump per unit); on the plane z = 0 it is `noise` itself. */
+function noise3(x: number, y: number, z: number, seed: number): number {
+  const zi = Math.floor(z), fz = z - zi, sz = fz * fz * (3 - 2 * fz);
+  const a = noise(x, y, seed + Math.imul(zi, 7919));
+  return sz ? a + (noise(x, y, seed + Math.imul(zi + 1, 7919)) - a) * sz : a;
+}
+function clouds3(x: number, y: number, z: number, seed: number): number {
+  return (noise3(x, y, z, seed) * 4 + noise3(x * 2.13 + 7.7, y * 2.13 - 3.1, z * 2.13, seed + 1) * 2 + noise3(x * 4.37 - 1.3, y * 4.37 + 9.2, z * 4.37, seed + 2)) / 7;
+}
+
+/**
+ * (D6000) The sky of a map seen in 3D: which way each point of the picture looks. As wide as the camera sees with the
+ * whole map in view; zooming in brings the sky nearer too, but far less than the map (as a sky far away would hardly be).
+ */
+function skyLens(view: View): { spread: number; way: (sx: number, sy: number) => [number, number, number] } {
+  const d = view.deep!, spread = 1.33 * Math.pow(Math.max(1e-4, ((view.own.w / d.scale) * d.near) / 1.33), 0.4) / view.own.w;
+  return { spread, way: (sx, sy) => {
+    const a = (sx - view.cx) * spread, b = (view.cy - sy) * spread, l = 1 / Math.hypot(a, b, 1);
+    return [(d.right[0] * a + d.up[0] * b - d.toward[0]) * l, (d.right[1] * a + d.up[1] * b - d.toward[1]) * l, (d.up[2] * b - d.toward[2]) * l];
+  } };
+}
+
+/** The far stars of that sky: fixed directions, sizes and strengths, spread evenly over the whole of it. */
+let farStars: Float32Array | null = null;
+const FAR_STARS = 17000;
+function theFarStars(): Float32Array {
+  if (farStars) return farStars;
+  const out = new Float32Array(FAR_STARS * 5), next = sequence(90210);
+  for (let i = 0; i < FAR_STARS; i++) {
+    const z = next() * 2 - 1, a = next() * Math.PI * 2, big = next(), bright = next(), r = Math.sqrt(1 - z * z);
+    out.set([Math.cos(a) * r, Math.sin(a) * r, z, 0.45 + big * big * 1.05, 0.18 + bright * bright * 0.62], i * 5);
+  }
+  return (farStars = out);
 }
 
 /** A small seeded sequence of fractions, for scattering dust. */
@@ -74,6 +110,49 @@ export class StarBackdrop {
     this.nebula = { key, canvas };
     return canvas;
   }
+
+  /** (D6000) The clouds of a map seen in 3D: all round it, far away, so that they turn with the camera. Worked out small, as on the flat map. */
+  private skyImage(view: View, look: Look, cols: number, rows: number): OffscreenCanvas {
+    const d = view.deep!, size = Math.max(5, look.num('background.nebulaSize')), seed = Math.round(look.num('background.nebulaSeed'));
+    const c1 = look.str('background.nebulaColour'), c2 = look.str('background.nebulaColour2'), amount = look.num('background.nebula');
+    const key = `sky|${d.right}|${d.up}|${d.near}|${d.scale}|${view.cx}|${view.cy}|${view.width}x${view.height}|${cols}|${size}|${seed}|${c1}|${c2}|${amount}`;
+    if (this.sky?.key === key) return this.sky.canvas;
+    const canvas = this.sky?.canvas.width === cols && this.sky.canvas.height === rows ? this.sky.canvas : new OffscreenCanvas(cols, rows);
+    const g = canvas.getContext('2d')!, img = g.createImageData(cols, rows), a = rgbOf(c1), b = rgbOf(c2), { way } = skyLens(view);
+    // (As large on the picture as the flat map's clouds are when the whole map is in view.)
+    const far = 150 / size;
+    for (let j = 0, o = 0; j < rows; j++) for (let i = 0; i < cols; i++, o += 4) {
+      const w = way(((i + 0.5) / cols) * view.width, ((j + 0.5) / rows) * view.height), x = w[0] * far, y = w[1] * far, z = (w[2] + 1) * far;
+      let v = (clouds3(x, y, z, seed) - 0.42) / 0.36;
+      v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+      if (!v) continue;
+      let m = (clouds3(x * 0.6 + 31.4, y * 0.6 - 12.9, z * 0.6, seed + 11) - 0.35) / 0.3;
+      m = m <= 0 ? 0 : m >= 1 ? 1 : m;
+      img.data[o] = a[0] + (b[0] - a[0]) * m; img.data[o + 1] = a[1] + (b[1] - a[1]) * m; img.data[o + 2] = a[2] + (b[2] - a[2]) * m;
+      img.data[o + 3] = 255 * v * amount * 0.85;
+    }
+    g.putImageData(img, 0, 0);
+    this.sky = { key, canvas };
+    return canvas;
+  }
+
+  /** (D6000) The far stars of a map seen in 3D, turning with the camera. */
+  private drawFarStars(ctx: CanvasRenderingContext2D, view: View, colour: string, strength: number): void {
+    const d = view.deep!, all = theFarStars(), { spread } = skyLens(view), u = view.unit, w = view.width, h = view.height;
+    const f = 1 / spread, [rx, ry] = d.right, [ux, uy, uz] = d.up, [tx, ty, tz] = d.toward;
+    // Those of like strength are drawn together.
+    const LEVELS = 6, paths = Array.from({ length: LEVELS }, () => new Path2D());
+    for (let i = 0; i < all.length; i += 5) {
+      const x = all[i], y = all[i + 1], z = all[i + 2], deep = -(x * tx + y * ty + z * tz);
+      if (deep < 0.2) continue;
+      const sx = view.cx + ((x * rx + y * ry) / deep) * f, sy = view.cy - ((x * ux + y * uy + z * uz) / deep) * f;
+      if (sx < -2 || sy < -2 || sx > w + 2 || sy > h + 2) continue;
+      const r = Math.max(0.4, all[i + 3] * u), p = paths[Math.min(LEVELS - 1, Math.floor(((all[i + 4] - 0.18) / 0.62) * LEVELS))];
+      p.moveTo(sx + r, sy); p.arc(sx, sy, r, 0, Math.PI * 2);
+    }
+    paths.forEach((p, i) => { ctx.fillStyle = rgba(colour, (0.18 + ((i + 0.5) / LEVELS) * 0.62) * strength); ctx.fill(p); });
+  }
+  private sky: Kept | null = null;
 
   /** One tile of dust: a scatter of faint far-off stars, repeated across the picture. */
   private dustTile(unit: number, colour: string): OffscreenCanvas {
@@ -144,7 +223,21 @@ export class StarBackdrop {
     if (!parts.nebula) { ctx.restore(); return; }
 
     // Clouds belong to the map: they move, turn and grow with it.
-    if (look.num('background.nebula') > 0) {
+    // (D6000) In 3D the sky is all round the map and turns with the camera; it takes over from the flat one as the map is laid back.
+    const deep = view.deep ? Math.min(1, view.deep.near * 600) : 0;
+    if (deep) {
+      ctx.save();
+      if (frame) ctx.setTransform(frame);
+      if (look.num('background.nebula') > 0) {
+        ctx.globalAlpha = deep; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(this.skyImage(view, look, 128, Math.max(8, Math.round((128 * view.height) / view.width))), 0, 0, view.width, view.height);
+        ctx.globalAlpha = 1;
+      }
+      if (look.num('background.dust') > 0) this.drawFarStars(ctx, view, look.str('background.dustColour'), Math.min(1, look.num('background.dust') * 1.6) * deep);
+      ctx.restore();
+    }
+    if (look.num('background.nebula') > 0 && deep < 1) {
+      ctx.globalAlpha = 1 - deep;
       const turned = !!view.rotation, all = cornerReach(view);
       const f = turned ? { x: cx - reach, y: cy - reach, w: 2 * reach, h: 2 * reach } : own;
       const [a0, b0, a1, b1] = turned ? [cx - all, cy - all, cx + all, cy + all] : [0, 0, view.width, view.height];
@@ -155,11 +248,12 @@ export class StarBackdrop {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.nebulaImage(view, look, x0, y0, w, h, i1 - i0, j1 - j0), x0, y0, w, h);
+      ctx.globalAlpha = 1;
     }
 
     // Dust is far behind the map: it slides a third as fast when the camera moves, and does not grow when it zooms.
     const dust = look.num('background.dust');
-    if (dust > 0) {
+    if (dust > 0 && deep < 1) {
       const tile = this.dustTile(u, look.str('background.dustColour'));
       const pk = `${this.dust!.key}`;
       if (!this.dustPattern || this.dustPattern.key !== pk) this.dustPattern = { key: pk, pattern: ctx.createPattern(tile, 'repeat') };
@@ -168,7 +262,7 @@ export class StarBackdrop {
         const [tx, ty] = view.projection.translate();
         const wrap = (v: number): number => ((v % tile.width) + tile.width) % tile.width;
         p.setTransform(new DOMMatrix().translate(wrap((tx - cx) * 0.3 + cx), wrap((ty - cy) * 0.3 + cy)));
-        ctx.globalAlpha = Math.min(1, dust * 1.6);
+        ctx.globalAlpha = Math.min(1, dust * 1.6) * (1 - deep);
         ctx.fillStyle = p;
         ctx.fillRect(-far, -far, view.width + 2 * far, view.height + 2 * far);
         ctx.globalAlpha = 1;
@@ -235,7 +329,7 @@ export function columnName(i: number): string {
  * direction of the galactic centre is marked beyond the edge: `towards` is that direction on the map
  * ([right, up]; the top unless the map has been turned).
  */
-export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number]> = []): void {
+export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number]> = [], written: Written[] | null = null): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
@@ -257,6 +351,12 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   ctx.textBaseline = 'bottom';
   ctx.setLineDash(dashOf(look.str('grid.dash'), u));
   const text = (ly: number): string => `${Number(ly.toFixed(1))} ly`;
+  // (D6000) What is written on the grid of a map seen in 3D is kept back, to stand upright there.
+  const write = (t: string, x: number, y: number): void => {
+    if (!written) { ctx.fillText(t, x, y); return; }
+    const { font, fillStyle, textAlign, textBaseline } = ctx;
+    written.push({ x, y, draw: (g) => { g.font = font; g.fillStyle = fillStyle; g.textAlign = textAlign; g.textBaseline = textBaseline; g.fillText(t, 0, 0); } });
+  };
 
   if (kind === 'rings') {
     const n = Math.max(1, Math.floor(radiusLy / gap + 1e-9));
@@ -275,7 +375,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
           const a = (deg * Math.PI) / 180, x = o[0] + r * Math.sin(a) + 4 * u, y = o[1] - r * Math.cos(a) - 2 * u;
           if (free(x, y)) { at = [x, y]; break; }
         }
-        ctx.fillText(t, at[0], at[1]);
+        write(t, at[0], at[1]);
       }
     }
     if (look.on('grid.spokes')) {
@@ -322,12 +422,12 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
       for (let i = Math.ceil(x0 / s - 0.5); i <= Math.floor(x1 / s - 0.5); i++) {
         const mx = (i + 0.5) * s, top = -Math.sqrt(Math.max(0, edge * edge - mx * mx));
         if (i + n < 0 || i + n >= 2 * n) continue;
-        ctx.fillText(columnName(i + n), o[0] + mx, o[1] + Math.max(top, y0) + 10 * u);
+        write(columnName(i + n), o[0] + mx, o[1] + Math.max(top, y0) + 10 * u);
       }
       for (let j = Math.ceil(y0 / s - 0.5); j <= Math.floor(y1 / s - 0.5); j++) {
         const my = (j + 0.5) * s, left = -Math.sqrt(Math.max(0, edge * edge - my * my));
         if (j + n < 0 || j + n >= 2 * n) continue;
-        ctx.fillText(String(j + n + 1), o[0] + Math.max(left, x0) + 12 * u, o[1] + my);
+        write(String(j + n + 1), o[0] + Math.max(left, x0) + 12 * u, o[1] + my);
       }
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
@@ -350,7 +450,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
         for (let m = 0; m < 12; m++) {
           const a = ((-90 + 15 + 30 * m) * Math.PI) / 180, x = Math.cos(a) * r, y = Math.sin(a) * r;
           if (k === 1 && m % 3) continue; // the smallest ring is too narrow for twelve names
-          if (inFrame(x, y)) ctx.fillText(`${columnName(k - 1)} ${m + 1}`, o[0] + x, o[1] + y);
+          if (inFrame(x, y)) write(`${columnName(k - 1)} ${m + 1}`, o[0] + x, o[1] + y);
         }
       }
     } else if (kind === 'square' && s >= 40 * u) {
@@ -358,7 +458,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
       for (let i = Math.floor(x0 / s); i <= Math.ceil(x1 / s); i++) for (let j = Math.floor(y0 / s); j <= Math.ceil(y1 / s); j++) {
         const x = (i + 0.5) * s, y = (j + 0.5) * s;
         if (i + n < 0 || i + n >= 2 * n || j + n < 0 || j + n >= 2 * n || !inFrame(x, y)) continue;
-        ctx.fillText(`${columnName(i + n)}${j + n + 1}`, o[0] + x, o[1] + y);
+        write(`${columnName(i + n)}${j + n + 1}`, o[0] + x, o[1] + y);
       }
     } else if (kind === 'hex' && s >= 40 * u) {
       const a = s / Math.sqrt(3), colW = 1.5 * a, cols = Math.ceil(edge / colW) + 1;
@@ -368,7 +468,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
         for (let j = Math.floor((y0 - shift) / s) - 1; j <= Math.ceil((y1 - shift) / s) + 1; j++) {
           const x = i * colW, y = j * s + shift;
           if (i + cols < 0 || !inFrame(x, y)) continue;
-          ctx.fillText(`${columnName(i + cols)}${j + n + 1}`, o[0] + x, o[1] + y);
+          write(`${columnName(i + cols)}${j + n + 1}`, o[0] + x, o[1] + y);
         }
       }
     }
@@ -378,7 +478,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   if (look.on('grid.edge') && Math.abs(d - edge) <= half) {
     ctx.lineWidth = 1.6 * wide * u;
     ctx.beginPath(); ctx.arc(o[0], o[1], edge, 0, Math.PI * 2); ctx.stroke();
-    if (labels) ctx.fillText(text(radiusLy), o[0] + 4 * u, o[1] - edge - 2 * u);
+    if (labels) write(text(radiusLy), o[0] + 4 * u, o[1] - edge - 2 * u);
   }
   if (galactic && towards && look.on('grid.compass')) {
     // Beyond the edge on the side of the galactic centre, the arrow pointing outwards.
@@ -386,10 +486,13 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
     const far = view.projection([lon, lat]);
     const a = far ? Math.atan2(far[1] - o[1], far[0] - o[0]) : -Math.PI / 2;
     ctx.save();
-    ctx.translate(o[0] + Math.cos(a) * (edge + 24 * u), o[1] + Math.sin(a) * (edge + 24 * u));
-    ctx.rotate(a + Math.PI / 2);
     ctx.textAlign = 'center';
-    ctx.fillText('▲ galactic centre', 0, 0);
+    if (written) write('galactic centre', o[0] + Math.cos(a) * (edge + 24 * u), o[1] + Math.sin(a) * (edge + 24 * u));
+    else {
+      ctx.translate(o[0] + Math.cos(a) * (edge + 24 * u), o[1] + Math.sin(a) * (edge + 24 * u));
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillText('▲ galactic centre', 0, 0);
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -400,8 +503,8 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
  * to stand over and hang under. It fades in over the first few degrees of tilt. Drawn as part of the
  * flat picture (the canvas is set with applyFloor).
  */
-export function drawTable(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look): void {
-  const strength = look.num('depth.floor') * Math.min(1, view.tilt / TILT_BLEND);
+export function drawTable(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, lean = leanOf(view)): void {
+  const strength = look.num('depth.floor') * lean;
   const o = view.projection([0, 0]);
   if (!(strength > 0) || !o) return;
   const r = radiusLy / lightYearsPerPixel(view), colour = look.str('grid.colour');
@@ -423,7 +526,7 @@ export function drawTable(ctx: CanvasRenderingContext2D, view: View, radiusLy: n
  * the table and one below (broken), joined by four posts. Drawn straight on the frame.
  */
 export function drawLayerEdges(ctx: CanvasRenderingContext2D, view: View, cfg: { radiusLy: number; slabHeight: number; slabReach: number }, look: Look): void {
-  const lean = Math.min(1, view.tilt / TILT_BLEND);
+  const lean = leanOf(view);
   const o = view.projection([0, 0]);
   if (!(lean > 0) || !o) return;
   const u = view.unit, r = cfg.radiusLy / lightYearsPerPixel(view);
@@ -432,6 +535,21 @@ export function drawLayerEdges(ctx: CanvasRenderingContext2D, view: View, cfg: {
   ctx.save();
   ctx.strokeStyle = rgba(colour, alpha);
   ctx.lineWidth = 1.2 * u;
+  if (view.deep) {
+    // (D6000) In 3D: the same two outlines and posts, seen in perspective.
+    const at = (a: number, h: number): [number, number] | null => { const q = deepPoint(view, cfg.radiusLy * Math.cos(a), cfg.radiusLy * Math.sin(a), h); return q && [q[0], q[1]]; };
+    for (const h of [top, bottom]) {
+      ctx.setLineDash(h === bottom ? [6 * u, 5 * u] : []);
+      ctx.beginPath();
+      let down = false;
+      for (let i = 0; i <= 120; i++) { const q = at((i * Math.PI) / 60, h); if (!q) { down = false; continue; } if (down) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); down = true; }
+      ctx.stroke();
+    }
+    ctx.setLineDash([2 * u, 4 * u]);
+    for (let i = 0; i < 4; i++) { const p = at((i * Math.PI) / 2, top), q = at((i * Math.PI) / 2, bottom); if (p && q) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } }
+    ctx.restore();
+    return;
+  }
   for (const h of [top, bottom]) {
     ctx.save();
     ctx.translate(0, -h * view.rise);

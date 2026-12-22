@@ -773,6 +773,11 @@ export function reframeStarMap(world: World, spaceId: string, rf: Reframe, o: { 
         const c = k.camera;
         if (!c || typeof c.lon !== 'number' || typeof c.lat !== 'number') return k;
         const [lon, lat] = lonLat(c.lon, c.lat);
+        // (D6000) A camera in 3D circles a point in space, which moves as a star there would.
+        if (typeof c.eye === 'number' || typeof c.height === 'number') {
+          const [x, y, z] = reframePoint(rf, [...lonLatToPlane(c.lon, c.lat), typeof c.height === 'number' ? c.height : 0]), at = planeToLonLat(x, y);
+          return { ...k, camera: { ...c, lon: at[0], lat: at[1], height: r3(z), rotation: Math.round(wrapDeg((typeof c.rotation === 'number' ? c.rotation : 0) + turn) * 1e6) / 1e6 } };
+        }
         return { ...k, camera: { ...c, lon, lat, rotation: Math.round(wrapDeg((typeof c.rotation === 'number' ? c.rotation : 0) + turn) * 1e6) / 1e6 } };
       });
       const cues = Array.isArray(shot.cues) ? (shot.cues as Array<Record<string, unknown>>).map((c) => {

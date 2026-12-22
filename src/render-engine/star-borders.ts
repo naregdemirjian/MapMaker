@@ -1,7 +1,7 @@
 // How the territories of a star map are drawn: the shapes come from star-borders/scene.ts (worked out
 // in light-years on the map itself); here they are only placed on the screen and painted. Like every
 // other part of the renderer, nothing here is stored: the same scene and view always give the same picture.
-import type { View } from './camera.ts';
+import { deepPoint, type View } from './camera.ts';
 import { LY_PER_UNIT } from '../world-model/star-map.ts';
 import type { BorderScene, ScenePower } from '../star-borders/scene.ts';
 import type { Motion } from '../star-borders/motion.ts';
@@ -39,6 +39,20 @@ interface Mapping { tx: number; ty: number; k: number }
 function mappingOf(view: View): Mapping {
   const [tx, ty] = view.projection.translate();
   return { tx, ty, k: view.projection.scale() / LY_PER_UNIT };
+}
+
+/** (D6000) A name's line as a map seen in 3D shows it: in pixels of the picture, y upwards; null where it runs behind the camera or is too short to follow. */
+function lineInSight(line: NameLine, view: View, k: number): NameLine | null {
+  const n = line.at.length, pts = new Float64Array(2 * n), at = new Float64Array(n), room = new Float32Array(n), d = view.deep!;
+  for (let i = 0; i < n; i++) {
+    const q = deepPoint(view, line.pts[2 * i], line.pts[2 * i + 1], 0);
+    if (!q) return null;
+    pts[2 * i] = q[0]; pts[2 * i + 1] = -q[1];
+    if (i) at[i] = at[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]);
+    // Room for the letters: between what there is across the picture and what there is into it, which looks shorter.
+    room[i] = line.room[i] * k * q[2] * Math.sqrt(Math.max(0.15, Math.abs(d.toward[2])));
+  }
+  return at[n - 1] > 1 ? { ...line, pts, at, room } : null;
 }
 
 /**
@@ -782,26 +796,32 @@ export class StarBorderPainter {
   names(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, avoid: Array<[number, number]> = []): { curved: CurvedName[]; flat: BorderLabel[] } {
     const m = mappingOf(view), u = view.unit, curved: CurvedName[] = [], flat: BorderLabel[] = [];
     if (!scene.settings.names) return { curved, flat };
-    const at = (p: [number, number]): [number, number] => [m.tx + p[0] * m.k, m.ty - p[1] * m.k];
+    // (D6000) In 3D a name keeps to the line its territory has on the picture, its letters upright and as large as what is there looks.
+    const deep = !!view.deep;
+    const near = (p: [number, number]): number => (deep ? deepPoint(view, p[0], p[1], 0)?.[2] ?? 0 : 1);
+    const at = (p: [number, number]): [number, number] => { if (!deep) return [m.tx + p[0] * m.k, m.ty - p[1] * m.k]; const q = deepPoint(view, p[0], p[1], 0); return q ? [q[0], q[1]] : [-1e5, -1e5]; };
     /** The largest size at which a name fits across a shape that is `depth` light-years deep at its middle. */
-    const fit = (text: string, depth: number, max: number, min: number): number => {
-      const room = depth * m.k * 1.7;
-      return Math.max(min * u, Math.min(max * u, room / Math.max(2, text.length * 0.56)));
+    const fit = (text: string, depth: number, max: number, min: number, k = 1): number => {
+      const room = depth * m.k * k * 1.7;
+      return Math.max(min * u, Math.min(max * u * k, room / Math.max(2, text.length * 0.56)));
     };
     const lift = luminance(look.str('background.colour')) > 0.35 ? -1 : 1;
     const font = fontCss(look.get('territory.nameFont')), small = fontCss(look.get('names.font'));
     const weight = Number(look.str('territory.nameWeight')) || 600, upper = look.str('territory.nameCase') === 'upper';
     const spacing = look.num('territory.nameSpacing'), tone = look.num('territory.nameTone'), opacity = look.num('territory.nameOpacity');
     const halo = look.str('background.colour'), haloWidth = look.num('territory.nameHalo'), curve = look.on('territory.nameCurve');
-    const turn = (view.rotation * Math.PI) / 180;
+    const turn = deep ? 0 : (view.rotation * Math.PI) / 180;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    const stars = avoid.map(at);
+    const stars = deep ? [] : avoid.map(at);
     for (const p of scene.powers) {
       if (p.hidden || !p.territory.anchor || !p.name) continue;
       const pl = look.power(p.id, p.color);
       if (pl.name !== 'never') {
         const text = upper ? p.name.toUpperCase() : p.name, colour = toned(pl.colour, tone);
-        const line = this.line(scene, p, curve);
+        const flatLine = this.line(scene, p, curve), line = deep ? flatLine && lineInSight(flatLine, view, m.k) : flatLine;
+        // (A line on the picture is measured in its pixels, y upwards; one on the map in light-years.)
+        const M = deep ? { tx: 0, ty: 0, k: 1 } : m, kn = line && deep ? near(p.territory.anchor) : 1;
+        const on = (q: [number, number]): [number, number] => [M.tx + q[0] * M.k, M.ty - q[1] * M.k];
         const chars = [...text];
         let done = false;
         if (line && chars.length > 1 && line.at.length > 2) {
@@ -809,11 +829,11 @@ export class StarBorderPainter {
           ctx.font = `${weight} 100px ${font}`;
           const widths = chars.map((ch) => ctx.measureText(ch).width / 100);
           const sum = widths.reduce((a, b) => a + b, 0), gaps = chars.length - 1;
-          const most = 46 * u * pl.nameSize;
+          const most = 46 * u * pl.nameSize * kn;
           let best: { size: number; from: number; to: number; length: number } | null = null;
           for (const share of [0.3, 0.42, 0.55, 0.7, 0.85]) {
-            const sp = nameSpan(line, share), L = sp.length * m.k;
-            const size = Math.min(most, 1.5 * sp.room * m.k, (0.9 * L) / (sum + spacing * gaps));
+            const sp = nameSpan(line, share), L = sp.length * M.k;
+            const size = Math.min(most, 1.5 * sp.room * M.k, (0.9 * L) / (sum + spacing * gaps));
             if (!best || size > best.size * 1.03) best = { size, from: sp.from, to: sp.to, length: L };
           }
           // (starmap-104) A name bent along a small territory only when it can be read; else the plain label.
@@ -823,8 +843,8 @@ export class StarBorderPainter {
             const natural = size * (sum + spacing * gaps);
             const wanted = Math.max(natural, Math.min(best.length * 0.62, size * (sum + (spacing + 1.1) * gaps)));
             const gap = (wanted - size * sum) / gaps;
-            const middle = ((line.at[best.from] + line.at[best.to]) / 2) * m.k;
-            const mid = pointAlong(line, middle / m.k);
+            const middle = ((line.at[best.from] + line.at[best.to]) / 2) * M.k;
+            const mid = pointAlong(line, middle / M.k);
             // Read from left to right as the picture is finally turned.
             const back = Math.cos(-mid.angle + turn) < 0;
             const place = (shift: number): CurvedName['glyphs'] => {
@@ -832,9 +852,9 @@ export class StarBorderPainter {
               let d = -wanted / 2;
               chars.forEach((ch, i) => {
                 const w = widths[i] * size, centre = d + w / 2;
-                const q = pointAlong(line, (middle + (back ? -centre : centre)) / m.k);
+                const q = pointAlong(line, (middle + (back ? -centre : centre)) / M.k);
                 const a = -q.angle + (back ? Math.PI : 0);
-                const [sx, sy] = at([q.x, q.y]);
+                const [sx, sy] = on([q.x, q.y]);
                 out.push({ ch, x: sx - Math.sin(a) * shift, y: sy + Math.cos(a) * shift, angle: a });
                 d += w + gap;
               });
@@ -865,7 +885,7 @@ export class StarBorderPainter {
         }
         if (!done) {
           const [x, y] = at(p.territory.anchor);
-          flat.push({ text, x, y, size: fit(text, p.territory.depth, 30 * pl.nameSize, 11), color: colour, spacing: Math.min(spacing, 0.2), major: true, font, weight, opacity, halo, haloWidth });
+          flat.push({ text, x, y, size: fit(text, p.territory.depth, 30 * pl.nameSize, 11, near(p.territory.anchor)), color: colour, spacing: Math.min(spacing, 0.2), major: true, font, weight, opacity, halo, haloWidth });
         }
       }
       for (const s of p.territory.sectors) {
