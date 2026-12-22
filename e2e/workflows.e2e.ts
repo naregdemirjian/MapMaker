@@ -3491,14 +3491,33 @@ try {
     assert.equal(now.craters, was.craters + 1, 'its crater in the terrain');
     const journal = () => page.evaluate(() => (window as any).__mapmaker.store.journal) as Promise<{ undoLabel: string | null; redoLabel: string | null }>;
     assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)', 'one step, named after it');
-    // The day after: ruined ground where it struck.
+    // (D13004, D13005) A new one is a Symbol: its sign where it struck, nothing of it as colours; each part of it
+    // told to lie where its nature puts it, by the new ways.
+    const looks = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, th = [...(window as any).__disasterLooks.things(s.world)].at(-1); return { look: th?.look, symbols: (window as any).__disasterLooks.lastLooks.symbols as number, colours: s.renderer.lastFields.filter((f: any) => f.drawn > 0).length }; });
+    await page.waitForFunction(() => (window as any).__disasterLooks.lastLooks.symbols > 0);
+    let seen = await looks();
+    assert.deepEqual([seen.look.appearance, seen.look.ground, seen.look.ways, seen.symbols, seen.colours], ['symbol', 'nature', 4, 1, 0], 'placed as a Symbol');
+    let px = await pixelAt(site);
+    for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) <= 30; i++) { await page.waitForTimeout(100); px = await pixelAt(site); }
+    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) > 30, `its sign shows where it struck (${px} against ${plain})`);
+    await h.screenshot('disaster-meteor-symbol');
+    // Its conditions as colours, chosen in its panel (one step): the day after, ruined ground where it struck.
+    await page.getByTestId('disaster-panel').waitFor();
+    await page.getByTestId('disaster-look-before').click();
+    await h.saved();
     await h.setDate('2 January 1450');
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.some((f: any) => f.drawn > 0));
-    let px = await pixelAt(site);
+    seen = await looks();
+    assert.deepEqual([seen.look.appearance, seen.symbols], [undefined, 0], 'no sign: its conditions');
+    px = await pixelAt(site);
     for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) <= 30; i++) { await page.waitForTimeout(100); px = await pixelAt(site); }
     assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) > 30, `the blast shows (${px} against ${plain})`);
     await h.screenshot('disaster-meteor');
-    // One undo takes it all back.
+    // One undo gives it its Symbol again; one more takes it all back.
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal((await looks()).look.appearance, 'symbol');
+    assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)');
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual(await state(), was);
