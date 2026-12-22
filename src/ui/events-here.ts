@@ -9,9 +9,14 @@ export function listedHere(e: EventRow): boolean {
   return !isBaseEvent(e.id) && (!store.engine || store.engine.lists(e));
 }
 
-/** The events listed in the timeline being viewed, in order of their start. */
+const kept = new WeakMap<object, { key: string; list: EventRow[] }>();
+
+/** The events listed in the timeline being viewed, in order of their start (kept until an event or a branch changes, D150: a list to read, never to change). */
 export function eventsHere(): EventRow[] {
   const w = store.world;
   if (!w) return [];
-  return w.all('event').filter(listedHere).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+  const key = `${w.serial}|${w.tableRevision('event')}|${w.tableRevision('branch')}|${store.branch}|${store.engine ? 1 : 0}`;
+  let k = kept.get(w);
+  if (k?.key !== key) kept.set(w, (k = { key, list: w.all('event').filter(listedHere).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms) }));
+  return k!.list;
 }

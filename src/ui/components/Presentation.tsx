@@ -41,7 +41,7 @@ import { startShotExport, startSeveralExport, SEVERAL, ShotExportPlace, exportUn
 import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
 import { PAGES, presents } from '../shell/studios.ts';
-import { shotsInOrder, settingsOf, chooseShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, askMp4, exportedAt, noteExported, useShotPictures, shotToOpen } from '../shot-actions.ts';
+import { shotsInOrder, settingsOf, chooseShot, goToShot, openShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, askMp4, exportedAt, noteExported, useShotPictures, shotToOpen } from '../shot-actions.ts';
 import { Icon } from './Icon.tsx';
 import { asRow } from '../rows.ts';
 
@@ -92,7 +92,14 @@ export function ShotsPanel() {
   const w = s.world!;
   const shots = shotsInOrder(w);
   const exportPage = s.pageNow() === 'export';
+  // (D674) In the other rooms the same list: a click goes to where and when the shot begins, a double-click opens it in Presentation.
+  const here = s.mode === 'present';
   const pictures = useShotPictures();
+  // (There a new shot is of what is in view: the event chosen, else the date viewed; it is said, with the way to it.)
+  const make = (whole: boolean) => {
+    const id = whole ? wholeHistoryShot() : createShot(here || s.selection?.kind === 'event' ? undefined : 'date');
+    if (id && !here) s.result(`The shot “${s.world!.get('sequence', id)?.name ?? ''}” is ready.`, { label: 'Open in Presentation', run: () => openShot(id) });
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -103,29 +110,29 @@ export function ShotsPanel() {
   const mapOf = (sh: { settings: string }) => settingsOf(sh)?.spaceId ?? '';
   const many = new Set(shots.map(mapOf)).size > 1;
   return (
-    <div className="shots-panel">
+    <div className="shots-panel" data-testid="shots-panel">
       <section className="section">
         {/* (present-65) The tab says "Shots": only the two buttons here. (present-80) On the Export page, none: what each was exported. */}
-        {!exportPage && <div className="section-head shots-head"><span /><span>
-          <button className="small" onClick={() => wholeHistoryShot()} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
-          <button className="small" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="list-new-shot">+ Shot</button>
+        {!exportPage && <div className="section-head shots-head plan-hide"><span /><span>
+          <button className="small" onClick={() => make(true)} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
+          <button className="small" onClick={() => make(false)} title={here ? NEW_SHOT_HINT : 'A shot of the event chosen; with none, a year from the date viewed, framed as the map is now'} data-testid="list-new-shot">+ Shot</button>
           {/* (words-35) A shot of the date viewed or of an event chosen by name, without choosing it elsewhere first. */}
           <button className="small list-more icon-only" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from"><Icon name="down" size={12} /></button>
         </span></div>}
         <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
           {/* (D522, scale-27) Numbered by their place, apart from their names. */}
           {shots.map((sh, i) => (
-            <div {...asRow} key={sh.id} className={`row shot-row ${s.shotId === sh.id ? 'sel' : ''} ${over === sh.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={sh.id}
+            <div {...asRow} data-looks="" key={sh.id} className={`row shot-row ${s.shotId === sh.id ? 'sel' : ''} ${over === sh.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={sh.id}
               draggable={renaming !== sh.id}
               onDragStart={(e) => { setDragged(sh.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sh.name); }}
               onDragOver={(e) => { if (!dragged || dragged === sh.id) return; e.preventDefault(); e.stopPropagation(); setOver(sh.id); }}
               onDragLeave={() => setOver((o) => (o === sh.id ? null : o))}
               onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (dragged) moveShotTo(dragged, sh.id); setDragged(null); setOver(null); }}
               onDragEnd={() => { setDragged(null); setOver(null); }}
-              onClick={() => chooseShot(sh.id)}
-              onDoubleClick={() => setRenaming(sh.id)}
-              onContextMenu={(e) => { chooseShot(sh.id); openMenu(e, shotMenu(sh.id), sh.name); }}
-              title="Click to choose; double-click to rename; drag to put it elsewhere in the order; right-click for more">
+              onClick={() => (here ? chooseShot(sh.id) : goToShot(sh.id))}
+              onDoubleClick={() => (here ? setRenaming(sh.id) : openShot(sh.id))}
+              onContextMenu={(e) => { if (here) chooseShot(sh.id); openMenu(e, [...(here ? [] : [{ label: 'Open in Presentation ↗', testId: 'shot-open', run: () => openShot(sh.id) } satisfies MenuItem]), ...shotMenu(sh.id)], sh.name); }}
+              title={here ? 'Click to choose; double-click to rename; drag to put it elsewhere in the order; right-click for more' : 'Click: the map where and when it begins; double-click: open it in Presentation; right-click for more'}>
               {pictures[sh.id] ? <img className="shot-pic" src={pictures[sh.id]} alt="" /> : <span className="shot-pic none" />}
               <span className="shot-no">{i + 1}</span>
               <span className="shot-row-text">

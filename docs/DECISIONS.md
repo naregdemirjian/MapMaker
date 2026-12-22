@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D674. The workflow, stage 2: the same five lists in every room, with the Story list (22 December 2026)
+
+**Files of other areas touched:** the Timeline page's first layout and its Groups panel (gone into the Story list), the Looks page's left
+column (320 px, the five lists beside Library), Presentation's Shots panel, the dock itself; `test/dock.test.ts`, `test/studios.test.ts`.
+
+**Why.** D656, ideas 9 to 15: each room had lists of its own, under other names and in other places (History four tabs, Map Studio two
+groups, the Timeline "Groups" and "Types"), so nothing had one place to be remembered by.
+
+**What.** Story, Cast, Maps, Shots, Notes: one group of tabs, 300 px wide, at the left of every room, the one the room is for in front (Maps in
+Map Studio, Cast in History and Looks, Story under a small map in the corner in the Timeline, Shots in Presentation). On a flat map Layers stands
+before them. Types, Branches, Statistics, Calendar and every list there was still open beside them (≡, Window).
+**The Story list** (`src/ui/panels/Story.tsx`; its rows `src/ui/story-rows.ts`, pure and tested) is the table of contents: chapters inside chapters
+with their years, their events, the themes, what waits unsorted; or every event by date. A click chooses a chapter (its page in
+Properties: `ChapterPage.tsx`) and opens it, a double-click goes into it; dragged: an event to a chapter (Ctrl: there too), a chapter above or into
+another. The line of the date viewed stands among the events; years red where that date lies in them. In Presentation the date is the
+shot's, and a click on an event goes to its moment in the shot, or says which shot has it. **Cast**: countries, characters, cities, areas, parts that
+fold. **Maps**: the maps, the layers of the one viewed under them. **Shots** outside Presentation: a click goes to the place and date the shot begins
+with. **Notes**: Plan's notes, newest first (so the plan's separate notes and to-dos, stage 5, are not built: Plan is that).
+
+**Kept layouts.** One never touched becomes the new first one. One arranged by hand stays, "Events" and "Groups" become Story where they stood,
+and the five are put in once, where its lists are; closed after that they stay closed (`organiser` in what is kept).
+
+**Differences from the plan, and why.** All five stay in Plan beside the timeline only, to look things up; elsewhere the left column goes as Plan
+wants. The Looks page keeps its own six (Library first). A group of five tabs or more has no × on each (the menu closes them): the names came first.
+Star maps' own screen has them later (idea 65).
+
+**Checked.** 9 new tests, all 1,627 ordinary ones on the joined copy, and in the app every room, each list, every drag and key, Plan, a window of 1,000 × 640, a star map, a
+town, a planet; on 1,000 events in 32 chapters: a day's step 22 ms in the Timeline and 54 in History, going into a chapter 53 to 59, the filter 35 to 55,
+scrolling 17 ms a frame (56 rows drawn). Mended on the way: a new chapter is chosen; the list comes to what is chosen when turned between chapters and dates.
+
+**Not yet.** Countries now, gone and to come, with their land drawn small (D675); pictures on the maps' and shots' rows.
+
 ### D673. The workflow, stage 1: chapters, and going into one (22 December 2026)
 
 **Files of other areas touched:** the timeline and the story line (words, the keys of what is kept, new events' chapters), the Looks

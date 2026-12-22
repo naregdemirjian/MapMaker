@@ -15,6 +15,8 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { HelpNote } from '../components/Help.tsx';
 import { editLook } from '../look-edit.ts';
+import { makeLook, type Wearer } from '../../domain/looks-store.ts';
+import { PART_LOOKS, fromPreset } from '../../domain/part-looks.ts';
 import { recentDesigned } from '../looks-stage.ts';
 import type { World } from '../../world-model/world.ts';
 import type { MenuItem } from '../store.ts';
@@ -136,16 +138,16 @@ function stackOf(w: World, sel: ReturnType<typeof useStore>['selection']): Count
 }
 
 /** The stack saved as a look of its own (D250): in the Effects panel, under Saved looks, to give to anything. */
-async function saveAsEffect(look: CountryLook, of: string) {
+async function saveAsEffect(look: CountryLook, of: string, at: Wearer) {
   const name = await store.askText('Save this look', 'Its name in the Effects panel, under Saved looks (for example "Raised, gold edge")', of, 'Save');
   if (!name) return;
-  const pid = store.execute((wd) => cmd.saveLookPreset(wd, name, look));
+  const pid = store.execute((wd) => makeLook(wd, PART_LOOKS.country, name, fromPreset(look), at));
   if (pid === undefined) return;
   if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved');
   store.openPanel('effects');
   // (Scrolled to, where the folder runs on below the panel's edge.)
-  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-testid="effect-saved:${pid}"]`)?.scrollIntoView({ block: 'nearest' })));
-  store.result(`Saved as "${name.trim()}", under Saved looks.`, { label: 'Show it', run: () => { if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved'); store.openPanel('effects'); requestAnimationFrame(() => document.querySelector(`[data-testid="effect-saved:${pid}"]`)?.scrollIntoView({ block: 'nearest' })); } });
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-testid="effect-named:${pid}"]`)?.scrollIntoView({ block: 'nearest' })));
+  store.result(`Saved as "${name.trim()}", under Saved looks.`, { label: 'Show it', run: () => { if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved'); store.openPanel('effects'); requestAnimationFrame(() => document.querySelector(`[data-testid="effect-named:${pid}"]`)?.scrollIntoView({ block: 'nearest' })); } });
 }
 
 /** The name of something designed before, for the list of the last ones. */
@@ -245,7 +247,7 @@ export function LookPartsPanel() {
           )}
           {/* (looks-80) Shown once there are effects of its own to save. */}
           {(sel?.kind === 'entity' || sel?.kind === 'group') && what.kind !== 'City' && what.kind !== 'Person' && !!stack?.effects.length && (
-            <button className="small parts-save" onClick={() => stack && void saveAsEffect(stack, `${what.name}'s look`)}
+            <button className="small parts-save" onClick={() => stack && void saveAsEffect(stack, `${what.name}'s look`, { on: sel!.kind, id: (sel as { id: string }).id, layer: s.layerId || undefined })}
               title="Its effects (with its elevation and opacity) saved as a look of its own, under Saved looks, to give to anything" data-testid="parts-panel-save-effect">Save this look…</button>
           )}
         </>

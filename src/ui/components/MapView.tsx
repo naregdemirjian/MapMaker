@@ -96,6 +96,7 @@ import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
 import { previewWorld, litWorld, looksMenu, chosenLookMenu, hereMenu } from '../looks-stage.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
+import { boxInHand, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -779,7 +780,7 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi) : null;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
@@ -1033,6 +1034,7 @@ export function MapView() {
       ctx.restore();
     }
     ringChosen(ctx, v);
+    lightWearers(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);
@@ -1795,6 +1797,8 @@ export function MapView() {
       } else drag.current = { kind: 'selbox', x: p[0], y: p[1], cx: p[0], cy: p[1], moved: 0 };
       return;
     }
+    // (D7006) A look in hand: a press gives it, a drag moves the map; nothing on it is picked up.
+    if (!presentation && e.button === 0 && s.tool === 'select' && lookInHand()) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // The drawing chosen in the Looks studio (D252): with Select, one of its points or handles picked up and moved.
     if (!presentation && e.button === 0 && s.tool === 'select' && s.pageNow() === 'looks') {
       const dn = drawingNow();
@@ -2211,6 +2215,7 @@ export function MapView() {
     // Several countries chosen (D189): those the box touches (a click with Shift: the country there).
     if (d.kind === 'selbox') {
       // (D7005) With a city, a person, an area, a line or a point chosen: those of its kind in the box.
+      if (boxInHand(view, [d.x, d.y, p[0], p[1]], () => (d.moved >= 4 ? ownersInRect(mapAt(), [d.x, d.y, p[0], p[1]]) : [ownerAtScreen(mapAt(), d.x, d.y)]).filter((x): x is string => !!x && isCountry(x)))) { force((n) => n + 1); return; }
       if (boxPress(view, [d.x, d.y, p[0], p[1]])) { force((n) => n + 1); return; }
       const found = d.moved >= 4 ? ownersInRect(mapAt(), [d.x, d.y, p[0], p[1]]) : [ownerAtScreen(mapAt(), d.x, d.y)].filter((x): x is string => !!x);
       chooseCountries(found.filter(isCountry));
@@ -2292,6 +2297,7 @@ export function MapView() {
     }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
       // (D7001) On the Looks page: the thing pressed itself, a border too, opened in the panel.
+      if (pressesNow() && !flatTakes() && pressInHand(thingsUnder(view, [d.startX, d.startY]))) return;
       if (pressesNow() && !flatTakes()) { pressUnder(thingsUnder(view, [d.startX, d.startY], riverAt(d.startX, d.startY)), e.altKey); return; }
       // An area, line or point under the pointer is chosen (the topmost drawn).
       const [ux, uy] = rotatePoint(d.startX, d.startY, view.cx, view.cy, -view.rotation);

@@ -15,6 +15,8 @@ import { nameMatches } from '../name-match.ts';
 import { showOnMap } from '../go-there.ts';
 import { DesignButton } from '../panels/Looks.tsx';
 import { useStore, store, type PendingEdit } from '../store.ts';
+import { holds, seenWorld, staged } from '../look-itself.ts';
+import { NotHeld, Yours } from '../panels/look/Yours.tsx';
 import { toolIfHere } from '../tools.ts';
 import { Row, Check, Num, Percent } from './LookFields.tsx';
 import { editLook } from '../look-edit.ts';
@@ -284,7 +286,7 @@ function AnimSelect({ kind, value, onChange, testId }: { kind: FeatureKind; valu
  */
 export function FeatureLookSection({ id, part }: { id: string; part?: string }) {
   const s = useStore(), many = useMany();
-  const w = s.lookWorld!;
+  const w = seenWorld(s)!;
   const f = w.get('feature', id);
   if (!f) return null;
   const layer = w.get('layer', f.layer_id);
@@ -298,14 +300,16 @@ export function FeatureLookSection({ id, part }: { id: string; part?: string }) 
   const arrowLook = kind === 'line' && st.look === 'arrow';
   const owners = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
   // (D7001) `part`: only the settings of that part of it (none given: all of them).
-  const has = (p: string) => !part || part === p;
+  const has = (p: string) => (!part || part === p) && (part === undefined || p === 'name' || p === 'ends' || holds(s, p));
   const pick = (value: string, put: (v: string) => void, testId: string, options: Array<[string, string]>) => <select value={value} onChange={(ev) => put(ev.target.value)} data-testid={testId}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
   return (
     <div className="lk-fields">
-      {!has('name') && !has('ends') || !part ? <Row label="Colour" set={['style', 'color']}>
+      {!holds(s, 'colour') && part !== 'name' && part !== 'ends' ? !staged(s)?.page && <NotHeld words="Colour" /> : !has('name') && !has('ends') || !part ? <Row label="Colour" set={['style', 'color']}>
         <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed>
-        {own.color && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); look({ color: undefined } as FeatureStyle); }} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
+        {own.color && !staged(s) && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); look({ color: undefined } as FeatureStyle); }} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
       </Row> : null}
+      <Yours />
+      {part && ['line', 'fill', 'symbol'].includes(part) && !holds(s, part) && <NotHeld words="The rest" />}
       {kind === 'line' && has('line') && !mixed && (
         <Row label="Drawn as" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself." set={['style', 'look']}>
           {pick(st.look ?? 'line', (x) => { const v = x as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }, 'feature-look', [['line', 'A line'], ['arrow', 'A campaign arrow'], ['missile', 'A missile (seen only in flight)']])}
@@ -318,7 +322,7 @@ export function FeatureLookSection({ id, part }: { id: string; part?: string }) 
       {kind === 'area' && has('fill') && <>
         <Row label="Strength (%)" title="0: the outline only" set={['style', 'fillOpacity']}><Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><Percent value={st.fillOpacity ?? 0.25} def={0.25} onCommit={(n) => look({ fillOpacity: n })} testId="feature-fill" /></Keyed></Row>
         <Row label="Pattern" set={['style', 'hatch']}>{pick(st.hatch ?? 'none', (v) => look({ hatch: v as FeatureStyle['hatch'] }), 'feature-hatch', [['none', 'None'], ['diagonal', 'Diagonal lines'], ['cross', 'Cross-hatched'], ['dots', 'Dots']])}</Row>
-        <Row label="Contested with" title="Claimed by another country or faction as well: drawn in stripes of both colours" set={['style', 'contested']}>{pick(st.contested ?? '', (v) => look({ contested: v }), 'feature-contested', [['', 'Nobody'], ...owners.filter((o) => o.id !== f.entity_id).map((o): [string, string] => [o.id, o.name])])}</Row>
+        {!staged(s) && <Row label="Contested with" title="Claimed by another country or faction as well: drawn in stripes of both colours" set={['style', 'contested']}>{pick(st.contested ?? '', (v) => look({ contested: v }), 'feature-contested', [['', 'Nobody'], ...owners.filter((o) => o.id !== f.entity_id).map((o): [string, string] => [o.id, o.name])])}</Row>}
       </>}
       {kind === 'line' && has('ends') && <>
         {!arrowLook && <Row label="Arrowhead" set={['style', 'arrow']}>{pick(st.arrow ?? 'none', (v) => look({ arrow: v as FeatureStyle['arrow'] }), 'feature-arrow', [['none', 'None'], ['end', 'At the end'], ['both', 'At both ends']])}</Row>}
