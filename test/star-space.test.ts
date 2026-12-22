@@ -22,12 +22,12 @@ test('the template "Deep space": first in the gallery, whole, and new maps still
   assert.ok(!themeProblem(deep));
   assert.deepEqual([deep.values['space.kind'], deep.values['stars.kind'], deep.values['territory.kind']], ['deep', 'lights', 'light']);
   const groups = galleryGroups(THEMES);
-  assert.deepEqual(groups.map((g) => [g.title, g.themes.length]), [['Templates', 1], ['Classic looks', 10]]);
+  assert.deepEqual([groups[0].title, groups[0].themes[0].id, groups[1].title, groups[1].themes.length], ['Templates', 'deep-space', 'Classic looks', 10]);
   assert.equal(DEFAULT_THEME, 'deep-field');
   assert.equal(NEW_MAP_THEME, 'deep-field', 'new maps change only in L5');
   assert.equal(newMapLook(), undefined);
   // No classic look draws Deep space, so none of them changes.
-  for (const t of THEMES.slice(1)) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
+  for (const t of groups[1].themes) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
 });
 
 test('every number of Deep space is a setting with a value, a range and plain words; its pages show only for it', () => {
