@@ -9,13 +9,14 @@ import { strikesOfThing } from '../render-engine/disaster-draw.ts';
 import { store } from './store.ts';
 import { makeView, type Camera } from '../render-engine/camera.ts';
 import { territoryPolygons } from '../domain/data-export.ts';
+import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import { add, fromStore, compare, toApproxYear, type Instant } from '../core-time/index.ts';
 import { eventsBox } from './event-places.ts';
 import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { countryLookOf, type Effect, type EffectWearer } from '../render-engine/country-look.ts';
 import { bearerOf, setWorn, wornBy, wornFrom, wornable, type Bearer } from '../domain/thing-looks.ts';
-import { parseJSON } from '../temporal-engine/engine.ts';
+import { parseJSON, type Engine } from '../temporal-engine/engine.ts';
 import { pressUnder, type Under } from './look-press.ts';
 import { givenEffect, withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
@@ -31,15 +32,30 @@ import { thingName, type GroupThing } from '../domain/group-commands.ts';
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
 
+/** The points of the land some hold together, worked out once for all of them. */
+function landPoints(w: World, engine: Engine, spaceId: string, layerId: string, t: Instant, keep: (owner: string) => boolean): Array<[number, number]> | null {
+  const arr = w.arrangements.get(spaceId), faces: number[] = [], out: Array<[number, number]> = [];
+  if (!arr) return null;
+  for (const [f, st] of engine.partitionState(spaceId, layerId, t)) if (st.value && keep(st.value)) faces.push(f);
+  if (!faces.length) return null;
+  const rings = parcelGeometry(arr).dissolve(faces);
+  if (rings) for (const ring of rings) for (const p of ring.parts) { const c = p.cycle; for (let i = p.from; i < p.to; i++) out.push([c.lon[i] + p.turn, c.lat[i]]); if (p.toFirst) out.push([c.lon[0] + p.turn + 360 * c.wind, c.lat[0]]); }
+  else for (const f of faces) for (const ring of arr.faceRingsLonLat(f)) for (const q of ring) out.push([q[0], q[1]]);
+  return out.length ? out : null;
+}
+/** (D7009) The points of several things: countries' land, cities and people, areas, lines and points. */
+function pointsOfThings(entities: readonly string[], features: readonly string[], t: Instant): Array<[number, number]> | null {
+  const s = store, w = s.world!, engine = s.engine!, ids = new Set(entities), pts = (ids.size && s.layerId && landPoints(w, engine, s.spaceId, s.layerId, t, (o) => ids.has(o))) || [];
+  if (ids.size) for (const c of engine.charactersAt(s.spaceId, t)) if (ids.has(c.entity)) pts.push([c.lon, c.lat]);
+  for (const id of features) for (const q of pointsAt({ kind: 'feature', id }, t) ?? []) pts.push(q);
+  return pts.length ? pts : null;
+}
+
 /** The points of what is chosen on the map at a date (longitude, latitude), or null where it is not there then. */
 export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
   const s = store, w = s.world, engine = s.engine;
   if (!w || !engine || !sel) return null;
-  const polysOf = (layerId: string, keep: (owner: string) => boolean) => {
-    const out: Array<[number, number]> = [];
-    for (const [owner, polys] of territoryPolygons(w, engine, s.spaceId, layerId, t)) if (keep(owner)) for (const p of polys) for (const ring of p) for (const q of ring) out.push([q[0], q[1]]);
-    return out.length ? out : null;
-  };
+  const polysOf = (layerId: string, keep: (owner: string) => boolean) => landPoints(w, engine, s.spaceId, layerId, t, keep);
   if (sel.kind === 'entity') {
     const e = w.get('entity', sel.id);
     if (!e) return null;
@@ -49,10 +65,8 @@ export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
   }
   if (sel.kind === 'group') {
     // (D7009: everything in it: its countries' land, its cities and people, its areas, lines and points.)
-    const h = heldWithin(w, sel.id), ids = new Set(h.entities), pts = (ids.size && s.layerId && polysOf(s.layerId, (o) => ids.has(o))) || [];
-    if (ids.size) for (const c of engine.charactersAt(s.spaceId, t)) if (ids.has(c.entity)) pts.push([c.lon, c.lat]);
-    for (const id of h.features) for (const q of pointsAt({ kind: 'feature', id }, t) ?? []) pts.push(q);
-    return pts.length ? pts : null;
+    const h = heldWithin(w, sel.id);
+    return pointsOfThings(h.entities, h.features, t);
   }
   if (sel.kind === 'layer') {
     const l = w.get('layer', sel.id);
@@ -115,7 +129,7 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     return strikePoints(th);
   }
   // (D7005) Several chosen: all of them that are there.
-  const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: tableOf(w, id), id }, s.time) ?? []) : pointsAt(sel, s.time);
+  const many = manyChosen()?.ids, here = many && 'id' in sel ? pointsOfThings(many.filter((id) => tableOf(w, id) === 'entity'), many.filter((id) => tableOf(w, id) === 'feature'), s.time) : pointsAt(sel, s.time);
   if (here?.length) return here;
   for (const t of candidateDates(sel, s.time)) {
     const pts = pointsAt(sel, t);
@@ -156,7 +170,7 @@ function cameraOnPoints(pts: Array<[number, number]>, which: Framing, width: num
   let w0 = Infinity, e0 = -Infinity, s0 = Infinity, n0 = -Infinity;
   // (Across 180°, the narrower way round.)
   const lons = pts.map(([x]) => x), shifted = lons.map((x) => (x < 0 ? x + 360 : x));
-  const span = (a: number[]) => Math.max(...a) - Math.min(...a);
+  const span = (a: number[]) => { let lo = Infinity, hi = -Infinity; for (const x of a) { if (x < lo) lo = x; if (x > hi) hi = x; } return hi - lo; };
   const use = span(shifted) < span(lons) - 1 ? shifted : lons;
   for (let i = 0; i < pts.length; i++) { w0 = Math.min(w0, use[i]); e0 = Math.max(e0, use[i]); s0 = Math.min(s0, pts[i][1]); n0 = Math.max(n0, pts[i][1]); }
   let lon = (w0 + e0) / 2;

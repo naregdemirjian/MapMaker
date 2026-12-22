@@ -24,12 +24,13 @@ test('by kind, before anything is unfolded: the whole map, then the kinds there 
 test('by looks: each with who wears it, what is set by hand, what is as the whole map', () => {
   assert.deepEqual(shown(source(), 'looks', '', ['lib:whole', 'lib:worn:lFaint', 'lib:hand:country']).slice(1), ['head:Countries 3', 'look:Faint', '    thing:Yuan', 'look:Frontier', '  head:Set by hand 1', '    thing:Tibet', '  head:As the whole map 1', 'head:Cities 1', '  head:As the whole map 1', 'head:Lines 1', '  head:As the whole map 1']);
 });
-test('by groups: a group in another under it, moved in; one folded hides them; what is in none last, folded', () => {
-  assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole']).slice(1), ['group:Khanates 4', '  look:Frontier', '  thing:Yuan', '  thing:Dadu', '  group:War 1', '    thing:Silk Road', 'group:Later 0', 'head:In no group 3']);
-  assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole', 'grp:g1', 'lib:loose']).slice(1), ['group:Khanates 4', 'group:Later 0', 'head:In no group 3', '  look:Faint', '  thing:Golden Horde', '  thing:Tibet']);
+test('by groups: a group in another under it, moved in; one folded hides them; what is in none last', () => {
+  assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole', 'lib:loose']).slice(1), ['group:Khanates 4', '  look:Frontier', '  thing:Yuan', '  thing:Dadu', '  group:War 1', '    thing:Silk Road', 'group:Later 0', 'head:In no group 3']);
+  assert.deepEqual(shown(source(groups), 'groups', '', ['lib:whole', 'grp:g1']).slice(1), ['group:Khanates 4', 'group:Later 0', 'head:In no group 3', '  look:Faint', '  thing:Golden Horde', '  thing:Tibet']);
 });
 test('a group with much in it shows it under its kinds', () => {
-  const many = Array.from({ length: MANY }, (_, i) => thing(`C${i}`, 'city')), rows = shown(source({ groups: [{ id: 'g', name: 'Many', note: '', depth: 0, things: [yuan, ...many], looks: [] }], grouped: new Set([yuan.id, ...many.map((t) => t.id)]) }), 'groups', '', ['lib:whole', 'lib:g:country']);
+  const many = Array.from({ length: MANY }, (_, i) => thing(`C${i}`, 'city')), rows = shown(source({ groups: [{ id: 'g', name: 'Many', note: '', depth: 0, things: [yuan, ...many], looks: [] }], grouped: new Set([yuan.id, ...many.map((t) => t.id)]) }), 'groups', '', ['lib:whole', 'lib:g:country', 'lib:loose']);
+  assert.deepEqual(shown(source({ kinds: [kind('country', 'Countries', Array.from({ length: MANY + 1 }, (_, i) => look(`L${i}`)), [yuan])], groups: groups.groups.slice(2) }), 'groups', '', ['lib:whole']).slice(1), ['group:Later 0', `head:In no group ${MANY + 2}`, `  head:Looks ${MANY + 1}`, '  thing:Yuan']);
   assert.deepEqual(rows.slice(1), [`group:Many ${MANY + 1}`, '  head:Countries 1', '    thing:Yuan', `  head:Cities ${MANY}`, 'head:In no group 5']);
 });
 test('a search finds names, former names and notes, the same in every order', () => {

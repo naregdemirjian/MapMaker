@@ -68,7 +68,8 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
     const place = new Map(src.kinds.map((k, i) => [k.id, i]));
     /** What is in a group: under its kinds' headings, folded, where there is much of it. */
     const inside = (key: string, things: LibraryThing[], looks: LibraryLook[], depth: number) => {
-      for (const l of looks) look(l, depth);
+      const deeper = looks.length > MANY ? 1 : 0;
+      if (!deeper || head(`${key}:looks`, 'Looks', depth, looks.length, `lib:${key}:looks`, true)) for (const l of looks) look(l, depth + deeper);
       if (things.length <= MANY) { for (const t of things) thing(t, depth); return; }
       const kinds = [...new Set(things.map((t) => t.kind))].sort((a, b) => (place.get(a) ?? 99) - (place.get(b) ?? 99));
       for (const k of kinds) { const list = things.filter((t) => t.kind === k); if (head(`${key}:${k}`, src.kinds.find((x) => x.id === k)?.name ?? k, depth, list.length, `lib:${key}:${k}`, true)) for (const t of list) thing(t, depth + 1); }
@@ -82,7 +83,7 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
       inside(g.id, g.things, g.looks, g.depth + 1);
     });
     const things = src.kinds.flatMap((k) => k.things).filter((t) => !src.grouped.has(t.id)), looks = src.kinds.flatMap((k) => k.looks).filter((l) => !l.group);
-    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length + looks.length, 'lib:loose', true, 'group:')) inside('loose', things, looks, 1);
+    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length + looks.length, 'lib:loose', false, 'group:')) inside('loose', things, looks, 1);
     return { rows: out, found: [] };
   }
   for (const k of src.kinds) {
