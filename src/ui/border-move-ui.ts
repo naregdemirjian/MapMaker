@@ -193,11 +193,13 @@ export function hoverBorder(v: View, p: Pt): string | null {
 export function clickBorder(v: View, p: Pt, page: { clientX: number; clientY: number }): boolean {
   const id = moveAt(v, p);
   if (!id) { if (store.borderMove.box) store.set({ borderMove: { ...store.borderMove, box: null } }); return false; }
-  openMoveBox([id], page.clientX, page.clientY);
+  const ll = screenToLonLat(v, p[0], p[1]);
+  openMoveBox([id], page.clientX, page.clientY, ll ? [ll[0], ll[1]] : undefined);
   return true;
 }
-export function openMoveBox(ids: string[], x: number, y: number): void {
-  store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y } } });
+/** `at`: the place clicked on the map, so the box can still choose it (what the click did before). */
+export function openMoveBox(ids: string[], x: number, y: number, at?: [number, number]): void {
+  store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y, ...(at ? { at } : {}) } } });
 }
 export function closeMoveBox(): void {
   if (store.borderMove.box || store.borderMove.hover) store.set({ borderMove: { hover: null, box: null } });

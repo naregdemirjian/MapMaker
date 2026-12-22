@@ -5,10 +5,9 @@
 import { Help } from './Help.tsx';
 import { useStore } from '../store.ts';
 import { saveRecordLength, type RecordLength, type RecordWhen, type LengthUnit } from '../record-length.ts';
-import * as cmd from '../../domain/commands.ts';
 import { parseJSON, effectTime, eventEnd, transitionEnd, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { inTurn } from '../../domain/border-moves.ts';
-import { compare, stepDate, type Instant } from '../../core-time/index.ts';
+import { compare } from '../../core-time/index.ts';
 import type { EffectRow, EventRow } from '../../world-model/schema.ts';
 import { fmt } from '../inputs.tsx';
 import { ArrivalSelect, CountField, UNITS } from './ArrivalChoice.tsx';

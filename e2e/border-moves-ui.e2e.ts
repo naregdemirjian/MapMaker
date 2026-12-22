@@ -201,6 +201,10 @@ try {
     await page.getByTestId('border-move-box').waitFor();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.borderMove.box.ids[0]), made.north);
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.selection?.kind), 'event', 'what was chosen stays chosen');
+    // (What a click there did before is still one click away.)
+    await page.getByTestId('move-place').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.selection?.kind === 'point');
+    assert.equal(await page.getByTestId('border-move-box').count(), 0);
   });
 
   await h.step('"How it moves, where it starts…": the change\'s panel, with the same choices', async () => {

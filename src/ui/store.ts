@@ -752,7 +752,7 @@ export class AppStore {
   /** A change whose expansion is given another starting point by the next click on the map (D91). */
   pickOrigin: string | null = null;
   /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
-  borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number } | null } = { hover: null, box: null };
+  borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number] } | null } = { hover: null, box: null };
   /** The change whose border shifts are being generated (D195: the dialog is open on it). */
   shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
