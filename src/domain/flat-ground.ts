@@ -317,8 +317,14 @@ function hash2(x: number, y: number, seed: number): number {
  * see once the ground was drawn sharply from near, D8015). Land kept before is as it was: this is only asked when
  * land is made.
  */
+const turns = new Map<number, [number, number, number, number]>();
 export function noise(x: number, y: number, size: number, seed: number): number {
-  const fx = x / size, fy = y / size, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
+  // (D8019) Its grid turned by an angle of the seed's own and shifted: the noise is exactly 0.5 at every corner of
+  // its grid and near it along the grid's lines, so with the grid along the cells the crests of ridged land ran
+  // dead straight north-south and east-west. Each octave has a seed of its own, so no two grids lie alike.
+  let t = turns.get(seed);
+  if (!t) { const a = (0.15 + 0.7 * hash2(17, 31, seed) + Math.floor(hash2(31, 17, seed) * 4)) * (Math.PI / 2); turns.set(seed, (t = [Math.cos(a), Math.sin(a), hash2(5, 9, seed) * 64, hash2(9, 5, seed) * 64])); if (turns.size > 4096) turns.clear(); }
+  const fx = (x * t[0] - y * t[1]) / size + t[2], fy = (x * t[1] + y * t[0]) / size + t[3], ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
   const s = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
   const at = (cx: number, cy: number, dx: number, dy: number) => { const a = hash2(cx, cy, seed) * Math.PI * 2; return Math.cos(a) * dx + Math.sin(a) * dy; };
   const a = at(ix, iy, u, v), b = at(ix + 1, iy, u - 1, v), c = at(ix, iy + 1, u, v - 1), d = at(ix + 1, iy + 1, u - 1, v - 1), su = s(u), sv = s(v);
@@ -334,7 +340,10 @@ export function fbm(x: number, y: number, size: number, seed: number, octaves = 
 /** Ridged noise, 0 (valleys) to 1 (crests): sharp crest lines with valleys between, finer ones upon them. */
 function ridged(x: number, y: number, size: number, seed: number, octaves = 5): number {
   let sum = 0, amp = 1, norm = 0, sz = size;
-  for (let o = 0; o < octaves && sz >= 1; o++) { const r = 1 - Math.abs(noise(x, y, sz, seed + o * 17) * 2 - 1); sum += amp * r * r; norm += amp; amp *= 0.5; sz /= 2.1; }
+  for (let o = 0; o < octaves && sz >= 1; o++) { // (D8019) Of two noises on grids turned apart: one alone is 0.5 along its grid's lines, and crests ran along them.
+    // The crest rounded over about a cell: a knife edge sampled on cells wanders from cell to cell.
+    const d = (noise(x, y, sz, seed + o * 17) + noise(x, y, sz * 1.2, seed + o * 17 + 7001) - 1) * Math.SQRT2, e = Math.min(0.5, 1.5 / sz);
+    const r = Math.max(0, 1 + e - Math.sqrt(d * d + e * e)); sum += amp * r * r; norm += amp; amp *= 0.5; sz /= 2.1; }
   return sum / (norm || 1);
 }
 
