@@ -152,3 +152,16 @@ Verdict: whole view holds beside the reference; close view better but still spec
 **R12. First edge on and 75° (`trials/R2-02-tilted75-and-edge-first.jpg`).** 75° reads as a real tilted
 spiral. Edge on fails: the middle is a wide white slab with a glow far above the disc, the lane is a thin even
 line, young stars smear into blue plates. To mend next.
+
+**R13. Edge on mended (`trials/R2-03-edge-on-and-above.jpg`).** Three causes found. (1) The camera kept the
+from-above exposure, so the piled-up light was a white slab: the exposure now falls toward edge on, as a
+photographer's would. (2) The lane was an even line: the gas layer is now uneven (puffed in places, thicker
+outward, a few wisps thrown high). (3) Measured: the gas layer had come out twice as thick as meant (0.12 to
+0.17 kpc against 0.07; the young stars' push lifts it), so the lane hid the whole star layer: heights × 0.6,
+old stars' thick share 14 → 22 %. Young stars kept inside the gas (no blue plates). Verdict: lumpy brown-black
+lane inside a visible star layer, middle above the disc, no orange glow; 84° has the dark near side and clean
+far side. From above not harmed (the lanes stay dark). Still: a flat grey sheet of thick-disc light.
+
+**R14. The other kinds are the same method with other dials** (`make2.KINDS`). First two-armed galaxy
+(`trials/R2-04-two-armed-first.jpg`): reads as a real grand design at first glance; lanes a little too clean a
+ribbon, the space between arms an even fog.

@@ -26,6 +26,8 @@ def shot(G, incl=0, az=30, h=32, W=1916, H=1118, target=(0, 0, 0), rk={}, dk={},
     sp = max(0.6, dk.pop('soft_kpc', 0.03) / cam[0][12])
     lin = lin + ndi.gaussian_filter(pf, (sp, sp, 0))
     sd = int(abs(incl * 7 + az * 13 + h * 101 + target[0] * 17 + target[1] * 29) + G['d']['seed'] * 1000) % 1000003
+    # a photographer exposes for the picture: seen from the side the light of the whole disc piles up along the line of sight
+    si = abs(np.sin(np.radians(incl))); dk.setdefault('ex', 1.9 / (1 + 1.6 * si ** 24))
     return develop(lin, pts, sd, **dk)
 if __name__ == '__main__':
     G = pickle.load(open(OUT + sys.argv[1] + '.pkl', 'rb')); a = sys.argv

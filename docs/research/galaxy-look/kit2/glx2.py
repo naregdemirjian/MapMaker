@@ -331,7 +331,7 @@ def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, h
                 if az < 5.0 and R2 < ext * ext:
                     zl = z - bil(zw, x, y, ext)
                     sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
-                    e = Ld * bil(old2d, x, y, ext) * (0.86 * sz * sz / (2 * hzo) + 0.14 * s2z * s2z / 1.8)
+                    e = Ld * bil(old2d, x, y, ext) * (0.78 * sz * sz / (2 * hzo) + 0.22 * s2z * s2z / 1.8)
                 eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2) + 2.5 * Lb * (1.0 + (m / 0.07) ** 2) ** -1.5      # round 2: a small bright heart in a smooth climb
                 if Lbar > 0:
                     xb = cb * x + sb * y; yb = -sb * x + cb * y

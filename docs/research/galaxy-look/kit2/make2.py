@@ -28,7 +28,7 @@ def stars2(clusters, d, rng, K):
     dr = ox * ux + oy * uy; dt_ = -ox * uy + oy * ux
     dt_ = dt_ + K.get('spin', -1) * dr * (0.225 / np.maximum(rr, 1.0)) * np.minimum(a, 150.0) * 0.5      # outer stars fall behind: a streak
     sx = cx[ci] + dr * ux - dt_ * uy; sy = cy[ci] + dr * uy + dt_ * ux
-    sz = clusters['z'][ci] + (0.012 + 0.0006 * a) * rng.standard_normal(ns)       # born inside their cloud, at its height
+    sz = 0.6 * clusters['z'][ci] + (0.012 + 0.0006 * a) * rng.standard_normal(ns)       # born inside their cloud, at its height
     lum = (1 - rng.random(ns) * (1 - 1000.0 ** -1.6)) ** (-1 / 1.6) * (a + 3.0) ** -0.9 * 11.0
     t = np.clip(np.log10(a + 1.0) / 2.4, 0, 1)[:, None]
     col = (1 - t) * np.array([0.55, 0.74, 1.0]) + t * np.array([0.90, 0.93, 1.0])
@@ -41,6 +41,15 @@ def dust_cloud(x, y, z, N, K, seed, box, norm, R=None, rm=None, kids=None):
     than the whole, every parcel has children near it and all draw together a little (sharp.py), so a closer look
     finds finer threads; the amounts stay those of the whole (norm)."""
     cx, cy, half = box; f = EXT / half
+    # the layer is not even: puffed where young stars stir it, thicker outward, and a few wisps thrown high (seen edge on)
+    pf = K.get('puff', 0.42)
+    if pf > 0:
+        rg = np.random.default_rng(seed + 77); g = ndi.gaussian_filter(rg.standard_normal((160, 160)), 5); g /= g.std()
+        g2 = ndi.gaussian_filter(rg.standard_normal((160, 160)), 1.6); g2 /= g2.std()
+        iu = np.clip(((x + EXT) / (2 * EXT) * 160).astype(int), 0, 159); iv = np.clip(((y + EXT) / (2 * EXT) * 160).astype(int), 0, 159)
+        Rr = np.hypot(x, y)
+        z = K.get('zscale', 0.6) * z * np.exp(pf * g[iv, iu] + 0.5 * pf * g2[iv, iu]) * (1 + (Rr / 16.0) ** 2)
+        hi = g2[iv, iu] > 1.6; z = np.where(hi, z * 2.2 + 0.05 * g[iv, iu], z)
     k = kids if kids is not None else K.get('kids', 0)
     if half < EXT:
         m = (np.abs(x - cx) < half * 1.05) & (np.abs(y - cy) < half * 1.05); x = x[m]; y = y[m]; z = z[m]
@@ -188,6 +197,27 @@ def build(K, qual='quick', log=print):
 
 KINDS = dict(
     mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=5.0, hii_cap=2.5, clear=0.3, old_slope=2.2, mid_slope=2.2, pull_fall=0.6, mid_dust=0.0, mid_dust_r=2.3, patch=0.9, vary=0.6, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=2.0, bar_axis=0.24, bar_reach=1.0, bar_light=3.0, bulge=0.4, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
+)
+def _k(**over):
+    """Another kind: the Milky Way's settings with what differs (each a studio design's dials, not a new method)."""
+    K = dict(KINDS['mw']); K.pop('mw'); h = dict(K['hist']); h.update(over.pop('hist', {})); K.update(over); K['hist'] = h; return K
+KINDS.update(
+    # two bold arms from the middle to the rim (M51's kind): strong pull, no bar
+    grand=_k(seed=11, spiral=dict(m=2, pitch=17.0, r0=1.2, r1=15.0, width=0.9), rmax=13.0, bar_light=0.0, bulge=0.9, vary=0.35, patch=0.3,
+             sf_base=0.04, old_arm=2.2, hist=dict(arm_v=40.0, bar_q=0.0)),
+    # a long bar, two arms from its ends, lanes along the bar, a ring at its heart (NGC 1300's kind)
+    barred=_k(seed=12, spiral=dict(m=2, pitch=13.0, r0=5.2, r1=15.0, phase=0.5, width=0.9), bar=dict(half=5.6, width=1.5, angle=0.5), rmax=13.0,
+              bar_light=3.2, bar_axis=0.22, bulge=0.5, vary=0.4, patch=0.5, sf_base=0.03, gas_hole=0.2, sf_hole_r=1.0, mid_dust=1.0,
+              hist=dict(arm_v=34.0, bar_q=0.4, corot=7.5)),
+    # fleecy: no arms laid down at all; the gas's own gravity and the turning make short sheared pieces (NGC 2841's kind)
+    fleecy=_k(seed=13, rmax=13.0, bar_light=0.0, bulge=1.6, bulge_r=0.8, sf_base=1.0, mid_base=1.0, hii=3.0,
+              hist=dict(arm_v=0.0, bar_q=0.0, grav=0.9, stir=0.45)),
+    # lens-shaped: old light, hardly a young star, a few thin rings of dust (NGC 7049's kind)
+    lens=_k(seed=14, rmax=9.0, hR=2.2, bar_light=0.0, bulge=3.0, bulge_r=1.0, bulge_q=0.6, young=0.03, mid=0.05, hii=0.0, gas_r=3.2, sf_base=0.2,
+            dust=1.4, hist=dict(arm_v=0.0, bar_q=0.0, grav=0.5, stir=0.5)),
+    # ragged: small, no order, stirred hard, star birth in a few great knots (NGC 4449's kind)
+    ragged=_k(seed=15, rmax=4.5, hR=1.3, lop=0.4, gas_lumps=0.9, gas_hole=0.0, bar_light=0.0, bulge=0.05, sf_base=1.0, sf_hole=0.0, mid_base=1.0, young=1.2,
+              hii=7.0, clear=0.0, hist=dict(arm_v=0.0, bar_q=0.0, grav=0.9, stir=1.2, feedback=0.6)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'
