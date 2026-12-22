@@ -68,5 +68,9 @@ app as joined before D1006: `git archive <commit>` into a scratch folder, built 
 copied in) sheets 1 to 3 get a middle column; `ONLY=1,2,3` makes those sheets alone. A later step copies it and
 names its own shots. **The far views' thin orbit line** (the app's own, over the picture) came out half a dot
 differently in runs after 14:00 world time than in the morning's, in the app as joined just the same (the cause was
-not looked for): compare far views with shots of the same hours.
+not looked for): compare far views with shots of the same hours. **The window's layout changed on 22 December**
+(the interface's wider left panel, taken in after D1006): the globe's picture now lies at 352 to 1,562 dots across
+the window (it was 282 to 1,562), so the sheets' `BOX` fits step 1's shots only. A later step sets its copy's
+`BOX` anew and photographs its "before" in the app as it then stands; shots from before and after that day cannot
+be laid dot on dot, the globe's own stills can (`SIZES=1`: the same in the joined app, measured).
 
