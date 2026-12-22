@@ -11,8 +11,10 @@ import { type Instant, compare } from '../core-time/index.ts';
 
 /**
  * Whether what was made before the planner takes its timing by itself: films without a word of their own on it,
- * and changes recorded as moving without one. The user's decision (plan, section 10); until it is made, no: they
- * are drawn exactly as before, and a film can be switched over by hand. This is the one place that decides.
+ * and changes recorded as moving without one. Decided by the user (22 December 2026, "Only new work"): no. They are
+ * drawn by the routine of before, exactly, and a film can be switched over by hand. Settled, not a default to flip:
+ * whatever lacks the field or the marker is old. `inTurn` below is the one place that asks the question; every later
+ * step of the overhaul asks it there too, so old work stays as it is.
  */
 export const KEPT_TAKE_THE_NEW_TIMING = false;
 

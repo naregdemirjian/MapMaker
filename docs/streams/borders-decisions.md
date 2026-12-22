@@ -16,7 +16,7 @@ border transitions next".
   starting (it showed it finished, D9001).
 - *A stage* (recorded as moving, no length of its own, in an event that lasts): until its follower sets off, the last
   until the event ends; films timed "through their events" follow the same ends. A length by hand is left exactly.
-- *One place decides what was made before*: `KEPT_TAKE_THE_NEW_TIMING` (false; **the user's decision is open**). A film
+- *One place decides what was made before*: `inTurn`. **The user decided (22 December): "Only new work"**; settled. A film
   made now carries `transitions.inTurn: true`, a change recorded now `inTurn: true` in its animation; without the
   field, as before. A plain checkbox in the film's Transitions: "Each change arrives before the next one sets off".
 

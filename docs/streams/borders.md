@@ -16,8 +16,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   was, with a switch to turn it on (the safe side of "kept things never change by themselves").
 - 22 December 2026, **steps 0 and 1 are built** (D9001, D9002): the yardstick (376 scenarios, 3 minutes) and the
   planner's timing. A change made now, and a film made now, arrive before the next one sets off; what was made
-  before is drawn as it was, with a checkbox in the film's Transitions. **Still waits for the user**: whether what was
-  made before takes the new timing by itself (one line: `KEPT_TAKE_THE_NEW_TIMING`). **Next**: step 2 of the plan.
+  before is drawn as it was, with a checkbox in the film's Transitions. **The user decided: "Only new work"** (settled;
+  plan section 10). Nothing waits for the user. **Next**: step 2 of the plan; every step leaves old work exactly as
+  it is (ask `inTurn` in `src/domain/border-moves.ts`). An older change's own switch: step 4's panel.
 
 ## What the user asked for
 
@@ -44,6 +45,8 @@ In the user's words, added to as they give the tasks.
     all over the place. But what we get as a default should be the one where it all seems to work automatically."
   - "So yeah plan this out, truly analyse and design and think about this as this is extremely important."
 - 22 December 2026, on the plan (D9000): "Start building".
+- 22 December 2026, asked "Should films and changes you already made take the new timing by themselves?": **"Only new
+  work"**.
 
 ## What is yours
 
