@@ -16,6 +16,7 @@ import { Modal, VersionsDialog } from './Dialogs.tsx';
 import { carryKept } from '../drafts.ts';
 import { startJob, jobFor, useJobs } from '../jobs.ts';
 import { Icon } from './Icon.tsx';
+import { NotesCell, SideSwitch } from '../plan/PlanNotes.tsx';
 
 type View = 'home' | 'examples' | 'deleted';
 
@@ -301,6 +302,8 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
 
   return (
     <div className={`pp-back${over ? ' over' : ''}`} data-testid="projects-popup" onPointerDown={(e) => { if (over && e.target === e.currentTarget) close(); }}>
+    {/* (D667) The notes that belong to no project: an idea has a place before its project does. */}
+    {!over && <div className="start-side"><SideSwitch /></div>}
     <div className="pp" role="dialog" aria-label="Projects" data-testid="projects-page"
       onDragOver={(e) => { if (!isFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dropping) setDropping(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
@@ -463,6 +466,7 @@ export function ProjectsPage({ over = false }: { over?: boolean }) {
         </Modal>
       )}
     </div>
+    {!over && <div className="start-notes plan-only"><NotesCell /></div>}
     </div>
   );
 }

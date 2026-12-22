@@ -2633,7 +2633,7 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .country-map-foot .small { margin-left: auto; }
 /* (start-44, D552) Before the first map: the gallery alone, across the window, without a tab row. */
 .dock-area.first-map .dock-root > .dock-stack { flex: 1; }
-.dock-area.first-map .dock-tabs { display: none; }
+.dock-area.first-map .dock-stack > .dock-tabs { display: none; }
 
 /* (D553, step 3j.2) Panels: tabs wrap onto a second row rather than being cut (shell-25, views-88); a group folds down
    to its tabs (shell-20); a panel alone in its group shows its row only under the pointer (shell-30, history-62); a
@@ -2823,3 +2823,63 @@ input[type=color].unset { opacity: 0.35; }
 .gs-brush { position: absolute; left: 0; top: 0; pointer-events: none; }
 .gs-brush-ring { fill: none; stroke: var(--on-accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .gs-brush-path { fill: none; stroke: var(--on-accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+
+/* ---- Work and Plan (D662, D666, D667) ----
+   The two sides of the same window. One word on the page's root says which is seen, so the turn lays the window out anew
+   and draws nothing again: what is Work's alone goes (plan-away) or leaves its room empty so that nothing beside it moves
+   (plan-hide), what is Plan's alone comes (plan-only). */
+html:not(.planning) .plan-only, .planning .plan-away { display: none !important; }
+.planning .plan-hide, .planning .options-slot > :not(.plan-line) { visibility: hidden !important; }
+.planning .dock-cell.plan-fills { flex: 1 1 0px !important; }
+.status-now, .on-map { display: contents; }
+/* (Before a project's first map there is only the choosing of it: its room is left empty beside the notes.) */
+.planning .dock-area.first-map .dock-stack { visibility: hidden; }
+/* What stays to be looked at (plan/rest.ts): the controls that would change it are greyed, the small ones of its rows gone. */
+.planning .at-rest :is(button, input, select, textarea):not([data-looks], [data-looks] *) { pointer-events: none; opacity: 0.5; }
+.planning .at-rest input[type="color"]:not([data-looks] *) { opacity: 1; }
+.planning .at-rest .row-tools:not([data-looks]), .planning .at-rest .et-editable { cursor: default; }
+.planning .at-rest .row-tools:not([data-looks]) { visibility: hidden !important; }
+/* The switch at the far right of the top bar: the half that is lit is where one is. */
+.side-switch { flex: none; display: flex; padding: 0; margin-left: 8px; background: var(--input-bg); color: var(--muted); overflow: hidden; }
+.side-switch:hover:not(:disabled) { background: var(--input-bg); }
+.side-switch > span { width: 46px; line-height: 22px; text-align: center; }
+html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); color: var(--text); }
+.planning .side-switch > :last-child { background: var(--accent); color: var(--on-accent); }
+/* The line above the map, over the tool's own. */
+.options-slot { flex: none; position: relative; z-index: 6; }
+.plan-line { position: absolute; inset: 0; height: auto; display: flex; align-items: center; gap: 12px; padding: 0 12px; white-space: nowrap; overflow: hidden; }
+.plan-line b { font-weight: 600; }
+.plan-line span { font-size: 12px; color: var(--muted); }
+/* The notes: one under another, the oldest above, an empty line at the end. */
+.notes-cell { position: relative; display: flex; min-width: 0; min-height: 0; }
+.notes-in { flex: 1; display: flex; min-width: 0; min-height: 0; background: var(--panel); }
+.dock-root > .notes-cell, .dock-split > .notes-cell { position: static; }
+.notes-in.full { position: absolute; inset: 0; z-index: 30; }
+.plan-slot, .plan-host { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.plan-notes { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.plan-notes .dock-tabs { justify-content: space-between; }
+.plan-find { flex: none; margin: 8px 12px; }
+.plan-list { flex: 1; min-height: 0; overflow: hidden auto; padding-bottom: 32px; border-top: 1px solid var(--line); cursor: text; }
+.plan-note { position: relative; padding: 8px 12px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 57px; }
+.plan-note[hidden] { display: none; }
+.plan-note.on { background: var(--panel2); }
+.plan-note.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.plan-note > * { max-width: 760px; }
+.plan-stamp { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.plan-stamp > :last-child:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plan-note textarea { display: block; width: 100%; min-height: 20px; margin: 0; padding: 0; border: none; border-radius: 0; outline: none; background: none; color: var(--text); font-size: 13px; line-height: 20px; tab-size: 3; resize: none; overflow: hidden; field-sizing: content; }
+.plan-none { margin: 0; padding: 12px; color: var(--muted); }
+.pulling, .pulling * { cursor: col-resize !important; user-select: none; }
+/* (Shift and the key) The map alone. */
+.planning.plan-alone .studio-bar:not(.topbar .studio-bar), .planning.plan-alone .build-bar, .planning.plan-alone .options-slot, .planning.plan-alone .status-bar, .planning.plan-alone .hintbar,
+.planning.plan-alone .notes-edge, .planning.plan-alone .notes-cell, .planning.plan-alone .star-notes, .planning.plan-alone .dock-edge, .planning.plan-alone .dock-cell:not(.holds-map), .planning.plan-alone .star-screen .bottom { display: none !important; }
+.planning.plan-alone .dock-cell.holds-map { flex: 1 1 0px !important; }
+html:not(.plan-alone) .notes-back { display: none; }
+/* A window left open in Work waits there, out of sight. */
+.planning.work-window :is(.modal-back, [role="dialog"], .palette-back):not(.pp-back:not(.over) > .pp) { display: none !important; }
+/* The start window: the notes that belong to no project, at its right. */
+.start-side { position: absolute; top: 8px; right: max(8px, calc(8px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); z-index: 2; -webkit-app-region: no-drag; }
+/* (The window's own box stays where it is while there is room beside it.) */
+.planning .pp-back:not(.over) { grid-template-columns: minmax(0, 1fr) minmax(0, 1180px) minmax(auto, 1fr); }
+.planning .pp-back:not(.over) > .pp { grid-column: 2; width: 100%; }
+.start-notes { grid-column: 3; place-self: end; height: calc(100% - 40px); display: flex; background: var(--bg); }

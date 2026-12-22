@@ -6,7 +6,7 @@
 import { locatorNow, type Locator } from './locator-cache.ts';
 import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
-import type { View } from './camera.ts';
+import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
 import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
@@ -102,8 +102,8 @@ export function planXform(view: View, radiusM: number): PlanXform {
 }
 /** The plan box in view (plan metres), with a margin of `pad` pixels. */
 export function viewBox(x: PlanXform, view: View, pad = 0): BBox {
-  const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0;
-  const cx = view.width / 2, cy = view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
+  const r = view.rotation ? cornerReach(view) : 0;
+  const cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = (r || view.width / 2) + pad, hh = (r || view.height / 2) + pad;
   return [(cx - hw - x.e) / x.a, (x.f - (cy + hh)) / x.a, (cx + hw - x.e) / x.a, (x.f - (cy - hh)) / x.a];
 }
 const meets = (a: BBox, b: BBox) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
@@ -657,7 +657,7 @@ export class FlatPainter {
     c.save();
     c.beginPath(); c.rect(x.e - W * x.a, x.f - H * x.a, 2 * W * x.a, 2 * H * x.a); c.clip();
     c.strokeStyle = pal.frame; c.lineCap = 'butt';
-    const r = view.rotation ? Math.hypot(view.width, view.height) / 2 : 0, cx = view.width / 2, cy = view.height / 2, hw = r || cx, hh = r || cy;
+    const r = view.rotation ? cornerReach(view) : 0, cx = r ? view.cx : view.width / 2, cy = r ? view.cy : view.height / 2, hw = r || cx, hh = r || cy;
     const x0 = (cx - hw - x.e) / x.a, x1 = (cx + hw - x.e) / x.a, y0 = (x.f - (cy + hh)) / x.a, y1 = (x.f - (cy - hh)) / x.a;
     const lines = (lo: number, hi: number, lim: number, vertical: boolean) => {
       const a = Math.max(lo, -lim), b = Math.min(hi, lim), n0 = Math.ceil(a / step - 1e-9), n1 = Math.floor(b / step + 1e-9);

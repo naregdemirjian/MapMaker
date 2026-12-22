@@ -662,7 +662,7 @@ export class RegionPainter {
     for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const pad = soft + ragged * pxPerLy + 4;
     // Only what the frame can show, with room to spare (a turned or tilted map shows further out).
-    const cx = view.width / 2, cy = view.height / 2, far = floorReach(view);
+    const cx = view.cx, cy = view.cy, far = floorReach(view);
     const rx = Math.max(1.5 * view.width, far + pad), ry = Math.max(1.5 * view.height, far + pad);
     x0 = Math.max(cx - rx, x0 - pad); y0 = Math.max(cy - ry, y0 - pad); x1 = Math.min(cx + rx, x1 + pad); y1 = Math.min(cy + ry, y1 + pad);
     const w = x1 - x0, h = y1 - y0;

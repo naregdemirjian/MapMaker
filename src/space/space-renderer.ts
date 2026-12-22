@@ -2,7 +2,7 @@
 // light-years, each nearby star in its colour on a line down to the plane, the realms of countries
 // and factions as glows around the stars they hold, lanes between stars, names. Canvas 2D: a thousand
 // stars draw in a few milliseconds.
-import type { SpaceView, Vec3 } from './space-view.ts';
+import { ownFrame, type SpaceView, type Vec3 } from './space-view.ts';
 import { gregorian, type Instant } from '../core-time/index.ts';
 import { starColour, starSize, type StarCatalogue, type Star } from './catalogue.ts';
 import { seeded } from '../presentation/looks.ts';
@@ -371,11 +371,12 @@ export class SpaceRenderer {
 
   /** The sky: its colour, a glow toward the middle, and soft clouds of colour that turn with the view. */
   private sky(ctx: CanvasRenderingContext2D, view: SpaceView, look: SkyLook, colour?: string): void {
-    const W = view.width, H = view.height;
+    // (D666: light, clouds and far stars lie as in the camera's own frame, however much more of space shows round it.)
+    const W = view.width, H = view.height, o = ownFrame(view), mx = o.x + o.w / 2, my = o.y + o.h / 2;
     ctx.fillStyle = colour ?? look.background;
     ctx.fillRect(0, 0, W, H);
     if (look.backgroundGlow) {
-      const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+      const g = ctx.createRadialGradient(mx, my, 0, mx, my, Math.max(o.w, o.h) * 0.75);
       g.addColorStop(0, look.backgroundGlow);
       g.addColorStop(1, rgba(look.backgroundGlow, 0));
       ctx.fillStyle = g;
@@ -384,8 +385,10 @@ export class SpaceRenderer {
     if (look.nebula > 0) {
       const tex = nebulaTexture(look.nebulaA, look.nebulaB);
       // (Wrapping east and west: the clouds move as the view turns round, a little as it tips.)
-      const tw = W * 2, th = H * 1.3;
-      const ox = -((((view.camera.lon / 360) % 1) + 1) % 1) * tw, oy = -(H * 0.15) - (view.camera.lat / 90) * H * 0.12;
+      const tw = o.w * 2, th = o.h * 1.3;
+      let ox = o.x - ((((view.camera.lon / 360) % 1) + 1) % 1) * tw;
+      while (ox > 0) ox -= tw;
+      const oy = o.y - o.h * 0.15 - (view.camera.lat / 90) * o.h * 0.12;
       ctx.save();
       ctx.globalAlpha = look.nebula;
       ctx.globalCompositeOperation = 'screen';
@@ -516,12 +519,12 @@ export class SpaceRenderer {
   /** A chart's grid (D131): squares or hexes every so many light-years, numbered faintly, over what is in view. */
   private chartGrid(ctx: CanvasRenderingContext2D, view: SpaceView, radius: number, look: SkyLook, rings?: Array<{ r: number; label: string }>): void {
     if (look.chartGrid === 'none') return;
-    const u = view.unit, W = view.width, H = view.height, sc = view.scale;
+    const u = view.unit, W = view.width, H = view.height, sc = view.scale, o = ownFrame(view);
     const step = look.chartSpacing > 0 ? look.chartSpacing : rings?.length ? Math.min(...rings.map((x) => x.r)) : Math.max(1, radius / 5);
     if (step * sc < 6) return;
     // The map's extent on the chart: from the picture's corners (the chart may be turned).
     const rot = (view.camera.rotation * Math.PI) / 180, cr = Math.cos(rot), sr = Math.sin(rot);
-    const back = (sx: number, sy: number) => { const dx = sx - W / 2, dy = sy - H / 2; const x = dx * cr + dy * sr, y = -dx * sr + dy * cr; return [view.target[0] + x / sc, view.target[1] - y / sc]; };
+    const back = (sx: number, sy: number) => { const dx = sx - o.x - o.w / 2, dy = sy - o.y - o.h / 2; const x = dx * cr + dy * sr, y = -dx * sr + dy * cr; return [view.target[0] + x / sc, view.target[1] - y / sc]; };
     const corners = [back(0, 0), back(W, 0), back(0, H), back(W, H)];
     const x0 = Math.min(...corners.map((c) => c[0])), x1 = Math.max(...corners.map((c) => c[0])), y0 = Math.min(...corners.map((c) => c[1])), y1 = Math.max(...corners.map((c) => c[1]));
     ctx.save();
@@ -581,7 +584,7 @@ export class SpaceRenderer {
       return;
     }
     // (The fill in cells of two pixels at HD and below, of four at 4K: it is soft; the lines are drawn as lines, sharp at any size.)
-    const W = view.width, H = view.height, u = view.unit, cell = Math.max(2, Math.round(W / 960));
+    const W = view.width, H = view.height, u = view.unit, cell = Math.max(2, Math.round(ownFrame(view).w / 960));
     const owners: Array<{ id: string; name: string; colour: string }> = [], index = new Map<string, number>();
     const ownerOf = (id: string, name: string, colour: string) => { let i = index.get(id); if (i === undefined) { i = owners.length; index.set(id, i); owners.push({ id, name, colour }); } return i; };
     const sites: TerritorySite[] = [];
@@ -733,7 +736,7 @@ export class SpaceRenderer {
     if (!alpha) ctx.globalCompositeOperation = 'screen';
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.translate(f.w / 2, f.h / 2);
+    ctx.translate((view.own?.x ?? 0) + f.w / 2, (view.own?.y ?? 0) + f.h / 2);
     ctx.transform(f.cos, f.sin, -f.sin, f.cos, 0, 0);
     ctx.scale(f.s, f.s);
     ctx.translate(-f.cx, -f.cy);
@@ -755,7 +758,7 @@ export class SpaceRenderer {
     if (!this.pictureLayer || this.pictureLayer.width !== W || this.pictureLayer.height !== H) { this.pictureLayer = new OffscreenCanvas(W, H); this.pictureKey = ''; }
     const [br, bg, bb] = hexRgb(look.background);
     const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
-    const c = view.camera, key = `${pic.version}|${c.lon}|${c.lat}|${c.zoom}|${c.rotation}|${c.target?.join(',') ?? ''}|${view.scale}|${view.chart ? 1 : 0}|${alpha ? 1 : 0}`;
+    const c = view.camera, key = `${pic.version}|${c.lon}|${c.lat}|${c.zoom}|${c.rotation}|${c.target?.join(',') ?? ''}|${view.scale}|${view.chart ? 1 : 0}|${alpha ? 1 : 0}|${view.own?.x ?? 0},${view.own?.y ?? 0}`;
     if (key !== this.pictureKey) { this.paintPicture(view, pic, W, H, k, alpha); this.pictureKey = key; }
     ctx.save();
     if (!alpha) ctx.globalCompositeOperation = 'screen';
@@ -840,7 +843,7 @@ export class SpaceRenderer {
     const W = Math.max(1, Math.ceil(view.width)), H = Math.max(1, Math.ceil(view.height));
     if (!this.dustLayer || this.dustLayer.width !== W || this.dustLayer.height !== H) { this.dustLayer = new OffscreenCanvas(W, H); this.dustKey = ''; }
     // (The same view of the same galaxy: the glow drawn before, while the date or the realms change.)
-    const c = view.camera, key = `${c.lon}|${c.lat}|${c.zoom}|${c.rotation}|${c.target?.join(',') ?? ''}|${view.scale}`;
+    const c = view.camera, key = `${c.lon}|${c.lat}|${c.zoom}|${c.rotation}|${c.target?.join(',') ?? ''}|${view.scale}|${view.own?.x ?? 0},${view.own?.y ?? 0}`;
     if (this.dustKey !== key || this.dustOf !== d) this.paintDust(view, d, W, H);
     this.dustKey = key; this.dustOf = d;
     ctx.save();
@@ -956,21 +959,21 @@ export class SpaceRenderer {
   }
 
   private farStars(ctx: CanvasRenderingContext2D, view: SpaceView, amount = 1): void {
-    const { right, up, forward } = view, W = view.width, H = view.height;
+    const { right, up, forward } = view, W = view.width, H = view.height, o = ownFrame(view);
     // Infinitely far: only the camera's direction moves them. (The lens's zoom spreads them out.)
-    const f = (Math.min(W, H) * 0.46) * Math.pow(2, view.camera.zoom) * 3;
+    const f = (Math.min(o.w, o.h) * 0.46) * Math.pow(2, view.camera.zoom) * 3;
     const rot = (view.camera.rotation * Math.PI) / 180, cr = Math.cos(rot), sr = Math.sin(rot);
     for (const [x, y, z, b] of FAR_STARS) {
       const d = x * forward[0] + y * forward[1] + z * forward[2];
       if (d <= 0.05) continue;
       const px = ((x * right[0] + y * right[1] + z * right[2]) / d) * f, py = -((x * up[0] + y * up[1] + z * up[2]) / d) * f;
-      const sx = W / 2 + px * cr - py * sr, sy = H / 2 + px * sr + py * cr;
+      const sx = o.x + o.w / 2 + px * cr - py * sr, sy = o.y + o.h / 2 + px * sr + py * cr;
       if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
       ctx.fillStyle = `rgba(210,220,255,${Math.min(1, b * 0.55 * Math.min(1, amount)).toFixed(3)})`;
       const s = Math.max(0.6, view.unit * (0.6 + b));
       ctx.fillRect(sx, sy, s, s);
       // (More than the usual: as many again, faint, between them.)
-      if (amount > 1) { ctx.fillStyle = `rgba(200,212,255,${(b * 0.45 * (amount - 1)).toFixed(3)})`; ctx.fillRect(W - sx, (sy + H * 0.37) % H, s * 0.8, s * 0.8); }
+      if (amount > 1) { ctx.fillStyle = `rgba(200,212,255,${(b * 0.45 * (amount - 1)).toFixed(3)})`; ctx.fillRect(2 * o.x + o.w - sx, o.y + ((((sy - o.y + o.h * 0.37) % o.h) + o.h) % o.h), s * 0.8, s * 0.8); }
     }
   }
 
@@ -1234,7 +1237,7 @@ export class SpaceRenderer {
     // On a chart (D131), a star's height above or below the plane beside its name.
     const heights = view.chart && look.heights !== 'none';
     // (No more than about a hundred names on a full frame, the most important first.)
-    const most = o.names === 'few' ? 5 : Math.round(110 * Math.max(0.3, (view.width * view.height) / (1920 * 1080)));
+    const most = o.names === 'few' ? 5 : Math.round(110 * Math.max(0.3, (ownFrame(view).w * ownFrame(view).h) / (1920 * 1080)));
     let written = 0;
     // (A galaxy map as an atlas, D434: names clear of the places' symbols, tinted as their kinds.)
     const atlas = !!o.atlas && look.galaxyMarks === 'atlas';

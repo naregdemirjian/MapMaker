@@ -11,6 +11,7 @@ import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack, type TLBar } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
+import { planning } from '../plan/turn.ts';
 import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
@@ -789,9 +790,18 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     return out;
   }
 
+  /** (D666) In Plan the timeline is looked at: its years and tracks dragged along, closer in on a block, the date; the project's events stay where they are. */
+  function planDown(e: React.PointerEvent<HTMLCanvasElement>, x: number, y: number) {
+    if (e.button === 0 && y < RULER) { drag.current = { kind: 'scrub' }; store.setTime(timeAtX(x, e)); return; }
+    const hit = e.button === 0 && y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    if (hit && hit.bar.ids.length === 1) { const ev = store.world!.get('event', hit.bar.ids[0]); if (ev) store.setTime(fromStore(ev.start_day, ev.start_ms)); return; }
+    if (hit) { const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01); store.set({ timeline: { start: a - pad, end: b + pad } }); return; }
+    drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled };
+  }
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const x = localX(e), y = localY(e);
+    if (planning()) { planDown(e, x, y); return; }
     // Middle (or right) button, or Shift, anywhere: the timeline dragged along. (The left button on the ruler moves the playhead, D376.)
     // (D504, input-4) Space held: the hand.
     if (e.button === 0 && spaceHeld()) { spaceUsed(); drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
@@ -1238,7 +1248,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
 
   return (
     <div className="timeline" onPointerDownCapture={() => { if (view && store.timelineView !== view) store.set({ timelineView: view }); }}>
-      <div className="tl-head" data-testid="timeline-head">
+      <div className="tl-head" data-testid="timeline-head" data-looks="">
         {/* (D575, timeline-49, -50) Ordered by use, on one row at a laptop's width: Play and the date; + Event and Find;
             zoom and Fit; (D607: Tracks or Story line are tabs now); the ☰ of rare choices last. On the Timeline page Play's speed and loop
             wait behind its ▾, as in History's Time bar. */}
@@ -1246,7 +1256,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         {head}
         {/* (D499, journeys-9) Recording said here too, with Stop: the red edge on the timeline is explained. */}
         {/* (D518, timeline-16) A new event at the date viewed. (History's time bar has its own.) */}
-        {page !== 'history' && <button className="small" onClick={() => store.set({ dialog: 'new-event' })} title="A new event at the date viewed (Ctrl+E); or double-click empty time" data-testid="timeline-new">+ Event</button>}
+        {page !== 'history' && <button className="small plan-hide" onClick={() => store.set({ dialog: 'new-event' })} title="A new event at the date viewed (Ctrl+E); or double-click empty time" data-testid="timeline-new">+ Event</button>}
         {/* (D575, timeline-132) Find stands before anything that comes and goes, so it no longer jumps aside. */}
         <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => { store.set({ timelineFind: e.target.value }); setFoundAt(-1); }}
           onKeyDown={(e) => { if (e.key === 'Escape') store.set({ timelineFind: '' }); else if (e.key === 'Enter' && found.length) { e.preventDefault(); const i = (foundAt + (e.shiftKey ? found.length - 1 : 1)) % found.length; setFoundAt(i); store.set({ selection: { kind: 'event', id: found[i] }, multi: null }); } }}
@@ -1257,14 +1267,14 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         <button className="small icon-only" onClick={() => (story ? storyZoom(1.3) : zoomBy(1 / 1.6))} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
         <button className="small" onClick={() => { if (story) storyFit(); else { store.fitTimeline(); store.notify(); } }} title={story ? 'All of the story line in view (crowded events gathered)' : 'The whole history (double-click the ruler, or Home)'} data-testid="timeline-fit">Fit</button>
         {!story && s.chosen('event').length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(s.chosen('event'))} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>}
-        {!story && <span className="tl-wide-only"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
+        {!story && <span className="tl-wide-only plan-hide"><button className={`small ${s.timelineSnap ? 'on' : ''}`} onClick={() => store.set({ timelineSnap: !s.timelineSnap })} aria-pressed={s.timelineSnap} data-testid="timeline-snap"
           title="Snap to nearby event ends and changes (hold Alt to skip)">Snap</button>
         <button className={`small ${s.timelineRipple ? 'on' : ''}`} onClick={() => store.set({ timelineRipple: !s.timelineRipple })} aria-pressed={s.timelineRipple} data-testid="timeline-ripple"
           title="Move later events too: moving an event (or those chosen), or its end, moves every event shown after it by as much; stretching those chosen moves those after them along (lit when on)">Move later events too</button></span>}
         {/* (D575, timeline-51) Hidden while the Groups tab beside it is in front: it shows the same. */}
         {!groupsInFront && <GroupFilter />}
         {s.timelineLit && s.world!.get('entity', s.timelineLit) && <span className="tl-lit" data-testid="timeline-lit">Events of {s.world!.get('entity', s.timelineLit)!.name} <button className="small icon-only" onClick={() => store.set({ timelineLit: null })} title="Light up no country's events" aria-label="Light up none"><Icon name="close" size={12} /></button></span>}
-        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording"><Icon name="record" size={12} /> Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
+        {(() => { const rec = s.recordEventId ? s.world!.get('event', s.recordEventId) : null; return rec ? <span className="tl-recording plan-hide" title={`Everything drawn in History is added to “${rec.name}”`} data-testid="timeline-recording"><Icon name="record" size={12} /> Recording into “{rec.name}” <button className="small" onClick={() => store.set({ recordEventId: null })} data-testid="timeline-record-stop">Stop</button></span> : null; })()}
         <div className="spacer" />
         {!view && <span className="tl-views" role="group" aria-label="How the timeline is shown">
           <button className={`small ${story ? '' : 'on'}`} onClick={() => { store.set({ timelineView: 'tracks' }); if (studio && store.panelOpen('story-design')) store.openPanel('properties'); }} aria-pressed={!story} title="Events as bars on tracks, true to time" data-testid="timeline-view-tracks">Tracks</button>
@@ -1277,16 +1287,16 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>}
             {/* (D577) Not while the design panel is already in front beside it (the bar stays on one row). */}
-            {!(studio && (() => { const g = holderOf(s.dockNow(), 'story-design'); return !!g && g.active === 'story-design'; })()) && <button className="small" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>}
+            {!(studio && (() => { const g = holderOf(s.dockNow(), 'story-design'); return !!g && g.active === 'story-design'; })()) && <button className="small plan-hide" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>}
           </>;
         })()}
-        <button className={`icon-only small tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>
+        <button className={`icon-only small plan-hide tl-more ${!story && (s.timelineRipple || !s.timelineSnap) ? 'lit' : ''}`} onClick={(e) => openMenu(e, barMenu(), story ? 'The story line' : 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the bars' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>
       </div>
       {story && <StoryLine />}
       <div className="tl-body" style={story ? { display: 'none' } : undefined}>
         <div className="tl-heads" style={{ width: headsW }} onWheel={(e) => setScroll((v) => Math.max(0, Math.min(maxScroll, v + e.deltaY)))} data-testid="timeline-tracks">
           {/* (D520, timeline-57) The names' column widened or narrowed by dragging its edge (kept on this computer). */}
-          <div className="tl-heads-edge" title="Drag to widen the track names" data-testid="timeline-heads-edge"
+          <div className="tl-heads-edge" title="Drag to widen the track names" data-testid="timeline-heads-edge" data-looks=""
             onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const x0 = e.clientX, w0 = headsW; const el = e.currentTarget;
               const move = (ev: PointerEvent) => setHeadsW(Math.max(90, Math.min(420, w0 + ev.clientX - x0)));
               const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); try { localStorage.setItem('mapmaker.timeline.heads', String(headsNow.current)); } catch { /* not kept */ } };
@@ -1298,20 +1308,20 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               const info = lay.info.get(t.id)!;
               return (
                 <button key={t.id} className={`tl-track-head ${t.folded ? 'folded' : ''} ${headDrag?.id === t.id && headDrag.moved ? 'dragging' : ''}`} style={{ top: t.y - scrolled + (headDrag?.id === t.id ? headDrag.dy : 0), height: t.height }} aria-expanded={!t.folded}
-                  onPointerDown={(e) => { onTwisty.current = !!(e.target as HTMLElement).closest('.twisty'); if (e.button !== 0 || t.id === cmd.UNGROUPED) return; e.currentTarget.setPointerCapture(e.pointerId); setHeadDrag({ id: t.id, y0: e.clientY, dy: 0, moved: false }); }}
+                  onPointerDown={(e) => { onTwisty.current = !!(e.target as HTMLElement).closest('.twisty'); if (planning() || e.button !== 0 || t.id === cmd.UNGROUPED) return; e.currentTarget.setPointerCapture(e.pointerId); setHeadDrag({ id: t.id, y0: e.clientY, dy: 0, moved: false }); }}
                   onPointerMove={(e) => { if (headDrag?.id === t.id) { const dy = e.clientY - headDrag.y0; setHeadDrag({ ...headDrag, dy, moved: headDrag.moved || Math.abs(dy) > 4 }); } }}
                   onPointerUp={() => { const hd = headDrag; setHeadDrag(null); if (hd?.id === t.id && hd.moved) { justDragged.current = true; moveTrack(t.id, t.y + t.height / 2 + hd.dy); } }}
                   // (D524, timeline-105) The arrow folds the track; a double-click on the name renames its group.
                   onClick={(e) => { if (justDragged.current) { justDragged.current = false; return; } if (onTwisty.current || (e.target as HTMLElement).closest('.twisty') || t.folded) store.toggleCollapsed(`tl:${t.id}`); }}
                   onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('.twisty') || t.id === cmd.UNGROUPED) return; const g = world.get('event_group', t.id); if (!g) return; void store.askText('Rename group', 'New name of the group', g.name, 'Rename').then((n) => { if (n?.trim() && n.trim() !== g.name) store.execute((wd) => cmd.updateEventGroup(wd, t.id, { name: n.trim() })); }); }}
                   onContextMenu={(e) => openMenu(e, trackMenu(t.id), lay.info.get(t.id)?.name)}
-                  title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. The arrow ${t.folded ? 'opens' : 'folds'} the track${t.id === cmd.UNGROUPED ? '' : '; double-click to rename the group'}.`} data-testid={`track-${info.name}`}>
+                  title={`${info.name}: ${info.total} ${info.total === 1 ? 'event' : 'events'}. The arrow ${t.folded ? 'opens' : 'folds'} the track${t.id === cmd.UNGROUPED ? '' : '; double-click to rename the group'}.`} data-testid={`track-${info.name}`} data-looks="">
                   <span className="twisty" aria-hidden="true" data-testid={`track-fold-${info.name}`}><Fold open={!t.folded} /></span><span className="swatch" style={{ background: info.color }} /><span className="tl-track-name">{info.name}</span><span className="muted">{info.total}</span>
                 </button>
               );
             })}
           </div>
-          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other">
+          <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other" data-looks="">
             <span className="twisty" aria-hidden="true"><Fold open={otherOpen} /></span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
         </div>
@@ -1325,6 +1335,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             onPointerCancel={() => { drag.current = null; setPreview(null); }}
             onPointerLeave={() => { if (store.timelineHover) store.set({ timelineHover: null }); }}
             onDoubleClick={(e) => {
+              if (planning()) return;
               // Empty time on the tracks: a new event there (D243); the ruler, a bar or the strip below: the whole history.
               if (performance.now() - blockZoomed.current < 800) return;
               const x = localX(e), y = localY(e);
@@ -1353,6 +1364,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             }}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (planning()) return;
               const x = localX(e), y = localY(e);
               const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
               const t = timeAtYear(yearAt(x));
@@ -1373,11 +1385,11 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               else if (hit) openMenu(e, [{ label: `Closer in on these ${hit.bar.ids.length} events`, run: () => { const a = yearAt(hit.bar.x0), b = yearAt(hit.bar.x1), pad = Math.max((b - a) * 0.15, (end - start) * 0.01); store.set({ timeline: { start: a - pad, end: b + pad } }); } }, 'divider', ...here]);
               else openMenu(e, here);
             }}
-            data-testid="timeline"
+            data-testid="timeline" data-looks="all"
           />
           {/* (D518, timeline-17) An empty timeline says how to begin. */}
-          {!lay.tracks.length && !naming && <div className="tl-empty" data-testid="timeline-empty">No events yet: double-click a date to add one, or <button className="small" onClick={() => store.set({ dialog: 'new-event' })} data-testid="timeline-empty-new">+ Event</button></div>}
-          {naming && <NewEventHere at={naming} onDone={() => setNaming(null)} />}
+          {!lay.tracks.length && !naming && <div className="tl-empty plan-away" data-testid="timeline-empty">No events yet: double-click a date to add one, or <button className="small" onClick={() => store.set({ dialog: 'new-event' })} data-testid="timeline-empty-new">+ Event</button></div>}
+          {naming && <div className="on-map plan-away"><NewEventHere at={naming} onDone={() => setNaming(null)} /></div>}
         </div>
       </div>
     </div>

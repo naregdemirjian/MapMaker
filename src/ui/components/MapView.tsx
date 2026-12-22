@@ -25,8 +25,9 @@ import { MapFrames } from './MapFrames.tsx';
 import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCanHaveMaps } from '../own-maps.ts';
 import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
+import { useMapBox, useSides } from '../plan/turn.ts';
 import {
-  makeView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
+  makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
 import { DEFAULT_STYLE, frontsMindLand, type PassName } from '../../render-engine/map-renderer.ts';
 import { FLAT_PASSES } from '../../render-engine/flat-draw.ts';
@@ -254,7 +255,7 @@ function drawLabelGuide(ctx: CanvasRenderingContext2D, v: View, d: { lab: LabelI
   if (!lab || !lab.w || !lab.h) return;
   const x = d && d.moved > 3 ? d.nx : lab.x, y = d && d.moved > 3 ? d.ny : lab.y, angle = d ? d.angle : lab.angle ?? 0;
   ctx.save();
-  if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
+  if (v.rotation) { ctx.translate(v.cx, v.cy); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.cx, -v.cy); }
   const hd = turnHandleAt(x, y, lab.w, lab.size, angle);
   ctx.save();
   ctx.translate(x, y); ctx.rotate((angle * Math.PI) / 180);
@@ -462,7 +463,7 @@ export function MapView() {
     }
   }, [s.tool]);
   /** The view last drawn and when it last changed; the timer that sharpens the picture once it rests. */
-  const motion = useRef({ sig: '', at: 0, timer: 0 });
+  const motion = useRef({ sig: '', at: 0, timer: 0, plan: false });
   const fadeFrame = useRef(0);
   /**
    * The meridian the working view is laid out around while the map is being moved (maps shaped by
@@ -500,7 +501,8 @@ export function MapView() {
   useEffect(() => onPrepared(() => store.notify()), []);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [size, setSize] = useState({ w: 800, h: 600 });
+  // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan).
+  const box = useMapBox(wrapRef, 800, 600), size = box, plan = useSides().on;
   // (D533, looks-31) Words being typed on the map with the Text tool, where it was clicked.
   const [typing, setTyping] = useState<{ x: number; y: number; at: [number, number] } | null>(null);
   const drag = useRef<Drag>({ kind: 'none' });
@@ -544,18 +546,19 @@ export function MapView() {
   // (D518) The Timeline's small map: framed on its story, then following the chosen event.
   usePreviewFollow(lookOnly && s.mode === 'world');
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: Math.max(50, el.clientWidth), h: Math.max(50, el.clientHeight) }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   // The region of the canvas where the map is drawn, and the camera used.
   // Two timelines or dates side by side (D150): the map in the left half, the other in the right, the same place in both.
   const side = !shot && s.compare.on && !!s.compare.side && s.mode === 'world';
-  const frame = shot ? frameRect(shot, size.w, size.h) : side ? { x: 0, y: 0, w: Math.max(25, Math.floor((size.w - SIDE_GAP) / 2)), h: size.h } : { x: 0, y: 0, w: size.w, h: size.h };
+  // (D666) In Plan the map reaches further than in Work: the camera, the scale and every place stay those of Work's frame
+  // (fw × fh), and what the box shows beyond it lies around it (whole device pixels, so that the pictures kept fit exactly).
+  const px = (window.devicePixelRatio || 1) * s.viewSettings.resolution, whole = (n: number) => Math.round(n * px) / px;
+  const ww = Math.max(50, size.w - box.room.left - box.room.right), wh = Math.max(50, size.h - box.room.top - box.room.bottom);
+  const half = (w: number) => Math.max(25, Math.floor((w - SIDE_GAP) / 2));
+  const frame = shot ? frameRect(shot, ww, wh) : { x: 0, y: 0, w: side ? half(size.w) : size.w, h: size.h };
+  if (shot) { frame.x += whole(box.room.left); frame.y += whole(box.room.top); }
+  const fw = shot ? frame.w : side ? half(ww) : ww, fh = shot ? frame.h : wh;
+  const around = { left: shot ? 0 : whole(side ? (frame.w - fw) / 2 : box.room.left), top: shot ? 0 : whole(box.room.top), right: 0, bottom: 0 };
+  around.right = frame.w - fw - around.left; around.bottom = frame.h - fh - around.top;
   const camera: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   // Equal Earth and Natural Earth give everything another shape for every middle meridian, so that
   // moving such a map east or west meant preparing and drawing all of it again in every frame
@@ -567,7 +570,7 @@ export function MapView() {
   let viewCamera = camera;
   const hm = held.current;
   if ((shot ? !!s.presentCamera : true) && s.viewSettings.whileMoving === 'carry' && shapedByMeridian(camera.projection)) {
-    const now = performance.now(), ck = cameraKey(camera, frame.w, frame.h);
+    const now = performance.now(), ck = cameraKey(camera, fw, fh);
     if (hm.cam !== ck) { hm.cam = ck; hm.at = now; }
     const off = Math.abs(((((camera.lon - hm.meridian) % 360) + 540) % 360) - 180);
     // (The view is about 375° / 2^zoom wide; the prepared part of the map reaches 0.6 of that beyond it.)
@@ -576,8 +579,10 @@ export function MapView() {
     if (hm.meridian !== camera.lon) viewCamera = { ...camera, meridian: hm.meridian };
   } else { hm.cam = ''; hm.meridian = Number.NaN; }
   const holding = viewCamera !== camera;
-  const view: View = makeView(viewCamera, frame.w, frame.h);
-  if (!shot) s.mapSize = [frame.w, frame.h];
+  const view: View = widerView(makeView(viewCamera, fw, fh), around);
+  if (!shot) s.mapSize = [fw, fh];
+  // Where the line between two dates being compared stands: in Work's own frame, so that it stays at the turn.
+  const splitX = around.left + Math.max(0, Math.min(1, s.compare.split)) * fw;
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
 
   // Drawn before the browser paints (a passive effect would show each movement a frame late).
@@ -659,9 +664,11 @@ export function MapView() {
     // picture may be carried along (see MapRenderer.carry), and it is drawn afresh once it rests.
     const mo = motion.current;
     // (What the view is of, not how it is laid out: taking the camera's meridian again at rest is no movement.)
-    const sig = `${cameraKey(camera, frame.w, frame.h)}|${frame.x},${frame.y}|${c.width}x${c.height}`;
+    const sig = `${cameraKey(camera, fw, fh)}|${frame.x},${frame.y}|${c.width}x${c.height}`, turned = mo.plan !== plan;
     shownView = { view, preview: !!shot };
-    if (sig !== mo.sig) { mo.at = mo.sig ? started : -Infinity; mo.sig = sig; }
+    // (D666: nor is the turn from Work to Plan: the map stands still, and shows more or less of itself.)
+    if (sig !== mo.sig) { if (!turned) mo.at = mo.sig ? started : -Infinity; mo.sig = sig; }
+    mo.plan = plan;
     const moving = started - mo.at < SETTLE_MS;
     // (Finer heights and photographs are fetched only once the view rests: after a jump with nothing else left to
     // draw more finely, e.g. choosing a shot, it is drawn once more when it has rested, or they would never come.)
@@ -677,7 +684,7 @@ export function MapView() {
       const needOf = (v: View) => { const a = viewBounds(v, 0.5); return a ? detailNeed(a, metresPerPixel(v, radiusKm) / dpr, 400, viewBounds(v, 0.25), own) : null; };
       const shows = viewBounds(view), need = shows ? needOf(view) : null;
       // (D356) And, once those are asked for, the tiles for a turn of the wheel out, two out and one in.
-      const ahead = () => [-0.25, -0.5, 0.25].map((dz) => needOf(makeView({ ...viewCamera, zoom: viewCamera.zoom + dz }, frame.w, frame.h))).filter((n): n is NonNullable<typeof n> => !!n);
+      const ahead = () => [-0.25, -0.5, 0.25].map((dz) => needOf(widerView(makeView({ ...viewCamera, zoom: viewCamera.zoom + dz }, fw, fh), around))).filter((n): n is NonNullable<typeof n> => !!n);
       // (D357) Drawn nested: the finest grid that covers the view, finer ones kept over it where they reach, what was
       // drawn before under one that is fading in; while one fades in, the view is drawn again at once.
       const st = need && shows ? detailStack(shows, need, carved, () => store.notify(), !moving, 4096, ahead, started) : null;
@@ -742,7 +749,7 @@ export function MapView() {
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
+      s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
     } catch (e) {
       console.error(e);
     }
@@ -839,7 +846,7 @@ export function MapView() {
         drawEditingOverlay(ctx, view);
         return;
       }
-      const x = Math.round((frame.x + Math.max(0, Math.min(1, s.compare.split)) * frame.w) * dpr);
+      const x = Math.round((frame.x + splitX) * dpr);
       ctx.drawImage(cmpCanvas as unknown as CanvasImageSource, x, 0, c.width - x, c.height, x, 0, c.width - x, c.height);
       // The line, its handle, and the two dates.
       ctx.fillStyle = '#ffd166';
@@ -868,6 +875,7 @@ export function MapView() {
   }
 
   function drawEditingOverlay(ctx: CanvasRenderingContext2D, v: View) {
+    if (plan) return;
     const w = s.world!, arr = w.arrangement(s.spaceId);
     // A river chosen (D220): its points, small and pale (it is worked out from them: drag one to move it, Alt+click
     // takes one away, a double-click on the line between two puts one in); and a river being drawn with the pen.
@@ -928,7 +936,7 @@ export function MapView() {
       const drawn = s.renderer.lastFeatures.filter((f) => f.id === id);
       if (drawn.length) {
         ctx.save();
-        if (v.rotation) { ctx.translate(v.width / 2, v.height / 2); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.width / 2, -v.height / 2); }
+        if (v.rotation) { ctx.translate(v.cx, v.cy); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.cx, -v.cy); }
         ctx.strokeStyle = (s.pageNow() === 'looks' || s.pageNow() === 'shots') ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         for (const f of drawn) {
           if (f.kind === 'point') { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI * 2); ctx.stroke(); continue; }
@@ -1518,6 +1526,14 @@ export function MapView() {
 
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!s.world) return;
+    // (D666) In Plan no tool of Work's is in hand, nor does a shot's picture move.
+    if (plan) {
+      if (presentation) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const at = local(e);
+      drag.current = overSplit && e.button === 0 ? { kind: 'swipe' } : { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: at[0], startY: at[1] };
+      return;
+    }
     if (store.adjust && !presentation && !lookOnly && e.button === 0) {
       const q = local(e);
       drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: q[0], startY: q[1], pin: true };
@@ -1530,7 +1546,7 @@ export function MapView() {
     // Side by side (D150): the other picture moves the map; nothing is drawn on it.
     if (e.button === 0 && onOtherSide(e)) { drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: p[0], startY: p[1] }; return; }
     // Comparing two dates: the line between them is picked up (a few pixels either side).
-    if (!presentation && !side && e.button === 0 && s.compare.on && Math.abs(p[0] - s.compare.split * frame.w) <= 8) { drag.current = { kind: 'swipe' }; return; }
+    if (!presentation && !side && e.button === 0 && s.compare.on && Math.abs(p[0] - splitX) <= 8) { drag.current = { kind: 'swipe' }; return; }
     // A callout's place (D107), chosen in its settings: this click on the preview is it.
     if (presentation && e.button === 0 && s.pickCallout) {
       const ll = screenToLonLat(view, p[0], p[1]);
@@ -1743,7 +1759,7 @@ export function MapView() {
       // picked up too, and put where it is let go (a press on another country's label chooses that country first); the
       // small round handle beside the chosen country's label turns it.
       const chosenId = s.selection?.kind === 'entity' ? s.selection.id : null;
-      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
       const labs = s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h);
       const mine = chosenId ? labs.find((l) => l.entityId === chosenId) : undefined;
       const grab = (lab: LabelInfo, mode: 'move' | 'turn') => { drag.current = { kind: 'label-edit', mode, lab, ox: ux - lab.x, oy: uy - lab.y, nx: lab.x, ny: lab.y, angle: lab.angle ?? 0, x: p[0], y: p[1], moved: 0 }; };
@@ -1814,7 +1830,7 @@ export function MapView() {
     const items: MenuItem[] = [];
     let title: string | undefined;
     const thing = [...store.renderer.lastCharacters, ...store.renderer.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 11; });
-    const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+    const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
     const feature = thing ? null : store.renderer.featureAt(ux, uy);
     let who: string | null = null;
     if (!thing && !feature && store.layerId) { try { const o = ownerAtScreen(mapAt(), p[0], p[1]); who = o && isCountry(o) ? o : null; } catch { who = null; } }
@@ -1836,7 +1852,7 @@ export function MapView() {
   }
   /** A right-click that did not move, on a country: chosen (unless among those chosen), and its menu, as in the lists. */
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
-    if (historyMenu(e)) return;
+    if (plan || historyMenu(e)) return;
     const p = local(e), who = countryAt(p[0], p[1]);
     // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
     if (!who) {
@@ -1856,7 +1872,7 @@ export function MapView() {
    */
   function previewMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
     const sh = shot, id = store.shotId;
-    if (!sh || !id || rightMoved.current >= 4) return;
+    if (plan || !sh || !id || rightMoved.current >= 4) return;
     const p = local(e), ll = screenToLonLat(view, p[0], p[1]);
     const who = ll ? shotCountryAt(sh, ll[0], ll[1]) : null;
     const items: MenuItem[] = [];
@@ -1909,11 +1925,12 @@ export function MapView() {
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = local(e);
     const d = drag.current;
-    if (!presentation && !side && flatTakes() && flatMove(view, p)) return;
+    if (plan && (presentation || (d.kind !== 'pan' && d.kind !== 'swipe' && !(d.kind === 'none' && s.compare.on)))) return;
+    if (!plan && !presentation && !side && flatTakes() && flatMove(view, p)) return;
     // (citybuild-10) With Select over a chosen thing of a flat map: a move pointer where a drag moves it, a cross where
     // it pulls a corner; elsewhere the hand that moves the map.
-    if (!presentation && !side && d.kind === 'none' && s.tool === 'select' && flatTakes()) { const c = flatHoverCursor(view, p); e.currentTarget.style.cursor = c ?? 'grab'; }
-    if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, p[0] / frame.w)) } }); return; }
+    if (!plan && !presentation && !side && d.kind === 'none' && s.tool === 'select' && flatTakes()) { const c = flatHoverCursor(view, p); e.currentTarget.style.cursor = c ?? 'grab'; }
+    if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, (p[0] - around.left) / fw)) } }); return; }
     if (d.kind === 'overlay') {
       store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } });
       return;
@@ -1959,8 +1976,9 @@ export function MapView() {
       if (over !== overOverlay) setOverOverlay(over);
     }
     if (!presentation && d.kind === 'none') {
-      const over = s.compare.on && !side && Math.abs(p[0] - s.compare.split * frame.w) <= 8;
+      const over = s.compare.on && !side && Math.abs(p[0] - splitX) <= 8;
       if (over !== overSplit) setOverSplit(over);
+      if (plan) return;
     }
     if (d.kind === 'pan') {
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -1994,7 +2012,7 @@ export function MapView() {
     if (d.kind === 'label-edit') {
       d.moved = Math.max(d.moved, Math.hypot(p[0] - d.x, p[1] - d.y));
       if (d.moved <= 3) return;
-      const [ux, uy] = rotatePoint(p[0], p[1], view.width / 2, view.height / 2, -view.rotation);
+      const [ux, uy] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation);
       if (d.mode === 'move') { d.nx = ux - d.ox; d.ny = uy - d.oy; } else d.angle = turnTowards(ux, uy, d.lab.x, d.lab.y, e.shiftKey);
       force((n) => n + 1);
       return;
@@ -2058,6 +2076,7 @@ export function MapView() {
     const d = drag.current;
     drag.current = { kind: 'none' };
     const p = local(e);
+    if (plan) return;
     if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
@@ -2129,7 +2148,7 @@ export function MapView() {
     if (d.kind === 'label-edit') {
       if (d.moved > 3) {
         const id = d.lab.entityId, own = cmd.entityStyle((store.lookWorld ?? store.world!).get('entity', id)).label ?? {};
-        const [sx, sy] = rotatePoint(d.nx, d.ny, view.width / 2, view.height / 2, view.rotation);
+        const [sx, sy] = rotatePoint(d.nx, d.ny, view.cx, view.cy, view.rotation);
         const ll = d.mode === 'move' ? screenToLonLat(view, sx, sy) : null;
         if (d.mode === 'move' && ll) store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, at: [Math.round(ll[0] * 1e4) / 1e4, Math.round(ll[1] * 1e4) / 1e4] } }));
         else if (d.mode === 'turn') store.executeLooks((wd) => cmd.setEntityStyle(wd, id, { label: { ...own, angle: d.angle || undefined } }));
@@ -2193,7 +2212,7 @@ export function MapView() {
     }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
       // An area, line or point under the pointer is chosen (the topmost drawn).
-      const [ux, uy] = rotatePoint(d.startX, d.startY, view.width / 2, view.height / 2, -view.rotation);
+      const [ux, uy] = rotatePoint(d.startX, d.startY, view.cx, view.cy, -view.rotation);
       const hitFeature = s.tool === 'select' ? store.renderer.featureAt(ux, uy) : null;
       if (hitFeature) { store.set({ selection: { kind: 'feature', id: hitFeature } }); return; }
       // (D381) A thing of a flat map under the pointer.
@@ -2444,6 +2463,7 @@ export function MapView() {
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    if (plan && shot) return;
     const p = local(e);
     const [dx, dy] = wheelPixels(e);
     // (D504, input-7) "I use a touchpad": a two-finger swipe moves the map; only a pinch zooms.
@@ -2453,7 +2473,7 @@ export function MapView() {
       return;
     }
     // (Worked out on the map as it is shown; the meridian held meanwhile is the view's, not the camera's.)
-    const { meridian: _held, ...next } = zoomCameraAt(viewCamera, frame.w, frame.h, p[0], p[1], -dy / 400);
+    const { meridian: _held, ...next } = zoomCameraAt(viewCamera, fw, fh, p[0] - around.left, p[1] - around.top, -dy / 400);
     if (shot) {
       store.setLive({ presentCamera: next });
       // Stored once the wheel has been still for a moment (one undo step per zoom gesture).
@@ -2540,6 +2560,7 @@ export function MapView() {
   });
 
   function onDoubleClick(e: React.MouseEvent<HTMLCanvasElement>) {
+    if (plan) return;
     // (D518, timeline-35) The Timeline's small map: History at this date, centred where the double-click was.
     if (lookOnly && !presentation) {
       const p = local(e), ll = screenToLonLat(view, p[0], p[1]);
@@ -2611,7 +2632,7 @@ export function MapView() {
   // (input-31, D497: a closed hand while the map is being moved, with any tool: the drag moves the map and draws nothing.)
   // (D506, present-3) Choosing a callout's place: a crosshair, and a note on the preview itself (Esc gives it up).
   const callout = presentation && !!s.pickCallout;
-  const cursorStyle = callout ? 'crosshair' : drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
+  const cursorStyle = plan ? (drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation ? 'default' : drag.current.kind === 'pan' ? 'grabbing' : 'grab') : callout ? 'crosshair' : drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -2622,24 +2643,27 @@ export function MapView() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => { const moving = drag.current.kind === 'pan'; onPointerUp(e); if (moving) force((n) => n + 1); }}
         onDoubleClick={onDoubleClick}
-        onDragOver={(e) => { if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
-        onDrop={(e) => { if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
+        onDragOver={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
+        onDrop={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
         data-testid="map-canvas"
       />
+      {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
+      <div className="on-map plan-away">
       {typing && <TypeOnMap at={typing} onDone={(words) => { const t = typing; setTyping(null); if (words.trim()) store.drawShape({ kind: 'text', at: t.at, text: words, ...store.textStyle, angle: 0 }); }} />}
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {presentation && <PreviewExtras frame={frame} />}
-      {!presentation && <MapHud view={view} quiet={quiet} />}
       {/* (flatcity-42, D574) What is done most to the thing chosen, beside it on the map. */}
       {!presentation && !quiet && !side && <FlatChosenBar view={view} frame={frame} />}
+      {!presentation && !quiet && <EmptySheetLine />}
+      {!presentation && !quiet && <BlankPlanetLine />}
+      {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
+      </div>
+      {!presentation && <MapHud view={view} quiet={quiet} />}
       {!presentation && <WorkYearBadge />}
       {!presentation && !lookOnly && !side && <MapFrames view={view} frame={frame} />}
       {!presentation && !lookOnly && !side && <OwnMapSigns view={view} frame={frame} />}
       {!presentation && !quiet && <FlatSideView />}
-      {!presentation && !quiet && <EmptySheetLine />}
-      {!presentation && !quiet && <BlankPlanetLine />}
-      {!presentation && !quiet && s.adjust && <SmartAdjustPanel />}
       {!presentation && <SimWait />}
       {!presentation && !quiet && s.compare.on && s.mode === 'world' && <CompareBar />}
       {s.viewSettings.showSpeed && (
@@ -2744,7 +2768,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   // (planets-21) With the Terrain view on, its look (relief, colours, sea floor) one click away behind a small ☰.
   const terrainHere = !!space && space.kind === 'sphere' && s.mode === 'world' && s.flatView(space.id) === 'terrain' && !!terrainSourceOf(space);
   return (<>
-    {terrainHere && <QuietMenu title="How the terrain looks: relief, colours, the sea floor"><TerrainSection spaceId={space!.id} look={terrainLook(space)} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></QuietMenu>}
+    {terrainHere && <div className="on-map plan-away"><QuietMenu title="How the terrain looks: relief, colours, the sea floor"><TerrainSection spaceId={space!.id} look={terrainLook(space)} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></QuietMenu></div>}
     <div className="hud-corner">{zoom}</div>
     <div className="map-hud">
       {flatScale ? <div className={`scalebar ${flatOf(space)?.look === 'topographic' || flatOf(space)?.look === 'old' ? 'on-paper' : ''}`} data-testid="scalebar"><div style={{ width: `${flatScale.metres / 1000 / kmPerPx}px` }} /><span>{flatScale.text}</span></div>
@@ -2752,7 +2776,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
       <TerrainLoading />
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note" title="The Earth's land and sea floor from PALEOMAP (Scotese and Wright, 2018): see Data sources and credits">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note" title={`${sim!.name}, simulated with simplified models: plate tectonics, isostasy, erosion and sediment, climate`}>{simNote}</div>}
-      {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note" data-testid="relief-note">
+      {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note plan-away" data-testid="relief-note">
         {relief === 'ready' && <span title={`Today's land is drawn from the planet's relief at about ${quality === 'high' ? '2.5' : '5'} km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.${made ? ` ${sayMaking(made)}` : ''}`} data-testid="relief-ready" data-quality={quality ?? ''}>Today's land in detail ({quality === 'high' ? 'High, about 2.5 km' : 'about 5 km'}){s.groundMaking(sim) && !reliefJob ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
         {/* (D502, longwork-25, -26) One count for the land and its colours, the starting estimate until the real time
             left is known; Stop asks first past a minute (longwork-9). */}

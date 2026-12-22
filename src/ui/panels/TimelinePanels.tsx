@@ -49,14 +49,14 @@ export function GroupsPanel() {
     <div className="panel groups-panel" data-testid="groups-panel">
       <div className="gp-head">
         <span className="muted">Shown</span><Help text="Each group is one track of the timeline: a war, a dynasty, a region. A hidden group leaves the timeline and the lists; the map always shows every group's changes." />
-        <span className="row-tools">
+        <span className="row-tools" data-looks="">
           <button className="small" onClick={() => s.set({ eventFilter: null })} disabled={!s.eventFilter} title="Every group shown">All</button>
           <button className="small" onClick={() => s.set({ eventFilter: [] })} title="No group shown">None</button>
         </span>
       </div>
       {groups.map((g, i) => (
         <div key={g.id} className={`gp-row ${chosen.has(g.id) ? '' : 'off'}`} data-testid={`gp-row-${g.name}`}>
-          <input type="checkbox" checked={chosen.has(g.id)} onChange={(e) => toggle(g.id, e.target.checked)} title="Shown on the timeline and in the lists" data-testid={`gp-show-${g.name}`} />
+          <input type="checkbox" checked={chosen.has(g.id)} onChange={(e) => toggle(g.id, e.target.checked)} data-looks="" title="Shown on the timeline and in the lists" data-testid={`gp-show-${g.name}`} />
           <input type="color" value={g.color} onChange={(e) => s.execute((wd) => cmd.updateEventGroup(wd, g.id, { color: e.target.value }))} title="Its colour" data-testid={`gp-color-${g.name}`} />
           {renaming === g.id
             ? <input className="gp-rename" autoFocus defaultValue={g.name} onBlur={(e) => rename(g.id, e.target.value)}
@@ -76,13 +76,13 @@ export function GroupsPanel() {
         </div>
       ))}
       <div className={`gp-row ${chosen.has(cmd.UNGROUPED) ? '' : 'off'}`} data-testid="gp-row-ungrouped">
-        <input type="checkbox" checked={chosen.has(cmd.UNGROUPED)} onChange={(e) => toggle(cmd.UNGROUPED, e.target.checked)} title="Events in no group, shown or not" data-testid="gp-show-ungrouped" />
+        <input type="checkbox" checked={chosen.has(cmd.UNGROUPED)} onChange={(e) => toggle(cmd.UNGROUPED, e.target.checked)} data-looks="" title="Events in no group, shown or not" data-testid="gp-show-ungrouped" />
         <span className="swatch" style={{ background: '#4f7ca8' }} />
         <span className="gp-name muted">Other events (in no group)</span>
         <span className="muted gp-count">{loose}</span>
       </div>
       {/* (words-88) A group is made as the Countries list makes one: a button that asks its name. */}
-      <div className="group-new">
+      <div className="group-new plan-hide">
         <button className="small" onClick={() => void s.askText('New group', 'Name (e.g. a war, a dynasty, a region)', '', 'Create group').then((n) => create(n ?? ''))} title="A new group of events: a track of its own on the timeline" data-testid="gp-new-create">+ Group</button>
       </div>
     </div>

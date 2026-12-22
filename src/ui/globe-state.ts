@@ -195,6 +195,10 @@ async function goOver(): Promise<void> {
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
 }
 
+/** (D666) The view's own frame in the middle of the globe's box, where the box shows more round it (Plan's). */
+let ownFrame: [number, number] | null = null;
+export function globeFrame(own: [number, number] | null): void { ownFrame = own; view?.setOwnFrame(own); }
+
 /** The panel has gone (another view chosen, or another page): the globe stops drawing and waits out of the page. */
 export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
@@ -235,6 +239,7 @@ async function start(): Promise<void> {
         if (host) void start();
       },
     });
+    view.setOwnFrame(ownFrame);
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
@@ -555,7 +560,7 @@ function drawNames(at: Projector, W: number, H: number, far: FarCamera): void {
   const ctx = c.getContext('2d')!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  c.dataset.names = String(drawNamesOn(ctx, at, W, hudBoxes(c)));
+  c.dataset.names = String(drawNamesOn(ctx, at, far.own?.[0] ?? W, hudBoxes(c)));
   namesMs = 0.8 * namesMs + 0.2 * (performance.now() - t0);
   c.dataset.ms = namesMs.toFixed(1);
 }

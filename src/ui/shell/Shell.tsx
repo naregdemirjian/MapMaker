@@ -24,6 +24,7 @@ import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowH
 import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { PlanHint } from '../plan/PlanNotes.tsx';
 
 /** The studios, and what belongs to every one of them: the map viewed, search, undo and redo, the page's layout. */
 /** The icon of each way to see a map (its View button and menu). */
@@ -134,14 +135,14 @@ function ViewButton() {
   // (D551, views-17) In Presentation it says what the shots show.
   const label = presenting ? 'Shots show:' : 'View:';
   if (lone) return (
-    <div className="view-box">
+    <div className={`view-box${presenting ? ' plan-hide' : ''}`}>
       <span className="view-button lone" data-testid="view-button" data-view={now?.id ?? ''} title={presenting ? 'What the shots and exports show of this map (saved with the map)' : 'The one way to see this map'}>
         <Icon name={viewIcon(now?.id)} className="view-icon" />{label} <b>{now?.name ?? 'Map'}</b>
       </span>
     </div>
   );
   return (
-    <div className="view-box" ref={box}>
+    <div className={`view-box${presenting ? ' plan-hide' : ''}`} ref={box}>
       <button className={`view-button ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => { if (!open) seen(); setOpen(!open); }} data-testid="view-button" data-view={now?.id ?? ''}
         onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); seen(); setOpen(true); } }}
         title={(presenting ? 'How the shots show this map (saved with the map)' : 'The ways to see this map. Choosing one changes nothing of the map.') + (ticks.length ? ` Shown now: ${ticks.join(', ')}.` : '')}>
@@ -169,7 +170,7 @@ function ViewButton() {
             </button>
           )).flatMap((b, i) => (views[i].id === 'terrain' && !presenting && terrainSourceOf(s.world?.get('map_space', s.spaceId)) ? [b,
             // (D530, mapstudio-70) The terrain's look, straight from its view.
-            <button key="terrain-look" className="view-sub link" onClick={() => { s.set({ dialog: 'show' }); setOpen(false); }} data-testid="view-terrain-look">Terrain look…</button>] : [b]))}
+            <button key="terrain-look" className="view-sub link plan-away" onClick={() => { s.set({ dialog: 'show' }); setOpen(false); }} data-testid="view-terrain-look">Terrain look…</button>] : [b]))}
           {flat && <div className="view-ticks" data-testid="view-ticks">
             {FLAT_TICKS.map((t) => (
               <label key={t.id} className="view-tick" title={t.hint}>
@@ -242,7 +243,7 @@ export function StatusBar() {
           : tool?.id === 'build' && flatOf(s.world?.get('map_space', s.spaceId)) ? <><b>{[...BUILD_STEPS, ...MAKE_STEPS, ...HELP_STEPS].find((x) => x.id === s.flatTool.step)?.name ?? tool.name}</b> · {keyWords(STEP_HOW[s.flatTool.step] ?? tool.hint)}. To move the map: drag with the right or middle button.</>
           // (D578, history-18) The tool's name and its keys: how it is used is said once, in the strip above the map
           // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
-          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? keyWords(selectHint(s.world, s.spaceId, page)) : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
+          : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page)).replace(/\.$/, '')} · \\: plan` : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
   const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.
@@ -250,18 +251,19 @@ export function StatusBar() {
   return (
     <div className="status-bar" data-testid="status-bar">
       {/* (shell-13, D553) One line, cut with … where it does not fit; the whole of it on hover. */}
-      <span className="status-hint" data-testid="status-hint" onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; }}>
+      <span className="status-hint plan-away" data-testid="status-hint" onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; }}>
         {first ? 'Choose your first map.' : quiet && named ? <>{named}<Help label="What it does">{hint}</Help></> : hint}
       </span>
-      <LastChange />
-      <SavedMark />
+      {/* (D666) In Plan the line says what can be done there. */}
+      <PlanHint />
+      <span className="plan-away status-now"><LastChange /><SavedMark /></span>
       {/* (D502) Long jobs under way, and the notes of those that ended elsewhere, at the right. */}
       <JobsPlace />
       <MessagesButton />
       {/* (flatcity-49, D553) History Health named only when something needs mending; else a small ✓ (none on a map with
           no history yet, (looks-85) nor on the Looks page or in Presentation). Events › History Health… always opens it. */}
-      {!first && (problems ? <button className="small warn" onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">History Health ({problems})</button>
-        : s.mode === 'world' && !presents(page) && page !== 'looks' && ((s.world?.all('event').length ?? 0) > 1 || (s.world?.all('entity').length ?? 0) > 0) && <button className="small health-ok icon-only" onClick={() => s.set({ dialog: 'health' })} data-testid="health" aria-label="History Health: nothing to mend" title="History Health: nothing to mend"><Icon name="check" /></button>)}
+      {!first && (problems ? <button className="small warn plan-hide" onClick={() => s.set({ dialog: 'health' })} data-testid="health" title="Places where the history contradicts itself, and how to mend them">History Health ({problems})</button>
+        : s.mode === 'world' && !presents(page) && page !== 'looks' && ((s.world?.all('event').length ?? 0) > 1 || (s.world?.all('entity').length ?? 0) > 0) && <button className="small health-ok icon-only plan-hide" onClick={() => s.set({ dialog: 'health' })} data-testid="health" aria-label="History Health: nothing to mend" title="History Health: nothing to mend"><Icon name="check" /></button>)}
     </div>
   );
 }

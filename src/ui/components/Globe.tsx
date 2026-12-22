@@ -2,11 +2,11 @@
 // (how it is shown, views to go to, where the camera is, the frame meter, the loading), its look, its time, and its
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -14,6 +14,7 @@ import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { useMapBox, useSides } from '../plan/turn.ts';
 
 const FRAME_MS = 1000 / 60;
 
@@ -69,6 +70,12 @@ export function GlobePanel() {
   // (D442) How far out this map's links lead: found again when a link is made or taken away.
   const reach = s.world ? globeReach(s.world, s.world.get('map_space', spaceId)) : 'moon';
   const box = useRef<HTMLDivElement>(null);
+  // (D666) In Plan the globe stays where and as large as it is in Work: its box is Work's with as much more on every side
+  // as Plan's needs on any, so that the globe keeps its middle.
+  const panel = useRef<HTMLDivElement>(null), plan = useSides().on, { w, h, room } = useMapBox(panel, 800, 600);
+  const own: [number, number] | null = plan ? [w - room.left - room.right, h - room.top - room.bottom] : null;
+  const across = Math.max(room.left, room.right), down = Math.max(room.top, room.bottom);
+  useLayoutEffect(() => { globeFrame(own); }, [own?.[0], own?.[1], across, down]);
   const [sheet, setSheetNow] = useState<Sheet | null>(keptSheet);
   const setSheet = (v: Sheet | null) => { setSheetNow(v); try { localStorage.setItem(SHEET_KEY, v ?? ''); } catch { /* storage may be unavailable */ } };
   useEffect(() => {
@@ -128,7 +135,7 @@ export function GlobePanel() {
             {helpFull ? <div className="globe-hint">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help">{moveHelp}</Help>}
           </div>
           <div className="globe-hud globe-top-right">
-            <div className="globe-presets globe-sheet-buttons">
+            <div className="globe-presets globe-sheet-buttons plan-away">
               <button className={`small ${sheet === 'look' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'look' ? null : 'look')} title="The globe’s look: map, clouds, lights, relief, air, stars, camera" data-testid="globe-open-look">Globe look…</button>
               <button className={`small ${sheet === 'films' ? 'on' : ''}`} onClick={() => setSheet(sheet === 'films' ? null : 'films')} title="Save pictures and films; drawing quality; speed test" data-testid="globe-open-films">Pictures and films</button>
             </div>
@@ -139,8 +146,8 @@ export function GlobePanel() {
   return (
     <div className="globe-view" data-testid="globe-view">
       <div className="globe-main">
-        <div className="globe-panel" data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
-          <div className="globe-box" ref={box} />
+        <div className="globe-panel" ref={panel} data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
+          <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -160,7 +167,7 @@ export function GlobePanel() {
           )}
         </div>
         {sheet && (
-          <aside className="globe-sheet" data-testid="globe-sheet">
+          <aside className="globe-sheet plan-away" data-testid="globe-sheet">
             <div className="globe-sheet-head">
               <b>{sheet === 'look' ? 'Globe look' : 'Pictures and films'}</b>
               <button className="small icon-only" onClick={() => setSheet(null)} aria-label="Close" title="Close" data-testid="globe-sheet-close"><Icon name="close" size={12} /></button>

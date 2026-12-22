@@ -650,7 +650,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </>}
           <h4>Where</h4>
           <div className="folder-field">
-            <input value={shot.exportDir ?? ''} placeholder="The project's exports folder" onChange={(e) => update({ exportDir: e.target.value || null })} data-testid="export-dir" title="A full folder path. Each export makes its own folder inside it." />
+            <input data-path value={shot.exportDir ?? ''} placeholder="The project's exports folder" onChange={(e) => update({ exportDir: e.target.value || null })} data-testid="export-dir" title="A full folder path. Each export makes its own folder inside it." />
             <button className="small" onClick={chooseFolder} data-testid="choose-export-dir">Choose…</button>
             {shot.exportDir && <button className="small" onClick={() => update({ exportDir: null })} title="Back to the project's exports folder">Reset</button>}
           </div>
