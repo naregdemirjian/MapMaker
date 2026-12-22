@@ -3,18 +3,40 @@
 // the border of the one that takes longer; "Later by 2 months"; by the record and by the picture it arrives two
 // months later and the other is untouched; the keeping unticked and ticked; Undo. Then the strip, the change's
 // panel, an older change's switch, several changes at once.
+// Second part (D9008): every switch, tried with the real pointer on its real control, its effect read from the picture
+// on the map while History really plays, or from a film's frames: the map's (Properties, nothing chosen), the film's
+// (Transitions and Timing), an older film's and an older map's; Undo; and all of them kept in a project closed and opened again.
 //   node scripts/build.mjs && node --disable-warning=ExperimentalWarning e2e/border-moves-ui.e2e.ts
-// Pictures (the real window) are written to e2e/output/border-moves-ui/.
+//   ... --part=hand | --part=map | --part=films     the first part alone; of the second, the map's switches, or the
+//                                                  films' and what was made before (they stand apart: all three can run side by side)
+// Pictures (the real window) are written to e2e/output/border-moves-ui/ (of one part: border-moves-ui-<part>/).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { Harness, decodePNG } from './harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
-const h = new Harness('border-moves-ui', 4471);
+const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7), PARTS = ['hand', 'map', 'films'];
+if (part && !PARTS.includes(part)) throw new Error(`--part= is one of ${PARTS.join(', ')}`);
+const h = new Harness(part ? `border-moves-ui-${part}` : 'border-moves-ui', 4471 + Math.max(0, PARTS.indexOf(part ?? '')));
 type P = [number, number];
 
 try {
   await h.open();
+  if (!part || part === 'hand') await byHand();
+  if (part !== 'hand') await switches(part !== 'films', part !== 'map');
+  assert.deepEqual(h.pageErrors, [], 'no errors in the page');
+  console.log(`\n${h.results.filter((r) => r.ok).length} of ${h.results.length} steps passed. Pictures: ${h.out}`);
+  if (h.results.some((r) => !r.ok)) process.exitCode = 1;
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  await h.browser?.close().catch(() => undefined);
+  await h.stopServer();
+}
+
+// ---- the first part: a change's own border, worked with by hand
+async function byHand(): Promise<void> {
   const { page } = h;
   const shot = (name: string, clip?: { x: number; y: number; width: number; height: number }) => page.screenshot({ path: join(h.out, `${name}.png`), ...(clip ? { clip } : {}) });
 
@@ -376,11 +398,14 @@ try {
     await page.keyboard.press('Space');
     assert.ok(await playing(), 'Space plays History');
     await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    // (Watched from before the pause: a busy computer takes longer over a screenshot than the rest of the move.)
+    const going = watch(4200);
     await page.keyboard.press('Space');
     assert.ok(!(await playing()), 'Space pauses');
     const stopped = await dayNow();
     await shot('11-play-stopped-inside-a-move');
-    const seen = await watch(3200);
+    const all = await going, from = all.findIndex((f) => Math.abs(f.day - stopped) < 1e-6), seen = all.slice(from);
+    assert.ok(from >= 0 && seen.length > 20);
     assert.ok(seen.every((f) => Math.abs(f.day - stopped) < 1e-6), 'the date stands where Play stopped');
     const ps = steady(seen, plain[0], 'after the stop');
     assert.ok(ps.length >= 5, `the move goes on after the stop (${ps.length} pictures)`);
@@ -526,14 +551,398 @@ try {
     assert.deepEqual(await underWay(), []);
     await write(settings);
   });
+}
 
-  assert.deepEqual(h.pageErrors, [], 'no errors in the page');
-  console.log(`\n${h.results.filter((r) => r.ok).length} of ${h.results.length} steps passed. Pictures: ${h.out}`);
-  if (h.results.some((r) => !r.ok)) process.exitCode = 1;
-} catch (e) {
-  console.error(e);
-  process.exitCode = 1;
-} finally {
-  await h.browser?.close().catch(() => undefined);
-  await h.stopServer();
+// ---- the second part (D9008): the switches
+async function switches(theMap: boolean, theFilms: boolean): Promise<void> {
+  const { page } = h;
+  const shot = (name: string, clip?: { x: number; y: number; width: number; height: number }) => page.screenshot({ path: join(h.out, `${name}.png`), ...(clip ? { clip } : {}) });
+  type Box = [number, number, number, number];
+  /** The land of each change: the spring of 1940 (the south recorded "later by 3 months"), two plain steps a year apart, and one set for 8 months with a step that follows after three. */
+  const LAND = { north: [90, 62, 98, 68], south: [90, 56, 98, 62], step1: [98, 62, 106, 68], step2: [106, 62, 114, 68], long: [98, 56, 106, 62], after: [106, 56, 114, 62] } as const satisfies Record<string, Box>;
+  type Name = keyof typeof LAND;
+
+  await h.step('Switches: a project with its own history', async () => {
+    if (await page.getByTestId('project-new').count() === 0) await page.reload();
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill('Border switches');
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('new-map-earth').check();
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('map-canvas').waitFor();
+    await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
+  });
+  const made = await page.evaluate((L) => {
+    const m = (window as any).__mapmaker, s = m.store, B = m.bench, START = { day: -Infinity, ms: 0 };
+    const ring = ([w, a, e, b]: readonly number[]) => { const pts: Array<[number, number]> = []; for (let x = w; x < e - 1e-9; x += 0.5) pts.push([x, a]); for (let y = a; y < b - 1e-9; y += 0.5) pts.push([e, y]); for (let x = e; x > w + 1e-9; x -= 0.5) pts.push([x, b]); for (let y = b; y > a + 1e-9; y -= 0.5) pts.push([w, y]); return pts.map(([x, y]) => B.lonLatToVec(x, y)); };
+    const ids: Record<string, string> = {};
+    const country = (name: string, color: string) => { ids[name] = s.execute((w: any) => B.commands.createEntity(w, { type_id: 'polity', name, color })); };
+    const paint = (box: readonly number[], owner: string, mode: unknown, transition: unknown = null): string => { const was = new Set(s.world.all('effect').map((f: any) => f.id)); s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { spaceId: s.spaceId, layerId: s.layerId, ring: ring(box), value: ids[owner], snap: 1e-7, mode, transition })); return s.world.all('effect').find((f: any) => !was.has(f.id))?.id ?? ''; };
+    country('West', '#3b6fb5'); country('Middle', '#9aa08a'); country('East', '#b5483b');
+    paint([84, 56, 90, 68], 'West', { kind: 'correct', t: START });
+    paint([90, 56, 114, 68], 'Middle', { kind: 'correct', t: START });
+    paint([114, 56, 120, 68], 'East', { kind: 'correct', t: START });
+    const fx: Record<string, string> = {}, evs: Record<string, string> = {};
+    const event = (key: string, name: string, year: number, month: number) => { evs[key] = s.execute((w: any) => B.commands.createEvent(w, { name, start: B.gregorian.fromCivil({ year, month, day: 1 }), end: null })); return { kind: 'new', eventId: evs[key] }; };
+    const own = (how: object) => ({ style: 'border', easing: 'smooth', inTurn: true, ...how });
+    const spring = event('spring', 'The spring of 1940', 1940, 3);
+    fx.north = paint(L.north, 'West', spring); fx.south = paint(L.south, 'West', spring, own({ later: { n: 3, unit: 'month' } }));
+    fx.step1 = paint(L.step1, 'West', event('step1', 'The first step', 1950, 6)); fx.step2 = paint(L.step2, 'West', event('step2', 'The second step', 1951, 6));
+    fx.long = paint(L.long, 'West', event('long', 'The long march', 1960, 1), own({ for: { n: 8, unit: 'month' } })); fx.after = paint(L.after, 'West', event('after', 'What follows', 1960, 4));
+    s.set({ selection: null, multi: null });
+    s.setCamera({ ...s.camera, lon: 102, lat: 62, zoom: Math.log2(360 / 52), rotation: 0, projection: 'equirectangular' });
+    s.setTime(B.gregorian.fromCivil({ year: 1939, month: 1, day: 1 }));
+    return { fx, evs, settings: s.world.get('map_space', s.spaceId).settings as string };
+  }, LAND) as { fx: Record<Name, string>; evs: Record<string, string>; settings: string };
+  await page.waitForTimeout(700);
+
+  const day = async (y: number, mo: number, d: number) => { await page.evaluate(([yy, mm, dd]) => { const m = (window as any).__mapmaker; m.store.setTime(m.bench.gregorian.fromCivil({ year: yy, month: mm, day: dd })); }, [y, mo, d]); await page.waitForTimeout(350); };
+  const choose = async (sel: unknown) => { await page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: x }), sel as any); await page.waitForTimeout(150); };
+  /** A place on the map, as a point of the window. */
+  const at = (lon: number, lat: number): Promise<P> => page.evaluate(([lo, la]) => { const m = (window as any).__mapmaker, s = m.store, c = document.querySelector('[data-testid=map-canvas]')!.getBoundingClientRect(), p = m.bench.makeView(s.camera, c.width, c.height).projection([lo, la]); return [c.left + p[0], c.top + p[1]] as [number, number]; }, [lon, lat]);
+  const mapSettings = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).settings as string; });
+  const settled = (so: string) => page.waitForFunction((body) => { const s = (window as any).__mapmaker.store; return !!new Function('m', `return ${body}`)(JSON.parse(s.world.get('map_space', s.spaceId).settings).borderMoves ?? {}); }, so);
+  /**
+   * Reads from the map's own picture how much of some changes' land West shows, picture after picture for so long
+   * (0: the picture as it stands). What the colours of West and Middle are over the ground here was read beforehand.
+   */
+  const reading = (names: readonly Name[], ms = 0) => page.evaluate(([boxes, span]) => new Promise<Array<{ year: number; share: number[] }>>((done) => {
+    const m = (window as any).__mapmaker, s = m.store, c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement, v = m.bench.makeView(s.camera, c.clientWidth, c.clientHeight), k = c.width / c.clientWidth;
+    const pts = (boxes as number[][]).map(([w, a, e, b]) => { const out: Array<[number, number]> = []; for (let i = 0; i < 12; i++) for (let j = 0; j < 7; j++) { const p = v.projection([w + 0.35 + ((e - w - 0.7) * i) / 11, a + 0.35 + ((b - a - 0.7) * j) / 6]); out.push([Math.round(p[0] * k), Math.round(p[1] * k)]); } return out; });
+    const xs = pts.flat().map((p) => p[0]), ys = pts.flat().map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, hh = Math.max(...ys) - y0 + 1;
+    const cx = new OffscreenCanvas(w, hh).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D, out: Array<{ year: number; share: number[] }> = [], t0 = performance.now();
+    const look = () => {
+      cx.drawImage(c, x0, y0, w, hh, 0, 0, w, hh);
+      const d = cx.getImageData(0, 0, w, hh).data;
+      // (West's blue has far more blue than red; Middle's grey has not, whatever lies under them.)
+      out.push({ year: s.time.day / 365.2425 + 1970, share: pts.map((list) => list.filter(([x, y]) => { const q = ((y - y0) * w + x - x0) * 4; return d[q + 2] - d[q] > 40; }).length / list.length) });
+      if (performance.now() - t0 < (span as number)) requestAnimationFrame(look); else done(out);
+    };
+    requestAnimationFrame(look);
+  }), [names.map((n) => [...LAND[n]]), ms] as [number[][], number]);
+  const share = async (name: Name) => (await reading([name]))[0]!.share[0]!;
+  /** Pictures in which the land is partly taken: it is seen moving. */
+  const partly = (seen: Array<{ share: number[] }>, i: number) => seen.filter((f) => f.share[i]! > 0.06 && f.share[i]! < 0.94).length;
+  const playButton = page.getByTestId('history-play');
+  /** History played with the real button from a date, at so many years a second, watched for so long. */
+  const play = async (from: [number, number, number], yearsPerSecond: number, ms: number, names: readonly Name[]) => {
+    await page.evaluate((v) => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: v }, speedChosen: true }); }, yearsPerSecond);
+    await day(...from);
+    await playButton.click();
+    const seen = await reading(names, ms);
+    if (await page.evaluate(() => (window as any).__mapmaker.store.historyPlay.on)) await playButton.click();
+    await page.waitForTimeout(1900);
+    return seen;
+  };
+  const group = page.getByTestId('border-moves-set'), select = page.getByTestId('border-moves-play');
+
+  if (theMap) await h.step('Nothing chosen: "Border moves" in Properties; the box at a border and the strip lead there', async () => {
+    await choose(null);
+    await group.waitFor();
+    assert.equal(await select.inputValue(), 'all', 'a map made now: its borders move by themselves');
+    for (const id of ['border-moves-each', 'border-moves-keep', 'border-moves-outline']) assert.ok(await page.getByTestId(id).isChecked(), `${id} is on`);
+    assert.equal(await page.getByTestId('border-moves-old').count(), 0, 'nothing older on it');
+    await day(1940, 4, 15);
+    await shot('s1-the-group');
+    // From the strip, with something else chosen.
+    await choose({ kind: 'event', id: made.evs.step1 });
+    assert.equal(await group.count(), 0);
+    await page.getByTestId('moving-map').click();
+    await group.waitFor();
+    const seen = async () => { const b = (await page.getByTestId('group-map:border-moves').boundingBox())!; return b.y > 60 && b.y + 40 < 1118; };
+    assert.ok(await seen(), 'it is in view');
+    // From the box at the border.
+    await choose({ kind: 'event', id: made.evs.step1 });
+    const [x, y] = await at(90, 59);
+    await day(1940, 3, 1);
+    await page.mouse.move(x - 40, y); await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    await page.getByTestId('move-map').click();
+    await group.waitFor();
+    assert.equal(await page.getByTestId('border-move-box').count(), 0, 'the box is closed');
+    assert.ok(await seen());
+  });
+
+  if (theMap) await h.step('While History plays, borders: move by themselves, only the recorded, jump; each read from the picture as it plays', async () => {
+    const words = await select.locator('option').allTextContents();
+    assert.deepEqual(words, ['Move by themselves', 'Only those recorded as moving', 'Jump']);
+    for (const [way, plain, recorded] of [['all', true, true], ['recorded', false, true], ['jump', false, false]] as const) {
+      await select.selectOption(way);
+      const spring = await play([1940, 2, 1], 0.25, 2600, ['north', 'south']), steps = await play([1950, 4, 1], 1, 2600, ['step1', 'step2']);
+      assert.ok(spring[spring.length - 1]!.share.every((v) => v > 0.94) && steps[steps.length - 1]!.share[0]! > 0.94, `${way}: History played through`);
+      assert.equal(partly(spring, 0) >= 3, plain, `${way}: the plain change of 1940 is seen moving in ${partly(spring, 0)} pictures`);
+      assert.equal(partly(spring, 1) >= 3, recorded, `${way}: the recorded one in ${partly(spring, 1)}`);
+      assert.equal(partly(steps, 0) >= 3, plain, `${way}: the step of 1950 in ${partly(steps, 0)}`);
+      if (!plain) assert.ok(partly(spring, 0) + partly(steps, 0) + partly(steps, 1) === 0, `${way}: no picture between`);
+    }
+    // Standing on a date the map is as on that date, whatever is chosen.
+    await day(1940, 4, 15);
+    const s = await share('south');
+    assert.ok(s > 0.06 && s < 0.94, 'the recorded one on its way on a date');
+    await shot('s2-jump');
+    // Each choice one step for Undo.
+    await page.keyboard.press('Control+z');
+    await settled('m.play === false');
+    assert.equal(await select.inputValue(), 'recorded');
+    await page.keyboard.press('Control+z');
+    await settled('m.play === true');
+    assert.equal(await select.inputValue(), 'all');
+    assert.equal(await mapSettings(), made.settings, 'as it was');
+  });
+
+  if (theMap) await h.step('The same three in the menu beside Play', async () => {
+    await page.getByTestId('timeline-more').click();
+    await page.getByTestId('history-borders-jump').waitFor();
+    await shot('s3-the-menu');
+    await page.getByTestId('history-borders-jump').click();
+    await settled('m.play === "jump"');
+    assert.equal(await select.inputValue(), 'jump', 'the switch in Properties says it too');
+    assert.equal(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0), 0);
+    await page.getByTestId('timeline-more').click();
+    await page.getByTestId('history-borders-all').click();
+    await settled('m.play === true');
+    assert.ok(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0) >= 3);
+  });
+
+  if (theMap) await h.step('Each change arrives before the next one sets off: on, the first step is done when the second sets off; off, it takes its full time and the second waits; no jump either way', async () => {
+    /** How much of the first step is taken when the second sets off (1 June 1951), and whether the first ever jumps. */
+    const told = (seen: Array<{ year: number; share: number[] }>) => {
+      const i = seen.findIndex((f) => f.year >= 1951.415), gap = Math.max(...seen.slice(1).map((f, j) => f.share[0]! - seen[j]!.share[0]!));
+      return { first: seen[i]!.share[0]!, gap, second: Math.max(0, ...seen.filter((f) => f.share[0]! < 0.9).map((f) => f.share[1]!)), end: seen[seen.length - 1]!.share };
+    };
+    const on = told(await play([1950, 4, 1], 1, 4200, ['step1', 'step2']));
+    assert.ok(on.first > 0.94, `on: all of the first step is taken by then (${on.first})`);
+    await page.getByTestId('border-moves-each').uncheck();
+    await settled('m.full === true');
+    assert.equal(await page.getByTestId('border-moves-keep').count(), 0, 'nothing is cut short now: the switch for that is gone');
+    const off = told(await play([1950, 4, 1], 1, 4200, ['step1', 'step2']));
+    assert.ok(off.first > 0.3 && off.first < 0.94, `off: the first step is still on its way (${off.first})`);
+    assert.ok(off.second < 0.12, `the second waits at the border (${off.second})`);
+    for (const [name, x] of [['on', on], ['off', off]] as const) assert.ok(x.gap < 0.5, `${name}: no jump (${x.gap})`);
+    await shot('s4-each-off');
+    await page.keyboard.press('Control+z');
+    await settled('!m.full');
+    assert.ok(await page.getByTestId('border-moves-each').isChecked());
+    await page.getByTestId('border-moves-keep').waitFor();
+  });
+
+  if (theMap) await h.step('A length I set is never cut short: switched off, the history works the arrival out anew at once; the change\'s own word wins', async () => {
+    // Set for eight months from January; the next step sets off on 1 April.
+    await day(1960, 5, 15);
+    const on = await share('long');
+    assert.ok(on > 0.2 && on < 0.9, `on: still on its way in May (${on})`);
+    await page.getByTestId('border-moves-keep').uncheck();
+    await settled('m.keepLengths === false');
+    await page.waitForTimeout(300);
+    assert.ok((await share('long')) > 0.94, 'off: done when the next step set off, at once on the same date');
+    await day(1960, 3, 1);
+    const sped = await share('long');
+    assert.ok(sped > 0.3 && sped < 0.94, `it is sped up, it does not jump (${sped} on 1 March)`);
+    // Its own word, in its box, wins over the map's.
+    const own = (keep: boolean) => page.waitForFunction(([id, k]) => JSON.parse((window as any).__mapmaker.store.world.get('effect', id).transition).keep === k, [made.fx.long, keep] as [string, boolean]);
+    await choose({ kind: 'change', id: made.fx.long });
+    await page.getByTestId('change-keep').check();
+    await own(true);
+    await day(1960, 5, 15);
+    const kept = await share('long');
+    assert.ok(Math.abs(kept - on) < 0.05, `kept by its own word: ${kept}`);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => JSON.parse((window as any).__mapmaker.store.world.get('effect', id).transition).keep === undefined, made.fx.long);
+    await choose(null);
+    await page.keyboard.press('Control+z');
+    await settled('m.keepLengths === undefined');
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs((await share('long')) - on) < 0.02, 'as it was');
+    assert.equal(await mapSettings(), made.settings);
+  });
+
+  if (theMap) await h.step('The outline of the land on its way: seen round the land of the event chosen, and not when switched off', async () => {
+    await day(1940, 3, 1);
+    const view = async () => { await page.mouse.move(700, 1000); await page.waitForTimeout(250); return decodePNG(await page.screenshot()); };
+    const [x0, y0] = await at(90, 62), [x1, y1] = await at(98, 56);
+    /** Points of two pictures that differ, on the outline of the south's land, and inside it. */
+    const differ = (a: any, b: any) => { let edge = 0, inside = 0; for (let y = Math.round(y0) - 3; y <= y1 + 3; y++) for (let x = Math.round(x0) - 3; x <= x1 + 3; x++) { const i = (y * a.width + x) * 4; if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) < 24) continue; if (x < x0 + 4 || x > x1 - 4 || y < y0 + 4 || y > y1 - 4) edge++; else inside++; } return { edge, inside }; };
+    const spring = { kind: 'event', id: made.evs.spring };
+    await choose(spring);
+    const on = await view();
+    await choose(null);
+    await page.getByTestId('border-moves-outline').uncheck();
+    await settled('m.outline === false');
+    await choose(spring);
+    const off = await view();
+    const d = differ(on, off);
+    assert.ok(d.edge > 200 && d.inside < 40, `the dashes and nothing else: ${JSON.stringify(d)}`);
+    // (The land can still be clicked, and the border under the pointer is still lit.)
+    await choose(null);
+    await page.getByTestId('border-moves-outline').check();
+    await settled('m.outline === undefined');
+    await choose(spring);
+    assert.ok(differ(on, await view()).edge < 20, 'there again');
+    await choose(null);
+  });
+
+  // ---- films
+  /** A film's frames as exports draw them, small: how much of each change's land West shows, frame after frame. */
+  const film = (names: readonly Name[]) => page.evaluate(([boxes]) => {
+    const m = (window as any).__mapmaker, s = m.store, B = m.bench, W = 380, H = 140, row = s.world.get('sequence', s.shotId), now = B.borderMoves.filmNow(s.world, s.engine, JSON.parse(row.settings));
+    const cam = { lon: 102, lat: 62, zoom: Math.log2((360 * (W / 38)) / (0.96 * W)), rotation: 0, projection: 'equirectangular' };
+    const st = { ...now, width: W, height: H, overlays: [], labels: false, graticule: false, eventsBox: undefined, camera: now.camera.map((k: any) => ({ ...k, camera: cam })) };
+    const cx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D, r = new B.MapRenderer(), pass = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
+    r.quality = { ...B.EXPORT_QUALITY };
+    const pts = (boxes as number[][]).map(([w, a, e, b]) => { const out: number[] = []; for (let y = Math.ceil((69 - b) * 10) + 1; y < (69 - a) * 10 - 1; y += 3) for (let x = Math.ceil((w - 83) * 10) + 1; x < (e - 83) * 10 - 1; x += 2) out.push((y * W + x) * 4); return out; });
+    const frames: number[][] = [];
+    for (let f = 0; f < st.frames; f++) { cx.clearRect(0, 0, W, H); B.renderFrame(cx, r, s.world, s.engine, st, f, pass, W, H, null); const d = cx.getImageData(0, 0, W, H).data; frames.push(pts.map((list) => list.filter((q) => d[q + 2] - d[q] > 20).length / list.length)); }
+    // (`shown`: the film as it is read: how long it stands is worked out from what it shows.)
+    return { fps: st.fps as number, frames, settings: row.settings as string, shown: JSON.parse(JSON.stringify(now)) as any };
+  }, [names.map((n) => [...LAND[n]])] as [number[][]]);
+  const between = (f: { frames: number[][] }, i: number) => f.frames.filter((x) => x[i]! > 0.05 && x[i]! < 0.95).length;
+  const setsOff = (f: { fps: number; frames: number[][] }) => f.frames.findIndex((x) => x.some((v, k) => Math.abs(v - f.frames[0]![k]!) > 0.03)) / f.fps;
+  const ALL: Name[] = ['north', 'south', 'step1', 'step2', 'long', 'after'];
+
+  if (theFilms) await h.step('A film\'s Transitions, in the same words: every change moves, only the recorded, none; read from its frames', async () => {
+    await page.locator('[data-testid^=studio-present]').first().click();
+    await page.getByTestId('new-shot-history').click();
+    await page.getByTestId('shot-editor').waitFor();
+    const all = await film(ALL);
+    for (let i = 0; i < ALL.length; i++) assert.ok(between(all, i) >= 3, `${ALL[i]} is seen moving in ${between(all, i)} frames`);
+    await page.getByTestId('shot-tab-look').click();
+    const mode = page.getByTestId('transition-mode');
+    assert.deepEqual(await mode.locator('option').allTextContents(), ['Move by themselves', 'Only those recorded as moving', 'Jump']);
+    assert.equal(await mode.inputValue(), 'all');
+    await mode.scrollIntoViewIfNeeded();
+    await shot('s5-the-film');
+    const mine = (so: string) => page.waitForFunction((body) => { const s = (window as any).__mapmaker.store; return !!new Function('t', 'st', `return ${body}`)(...((st) => [st.transitions, st])(JSON.parse(s.world.get('sequence', s.shotId).settings))); }, so);
+    await mode.selectOption('instant');
+    await mine('t.mode === "instant"');
+    assert.equal(await page.getByTestId('transition-in-turn').count(), 0, 'nothing moves: nothing to say about what waits');
+    const none = await film(ALL);
+    assert.ok(ALL.every((_, i) => between(none, i) === 0), 'jump: no frame between');
+    await mode.selectOption('recorded');
+    await mine('t.mode === "recorded"');
+    const some = await film(ALL);
+    assert.deepEqual(ALL.map((n, i) => (between(some, i) > 0 ? n : '')).filter(Boolean).sort(), ['long', 'south'], 'only those recorded as moving');
+    await mode.selectOption('all');
+    await mine('t.mode === "all"');
+    // Each arrives before the next sets off: off, the first of two steps takes its full second and a half.
+    const took = (f: { fps: number; frames: number[][] }, i: number) => (f.frames.findIndex((x) => x[i]! >= 0.97) - f.frames.findIndex((x) => x[i]! > 0.03)) / f.fps;
+    const before = took(await film(ALL), 2);
+    await page.getByTestId('transition-in-turn').uncheck();
+    await mine('t.full === true');
+    const full = await film(ALL);
+    assert.ok(took(full, 2) > before + 0.3, `the first step takes ${took(full, 2)} s, ${before} s before`);
+    assert.ok(ALL.every((_, i) => between(full, i) >= 3), 'and every change still moves');
+    assert.ok(full.frames[full.frames.length - 1]!.every((v) => v > 0.97) && full.frames.slice(-Math.round(full.fps * 0.95)).every((x) => x.every((v) => v > 0.97)), 'the film still rests a second at its end');
+    await page.keyboard.press('Control+z');
+    await mine('!t.full');
+    const back = (await film(ALL)).shown;
+    for (const end of ['before', 'after']) assert.ok(Math.abs(back.standing[end] - all.shown.standing[end]) < 0.1, `it stands as it did (${end}: ${back.standing[end]}, ${all.shown.standing[end]})`);
+    assert.deepEqual({ ...back, standing: null }, { ...all.shown, standing: null }, 'back as it was made');
+  });
+
+  if (theFilms) await h.step('A film\'s Timing: how long it stands at its start, told by hand and worked out again', async () => {
+    const was = await film(ALL);
+    await page.getByTestId('shot-tab-camera').click();
+    const field = page.getByTestId('shot-stands-before');
+    await field.scrollIntoViewIfNeeded();
+    await field.fill('3'); await field.press('Enter');
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('sequence', s.shotId).settings).standing.before === 3; });
+    const now = await film(ALL), stood = JSON.parse(was.settings).standing.before as number;
+    assert.ok(Math.abs(setsOff(now) - setsOff(was) - (3 - stood)) < 0.1, `its first border sets off ${setsOff(now)} s in, ${setsOff(was)} s before`);
+    assert.ok(Math.abs(now.frames.length - was.frames.length - (3 - stood) * was.fps) <= 1, 'the film is so much longer');
+    await shot('s6-the-films-timing');
+    await page.getByTestId('shot-stands-before-again').click();
+    await page.getByTestId('shot-stands-before-auto').waitFor();
+    const again = await film(ALL);
+    assert.ok(setsOff(again) >= 1 && again.frames.length === now.frames.length, 'worked out again, within the length it has now');
+    await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+    await page.waitForFunction((x) => { const s = (window as any).__mapmaker.store; return s.world.get('sequence', s.shotId).settings === x; }, was.settings);
+  });
+
+  // ---- what was made before the overhaul
+  /** Everything of the project that a switch-over could touch, as it is kept. */
+  const record = () => page.evaluate(() => { const w = (window as any).__mapmaker.store.world; return JSON.stringify(['effect', 'sequence', 'map_space', 'event'].map((t) => w.all(t).map((r: any) => JSON.stringify(r)).sort())); });
+
+  if (theFilms) await h.step('A film made before: it plays as it did until its tick is set, and the tick taken off gives it back exactly', async () => {
+    const old = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, day = (y: number) => B.gregorian.fromCivil({ year: y, month: 1, day: 1 });
+      const st = B.defaultShot(s.spaceId, s.camera, day(1949), day(1953), 24, 8);
+      delete st.transitions.inTurn;
+      const id = s.execute((w: any) => B.commands.createSequence(w, 'A film made before', st));
+      s.set({ shotId: id, shotFrame: 0 });
+      return s.world.get('sequence', id).settings as string;
+    });
+    await page.getByTestId('shot-tab-look').click();
+    await page.getByTestId('transition-old-note').waitFor();
+    const tick = page.getByTestId('transition-new-way');
+    assert.equal(await tick.isChecked(), false);
+    assert.equal(between(await film(['step1', 'step2']), 0), 0, 'as it was: the plain changes are done on their dates');
+    await shot('s7-a-film-made-before');
+    await tick.check();
+    await page.getByTestId('transition-old-note').waitFor({ state: 'detached' });
+    const now = await film(['step1', 'step2']);
+    assert.ok(between(now, 0) >= 3 && between(now, 1) >= 3, 'the new way: both are seen moving');
+    await tick.uncheck();
+    await page.getByTestId('transition-old-note').waitFor();
+    assert.deepEqual(JSON.parse((await film(['step1'])).settings), JSON.parse(old), 'exactly as it was');
+  });
+
+  if (theFilms) await h.step('An older map: one button switches all of it over, said beforehand; one Undo brings all of it back', async () => {
+    // As a project made before the overhaul holds it: its changes recorded without the marker, and no word about Play.
+    await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.run(w, 'The map as made before', (tx: any) => {
+        for (const f of w.all('effect')) if (f.transition) { const { inTurn: _i, ...sp } = JSON.parse(f.transition); tx.update('effect', { ...f, transition: JSON.stringify(sp) }); }
+        const sp = w.get('map_space', s.spaceId), st = JSON.parse(sp.settings); delete st.borderMoves; tx.update('map_space', { ...sp, settings: JSON.stringify(st) });
+      }));
+    });
+    await page.getByTestId('studio-history').click();
+    await choose(null);
+    await page.getByTestId('border-moves-old').waitFor();
+    assert.equal(await page.getByTestId('border-moves-old-count').textContent(), '2 changes recorded as moving, 1 film and History\'s Play');
+    assert.equal(await select.inputValue(), 'recorded', 'as it always was');
+    await page.getByTestId('border-moves-switch-over').scrollIntoViewIfNeeded();
+    await shot('s8-an-older-map');
+    const before = await record();
+    assert.equal(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0), 0, 'its plain changes jump while it plays, as before');
+    await page.getByTestId('border-moves-switch-over').click();
+    await page.getByTestId('border-moves-old').waitFor({ state: 'detached' });
+    assert.equal(await select.inputValue(), 'all');
+    assert.ok(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0) >= 3, 'now they move');
+    await shot('s9-switched-over');
+    await page.keyboard.press('Control+z');
+    await page.getByTestId('border-moves-old').waitFor();
+    assert.equal(await record(), before, 'one step: everything exactly as it was');
+    await page.getByTestId('border-moves-switch-over').click();
+    await page.getByTestId('border-moves-old').waitFor({ state: 'detached' });
+  });
+
+  if (theFilms) await h.step('Saved, closed and opened again: every switch is as it was left, the map\'s and the film\'s', async () => {
+    await page.getByTestId('border-moves-keep').uncheck();
+    await settled('m.keepLengths === false');
+    await page.getByTestId('border-moves-outline').uncheck();
+    await page.getByTestId('border-moves-each').uncheck();
+    await settled('m.full === true && m.outline === false');
+    await select.selectOption('jump');
+    await settled('m.play === "jump"');
+    await h.saved();
+    const kept = await record();
+    await page.reload();
+    await page.getByText('Border switches', { exact: false }).first().dblclick();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker?.store; return !!s?.world && s.world.all('effect').length > 5; });
+    assert.equal(await record(), kept, 'the project as it was saved');
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('map-canvas').waitFor();
+    await choose(null);
+    await group.waitFor();
+    assert.equal(await select.inputValue(), 'jump');
+    assert.equal(await page.getByTestId('border-moves-each').isChecked(), false);
+    assert.equal(await page.getByTestId('border-moves-outline').isChecked(), false);
+    await page.getByTestId('border-moves-each').check();
+    assert.equal(await page.getByTestId('border-moves-keep').isChecked(), false, 'kept while it was hidden');
+    await shot('s10-opened-again');
+    assert.equal(partly(await play([1950, 4, 1], 1, 2300, ['step1']), 0), 0, 'and they do what they say');
+  });
 }

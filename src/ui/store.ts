@@ -16,6 +16,7 @@ import { Trail, type Step } from './trail.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
+import { movingFilm, broughtUpToDate, secondsFor, eventsOver, filmNow } from '../presentation/film-moves.ts';
 import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
@@ -717,7 +718,7 @@ export class AppStore {
   openShot(): { id: string; name: string; settings: ShotSettings } | null {
     if (this.mode !== 'present' || !this.shotId || !this.world) return null;
     const row = this.world.get('sequence', this.shotId);
-    const settings = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+    const kept = row ? parseJSON<ShotSettings | null>(row.settings, null) : null, settings = kept && filmNow(this.world, this.engineFor(kept.branch), kept);
     return row && settings ? { id: row.id, name: row.name, settings } : null;
   }
 
@@ -2508,7 +2509,7 @@ export class AppStore {
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
-    const seconds = Math.max(10, Math.min(120, years / 8));
+    const seconds = secondsFor(years);
     // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
     let cam = this.camera;
     const box = this.engine ? eventsBox(w, this.engine, chapter?.events ?? [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
@@ -2521,14 +2522,17 @@ export class AppStore {
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
     if (format) settings.format = format;
+    // (D9008, border moves) A film made now moves by default, stands before its first change and rests after its last.
+    const engine = this.engine!, film = movingFilm(w, engine, settings);
     const oldRow = w.all('sequence').find((q) => { const st = q.name === name ? parseJSON<ShotSettings | null>(q.settings, null) : null; return !!st && st.spaceId === this.spaceId && st.chapter === chapter?.id; });
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
+    const next = old ? broughtUpToDate(w, engine, old.settings, settings) : { ...film, madeSeconds: film.frames / film.fps };
     const id = old
-      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: `${name}: brought up to date` })), old.id)
-      : this.execute((wd) => createSequence(wd, name, settings));
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: next }), label: `${name}: brought up to date` })), old.id)
+      : this.execute((wd) => createSequence(wd, name, next));
     if (!id) return null;
     if (openIt) this.jumpTo('shots');
-    this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
+    this.set({ shotId: id, shotFrame: Math.max(0, next.frames - 1), presentCamera: null, playing: false });
     if (old) this.result(`The “${name}” shot now runs from the first ${chapter ? 'event' : 'change'} to the last`);
     return id;
   }
@@ -2545,8 +2549,10 @@ export class AppStore {
     let cam = this.camera;
     const box = this.engine ? eventsBox(w, this.engine, evs.map((e) => e.id), this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
-    const settings = defaultShot(this.spaceId, cam, start, end);
-    if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
+    const plain = defaultShot(this.spaceId, cam, start, this.engine ? eventsOver(w, this.engine, this.spaceId, evs.map((e) => e.id), end) : end);
+    if (this.branch !== MAIN_BRANCH) plain.branch = this.branch;
+    // (D9008, border moves) It stands a moment before the first change, and gives the last its whole time.
+    const settings = this.engine ? movingFilm(w, this.engine, plain) : plain;
     const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
     if (!sid) return;
     this.jumpTo('shots');

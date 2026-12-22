@@ -9,7 +9,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, dateAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -257,7 +257,7 @@ export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; b
 /** The shot's transition settings for one frame, as the renderer takes them. */
 export function transitionOptions(shot: ShotSettings, frame: number) {
   return {
-    ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}`,
+    ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}${shot.standing ? `|${shot.standing.before}|${shot.standing.after}` : ''}`,
     // (D9006, border moves) The same clock a little earlier: a fast film's steady flow is drawn by it.
     earlier: (seconds: number) => { const f = Math.max(0, frame - seconds * shot.fps); return { t: timeAt(shot, f), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, f, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - f) / shot.fps) }; },
   };
@@ -783,7 +783,7 @@ export async function runExport(o: {
     format: plan ? plan.format : tiff ? 'tiff' : 'png',
     ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
     passes: defs.map((d) => ({ name: d.name, label: d.label, blend: d.blend, note: d.note })), transparent: plan ? false : o.shot.transparent,
-    historicalRange: [timeAt(o.shot, f0), timeAt(o.shot, f1)].map((t) => calendarOfSpace(o.world.get('map_space', o.shot.spaceId)).format(t, 'minute')),
+    historicalRange: [dateAt(o.shot, f0), dateAt(o.shot, f1)].map((t) => calendarOfSpace(o.world.get('map_space', o.shot.spaceId)).format(t, 'minute')),
     // (The audio reference track, D151: the second of it heard at the first frame written.)
     ...(o.shot.audio ? { audio: { file: o.shot.audio.asset, name: o.shot.audio.name, offset: o.shot.audio.offset + f0 / o.shot.fps } } : {}),
   });
@@ -937,7 +937,7 @@ export async function runJoinedExport(o: {
     format: plan ? plan.format : tiff ? 'tiff' : 'png',
     ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
     passes: [{ name: 'all', label: parts[0].all.label, blend: parts[0].all.blend, note: parts[0].all.note }], transparent: plan ? false : first.transparent,
-    historicalRange: [cal.format(timeAt(first, 0), 'minute'), calendarOfSpace(o.world.get('map_space', last.spaceId)).format(timeAt(last, last.frames - 1), 'minute')],
+    historicalRange: [cal.format(dateAt(first, 0), 'minute'), calendarOfSpace(o.world.get('map_space', last.spaceId)).format(dateAt(last, last.frames - 1), 'minute')],
   });
   o.onStarted?.(job);
   const w = plan ? plan.width : width, h = plan ? plan.height : height;

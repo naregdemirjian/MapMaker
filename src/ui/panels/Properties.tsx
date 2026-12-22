@@ -51,6 +51,7 @@ import { NamedIn, OwnText } from './NamedParts.tsx';
 import { ItsDiary } from './Diary.tsx';
 import { renameMap } from '../../domain/links.ts';
 import { HelpNote, Help } from '../components/Help.tsx';
+import { BorderMovesGroup } from '../components/BorderMovesGroup.tsx';
 import { showOnMap } from '../go-there.ts';
 import { DesignButton } from './Looks.tsx';
 import { InlineDialog } from '../shell/DialogFrame.tsx';
@@ -480,6 +481,8 @@ function MapPanel() {
           {guide}
           <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio <Icon name="open" size={12} /></button>
         </div>}
+        {/* (D9008, border moves) How the borders of this map move: every switch of it in one place. */}
+        {page === 'history' && <BorderMovesGroup />}
         {page === 'timeline' && <StorySummary />}
         {/* (D550, properties-58) A new event in view on the Timeline page, at the date viewed. */}
         {page === 'timeline' && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}

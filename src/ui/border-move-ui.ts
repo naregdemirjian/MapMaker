@@ -14,6 +14,7 @@ import { vecToLonLat, lonLatToVec } from '../geo-kernel/vec.ts';
 import { isBaseEvent, type EffectRow, type EventRow } from '../world-model/schema.ts';
 import { arrivalIn, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
 import { inTurn, keepsLength } from '../domain/border-moves.ts';
+import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
 import { fmt } from './inputs.tsx';
 
 type Pt = [number, number];
@@ -225,7 +226,8 @@ export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: View, s: AppSt
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   let n = 0;
-  for (const m of now) {
+  // (D9008: the map's own switch, "Outline the land of the event chosen".)
+  if (mapMoves(s, s.spaceId).outline !== false) for (const m of now) {
     if (!m.ofEvent || lit.includes(m.id) || ++n > 80) continue;
     const px = screenOf(s, v, m.id);
     if (!px) continue;
@@ -277,12 +279,8 @@ export interface MoveInfo {
   /** Its length is set by hand and a later change may not cut it short. */ keeps: boolean;
 }
 
-/** The project's word on lengths set by hand (the map's settings; absent: kept). */
-function projectKeeps(s: AppStore, spaceId: string | null): boolean | undefined {
-  const row = spaceId ? s.world?.get('map_space', spaceId) : undefined;
-  if (!row || !row.settings.includes('"borderMoves"')) return undefined;
-  try { return (JSON.parse(row.settings) as { borderMoves?: { keepLengths?: boolean } } | null)?.borderMoves?.keepLengths; } catch { return undefined; }
-}
+/** The map's word on its border moves (border-settings.ts). */
+export const mapMoves = (s: AppStore, spaceId: string | null | undefined): BorderMoveSettings => borderMovesOf(spaceId ? s.world?.get('map_space', spaceId) : null);
 
 export function moveInfo(s: AppStore, id: string): MoveInfo | null {
   const f = s.world?.get('effect', id), ev = f ? s.world!.get('event', f.event_id) : undefined;
@@ -291,7 +289,7 @@ export function moveInfo(s: AppStore, id: string): MoveInfo | null {
   const a = s.engine.arrivalOf(id), t0 = effectTime(f, ev);
   return {
     f, ev, spec, arrival: arrivalIn(spec), t: a?.t ?? t0, end: a?.end ?? t0, automatic: a?.automatic ?? t0,
-    moving: movesSpec(spec), turn: movesSpec(spec) ? inTurn(spec.inTurn) : true, keeps: keepsLength(spec?.keep, projectKeeps(s, f.space_id)),
+    moving: movesSpec(spec), turn: movesSpec(spec) ? inTurn(spec.inTurn) : true, keeps: keepsLength(spec?.keep, mapMoves(s, f.space_id).keepLengths),
   };
 }
 
@@ -310,6 +308,24 @@ export function gainers(s: AppStore, f: EffectRow): string {
 export function changeName(s: AppStore, id: string | undefined): string {
   const i = id ? moveInfo(s, id) : null;
   return i ? `${gainers(s, i.f)}'s change of ${fmt(i.t)}` : 'another change';
+}
+
+/** (D9008) The way to the switches for the whole map: History's Properties with nothing chosen, their group open and in view. */
+export function openMapMoves(): void {
+  closeMoveBox();
+  const key = 'prop:map:border-moves';
+  if (store.collapsed.includes(key)) store.toggleCollapsed(key);
+  store.set({ selection: null, multi: null });
+  store.openPanel('properties');
+  let tries = 0;
+  const look = (): void => {
+    const el = document.querySelector<HTMLElement>('[data-testid="group-map:border-moves"]');
+    if (!el) { if (++tries < 20) requestAnimationFrame(look); return; }
+    el.scrollIntoView({ block: 'nearest' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 900);
+  };
+  requestAnimationFrame(look);
 }
 
 /** Tell these changes when they arrive: one step for Undo. */
@@ -370,8 +386,8 @@ let seen: Seen[] = [], seenSig = '';
 const watchers = new Set<() => void>();
 /** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
 export function sawMoveNotes(all: readonly Seen[]): void {
-  // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user.)
-  const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind');
+  // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user; nor, D9008, that it is given the time to be seen.)
+  const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind' && n.note !== 'quick');
   const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}`).join(';');
   if (sig === seenSig) return;
   seenSig = sig; seen = notes.map((n) => ({ ...n }));
