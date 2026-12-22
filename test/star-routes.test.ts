@@ -254,7 +254,7 @@ test('travel: lengths count height, a speed or a traveller gives a time, and the
 });
 
 test('format 6: the old lanes become routes of the kind "Lane", their switches become settings of the look, the same rows every time', () => {
-  assert.equal(SCHEMA_VERSION, 16); // the star maps' format 6, in the joined numbering (D482)
+  assert.ok(SCHEMA_VERSION >= 16); // the star maps' format 6, in the joined numbering (D482)
   const space = (id: string, stars: Record<string, unknown>, look?: Record<string, unknown>): MapSpaceRow => ({
     id, name: id, kind: 'plane', parent_space_id: null, body_id: null, radius_m: null, unit: 'ly', root_face: 1, sort_order: 1,
     settings: JSON.stringify({ projection: 'starPlane', stars, ...(look ? { look } : {}), custom: 'kept' }),

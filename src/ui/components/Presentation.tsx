@@ -8,6 +8,7 @@ import { useStore, useLive, store, type MenuItem } from '../store.ts';
 import { eventsHere } from '../events-here.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
+import { sortedGroups } from './EventGroups.tsx';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
 import { inTurn } from '../../domain/border-moves.ts';
 import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
@@ -541,8 +542,8 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <label className="check"><input type="checkbox" checked={box.showDescription} onChange={(e) => setBox({ showDescription: e.target.checked })} /> Show each event's description</label>
             <label className="check"><input type="checkbox" checked={box.hideWhenEmpty} onChange={(e) => setBox({ hideWhenEmpty: e.target.checked })} data-testid="events-box-hide-empty" /> Hide when empty</label>
             {w.all('event_group').length > 0 && <>
-              <label className="check"><input type="checkbox" checked={box.groups === null} onChange={(e) => setBox({ groups: e.target.checked ? null : [] })} /> Events of every group</label>
-              {box.groups !== null && w.all('event_group').map((g) => (
+              <label className="check"><input type="checkbox" checked={box.groups === null} onChange={(e) => setBox({ groups: e.target.checked ? null : [] })} /> Events of every chapter</label>
+              {box.groups !== null && sortedGroups(w).map((g) => (
                 <label key={g.id} className="check"><input type="checkbox" checked={box.groups!.includes(g.id)} onChange={(e) => setBox({ groups: e.target.checked ? [...box.groups!, g.id] : box.groups!.filter((x) => x !== g.id) })} /><span className="swatch" style={{ background: g.color }} />{g.name}</label>
               ))}
             </>}

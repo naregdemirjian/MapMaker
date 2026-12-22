@@ -3,6 +3,165 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1005. Step 1 judged by its pictures: what was mended, what is not good enough, faults found (22 December 2026)
+
+**Why.** The step's pictures (D1004), looked at one by one as the user would, beside the pictures from before.
+
+**Good.** The Earth by day, by night, from the Moon and in its eclipses is as it was, dot for dot where the Sun is
+not in the picture; where it is, the white blob is a compact burst with six streaks and a soft veil, warm at sunrise.
+Mars is a little dimmer and Neptune half as bright, as they are. A red dwarf's planet, black before whenever its
+sun was in view, is lit, its sun an orange burst. Beside the giant star the planet is burnt out toward white under
+the eye, white under True brightness, and the star fills the sky.
+
+**Mended** (`src/globe3d/scene.ts`, `view.ts`; no shader changed).
+- A partial eclipse through a long lens lay under a murky veil (the halo: none there now, and the stars dim as the
+  filter dimmed them).
+- Far out the eye opened to the dark and the Sun's glare lay over the inner planets' names: the eye stays at the
+  day's setting where the solar system's map shows (`darkMost`).
+- With everything visible a close star's planet went black whenever the star was in the picture (D446's filter: the
+  real Sun's alone now), and a giant star was a flat disc: a large invented star's face is held where its shapes
+  show there too, with its halo. A small one keeps its soft glow, as the Sun.
+- A large star's halo went out once the star's middle was a fifth of the picture outside it: it goes by the star's
+  size now, wherever its middle is.
+
+**Not good enough, said plainly.** A giant star that fills the sky is a pale textured wall with a glowing edge: no
+longer flat, but not blinding under the eye (no picture shows a face brighter than white; True brightness shows
+white). Its planet is nearly featureless: its ground picture is. A hot star's grain is by lot, not by cause (faint,
+with a switch). The stars' true light rests on a fit to the star map (worst 0.65 magnitudes). No corona of an
+invented star; two suns light as one (step 5).
+
+**Faults found, not mended.** In the desktop app drawing in software on Linux (not a user's case) the globe loses
+its drawing once at the first sharp frame and starts again; on Windows it does not. Map Studio's, from D1000: the
+star's size, light and temperature do not agree in the planet model.
+
+### D1004. Step 1 checked: what a frame costs more, the tests, the pictures, the Windows check (22 December 2026)
+
+**What a frame costs more** (counted in the code; **speed is not measured here**: the test browser draws in
+software, so nothing is promised about frames a second). No new pass over the whole picture and no new picture read:
+the scene program still reads 16 (D437).
+- The scene pass: on an invented star's own dots its face's rule (four noise sums, up to six spot tests); on sky
+  dots beside a star that fills much of the picture the halo (one angle, two exponentials); where the star is over
+  6° wide three more terms a light sample (the Earth and the real planets: one comparison).
+- The bloom's seven shrinking passes carry the meter in their fourth number: no more reads. One new pass of
+  15 × 9 dots (the meter as bytes) and its read-back without waiting for the card; under the eye only.
+- The last pass: the glare's arithmetic when a star's glare is in the picture. The stars' points: one power a star.
+  On the processor a frame: 144 rays (a wide star's share of the picture), five paths through the air (the glare).
+
+**Checked.** Type check; `npm test` (1,737 pass; 12 are new, `test/globe3d-light.test.ts`); build. In the test
+browser at 1,916 × 1,118, under each camera: the Earth (12 views), six real planets, five far views, three invented
+planets (`kit/earth-views.mjs`, `solar-views.mjs`, `planet-views.mjs`; sheets by `kit/step1-sheets.py` in
+`docs/research/globe/overhaul/step1/`). Everything visible against the pictures before, dot by dot, on all 30
+pictures of the Earth, the planets and far out: the globe's picture the same (the few dots that differ are the
+app's own lettering over it). Under the eye the sunlit Earth is the same dot for dot where the Sun is not in the
+picture. In the dark the eye opens to 18 stops in 8 seconds over the Earth's night side and comes back by day,
+without swinging. A still twice the same, also when taken while the screen's eye was elsewhere; a film's first
+frames twice the same; the app's speed test runs.
+
+**The Windows check** (`check: globe`, run 51044095756, the first of three allowed): passed. Through Direct3D
+(Microsoft's software adapter): ready in 3.7 s (2.2 s in D437: the scene program is larger), no drawing lost; the
+meter read back (0.24 for the sunlit Earth); the Sun's glare 434 burnt-out dots against 1 with the glare off; the
+eye opened to 18 stops over the night; true brightness; a planet beside a giant star and one with a Sun of its own
+drawn (`e2e/globe-direct3d.e2e.ts` does these after the Earth's). The mends of D1005 came
+after it, none in a shader; with them the check's steps passed again here, drawn in software.
+
+### D1003. Glare that follows true brightness (22 December 2026)
+
+**Why.** Idea 4. The Sun was a shapeless white blob of bloom; D446's "Sun filter" greyed a star that filled the view.
+
+**What.**
+- **A star small in the picture** (the Sun from the Earth, any star from far): its glare is drawn in the last pass
+  from numbers alone (`glare` in `FINAL_FS`, the frame's `glare`): a burnt-out core, a soft veil, six thin streaks.
+  Its strength is the star's true light where the camera is, through the camera's setting; its colour that light
+  through the air between (`starThrough`: five heights across the disc, so a rising Sun's glare is warm and fades as
+  the ground takes the disc); less as the Moon covers the Sun; none when the ground hides it; it fades within a tenth
+  of the picture's width once the star has left the picture.
+- **A star large in the picture** (8 % to 25 % of its width across): the glare about a point gives way to a glow
+  along the star's edge, drawn with the scene so the ground hides it and the air lies before it (`u_starHalo`): a
+  tenth of the face's light falling off in 0.7°, a thirtieth in 3.4°, at most 2.5 times the face as shown.
+- **Glare** in the Globe look panel: 0 to 3; 0 is off (the star a plain disc).
+- Under the eye and true brightness this replaces the bloom's blob about the Sun (the face is held where the bloom
+  hardly takes it) and D446's filter. The eye still closes for a star looked at through a long lens (under 18° to
+  35°), until its face shows its shapes, without a halo and with the stars dimmed, as the filter did; in an ordinary
+  view it no longer does. Everything visible keeps bloom and filter as they were for the real Sun (an invented
+  star: D1005).
+
+**Measured.** The glare's veil is about a tenth of what the CIE's rule gives for the eye: the whole of it greyed the
+picture. On Windows through Direct3D: 434 burnt-out dots with the glare, 1 without (D1004).
+
+**Tried and not kept.** The glare's colour along one ray with the ozone's part (magenta at sunrise: ozone's three
+numbers fail for grazing light; left out of the glare alone). The glare of a Sun outside the picture (streaks
+across the night side). Closing the eye by the star's share of the picture as D446 did (a red dwarf's planet, whose
+sun is 1.6° wide, went black). The halo through a long lens (a murky veil over a partial eclipse).
+
+### D1002. Light in true amounts, and the camera three ways (22 December 2026)
+
+**Why.** Ideas 2 and 3, the user's "realistic view options": the light was 1 everywhere and the camera fixed.
+
+**What.**
+- **One scale.** The picture's 1 is the Earth's sunlight on ground that faces it (about 126,600 lux). A world gets
+  what its star gives at its distance (`World.light`): the real planets by their distance at the moment (Mars 0.43,
+  Neptune 0.0011), an invented planet by the Planet Studio's own figure, the Earth 1 all year (its 3 % swing left
+  out: its picture stays today's). The star's face follows (S over the sky it covers: the Sun's 14,700).
+- **In half floats** (65,504 at most): the camera's setting is laid on the light before the scene is written (the
+  frame's `gain`); the star's face is bounded after the air has dimmed it (`u_sunCap`); the scene's numbers are
+  bounded at 60,000 keeping their colour.
+- **As the eye** (the default for every world): used to most of the light, not all: the gain is S to the power
+  −0.9. A planet with 315,000 times the Earth's light shows 3.5 times as bright as the Earth's day, Neptune half as
+  bright. Half the star's colour is taken away. In the dark the eye opens: a meter (the brightest lit thing, carried
+  down the bloom's copies to 15 × 9 dots and read back) and nine tenths of the way to it, at most 8 stops (18 with
+  the true sky; none where the solar system's map shows, D1005), opening in about a second, closing in a third.
+  Beside a star that covers more than a fiftieth of the picture it closes a little: white ground no brighter than
+  the star's face is shown.
+- **True brightness**: one fixed setting, −16 to +22 stops, with marks: A star's face (−15), The Earth by day (0),
+  City lights (15), Starlight (20). At 0 the giant's planet is white and Neptune nearly black: the blank truth.
+- **Everything visible**: the frame without a camera is made by the code before, kept as it was:
+  `test/globe3d-light.test.ts` compares every number of the frame with a frozen copy of the old code on 30 views.
+- **The line** "Light here: 315,000 × the Earth's sunlight" (`lightText`; `Stats.light`).
+- **The sky.** Under the eye the stars and the city lights are never dimmer than today's look, and brighter when the
+  eye opens; a switch shows them as faint as they truly are, which True brightness always does.
+- **Kept looks** have no camera in them and show as before (Everything visible); kept settings get the eye.
+- **Stills and films** come out the same every time: a still lets the eye settle first, from the day's setting, on
+  small pictures (`eyeAtRest`); a film's eye eases on the film's own clock and reads its meter at once.
+- The map's own looks (lit by a lamp) have no camera: the buttons say so.
+
+**Tried and not kept.** The eye at the power −0.85 (the giant's planet 6.7 times the day: blank). The star's face
+bounded before the air (a low Sun a dim red disc). The meter read at once on the screen (waits for the card: kept
+for stills and films only).
+
+### D1001. The star as it is: an invented planet's own star, by rule (22 December 2026)
+
+**Why.** The user: "I made the star gigantic but it wasn't bright at all and the planet right next to it didn't
+look bright at all." Every planet had the Earth's Sun (D1000). Step 1 of the overhaul (ideas 1 to 4; D1001 to D1005).
+
+**What.**
+- The globe is told the planet's star (`specOf` in `src/ui/globe-paint.ts`, `InventedSpec.star`): its light, its
+  temperature, the light the planet gets, its seed. A planet not made in the Planet Studio gets the Sun's twin.
+- **Its size** from its light and its temperature (`starRadiusKm` in the new `src/globe3d/light.ts`), as D1000
+  asked: the planet model's own radius does not agree with them. **Its colour** by temperature (the black body at
+  three wavelengths), white at the Sun's 5,772 K (the plan's trial took 6,500 K: the Sun itself would have turned).
+- **Its face** (`starFace`, `shadeStar`): darker toward the edge, the more the cooler the star, and redder there;
+  grain (bright cells with darker lanes: coarse on a red dwarf, faint on a hot star), larger patches, up to six
+  spots (in two belts on a star like the Sun, anywhere and larger on a red dwarf, none on a hot star). The fine
+  shapes are by lot from the star's seed, knowingly: the same at every visit. They fade where finer than the
+  picture's dots. A switch: "The star's grain and spots". The real Sun keeps its photograph.
+- **Never a flat disc.** The face is shown at 0.6 (twice white ground by day), where the film curve still keeps
+  shapes, with its own light and shade drawn stronger (a power of 2.5); a star that fills much of the picture has a
+  glow along its edge (D1003). A star large in the sky lights its planet from more than one side: the day's edge
+  lies further round and is softer (`sunMu`, for stars over 6° wide).
+- **Under Everything visible** an invented planet is lit as before, but shows its own star's size, colour and face:
+  so kept looks of invented planets show the star changed, their ground as it was.
+- **Two stars**: drawn and lit by the main star alone; the second comes with step 5.
+
+**Measured** (three trial planets, seed 7). A red dwarf's (0.014 Suns of light, 3,238 K): 265,533 km, 1.6° wide
+from its planet. A giant's (126 Suns, 12,005 K): 1,806,431 km, 74° wide from 0.02 AU (the trial's 69° came from the
+model's radius).
+
+**Tried and not kept.** The face at 1.0 and 1.1 (a flat white wall: the film curve flattens all near white), at 0.4
+(shapes plain, but grey); letting a share of its true light through (burnt out again); plain noise for the grain
+(not seen at all on a face near white).
+
+**Not done.** A corona of its own: beside a face it would not be seen; the glare stands for it.
+
 ### D1000. The globe's overhaul planned, with pictures and a first trial (22 December 2026; nothing built)
 
 **Why.** The user (22 December): the globe "needs some extremely big improvements, especially for maps that aren't

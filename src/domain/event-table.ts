@@ -99,7 +99,7 @@ const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` :
 
 /** Events as a CSV file: name, start, end, type and groups (dates written in the map's calendar). */
 export function eventsCsv(world: World, events: EventRow[], cal: Calendar, groupsOf: (id: string) => string[]): string {
-  const lines = ['Name,Starts,Ends,Type,Groups'];
+  const lines = ['Name,Starts,Ends,Type,Chapters'];
   for (const e of events) {
     const prec = e.precision === 'year' ? 'year' : 'day';
     const start = cal.format(fromStore(e.start_day, e.start_ms), prec);
@@ -128,7 +128,7 @@ function fields(line: string): string[] {
 export interface ListedEvent { name: string; start: Instant; end: Instant | null; precision: 'year' | 'day'; type: string; groups: string[] }
 
 /**
- * Events from a CSV file: a first line naming the columns (Name, Starts, Ends, Type, Groups, in any order; a list
+ * Events from a CSV file: a first line naming the columns (Name, Starts, Ends, Type, Chapters, in any order; a list
  * without it read in that order), then an event a line, its dates in the map's calendar. Lines that cannot be read
  * are named in `errors`.
  */
@@ -140,7 +140,7 @@ export function parseEventsCsv(text: string, cal: Calendar): { events: ListedEve
   const named = head.includes('name');
   const col = (names: string[], i: number) => { const k = head.findIndex((h) => names.includes(h)); return named ? k : i; };
   const cName = col(['name', 'event'], 0), cStart = col(['starts', 'start', 'from', 'date'], 1), cEnd = col(['ends', 'end', 'to', 'until'], 2);
-  const cType = col(['type'], 3), cGroups = col(['groups', 'group'], 4);
+  const cType = col(['type'], 3), cGroups = col(['chapters', 'chapter', 'groups', 'group'], 4);
   lines.slice(named ? 1 : 0).forEach((line, i) => {
     const f = fields(line), at = (c: number) => (c >= 0 ? f[c] ?? '' : '');
     const name = at(cName), s = cal.parse(at(cStart)), endText = at(cEnd), e = endText ? cal.parse(endText) : null;
