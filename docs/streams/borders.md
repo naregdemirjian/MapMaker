@@ -63,6 +63,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Next**: step 5. **Left open**, for step 6 or 7: the project's switch for the keeping has no interface yet (step 6);
   "Play this move" for a change with no length in the history (it should play as a film does: step 5's clock);
   border clicks on the globe and in the terrain view are not looked at.
+- 22 December 2026, **step 4 checked by the parent session** on the joined result (`25f86e47`): type check, build,
+  all 1,956 tests, the interface test (14 of 14), the yardstick (the recorded numbers), `--old`, `--new`. Looked at
+  by the parent in the real window: the user's example with a move under way shows the same picture in the plain
+  map, the terrain view and on the globe (one moment, one look; no test holds it). Clicks on a border in the terrain
+  view and on the globe: still not looked at. **Now**: step 5, in the sub-session "Border shifts and transitions ·
+  step 5". **Added to the list for step 7**: the line of words above a lit border can cover a country's name; border
+  clicks in the terrain view and on the globe; a test that holds the three views to one picture.
 
 ## What the user asked for
 
