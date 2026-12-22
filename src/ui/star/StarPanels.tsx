@@ -22,6 +22,7 @@ import { MenuBar } from '../shell/MenuBar.tsx';
 import { STAR_MENUS } from '../commands.ts';
 import { Icon } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
+import { OnlineCloud } from '../components/OnlineCloud.tsx';
 
 /**
  * (starmap-38) Delete at once, with a short "Deleted … Undo" message, as the studios do (no "Are you sure?" box).
@@ -115,6 +116,8 @@ export function TopBar() {
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
       {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {/* (D11002) Saving online: the small cloud beside the project's name, as in the other screens' top bar. */}
+      <OnlineCloud />
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
       <SideSwitch />
     </header>

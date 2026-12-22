@@ -97,7 +97,7 @@ export function landColour(open: ArrayLike<number>, oo: number, woods: ArrayLike
   const P = MAP_COLOURS, veg = ss(plants, 0.03, 0.5), meadowA = above * ss(plants, 0.15, 0.5) * 0.8, thinA = thin * 0.7, rockDry = 1 - ss(plants, 0.1, 0.4);
   for (let q = 0; q < 3; q++) {
     // (The bare ground under the plants: the open land's own colour where little grows, plain rock where much does.)
-    const g = open[oo + q] + (P.rock[q] - open[oo + q]) * veg * (above > 0 || thin > 0 || rock > 0 ? 1 : 0);
+    const g = open[oo + q] + (P.rock[q] - open[oo + q]) * veg;
     let c = open[oo + q];
     c += (P.meadow[q] - c) * meadowA;
     c += (g * 0.5 + P.rock[q] * 0.5 - c) * thinA;
@@ -105,7 +105,8 @@ export function landColour(open: ArrayLike<number>, oo: number, woods: ArrayLike
     const rockC = P.rock[q] + (g * 0.62 + P.rock[q] * 0.3 - P.rock[q]) * rockDry;
     c += (rockC - c) * rock;
     c += (P.snow[q] - c) * snow;
-    out[o + q] = c * scale;
+    const v = Math.min(1, Math.max(0, c));
+    out[o + q] = scale === 1 ? v : Math.round(v * scale);
   }
 }
 
@@ -118,3 +119,39 @@ export function mapColour(l: LandAt, out: Float32Array | number[], o = 0): void 
 
 /** A year's mean temperature by latitude (degrees) and height (m): rough, for the colours' warmth alone. */
 export const roughTemp = (lat: number, height: number): number => 27 - 0.0082 * lat * lat - 6.5 * Math.max(0, height) / 1000;
+
+// ---- An invented planet's land (D4005): what the land is from its climate alone.
+
+/** How moist the land is (0 dry to 1 wet) from a year's rain and snow (mm) and its mean temperature (°C): the rain against what the warmth takes back. */
+export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp((-0.75 * Math.max(0, rainMm)) / (200 + 42 * Math.max(-4, temp)));
+
+const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
+/**
+ * What the land is at a place of a climate: its warmth (°C, a year's mean) and its moisture (0 dry to 1 wet, as the
+ * quick planets count it). One kind gives way to the next by degrees: desert to scrub to steppe or savanna to woods as
+ * it gets wetter; rainforest, leaf forest, needle forest, tundra and lasting ice as it gets colder.
+ */
+export function landFromClimate(warmth: number, moisture: number, l: LandAt = noLand()): LandAt {
+  const warm = ss(warmth, 14, 20), cool = 1 - ss(warmth, 1, 7);
+  l.plants = ss(moisture, 0.1, 0.62) * (0.3 + 0.7 * ss(warmth, -9, 5));
+  // Woods from a moisture that depends on the warmth (the tropics need more rain than the north).
+  const from = 0.2 + 0.18 * ss(warmth, 0, 10) + 0.1 * warm, woods = ss(moisture, from, from + 0.14) * ss(warmth, -7, -3);
+  l.rain = woods * warm * ss(moisture, 0.62, 0.8);
+  l.conif = woods * cool;
+  l.mixed = Math.max(0, woods - l.rain - l.conif);
+  const scrub = 1 - ss(moisture, 0.16, 0.3);
+  l.shrub = scrub; l.sav = (1 - scrub) * warm; l.grass = (1 - scrub) * (1 - warm);
+  l.woodsav = 0; l.wet = 0; l.crop = 0; l.mosaic = 0;
+  const w = ss(warmth, 0, 12);
+  l.bareR = COLD_GROUND[0] + (SAND[0] - COLD_GROUND[0]) * w; l.bareG = COLD_GROUND[1] + (SAND[1] - COLD_GROUND[1]) * w; l.bareB = COLD_GROUND[2] + (SAND[2] - COLD_GROUND[2]) * w;
+  l.snow = 1 - ss(warmth, -19, -14);
+  l.temp = warmth; l.above = 0; l.thin = 0; l.rock = 0;
+  return l;
+}
+
+/** The colour of a climate's land in the satellite colours, 0 to 255 (for land painted by its biome's name: D169). */
+export function climateMapColour(warmth: number, moisture: number): [number, number, number] {
+  const c = [0, 0, 0];
+  mapColour(landFromClimate(warmth, moisture), c);
+  return [Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255)];
+}

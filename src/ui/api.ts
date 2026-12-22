@@ -3,8 +3,8 @@ import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 import type { LinkView, LinkStat } from '../server/linked.ts';
 import type { LibraryPack } from '../server/library.ts';
-import type { OnlineStatus, OnlineProject, OnlineState } from '../server/online.ts';
-export type { OnlineStatus, OnlineProject, OnlineState };
+import type { OnlineStatus, OnlineProject, OnlineState, OnlineOne, OnlineDoing } from '../server/online.ts';
+export type { OnlineStatus, OnlineProject, OnlineState, OnlineOne, OnlineDoing };
 export type { LibraryPack };
 export type { LinkView, LinkStat };
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
@@ -123,7 +123,12 @@ export const Api = {
   onlineConnect: (choice: { drive?: string; folder?: string }) => call<OnlineStatus>('POST', '/api/online/connect', choice),
   onlineDisconnect: () => call<OnlineStatus>('POST', '/api/online/disconnect', {}),
   onlineSync: () => call<OnlineStatus & { saved: string[]; got: string[]; failed: Array<{ name: string; why: string }> }>('POST', '/api/online/sync', {}),
-  onlineDo: (what: 'save' | 'get' | 'remove' | 'forget', name: string) => call<OnlineStatus & { got?: string }>('POST', `/api/online/${what}`, { name }),
+  /** (`force`: a save over another computer's, the user's choice when both had changed. A fetch names this window, which may have the project open.) */
+  onlineDo: (what: 'save' | 'get' | 'remove' | 'forget', name: string, force = false) => call<OnlineStatus & { got?: string }>('POST', `/api/online/${what}`, { name, window: WINDOW_ID, ...(force ? { force: true } : {}) }),
+  /** (D11002) One project's state (the open one asks every few seconds), its switch, and what is being carried now. */
+  onlineProject: (name: string) => call<OnlineOne>('GET', `/api/online/project?name=${encodeURIComponent(name)}`),
+  onlineAuto: (name: string, on: boolean) => call<OnlineOne>('POST', '/api/online/auto', { name, on }),
+  onlineDoing: () => call<{ doing: OnlineDoing | null }>('GET', '/api/online/doing'),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
   restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),
