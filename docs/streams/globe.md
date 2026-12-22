@@ -32,16 +32,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   planet and an invented planet each have a program of their own, made when first needed, holding only what that
   world draws (14, 8 and 10 pictures of the 16). Nothing looks different: 58 of 60 pictures of the Earth and the
   real planets are the same dot for dot, the two others as stills. Heat follows.
-- 22 December 2026: **step 2 (heat) built and joined** (D1008 to D1010; the Windows check `globe` passed, the scene's
-  program there after 1.3 to 1.9 s instead of 3.7 to 6.6): the ground of a hot invented
-  planet gives light of its own by its temperature (the Planet Studio's, by place, day and night, never hotter than
-  its star can make it), through its air and into it; molten rock is dark, not bright paint; a setting "Heat glow"
-  (off, True, to × 64; True by default). Pictures: `docs/research/globe/overhaul/step2/`. The Earth, the real planets
-  and planets with nothing hot are as they were, but for one: a planet whose air leaked away no longer shows a sky.
-  Not good enough: beside a giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and
-  the camera "Everything visible" shows it whole, white to deep red); molten rock's mirror
-  glint of its star is not drawn (step 9); cold airless planets are olive (D1009: the parent's to place). **Next:
-  step 3 (clouds and air).**
+- 22 December 2026: **step 2 (heat) built and joined** (D1008 to D1010; the Windows check `globe` passed, the globe
+  ready there after 1.9, 2.7 and 6.1 s; 3.7, 6.3 and 6.6 before): the ground of a hot invented planet gives light of
+  its own by its temperature (the Planet Studio's, by place, day and night, never hotter than its star can make it),
+  through its air and into it; molten rock is dark, not bright paint; a setting "Heat glow" (off, True, to × 64; True
+  by default). Pictures: `docs/research/globe/overhaul/step2/`. The Earth, the real planets and planets with nothing
+  hot are as they were, but for one: a planet whose air leaked away no longer shows a sky. Not good enough: beside a
+  giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and the camera "Everything
+  visible" shows it whole, white to deep red); molten rock's mirror glint of its star is not drawn (step 9). The
+  parent's to place: the globe opens in "Your map", lit by a lamp, where a hot planet is painted hot but does not
+  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009). For step 3's first Windows check:
+  read how long each kind of world's drawing takes there ("prepared by the card", D1010). **Next: step 3 (clouds and
+  air).**
 
 ## What the user asked for
 

@@ -7,22 +7,31 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 
 **Why.** D1007 took the one program apart so that the start waits for less; the check on Windows says whether it does.
 
-**What** (`e2e/globe-direct3d.e2e.ts`). A step more: a planet whose ground glows, on its night side, drawn by the
-kind `hot` through Direct3D (lit with the glow, dark with it off). And **the check counts the globe's own picture**,
-without the buttons and the hint over it: the interface's new layout leaves the globe 410 dots of height in the
-runner's small window (542 before), and the hint lay over the little Sun whose glare is counted. Its limits are as
-they were.
+**What.**
+- The check (`e2e/globe-direct3d.e2e.ts`) has a step more: a planet whose ground glows, on its night side, drawn by
+  the kind `hot` through Direct3D. **It counts the globe's own picture**, without the buttons and the hint over it: the
+  interface's new layout leaves the globe 410 dots of height in the runner's small window (542 before), and the hint
+  lay over the little Sun whose glare is counted. Its limits are as they were.
+- **A planet that may glow has the drawing of hot ground prepared early** (`expectHeat`, by `mayGlow`): as it is laid
+  on the globe, while it is still seen as "Your map", so that "Photo" waits for less. Seen in the app: a lava world
+  asks for it 0.4 s after the globe is ready; an Earth-like planet asks for nothing.
 
-**Measured** (the workflow's `globe`, two runs of three; the first failed by that hint alone).
-| | the scene's program there | ready |
+**Measured** (the workflow's `globe`, three runs before and three now; the first of these failed by that hint alone).
+| | the Earth's drawing prepared | the globe ready |
 |---|---|---|
-| Step 1 (three runs, one program for all) | 3.7, 6.3, 6.6 s | 3.7, 6.3, 6.6 s |
-| Now (two runs, the Earth's own) | 1.3, 1.9 s | 1.9, 6.1 s |
+| Step 1 (one program for every world) | 3.7, 6.3, 6.6 s | 3.7, 6.3, 6.6 s |
+| Now | 1.3, 1.9, 2.1 s | 1.9, 2.7, 6.1 s |
 
-What was waited for before was the program. In the run of 6.1 s it was a picture: the Earth's clouds took that
-machine 4 s to read (half a second in the others). No drawing lost, no error. Glowing ground: 39 % of the picture lit,
-1 % with the glow off. The first glowing planet stands settled 10 to 11 s after it is asked for there (its programs
-made, the picture drawn in software); "Preparing the picture…" meanwhile. On the user's card: not known.
+The start no longer waits for the program: in the run of 6.1 s it was a picture (the clouds took that machine 4 s to
+read, half a second in the others). D437 had 2.2 s, before the true light. No drawing lost, no error. Glowing ground: 39 %
+of the picture lit, 1 % with the glow off.
+
+**Not known.** How long an own planet's drawing takes to prepare on Windows (the check starts with the Earth): hot
+ground's was not ready 2.5 s after it was asked for. The check now writes down every kind's time ("prepared by the card"),
+tried here only: the three Windows runs were used. Step 3 should read it. Nothing is known of the user's own card.
+
+**The look the globe opens in**, "Your map", is lit by a lamp: a hot planet is painted hot there but gives no light of
+its own; the glow shows with "Photo". Left as it is: which look a hot planet opens in is not this step's to choose.
 
 ### D1009. The ground under the glow, and the air as it is (22 December 2026)
 
