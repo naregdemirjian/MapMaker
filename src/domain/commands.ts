@@ -2351,6 +2351,19 @@ export function retimeEvents(world: World, list: Retimed[], label: string): Comm
   });
 }
 
+/** (D677) Whether changes can be given other dates apart from their event: each has one of its own, and is no step of a border's shifts. */
+export const datedApart = (world: World, ids: string[]): boolean => ids.length > 0 && ids.every((id) => {
+  const f = world.get('effect', id), i = parseJSON<{ op?: string; shifts?: unknown }>(f?.intent ?? '', {});
+  return !!f && f.at_day !== null && i.op !== 'shift' && !i.shifts;
+});
+/** (D677) Changes with dates of their own (made without an event, or at a moment within a long one) moved in time as `by` says, their events left where they are. One undo step. */
+export function redateChanges(world: World, ids: string[], by: (t: Instant) => Instant, label: string): CommandResult {
+  if (!datedApart(world, ids)) throw new Error('These changes have no date of their own: move their event.');
+  const rows = ids.map((id) => world.get('effect', id)!).map((f) => ({ f, at: toStore(by(fromStore(f.at_day!, f.at_ms ?? 0))) }));
+  for (const { f, at } of rows) recordable(world, f.event_id, at);
+  return run(world, label, (tx) => { for (const { f, at } of rows) tx.patch('effect', f.id, { at_day: at[0], at_ms: at[1] }); });
+}
+
 /** Dates moved by the time from `a` to `b`, exactly (D245). */
 export function shiftBy(a: Instant, b: Instant): (t: Instant) => Instant {
   const d = diff(a, b);
