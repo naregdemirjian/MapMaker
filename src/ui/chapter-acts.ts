@@ -14,7 +14,8 @@ export async function newChapterAsked(parent?: string, theme = false): Promise<s
   if (!name?.trim()) return null;
   const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent: into, theme }));
   // (D674) Chosen, as any new thing: its page is in Properties, and the Story list opens the way to it.
-  if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), selection: { kind: 'chapter', id }, multi: null, designAll: null });
+  // (D683: made on the project's home, its card comes there.)
+  if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), ...(store.home ? {} : { selection: { kind: 'chapter' as const, id }, multi: null, designAll: null }) });
   return id ?? null;
 }
 
@@ -56,7 +57,9 @@ export function chapterMenu(id: string, more: MenuItem[] = []): MenuItem[] {
   const over = i > 0 && !n.theme ? beside[i - 1] : null;
   return [
     ...(store.chapter === id ? [{ label: 'Back to the whole story', testId: 'chapter-whole', run: () => enterChapter(null) } satisfies MenuItem] : [{ label: 'Go into it', testId: 'chapter-enter', run: () => enterChapter(id) } satisfies MenuItem]),
-    { label: 'Its years on the timeline', testId: 'chapter-fit', run: () => fitChapter(id) },
+    { label: n.theme ? 'Read it' : 'Read this chapter', testId: 'chapter-read', run: () => store.openHome(id) },
+    // (On the project's home no timeline is seen.)
+    ...(store.home ? [] : [{ label: 'Its years on the timeline', testId: 'chapter-fit', run: () => fitChapter(id) } satisfies MenuItem]),
     ...more, 'divider',
     { label: 'New event in it…', testId: 'track-new-event', run: () => { store.newEventGroup = id; store.set({ dialog: 'new-event' }); } },
     ...(n.theme ? [] : [{ label: 'New chapter inside it…', testId: 'chapter-new-inside', run: () => void newChapterAsked(id) } satisfies MenuItem]),

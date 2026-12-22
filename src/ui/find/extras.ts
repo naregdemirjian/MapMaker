@@ -9,7 +9,7 @@ import { exoplanetsNow, planetSize } from '../../space/exoplanets.ts';
 import { spaceScene } from '../../space/scene.ts';
 import { cameraToBody } from '../../space/space-view.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
-import { COMMANDS, canRun, type Command } from '../commands.ts';
+import { COMMANDS, canRun, runCommand, type Command } from '../commands.ts';
 import { loadCountries } from '../components/AddCountries.tsx';
 import { loadPlaces } from '../components/Cities.tsx';
 import { andBack } from './find.ts';
@@ -113,7 +113,7 @@ function doable(words: string): Extra[] {
     : [];
   return [...cmds, ...tools].map((c) => {
     const tool = c.id.startsWith('tool-');
-    return { key: `cmd:${c.id}`, group: tool ? 'Tools' : 'Commands', title: c.name.replace(/…$/, ''), what: `${tool ? 'Tool' : 'Command'}${c.shortcut ? ` (${keyWords(c.shortcut)})` : ''}`, go: () => c.run(store) };
+    return { key: `cmd:${c.id}`, group: tool ? 'Tools' : 'Commands', title: c.name.replace(/…$/, ''), what: `${tool ? 'Tool' : 'Command'}${c.shortcut ? ` (${keyWords(c.shortcut)})` : ''}`, go: () => runCommand(c) };
   });
 }
 
