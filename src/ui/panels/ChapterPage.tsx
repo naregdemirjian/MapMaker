@@ -1,5 +1,6 @@
 // A chapter's page in Properties (D674): its name and colour, how much is in it, a few words of what happens in it, what
-// it is inside, its years, deleting. (The events in it are in the Story list, where it was chosen.)
+// it is inside, its years, deleting. (D678) With its cover, who is in it, what it did to the land, and its shots. (The events
+// in it are in the Story list, where it was chosen.)
 import { useEffect, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -13,27 +14,36 @@ import { eventsHere } from '../events-here.ts';
 import { DateField } from '../inputs.tsx';
 import { useFocusRequest } from '../keys.ts';
 import { PropGroup } from '../shell/Group.tsx';
+import { landChangedIn, whoIsIn } from '../../domain/thing-history.ts';
+import { useLand } from '../land.ts';
+import { settingsOf, shotIn, shotsInOrder } from '../shot-actions.ts';
+import { ChapterCover, LandChanged, ShotLines, WhoIsIn } from './PageParts.tsx';
 import { ColourSquare, GrowText, NameInPlace } from './PropParts.tsx';
 import { compare, instant } from '../../core-time/index.ts';
 
 export function ChapterPage({ id }: { id: string }) {
   const s = useStore(), w = s.world!, n = chapterNode(w, id), focusKey = useFocusRequest(s.focusName);
-  const words = n ? chapterSettings(n.row).summary ?? '' : '', [text, setText] = useState(words);
+  const words = n ? chapterSettings(n.row).summary ?? '' : '', [text, setText] = useState(words), land = useLand();
   useEffect(() => setText(words), [id, words]);
   if (!n) return null;
   const g = n.row, set = chapterSettings(g), what = n.theme ? 'theme' : 'chapter', here = chapterNow() === id;
-  const events = eventsHere(), facts = chapterFacts(w, events).get(id), drawn = eventFacts(w), undrawn = events.filter((e) => !drawn.get(e.id)?.drawn && inChapter(w, e.id, id)).length;
+  const events = eventsHere(), facts = chapterFacts(w, events).get(id), drawn = eventFacts(w), mine = events.filter((e) => inChapter(w, e.id, id)), undrawn = mine.filter((e) => !drawn.get(e.id)?.drawn).length;
+  const who = whoIsIn(w, land, mine), changed = land ? landChangedIn(land, mine) : [], shots = shotsInOrder(w).map((x) => ({ id: x.id, name: x.name, st: settingsOf(x) })).filter((x) => shotIn(w, x.st, id));
   const change = (p: cmd.ChapterPatch) => s.execute((wd) => cmd.updateEventGroup(wd, id, p));
   const within = chapterWithin(w, id), others = chapterTree(w).filter((x) => !x.theme && !within.has(x.id)), from = set.from && instant(...set.from), to = set.to && instant(...set.to), own = !!from && !!to;
   return (
     <div className="panel" data-testid="chapter-panel">
       <h3 className="name-top"><ColourSquare color={g.color} onPick={(color) => change({ color })} testId="chapter-colour" /><NameInPlace value={g.name} focusKey={focusKey} onRename={(name) => change({ name })} testId="chapter-name" /></h3>
-      <p className="muted" data-testid="chapter-line">{[n.theme ? 'Theme' : 'Chapter', facts?.from && facts.to ? sayWhen(facts.from, facts.to, calendarNow(), true) : null, `${facts?.count ?? 0} ${facts?.count === 1 ? 'event' : 'events'}`, undrawn ? `${undrawn} with nothing drawn` : null].filter(Boolean).join(' · ')}</p>
+      <p className="muted page-kind" data-testid="chapter-line">{[n.theme ? 'Theme' : 'Chapter', facts?.from && facts.to ? sayWhen(facts.from, facts.to, calendarNow(), true) : null, `${facts?.count ?? 0} ${facts?.count === 1 ? 'event' : 'events'}`, undrawn ? `${undrawn} with nothing drawn` : null].filter(Boolean).join(' · ')}</p>
       <div className="chapter-go">
         <button className="small" onClick={() => enterChapter(here ? null : id)} title={here ? 'Every event again, the date and the map as they are' : `The timeline and the lists show only this ${what}; the date goes into it`} data-testid="chapter-page-enter">{here ? 'Back to the whole story' : 'Go into it'}</button>
         <button className="small" onClick={() => fitChapter(id)} disabled={!facts?.from} title="The timeline shows its years" data-testid="chapter-page-years">Its years on the timeline</button>
       </div>
+      <ChapterCover id={id} events={mine} />
       <GrowText value={text} onChange={setText} onBlur={() => { if (text.trim() !== words) change({ summary: text.trim() || null }); }} placeholder={`What happens in this ${what}, in a few words`} testId="chapter-summary" />
+      {who.length > 0 && <PropGroup id="chapter:who" title={`Who is in it (${who.length})`}><WhoIsIn list={who} /></PropGroup>}
+      {changed.length > 0 && <PropGroup id="chapter:land" title="What it changed"><LandChanged land={land!} events={mine} /></PropGroup>}
+      {shots.length > 0 && <PropGroup id="chapter:shots" title={`Its shots (${shots.length})`} folded><ShotLines list={shots} /></PropGroup>}
       <PropGroup id="chapter:place" title={n.theme ? 'Theme' : 'Chapter'}>
         {!n.theme && <label>Inside<select value={n.parent ?? ''} onChange={(e) => s.execute((wd) => cmd.moveChapter(wd, id, e.target.value))} data-testid="chapter-parent">
           <option value="">Nothing: a chapter of the story</option>

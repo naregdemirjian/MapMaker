@@ -11,7 +11,8 @@ import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } 
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
-import { keptAcrossMaps } from './kept-choice.ts';
+import { keptAcrossMaps, opened } from './kept-choice.ts';
+import { Trail, type Step } from './trail.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
@@ -340,7 +341,7 @@ export class AppStore {
     // (D519, storyline-66) Each page keeps its own Tracks or Story line.
     if (from !== p) { this.timelineViews[from] = this.timelineView; this.timelineView = this.timelineViews[p] ?? 'tracks'; }
     // (A page chosen by hand: no way back is offered from it.)
-    const back = { cameFrom: null, wentBack: null };
+    const back = { cameFrom: null };
     if (presents(p)) this.set({ page: p, ...shots, tool, ...back, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
     else this.set({ page: p, tool, ...back, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
     // (D518, journeys-22) Back on the world after a shot of another map was chosen: said once, with the way back.
@@ -364,11 +365,52 @@ export class AppStore {
   }
   /**
    * (journeys-25, D497) Where a jump to another page came from (the buttons marked ↗, Design…, Set up this map…), with
-   * what was chosen there: Back (the button before the map's name, Alt+←, the mouse's Back button) returns to it, and
-   * Forward (Alt+→) to where Back was pressed. A page chosen by hand forgets both.
+   * what was chosen there: the button before the map's name returns to it at once. A page chosen by hand forgets it.
    */
   cameFrom: Stay | null = null;
-  wentBack: Stay | null = null;
+  /**
+   * (D678) The way back through everything opened, a step at a time (Alt+←, Alt+→, the mouse's Back and Forward buttons, the
+   * link at the top of a page opened from another): the room, the map, what was chosen, the date and the view as they were left.
+   */
+  readonly trail = new Trail();
+  private walking = false;
+  private stepNow(): Step {
+    const present = this.mode === 'present';
+    return { page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
+  }
+  private stands = (to: Step): boolean => {
+    const w = this.world;
+    return !!w && (!to.space || !!w.get('map_space', to.space)) && (to.branch === MAIN_BRANCH || !!w.get('branch', to.branch)) && (!to.shot || !!w.get('sequence', to.shot)) && (!to.selection || !!opened(w, to.selection));
+  };
+  /** (In Plan nothing is opened: its notes keep their own places.) */
+  private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
+  private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
+  private goTo(to: Step): void {
+    const { page, space, branch, shot, selection, multi, time, camera } = to;
+    this.walking = true;
+    try {
+      if (page !== this.pageNow()) this.setPage(page);
+      if (space && space !== this.spaceId) this.openMap(space);
+      if (branch !== this.branch) this.setBranch(branch);
+      this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
+      if (camera) this.setCamera(camera);
+    } finally { this.walking = false; }
+    this.trail.stand(this.stepNow());
+  }
+  /** One step back (-1) or forward (1); false: there is none. */
+  walk(by: -1 | 1): boolean {
+    const to = this.world && !this.atPlan ? this.trail.go(by, this.stepNow(), this.stands) : null;
+    if (to) this.goTo(to);
+    return !!to;
+  }
+  canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
+  /** The page whose link opened the one shown now. */
+  linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }
+  /** Another thing's page opened by a link (and the date brought to it, where one is given): the page left is offered at its top. */
+  follow(selection: Selection, time?: Instant | null): void {
+    this.trail.linking = true;
+    this.set({ selection, multi: null, ...(time ? { time } : {}) });
+  }
   private stay(): Stay { return { page: this.pageNow(), selection: this.selection, multi: this.multi }; }
   private stayAt(to: Stay): void {
     const w = this.world, sel = to.selection;
@@ -391,20 +433,12 @@ export class AppStore {
     if (page !== 'history' && !(page === 'map' || page === 'looks' ? toolOnPage(patch.tool, page) : false)) this.jumpTo('history');
     this.set(patch);
   }
+  /** Back to the page a jump came from, whatever was opened since (Alt+→ then goes through that again). */
   goBack(): boolean {
     const to = this.cameFrom;
     if (!to || !this.world) return false;
-    const here = this.stay();
-    this.stayAt(to);
-    this.set({ wentBack: here });
-    return true;
-  }
-  goForward(): boolean {
-    const to = this.wentBack;
-    if (!to || !this.world) return false;
-    const here = this.stay();
-    this.stayAt(to);
-    this.set({ cameFrom: here });
+    const step = this.trail.goTo((s) => s.page === to.page && JSON.stringify(s.selection) === JSON.stringify(opened(this.world!, to.selection)) && this.stands(s));
+    if (step) this.goTo(step); else this.stayAt(to);
     return true;
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
@@ -599,7 +633,7 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | 'strikes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
+  designAll: 'labels' | 'cities' | 'people' | 'map' | 'borders' | 'terrain' | 'changes' | 'strikes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
   /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
   changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
@@ -1276,8 +1310,6 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
-  /** (D547, properties-9) An event opened from a country's Territory: the way back to that country, at the top of Properties. */
-  propBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
   linkBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */
@@ -1341,6 +1373,7 @@ export class AppStore {
     this.catchUp = undefined;
     this.version++;
     this.liveVersion++;
+    this.seeStep();
     for (const l of this.listeners) l();
     for (const l of this.liveListeners) l();
     this.saveViewSoon();
@@ -2869,7 +2902,7 @@ export class AppStore {
     this.selection = null;
     this.lastPaintTime = null;
     this.cameFrom = null;
-    this.wentBack = null;
+    this.trail.clear();
     this.mode = 'world';
     // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
     this.keptNote = null;

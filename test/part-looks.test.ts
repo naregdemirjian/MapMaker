@@ -16,15 +16,15 @@ const glow = (o: object = {}) => ({ ...firstEffect('outer-glow', 'country', '#c0
 const shadow = (o: object = {}) => ({ ...firstEffect('shadow', 'country'), ...o }) as Effect;
 const FULL: Record<LookedKind, Style> = {
   country: { look: { elevation: 5, opacity: 0.5, effects: [shadow({ distance: 9 }), glow({ blur: 7 })] }, fill: { kind: 'image', asset: 'data/flags/jp.svg', fit: 'tile', tileSize: 77 }, border: { ...DEFAULT_BORDER, color: '#ff0000', width: 6, set: 4 }, coast: { ...DEFAULT_BORDER, width: 2, set: 2 }, label: { font: 'Georgia', color: '#010203', effects: [glow()] }, ownColor: true },
-  city: { cityLook: { dot: 'ring', dotSize: 2, nameSize: 1.5, colored: true }, look: { elevation: 0, opacity: 1, effects: [glow({ blur: 5 })] }, icon: { set: 'castle', size: 2 }, alwaysShown: true },
-  person: { icon: { set: 'tank', size: 3, look: 'badge' }, route: 'trail', markerSize: 2, look: { elevation: 0, opacity: 1, effects: [glow()] }, ownColor: true },
-  area: { color: '#010101', fillOpacity: 0.7, hatch: 'dots', width: 9, dash: 'dashed', showName: false, effects: [shadow({ distance: 4 })] },
-  line: { look: 'arrow', width: 20, dash: 'dotted', arrow: 'both', teeth: 'left', flow: 'dots', flowSpeed: 9, color: '#020202', showName: false, effects: [glow()] },
-  point: { symbol: 'star', size: 30, color: '#030303', showName: false, effects: [glow()] },
+  city: { cityLook: { dot: 'ring', dotScale: 2, colored: true }, label: { font: 'Georgia', italic: true, color: '#3355aa', letterSpacing: 0.3, sizeScale: 1.6, effects: [shadow({ distance: 2 })] }, look: { elevation: 0, opacity: 1, effects: [glow({ blur: 5 })] }, icon: { set: 'castle', size: 2 }, alwaysShown: true },
+  person: { icon: { set: 'tank', size: 3, look: 'badge' }, route: 'trail', markerSize: 2, label: { font: 'Georgia', italic: true, color: '#3355aa', letterSpacing: 0.3, sizeScale: 1.6, effects: [shadow({ distance: 2 })] }, look: { elevation: 0, opacity: 1, effects: [glow()] }, ownColor: true },
+  area: { color: '#010101', fillOpacity: 0.7, hatch: 'dots', width: 9, dash: 'dashed', showName: false, label: { font: 'Georgia', italic: true, color: '#3355aa', letterSpacing: 0.3, sizeScale: 1.6, effects: [shadow({ distance: 2 })] }, effects: [shadow({ distance: 4 })] },
+  line: { look: 'arrow', width: 20, dash: 'dotted', arrow: 'both', teeth: 'left', flow: 'dots', flowSpeed: 9, color: '#020202', showName: false, label: { font: 'Georgia', italic: true, color: '#3355aa', letterSpacing: 0.3, sizeScale: 1.6, effects: [shadow({ distance: 2 })] }, effects: [glow()] },
+  point: { symbol: 'star', size: 30, color: '#030303', showName: false, label: { font: 'Georgia', italic: true, color: '#3355aa', letterSpacing: 0.3, sizeScale: 1.6, effects: [shadow({ distance: 2 })] }, effects: [glow()] },
 };
 /** What of each is no look, or each one's own: never touched. */
 const OWN: Record<LookedKind, Style> = {
-  country: { label: { text: 'Second', at: [1, 2] }, drawings: [{ id: 'd' }], locked: true }, city: { importance: 8, pictures: ['x'] }, person: { side: 'country-full', pictures: ['x'] }, area: { contested: 'country-full' }, line: {}, point: {},
+  country: { label: { text: 'Second', at: [1, 2] }, drawings: [{ id: 'd' }], locked: true }, city: { importance: 8, pictures: ['x'], label: { text: 'Second' } }, person: { side: 'country-full', pictures: ['x'], label: { text: 'Second' } }, area: { contested: 'country-full', label: { text: 'Second' } }, line: {}, point: {},
 };
 const TYPE: Partial<Record<LookedKind, string>> = { country: 'polity', city: 'settlement', person: 'character' };
 const KINDS = Object.keys(PARTS) as LookedKind[];

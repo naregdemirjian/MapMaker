@@ -8,6 +8,7 @@
 // DUMP=<folder>: the planet's heights and climate as the map has them, to choose places from (planet-*.bin, sizes in
 // planet.json); QUALITY=high the land at 2.5 km; TIMES=1 prints how long each view took to rest; WHOLE=0 for an app
 // from before D4009 (it has no picture of the whole planet from its detailed land to wait for).
+// WORLD=earth: the looks and the places on the project's Earth map instead (offline unless MAPMAKER_TILES_ONLINE=1).
 import { writeFileSync, mkdirSync, existsSync, cpSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from './harness.ts';
@@ -86,12 +87,16 @@ try {
     console.log(`heights ${d.gw} x ${d.gh}, colours ${d.cw} x ${d.ch}`);
   });
   const canvas = page.getByTestId('map-canvas');
+  if (process.env.WORLD === 'earth') await page.evaluate(() => {
+    const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => !String(m.name).startsWith('Planet'));
+    s.openMap(sp.id); s.setFlatView(sp.id, 'terrain');
+  });
   await h.step('Its looks', async () => {
     for (const look of LOOKS) {
       await page.evaluate((look) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette: look, colours: true, relief: true, photo: false })); }, look);
       await page.waitForTimeout(1500);
       // (The satellite colours' picture of the whole planet from its detailed land is made once, some seconds: waited for.)
-      if (look === 'mapcolour' && process.env.WHOLE !== '0') {
+      if (look === 'mapcolour' && process.env.WHOLE !== '0' && process.env.WORLD !== 'earth') {
         const t0 = Date.now();
         await page.waitForFunction(() => { const s = (window as any).__mapmaker.store, sp = s.world.get('map_space', s.spaceId), g = s.terrainOf(sp, s.time), c = g ? s.coverOf(sp, g, true, true) : null; return !!c && String(c.key).startsWith('sim-mapcolour-whole'); }, undefined, { timeout: 600_000 });
         if (process.env.TIMES) console.log(`  the whole planet coloured after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
@@ -112,6 +117,41 @@ try {
       }
     }
   });
+  // FADE='[lon, lat, zoom]': the map is moved there in the satellite colours, with the colours' coming in slowed from
+  // 0.45 s to a minute so that it can be photographed on the way (D4011): fade-NN.png, NN how far the colours were in
+  // (of 64) when the picture was taken, from before they arrived (00) to all in (64). (Without a graphics card a
+  // drawing takes seconds and a photograph of the page waits for the map to stand still: the pictures are the map's
+  // own canvas, read in the page.)
+  if (process.env.FADE) await h.step('Colours arriving on finer land come in over a moment', async () => {
+    const [lon, lat, zoom] = JSON.parse(process.env.FADE!) as [number, number, number];
+    // (FADE_WORLD=earth: on the project's Earth map; its finer heights need MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1.)
+    if (process.env.FADE_WORLD === 'earth') await page.evaluate(() => {
+      const s = (window as any).__mapmaker.store, sp = s.world.all('map_space').find((m: any) => !String(m.name).startsWith('Planet'));
+      s.set({ spaceId: sp.id, layerId: s.world.all('layer').find((l: any) => l.space_id === sp.id)?.id ?? '', selection: null });
+      s.setFlatView(sp.id, 'terrain');
+    });
+    await page.evaluate(([lon, lat, zoom]) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      (window as any).__mapmakerColoursInMs = 60_000;
+      s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette: 'mapcolour', colours: true, relief: true, photo: false }));
+      s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 });
+    }, [lon, lat, zoom]);
+    const state = () => page.evaluate(() => { const nest = String((window as any).__mapmaker.store.renderer.lastTerrain.nest), own = /\|own:([01]*)/.exec(nest), come = /\|in:(\d+)/.exec(nest); return { own: own ? own[1] : '', come: come ? Number(come[1]) : -1 }; });
+    const taken: number[] = [], t0 = Date.now();
+    let seenComing = false;
+    while (Date.now() - t0 < 600_000) {
+      const a = await state(), shot = Buffer.from((await page.evaluate(() => (document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement).toDataURL('image/png'))).split(',')[1], 'base64'), b = await state();
+      const name = a.own.startsWith('0') && b.own.startsWith('0') ? 0 : a.come >= 0 && b.come >= 0 ? Math.max(1, Math.round((a.come + b.come) / 2)) : seenComing && a.own.startsWith('1') && a.come < 0 && b.come < 0 ? 64 : -1;
+      if (name > 0 && name < 64) seenComing = true;
+      if (name >= 0 && (name === 0 || !taken.includes(name))) { writeFileSync(join(OUT, `fade-${String(name).padStart(2, '0')}.png`), shot); if (!taken.includes(name)) taken.push(name); }
+      if (name === 64) break;
+      await page.waitForTimeout(400);
+    }
+    await page.evaluate(() => { delete (window as any).__mapmakerColoursInMs; });
+    console.log(`  photographed with the colours this far in (of 64): ${taken.join(', ')}`);
+    // (The moment before they arrive is short: where it was missed, the first picture with them, 1 of 64 in, stands for it.)
+    if (!seenComing || !taken.includes(64)) throw new Error('The colours were not seen coming in.');
+  });
   // PAINT='[lon, lat]': land painted by hand there (a range raised 4.5 km out of the sea or over the land), photographed
   // in the satellite colours from afar and at middle distance. (Not kept: the project's copy in KEEP stays as it was.)
   if (process.env.PAINT) await h.step('Land painted by hand, in the satellite colours', async () => {
@@ -128,6 +168,30 @@ try {
       await canvas.screenshot({ path: join(OUT, `mapcolour-${name}.png`) });
       console.log(`  mapcolour-${name}`);
     }
+  });
+  // POSTER='[lon, lat, zoom]': a poster of the map there in the satellite colours (File, Export a poster: A4 across at
+  // 300 dots an inch, a PNG of 3,508 x 2,480), copied to OUT as poster.png.
+  if (process.env.POSTER) await h.step('A poster in the satellite colours', async () => {
+    const [lon, lat, zoom] = JSON.parse(process.env.POSTER!) as [number, number, number];
+    await page.evaluate(([lon, lat, zoom]) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette: 'mapcolour', colours: true, relief: true, photo: false }));
+      s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 });
+    }, [lon, lat, zoom]);
+    await page.waitForTimeout(3000);
+    const t0 = Date.now();
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    await page.getByTestId('poster-dialog').waitFor();
+    await page.getByTestId('poster-paper').selectOption('a4');
+    await page.getByTestId('poster-across').check();
+    await page.getByTestId('poster-dpi').fill('300');
+    await page.getByTestId('poster-format').selectOption('png');
+    console.log(`  ${(await page.getByTestId('poster-size').textContent() ?? '').slice(0, 80)}`);
+    await page.getByTestId('poster-export').click();
+    await page.getByTestId('poster-result').waitFor({ timeout: 1_800_000 });
+    const file = (await page.getByTestId('poster-file').innerText()).trim();
+    cpSync(file, join(OUT, 'poster.png'));
+    console.log(`  the poster made in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   });
   if (KEEP && !kept) {
     await h.saved();

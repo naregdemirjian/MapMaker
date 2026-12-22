@@ -55,6 +55,11 @@ export function sayMoment(t: Instant, cal: Calendar = gregorian): string {
   const as = meantAs(t, cal);
   return as === 'year' ? cal.yearLabel(cal.toCivil(t).year) : cal.format(t, as);
 }
+/** A moment for a narrow column, no finer than it is: "1253", "Sep 1236", "11 Apr 1241". */
+export function sayShort(t: Instant, cal: Calendar = gregorian): string {
+  const as = meantAs(t, cal), c = cal.toCivil(t), year = cal.yearLabel(c.year);
+  return as === 'year' ? year : `${as === 'month' ? '' : `${c.day} `}${cal.monthName(c.year, c.month, true)} ${year}`;
+}
 /** From when to when, in words: "1253", "1261 to 1284". `short`: "1261–1284", for a narrow column. */
 export function sayWhen(from: Instant, to: Instant | null, cal: Calendar = gregorian, short = false): string {
   const a = sayMoment(from, cal), b = to ? sayMoment(to, cal) : a;

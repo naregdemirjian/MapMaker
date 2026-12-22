@@ -4,6 +4,7 @@
 import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { cityStyle, entityStyle, generalLabelStyle, run, type CommandResult } from './commands.ts';
+import { changeName, peopleLabel } from './name-looks.ts';
 import { effectListOf, effectsFor, firstEffect, type Effect, type EffectKind, type EffectWearer } from '../render-engine/country-look.ts';
 import { featureColor, isFeatureKind, type FeatureKind } from '../render-engine/feature-style.ts';
 
@@ -11,7 +12,9 @@ import { featureColor, isFeatureKind, type FeatureKind } from '../render-engine/
 export type Bearer =
   | { where: 'entity'; wearer: 'city' | 'person'; ids: string[] }
   | { where: 'feature' | 'layer'; wearer: FeatureKind; ids: string[] }
-  | { where: 'name'; wearer: 'name'; table: 'entity' | 'entity_group'; ids: string[] }
+  | { where: 'name'; wearer: 'name'; table: 'entity' | 'entity_group' | 'feature' | 'layer'; ids: string[] }
+  /** (D7008) The names of all cities, of all people. */
+  | { where: 'cityNames' | 'peopleNames'; wearer: 'name'; ids: [] }
   | { where: 'cities'; wearer: 'city'; ids: [] }
   | { where: 'names'; wearer: 'name'; ids: [] };
 
@@ -33,6 +36,7 @@ const styleOf = (w: World, b: Bearer, id: string): Record<string, unknown> =>
 /** The effects one wears of its own (null: none of its own; then its layer's or all cities' are drawn, if any). */
 export function wornBy(w: World, b: Bearer, id: string = b.ids[0] ?? ''): Effect[] | null {
   if (b.where === 'cities') return cityStyle(w).effects ?? null;
+  if (b.where === 'cityNames' || b.where === 'peopleNames') { const v = (b.where === 'cityNames' ? cityStyle(w).label : peopleLabel(w))?.effects; return Array.isArray(v) ? effectListOf(v) : null; }
   const st = b.where === 'names' ? generalLabelStyle(w) as Record<string, unknown> : styleOf(w, b, id);
   const v = b.where === 'entity' ? (st.look as { effects?: unknown } | undefined)?.effects : b.where === 'name' ? (st.label as { effects?: unknown } | undefined)?.effects : st.effects;
   return Array.isArray(v) ? effectListOf(v) : null;
@@ -42,7 +46,8 @@ export function wornBy(w: World, b: Bearer, id: string = b.ids[0] ?? ''): Effect
 export function wornFrom(w: World, b: Bearer): Effect[] {
   if (b.where === 'feature') return effectListOf(parseJSON<{ effects?: unknown }>(w.get('layer', w.get('feature', b.ids[0])?.layer_id ?? '')?.style ?? '{}', {}).effects ?? []);
   if (b.where === 'entity' && b.wearer === 'city') return cityStyle(w).effects ?? [];
-  if (b.where === 'name') return wornBy(w, { where: 'names', wearer: 'name', ids: [] }) ?? [];
+  if (b.where === 'name' && (b.table === 'entity' || b.table === 'entity_group')) { const k = b.table === 'entity' ? w.get('entity', b.ids[0])?.type_id : ''; return wornBy(w, { where: k === 'settlement' ? 'cityNames' : k === 'character' ? 'peopleNames' : 'names', wearer: 'name', ids: [] }) ?? []; }
+  if (b.where === 'name' && b.table === 'feature') return wornBy(w, { where: 'name', wearer: 'name', table: 'layer', ids: [w.get('feature', b.ids[0])?.layer_id ?? ''] }) ?? [];
   return [];
 }
 
@@ -50,8 +55,8 @@ export function wornFrom(w: World, b: Bearer): Effect[] {
 export function colourOf(w: World, b: Bearer): string | undefined {
   const id = b.ids[0] ?? '';
   if (b.where === 'cities') return cityStyle(w).color;
-  if (b.where === 'names') return undefined;
-  if (b.where === 'name') return w.get(b.table, id)?.color;
+  if (b.where === 'names' || b.where === 'cityNames' || b.where === 'peopleNames') return undefined;
+  if (b.where === 'name') return b.table === 'entity' || b.table === 'entity_group' ? w.get(b.table, id)?.color : undefined;
   if (b.where === 'layer') return featureColor(b.wearer, w.get('layer', id)?.style, undefined, undefined);
   if (b.where === 'feature') { const f = w.get('feature', id); return f && featureColor(b.wearer, w.get('layer', f.layer_id)?.style, f.style, w.get('entity', f.entity_id)?.color); }
   const e = w.get('entity', id), st = entityStyle(e);
@@ -66,8 +71,9 @@ export function setWorn(w: World, b: Bearer, label: string, fn: (own: Effect[] |
   };
   if (b.where === 'cities') return run(w, `${label} of all cities`, meta('city_style', cityStyle(w), wornBy(w, b)));
   if (b.where === 'names') return run(w, `${label} of all names`, meta('label_style', generalLabelStyle(w), wornBy(w, b)));
+  if (b.where === 'cityNames' || b.where === 'peopleNames') return changeName(w, { table: b.where === 'cityNames' ? 'cities' : 'people', ids: [] }, label, (l) => ({ ...l, effects: fn(wornBy(w, b))?.length ? fn(wornBy(w, b))! : undefined }));
   const table = b.where === 'name' ? b.table : TABLE[b.where];
-  const whose = b.ids.length === 1 ? `"${w.get(table, b.ids[0])?.name ?? ''}"` : `${b.ids.length} things`;
+  const whose = b.ids.length === 1 ? `"${(w.get(table, b.ids[0]) as { name?: string } | undefined)?.name ?? ''}"` : `${b.ids.length} things`;
   return run(w, `${label} of ${whose}`, (tx) => {
     for (const id of b.ids) {
       const row = w.get(table, id);

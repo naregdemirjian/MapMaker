@@ -1,3 +1,5 @@
+> **22 December 2026, round 4 (D3004)**: the made history was compared with the other way (the design plus shaped random fields, `kit5/`); the other way did not beat it (blind judge and critic; `LOG.md` section 9). This plan stands as written; the two ways together were not tried.
+
 # The galaxy's new look: the plan
 
 23 December 2026, after two rounds of study. **Nothing in the app is changed.** Every picture named here is in

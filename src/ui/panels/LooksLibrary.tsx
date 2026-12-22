@@ -23,10 +23,10 @@ import { ROW, libraryRows, seen, wornBy, type LibraryRow } from '../library-rows
 
 const KIND_NAMES: Record<string, string> = { country: 'Countries', city: 'Cities', person: 'People', area: 'Areas', line: 'Lines', point: 'Points' };
 
-/** The parts of the whole map's look that are here (its names, cities, borders and border changes), and how many each holds. */
+/** The parts of the whole map's look that are here (its names, cities, people, borders and border changes), and how many each holds. */
 function whole(s: typeof store): Array<{ id: string; name: string; note: string }> {
   const w = s.world!, count = (types: string[]) => w.all('entity').filter((e) => types.includes(e.type_id)).length;
-  const holds: Record<string, () => string> = { name: () => String(count(['polity', 'faction'])), cities: () => String(count(['settlement'])), border: () => '', changes: () => String(landEvents(s).length), strikes: () => strikeCount(strikesOn(w, s.spaceId)).toLocaleString('en') };
+  const holds: Record<string, () => string> = { name: () => String(count(['polity', 'faction'])), cities: () => String(count(['settlement'])), people: () => String(count(['character'])), border: () => '', changes: () => String(landEvents(s).length), strikes: () => strikeCount(strikesOn(w, s.spaceId)).toLocaleString('en') };
   return wholeParts(s).filter((t) => holds[t.id]).map((t) => ({ id: t.id, name: t.name, note: holds[t.id]() }));
 }
 
@@ -55,7 +55,7 @@ export function LooksLibrary() {
     if (r.row === 'look') openLook(r.id);
     else if (r.row === 'whole') { s.set({ selection: null, multi: null }); openWhole(r.id); s.openPanel('looks'); }
   };
-  const isOn = (r: LibraryRow) => (r.row === 'look' ? at === r.id : r.row === 'whole' && !s.selection && s.designAll === ({ name: 'labels', cities: 'cities', border: 'borders', changes: 'changes', strikes: 'strikes' } as Record<string, string>)[r.id]);
+  const isOn = (r: LibraryRow) => (r.row === 'look' ? at === r.id : r.row === 'whole' && !s.selection && s.designAll === ({ name: 'labels', cities: 'cities', people: 'people', border: 'borders', changes: 'changes', strikes: 'strikes' } as Record<string, string>)[r.id]);
   return (
     <div className="library" data-testid="library">
       <div className="list-filter"><input type="search" value={search} placeholder="Find a look" aria-label="Find a look" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" /></div>

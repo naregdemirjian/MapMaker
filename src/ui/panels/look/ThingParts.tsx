@@ -9,6 +9,7 @@ import { NotHeld, Yours } from './Yours.tsx';
 import * as cmd from '../../../domain/commands.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { groupStyle } from '../../../domain/group-looks.ts';
+import { citySizes } from '../../../domain/name-looks.ts';
 import { fieldLayerStyleOf } from '../../../domain/fields.ts';
 import { layerLookOf, EFFECTS, type LayerLook } from '../../../render-engine/country-look.ts';
 import { withEffect } from '../../../render-engine/effects-catalogue.ts';
@@ -62,7 +63,7 @@ export function CityPart({ id, part }: { id: string; part: string }) {
   const s = useStore();
   const e = seenWorld(s)!.get('entity', id);
   if (!e) return null;
-  const cl = cmd.entityStyle(e).cityLook ?? {};
+  const everyone = cmd.cityStyle(seenWorld(s)!), cl = citySizes(everyone, cmd.entityStyle(e)).cityLook ?? {}, size = cl.dotScale ?? everyone.dotSize;
   const change = (patch: Partial<cmd.CityLook>) => (wd: Parameters<typeof cmd.setCityLook>[0]) => cmd.setCityLook(wd, id, patch);
   if (part === 'symbol') return <CharacterIconSection id={id} city />;
   return (
@@ -71,9 +72,9 @@ export function CityPart({ id, part }: { id: string; part: string }) {
         <ReadyRow testId="city-own-dot" across={5} items={DOTS.map((d) => ({ id: d.id, name: d.name, picture: d.picture, on: cl.dot === d.dot, edit: change({ dot: d.dot }) }))} />
         <Yours />
         <EntityColour id={id} />
-        <Row label="Dot size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'dotSize']}><Percent value={cl.dotSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ dotSize: v === 1 ? undefined : v }))} testId="city-own-dot-size" /></Row>
+        <Row label="Dot size (%)" title="Whatever the size of all cities' dots" set={['style', 'cityLook', 'dotScale']}><Percent value={size} min={0.2} max={4} def={everyone.dotSize} onCommit={(v) => editLook(change({ dotScale: v === everyone.dotSize ? undefined : v, dotSize: undefined }))} testId="city-own-dot-size" /></Row>
         <Line label="From afar" set={['style', 'alwaysShown']}><CityAlwaysShown id={id} /></Line>
-      </> : <><Yours /><Row label="Name size (%)" title="Beside the size of all cities" set={['style', 'cityLook', 'nameSize']}><Percent value={cl.nameSize ?? 1} min={0.3} max={4} def={1} onCommit={(v) => editLook(change({ nameSize: v === 1 ? undefined : v }))} testId="city-own-name-size" /></Row></>}
+      </> : null}
       {!staged(s) && <AllCitiesLink />}
     </div>
   );
