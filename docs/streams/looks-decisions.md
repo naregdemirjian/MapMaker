@@ -36,9 +36,8 @@ example without looks: nine views, the same to the pixel as the build before.
 The outline of the lit wearers hid the border being judged: a wash alone. "Changed" was said of a look just made from all cities.
 
 **The long test.** A step of its own (D7006). "Looks of countries", "A design saved as an effect" and one line of "The Effects panel" follow the
-new page. Alone, "Looks of countries", "The Looks panel", "Groups' looks" and "The Effects panel" fail for want of the steps before them, before this
-change too. Run in a scratch copy with what they lack put in, all pass but "The Looks panel": it passed up to its event, which
-was missing; **its last part is not run**.
+new page. Three out-of-date checks of D7001 and D7002 brought up to date in the first, "The Looks panel" and "The Effects panel" (found by the
+parent session: no fault of the app). All steps of the Looks pass, with the steps before that they need ("Working with many" makes the group).
 
 ## D7005: many at once (step 4, built, 22 December 2026)
 

@@ -4286,7 +4286,7 @@ try {
     await page.getByTestId('country-0-motion-to').press('Enter');
     await h.saved();
     const motion = (await lookOf(A)).effects[0].motions[0];
-    assert.deepEqual([motion.field, motion.from, motion.to], ['opacity', 0.55, 0.1], 'from 55 % to 10 %');
+    assert.deepEqual([motion.field, motion.from, motion.to], ['opacity', 0.95, 0.1], 'from 95 % (D7002) to 10 %');
     // Kept under a name, and given to another country from its panel.
     // (D7006: a look with a name, made in place in the part that is open.)
     await page.getByTestId('look-new').click();
@@ -7520,6 +7520,7 @@ try {
     // A layer: its fill, look and borders.
     await page.locator('[data-testid="layer-row"]', { hasText: 'Political' }).locator('span').first().click();
     { await page.getByTestId('dock-tab-properties').click(); await page.getByTestId('layer-panel').waitFor(); const d = page.getByTestId('layer-panel').getByTestId('open-looks'); if (await d.count()) await d.click(); } // (D538: no Design… while Looks is in view)
+    await page.getByTestId('looks-panel').getByTestId('part-fill').click(); // (D7001: the part open is kept from one thing to the next)
     await page.getByTestId('looks-layer').getByTestId('layer-fill').waitFor();
     // An event: its changes as they animate.
     // (D7003: one that changes borders; the others have no look.)
@@ -7685,7 +7686,7 @@ try {
     const idOf = (n: string) => store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(n)}).id`) as Promise<string>;
     const lookKinds = (n: string) => page.evaluate((x) => (JSON.parse((window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === x).style || '{}').look?.effects ?? []).map((e: any) => e.kind), n);
     // Onto a country on the map: that country alone, lit while it is over it.
-    const [ax, ay] = await h.toPage(P.a);
+    const [pax, pay] = await h.toPage(P.a), [pbx] = await h.toPage(P.b), ax = pax + 0.3 * (pbx - pax), ay = pay + 12; // (beside its city: a city takes effects too since D7002)
     const d1 = await drag('countries:shadow', 'drop shadow', { x: ax, y: ay });
     assert.equal(d1.ghost, `Drop shadow → ${A}`);
     assert.equal(d1.hover, await idOf(A), 'the country under it lit');
