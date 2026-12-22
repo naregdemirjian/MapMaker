@@ -46,6 +46,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   either colours). For step 3's first Windows check: read how long each kind of world's drawing takes there
   ("prepared by the card", D1010). **Next: step 3 (clouds and air).**
 - 22 December 2026: an own planet's globe opens where its flat map stood, or at a saved view, as the Earth's (D1011).
+- 22 December 2026: **the map on the globe follows the date** and every change made on it (D1012; the fault the Borders
+  area found). Open there: borders on their way (D9006) jump on the globe at their date.
+- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo"**, hot or not, and "Shown as" is kept by
+  map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
+  user's planet, seen by Map Studio, was the card's first seconds with a new kind of world). To be read at the next Windows
+  check: that the ball stands there on Direct3D.
+- 22 December 2026, evening: **step 3 (clouds and air) waits for the area's main session** (stopped until Thursday
+  24 December, 08:00 UTC), as the user was told by the control room. Until then step 2's session mends open points of the
+  globe's own and prepares step 3 without building it.
 
 ## What the user asked for
 

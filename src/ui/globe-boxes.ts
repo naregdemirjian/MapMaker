@@ -34,6 +34,20 @@ export function holds(m: Pick<Placed, 'box' | 'round'>, fp: { west: number; east
   return fp.east + shift <= m.box[2] + 1e-6;
 }
 
+/**
+ * (D1012) What is drawn next as the globe's map follows the project (`now`: the key of the map as it stands; `world`, `view`:
+ * the keys its two pictures were drawn at). While the date moves (`moves`: played or dragged) one picture is drawn after
+ * the other, each of the newest date: the whole world's, or `close` in, what is in view alone. Nothing is drawn while the
+ * camera is held or glides (`held`), so that turning the globe stays smooth.
+ *   'done'  the globe shows the map as it stands    'wait'   later: the camera is held, or the next date is awaited
+ *   'view'  what is in view alone, quickly          'world'  the whole world's, then what is in view, sharp
+ */
+export function mapNext(o: { now: string; world: string; view: string; moves: boolean; close: boolean; held: boolean }): 'done' | 'wait' | 'view' | 'world' {
+  const quick = o.moves && o.close;
+  if (o.now === (quick ? o.view : o.world)) return o.moves ? 'wait' : 'done';
+  return o.held ? 'wait' : quick ? 'view' : 'world';
+}
+
 /** Whether a place lies in a picture's box (where its names are the ones to draw). */
 export function inBox(m: Pick<Placed, 'box' | 'round'>, lon: number, lat: number): boolean {
   if (lat < m.box[1] || lat > m.box[3]) return false;

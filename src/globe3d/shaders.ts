@@ -1249,6 +1249,28 @@ void main() {
   o = vec4(r, top);
 }`;
 /**
+ * (D1014) A plain grey ball where a world stands, by the light of its star (or the lamp's), straight on the page: what is
+ * seen while the card prepares the drawing of its kind. (Its light as shown is that of the grey ball drawn in full: 0.68 at
+ * its brightest, by the fourth root of how squarely the light falls, as measured.)
+ */
+export const BALL_FS = `#version 300 es
+precision highp float;
+uniform vec2 u_res;
+uniform vec3 u_right, u_up, u_fwd, u_centre, u_light;
+uniform float u_tanHalf, u_radius;
+out vec4 o;
+void main() {
+  vec2 ndc = (gl_FragCoord.xy * 2.0 - u_res) / u_res.x;
+  vec3 d = normalize(u_fwd + ndc.x * u_tanHalf * u_right + ndc.y * u_tanHalf * u_up);
+  float along = dot(d, u_centre);
+  vec3 off = u_centre - along * d;                                  // from the line of sight to the ball's middle
+  float miss = length(off), dot1 = 2.0 * u_tanHalf / u_res.x * max(along, 0.0);
+  float on = along > 0.0 ? clamp((u_radius - miss) / max(dot1, 1e-9) + 0.5, 0.0, 1.0) : 0.0;
+  vec3 n = (-off - d * sqrt(max(u_radius * u_radius - miss * miss, 0.0))) / u_radius;
+  o = vec4(vec3(on * 0.68 * pow(max(dot(normalize(n), u_light), 0.0), 0.24)), 1.0);
+}`;
+
+/**
  * (D1001) The eye's meter, for reading back: the smallest picture's brightest lit thing, each pixel's as the
  * logarithm of its light (2^-40 to 2^24) in two bytes.
  */
