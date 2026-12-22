@@ -46,9 +46,15 @@ export function asOffered(d: DisasterTemplate, flat: boolean): { name: string; h
  * those before (what was placed before keeps its look; the examples and missile salvos keep theirs).
  */
 export type DisasterWind = 'none' | 'steady' | 'changing';
-export type DisasterGround = 'all' | 'land' | 'sea';
+/** (D13005: `nature`, each part where it belongs: what lies on the ground on the land, waves at sea, what is in the air over both.) */
+export type DisasterGround = 'all' | 'land' | 'sea' | 'nature';
 export interface DisasterLook {
   wind: DisasterWind; ground: DisasterGround;
+  /**
+   * (D13005) Placed, or given a look, since land and sea became each part's nature and spreading went place by place:
+   * its conditions are planned so (`ways: 4` on each). Absent: one kept from before, planned and drawn as before.
+   */
+  ways?: 4;
   /** A nuclear strike in stages (D364): burst in the air or on the ground (absent: the strike of D362, three conditions). */
   burst?: 'air' | 'ground';
   /** A nuclear strike drawn as map rings with a legend (D364) instead of as it looks. */
@@ -77,14 +83,31 @@ export interface DisasterLook {
 /** (D13004: `appearance` null takes the look off again: drawn by its conditions, as one kept from before.) */
 export interface LookChange { appearance?: Appearance | null; extras?: Partial<Record<ExtraId, boolean>>; style?: { [K in keyof LookStyle]?: (NonNullable<LookStyle[K]> extends object ? { [P in keyof NonNullable<LookStyle[K]>]?: NonNullable<LookStyle[K]>[P] | undefined } : LookStyle[K]) | undefined }; wears?: string | null }
 export const isDisasterWind = (v: unknown): v is DisasterWind => v === 'none' || v === 'steady' || v === 'changing';
-export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea';
+export const isDisasterGround = (v: unknown): v is DisasterGround => v === 'all' || v === 'land' || v === 'sea' || v === 'nature';
+/** Where a kind lay unless chosen before D13005 (and still does on flat maps): droughts, earthquakes, wildfires and bombardments on land only. */
+export const groundBefore = (id: DisasterId): 'all' | 'land' => (id === 'drought' || id === 'earthquake' || id === 'wildfire' || id === 'bombardment' ? 'land' : 'all');
+/**
+ * (D13005) Where a condition belongs by its nature: what lies on the ground on the land (ruin, fire and burnt land,
+ * lava, drought, floodwater, shaking's tint, fallout and contamination, ash that has fallen); waves at sea; what is in
+ * the air over both (null: flash, fireball, shock, cloud and its shadow, smoke, ash and dust in the air).
+ */
+export function natureOf(type: FieldType, name: string): 'land' | 'sea' | null {
+  if (type === 'wave') return 'sea';
+  if (type === 'damage' || type === 'fire' || type === 'drought' || type === 'flood' || type === 'radiation' || type === 'fallout' || type === 'shaking') return 'land';
+  return type === 'smoke' && name === 'Ash on the ground' ? 'land' : null;
+}
 /**
  * A disaster's look unless chosen (the user's choice, 9 December 2026): no wind, but for fallout and volcanic ash (a
  * changing one); droughts, earthquakes and wildfires on land only.
  */
 export function defaultLook(id: DisasterId): DisasterLook {
+  // (D13005: each part where its nature puts it, spreading place by place. Flat maps take none of that: `lookChecked`.)
+  return { ...lookBefore(id), ground: 'nature', ways: 4 };
+}
+/** The look a disaster got unless chosen before D13005: what was placed then has it, and is planned and drawn as then. */
+export function lookBefore(id: DisasterId): DisasterLook {
   return {
-    wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: id === 'drought' || id === 'earthquake' || id === 'wildfire' || id === 'bombardment' ? 'land' : 'all',
+    wind: id === 'nuclear' || id === 'volcano' || id === 'accident' ? 'changing' : 'none', ground: groundBefore(id),
     ...(id === 'nuclear' ? { burst: 'air' as const, rings: false, zones: false, air: false } : {}), ...(id === 'accident' ? { zones: true, air: false } : {}),
     ...(id === 'earthquake' || id === 'meteor' ? { stages: true, tsunami: false } : {}), ...(id === 'volcano' || id === 'wildfire' || id === 'flood' ? { stages: true } : {}),
   };
@@ -93,8 +116,10 @@ export function defaultLook(id: DisasterId): DisasterLook {
 export function lookChecked(v: unknown, kind: DisasterId = 'nuclear'): DisasterLook | null {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
   if (!o || !isDisasterWind(o.wind) || !isDisasterGround(o.ground)) return null;
+  // (D13005) The new ways on round maps only; a flat map's disaster lies where its kind did before.
+  const flat = o.flat === true, ways = !flat && (o.ways === 4 || o.ground === 'nature');
   return {
-    wind: o.wind, ground: o.ground, ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}),
+    wind: o.wind, ground: flat && o.ground === 'nature' ? groundBefore(kind) : o.ground, ...(ways ? { ways: 4 as const } : {}), ...(o.burst === 'air' || o.burst === 'ground' ? { burst: o.burst, rings: o.rings === true } : {}),
     ...(typeof o.zones === 'boolean' ? { zones: o.zones } : {}), ...(typeof o.air === 'boolean' ? { air: o.air } : {}),
     ...(o.stages === true ? { stages: true } : {}), ...(typeof o.tsunami === 'boolean' ? { tsunami: o.tsunami } : {}),
     ...(o.flat === true ? { flat: true as const } : {}),
@@ -108,7 +133,10 @@ export function lookChecked(v: unknown, kind: DisasterId = 'nuclear'): DisasterL
  */
 export function strikeLook(base: DisasterLook, appearance: Appearance = 'symbol', extras?: LookExtras, style?: LookStyle, wears?: string, kind: DisasterId = 'nuclear'): DisasterLook {
   // (What the look before named is left behind: a setting back at its usual value is not stored.)
-  const { appearance: _a, extras: _e, style: _s, wears: _w, ...rest } = base;
+  const { appearance: _a, extras: _e, style: _s, wears: _w, ...had } = base;
+  // (D13005) One kept from before takes the new ways with its look: each part where its nature puts it (a drought that
+  // lay on the sea no longer does), spreading place by place.
+  const rest: DisasterLook = had.ways === 4 || had.flat ? had : { ...had, ground: 'nature', ways: 4 };
   // (D13004) Another kind: its Symbol; its danger zones of before (an accident's) are the look's to show, when chosen.
   if (kind !== 'nuclear') return { ...rest, ...(rest.zones !== undefined ? { zones: false } : {}), ...appearanceChecked({ appearance, extras, style, wears }, kind) };
   return { ...rest, burst: base.burst ?? 'air', rings: false, zones: false, ...appearanceChecked({ appearance, extras, style, wears }) };
@@ -338,9 +366,15 @@ const PLUME_NOISE = 0.6;
  * round their place as a cloud three times as wide.
  */
 function withLook(plan: DisasterPlan, look: DisasterLook): DisasterPlan {
+  const ways = look.ways === 4 && !look.flat;
   const sources = plan.sources.map((p) => {
     const src: Partial<FieldSource> = { ...p.source, form: 2 };
-    if (look.ground !== 'all' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought' || p.type === 'shaking')) src.ground = look.ground;
+    if (ways) {
+      // (D13005) Each part where its nature puts it; or, chosen by hand, what lies on the ground where that says.
+      const nature = natureOf(p.type, p.name), g = look.ground === 'nature' ? nature : look.ground === 'all' ? null : nature === 'land' ? look.ground : null;
+      src.ways = 4;
+      if (g) src.ground = g; else if (look.ground !== 'nature' && nature === 'land') delete src.ground;
+    } else if (look.ground !== 'all' && look.ground !== 'nature' && (p.type === 'damage' || p.type === 'fire' || p.type === 'drought' || p.type === 'shaking')) src.ground = look.ground;
     // (Without wind a cloud stays over its place, D367.)
     if (look.wind === 'none' && src.drift) delete src.drift;
     // (A tsunami, D366: shown only when chosen.)
@@ -399,16 +433,34 @@ export function areaPart(plan: DisasterPlan): number {
   return named >= 0 ? named : plan.sources.findIndex((p) => p.type === 'drought' || p.type === 'flood' || p.type === 'fire');
 }
 
+/**
+ * (D13005) A plan's numbers for the new ways, kind by kind (what was placed before keeps the plan before): a drought
+ * comes on in patches all over its area that join, not from its middle; a wildfire is a thin bright front with embers
+ * behind it, not a broad burning band.
+ */
+function inWays(id: DisasterId, plan: DisasterPlan, look?: DisasterLook): DisasterPlan {
+  if (look?.ways !== 4 || look.flat) return plan;
+  return {
+    ...plan, sources: plan.sources.map((p) => {
+      if (id === 'drought' && p.type === 'drought') return { ...p, source: { ...p.source, patches: 0.85, rise: 90 } };
+      // (A fire's front: a place burns a day or so, its embers longer; the burnt land shows as the fire there dies.)
+      if (id === 'wildfire' && p.type === 'fire') return { ...p, source: { ...p.source, rise: 0.08, hold: 0.15, decay: 0.4 } };
+      if (id === 'wildfire' && p.type === 'damage') return { ...p, source: { ...p.source, rise: 3 } };
+      return p;
+    }),
+  };
+}
+
 function planned(id: DisasterId, size: number, windDeg: number, look?: DisasterLook): DisasterPlan {
   if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
     const t = DISASTERS.find((d) => d.id === id)!;
-    return withLook(planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look);
+    return withLook(inWays(id, planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look), look);
   }
   if (id === 'nuclear' && look?.burst) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
   }
-  const plan = planOf(id, size, windDeg);
+  const plan = inWays(id, planOf(id, size, windDeg), look);
   // (D13002) Many strikes at once, placed with a look named: one thing, drawn by the map itself from its recipe
   // (`render-engine/disaster-draw.ts`), its smoke and fallout too when chosen. Its three conditions of before are kept,
   // not shown, as a single strike's are.
@@ -422,6 +474,8 @@ function planned(id: DisasterId, size: number, windDeg: number, look?: DisasterL
  * earthquake as on a round map (no crater: the flat map's ground is its own).
  */
 function planFlat(id: DisasterId, size: number, windDeg: number, look: DisasterLook): DisasterPlan {
+  // (D13005: flat maps keep the ways before.)
+  const { ways: _w, ...kept } = look, before: DisasterLook = { ...kept, ground: look.ground === 'nature' ? groundBefore(id) : look.ground };
   const t = DISASTERS.find((d) => d.id === id)!, r = (t.flat ?? t).size;
   const x = Math.max(r.min, Math.min(r.max, Number.isFinite(size) ? size : r.value));
   let plan: DisasterPlan;
@@ -440,8 +494,8 @@ function planFlat(id: DisasterId, size: number, windDeg: number, look: DisasterL
   } else if (id === 'flood') {
     plan = { name: `Flood (to ${x} m)`, crater: null, sources: [{ type: 'flood', name: 'Floodwater', source: { shape: 'spread', spread: 'flood', level: true, radiusKm: 1, intensity: x, rise: 0.5, hold: 2, decay: 2 } }] };
   } else if (id === 'bombardment') plan = planOf('bombardment', x, windDeg);
-  else plan = { ...planDisaster(id, x, windDeg, { ...look, flat: undefined }), crater: null };
-  return withLook(plan, look);
+  else plan = { ...planDisaster(id, x, windDeg, { ...before, flat: undefined }), crater: null };
+  return withLook(plan, before);
 }
 
 function planOf(id: DisasterId, size: number, windDeg: number): DisasterPlan {

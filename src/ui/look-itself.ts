@@ -2,6 +2,7 @@
 // in which part, the look worn there, whether a change goes to it alone or to the look and all that wear it, and what is
 // done with looks: made, given, taken as they are again. A look itself is changed as a thing is: the fields of the panel
 // show a thing that wears it whole on a copy of the world, a change is made there, and what it did is the look's change.
+import { manyOf } from './choose-things.ts';
 import { store, type AppStore } from './store.ts';
 import type { World } from '../world-model/world.ts';
 import type { CommandResult } from '../domain/commands.ts';
@@ -57,16 +58,9 @@ export function designedNow(s: AppStore): Designed | null {
     const part = s.designAll ? ({ labels: 'name', borders: 'border' } as Record<string, string>)[s.designAll] : partOpen('map', s.lookPart);
     return part ? designedOf(s, 'map', [], part) : null;
   }
-  const many = chosen(s), kind = lookKindOf(w, sel, many?.ids.length);
+  const many = manyOf(s, w), kind = lookKindOf(w, sel, many?.ids.length);
   if (!kind || (many && new Set(kindsOf(w, many)).size > 1)) return null;
   return designedOf(s, kind, many?.ids ?? [(sel as { id: string }).id], partOpen(kind, s.lookPart));
-}
-/** (As look-edit.ts tells them, without its shot.) */
-function chosen(s: AppStore): Many | null {
-  const m = s.multi, sel = s.selection;
-  if (!m || m.ids.length < 2 || (m.kind !== 'entity' && m.kind !== 'feature') || sel?.kind !== m.kind) return null;
-  const ids = [sel.id, ...m.ids.filter((id) => id !== sel.id)].filter((id) => s.world!.get(m.kind as 'entity', id));
-  return ids.length > 1 && ids[0] === sel.id ? { table: m.kind, ids, layerId: s.layerId } : null;
 }
 
 // ---- The look worn, and what a change goes to

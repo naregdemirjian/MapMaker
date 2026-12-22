@@ -6,7 +6,7 @@
 // by the field's ramp, see-through where there is little or nothing. The result is laid over the map
 // like the terrain's pictures (TerrainFrame: the sheet's plane and where it lies on the picture).
 import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
-import { FIELD_TYPES, PATH_STEPS, type FieldType } from '../domain/fields.ts';
+import { FIELD_TYPES, PATH_STEPS, PATCH_SCALE, type FieldType } from '../domain/fields.ts';
 import type { SpreadRaster } from '../domain/spread.ts';
 
 /** One source as drawn: its rectangle on the picture and what the shader needs of it (see FieldGL). */
@@ -32,9 +32,17 @@ export interface FieldInstance {
   form?: { v2: boolean; seed: number; ground: number; bend: number; wind: number };
   /** (D13004) Drawn as a quiet outline with a faint tint in this colour ('#rrggbb'), summed apart from the layer's colours. */
   outline?: string;
+  /**
+   * (D13005) Coming and going place by place (domain/fields.ts `waysAt`): its age and the days it grows, counted in
+   * the time a place takes to come on; how far its leaving has got; how patchy its coming is. `radius` is then its
+   * full size and `value` its strength at its height. Drawn by a program of its own.
+   */
+  ways?: [number, number, number, number];
 }
 
 const FLOATS = 20;
+/** (D13005) The numbers of one source of `ways: 4`: those of the others, and its four. */
+const FLOATS_WAYS = 24;
 
 /**
  * A source spreading over the terrain (D103) as drawn: its grid, its rectangle on the picture, and
@@ -49,6 +57,8 @@ export interface FieldRaster {
   age: number; rise: number; hold: number; decay: number; value: number; level: number;
   /** (D13004) As a source's: drawn as an outline in this colour. */
   outline?: string;
+  /** (D13005) Of the new ways: its lot, the days it spreads, and where it lies (0 everywhere, 1 on land, 2 at sea). */
+  ways?: { seed: number; grow: number; ground: number };
 }
 
 const RASTER_VERTEX = `#version 300 es
@@ -155,6 +165,29 @@ void main() {
   vec2 clip = px / u_size * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
   v_c = a_c; v_s = a_s; v_p = a_p; v_f = a_f;
+}`;
+
+const VERTEX_WAYS = `#version 300 es
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_rect;
+layout(location = 2) in vec4 a_c;
+layout(location = 3) in vec4 a_s;
+layout(location = 4) in vec4 a_p;
+layout(location = 5) in vec4 a_f;
+layout(location = 6) in vec4 a_g;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform vec2 u_view;
+out vec4 v_c;
+out vec4 v_s;
+out vec4 v_p;
+out vec4 v_f;
+out vec4 v_g;
+void main() {
+  vec2 px = mix(a_rect.xy, a_rect.zw, a_corner) - u_offset;
+  // (u_view: the points the picture drawn into stands for, more than u_size by one where it is at half size.)
+  gl_Position = vec4(px.x / u_view.x * 2.0 - 1.0, (u_size.y - px.y) / u_view.y * 2.0 - 1.0, 0.0, 1.0);
+  v_c = a_c; v_s = a_s; v_p = a_p; v_f = a_f; v_g = a_g;
 }`;
 
 /** The shapes of D362, as domain/fields.ts works them out (hashes, noise, a shape's settings, a plume's path). */
@@ -309,6 +342,230 @@ void main() {
   outV = vec4(v_c.w * f * ground * u_scale, 0.0, 0.0, 1.0);
 }`;
 
+/**
+ * (D13005) A spread of the new ways (`domain/spread-ways.ts`): read smoothly between sixteen cells, cut by the coast the
+ * map draws, and each place living its own life from when the fire or lava came to it: it comes on over its rise, and
+ * goes place by place (the staying power by lot: embers, and burnt land that greens again in patches). A flood: as deep
+ * as the source's water stands above the place's own number. The second number written is where it lies at all, for
+ * an outline.
+ */
+const RASTER_WAYS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform mat3 u_inv;
+uniform float u_S;
+uniform vec2 u_origin;
+uniform float u_lonRef;
+uniform int u_proj;
+uniform float u_scale;
+uniform highp sampler2D u_r;
+uniform ivec2 u_rsize;
+uniform vec4 u_box;
+uniform int u_flood;
+uniform vec4 u_life;
+uniform float u_value;
+uniform float u_level;
+uniform vec3 u_ways;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform vec2 u_whole;
+out vec4 outV;
+const float PI = 3.141592653589793;
+const float BAND = 0.3;
+${INVERT_PLANE}
+${SHAPES}
+float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
+float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
+vec2 cell(ivec2 p) { return texelFetch(u_r, clamp(p, ivec2(0), u_rsize - 1), 0).rg; }
+void main() {
+  vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset;
+  float ground = 1.0;
+  if (u_ways.z > 0.5 && u_masked == 1) {
+    float land = textureLod(u_mask, dev / u_whole, 0.0).a;
+    ground = u_ways.z < 1.5 ? land : 1.0 - land;
+    if (ground <= 0.0) discard;
+  }
+  vec2 sheet = (u_inv * vec3(dev, 1.0)).xy;
+  vec2 plane = sheet / u_S + u_origin;
+  vec2 ll;
+  if (!invertPlane(vec2(plane.x, -plane.y), ll)) discard;
+  float dc = ll.x + u_lonRef - (u_box.x + 0.5 * u_box.z);
+  dc -= 2.0 * PI * floor((dc + PI) / (2.0 * PI));
+  vec2 uv = vec2(dc / u_box.z + 0.5, (u_box.y - ll.y) / u_box.w);
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) discard;
+  vec2 pc = uv * vec2(u_rsize), p = pc - 0.5, f = p - floor(p);
+  ivec2 i0 = ivec2(floor(p));
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec4 wx = vec4((1.0 - f.x) * (1.0 - f.x) * (1.0 - f.x), 3.0 * f3.x - 6.0 * f2.x + 4.0, -3.0 * f3.x + 3.0 * f2.x + 3.0 * f.x + 1.0, f3.x) / 6.0;
+  vec4 wy = vec4((1.0 - f.y) * (1.0 - f.y) * (1.0 - f.y), 3.0 * f3.y - 6.0 * f2.y + 4.0, -3.0 * f3.y + 3.0 * f2.y + 3.0 * f.y + 1.0, f3.y) / 6.0;
+  float reach = 0.0; vec2 v = vec2(0.0);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec2 c = cell(i0 + ivec2(i - 1, j - 1));
+    float ww = wx[i] * wy[j] * step(c.x, 5.0e8);
+    reach += ww; v += c * ww;
+  }
+  if (reach <= 0.0) discard;
+  v /= reach;
+  uint n = uint(u_ways.x + 0.5);
+  float edge = smoothstep(0.38, 0.62, reach), val = 0.0, ext = 0.0;
+  if (u_flood == 1) {
+    // (Its shore a little ragged below the cells, by lot.)
+    float rag = 0.04 * u_level * shapeNoise(pc * 0.7, seedHash(n, 21u));
+    val = v.x <= u_level + rag ? max(0.0, u_level + rag - v.y) : 0.0;
+    ext = val;
+  } else {
+    // The days since it came here: its front ragged below the cells, by lot.
+    float per = 4.0 * u_ways.y / float(u_rsize.x);
+    float la = u_life.w - v.x - per * (0.9 * shapeNoise(pc * 0.45, seedHash(n, 21u)) + 0.5 * shapeNoise(pc * 1.7, seedHash(n, 22u)));
+    if (la > 0.0) {
+      // (Seen from far, a front still a few points of the screen wide: it holds at least as long as that takes it.)
+      float end = u_life.x + max(u_life.y, min(0.1 * u_ways.y, 2.5 * length(vec2(dFdx(v.x), dFdy(v.x)))));
+      float k = la <= end ? 1.0 : u_life.z > 0.0 ? exp2(-(la - end) / u_life.z) : 0.0;
+      float gone = k >= 1.0 ? 0.0 : k < 0.004 ? 1.0 : (1.0 - sqrt(k)) / (1.0 - sqrt(0.004));
+      // How long a place stays: by lot, in patches, and in smaller ones within them.
+      float g = clamp(0.5 + 0.8 * shapeNoise(pc * 0.11 + 3.7, seedHash(n, 23u)) + 0.55 * shapeNoise(pc * 0.5 + 9.1, seedHash(n, 24u)), 0.0, 1.0);
+      float come = u_life.x > 0.0 ? sm(la / u_life.x) : 1.0;
+      come *= come;
+      float mottle = 1.0 + 0.3 * shapeNoise(pc * 0.9 + 1.3, seedHash(n, 25u));
+      val = u_value * come * stayShare(gone, g) * mottle;
+      ext = u_value * sm(8.0 * la / max(per, 1e-6)) * stayEdge(gone, g);
+    }
+  }
+  outV = vec4(val * edge * ground * u_scale, ext * edge * ground * u_scale, 0.0, 1.0);
+}`;
+
+/**
+ * (D13005) The sum at a pixel of a source that comes and goes place by place (domain/fields.ts `placeAt`, `comeShare`,
+ * `stayShare`, `plumeStay`): its value in the first number, and in the second where it lies at all (what an outline
+ * goes by: there as soon as a place has come, until it has gone).
+ */
+const ACCUMULATE_WAYS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform mat3 u_inv;
+uniform float u_S;
+uniform vec2 u_origin;
+uniform float u_lonRef;
+uniform int u_proj;
+uniform float u_R;
+uniform float u_scale;
+in vec4 v_c;
+in vec4 v_s;
+in vec4 v_p;
+in vec4 v_f;
+in vec4 v_g;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform vec2 u_whole;
+uniform float u_res;
+out vec4 outV;
+const float PI = 3.141592653589793;
+const float BAND = 0.3;
+${INVERT_PLANE}
+${SHAPES}
+float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
+float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
+void main() {
+  vec2 dev = vec2(gl_FragCoord.x * u_res, u_size.y - gl_FragCoord.y * u_res) + u_offset;
+  float ground = 1.0;
+  if (v_f.z > 0.5 && u_masked == 1) {
+    float land = textureLod(u_mask, dev / u_whole, 0.0).a;
+    if (u_res > 1.5) {
+      // (At half size the coast is cut afterwards, at full size (LIFT): here only what is wholly off its ground is left out.)
+      float lo = land, hi = land;
+      for (int k = 0; k < 4; k++) { float l = textureLod(u_mask, (dev + 2.5 * vec2(k < 2 ? -1.0 : 1.0, k == 0 || k == 2 ? -1.0 : 1.0)) / u_whole, 0.0).a; lo = min(lo, l); hi = max(hi, l); }
+      if ((v_f.z < 1.5 ? hi : 1.0 - lo) <= 0.0) discard;
+    } else {
+      ground = v_f.z < 1.5 ? land : 1.0 - land;
+      if (ground <= 0.0) discard;
+    }
+  }
+  vec2 sheet = (u_inv * vec3(dev, 1.0)).xy;
+  vec2 plane = sheet / u_S + u_origin;
+  vec2 ll;
+  if (!invertPlane(vec2(plane.x, -plane.y), ll)) discard;
+  float lam = ll.x + u_lonRef, phi = ll.y, l0 = v_c.x, p0 = v_c.y;
+  float dl = lam - l0;
+  float sp = sin((phi - p0) * 0.5), sl = sin(dl * 0.5);
+  float h = sp * sp + cos(p0) * cos(phi) * sl * sl;
+  float d = 2.0 * u_R * asin(min(1.0, sqrt(h)));
+  float b = atan(sin(dl) * cos(phi), cos(p0) * sin(phi) - sin(p0) * cos(phi) * cos(dl));
+  float r = v_c.z, f = 0.0, ext = 0.0, gone = v_g.z;
+  uint n = uint(v_f.y + 0.5);
+  vec2 q = d * vec2(sin(b), cos(b));
+  if (v_s.y > 2.5) {
+    float a = q.x * sin(v_s.z) + q.y * cos(v_s.z), c = q.x * cos(v_s.z) - q.y * sin(v_s.z), hl = 0.5 * v_s.w;
+    q = vec2(a - clamp(a, -hl, hl), c);
+  }
+  float noise = v_s.x, warp = 0.6 * noise, scale = 1.2 + 0.6 * seedNumber(n, 3u);
+  if (v_s.y > 0.5 && v_s.y < 1.5) {
+    // A plume as ever (domain/fields.ts plumeAt); it leaves from its far end, its thin places first (plumeStay).
+    float L = v_s.w;
+    vec2 ac = alongAcross(v_s.z, v_f.w, v_p.w, n, L, q);
+    float a = ac.x, c = ac.y;
+    float along = clamp(a, 0.0, L), width = r + (v_p.y > 0.0 ? v_p.y : 0.375) * along, front = r + 0.3 * L;
+    vec2 p = vec2(log(1.0 + max(0.0, a) / r) * 1.3 * scale, c / width * scale);
+    float c2 = c + warp * width * (0.7 * shapeNoise(vec2(p.x, 0.5), seedHash(n, 4u)) + 0.5 * shapeNoise(p, seedHash(n, 5u)));
+    float a2 = a + warp * (r + (front - r) * clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0)) * shapeNoise(vec2(0.5 * p.x + 3.3, p.y), seedHash(n, 6u));
+    float ends = a2 < 0.0 ? exp(-2.0 * (a2 / r) * (a2 / r)) : a2 > L ? exp(-2.0 * ((a2 - L) / front) * ((a2 - L) / front)) : 1.0;
+    float nz = shapeNoise(vec2(2.0 * p.x + 7.1, 2.0 * p.y), seedHash(n, 7u));
+    f = exp(-2.0 * (c2 / width) * (c2 / width)) * ends * (r / width) * max(0.0, 1.0 + 0.35 * noise * nz);
+    if (v_p.x > 0.0) f *= max(0.0, 1.0 + 1.8 * v_p.x * shapeNoise(vec2(2.3 * p.x + 1.7, 2.3 * p.y), seedHash(n, 8u)));
+    float g = clamp(0.75 * pow(1.0 - clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0), 0.8) + 0.25 * clamp(0.5 + 0.9 * nz, 0.0, 1.0), 0.0, 1.0);
+    ext = f * stayEdge(gone, g);
+    f *= stayShare(gone, g);
+  } else {
+    // A circle at its full size (placeAt): each place comes at its own moment and leaves at its own.
+    float turn = seedNumber(n, 1u) * PI, stretch = 1.0 + 0.8 * noise * seedNumber(n, 2u);
+    warp = 0.8 * noise;
+    float ct = cos(turn), st = sin(turn);
+    vec2 qq = vec2((q.x * ct + q.y * st) / r / stretch, (-q.x * st + q.y * ct) / r * stretch);
+    vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
+    float u2 = dot(u, u);
+    if (u2 < 1.0) {
+      f = (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+      if (v_p.z > 0.0) { float e = clamp((shapeNoise(6.0 * qq * scale + vec2(1.7, 0.3), seedHash(n, 8u)) - 0.05) / 0.2, 0.0, 1.0); f = min(1.0, 4.0 * f) * (1.0 - v_p.z + v_p.z * e * e * (3.0 - 2.0 * e)); }
+      float pt = v_g.w;
+      float n1 = pt > 0.0 ? clamp(0.5 + 1.25 * shapeNoise(qq * ${PATCH_SCALE.toFixed(2)} * scale + vec2(17.3, 4.1), seedHash(n, 11u)), 0.0, 1.0) : 0.0;
+      float a = clamp((1.0 - pt) * u2 + pt * (0.2 * u2 + 0.8 * n1), 0.0, 1.0);
+      float g = gone > 0.0 ? clamp(0.6 * (1.0 - u2) + 0.4 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0) : 1.0;
+      float tl = v_g.x - v_g.y * a;
+      ext = f * sm(8.0 * tl) * stayEdge(gone, g);
+      f *= sm(tl) * stayShare(gone, g);
+    }
+  }
+  outV = vec4(v_c.w * f * ground * u_scale, v_c.w * ext * ground * u_scale, 0.0, 1.0);
+}`;
+
+/** (D13005) Many large circles summed at half size, laid back at full size: the coast is cut here, as fine as ever. */
+const LIFT = `#version 300 es
+precision highp float;
+uniform sampler2D u_half;
+uniform vec2 u_hsize;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform vec2 u_whole;
+uniform sampler2D u_mask;
+uniform int u_ground;
+out vec4 outV;
+void main() {
+  vec2 v = texture(u_half, gl_FragCoord.xy / (2.0 * u_hsize)).rg;
+  float ground = 1.0;
+  if (u_ground > 0) {
+    float land = textureLod(u_mask, (vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset) / u_whole, 0.0).a;
+    ground = u_ground == 1 ? land : 1.0 - land;
+  }
+  outV = vec4(v * ground, 0.0, 1.0);
+}`;
+/** Half size is taken when the circles of the new ways cover the picture more than this many times over; a circle smaller than this many points stays at full size. */
+const HALF_OVER = 2.5, HALF_LEAST = 48;
+
 const COLOUR_VERTEX = `#version 300 es
 in vec2 a_pos;
 void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
@@ -351,15 +608,26 @@ uniform float u_level;
 uniform float u_unit;
 uniform float u_opacity;
 uniform vec3 u_colour;
+uniform sampler2D u_mask;
+uniform int u_masked;
+uniform vec2 u_whole;
+uniform vec2 u_size;
+uniform vec2 u_offset;
+uniform int u_dash;
 out vec4 outColor;
-float at(ivec2 p) { ivec2 s = textureSize(u_acc, 0); return texelFetch(u_acc, clamp(p, ivec2(0), s - 1), 0).r / u_full; }
+// (D13005: the second number says where a source of the new ways lies at all; the first, of every source, how strong.)
+vec2 both(ivec2 p) { ivec2 s = textureSize(u_acc, 0); return texelFetch(u_acc, clamp(p, ivec2(0), s - 1), 0).rg / u_full; }
+float at(ivec2 p) { vec2 v = both(p); return max(v.r, v.g); }
+float land(vec2 o) { return textureLod(u_mask, (vec2(gl_FragCoord.x + o.x, u_size.y - gl_FragCoord.y - o.y) + u_offset) / u_whole, 0.0).a; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  float v = at(p);
+  vec2 here = both(p);
+  float v = max(here.r, here.g);
   float l = at(p - ivec2(2, 0)), r = at(p + ivec2(2, 0)), d = at(p - ivec2(0, 2)), t = at(p + ivec2(0, 2));
   float most = max(max(l, r), max(d, t)), least = min(min(l, r), min(d, t));
   if (max(v, most) < u_level * 0.5) { outColor = vec4(0.0); return; }
-  float g = length(vec2(r - l, t - d)) / 4.0;
+  vec2 grad = vec2(r - l, t - d);
+  float g = length(grad) / 4.0;
   // (Pixels from the line: inside positive. Where the values are cut sharply, the line lies between the two sides.)
   float dist = (v - u_level) / max(g, 1e-5);
   if (min(v, least) < u_level && max(v, most) >= u_level) dist = clamp(dist, -2.0, 2.0);
@@ -373,8 +641,25 @@ void main() {
     n += int(at(p + ivec2(q2, q2)) >= u_level) + int(at(p - ivec2(q2, q2)) >= u_level) + int(at(p + ivec2(q2, -q2)) >= u_level) + int(at(p + ivec2(-q2, q2)) >= u_level);
     if (n >= 7) { line = 0.0; edge = 0.0; inside = 1.0; }
   }
+  if (line + edge > 0.0 && u_masked == 1) {
+    // (D13005) No line along the coast: there the coast itself is the area's edge, and a line along every shore and
+    // round every island was louder than the area. The line runs where the area ends on the land.
+    float k = 3.5 * u_unit, k2 = 2.5 * u_unit;
+    float sea = min(min(min(land(vec2(k, 0.0)), land(vec2(-k, 0.0))), min(land(vec2(0.0, k)), land(vec2(0.0, -k)))), min(min(land(vec2(k2, k2)), land(vec2(-k2, -k2))), min(land(vec2(k2, -k2)), land(vec2(-k2, k2)))));
+    float keep = smoothstep(0.35, 0.75, sea);
+    line *= keep; edge *= keep;
+  }
+  if (u_dash == 1 && line > 0.0) {
+    // (Dashes along the line, counted across the screen the way the line mostly runs.)
+    vec2 tg = vec2(-grad.y, grad.x);
+    float along = abs(tg.x) > abs(tg.y) ? gl_FragCoord.x : gl_FragCoord.y;
+    float on = step(mod(along, 9.0 * u_unit), 5.5 * u_unit);
+    line *= on; edge *= on;
+  }
   float hatch = 1.0 - smoothstep(0.5, 1.1, abs(mod(gl_FragCoord.x + gl_FragCoord.y, 9.0 * u_unit) - 4.5 * u_unit) / u_unit);
-  float tint = inside * (0.07 + 0.09 * hatch);
+  // (D13005) Fainter where it is weak, fuller where it is strong: an area that deepens is seen to.
+  float deep = smoothstep(0.0, 0.55, here.r);
+  float tint = inside * (0.04 + 0.09 * deep + (0.06 + 0.08 * deep) * hatch);
   float a = max(line, tint);
   vec3 c = u_colour;
   float dark = edge * (1.0 - a);
@@ -387,7 +672,9 @@ class FieldGL {
   readonly max: number;
   /** Whether sums are kept as floats (else as bytes, the value as a share of the field's full value). */
   readonly floats: boolean;
-  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram; private outline: WebGLProgram;
+  private acc: WebGLProgram; private acc2: WebGLProgram; private colour: WebGLProgram; private raster: WebGLProgram; private rasterWays: WebGLProgram; private urw: Record<string, WebGLUniformLocation | null> = {}; private outline: WebGLProgram;
+  /** (D13005) The program of sources that come and go place by place, its own rows of numbers. */
+  private acc3: WebGLProgram; private ua3: Record<string, WebGLUniformLocation | null> = {}; private vaoWays: WebGLVertexArrayObject; private instWays: WebGLBuffer;
   private uo: Record<string, WebGLUniformLocation | null> = {};
   private vaoRaster: WebGLVertexArrayObject;
   private ur: Record<string, WebGLUniformLocation | null> = {};
@@ -395,6 +682,9 @@ class FieldGL {
   private quad: WebGLBuffer; private inst: WebGLBuffer; private tri: WebGLBuffer;
   private vaoAcc: WebGLVertexArrayObject; private vaoColour: WebGLVertexArrayObject;
   private fbo: WebGLFramebuffer; private tex: WebGLTexture; private size = [0, 0];
+  private lift: WebGLProgram; private ul: Record<string, WebGLUniformLocation | null> = {}; private fboHalf: WebGLFramebuffer; private texHalf: WebGLTexture; private sizeHalf = [0, 0];
+  /** How many sources the last sum drew at half size (for tests and measuring). */
+  lastHalf = 0;
   private ua: Record<string, WebGLUniformLocation | null> = {};
   private ua2: Record<string, WebGLUniformLocation | null> = {};
   private uc: Record<string, WebGLUniformLocation | null> = {};
@@ -424,10 +714,18 @@ class FieldGL {
     this.colour = program(COLOUR_VERTEX, COLOUR);
     this.raster = program(RASTER_VERTEX, RASTER);
     for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level', 'u_soft']) this.ur[n] = gl.getUniformLocation(this.raster, n);
+    this.rasterWays = program(RASTER_VERTEX, RASTER_WAYS);
+    gl.bindAttribLocation(this.rasterWays, gl.getAttribLocation(this.raster, 'a_corner'), 'a_corner');
+    gl.linkProgram(this.rasterWays);
+    for (const n of ['u_rect', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_scale', 'u_r', 'u_rsize', 'u_box', 'u_flood', 'u_life', 'u_value', 'u_level', 'u_ways', 'u_mask', 'u_masked', 'u_whole']) this.urw[n] = gl.getUniformLocation(this.rasterWays, n);
     for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) { this.ua[n] = gl.getUniformLocation(this.acc, n); this.ua2[n] = gl.getUniformLocation(this.acc2, n); }
     for (const n of ['u_acc', 'u_full', 'u_opacity', 'u_stopC', 'u_stopT', 'u_stops']) this.uc[n] = gl.getUniformLocation(this.colour, n);
     this.outline = program(COLOUR_VERTEX, OUTLINE);
-    for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour']) this.uo[n] = gl.getUniformLocation(this.outline, n);
+    for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour', 'u_mask', 'u_masked', 'u_whole', 'u_size', 'u_offset', 'u_dash']) this.uo[n] = gl.getUniformLocation(this.outline, n);
+    this.acc3 = program(VERTEX_WAYS, ACCUMULATE_WAYS);
+    for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole', 'u_view', 'u_res']) this.ua3[n] = gl.getUniformLocation(this.acc3, n);
+    this.lift = program(COLOUR_VERTEX, LIFT);
+    for (const n of ['u_half', 'u_hsize', 'u_size', 'u_offset', 'u_whole', 'u_mask', 'u_ground']) this.ul[n] = gl.getUniformLocation(this.lift, n);
     // The sources: a unit square, drawn once for each (its rectangle and settings per instance).
     this.vaoAcc = gl.createVertexArray()!;
     gl.bindVertexArray(this.vaoAcc);
@@ -445,6 +743,19 @@ class FieldGL {
       gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, FLOATS * 4, i * 16);
       gl.vertexAttribDivisor(loc, 1);
     });
+    // (D13005) Those of the new ways: the same square, their rows longer by four numbers.
+    this.vaoWays = gl.createVertexArray()!;
+    gl.bindVertexArray(this.vaoWays);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.instWays = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instWays);
+    for (let i = 0; i < 6; i++) {
+      gl.enableVertexAttribArray(i + 1);
+      gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, FLOATS_WAYS * 4, i * 16);
+      gl.vertexAttribDivisor(i + 1, 1);
+    }
     // The spreads: the same unit square, its rectangle given for each.
     this.vaoRaster = gl.createVertexArray()!;
     gl.bindVertexArray(this.vaoRaster);
@@ -464,6 +775,8 @@ class FieldGL {
     gl.bindVertexArray(null);
     this.fbo = gl.createFramebuffer()!;
     this.tex = gl.createTexture()!;
+    this.fboHalf = gl.createFramebuffer()!;
+    this.texHalf = gl.createTexture()!;
   }
 
   static create(): FieldGL | null {
@@ -481,7 +794,8 @@ class FieldGL {
     const gl = this.gl;
     if (this.size[0] === w && this.size[1] === h) return;
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    if (this.floats) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.HALF_FLOAT, null);
+    // (Two numbers a pixel since D13005: the sum, and where the sources of the new ways lie at all.)
+    if (this.floats) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, null);
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -573,6 +887,17 @@ class FieldGL {
       gl.uniform1f(this.uo.u_unit, unit);
       gl.uniform1f(this.uo.u_opacity, opacity);
       gl.uniform3f(this.uo.u_colour, parseInt(colour.slice(1, 3), 16) / 255, parseInt(colour.slice(3, 5), 16) / 255, parseInt(colour.slice(5, 7), 16) / 255);
+      // (D13005) The land of the picture: no line along the coast.
+      gl.uniform1i(this.uo.u_masked, mask ? 1 : 0);
+      gl.uniform2f(this.uo.u_whole, whole[0], whole[1]);
+      gl.uniform2f(this.uo.u_size, w, h);
+      gl.uniform2f(this.uo.u_offset, offset[0], offset[1]);
+      gl.uniform1i(this.uo.u_dash, OUTLINE_DASHED ? 1 : 0);
+      gl.uniform1i(this.uo.u_mask, 2);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex);
       gl.bindVertexArray(this.vaoColour);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
@@ -595,7 +920,7 @@ class FieldGL {
     gl.blendFunc(gl.ONE, gl.ONE);
     // The shapes before D362, then those of D362: each with its own program.
     for (const shaped of [false, true]) {
-      const group = sources.filter((s) => !!s.form?.v2 === shaped);
+      const group = sources.filter((s) => !s.ways && !!s.form?.v2 === shaped);
       if (!group.length) continue;
       const ua = shaped ? this.ua2 : this.ua;
       gl.useProgram(shaped ? this.acc2 : this.acc);
@@ -624,10 +949,101 @@ class FieldGL {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.length);
     }
+    // (D13005) Those that come and go place by place, with their program.
+    const ways = sources.filter((s) => !!s.ways);
+    if (ways.length) {
+      const ua = this.ua3;
+      gl.bindVertexArray(this.vaoWays);
+      gl.useProgram(this.acc3);
+      gl.uniform2f(ua.u_size, w, h);
+      gl.uniform2f(ua.u_offset, offset[0], offset[1]);
+      gl.uniformMatrix3fv(ua.u_inv, false, [ia, ib, 0, ic, id, 0, ie, iff, 1]);
+      gl.uniform1f(ua.u_S, f.S);
+      gl.uniform2f(ua.u_origin, f.ox, f.oy);
+      gl.uniform1f(ua.u_lonRef, (f.lonRef * Math.PI) / 180);
+      gl.uniform1i(ua.u_proj, PROJ[f.kind] ?? 0);
+      gl.uniform1f(ua.u_R, radiusKm);
+      gl.uniform1f(ua.u_scale, this.floats ? 1 : 1 / def.full);
+      gl.uniform1i(ua.u_masked, mask ? 1 : 0);
+      gl.uniform2f(ua.u_whole, whole[0], whole[1]);
+      gl.uniform1i(ua.u_mask, 2);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
+      gl.activeTexture(gl.TEXTURE0);
+      const data = new Float32Array(ways.length * FLOATS_WAYS);
+      const rowOf = (s: FieldInstance): number[] => { const fm = s.form; return [...s.rect, s.lon, s.lat, s.radius, s.value, s.noise, s.line ? 3 : s.plume ? 1 : 0, s.line?.dir ?? s.plume?.dir ?? 0, s.line?.length ?? s.plume?.length ?? 0, ...s.phases, fm?.wind ?? 0, 1, fm?.seed ?? 0, fm?.ground ?? 0, fm?.bend ?? 0, ...s.ways!]; };
+      ways.forEach((s, i) => data.set(rowOf(s), i * FLOATS_WAYS));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instWays);
+      // (Many large circles over one another, hundreds of droughts: summed at half size, a quarter of the work, and
+      // laid back with the coast cut at full size. Smooth things; the difference is not seen.)
+      const side = (s: FieldInstance, k: 0 | 1): number => Math.max(0, Math.min(s.rect[k + 2], offset[k] + (k ? h : w)) - Math.max(s.rect[k], offset[k]));
+      const large = (s: FieldInstance): boolean => !s.line && !s.plume && Math.min(s.rect[2] - s.rect[0], s.rect[3] - s.rect[1]) >= HALF_LEAST;
+      let over = 0;
+      if (this.floats) for (const s of ways) if (large(s)) over += side(s, 0) * side(s, 1);
+      const half = over > HALF_OVER * w * h, fine = half ? ways.filter((s) => !large(s)) : ways;
+      this.lastHalf = half ? ways.length - fine.length : 0;
+      const draw = (from: number, n: number, res: 1 | 2, cw: number, ch: number): void => {
+        gl.uniform2f(ua.u_view, cw * res, ch * res);
+        gl.uniform1f(ua.u_res, res);
+        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(from * FLOATS_WAYS, (from + n) * FLOATS_WAYS), gl.STREAM_DRAW);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+      };
+      if (!half) draw(0, ways.length, 1, w, h);
+      else {
+        // (In order: those at full size, then those at half size, ground by ground.)
+        const order = [...fine, ...[0, 1, 2].flatMap((g) => ways.filter((s) => large(s) && (mask ? s.form?.ground ?? 0 : 0) === g))];
+        order.forEach((s, i) => data.set(rowOf(s), i * FLOATS_WAYS));
+        if (fine.length) draw(0, fine.length, 1, w, h);
+        const cw = Math.ceil(w / 2), ch = Math.ceil(h / 2);
+        if (this.sizeHalf[0] !== cw || this.sizeHalf[1] !== ch) {
+          gl.bindTexture(gl.TEXTURE_2D, this.texHalf);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, cw, ch, 0, gl.RG, gl.HALF_FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboHalf);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texHalf, 0);
+          this.sizeHalf = [cw, ch];
+        }
+        let from = fine.length;
+        for (const g of [0, 1, 2]) {
+          let n = 0;
+          while (from + n < order.length && (mask ? order[from + n].form?.ground ?? 0 : 0) === g) n++;
+          if (!n) continue;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboHalf);
+          gl.viewport(0, 0, cw, ch);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.bindVertexArray(this.vaoWays);
+          gl.useProgram(this.acc3);
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.instWays);
+          draw(from, n, 2, cw, ch);
+          from += n;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+          gl.viewport(0, 0, w, h);
+          gl.bindVertexArray(this.vaoColour);
+          gl.useProgram(this.lift);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.texHalf);
+          gl.uniform1i(this.ul.u_half, 0);
+          gl.uniform1i(this.ul.u_mask, 2);
+          gl.uniform2f(this.ul.u_hsize, cw, ch);
+          gl.uniform2f(this.ul.u_size, w, h);
+          gl.uniform2f(this.ul.u_offset, offset[0], offset[1]);
+          gl.uniform2f(this.ul.u_whole, whole[0], whole[1]);
+          gl.uniform1i(this.ul.u_ground, g);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+      }
+    }
     // The spreads (D103), one at a time, each with its grid.
-    if (rasters.length) {
-      gl.useProgram(this.raster);
-      const u = this.ur, rad = Math.PI / 180;
+    // (D13005: those of the new ways with their own program, after the others.)
+    for (const mine of [false, true]) {
+      const group = rasters.filter((r) => !!r.ways === mine);
+      if (!group.length) continue;
+      gl.useProgram(mine ? this.rasterWays : this.raster);
+      const u = mine ? this.urw : this.ur, rad = Math.PI / 180;
       gl.uniform2f(u.u_size, w, h);
       gl.uniform2f(u.u_offset, offset[0], offset[1]);
       gl.uniformMatrix3fv(u.u_inv, false, [ia, ib, 0, ic, id, 0, ie, iff, 1]);
@@ -637,16 +1053,23 @@ class FieldGL {
       gl.uniform1i(u.u_proj, PROJ[f.kind] ?? 0);
       gl.uniform1f(u.u_scale, this.floats ? 1 : 1 / def.full);
       gl.uniform1i(u.u_r, 1);
+      if (mine) {
+        gl.uniform1i(u.u_masked, mask ? 1 : 0);
+        gl.uniform2f(u.u_whole, whole[0], whole[1]);
+        gl.uniform1i(u.u_mask, 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
+      }
       gl.bindVertexArray(this.vaoRaster);
       gl.activeTexture(gl.TEXTURE1);
-      for (const r of rasters) {
+      for (const r of group) {
         const g = r.raster;
         gl.bindTexture(gl.TEXTURE_2D, this.rasterTexture(g));
         gl.uniform4f(u.u_rect, ...r.rect);
         gl.uniform2i(u.u_rsize, g.width, g.height);
         gl.uniform4f(u.u_box, g.west * rad, g.north * rad, g.width * g.dLon * rad, g.height * g.dLat * rad);
         gl.uniform1i(u.u_flood, g.kind === 'flood' ? 1 : 0);
-        gl.uniform1i(u.u_soft, r.outline ? 1 : 0);
+        if (r.ways) gl.uniform3f(u.u_ways, r.ways.seed, r.ways.grow, r.ways.ground); else gl.uniform1i(u.u_soft, r.outline ? 1 : 0);
         gl.uniform4f(u.u_life, r.rise, r.hold, r.decay, r.age);
         gl.uniform1f(u.u_value, r.value);
         gl.uniform1f(u.u_level, r.level);
@@ -659,6 +1082,21 @@ class FieldGL {
 }
 /** (D13004) Where an area's outline runs: at this share of the condition's full value (about where its colours begin to show). */
 export const OUTLINE_LEVEL = 0.05;
+/** (D13005) Whether an area's outline is dashed (the design's) or a plain line: judged by eye in the app, see the entry. */
+export const OUTLINE_DASHED = false;
+/** (D13005) A short name for what the sources of the new ways are given beyond the others (for a picture's key). */
+export function waysKey(inst: FieldInstance[]): string {
+  let h = 0x811c9dc5, n = 0;
+  const f = new Float32Array(4), u = new Uint32Array(f.buffer);
+  for (let i = 0; i < inst.length; i++) {
+    const w = inst[i].ways;
+    if (!w) continue;
+    f.set(w); n++;
+    h = Math.imul(h ^ i, 0x01000193) >>> 0;
+    for (let j = 0; j < 4; j++) h = Math.imul(h ^ u[j], 0x01000193) >>> 0;
+  }
+  return n ? `${n}:${h.toString(36)}` : '';
+}
 
 let shared: FieldGL | null | undefined;
 let failed = false;

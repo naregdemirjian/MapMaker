@@ -130,7 +130,7 @@ export function DisasterPanel({ id }: { id: string }) {
       <PropGroup id="disaster:look" title="Wind and ground">
         <label className="inline" title="Smoke, ash, dust and fallout in the air cross both anyway.">Over
           <select value={look.ground} onChange={(e) => update({ ground: e.target.value as DisasterLook['ground'] })} data-testid="disaster-sel-ground">
-            <option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
+            {!look.flat && <option value="nature">each part where it belongs</option>}<option value="all">land and sea</option><option value="land">land only</option><option value="sea">sea only</option>
           </select>
         </label>
         {windy && (

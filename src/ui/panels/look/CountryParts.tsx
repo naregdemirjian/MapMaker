@@ -7,7 +7,7 @@ import { seenWorld } from '../../look-itself.ts';
 import * as cmd from '../../../domain/commands.ts';
 import { worksOn } from '../../../domain/thing-looks.ts';
 import { changeStyles, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
-import { groupStyle } from '../../../domain/group-looks.ts';
+import { groupStyle, groupLooked } from '../../../domain/group-looks.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { EFFECTS, countryLookOf, effectsFor, layerLookOf, type CountryLook, type EffectKind, type EffectWearer } from '../../../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf, type BorderStyle } from '../../../render-engine/border-look.ts';
@@ -49,7 +49,7 @@ export function FillPart({ t }: { t: Wearers }) {
   const w = seenWorld(s)!, { row, style } = first(w, t);
   if (!row) return null;
   const e = isGroup(t) ? null : w.get('entity', row.id)!;
-  const g = e?.group_id ? w.get('entity_group', e.group_id) : undefined;
+  const g = groupLooked(w, e?.group_id);
   // (D237) In a group drawing its members in its colour: that colour, until one is chosen here.
   const groups = !!g && !!groupStyle(g).colorMembers, own = !isGroup(t) && cmd.entityStyle(e).ownColor === true;
   const color = groups && !own ? g!.color : row.color;
@@ -103,7 +103,7 @@ export function BorderPart({ t }: { t: Wearers }) {
   const between = all?.between ?? null, coast = all?.coast ?? null;
   const ownAll = ownBorder(first(w, t).row, 'border'), ownCoast = ownBorder(first(w, t).row, 'coast');
   const own: BorderStyle | null = other ? pairBorder(w, partition.id, id, other) : which === 'all' ? ownAll : which === 'coast' ? ownCoast : between;
-  const drawn = other ? ownBordersOf([id, other], (x) => w.get('entity', x), (x) => w.get('entity_group', x), all) ?? { between: () => between } : null;
+  const drawn = other ? ownBordersOf([id, other], (x) => w.get('entity', x), (x) => groupLooked(w, x), all) ?? { between: () => between } : null;
   // (What is drawn there while it has none of its own, so the fields start from what is seen.)
   const seen = own ?? (other ? drawn?.between(id, other) ?? null : which === 'all' ? between : which === 'coast' ? coast : null) ?? DEFAULT_BORDER;
   const change = (v: BorderStyle | null) => (wd: World) => (other ? setPairBorder(wd, partition.id, id, other, v) : which === 'layer' ? setLayerBorder(wd, partition.id, 'between', v) : setOwnBorder(wd, t, which === 'coast' ? 'coast' : 'border', v));
@@ -205,7 +205,7 @@ export function NamePart({ t }: { t: NameAt }) {
   const row = isWhole(t) ? undefined : (w.get(t.table, t.ids[0]) as { id: string; name: string; group_id?: string; layer_id?: string } | undefined), own = nameOwn(w, t);
   const [text, setText] = useText(row?.id ?? '', own.text ?? '');
   if (!row && !all) return null;
-  const gRow = one && row!.group_id ? w.get('entity_group', row!.group_id) : undefined, fromGroup = gRow && country ? groupStyle(gRow).label : undefined, shown = nameShown(w, t);
+  const gRow = one ? groupLooked(w, row!.group_id) : undefined, fromGroup = gRow && country ? groupStyle(gRow).label : undefined, shown = nameShown(w, t);
   const lookKeys = Object.keys(own).filter((k) => !['hidden', 'text', 'effects'].includes(k) && !LABEL_PLACE_KEYS.includes(k));
   const place = labelPlaceOf(own), prefix = all ? `${t.table}-label` : group ? 'group-label' : shape ? 'feature-label' : country ? 'country-label' : 'name-label';
   const change = (patch: Partial<Record<keyof CountryLabel, unknown>>) => (wd: World) => changeName(wd, t, 'Name', (l) => ({ ...l, ...patch }) as CountryLabel);

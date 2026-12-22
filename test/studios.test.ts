@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, historyD674, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
+import type { DockLayout } from '../src/ui/shell/dock.ts';
 import { panelsOf, sameShape, stack, split, openPanel, removePanel, holderOf, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
 import { toolsFor, toolForKey, toolOnPage } from '../src/ui/tools.ts';
 import { World } from '../src/world-model/world.ts';
@@ -46,7 +47,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     history: '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar]@334) | [properties*,looks]@310)',
     // (D656) a very small map in the corner, over the lists.
     timeline: '(([viewer]@196 / [story*,cast,maps,shots,notes])@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [library,story,cast*,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
+    looks: '([tools]@44 | [library*,story,cast,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
     export: '(([story,cast,maps,shots*,notes]@300 | [viewer] | [export]@380) / [shot-timeline]@96)',
@@ -105,6 +106,10 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   const moved = { root: split('row', [stack([VIEWER]), stack(['events', 'countries', 'looks'], 380, 'looks')]), floats: [] };
   assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null }, organiser: 1 }).looks.live.root), '([viewer] | [library,story,countries,looks*]@380)');
   assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null }, library: 1, organiser: 1 }).looks.live.root), '([viewer] | [story,countries,looks*]@380)');
+  // (D7009) The Library in front: the first layout just as it was becomes the new one, once; one with another list in front, or another width, stays.
+  const cast = (size: number, active: string) => ({ root: split('row', [stack(['tools'], 44), stack(['library', 'story', 'cast', 'maps', 'shots', 'notes'], size, active), stack([VIEWER]), stack(['looks'], 380)]), floats: [] });
+  const front = (d: DockLayout, more = {}) => sig(cleanDocks({ looks: { live: d, saved: null }, library: 1, organiser: 1, ...more }).looks.live.root).match(/(\w+)\*/)![1];
+  assert.deepEqual([front(cast(320, 'cast')), front(cast(320, 'cast'), { front: 1 }), front(cast(400, 'cast')), front(cast(320, 'story'))], ['library', 'cast', 'cast', 'story']);
   // (D439) A layout kept from the Globe studio, and its panels kept in another page, are let go.
   const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null }, organiser: 1 });
   assert.ok(!('globe' in g));
