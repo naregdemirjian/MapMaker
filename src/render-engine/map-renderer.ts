@@ -56,6 +56,7 @@ import { heightsOf } from '../domain/flat-ground.ts';
 import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
+import { drawDisasterLooks } from './disaster-draw.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { flatOf, useYear, radiusOf, seaNow, thingsOf, standsIn, yearShown } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
@@ -3188,6 +3189,8 @@ export class MapRenderer {
       this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
+      // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: () => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey })?.canvas ?? null });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is

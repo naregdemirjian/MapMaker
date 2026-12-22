@@ -1610,6 +1610,29 @@ button.pp-more { flex: none; }
 .disaster-part-life { flex: none; font-size: 11px; }
 .disaster-stage { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
 .disaster-stage .disaster-stage-name { flex: 1; min-width: 0; }
+/* A disaster's ready-made looks (D13001): what a change goes to, the row of pictures, the look's few settings. */
+.disaster-looks { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; }
+.disaster-looks .dlook-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.disaster-looks .dlook-line > button { flex: none; white-space: nowrap; }
+.disaster-looks .dlook-label { flex: none; width: 48px; font-size: 12px; color: var(--muted); }
+.disaster-looks .seg { display: flex; min-width: 0; }
+.disaster-looks .seg > button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.place-looks { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px; }
+.dlook-row { display: flex; gap: 4px; flex-wrap: wrap; }
+button.dlook-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; font-size: 11px; line-height: 14px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
+button.dlook-tile:hover:not(:disabled) { border-color: var(--line-strong); background: var(--tint); }
+button.dlook-tile.on { border-color: var(--accent); background: var(--sel); color: var(--on-accent); }
+.dlook-picture { display: block; border-radius: 3px; }
+.dlook-signs { display: flex; gap: 4px; }
+button.dlook-sign { display: flex; padding: 2px; background: transparent; border: 1px solid var(--line); border-radius: 3px; }
+button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
+.disaster-looks input[type="range"] { flex: 1; min-width: 0; }
+.disaster-looks input[type="color"] { width: 30px; height: 20px; padding: 0; border: 1px solid var(--line-strong); background: none; }
+.disaster-looks .dlook-value { flex: none; width: 40px; text-align: right; font-size: 12px; color: var(--muted); }
+.disaster-looks .dlook-note { font-size: 11px; }
+.disaster-looks .dlook-also { margin-top: 4px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.disaster-looks .dlook-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.disaster-looks .dlook-kept { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
 .story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
