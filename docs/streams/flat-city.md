@@ -12,6 +12,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Five decisions are the user's (the plan's part 5). Next, on the go: the plan's steps 1 to 3 (colours and lines
   tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
 
+- **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
+  recommended). Built: steps 1 to 4 (D8001 to D8004). Next: steps 5 to 12 of the plan, in order.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

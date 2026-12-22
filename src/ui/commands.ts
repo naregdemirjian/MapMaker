@@ -94,7 +94,7 @@ export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terra
 /** A solar system seen with its orbits (not side by side, not on the globe). */
 const solarOrbits = (s: AppStore) => { const st = s.seenSpace(space(s)); return st?.catalogue === 'solar' && st.layout !== 'side-by-side' && s.viewNow() !== 'globe'; };
 const ownHere = (s: AppStore) => spaceSettingsOf(space(s))?.own ?? null;
-const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
+const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['flat', 'Flat'], ['light', 'Light terrain'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
 export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;

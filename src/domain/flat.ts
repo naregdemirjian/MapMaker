@@ -209,6 +209,8 @@ export interface FlatSettings {
   close: number;
   /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
   heights: boolean; hour: number;
+  /** (D8003) The view: Flat (no heights), Light terrain (pale, gentle relief) or Terrain (heights in colour and light). */
+  view: FlatViewId;
   /** The map tilted (D421): buildings of a known height stand up from the plan (the plan itself stays true). */
   tilt: boolean;
   /** The drawn parts of the look (D631): water lining, compass rose, grid, measured lines, a glow on bright roads; hachures (D639). Missing: all off (maps made before). */
@@ -226,6 +228,7 @@ export interface FlatSettings {
   /** The symmetry that is on: round which guide, and the beginning of the mark its parts carry. */
   symmetry: { guide: string; run: string } | null;
 }
+export type FlatViewId = 'flat' | 'light' | 'terrain';
 /** A level the user named: where it lies against the ground in metres (below: negative), for 3D later. */
 export interface FlatLevel { id: string; name: string; z: number }
 export const GROUND_LEVEL = 'ground';
@@ -275,7 +278,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid, index: !!sh.index, locator: !!sh.locator },
@@ -428,7 +431,7 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
  * How a flat map is seen (D498): its close-up, heights (and their hour) or tilt set, and nothing else of its settings
  * touched or tidied, so that the change is of the view alone: kept with the map, no step of Undo (view-fields.ts).
  */
-export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt'>>, label = 'Change how the map is seen'): CommandResult<void> {
+export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view'>>, label = 'Change how the map is seen'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   if (!sp || !flatOf(sp)) throw new Error('That is not a flat map.');
   const st = worldSettings(sp) as { flat?: object };

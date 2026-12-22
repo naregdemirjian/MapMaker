@@ -505,9 +505,35 @@ export function autoInterval(relief: number): number {
  * (D620) The contours' interval, in metres, on a map measured in `unitMetres` (a foot 0.3048: the box's unit, D619): the
  * one set, or one for the relief at a round number of that unit, so that a map in feet has its lines at 5, 10, 25 ft.
  */
-export function contourIntervalOf(g: Pick<FlatGround, 'interval' | 'sea'>, hs: Pick<Heights, 'min' | 'max'>, unitMetres = 1): number {
+export function contourIntervalOf(g: Pick<FlatGround, 'interval' | 'sea'>, hs: Pick<Heights, 'min' | 'max'> & Partial<Pick<Heights, 'h' | 'key'>>, unitMetres = 1): number {
   if (g.interval > 0) return g.interval;
-  return autoInterval((Math.max(hs.max, g.sea) - Math.min(hs.min, g.sea)) / unitMetres) * unitMetres;
+  return autoInterval(reliefOf(hs, g.sea) / unitMetres) * unitMetres;
+}
+
+/** (D8001) The height the land's colours run up to, set by the map's size alone: 3,000 m for a region, some 150 m for a town. */
+export function heightScale(f: Pick<FlatSettings, 'width' | 'height'>): number {
+  return Math.max(150, Math.min(3000, (Math.sqrt(f.width * f.height) / 1000) * 12));
+}
+
+const reliefs = new Map<string, number>();
+/**
+ * (D8001) The relief most of the map has: from the height 2 in 100 cells lie under to the one 2 in 100 lie over
+ * (the sea level between them counted in). One new peak or pit, which the whole range from lowest to highest
+ * followed, leaves it as it was: so the lines of the rest of the map stay.
+ */
+export function reliefOf(hs: Pick<Heights, 'min' | 'max'> & Partial<Pick<Heights, 'h' | 'key'>>, sea: number): number {
+  const whole = Math.max(hs.max, sea) - Math.min(hs.min, sea);
+  if (!hs.h || !hs.key || hs.h.length < 400 || !(hs.max > hs.min)) return whole;
+  const k = `${hs.key}|${sea}`, was = reliefs.get(k);
+  if (was !== undefined) return was;
+  const bins = new Uint32Array(512), step = Math.max(1, Math.floor(hs.h.length / 200000)), span = hs.max - hs.min;
+  let count = 0;
+  for (let i = 0; i < hs.h.length; i += step) { bins[Math.min(511, Math.floor(((hs.h[i] - hs.min) / span) * 512))]++; count++; }
+  const at = (q: number) => { let acc = 0; for (let b = 0; b < 512; b++) { acc += bins[b]; if (acc >= q * count) return hs.min + ((b + 0.5) / 512) * span; } return hs.max; };
+  const out = Math.max(1, Math.max(at(0.98), sea) - Math.min(at(0.02), sea));
+  if (reliefs.size > 40) reliefs.clear();
+  reliefs.set(k, out);
+  return out;
 }
 
 /** The tops of hills: cells higher than every cell within `reach` cells, highest first. */
@@ -526,7 +552,7 @@ export function spotHeights(hs: Heights, reach: number, most = 60): Array<{ x: n
   out.sort((a, b) => b.h - a.h);
   // One height for each summit: the ground a little below a top (a flat hilltop, a ridge) is flooded from it, and a
   // lower top met in that ground is the same hill's (D382).
-  const drop = Math.max(1, 0.03 * (hs.max - hs.min)), owner = new Int32Array(n * hs.rows), far = 8 * R, kept: typeof out = [];
+  const drop = Math.max(1, 0.03 * reliefOf(hs, hs.min)), owner = new Int32Array(n * hs.rows), far = 8 * R, kept: typeof out = [];
   for (let t = 0; t < out.length; t++) {
     const p = out[t], me = t + 1;
     const c0 = Math.round(cellX(hs, p.x)), r0 = Math.round(cellY(hs, p.y)), i0 = r0 * n + c0;

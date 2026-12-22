@@ -46,3 +46,23 @@ roughness by default.
 **Checked.** The faults and their causes, in the app and in the code. **Guesses.** The costs; that the new relief
 draws fast enough while brushing (to measure before step 2); that finer ground fits memory and kept projects
 (before step 9); the colours of the sketches.
+
+## D8001 to D8004: the overhaul's first four steps, built (22 December 2026)
+
+The user: "start the steps and do them all automatically". The five decisions of D8000 taken as recommended.
+
+- **D8001, colours, lines and spot heights tied to real heights.** Land colours run by the height above the sea on a
+  scale the map's size alone sets (`heightScale`: 3,000 m for a region, 150 m for a town; even steps a doubling),
+  the sea's by real depth. The Auto height lines follow the relief most of the map has (2nd to 98th hundredth,
+  `reliefOf`), not lowest to highest; spot heights likewise, up to 120. Checked in the app: the far mountain of
+  D8000 no longer recolours the island nor changes its lines (`built/steps1-3-c1.jpg`).
+- **D8002, relief that reads.** Slopes steepened for the cell (4 to 16 times, 0.6·√cell), the steepest held back;
+  lit sides a little warm, shaded darker and cool; hollows darker, tops lighter (a box mean of 15 cells). Drawn in
+  one pass without per-pixel lists. Still one pixel a cell (finer ground is step 9).
+- **D8003, three views**: Flat, Light terrain, Terrain at the View button (keys 1 to 3), kept with the map, no step
+  of Undo (`view-fields.ts`). A kept map opens in Terrain. Flat has no heights; Light has the colours at 0.3, the
+  relief at 0.45, lines faint without numbers. Shared files touched: `ui/map-views.ts` (the list), `ui/store.ts`
+  (the choice), `ui/commands.ts` and `Shell.tsx` (names, icons), `world-model/view-fields.ts` (one line).
+- **D8004, water and woods.** A river is drawn to the shore only (the river kept whole); far out it is a line that
+  widens from 0.7 to 2.4 px. The sea is lighter at the shore. A wood too far out for trees is a tint of its trees.
+- Tests: 1,638 pass (one changed: a flat map's views). Not kept: nothing tried.

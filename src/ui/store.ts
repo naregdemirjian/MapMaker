@@ -3,7 +3,7 @@
 // fails, the local change is reversed and the project reloaded from disk.
 import { useKinds } from '../domain/flat-kinds.ts';
 import { DEFAULT_FLAT_TOOL, rememberedStep, type FlatToolState } from './flat-tool-state.ts';
-import { flatOf, flatFit, radiusOf, mapYears } from '../domain/flat.ts';
+import { flatOf, flatFit, setFlatView as setFlatSeen, radiusOf, mapYears } from '../domain/flat.ts';
 import { loadSmart, saveSmart, type SmartSettings } from './smart-settings.ts';
 import { useSyncExternalStore } from 'react';
 import { WAIT_MOST, addMessage, keepInLog, openWindow, plainFailure, readingMs, groupText, quotedOnce, type Message, type MessageKind, type MessageAction, type MessageOptions } from './messages.ts';
@@ -858,7 +858,7 @@ export class AppStore {
       if (seen?.catalogue === 'solar') return seen.layout === 'side-by-side' ? 'row' : seen.look?.chart ? 'chart' : 'orbits';
       return seen?.look?.chart ? 'chart' : '3d';
     }
-    if (space.kind !== 'sphere') return 'map';
+    if (space.kind !== 'sphere') return flatOf(space)?.view ?? 'map';
     return presenting ? (exportTerrain(space) ? 'terrain' : 'map') : this.flatView();
   }
   /** The views the map open offers (the View button's choices), and which is on. */
@@ -880,6 +880,12 @@ export class AppStore {
       const was = this.historyPlay.on;
       this.set(was ? { historyPlay: { ...this.historyPlay, on: false } } : {});
       if (was) this.toast('History stopped playing: the globe runs a clock of its own (Space on the globe).');
+      return;
+    }
+    if (id === 'flat' || id === 'light' || (id === 'terrain' && space.kind === 'plane')) {
+      // (D8003) A flat map's view: kept with the map, no step of Undo.
+      const f = flatOf(space);
+      if (f && f.view !== id) this.execute((w) => setFlatSeen(w, space.id, { view: id }, 'Change how the map is seen'));
       return;
     }
     const hadGlobe = this.globeFor.delete(space.id);
