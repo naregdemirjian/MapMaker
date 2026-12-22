@@ -8990,7 +8990,8 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
     const before = await steps(), others = (await looks()).length;
     await page.getByTestId('studio-looks').click();
-    await page.getByTestId('dock-tab-library').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('dock-tab-library').first().click();
     await page.getByTestId('library-strikes').click();
     const stage = page.getByTestId('strike-stage'), pic = () => stage.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
     await stage.waitFor();
@@ -9023,12 +9024,12 @@ try {
     await page.getByTestId('disaster-kind').selectOption('nuclear');
     const sites: LL[] = [[58, 52], [62, 52]];
     for (const site of sites) { const at = await h.toPage(site); await page.mouse.click(at[0], at[1]); await h.saved(); }
-    await page.getByTestId('disaster-panel').waitFor();
     assert.deepEqual((await looks()).filter((l) => l.endsWith('worn')), ['symbol burst worn', 'symbol burst worn']);
     // One pressed on the map: alone, then on the map; its look changed for both that wear it.
     await page.getByTestId('tool-select').click();
-    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('studio-looks').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    await stage.waitFor({ state: 'detached' });
     const at = await h.toPage(sites[1]!);
     await page.mouse.click(at[0], at[1]);
     await stage.waitFor();
