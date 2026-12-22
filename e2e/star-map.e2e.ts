@@ -1123,7 +1123,7 @@ try {
     assert.equal(await look(), null, 'a map nobody has styled stores no look');
     // (D6004) A part's way of being drawn is a setting, but one with a single choice is not shown.
     // (When a part gets its second drawing, name the part here.) (D6005) Space, stars and territory have Deep space's drawings.
-    const choosers: string[] = ['space', 'stars', 'territory'];
+    const choosers: string[] = ['space', 'stars', 'territory', 'frame'];
     for (const [cat, part, other] of [['background', 'space', 'background.colour'], ['stars', 'stars', 'stars.size'], ['territory', 'territory', 'territory.fill'], ['routes', 'routes', 'lanes.width'], ['legend', 'frame', 'legend.size']]) {
       await page.getByTestId(`style-cat-${cat}`).click();
       await page.getByTestId(`look-${other}`).first().waitFor();
