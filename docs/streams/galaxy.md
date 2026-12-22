@@ -98,6 +98,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   section 10, "Still wrong" and "Not tried"): one cheap test of whether the judges' tells are the framing, the
   sky and the grain; then pink (it needs the camera), the dust as a web (the walls lead, not reached), the
   middle's edge, the disc between the arms.
+- **The parent session's verdict on round 5, and its choice.** By my eye the first trial that is right in kind:
+  both layouts read as a spiral galaxy with arms, lanes and a bar, nearer the reference than today's app is; not
+  its quality. The two weakest things, plain in the close view (`docs/research/galaxy-look/full/r5-Fb-mw-close-top.jpg`):
+  **dust as dabs and dashes, pink as flat discs** (the "hard spots" the user names). A lead for the dust, from
+  five quick tries of my own beside M51: **the gas carried in one step by a flow** (random flows of every size,
+  and the arm's own flow toward the lane), so that it piles up where flows meet: thin lines netting the light,
+  knots, thick strands and fine threads together, a lane with the net running through it; the one try that reads
+  as made and not drawn (`kit5/lead_flow.py`, `trials/R5-06-lead-flow-net-beside-M51.jpg`; shells, cell walls and
+  a drawn net read as marble or as a pattern). **Round 6**: the dust by flow in place of the cloud field, stars
+  and pink born on its lines, pink as glowing gas in the camera (the camera may change for it), and the judges
+  calibrated (the reference itself among the photographs; pairs beside the reference and beside today's app).
+  **The layout question is with the user** (`r5-1-milky-way.jpg`; my advice: (b), which follows their picture;
+  kept galaxies would keep their shape, D908); it stops nothing: both layouts are carried on until they answer.
 
 ## What the user asked for
 
