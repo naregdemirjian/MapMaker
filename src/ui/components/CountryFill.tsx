@@ -98,26 +98,26 @@ export function FillEditor({ fill, color, change, many }: { fill: cmd.CountryFil
       <input ref={image} type="file" accept="image/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'image'); ev.target.value = ''; }} data-testid="fill-upload-picture" />
       <input ref={video} type="file" accept="video/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'video'); ev.target.value = ''; }} data-testid="fill-upload-video" />
       {busy && <p className="muted">Adding the file to the project…</p>}
-      {fill?.asset && <Check label={kind === 'flag' ? 'The flag' : `The ${what}`} words="Shown" on={!fill.off} onChange={(on) => save({ ...fill, off: on ? undefined : true })} testId="fill-shown" title={`Off: ${many ? 'their colours show' : 'its colour shows'}, and the ${what} is kept`} />}
+      {fill?.asset && <Check set={['style', 'fill', 'off']} label={kind === 'flag' ? 'The flag' : `The ${what}`} words="Shown" on={!fill.off} onChange={(on) => save({ ...fill, off: on ? undefined : true })} testId="fill-shown" title={`Off: ${many ? 'their colours show' : 'its colour shows'}, and the ${what} is kept`} />}
       {fill && (fill.kind === 'image' || fill.kind === 'video') && <>
-        <Row label="Covers"><select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} title="How it covers the territory" data-testid="fill-fit">
+        <Row label="Covers" set={['style', 'fill', 'fit']}><select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} title="How it covers the territory" data-testid="fill-fit">
           <option value="fill">All of it, stretched a little rather than cropped</option><option value="cover">All of it (cropped)</option><option value="contain">Fitted inside the territory</option><option value="stretch">Stretched over the territory</option><option value="tile">Repeated as a pattern</option>
         </select></Row>
-        {fill.fit === 'tile' ? <Row label="Pattern size"><Num min={4} max={2000} step={1} top={400} value={fill.tileSize ?? 120} def={120} onCommit={(n) => save({ ...fill, tileSize: n })} testId="fill-tile" /></Row> : <>
-          <Row label="Pieces" title="Land in several pieces"><select value={fill.pieces ?? 'auto'} onChange={(ev) => save({ ...fill, pieces: ev.target.value as cmd.CountryFill['pieces'] })} data-testid="fill-pieces">
+        {fill.fit === 'tile' ? <Row label="Pattern size" set={['style', 'fill', 'tileSize']}><Num min={4} max={2000} step={1} top={400} value={fill.tileSize ?? 120} def={120} onCommit={(n) => save({ ...fill, tileSize: n })} testId="fill-tile" /></Row> : <>
+          <Row label="Pieces" title="Land in several pieces" set={['style', 'fill', 'pieces']}><select value={fill.pieces ?? 'auto'} onChange={(ev) => save({ ...fill, pieces: ev.target.value as cmd.CountryFill['pieces'] })} data-testid="fill-pieces">
             <option value="auto">Automatic: pieces far from the rest get their own copy</option>
             <option value="whole">One picture over all of it</option>
             <option value="each">A copy for every separate piece</option>
             <option value="near">One picture, and a copy for pieces farther than…</option>
           </select></Row>
-          {fill.pieces === 'near' && <Row label="Farther than" title="Pieces farther apart than this get their own copy"><input type="range" min={0} max={100} step={1} value={kmToSlider(fill.gapKm ?? 500)} onChange={(ev) => save({ ...fill, gapKm: sliderToKm(Number(ev.target.value)) })} data-testid="fill-gap" /><RangeReset def={kmToSlider(500)} value={kmToSlider(fill.gapKm ?? 500)} /><span className="muted">{(fill.gapKm ?? 500).toLocaleString()} km</span></Row>}
+          {fill.pieces === 'near' && <Row label="Farther than" title="Pieces farther apart than this get their own copy" set={['style', 'fill', 'gapKm']}><input type="range" min={0} max={100} step={1} value={kmToSlider(fill.gapKm ?? 500)} onChange={(ev) => save({ ...fill, gapKm: sliderToKm(Number(ev.target.value)) })} data-testid="fill-gap" /><RangeReset def={kmToSlider(500)} value={kmToSlider(fill.gapKm ?? 500)} /><span className="muted">{(fill.gapKm ?? 500).toLocaleString()} km</span></Row>}
         </>}
         {fill.kind === 'video' && <>
-          <Row label="Plays" title="In Presentation and exports from each shot's start; while drawing, its first frame shows."><select value={fill.play ?? 'loop'} onChange={(ev) => save({ ...fill, play: ev.target.value as 'loop' | 'once' })} data-testid="fill-play">
+          <Row label="Plays" title="In Presentation and exports from each shot's start; while drawing, its first frame shows." set={['style', 'fill', 'play']}><select value={fill.play ?? 'loop'} onChange={(ev) => save({ ...fill, play: ev.target.value as 'loop' | 'once' })} data-testid="fill-play">
             <option value="loop">Again and again</option><option value="once">Once, then hold the last frame</option>
           </select></Row>
-          <Row label="Speed"><Num min={0.05} max={20} step={0.05} top={4} value={fill.speed ?? 1} def={1} onCommit={(n) => save({ ...fill, speed: n })} testId="fill-speed" /></Row>
-          <Row label="Starts at (s)"><Num min={0} max={3600} step={0.1} top={60} value={fill.start ?? 0} def={0} onCommit={(n) => save({ ...fill, start: n })} testId="fill-start" /></Row>
+          <Row label="Speed" set={['style', 'fill', 'speed']}><Num min={0.05} max={20} step={0.05} top={4} value={fill.speed ?? 1} def={1} onCommit={(n) => save({ ...fill, speed: n })} testId="fill-speed" /></Row>
+          <Row label="Starts at (s)" set={['style', 'fill', 'start']}><Num min={0} max={3600} step={0.1} top={60} value={fill.start ?? 0} def={0} onCommit={(n) => save({ ...fill, start: n })} testId="fill-start" /></Row>
         </>}
         <p className="muted small-text">Where it cannot be shown yet, the colour is used.</p>
       </>}

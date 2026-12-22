@@ -9,8 +9,8 @@
 // It is stored whole in the map's settings (map_space.settings.look), so it travels with the project
 // file, is saved with every other change and can be undone like one.
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { FIELD, THEME_FIELDS, STAR_FIELDS, POWER_FIELDS, ROUTE_FIELDS, PLACE_FIELDS, REGION_FIELDS, ITEM_DEFAULTS, cleanValues, cleanValue, type LookValue, type LookValues, type LookField } from './fields.ts';
-import { THEMES, THEME_BY_ID, DEFAULT_THEME, STAR_KINDS, themeProblem, derivedValues, routeKindsFor, type Theme, type StarKind } from './themes.ts';
+import { FIELD, THEME_FIELDS, STAR_FIELDS, POWER_FIELDS, ROUTE_FIELDS, PLACE_FIELDS, REGION_FIELDS, ITEM_DEFAULTS, DRAWINGS, cleanValues, cleanValue, type DrawingPart, type LookValue, type LookValues, type LookField } from './fields.ts';
+import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, STAR_KINDS, themeProblem, derivedValues, routeKindsFor, type Theme, type StarKind } from './themes.ts';
 import { mix, isHex } from './colour.ts';
 import { isStarMap } from '../world-model/star-map.ts';
 
@@ -138,6 +138,26 @@ export function themeList(library: Theme[] = []): Theme[] {
   const out = [...THEMES];
   for (const t of library) if (t.id && !out.some((x) => x.id === t.id)) out.push(t);
   return out;
+}
+
+/**
+ * (D6004) The themes as the gallery lists them: the templates first, then the ten under "Classic looks", then the
+ * project's own. While no template is shipped it is one list without headings, as it always was.
+ */
+export function galleryGroups(themes: Theme[]): Array<{ id: 'all' | 'template' | 'classic' | 'own'; title: string; themes: Theme[] }> {
+  const templates = themes.filter((t) => t.builtin && t.family === 'template');
+  if (!templates.length) return [{ id: 'all', title: '', themes }];
+  const own = themes.filter((t) => !t.builtin);
+  return [
+    { id: 'template' as const, title: 'Templates', themes: templates },
+    { id: 'classic' as const, title: 'Classic looks', themes: themes.filter((t) => t.builtin && t.family !== 'template') },
+    { id: 'own' as const, title: 'Your themes', themes: own },
+  ].filter((g) => g.themes.length);
+}
+
+/** (D6004) The look written into a new star map: none while it starts in the theme that "no look" means, else that theme's name. */
+export function newMapLook(theme: string = NEW_MAP_THEME): Record<string, unknown> | undefined {
+  return storedLook(withTheme({ ...EMPTY_LOOK, kinds: { major: {}, capital: {} } }, theme));
 }
 
 export function findTheme(id: string, look: MapLook | null, library: Theme[] = []): Theme {
@@ -350,6 +370,12 @@ export class Look {
   num(key: string): number { const v = this.values[key]; return typeof v === 'number' ? v : 0; }
   str(key: string): string { const v = this.values[key]; return typeof v === 'string' ? v : ''; }
   on(key: string): boolean { return this.values[key] === true; }
+  /**
+   * (D6004) Which drawing this look has chosen for a part of the map. Asked where each part's drawing starts
+   * (space: `StarMapRenderer.drawSpace`; stars: `drawStars`; territory: `StarBorderPainter`; routes: `drawRoutes`;
+   * frame: `drawFrame`). A look that names none draws as the classic looks do.
+   */
+  kind(part: DrawingPart): string { const v = this.values[`${part}.kind`]; return typeof v === 'string' && v ? v : DRAWINGS[part]; }
 
   private levels(rank: number, groups: string[], starId: string): LookValues[] {
     const out: LookValues[] = [];
@@ -554,5 +580,5 @@ export function itemCount(look: MapLook): number {
   return ITEM_PARTS.reduce((n, p) => n + Object.keys(look[p]).length, 0);
 }
 
-export { THEMES, DEFAULT_THEME, STAR_KINDS };
+export { THEMES, DEFAULT_THEME, NEW_MAP_THEME, STAR_KINDS };
 export type { Theme, StarKind };

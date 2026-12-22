@@ -11,14 +11,18 @@ import { TRANSITION_LOOKS } from '../../../presentation/sequence.ts';
 import { fromStore } from '../../../core-time/index.ts';
 import { CHANGE_LOOK } from '../../../domain/change-look-commands.ts';
 import { lookNamed, looksOf, renameLook, takeLookOff, wearersOf, type Wearer } from '../../../domain/looks-store.ts';
-import { changesAll, giveNamed, giveReady, lookMenu, lookShown, naming, setChangesAll, setLook, type ChangeSubject } from '../../change-stage.ts';
+import { eventSets, sameIds } from '../../look-sets.ts';
+import { changesAll, eventsChosen, readEvents, giveNamed, giveReady, lookMenu, lookShown, naming, setChangesAll, setLook, type ChangeSubject } from '../../change-stage.ts';
 
 /** The look of an event's changes, chosen from a list: as `none` says, one's own, a ready-made one. */
 export function ChangeLookSelect({ event, none, testId }: { event: string; none: string; testId: string }) {
-  const w = useStore().world!, sub: ChangeSubject = { event }, { look, own, worn, changed } = lookShown(w, sub), mine = looksOf(w, CHANGE_LOOK), byHand = own && !worn && Object.keys(look!.set).length > 0;
-  const pick = (v: string) => { if (v === 'own') return; if (v.startsWith('look:')) giveNamed(sub, v.slice(5)); else if (v) giveReady(sub, v); else setLook(event, null); };
+  const s = useStore(), w = s.world!, sub: ChangeSubject = { event }, { look, own, worn, changed } = lookShown(w, sub), mine = looksOf(w, CHANGE_LOOK), byHand = own && !worn && Object.keys(look!.set).length > 0;
+  // (D7005) Of several chosen together: whether they look the same.
+  const ids = eventsChosen(s), differs = ids.length > 1 && ids[0] === event && new Set(readEvents(w, ids).map((r) => JSON.stringify(r.shown.look))).size > 1;
+  const pick = (v: string) => { if (v === 'own' || v === '?') return; if (v.startsWith('look:')) giveNamed(sub, v.slice(5)); else if (v) giveReady(sub, v); else setLook(event, null); };
   return (
-    <select value={worn ? `look:${worn.id}` : byHand ? 'own' : own ? look!.look : ''} onChange={(e) => pick(e.target.value)} data-testid={testId}>
+    <select value={differs ? '?' : worn ? `look:${worn.id}` : byHand ? 'own' : own ? look!.look : ''} onChange={(e) => pick(e.target.value)} data-testid={testId}>
+      {differs && <option value="?">They differ</option>}
       <option value="">{none}</option>
       {byHand && <option value="own">Its own, from {TRANSITION_LOOKS.find((l) => l.id === look!.look)?.name}</option>}
       {mine.length > 0 && <optgroup label="Yours">{mine.map((l) => <option key={l.id} value={`look:${l.id}`}>{l.name}{changed && worn?.id === l.id ? ', changed' : ''}</option>)}</optgroup>}
@@ -29,16 +33,27 @@ export function ChangeLookSelect({ event, none, testId }: { event: string; none:
 
 /** What a change here goes to, where a look with a name is worn: this one alone, or all that wear it. */
 export function ChangesGoTo({ event }: { event: string | null }) {
-  const w = useStore().world!, sub: ChangeSubject = { event }, { worn } = lookShown(w, sub), all = changesAll(w, sub);
+  const s = useStore(), w = s.world!, sub: ChangeSubject = { event }, { worn } = lookShown(w, sub), all = changesAll(w, sub);
   // (Another thing chosen: it alone again.)
   useEffect(() => () => setChangesAll(sub, null), [event]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!worn) return null;
-  const n = wearersOf(w, worn.id).length;
+  // (D7005) Several events: those chosen, and the sets this one belongs to.
+  const chosen = event ? eventsChosen(s) : [], sets = event ? eventSets(s, event) : [], set = sets.find((x) => sameIds(x.ids, chosen));
+  if (!worn && !sets.length && chosen.length < 2) return null;
+  const n = worn ? wearersOf(w, worn.id).length : 0;
+  const pick = (v: string) => {
+    const to = sets.find((x) => x.v === v);
+    if (to) { setChangesAll(sub, null); s.set({ selection: { kind: 'event', id: event! }, multi: { kind: 'event', ids: to.ids } }); return; }
+    if (v === 'chosen') return;
+    if (chosen.length > 1) s.set({ selection: { kind: 'event', id: event! }, multi: null });
+    setChangesAll(sub, v === 'all' ? worn!.id : null);
+  };
   return (
     <label className="lk-row" title="What a change here goes to"><span className="lk-name">Change</span><span className="lk-field">
-      <select value={all ? 'all' : 'this'} onChange={(e) => setChangesAll(sub, e.target.value === 'all' ? worn.id : null)} data-testid="look-change">
+      <select value={all ? 'all' : set ? set.v : chosen.length > 1 ? 'chosen' : 'this'} onChange={(e) => pick(e.target.value)} data-testid="look-change">
         <option value="this">{event ? 'Only this event' : 'Only these'}</option>
-        <option value="all">{n > 1 ? `All ${n} with the look ${worn.name}` : `The look ${worn.name}`}</option>
+        {chosen.length > 1 && !set && <option value="chosen">The {chosen.length} chosen</option>}
+        {sets.map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
+        {worn && <option value="all">{n > 1 ? `The look ${worn.name} itself: all ${n} that wear it` : `The look ${worn.name}`}</option>}
       </select>
     </span></label>
   );

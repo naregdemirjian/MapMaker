@@ -8672,6 +8672,97 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Many at once (D7005): all cities from one pressed on the map, dragged and undone; Ctrl and a press, a Shift box; one with its own size, "they differ", made alike; countries by the filter, a border for all with it; a city and a country; deleted and undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await store('s.journal.head') as number;
+    const ids = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, mode = { kind: 'correct', t: { day: -Infinity, ms: 0 } };
+      const make = (type_id: string, name: string) => s.execute((w: any) => cmd.createEntity(w, { type_id, name })) as string;
+      const towns = [0, 1, 2, 3].map((i) => { const id = make('settlement', `Manytown ${i}`); s.execute((w: any) => cmd.placeCharacter(w, { spaceId: s.spaceId, entity: id, lon: -150 + i * 4, lat: -40, mode })); return id; });
+      const lands = [0, 1].map((i) => make('polity', `Manyland ${i}`));
+      s.set({ selection: null, multi: null, designAll: null });
+      return { towns, lands };
+    });
+    await page.getByTestId('studio-looks').click();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ stageAlone: false, lookPart: 'dot' }); s.setCamera({ ...s.camera, lon: -144, lat: -40, zoom: 4.5, rotation: 0, projection: 'equirectangular' }); });
+    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastCities.filter((c: any) => c.name.startsWith('Manytown')).length === 4);
+    const at = (i: number) => page.evaluate((lon) => (window as any).__mapmaker.lonLatToPage(lon, -40) as [number, number], -150 + i * 4);
+    const press = async (i: number, key?: 'Control') => { const [x, y] = await at(i); if (key) await page.keyboard.down(key); await page.mouse.click(x, y); if (key) await page.keyboard.up(key); };
+    const chosen = () => store('s.multi ? [...s.multi.ids].sort() : s.selection ? [s.selection.id] : []') as Promise<string[]>;
+    const looks = () => store('JSON.stringify(s.world.all("entity").map((e) => [e.id, e.color, e.style]).sort())') as Promise<string>;
+    const label = () => store('s.undoNow().undoLabel') as Promise<string>;
+    const style = (id: string) => store(`JSON.parse(s.world.get('entity', '${id}').style || '{}')`) as Promise<any>;
+    const n = await store('s.world.all("entity").filter((e) => e.type_id === "settlement").length') as number;
+    // All cities from the one pressed; its dot's size changed on each, in one step; undone whole.
+    await press(0);
+    assert.deepEqual(await chosen(), [ids.towns[0]]);
+    const was = await looks();
+    await page.getByTestId('look-change').selectOption({ label: `All ${n} cities` });
+    assert.equal(await page.getByTestId('looks-multi-count').innerText(), `${n} cities`);
+    await page.getByTestId('city-own-dot-size-slide').focus();
+    await page.keyboard.press('ArrowRight');
+    // (The slider's change is taken on the next frame.)
+    for (let i = 0; i < 40 && (await label()) !== `${n} cities: Dot size`; i++) await page.waitForTimeout(50);
+    assert.equal(await label(), `${n} cities: Dot size`);
+    for (const id of ids.towns) assert.ok((await style(id)).cityLook.dotSize > 1, 'each of them larger');
+    await page.keyboard.press('Control+z');
+    for (let i = 0; i < 60 && (await looks()) !== was; i++) await page.waitForTimeout(50);
+    assert.equal(await looks(), was, 'as it was before');
+    // Escape: back to the one. Ctrl and a press adds and takes out; Shift and a drag takes those in the box.
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await chosen(), [ids.towns[0]]);
+    await press(1, 'Control'); await press(2, 'Control');
+    assert.deepEqual(await chosen(), ids.towns.slice(0, 3).sort());
+    await press(1, 'Control');
+    assert.deepEqual(await chosen(), [ids.towns[0], ids.towns[2]].sort());
+    const [x0, y0] = await at(1), [x1] = await at(3);
+    await page.keyboard.down('Shift');
+    await page.mouse.move(x0 - 15, y0 - 25); await page.mouse.down(); await page.mouse.move(x1 + 15, y0 + 25, { steps: 4 }); await page.mouse.up();
+    await page.keyboard.up('Shift');
+    assert.deepEqual(await chosen(), ids.towns.slice(1).sort(), 'the cities in the box');
+    // One with a size of its own: said; a colour leaves it alone; pressed, all have the first one's.
+    await page.evaluate((id) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.setCityLook(w, id, { dotSize: 2 })); }, ids.towns[2]);
+    assert.equal(await page.getByTestId('they-differ').count(), 1);
+    await page.locator('.lk-body input[type=color]').first().fill('#12ab34');
+    assert.equal((await style(ids.towns[2])).cityLook.dotSize, 2, 'its own size kept');
+    assert.equal(await store(`s.world.get('entity', '${ids.towns[3]}').color`), '#12ab34');
+    await page.getByTestId('they-differ').click();
+    const sizes = await Promise.all(ids.towns.slice(1).map(async (id) => (await style(id)).cityLook?.dotSize ?? 1));
+    assert.equal(new Set(sizes).size, 1, `one size (${sizes})`);
+    await h.screenshot('looks-many-cities');
+    // Countries by the filter and Ctrl+A; a border for both, then found again as a set.
+    await page.getByTestId('list-filter-countries').fill('Manyland');
+    assert.equal(await page.getByTestId('choose-listed-countries').innerText(), 'Choose all 2');
+    await page.getByTestId('list-filter-countries').press('Control+a');
+    assert.deepEqual(await chosen(), [...ids.lands].sort());
+    await page.getByTestId('part-border').first().click();
+    await page.getByTestId('own-border-ready-dashed').click();
+    for (const id of ids.lands) assert.equal((await style(id)).border.dash, 'dashed');
+    await page.keyboard.press('Escape');
+    await page.getByTestId('look-change').selectOption({ label: 'All 2 with this border' });
+    assert.deepEqual(await chosen(), [...ids.lands].sort());
+    // A city with them: the parts they share, and one kind of them taken.
+    await page.evaluate(([a, b, c]) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: a }, multi: { kind: 'entity', ids: [a, b, c] } }), [ids.lands[0], ids.lands[1], ids.towns[0]]);
+    assert.equal(await page.getByTestId('looks-multi-count').innerText(), '2 countries, 1 city');
+    assert.equal(await page.getByTestId('look-strip').locator('button').count(), 2);
+    await page.getByTestId('look-change').selectOption({ label: 'Only the 2 countries' });
+    assert.deepEqual(await chosen(), [...ids.lands].sort());
+    // Deleted together, one step; brought back.
+    await page.locator('.stage-name').first().click();
+    await page.keyboard.press('Delete');
+    assert.equal(await store(`!!s.world.get('entity', '${ids.lands[0]}') || !!s.world.get('entity', '${ids.lands[1]}')`), false);
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction((id) => !!(window as any).__mapmaker.store.world.get('entity', id), ids.lands[0]);
+    assert.equal(await store(`!!s.world.get('entity', '${ids.lands[0]}') && !!s.world.get('entity', '${ids.lands[1]}')`), true);
+    await page.getByTestId('list-filter-countries').fill('');
+    for (let i = 0; i < 100 && (await store('s.journal.head') as number) > before; i++) { await page.evaluate(() => (window as any).__mapmaker.store.undo()); await page.waitForTimeout(40); }
+    assert.equal(await store('s.journal.head'), before, 'all undone');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('Looks of border changes with names (D7004): one made on the page, worn by the whole project and five events, given three ways; changed for all, one keeping its own; as the look again; where it is used; the Library; a shot; deleted; undone, redone, opened again', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await store('s.journal.head')) as number;

@@ -96,19 +96,19 @@ export function CharacterIconSection({ id, city }: { id: string; city?: boolean 
         </div>
       )}
       {/* (looks-124) The round marker has a size too. */}
-      {!icon && !city && <Row label="Size (%)"><Percent value={markerSize} min={0.3} max={4} def={1} onCommit={(v) => editLook((wd) => cmd.setEntityStyle(wd, id, { markerSize: v }))} testId="marker-size" /></Row>}
+      {!icon && !city && <Row label="Size (%)" set={['style', 'markerSize']}><Percent value={markerSize} min={0.3} max={4} def={1} onCommit={(v) => editLook((wd) => cmd.setEntityStyle(wd, id, { markerSize: v }))} testId="marker-size" /></Row>}
       {icon && <>
-        <Row label="Look"><select value={icon.look ?? 'plain'} onChange={(ev) => save({ ...icon, look: ev.target.value as 'plain' | 'badge' })} data-testid="icon-look">
+        <Row label="Look" set={['style', 'icon', 'look']}><select value={icon.look ?? 'plain'} onChange={(ev) => save({ ...icon, look: ev.target.value as 'plain' | 'badge' })} data-testid="icon-look">
           <option value="plain">The icon itself, in its colour</option>
           <option value="badge">On a disc of its colour</option>
         </select></Row>
-        <Row label="Size (%)">
+        <Row label="Size (%)" set={['style', 'icon', 'size']}>
           <Keyed path={['style', 'icon', 'size']} value={icon.size ?? 1} label="Marker size" testId="icon-size">
           <input type="range" min={50} max={300} step={10} value={sizeDrag ?? Math.round((icon.size ?? 1) * 100)} onChange={(ev) => size(Number(ev.target.value))}
             onPointerUp={commitSize} onKeyUp={commitSize} onBlur={commitSize} data-testid="icon-size" />
           </Keyed><span className="muted">{sizeDrag ?? Math.round((icon.size ?? 1) * 100)}</span>
         </Row>
-        {!city && <Row label="Faces" title="Whether it faces where it travels"><select value={icon.turn ?? 'auto'} onChange={(ev) => save({ ...icon, turn: ev.target.value as NonNullable<cmd.CharacterIcon['turn']> })} data-testid="icon-turn">
+        {!city && <Row label="Faces" title="Whether it faces where it travels" set={['style', 'icon', 'turn']}><select value={icon.turn ?? 'auto'} onChange={(ev) => save({ ...icon, turn: ev.target.value as NonNullable<cmd.CharacterIcon['turn']> })} data-testid="icon-turn">
           <option value="auto">{def ? (def.turn === 'rotate' ? 'Auto: turns' : def.turn === 'mirror' ? 'Auto: flips east–west' : 'No (a sign stays upright)') : 'No'}</option>
           <option value="rotate">Turns to face the way it goes</option>
           <option value="mirror">Faces east or west, the way it goes</option>

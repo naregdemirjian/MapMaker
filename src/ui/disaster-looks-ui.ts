@@ -4,7 +4,8 @@
 // the date passes its moment going forward, or when "Play" is pressed. Kept here, not in the store: it is this area's.
 import { store } from './store.ts';
 import { compare, type Instant } from '../core-time/index.ts';
-import { playLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
+import { playLooks, playSetLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
+import { setStrikes } from '../domain/disaster-sets.ts';
 import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
 import { daysBetween } from '../domain/fields.ts';
 import type { LookChange } from '../domain/disasters.ts';
@@ -67,6 +68,27 @@ export function ctrlClickStrike(at: [number, number] | null, nearRad: number): b
   toggleChosen(th.id);
   return true;
 }
+/**
+ * (D13002) The mark of a brushed set that is chosen: a thin ring round each of its strikes that has struck by the date
+ * viewed and lies in the picture (a few hundred at most: of more, every so-many-th).
+ */
+export function setMark(ctx: CanvasRenderingContext2D, th: DisasterThing, time: Instant, toScreen: (lon: number, lat: number) => [number, number] | null | undefined, width: number, height: number, colour = '#ffd166'): void {
+  if (!th.set || !th.t) return;
+  const s = setStrikes(th.set), age = daysBetween(th.t, time), seen: Array<[number, number]> = [];
+  for (let j = 0; j < s.n; j++) {
+    if (s.delay[j] > age) continue;
+    const q = toScreen(s.lon[j], s.lat[j]);
+    if (q && q[0] >= -12 && q[1] >= -12 && q[0] <= width + 12 && q[1] <= height + 12) seen.push([q[0], q[1]]);
+  }
+  const step = Math.max(1, Math.ceil(seen.length / 400));
+  ctx.save();
+  for (const [color, w] of [['rgba(0, 0, 0, 0.55)', 3.5], [colour, 1.5]] as const) {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+    for (let i = 0; i < seen.length; i += step) { ctx.moveTo(seen[i][0] + 11, seen[i][1]); ctx.arc(seen[i][0], seen[i][1], 11, 0, Math.PI * 2); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 /** The mark of a strike chosen together with others: a ring round it. */
 export function chosenMark(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
@@ -77,7 +99,15 @@ export function chosenMark(ctx: CanvasRenderingContext2D, x: number, y: number):
 let running = false;
 /** Sets strikes' seconds going on the working map, and keeps the map drawn while they run. */
 export function playStrikes(ids: Iterable<string>): void {
-  playLooks(ids);
+  const w = store.world, all = w ? disasterThings(w) : null, singles: string[] = [];
+  for (const id of ids) {
+    const th = all?.get(id);
+    if (!th?.set || !th.t) { singles.push(id); continue; }
+    // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment, those yet to strike by the date viewed left out.
+    const s = setStrikes(th.set), age = daysBetween(th.t, store.time), over = s.span > 0 ? Math.min(7, 2.5 + s.n / 150) : 0;
+    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN));
+  }
+  playLooks(singles);
   if (running || typeof requestAnimationFrame === 'undefined') return;
   running = true;
   const step = () => {
@@ -116,10 +146,18 @@ function watch(): void {
   if (!was || was.spaceId !== store.spaceId || compare(t, was.t) <= 0 || store.shotId) return;
   const flowing = store.timePlaying || performance.now() - store.timeDraggedAt < 400;
   const ids: string[] = [];
+  let sets = false;
   for (const th of disasterThings(w).values()) {
     if (th.kind !== 'nuclear' || th.spaceId !== store.spaceId || !th.t || !th.look?.appearance) continue;
-    if (compare(th.t, was.t) > 0 && compare(th.t, t) <= 0 && (flowing || daysBetween(th.t, t) <= 2)) ids.push(th.id);
+    if (th.set) {
+      // (D13002) Each strike of a set as the date passes its own moment; after a jump over the whole of it, played over as it fell.
+      const s = setStrikes(th.set), a0 = daysBetween(th.t, was.t), a1 = daysBetween(th.t, t);
+      if (a1 < 0 || a0 >= s.span || !(flowing || a1 - s.span <= 2)) continue;
+      if (!flowing && a0 < 0 && a1 >= s.span) { ids.push(th.id); continue; }
+      playSetLooks(th.id, s.n, (j) => (s.delay[j] > a0 && s.delay[j] <= a1 ? 0 : NaN));
+      sets = true;
+    } else if (compare(th.t, was.t) > 0 && compare(th.t, t) <= 0 && (flowing || daysBetween(th.t, t) <= 2)) ids.push(th.id);
   }
-  if (ids.length) playStrikes(ids);
+  if (ids.length || sets) playStrikes(ids);
 }
 if (typeof window !== 'undefined') { store.subscribeLive(watch); store.subscribe(watch); }
