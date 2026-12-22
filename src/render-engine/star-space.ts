@@ -215,7 +215,7 @@ export class StarSpace {
         // The old picture's points to the new picture's: through the map and back, after the old picture's own scale.
         const T = [a[0] * i[0] + a[2] * i[1], a[1] * i[0] + a[3] * i[1], a[0] * i[2] + a[2] * i[3], a[1] * i[2] + a[3] * i[3], a[0] * ie + a[2] * jf + a[4], a[1] * ie + a[3] * jf + a[5]];
         const sx = k.scale[0], sy = k.scale[1], lay: SpaceLayers['lay'] = [T[0] * sx, T[1] * sx, T[2] * sy, T[3] * sy, T[4], T[5]];
-        spaceMeter.carried = true; spaceMeter.ms = 0; spaceMeter.frames++;
+        spaceMeter.carried = true; spaceMeter.frames++;
         this.lastApproximate = true;
         return { ...k.layers, lay, approximate: true };
       }
@@ -312,7 +312,7 @@ export class StarSpace {
     const n = this.now, card = this.card;
     this.now = null;
     if (!n || !card) return;
-    if (n.t0 < 0) { spaceMeter.ms = 0; return; }
+    if (n.t0 < 0) return;   // the kept picture was used again: the time shown stays that of the frame last worked out
     const gl = card.gl;
     // (Reading one point waits for the card to be done.)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

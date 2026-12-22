@@ -180,6 +180,9 @@
 .star-screen .look-reset.none { visibility: hidden; }
 .star-screen .look-warn { margin: 4px 0; padding: 4px 8px; border-left: 3px solid var(--accent2); background: var(--panel2); border-radius: 0 6px 6px 0; font-size: 12px; }
 .star-screen .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 0 4px; }
+/* (D6005) The gallery's headings: plain, small, a hairline under them. */
+.star-screen .theme-family { margin: 16px 0 0; padding: 0 0 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.star-screen .theme-family + .theme-grid { margin-top: 8px; }
 .star-screen .theme-card { border: 1px solid var(--line); border-radius: 3px; padding: 8px; background: var(--panel2); }
 .star-screen .theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .star-screen .theme-pick { display: block; width: 100%; padding: 0; border: none; background: var(--black); border-radius: 3px; overflow: hidden; cursor: pointer; }
