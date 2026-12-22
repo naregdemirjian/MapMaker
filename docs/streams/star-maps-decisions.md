@@ -55,4 +55,13 @@ chose it last"; and: "remove the whole tilt and turn thing, the camera should be
 drawn from above and from below, only what is inside the line); by hand a shape corner by corner, a border point dragged
 (lands where it is dropped) and one added.
 
-**Kept, knowingly**: a shot's camera still has its two numbers, Turn and Tilt: they set a film's view exactly, beside the hand.
+**Kept, knowingly** (until D6002): a shot's camera still has its two numbers, Turn and Tilt.
+
+## D6002 (22 December 2026): a star map's shot has no Turn and Tilt boxes either
+
+**Why.** The user, asked whether the two boxes in Shots should go as well: "yep do what you must".
+
+**What.** The Turn and Tilt boxes are gone from a star map's shot: its view is set by hand on the picture (drag turns, right-drag
+moves, the wheel zooms, the middle button flies), then stored at a key. Map puts a turned view straight again. The quick moves
+(Turn left, Lay back, ...) stay, and the keys' words still say how each view is turned. A shot of the Earth or of another planet
+opened on this screen keeps its Turn box: there it is the only way to turn. Shots kept with their numbers play as they did.

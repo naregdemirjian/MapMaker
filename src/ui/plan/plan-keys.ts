@@ -10,6 +10,7 @@ import { store } from '../store.ts';
 import { boxUntouched, handStops } from './map-hand.ts';
 import { findInNotes, nextFrom, nextNote, notesFull, planBack, planNow, planSaved } from './plan.ts';
 import './rest.ts';
+import { timeBoxUntouched, timeStops } from './time-hand.ts';
 import { mapAloneKey, onTurn, planAlone, planning, sidesNow, turnKeyDown, turnKeyUp, turnsOver, WORK_WINDOW, writeOn } from './turn.ts';
 
 /** A field for a folder's path, where \ is a letter. */
@@ -42,7 +43,7 @@ function key(e: KeyboardEvent): 'used' | 'mine' | null {
   // (An unfinished letter of a script written with several keys is the box's own.)
   if (e.isComposing) return null;
   // (A border drawn by mistake, its name waited for: the border is what is taken back.)
-  if (mod && (k === 'z' || (k === 'y' && !e.shiftKey)) && (!field || note || boxUntouched())) { planBack(k === 'y' || e.shiftKey); return 'used'; }
+  if (mod && (k === 'z' || (k === 'y' && !e.shiftKey)) && (!field || note || boxUntouched() || timeBoxUntouched())) { planBack(k === 'y' || e.shiftKey); return 'used'; }
   if (mod && e.key === 'Enter' && !e.repeat) { if (e.shiftKey) nextFrom(); else nextNote(); return 'used'; }
   if (mod && !e.shiftKey && k === 'k') { const box = document.querySelector<HTMLInputElement>('.studio-bar .search input'); if (box) box.focus(); else store.set({ palette: true }); return 'used'; }
   if (mod && !e.shiftKey && k === 'f') { document.querySelector<HTMLInputElement>('.plan-find')?.focus(); return 'used'; }
@@ -58,7 +59,7 @@ function key(e: KeyboardEvent): 'used' | 'mine' | null {
     return field ? null : 'mine';
   }
   if (e.key === 'Escape') {
-    if (handStops()) return 'used';
+    if (handStops() || timeStops()) return 'used';
     const p = planNow();
     if (field && !note && !t?.matches('.plan-find')) return null;
     if (p.find) findInNotes(''); else if (p.full) notesFull(false); else if (sidesNow().alone) planAlone(false);

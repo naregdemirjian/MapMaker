@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D669** (22 December): Plan mode's stage 4, planned events on the timeline, in rows of their own under the tracks: the rules in
+  `src/domain/plan-time.ts` (what time a place means at a zoom, how it is said), the rows in `timeline-layout.ts` (`layoutPlanned`),
+  the hand in `src/ui/plan/time-hand.ts`, the picture in `PlanOnTimeline.tsx`; `beforeNotes` and `leadingTo` take several hands now.
 - **D668** (22 December): Plan mode's stage 3, drawing on the map: words, arrows, borders, countries, names and colours on a note's
   own map, on a copy of the project's parcels (`src/domain/plan-map.ts`: `PlanGround`, `PlanView`; `plan-line.ts` what a drawn line
   is; `plan-land.ts` land of no one; the hand and the picture: `src/ui/plan/{map-hand,PlanOnMap,ground,small}`). Names on maps with
