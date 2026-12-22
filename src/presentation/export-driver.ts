@@ -549,7 +549,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const ls = lookStyles(shot);
   // (Names keep clear of the frame's texts, in every pass: the texts lie over all of them, D178.)
   const keepOut = labels || cities ? overlayKeepOut(world, shot, frame, t, width, height, view, engine) : undefined;
-  return { view, t, ls, options: { passes, transparent, layerIds: def.layerId ? [def.layerId] : visibleLayers(world, shot), basemap, transitions: transitionOptions(shot, frame), mediaSeconds: frame / shot.fps, mediaChannel: 'export', trails: !!shot.trails, trailsSince: trailsStart(shot), layout: { labels, cities }, show: { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) }, terrain, style: ls?.style, basemapStyle: ls?.basemap, keepOut } };
+  return { view, t, ls, options: { passes, transparent, layerIds: def.layerId ? [def.layerId] : visibleLayers(world, shot), ...(def.layerId ? { clockLayers: visibleLayers(world, shot) } : {}), basemap, transitions: transitionOptions(shot, frame), mediaSeconds: frame / shot.fps, mediaChannel: 'export', trails: !!shot.trails, trailsSince: trailsStart(shot), layout: { labels, cities }, show: { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) }, terrain, style: ls?.style, basemapStyle: ls?.basemap, keepOut } };
 }
 
 let measuring: CanvasRenderingContext2D | null = null;

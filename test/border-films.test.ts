@@ -10,7 +10,7 @@ import { gregorian, add, addMs, compare, diffMs, instant, fromJSONValue, toJSONV
 import { defaultShot, timeAt, dateAt, dateShows, overlaysAt, textBoxState, screenSecondsSince, shotTransitions, DEFAULT_TEXT_BOX, DEFAULT_TRANSITIONS, type ShotSettings } from '../src/presentation/sequence.ts';
 import { standingFrames, standingNeeded, datesWithin, STAND_BEFORE, REST_AFTER, FOR_THE_DATES } from '../src/presentation/film-standing.ts';
 import { movingFilm, filmNow, filmOver, filmBack, broughtUpToDate, eventsOver, justAfter, secondsFor, standBy, wholeSeconds, changesIn } from '../src/presentation/film-moves.ts';
-import { transitionOptions, visibleLayers } from '../src/presentation/export-driver.ts';
+import { frameSetup, layerPassDefs, transitionOptions, visibleLayers } from '../src/presentation/export-driver.ts';
 import { MapRenderer } from '../src/render-engine/map-renderer.ts';
 import type { TransitionSpec } from '../src/temporal-engine/engine.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
@@ -298,6 +298,44 @@ test('what set off before a film begins is done, and waits for no other', () => 
   for (let f = 0; f < film.frames; f += 6) assert.ok(!r.movesAt(w, engine, spaceId, layers, timeAt(film, f), transitionOptions(film, f)).some((m) => plainOne.includes(m.effectId)), `frame ${f}`);
   assert.ok(seen(w, engine, film).rests >= 1 - 1.5 / 24);
   assert.ok(film.frames < 24 * 12, `no long wait at its end: ${film.frames / 24} s`);
+});
+
+test('a fast film: who marches with a front stays with it, and nothing on the map turns back; the date keeps the film\'s', () => {
+  // (Twelve steps two months apart in a film of twenty years: the borders are shown up to a second and a half behind the dates.)
+  const days = Array.from({ length: 12 }, (_, i) => 3600 + 60 * i), { w, engine, spaceId, evs } = strips(days);
+  const general = cmd.createEntity(w, { type_id: 'character', name: 'The general' }).result;
+  cmd.placeCharacter(w, { spaceId, entity: general, lon: 1, lat: 2.5, mode: { kind: 'change', t: on(100) }, arrive: 'travel' });
+  days.forEach((d, k) => cmd.placeCharacter(w, { spaceId, entity: general, lon: 3 + 2 * k, lat: 2.5, mode: { kind: 'change', t: on(d) }, arrive: 'travel' }));
+  const steps = evs.map((ev) => w.all('effect').find((f) => f.event_id === ev && f.kind === 'assign')!.id);
+  const film = movingFilm(w, engine, plain(spaceId, 0, 7300, 10)), r = new MapRenderer(), layers = visibleLayers(w, film);
+  const lonAt = (t: Instant) => engine.charactersAt(spaceId, t).find((c) => c.entity === general)!.lon;
+  let last: Instant | null = null, behind = 0, lead = 0, leadByDate = 0;
+  for (let f = 0; f < film.frames; f++) {
+    const t = timeAt(film, f), o = transitionOptions(film, f), at = r.shownAt(w, engine, spaceId, layers, t, o);
+    assert.ok(compare(at, t) <= 0, 'never ahead of the film');
+    if (last) assert.ok(compare(at, last) >= 0, `frame ${f}: the map never turns back`);
+    last = at;
+    behind = Math.max(behind, diffMs(at, t) / 864e5);
+    if (f === film.frames - 1) assert.equal(at, t, 'caught up by the last frame');
+    const going = r.movesAt(w, engine, spaceId, layers, t, o).map((m) => steps.indexOf(m.effectId)).filter((k) => k >= 0);
+    if (!going.length) continue;
+    // (How many steps he stands ahead of the last one on its way: none, he is where it goes to.)
+    const end = 3 + 2 * Math.max(...going);
+    lead = Math.max(lead, (lonAt(at) - end) / 2); leadByDate = Math.max(leadByDate, (lonAt(t) - end) / 2);
+  }
+  assert.ok(behind > 300, `the borders run behind the dates here (${Math.round(behind)} days)`);
+  assert.ok(leadByDate > 4, `by the film's date he would be ${leadByDate.toFixed(1)} steps ahead of his front`);
+  assert.ok(lead < 1, `he is with it (${lead.toFixed(2)} steps ahead at most)`);
+  // A film made before, and one told to keep to the dates: everything by the film's date.
+  for (const st of [{ ...film, standing: undefined, transitions: { ...film.transitions!, inTurn: undefined } }, { ...film, transitions: { ...film.transitions!, fast: 'dates' as const } }] as ShotSettings[]) {
+    for (let f = 0; f < st.frames; f += 5) { const t = timeAt(st, f); assert.equal(r.shownAt(w, engine, spaceId, layers, t, transitionOptions(st, f)), t); }
+  }
+  // An export's pass of one layer alone is told by all the film's layers how far behind it is.
+  const marks = cmd.createLayer(w, spaceId, 'Battles', 'point').result, pass = layerPassDefs(w, film).find((d) => d.layerId === marks);
+  assert.ok(pass, 'a pass of its own for the layer');
+  const { options } = frameSetup(w, film, 100, pass, 480, 270);
+  assert.deepEqual(options.layerIds, [marks]);
+  assert.deepEqual(options.clockLayers, visibleLayers(w, film));
 });
 
 test('films of random histories: every change is seen moving, the borders stand before the first and rest after the last', () => {

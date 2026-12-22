@@ -219,6 +219,8 @@ export interface RenderOptions {
   passes: Set<PassName>;
   transparent: boolean;
   layerIds: string[]; // partition layers to draw, bottom to top
+  /** (D9008) The layers of the whole picture, where only one of them is drawn (an export's pass of its own): how far a fast film's map is behind its dates is told by all of them. */
+  clockLayers?: readonly string[];
   style?: MapStyle;
   /** The colours of the land, lakes and coast (a shot's look, D108); absent: the usual ones. */
   basemapStyle?: BasemapStyle;
@@ -2687,9 +2689,11 @@ export class MapRenderer {
       } };
     }
 
+    // (D9008) What stands and moves on the land is shown with the borders, where a fast film shows those a little behind its dates.
+    const tm = this.shownAt(world, engine, spaceId, opts.clockLayers ?? opts.layerIds, t, opts.transitions);
     // Each name as it is at this moment (names can change over time); colours, fills and labels with their group's
     // looks laid under their own (D237).
-    const entities = new Map(world.all('entity').map((e0) => { const e = lookedEntity(world, e0), n = engine.nameAt(e.id, t); return [e.id, n ? { ...e, name: n } : e]; }));
+    const entities = new Map(world.all('entity').map((e0) => { const e = lookedEntity(world, e0), n = engine.nameAt(e.id, tm); return [e.id, n ? { ...e, name: n } : e]; }));
     this.people = entities;
     this.mediaSeconds = opts.mediaSeconds ?? 0;
     this.fxDay = t.day + t.ms / 864e5; this.fxLight = mapLightOf(world.get('map_space', spaceId));
@@ -2814,7 +2818,7 @@ export class MapRenderer {
       }
       const tg = this.transitionGroups(view, sheet, sp, arr, snap, states, lookOf, { engine, spaceId, layerId, clock });
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
-      const wars = ls.fronts ? warsAt(world, engine, t, ls.fronts) : [];
+      const wars = ls.fronts ? warsAt(world, engine, tl, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
       for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
@@ -3368,9 +3372,9 @@ export class MapRenderer {
     // Country labels and city names are placed together: they move apart where they would overlap,
     // and where they cannot the one with less priority is hidden (larger countries, then smaller
     // ones, then cities).
-    const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, t, entities) : [];
+    const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, tm, entities) : [];
     this.placedTexts = null; this.lastNames = []; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
-    if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, opts.passes.has('characters') ? this.characterDots(view, engine, spaceId, t, entities) : []);
+    if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, opts.passes.has('characters') ? this.characterDots(view, engine, spaceId, tm, entities) : []);
     // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
     // (D567, looks-93) Drawings by hand on a layer itself: over the whole map, cut by no border, under the names; shown
@@ -3384,7 +3388,7 @@ export class MapRenderer {
         ctx.restore();
       }
     }
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.peopleApart ? opts.layerIds.filter((id) => world.get('layer', id)?.kind !== 'point') : opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, tm, opts.peopleApart ? opts.layerIds.filter((id) => world.get('layer', id)?.kind !== 'point') : opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
     else this.lastFeatures = [];
     // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
     if (flatHere) {
@@ -3401,7 +3405,7 @@ export class MapRenderer {
     this.lastCityItems = cities;
     this.lastCharacters = [];
     this.lastTrails = 0;
-    if (opts.passes.has('characters') && !opts.peopleApart) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null);
+    if (opts.passes.has('characters') && !opts.peopleApart) this.drawCharacters(ctx, view, engine, spaceId, tm, entities, !!opts.trails, opts.trailsSince ?? null);
     ctx.restore();
   }
 
@@ -4772,6 +4776,17 @@ export class MapRenderer {
     if (!tr.earlier || !this.pacing) return 0;
     return this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], tr, eventSecondsOf(world), eventLooksOf(world), world.arrangements.get(spaceId) ?? null, true).behind ?? 0;
   }
+  /**
+   * (D9008) The moment at which what stands and moves on the land is shown (cities, characters, names, areas, lines and
+   * points): the borders' own, where a fast film shows them a little behind its dates, so that a general marches with
+   * his front and a town stands on its own side's land. The film's date and its texts, and disasters, keep the date.
+   */
+  shownAt(world: World, engine: Engine, spaceId: string, layerIds: readonly string[], t: Instant, opts?: ShotTransitionOptions): Instant {
+    if (!opts?.earlier || !this.pacing || !Number.isFinite(t.day)) return t;
+    let behind = 0;
+    for (const id of layerIds) { const l = world.get('layer', id); if (l?.space_id === spaceId && l.kind === 'partition') behind = Math.max(behind, this.flowBehindAt(world, engine, spaceId, id, opts)); }
+    return behind > 1e-3 ? opts.earlier(behind).t : t;
+  }
   /** (D9006) How far behind the dates each film's flow is: by the history's state, the layer and the film's clock. */
   private flowLags = new Map<string, { anchor: Instant | null; lag: Lag }>();
   /** (D9006) A run of steps keeps a steady pace, and a fast film flows. Off: as step 4 drew (for pictures and tests). */
@@ -5453,8 +5468,9 @@ export class MapRenderer {
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
     // same view of it the whole frame, names included, is the one drawn last.
     // (D7010) Points stand upright over the sphere, their names readable, and can be pressed there.
-    const points = opts.passes.has('features') ? opts.layerIds.filter((id) => { const l = world.get('layer', id); return l?.kind === 'point' && l.space_id === spaceId && engine.featuresAt(id, t).length > 0; }) : [];
-    const still = !reuse && !points.length && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
+    const tm = this.shownAt(world, engine, spaceId, opts.clockLayers ?? opts.layerIds, t, opts.transitions);
+    const points = opts.passes.has('features') ? opts.layerIds.filter((id) => { const l = world.get('layer', id); return l?.kind === 'point' && l.space_id === spaceId && engine.featuresAt(id, tm).length > 0; }) : [];
+    const still = !reuse && tm === t && !points.length && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
       && Object.values(inner.lastParts).every((v) => v === 'kept') && !this.timeMoves(world, spaceId);
     const pictureKey = `${steady}|${engine.stretchOf(t)}|${pw}x${ph}|${lonMid}|${latMid}|${perRad}`;
     const frameKey = `${pictureKey}|${W}x${H}|${cx}|${cy}|${R}|${lon0}|${lat0}|${roll}`;
@@ -5526,11 +5542,11 @@ export class MapRenderer {
       const people = opts.passes.has('characters'), entities = people ? inner.people : null;
       const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
       this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.peopleLetters = inner.peopleLetters; this.placedTexts = null; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
-      this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, t, entities, onFace) : []);
-      if (points.length) this.drawFeatures(ctx, view, null, world, engine, spaceId, t, points, view.unit, null, () => {}, onFace);
+      this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, tm, entities, onFace) : []);
+      if (points.length) this.drawFeatures(ctx, view, null, world, engine, spaceId, tm, points, view.unit, null, () => {}, onFace);
       if (opts.passes.has('cities')) this.drawCities(ctx, cities, view.unit);
       if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, view.unit);
-      if (entities) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null, onFace);
+      if (entities) this.drawCharacters(ctx, view, engine, spaceId, tm, entities, !!opts.trails, opts.trailsSince ?? null, onFace);
       ctx.restore();
       this.lastLabels = labels;
       this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));

@@ -13,6 +13,10 @@
 //   last     how long the last change takes, from its first land to its last (0: it is done at once)
 //   rests    how long the finished map is then shown
 //   unseen   changes on the film's dates that no frame shows under way (between a twentieth and nineteen twentieths taken)
+// And of a fast war (twelve steps in two years of twenty), with a general marching along and a town founded with every third step:
+//   ahead    how far the general stands beyond his side's land, at most (degrees; a step is 2)
+//   towns    how long a town stands on land its side has not taken yet, at most (seconds)
+//   apart    how far he stands from his place in the whole picture when his pass is exported alone (pixels)
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,6 +26,8 @@ process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const KEPT = join(dirname(fileURLToPath(import.meta.url)), 'border-films.score.json');
 const keep = process.argv.includes('--keep'), table = process.argv.includes('--table'), framesTo = process.argv.find((a) => a.startsWith('--frames='))?.slice(9);
 interface Mark { seconds: number; stands: number | null; last: number; rests: number; changes: number; unseen: number }
+interface War { ahead: number; towns: number; apart: number }
+interface Score { films: Record<string, Mark>; war: War | null }
 
 /** A change: its date, its land (degrees from the history's corner), who gains it, how it is recorded as moving, the end of its event. */
 interface Change { at: [number, number, number]; box: [number, number, number, number]; to: string; how?: unknown; end?: [number, number, number] }
@@ -53,9 +59,16 @@ const HISTORIES: History[] = [
     ],
   },
 ];
+/** A war of two years in twenty: twelve steps two months apart; a first and a last change years away from it. */
+const WAR: History = {
+  name: 'A war of two years', size: [36, 12],
+  start: [{ owner: 'West', color: BLUE, box: [0, 0, 5, 12] }, { owner: 'Middle', color: GREY, box: [5, 0, 34, 12] }, { owner: 'East', color: RED, box: [34, 0, 36, 12] }],
+  changes: [{ at: [1941, 5, 1], box: [5, 0, 6, 12], to: 'West' }, ...Array.from({ length: 12 }, (_, i) => ({ at: [1950 + Math.floor(i / 6), ((2 * i) % 12) + 1, 10] as [number, number, number], box: [6 + 2 * i, 0, 8 + 2 * i, 12] as [number, number, number, number], to: 'West' })), { at: [1961, 5, 1], box: [30, 0, 34, 12], to: 'West' }],
+};
 
 const h = new Harness('border-films', Number(process.env.MAPMAKER_E2E_PORT ?? 4475));
 const score: Record<string, Mark> = {};
+let war: War | null = null;
 try {
   await h.open();
   const { page } = h;
@@ -205,15 +218,67 @@ try {
     }
   });
 
+  await h.step('A fast war with a general and new towns: how far they stand from their front', async () => {
+    const evs = await begin(WAR);
+    await page.evaluate(({ H, evs: ids }) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, LON = 84, LAT = 62;
+      const when = ([year, month, day]: number[]) => B.gregorian.fromCivil({ year, month, day });
+      const general = s.execute((w: any) => B.commands.createEntity(w, { type_id: 'character', name: 'The general', color: '#ffffff' }));
+      const stand = (x: number, t: unknown) => s.execute((w: any) => B.commands.placeCharacter(w, { spaceId: s.spaceId, entity: general, lon: LON + x, lat: LAT, mode: { kind: 'change', t }, arrive: 'travel' }));
+      stand(4, when([1940, 1, 1]));
+      H.changes.slice(1, 13).forEach((c: any, i: number) => {
+        stand(c.box[0] + 1, when(c.at));
+        if (i % 3 !== 2) return;
+        const id = s.execute((w: any) => B.commands.createEntity(w, { type_id: 'settlement', name: `Town ${i + 1}` }));
+        s.execute((w: any) => B.commands.setCityAlwaysShown(w, id, true));
+        s.execute((w: any) => B.commands.placeCharacter(w, { spaceId: s.spaceId, entity: id, lon: LON + c.box[0] + 1, lat: LAT - 3, mode: { kind: 'new', eventId: ids[i + 1] } }));
+      });
+    }, { H: WAR as any, evs });
+    await presenting();
+    const id = await made(() => page.getByTestId('new-shot-history').click());
+    war = await page.evaluate(({ film: film0, blue }) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, LON = 84, LAT = 56, W = 380, H = 140, PX = 10;
+      const kept = JSON.parse(s.world.get('sequence', film0).settings), now = B.borderMoves?.filmNow ? B.borderMoves.filmNow(s.world, s.engine, kept) : kept;
+      const cam = { lon: LON + 18, lat: LAT + 6, zoom: Math.log2((360 * (W / 38)) / (0.96 * W)), rotation: 0, projection: 'equirectangular' };
+      const film = { ...now, width: W, height: H, overlays: [], labels: false, graticule: false, eventsBox: undefined, camera: now.camera.map((k: any) => ({ ...k, camera: cam })) };
+      const cx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D, pass = (name: string) => ({ ...B.PASS_DEFS.find((d: any) => d.name === name) });
+      const land = new B.MapRenderer(), alone = new B.MapRenderer(), whole = new B.MapRenderer();
+      for (const r of [land, alone, whole]) r.quality = { ...B.EXPORT_QUALITY };
+      const draw = (r: any, name: string, f: number) => { cx.clearRect(0, 0, W, H); B.renderFrame(cx, r, s.world, s.engine, film, f, pass(name), W, H, null); };
+      const [br, bg, bb] = [1, 3, 5].map((i) => parseInt(blue.slice(i, i + 2), 16));
+      let ahead = 0, apart = 0, towns = 0;
+      const wrong = new Map<string, number>();
+      for (let f = 0; f < film.frames; f++) {
+        draw(land, 'fills', f);
+        const d = cx.getImageData(0, 0, W, H).data, isBlue = (x: number, y: number) => { const q = (Math.round(y) * W + Math.round(x)) * 4; return Math.abs(d[q] - br) + Math.abs(d[q + 1] - bg) + Math.abs(d[q + 2] - bb) < 40; };
+        draw(alone, 'characters', f);
+        const g = alone.lastCharacters[0], row = Math.round((13 - 6) * PX);
+        let front = 0;
+        for (let x = 1 * PX; x < 37 * PX; x++) if (isBlue(x, row)) front = x / PX - 1;
+        if (g) ahead = Math.max(ahead, g.lon - LON - front);
+        draw(alone, 'cities', f);
+        for (const c of alone.lastCities) { const n = isBlue(c.x, c.y) ? 0 : (wrong.get(c.entity) ?? 0) + 1; wrong.set(c.entity, n); towns = Math.max(towns, n / film.fps); }
+        if (g && f % 6 === 0) { draw(whole, 'all', f); const w = whole.lastCharacters[0]; apart = Math.max(apart, w ? Math.hypot(w.x - g.x, w.y - g.y) : 99); }
+      }
+      return { ahead, towns, apart };
+    }, { film: id, blue: BLUE });
+  });
+
   const fmt = (v: number | null) => (v === null ? '–' : v.toFixed(2));
   const md = ['# What a new film shows of its border changes', '', 'Made by `e2e/border-films.e2e.ts` (its head says what each measure is). Seconds of film.', '', '| Film | Long | Stands before the first | The last change takes | Rests at the end | Changes never seen moving |', '|---|---|---|---|---|---|',
-    ...Object.entries(score).map(([k, x]) => `| ${k} | ${fmt(x.seconds)} | ${fmt(x.stands)} | ${fmt(x.last)} | ${fmt(x.rests)} | ${x.unseen} of ${x.changes} |`)];
+    ...Object.entries(score).map(([k, x]) => `| ${k} | ${fmt(x.seconds)} | ${fmt(x.stands)} | ${fmt(x.last)} | ${fmt(x.rests)} | ${x.unseen} of ${x.changes} |`),
+    '', `A fast war (twelve steps in two years of twenty) in a film of the whole history: the general stands ${fmt(war!.ahead)} degrees beyond his side's land at most (a step is 2), a town ${fmt(war!.towns)} s on land not yet taken; exported alone he is ${fmt(war!.apart)} pixels from his place in the whole picture.`];
   writeFileSync(join(h.out, 'score.md'), md.join('\n') + '\n');
-  writeFileSync(join(h.out, 'score.json'), JSON.stringify(score, null, 1) + '\n');
+  const all: Score = { films: score, war };
+  writeFileSync(join(h.out, 'score.json'), JSON.stringify(all, null, 1) + '\n');
   console.log(md.join('\n'));
-  if (keep) { writeFileSync(KEPT, JSON.stringify(score, null, 1) + '\n'); console.log(`kept: ${KEPT}`); }
+  if (keep) { writeFileSync(KEPT, JSON.stringify(all, null, 1) + '\n'); console.log(`kept: ${KEPT}`); }
   if (!table) await h.step('Every new film stands a second, shows every change moving, gives the last its time and rests a second; none does worse than kept', async () => {
-    const off: string[] = [], was = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) as Record<string, Mark> : {};
+    const off: string[] = [], kept = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) as Score : { films: {}, war: null }, was = kept.films;
+    // (He goes where the step under way goes to: a step ahead of the land taken, at most. A town is founded as its step sets off.)
+    if (war!.ahead > 2.6 || war!.ahead > (kept.war?.ahead ?? 99) + 0.3) off.push(`the general stands ${fmt(war!.ahead)} degrees beyond his land`);
+    if (war!.towns > 0.6 || war!.towns > (kept.war?.towns ?? 99) + 0.13) off.push(`a town stands ${fmt(war!.towns)} s on land not yet taken`);
+    if (war!.apart > 0.01) off.push(`exported alone the general is ${fmt(war!.apart)} pixels from his place`);
     for (const [k, x] of Object.entries(score)) {
       if (!x.changes) continue;
       if (x.stands === null || x.stands < 0.95) off.push(`${k}: stands ${fmt(x.stands)} s`);
