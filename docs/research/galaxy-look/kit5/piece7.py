@@ -1,28 +1,29 @@
-# Round 6's fast loop: one piece of the galaxy (4 kpc at 8 pc a pixel), old light through the flow's dust alone, seen
-# from above, beside M51 and M83 at the same scale.  python3 piece7.py <out.jpg> [x= y= half= key=value ...]
-import sys, os, time, pickle, numpy as np
-from scipy import ndimage as ndi
+# The fast loop: one piece of the whole view, at the whole view's own scale and cells, in several variants side by side.
+#   python3 piece7.py <galaxy> <out.jpg> "key=value key=value" "..." ...      (settings of flow, pink, light and camera alike)
+import os, sys, time, pickle, numpy as np
 from PIL import Image
-import make5, make7, flow7
-Image.MAX_IMAGE_PIXELS = None; PH = os.environ['GLX_PHOTOS']; O = make5.OUT
-A = dict(x=-7.0, y=6.0, half=2.048, tau=0.05, sub=2); K = {}
-for a in sys.argv[2:]:
-    k, v = a.split('=', 1); (A if k in A else K)[k] = eval(v)
-t = time.time(); gk = ('layout', 'seed', 'lane_c', 'lane_w', 'lane_in', 'lane_share', 'act_arm', 'act_wand', 'lane_off', 'wander', 'floor', 'arm_gain')
-c = O + 'ground_%s.pkl' % abs(hash(tuple(sorted((k, str(K[k])) for k in K if k in gk)))) if 0 else O + 'ground_' + '_'.join('%s%s' % (k, K[k]) for k in sorted(K) if k in gk).replace(' ', '') + '.pkl'
-if os.path.exists(c): K0, G = pickle.load(open(c, 'rb'))
-else:
-    K0, F, G = make7.ground(K); pickle.dump((K0, G), open(c, 'wb'))
-K = {**K0, **make7.F7, **K}; t1 = time.time(); N = 512
-vol, Ls = flow7.dust(K, G, (A['x'], A['y'], A['half']), N, A['sub']); col = vol.sum(0) * 0.8 / K['nz']; np.save(O + 'col.npy', col)
-print('ground %.0f s, flow %.0f s; column mean %.1f median %.1f 99th %.1f; sizes %s' % (t1 - t, time.time() - t1, col.mean(), np.median(col), np.percentile(col, 99), np.round(Ls * 1000)))
-def light(col, tau):
-    # stars lie among the dust: part of the light is in front of it
-    out = np.stack([cr * (0.22 + 0.78 * np.exp(-tau * kc * col)) for kc, cr in ((0.62, 1.0), (1.0, 0.87), (1.45, 0.70))], -1)
-    out *= 1 + 0.03 * np.random.default_rng(1).standard_normal((N, N, 1)); return (np.clip(out, 0, 1) ** (1 / 1.7) * 245).astype(np.uint8)[::-1]
-def ref(f, pc, cx, cy):
-    im = Image.open(PH + f); s = 8.0 / pc * N; W, H = im.size; x = cx * W - s / 2; y = cy * H - s / 2
-    return np.asarray(im.crop((int(x), int(y), int(x + s), int(y + s))).convert('RGB').resize((N, N), Image.LANCZOS))
-r = O + 'refs7.npy'
-if not os.path.exists(r): np.save(r, np.stack([ref('heic0506a.jpg', 2.09, 0.42, 0.45), ref('heic1403a.jpg', 0.89, 0.5, 0.5)]))
-g = np.zeros((N, 8, 3), np.uint8); a, b = np.load(r); Image.fromarray(np.concatenate([light(col, A['tau']), g, a, g, b], 1)).save(sys.argv[1], quality=90)
+import cam7, make7
+from cam7 import look4
+from bands7 import bands, points
+P = dict(tx=-6.1, ty=6.1, h=16.49, W=512, H=512, half=8.6, N=880)
+_D = {}
+def one(G, kv, P, T):
+    T.append(time.time())
+    a = {**cam7.A, 'over': cam7.A['over'], **P}; g = {}; c = dict(cam7.CAM7); gk = {}
+    for s in kv.split():
+        k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 else c)[k] = v
+    G = dict(G); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}; make7.relight(G, G['K']); make7.restar(G, G['K']); T.append(time.time())
+    key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
+    if key not in _D: d = make7.dust7(G, box, a['N'], lambda *x: None); _D[key] = (*d, G['_rich'])
+    G['dust'], sig, G['_rich'] = _D[key]; G['dbox'] = G['hbox'] = box; T.append(time.time()); G['hii'] = make7.pink7(G, sig, box, a['N']); T.append(time.time())
+    f = (a['h'] / 36) ** a['sharp']          # the whole view's stars, not a closer view's
+    L = cam7.expose(G, a['incl'], a['az'], a['h'], a['W'], a['H'], (a['tx'], a['ty'], 0), a['sharp'], a['clip'], a['over'] / f, a['soft'] * 36 / a['h'])
+    g = {**cam7.GAINS, **g}; return look4.shot3.develop(sum(g[k] * L[k] for k in g), sum(g[k] * L[k + '_p'] for k in g), 7, {**look4.shot3.CAM, **look4.DEV4, **c})
+if __name__ == '__main__':
+    G = pickle.load(open(look4.O + 'G3_%s.pkl' % sys.argv[1], 'rb')); ims = []
+    s = G['stars']; b = P['half'] + 1.0; k = (np.abs(s['x'] - P['tx']) < b) & (np.abs(s['y'] - P['ty']) < b); G['stars'] = {n: v[k] for n, v in s.items()}
+    for kv in sys.argv[3:]:
+        t = time.time(); T = []; im = one(G, kv, P, T); T.append(time.time()); ims.append(im); print('%-60s %s s | points %s | bands %s' % (kv[:60], '+'.join('%.0f' % (b - a) for a, b in zip(T, T[1:])), points(im), ' '.join('%.2f/%.2f' % p for p in bands(im))), flush=True)
+    n = len(ims); w = 2 if n in (2, 4) else min(n, 3); s = ims[0].shape[0]; o = np.zeros(((s + 6) * -(-n // w), (s + 6) * w, 3), np.uint8)
+    for i, im in enumerate(ims): y, x = divmod(i, w); o[y * (s + 6):y * (s + 6) + s, x * (s + 6):x * (s + 6) + s] = im
+    Image.fromarray(o).save(sys.argv[2], quality=90)

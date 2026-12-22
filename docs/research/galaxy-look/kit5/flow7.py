@@ -48,7 +48,7 @@ def bl(a, x, y, ext):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft):
+def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL):
     """Lays the parcels of every slice, carries them, and gathers them: out[slice, y, x] in solar masses a cubic unit."""
     NZ, N, _ = out.shape; no = Ls.size; M = int((N + 2 * marg)); nt = tabs.shape[1]
     for l in nb.prange(NZ):
@@ -98,8 +98,20 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                     ax = (0.6 * x + 0.8 * SPIN * -y) / r * w2; ay = (0.6 * y + 0.8 * SPIN * x) / r * w2; x += ax; y += ay
                 u = (x - x0) / d - 0.5; v = (y - y0) / d - 0.5
                 if u < 0 or v < 0 or u >= N - 1 or v >= N - 1: continue
+                if clump > 0:                  # clouds: the lines are uneven along their way, as beads on a string
+                    c1 = pnd(x / clL + 5.7, y / clL + 2.3, zj / clL, seed + 920)[0]; c2 = pnd(x / (0.45 * clL) + 1.9, y / (0.45 * clL) + 7.1, zj / (0.45 * clL), seed + 921)[0]
+                    c1 = clump * (0.8 * c1 + 0.6 * c2); w *= math.exp(c1 - 0.5 * clump * clump)
                 i = int(u); j = int(v); fu = u - i; fv = v - j
                 o_[j, i] += w * (1 - fu) * (1 - fv); o_[j, i + 1] += w * fu * (1 - fv); o_[j + 1, i] += w * (1 - fu) * fv; o_[j + 1, i + 1] += w * fu * fv
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def sheet(X, Y, L, seed):
+    """One sheet of the noise, of size L, spread 1."""
+    o = np.empty(X.shape, np.float32)
+    for j in nb.prange(X.shape[0]):
+        for i in range(X.shape[1]): o[j, i] = pnd(X[j, i] / L + 3.3, Y[j, i] / L + 6.1, 0.5, seed)[0]
+    return o
 
 
 _LAP = None
@@ -140,7 +152,7 @@ def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
     Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], least=least)
     out = np.zeros((NZ, N, N), np.float32); marg = 0 if half >= 20 else int(K['fl_marg'] / d)
     carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft)
+          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'])
     return out, Ls
 
 
@@ -180,5 +192,5 @@ def column(K, G, N, age, group):
     Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], age, group)
     out = np.zeros((1, N, N), np.float32); one = np.ones((4, 4), np.float32)
     carry(out, -20.0, -20.0, d, 0, 2, np.zeros(1), 0.0, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'])
+          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'], 0.0, 1.0)          # its cloudlets are long gone
     return out[0] * 2.5066
