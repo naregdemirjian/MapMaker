@@ -37,7 +37,8 @@ The outline of the lit wearers hid the border being judged: a wash alone. "Chang
 lists of D674 the stage's *Near* lay under the map's hidden tab at 1,600: that corner is kept free, date and slider give way.
 By the parent session, trying it: the ring round one city or person chosen on this page was too faint to be seen (now drawn whole, a
 little farther off the dot); *It holds* said "Colour" beside "Border" (now "The country's colour", "The city's colour"); the undo step of a look
-taken off by pressing again had its quotation marks twice. A person's and a line's look, one shot only, and the project closed
+taken off by pressing again had its quotation marks twice; the number beside *Border changes* counted battles, roads and strikes too (the
+Mongols example: 80, now the 48 that change land). A person's and a line's look, one shot only, and the project closed
 and opened again were tried there too: they hold.
 
 **The long test.** A step of its own (D7006). "Looks of countries", "A design saved as an effect" and one line of "The Effects panel" follow the

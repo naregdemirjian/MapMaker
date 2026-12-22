@@ -217,9 +217,10 @@ export function dropLook(id: string): void {
 let ahead: { key: string; list: Array<{ id: string; t: Instant }> } = { key: '', list: [] };
 /** The events that say something of this map's land, by their dates. */
 export function landEvents(s: AppStore): Array<{ id: string; t: Instant }> {
-  const w = s.world!, key = `${w.serial}|${w.tableRevision('effect')}|${w.tableRevision('event')}|${s.spaceId}|${w.branch}`;
+  const w = s.world!, key = `${w.serial}|${w.tableRevision('effect')}|${w.tableRevision('event')}|${w.tableRevision('layer')}|${s.spaceId}|${w.branch}`;
   if (ahead.key !== key) {
-    const with_ = new Set(w.all('effect').filter((f) => f.space_id === s.spaceId && f.layer_id).map((f) => f.event_id));
+    // (Of land alone: a road, a battle or a detonation on the map moves no border.)
+    const land = new Set(w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition').map((l) => l.id)), with_ = new Set(w.all('effect').filter((f) => f.space_id === s.spaceId && f.layer_id && land.has(f.layer_id)).map((f) => f.event_id));
     ahead = { key, list: w.all('event').filter((e) => with_.has(e.id) && !isBaseEvent(e.id) && Number.isFinite(e.start_day)).map((e) => ({ id: e.id, t: fromStore(e.start_day, e.start_ms) })).sort((a, b) => compare(a.t, b.t)) };
   }
   return ahead.list;
