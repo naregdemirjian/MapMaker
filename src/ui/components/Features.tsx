@@ -6,6 +6,7 @@ import { deletedNote, openMenu, featureMenu } from './ContextMenu.tsx';
 import { ThingMaps } from './Links.tsx';
 import { PropGroup } from '../shell/Group.tsx';
 import { NamedIn, OwnText } from '../panels/NamedParts.tsx';
+import { ItsDiary } from '../panels/Diary.tsx';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
@@ -414,6 +415,7 @@ export function FeaturePanel({ id }: { id: string }) {
       <NamedIn key={id} id={id} />
       {/* (D550, properties-80) Delete last, as on every other thing (its map's line before it). */}
       {kind === 'area' && <ThingMaps thing={{ feature: id }} />}
+      <ItsDiary kind="feature" id={id} />
       {/* (D538) Deleted at once, with a note and Undo. */}
       <button className="danger" onClick={() => { if (s.did((wd) => cmd.deleteFeatures(wd, [id]))) { s.set({ selection: null }); deletedNote(`“${f.name}”`); } }} data-testid="feature-delete">Delete</button>
     </div>

@@ -8454,6 +8454,38 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
+  await h.step('The diary (D680): when a thing was made and last changed, on its page, true again after Undo; its steps; the whole project by day in a window, one sort of work at a time, a click going there', async () => {
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const id = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, day = (y: number) => ({ day: m.bench.gregorian.fromCivil({ year: y }).day, ms: 0 });
+      const id = s.execute((w: any) => cmd.createEvent(w, { name: 'A diary is kept', type_id: 'generic', start: day(2813) }));
+      s.set({ selection: { kind: 'event', id }, multi: null });
+      return id as string;
+    });
+    // Made just now; changed: said at once; and with Undo as before.
+    const times = page.getByTestId('event-panel').getByTestId('its-times');
+    await times.filter({ hasText: /^made today/ }).waitFor();
+    await page.getByTestId('event-panel-desc').fill('Kept by itself.'); await page.keyboard.press('Tab');
+    await times.filter({ hasText: /^changed today/ }).waitFor();
+    await page.getByTestId('undo').click(); await times.filter({ hasText: /^made today/ }).waitFor();
+    await page.getByTestId('redo').click(); await times.filter({ hasText: /^changed today/ }).waitFor();
+    // Its own steps, opened on its page.
+    const panel = page.getByTestId('event-panel'), open = () => panel.getByTestId('group-head-thing:diary').click();
+    await open(); await panel.getByTestId('diary-line').first().getByText(/Create event.*Change the notes/).waitFor(); await open();
+    // The whole project's, from the File menu: the day, the event's line; only looks: not there; a click on it chooses it.
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-diary').click();
+    const diary = page.getByTestId('diary'), line = diary.getByTestId('diary-line').filter({ hasText: 'A diary is kept' });
+    await diary.getByText('Today', { exact: true }).waitFor(); await line.waitFor();
+    await h.screenshot('diary');
+    await diary.getByTestId('diary-kind-l').click(); await line.waitFor({ state: 'detached' });
+    await diary.getByTestId('diary-kind-e').click(); await line.click();
+    await diary.waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => (window as any).__mapmaker.store.selection), { kind: 'event', id });
+    await page.evaluate((id) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.deleteEvents(w, [id])); m.store.set({ selection: null }); return m.store.flush(); }, id);
+  });
+
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
@@ -10194,7 +10226,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' /* (D679: only where a text or a name has it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name; D678) */);
+    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' /* (D679: only where a text or a name has it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time', 'Diary'] /* (D537, history-53: the main group straight under its name; D678, D680) */);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();
