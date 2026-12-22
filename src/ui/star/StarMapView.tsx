@@ -36,7 +36,7 @@ import * as cmd from '../../domain/commands.ts';
 import { keyWords } from '../keys.ts';
 import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
-import { frameInset } from '../../star-look/atlas-index.ts';
+import { frameRoomOf } from '../../star-look/frame-room.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from '../components/Icon.tsx';
@@ -1457,7 +1457,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
   const mapHasScale = !!lk && lookOf('legend.scale') === true;
   // ...and the zoom buttons stand above it when it sits in their corner.
   // (D6009) ...and above the look's frame, where it has one (the furniture stands inside it: `drawFurniture`).
-  const room = lk ? frameInset(String(lookOf('frame.kind') ?? ''), Number(lookOf('frame.margin') ?? 0), Number(lookOf('frame.band') ?? 0)) : 0;
+  const room = lk ? frameRoomOf(lookOf) : 0;
   const edge = room > 0 ? room + Math.max(8, Number(lookOf('legend.margin') ?? 24)) : Number(lookOf('legend.margin') ?? 24);
   const lift = mapHasScale && lookOf('legend.scalePos') === 'bl'
     ? scaleBarReach(view.unit, Number(lookOf('legend.size') ?? 1), edge) + 6 : room > 0 ? Math.max(0, room * view.unit - 4) : 0;

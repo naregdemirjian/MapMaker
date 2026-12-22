@@ -12,7 +12,8 @@ import type { StarMapSettings } from '../world-model/star-map.ts';
 import type { Look, PowerLook, StarLook } from '../star-look/look.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba, toned } from '../star-look/colour.ts';
-import { indexStep, indexHalf, indexMarks, indexLetters, frameInset, signStep } from '../star-look/atlas-index.ts';
+import { indexStep, indexHalf, indexMarks, indexLetters, signStep } from '../star-look/atlas-index.ts';
+import { frameRoomOf } from '../star-look/frame-room.ts';
 import { inSlab, starColour, drawSymbol, type Placed, type StarMarks } from './stars.ts';
 
 // ---------------------------------------------------------------- paper
@@ -152,6 +153,32 @@ export function signOf(look: Look, rank: number): string {
 }
 
 /**
+ * (D6011) A set of signs in ink, for `drawStarSigns`: the map signs here, the engraved stars of the Antique chart
+ * (star-antique.ts). `radius` is the half-size of a star's sign (design pixels); `dot` the largest dot under a
+ * symbol chosen for one star, `small` the dot of a dimmed star; `sign` draws the sign of a star by its standing
+ * and brightness (it may set the strength it draws at, from `alpha`) and returns how far out it reaches.
+ */
+export interface SignSet {
+  radius(look: Look, sl: StarLook, s: Pick<Star, 'absMag' | 'rank'>, zoom: number): number;
+  dot: number; small: number;
+  sign(ctx: CanvasRenderingContext2D, look: Look, s: Pick<Star, 'absMag' | 'rank'>, x: number, y: number, r: number, ink: string, paper: string, line: number, alpha: number, u: number): number;
+}
+
+/** The map signs of the Atlas (D6009). */
+export const MAP_SIGNS: SignSet = {
+  radius: signRadius,
+  dot: SIGN.bright, small: SIGN.faint,
+  sign(ctx, look, s, x, y, r, ink, paper, line, alpha): number {
+    if (s.rank > 0) { drawSign(ctx, signOf(look, s.rank), x, y, r, ink, paper, line); return r + line / 2; }
+    // Faint stars fall back, as the look's "Faint stars" says: the smallest dots are the palest.
+    const faint = look.num('stars.faint');
+    ctx.globalAlpha = alpha * (faint + (1 - faint) * (signStep(s.absMag) / 2));
+    drawSign(ctx, 'dot', x, y, r, ink, paper, line);
+    return r;
+  },
+};
+
+/**
  * The stars as map signs (`stars.kind`: signs): flat ink, no light. A capital and a major star have a sign of their
  * own; every other star is a dot in one of three sizes by its true brightness. What a star's own settings mean
  * here: its colour is the ink of its sign, "larger or smaller" its size; a symbol chosen for it (anything but
@@ -159,9 +186,9 @@ export function signOf(look: Look, rank: number): string {
  * spikes mean nothing in ink and are passed over. A dimmed star is a small pale dot, a hidden one (the editing
  * view) a broken ring. Who holds a star, and the groups that mark their stars, are fine rings round the sign.
  */
-export function drawStarSigns(ctx: CanvasRenderingContext2D, view: View, placed: Placed[], scene: StarScene, cfg: Partial<Pick<StarMapSettings, 'slab' | 'slabHeight' | 'slabReach'>>, look: Look, marks: StarMarks | null): void {
+export function drawStarSigns(ctx: CanvasRenderingContext2D, view: View, placed: Placed[], scene: StarScene, cfg: Partial<Pick<StarMapSettings, 'slab' | 'slabHeight' | 'slabReach'>>, look: Look, marks: StarMarks | null, set: SignSet = MAP_SIGNS): void {
   const u = view.unit, zoom = view.camera.zoom;
-  const paper = look.str('background.colour'), faint = look.num('stars.faint'), mark = look.str('stars.markColour');
+  const paper = look.str('background.colour'), mark = look.str('stars.markColour');
   const line = Math.max(0.6, look.num('signs.line') * u), rings = look.num('signs.rings'), held = Math.max(0.5, rings * u);
   const outside = (s: Star): boolean => cfg.slab === 'faint' && !inSlab(cfg, s.height);
   const dimmed = (s: Star): boolean => s.visibility === 1 || !!(marks?.known && !marks.known.has(s.id)) || outside(s);
@@ -169,7 +196,7 @@ export function drawStarSigns(ctx: CanvasRenderingContext2D, view: View, placed:
   ctx.setLineDash([]);
   for (const { s, x, y, sl, tone, k } of placed) {
     const ink = starColour(look, sl, s);
-    const r = signRadius(look, sl, s, zoom) * u * tone.scale * Math.sqrt(k);
+    const r = set.radius(look, sl, s, zoom) * u * tone.scale * Math.sqrt(k);
     if (s.visibility === 2) {
       ctx.strokeStyle = rgba(ink, 0.45); ctx.lineWidth = Math.max(1, u);
       ctx.setLineDash([2 * u, 2 * u]);
@@ -179,26 +206,19 @@ export function drawStarSigns(ctx: CanvasRenderingContext2D, view: View, placed:
     }
     if (dimmed(s)) {
       ctx.fillStyle = rgba(ink, 0.4);
-      ctx.beginPath(); ctx.arc(x, y, Math.max(1, Math.min(r, SIGN.faint * u) * 0.8), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, Math.max(1, Math.min(r, set.small * u) * 0.8), 0, Math.PI * 2); ctx.fill();
       continue;
     }
     let reach = r;
     ctx.globalAlpha = tone.alpha;
     if (sl.symbol !== 'dot') {
       // A symbol chosen for this star (or for its kind): the classic symbol, in ink, round a dot.
-      const dot = Math.min(r, SIGN.bright * u * look.num('stars.size') * sl.scale);
+      const dot = Math.min(r, set.dot * u * look.num('stars.size') * sl.scale);
       ctx.save();
       reach = drawSymbol(ctx, sl.symbol, x, y, dot, u, sl.symbolColour || mark);
       ctx.restore();
       ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x, y, dot, 0, Math.PI * 2); ctx.fill();
-    } else if (s.rank > 0) {
-      drawSign(ctx, signOf(look, s.rank), x, y, r, ink, paper, line);
-      reach = r + line / 2;
-    } else {
-      // Faint stars fall back, as the look's "Faint stars" says: the smallest dots are the palest.
-      ctx.globalAlpha = tone.alpha * (faint + (1 - faint) * (signStep(s.absMag) / 2));
-      drawSign(ctx, 'dot', x, y, r, ink, paper, line);
-    }
+    } else reach = set.sign(ctx, look, s, x, y, r, ink, paper, line, tone.alpha, u);
     ctx.globalAlpha = 1;
     let ring = reach + 2.4 * u;
     const by = marks?.rings.get(s.id);
@@ -285,7 +305,7 @@ export function drawAtlasIndexGrid(ctx: CanvasRenderingContext2D, view: View, ra
 
 /** How far in from the picture's edge the furniture must keep (design pixels) so that it stands inside the look's frame. */
 export function frameRoom(look: Look): number {
-  return frameInset(look.kind('frame'), look.num('frame.margin'), look.num('frame.band'));
+  return frameRoomOf((key) => look.get(key));
 }
 
 /**
