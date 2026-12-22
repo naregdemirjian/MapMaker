@@ -1,6 +1,8 @@
 // How country labels look: one general style for the project (meta row 'label_style'), and per-country
 // overrides (entity.style.label). Pure functions; the renderer and the interface share them.
 
+import { effectListOf, type Effect } from './country-look.ts';
+
 export interface LabelStyle {
   /** Font family name (one of LABEL_FONTS, or any installed font). */
   font: string;
@@ -19,6 +21,8 @@ export interface LabelStyle {
   minSize: number;
   maxSize: number;
   opacity: number;
+  /** (D7002) Its shadow, glow and outline (none: not there). */
+  effects?: Effect[];
 }
 
 /** Per-country settings: any style field, plus whether the label shows and what it says. */
@@ -97,6 +101,8 @@ export function resolveLabelStyle(...layers: Array<Partial<LabelStyle> | null | 
     minSize: num(m.minSize, 2, 400, d.minSize), maxSize: num(m.maxSize, 2, 400, d.maxSize), opacity: num(m.opacity, 0, 1, d.opacity),
   };
   if (s.maxSize < s.minSize) s.maxSize = s.minSize;
+  const effects = m.effects ? effectListOf(m.effects) : [];
+  if (effects.length) s.effects = effects;
   return s;
 }
 
@@ -141,6 +147,8 @@ export interface CityStyle {
   density: number;
   /** Dots and names growing as the map is closed in on (as before), instead of keeping their size on screen. */
   growWithZoom: boolean;
+  /** (D7002) The shadow, glow and outline of every city's dot without effects of its own (none: not there). */
+  effects?: Effect[];
 }
 
 export const DEFAULT_CITY_STYLE: CityStyle = {
@@ -151,12 +159,12 @@ export const DEFAULT_CITY_STYLE: CityStyle = {
 export function resolveCityStyle(stored: string | null | undefined): CityStyle {
   let st: Partial<CityStyle> = {};
   try { st = (JSON.parse(stored || '{}') as Partial<CityStyle> | null) ?? {}; } catch { /* a damaged setting falls back */ }
-  const d = DEFAULT_CITY_STYLE;
+  const d = DEFAULT_CITY_STYLE, effects = st.effects ? effectListOf(st.effects) : [];
   return {
     dots: bool(st.dots, d.dots), dotStyle: (['map', 'filled', 'ring', 'square'] as const).includes(st.dotStyle as CityStyle['dotStyle']) ? st.dotStyle! : d.dotStyle,
     dotSize: num(st.dotSize, 0.2, 4, d.dotSize), nameSize: num(st.nameSize, 0.3, 4, d.nameSize),
     font: str(st.font, d.font), color: str(st.color, d.color), haloColor: str(st.haloColor, d.haloColor), haloWidth: num(st.haloWidth, 0, 10, d.haloWidth),
-    byImportance: num(st.byImportance, 0, 1.5, d.byImportance), fade: bool(st.fade, d.fade), density: num(st.density, 0.2, 5, d.density), growWithZoom: bool(st.growWithZoom, d.growWithZoom),
+    byImportance: num(st.byImportance, 0, 1.5, d.byImportance), fade: bool(st.fade, d.fade), density: num(st.density, 0.2, 5, d.density), growWithZoom: bool(st.growWithZoom, d.growWithZoom), ...(effects.length ? { effects } : {}),
   };
 }
 

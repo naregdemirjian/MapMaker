@@ -10,13 +10,14 @@ import { Keyed, KeyThing } from './Keyed.tsx';
 import { DASHES, DASH_NAMES, DEFAULT_BORDER, layerBordersOf, type BorderStyle, type DashKind, type LayerBorders } from '../../render-engine/border-look.ts';
 
 /** The line of a ready-made border, drawn small. */
-function LinePicture({ s }: { s: Partial<BorderStyle> }) {
-  const d = 'M8 27C28 8 48 38 76 13', ink = '#e8e2d0';
+export function LinePicture({ s }: { s: Partial<BorderStyle> }) {
+  // (D7002: a card shows what it gives: a line cased is dark in a pale case.)
+  const d = 'M8 27C28 8 48 38 76 13', ink = s.casing && !s.glow ? '#101820' : '#e8e2d0';
   const dash = ({ dashed: '7 5', 'long-dash': '14 5', dotted: '0.1 5', 'dash-dot': '9 4 0.1 4', 'dash-dot-dot': '9 4 0.1 4 0.1 4' } as Record<string, string>)[s.dash ?? ''];
   return (
     <svg viewBox="0 0 84 40" fill="none" strokeLinecap={dash && s.dash !== 'dashed' && s.dash !== 'long-dash' ? 'round' : 'butt'}>
       {!!s.glow && <><path d={d} stroke="#ffcf5c" strokeWidth="12" opacity="0.18" /><path d={d} stroke="#ffcf5c" strokeWidth="7" opacity="0.35" /></>}
-      {!!s.casing && !s.glow && <path d={d} stroke="#c0564a" strokeWidth="6.5" />}
+      {!!s.casing && !s.glow && <path d={d} stroke={s.casingColor ?? DEFAULT_BORDER.casingColor} strokeWidth="6.5" />}
       {!!s.ticks && <path d={d} stroke={ink} strokeWidth="8" strokeDasharray="1.2 6" />}
       {s.double ? <><path d={d} stroke={ink} strokeWidth="5.4" /><path d={d} stroke="#1a1a1a" strokeWidth="2.6" /></>
         : s.sketch ? <><path d="M8 27C27 9 49 36 76 13" stroke={ink} strokeWidth="1.2" /><path d="M9 25.5C30 8 47 39 75 14.5" stroke={ink} strokeWidth="1" opacity="0.8" /><path d="M7 28C26 11 50 37 77 12" stroke={ink} strokeWidth="1" opacity="0.6" /></>

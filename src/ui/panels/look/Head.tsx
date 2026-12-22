@@ -9,7 +9,8 @@ import { groupMembers, groupLooksPlain, groupStyle } from '../../../domain/group
 import { countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
 import { openMenu } from '../../components/ContextMenu.tsx';
 import { FillSwatch } from '../../components/CountryFill.tsx';
-import { copyLook, pasteLook, lookCopied, LOOK_PARTS } from '../../looks-stage.ts';
+import { Line } from '../../components/LookFields.tsx';
+import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { editLook } from '../../look-edit.ts';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
@@ -82,7 +83,14 @@ const lookOf = (w: World, sub: Subject, id: string): CountryLook | null => {
 /** The saved looks (D185, D250): the one it wears, another given, its own saved under a name; copying and pasting. */
 function LookRow({ sub }: { sub: Subject }) {
   const s = useStore(), w = s.lookWorld!, presets = cmd.lookPresets(s.world!);
-  if (!sub.table) return null;
+  if (!sub.table) {
+    // (D7002) A city, a person, an area, a line, a point: its look copied, and one pasted.
+    const b = lookThing(s), how = b && pastes(b.wearer), from = lookCopied();
+    return b && <Line label="Look">
+      <button className="small" onClick={() => { copyThing(); s.notify(); }} title={keyWords('Copy its look (Ctrl+Alt+C)')} data-testid="thing-copy">Copy</button>
+      <button className="small" disabled={!how} onClick={() => { pasteThing(); }} title={keyWords(how === 'all' ? `The look of ${from} (Ctrl+Alt+V)` : how ? `The effects of ${from} (Ctrl+Alt+V)` : from ? `Nothing in the look of ${from} works on it` : 'Copy a look first')} data-testid="thing-paste">{how === 'effects' ? 'Paste its effects' : 'Paste'}</button>
+    </Line>;
+  }
   const own = lookOf(w, sub, sub.ids[0]), same = sub.ids.every((id) => JSON.stringify(lookOf(w, sub, id)) === JSON.stringify(own));
   const bare = (l: CountryLook | null) => l && JSON.stringify({ elevation: l.elevation, opacity: l.opacity, effects: l.effects });
   const wears = same && own ? presets.find((p) => bare(p.look) === bare(own)) : undefined;

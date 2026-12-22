@@ -21,6 +21,8 @@ import { drawingNow } from '../DrawingLooks.tsx';
 import { lookKindOf, partOpen, partTabs, type LookKind } from '../../looks-parts.ts';
 import { BorderPart, EffectsPart, FillPart, NamePart } from './CountryParts.tsx';
 import { BodyPart, CityPart, DrawingsPart, EntityColour, EventPart, FeatureLayerPart, FieldLayerPart, LayerPart, RoutePart } from './ThingParts.tsx';
+import { ThingEffects } from './ThingEffects.tsx';
+import { bearerOf } from '../../../domain/thing-looks.ts';
 import { LookHead, subjectOf, type Subject } from './Head.tsx';
 import type { ReactNode } from 'react';
 
@@ -28,7 +30,8 @@ const ROOT: Partial<Record<LookKind, string>> = {
   country: 'looks-entity', city: 'looks-entity', character: 'looks-entity', thing: 'looks-entity', several: 'looks-multi', group: 'looks-group', area: 'looks-feature', line: 'looks-feature', point: 'looks-feature', event: 'looks-event',
   layer: 'looks-layer', 'layer-field': 'looks-layer', 'layer-area': 'looks-layer', 'layer-line': 'looks-layer', 'layer-point': 'looks-layer',
 };
-const pick = (id: string) => store.set({ lookPart: id });
+/** A part opened: a drawing left, and with it the tool it was drawn with (D7002). */
+const pick = (id: string) => store.set({ lookPart: id, drawingId: null, ...(id !== 'drawings' && (store.tool === 'shape' || store.tool.startsWith('draw-')) ? { tool: 'select' as const } : {}) });
 const Body = ({ kind, part, children, testId }: { kind: string; part: string; children: ReactNode; testId?: string }) => <div className="lk-body" key={`${kind}:${part}`} data-testid={testId ?? ROOT[kind as LookKind] ?? 'looks-body'} data-part={part}>{children}</div>;
 
 /** The part open of a thing chosen. */
@@ -39,17 +42,19 @@ function partBody(kind: LookKind, ids: string[], part: string): ReactNode {
       const t = { table: kind === 'group' ? 'entity_group' as const : 'entity' as const, ids };
       return part === 'border' ? <BorderPart t={t} /> : part === 'effects' ? <EffectsPart t={t} /> : part === 'name' ? <Named t={t} /> : part === 'drawings' ? <DrawingsPart owner={id} /> : <FillPart t={t} />;
     }
-    case 'city': return <CityPart id={id} part={part} />;
-    case 'character': return part === 'route' ? <RoutePart id={id} /> : <><EntityColour id={id} /><CharacterIconSection id={id} /></>;
+    case 'city': return part === 'effects' ? <Effects sel={{ kind: 'entity', id }} /> : <CityPart id={id} part={part} />;
+    case 'character': return part === 'effects' ? <Effects sel={{ kind: 'entity', id }} /> : part === 'route' ? <RoutePart id={id} /> : <><EntityColour id={id} /><CharacterIconSection id={id} /></>;
     case 'thing': return <EntityColour id={id} />;
     case 'layer': return part === 'drawings' ? <DrawingsPart owner={id} /> : <LayerPart id={id} part={part} />;
     case 'layer-field': return <FieldLayerPart id={id} />;
-    case 'layer-area': case 'layer-line': case 'layer-point': return part === 'drawings' ? <DrawingsPart owner={id} /> : <FeatureLayerPart id={id} part={part} />;
-    case 'area': case 'line': case 'point': return <FeatureLookSection id={id} part={part} />;
+    case 'layer-area': case 'layer-line': case 'layer-point': return part === 'drawings' ? <DrawingsPart owner={id} /> : part === 'effects' ? <Effects sel={{ kind: 'layer', id }} /> : <FeatureLayerPart id={id} part={part} />;
+    case 'area': case 'line': case 'point': return part === 'effects' ? <Effects sel={{ kind: 'feature', id }} /> : <FeatureLookSection id={id} part={part} />;
     case 'event': return <EventPart id={id} />;
     default: return null;
   }
 }
+/** The effects of a city, a person, an area, a line, a point, or a layer of them. */
+function Effects({ sel }: { sel: { kind: string; id: string } }) { const b = bearerOf(useStore().lookWorld!, sel); return b && <ThingEffects b={b} />; }
 /** (A name's fields are keyed in a shot for one thing alone.) */
 const Named = ({ t }: { t: Parameters<typeof NamePart>[0]['t'] }) => (t.ids.length > 1 ? <NamePart t={t} /> : <KeyThing table={t.table} id={t.ids[0]}><NamePart t={t} /></KeyThing>);
 
@@ -75,7 +80,7 @@ function WholeMap() {
     <LookHead sub={sub} tabs={tabs} open={part} pick={(id) => s.set({ lookPart: id, designAll: WHOLE_OF[id] })} />
     <Body kind="map" part={part} testId={part === 'name' ? 'looks-all-labels' : part === 'cities' ? 'looks-all-cities-panel' : 'looks-map-itself'}>
       {!s.designAll && <p className="muted small-text" data-testid="looks-hint">Press something on the map or in the lists to change only that.</p>}
-      {part === 'name' ? <AllLabelsSection /> : part === 'cities' ? <><AllCitiesSection quiet />{space.kind === 'sphere' && <More id="which-cities" words="which cities are shown"><CitiesShownSection spaceId={space.id} /></More>}</> : part === 'border' ? <LayerPart id={s.layerId} part="border" />
+      {part === 'name' ? <><AllLabelsSection /><ThingEffects b={{ where: 'names', wearer: 'name', ids: [] }} prefix="names" quiet /></> : part === 'cities' ? <><AllCitiesSection quiet /><ThingEffects b={{ where: 'cities', wearer: 'city', ids: [] }} prefix="cities" quiet />{space.kind === 'sphere' && <More id="which-cities" words="which cities are shown"><CitiesShownSection spaceId={space.id} /></More>}</> : part === 'border' ? <LayerPart id={s.layerId} part="border" />
         : part === 'terrain' ? <ShowDialog inPanel part="terrain" /> : <>
           {flatOf(space) && <div className="looks-flat-look" data-testid="looks-flat-look"><LookChooser spaceId={space.id} /> <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="looks-flat-colours">Colours…</button></div>}
           <ShowDialog inPanel part="shown" /></>}
