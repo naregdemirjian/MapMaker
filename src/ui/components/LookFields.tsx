@@ -5,21 +5,26 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
 import { store } from '../store.ts';
 import { NumberField } from '../inputs.tsx';
 import type { EffectItem } from '../../render-engine/effects-catalogue.ts';
-import { editLook, wouldBe, type LookChange } from '../look-edit.ts';
+import { giveLook, setting, wouldBe, type LookChange } from '../look-edit.ts';
+import type { PathStep } from '../../presentation/shot-looks.ts';
+import { Differ } from './Many.tsx';
 
-/** One setting: its name, and its control. */
-export function Row({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
-  return <label className="lk-row" title={title}><span className="lk-name">{label}</span><span className="lk-field">{children}</span></label>;
+/** (D7005) A change made in a line is called by its name in the undo list, where it goes to several. */
+const called = (label: string | undefined) => { const name = label?.replace(/ \(.*\)$/, '') ?? null, say = () => { setting.name = name; }; return { onPointerDownCapture: say, onKeyDownCapture: say, onChangeCapture: say, onBlurCapture: say, onClickCapture: say }; };
+
+/** One setting: its name, and its control. `set`: which setting of its part it is (D7005): said when several chosen differ in it. */
+export function Row({ label, title, set, children }: { label: string; title?: string; set?: PathStep[]; children: ReactNode }) {
+  return <label className="lk-row" title={title} {...called(label)}><span className="lk-name">{label}</span><span className="lk-field">{children}{set && <Differ set={set} name={label.replace(/ \(.*\)$/, '')} />}</span></label>;
 }
 
 /** Several controls in one line, or words, where a label of one control would be wrong. */
-export function Line({ label, title, children }: { label?: string; title?: string; children: ReactNode }) {
-  return <div className="lk-row" title={title}><span className="lk-name">{label}</span><span className="lk-field">{children}</span></div>;
+export function Line({ label, title, set, also, name = label, children }: { label?: string; title?: string; set?: PathStep[]; also?: PathStep[]; name?: string; children: ReactNode }) {
+  return <div className="lk-row" title={title} {...called(name)}><span className="lk-name">{label}</span><span className="lk-field">{children}{set && <Differ set={set} also={also} name={name ?? ''} />}</span></div>;
 }
 
 /** A setting that is on or off. */
-export function Check({ label, words, on, onChange, testId, title }: { label: string; words: string; on: boolean; onChange: (on: boolean) => void; testId?: string; title?: string }) {
-  return <Line label={label} title={title}><label className="check"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} data-testid={testId} /> {words}</label></Line>;
+export function Check({ label, words, on, onChange, testId, title, set }: { set?: PathStep[]; label: string; words: string; on: boolean; onChange: (on: boolean) => void; testId?: string; title?: string }) {
+  return <Line label={label} title={title} set={set}><label className="check"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} data-testid={testId} /> {words}</label></Line>;
 }
 
 /** A number: a slider over its usual reach (`top`), and the number itself to type or drag, to its full reach. */
@@ -65,7 +70,7 @@ export function ReadyRow({ items, testId, across = 4 }: { items: Ready[]; testId
     <div className={`lk-ready ${across === 5 ? 'five' : ''}`} data-testid={testId}>
       {items.map((it) => (
         <button key={it.id} type="button" className={`lk-card ${it.on ? 'on' : ''}`} aria-pressed={!!it.on} title={it.title} onPointerEnter={() => rest(it)} onPointerLeave={leave} onPointerDown={it.drag && ((ev) => { leave(); it.drag!(ev); })} onContextMenu={it.menu}
-          onClick={() => { leave(); if (it.edit) editLook(it.edit); else it.run?.(); }} data-testid={it.testId ?? `${testId}-${it.id}`}>
+          onClick={() => { leave(); if (it.edit) giveLook(it.name, it.edit); else it.run?.(); }} data-testid={it.testId ?? `${testId}-${it.id}`}>
           <span className="lk-pic" aria-hidden="true">{it.picture}</span><span className="lk-card-name">{it.name}</span>
         </button>
       ))}
