@@ -6,7 +6,7 @@ import { compare, instant, type Calendar } from '../../core-time/index.ts';
 import { sayWhen, whenOf } from '../../domain/plan-time.ts';
 import { isBlank, mapTouched, noteAnswers, writtenAt, type PlanEvent, type PlanNote } from '../../domain/plan.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
@@ -36,7 +36,7 @@ export const PlanLine = () => <div className="options-bar plan-line plan-only" d
 export function PlanHint() {
   const says = usePlanPart((p) => p.says), can = useHand((h) => h.can), moves = useHand((h) => h.moves), timeline = useTimeHand((h) => h.there > 0);
   const right = `${moves === 'still' ? '' : `Right-drag: ${moves ? 'turn the view' : 'move the map'} · `}Right click: more`;
-  const all = can === 'countries' ? `Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a country: it takes it · ${right}`
+  const all = can === 'countries' || can === 'powers' ? `Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a ${can === 'powers' ? 'power' : 'country'}: it takes it · ${right}`
     : can === 'words' ? `Type: a note · Click the ${moves === 'still' ? 'picture' : 'map'}: write there · Drag: an arrow · ${right}`
       : timeline ? 'Type: a note · Click the timeline: an event there · Drag: a stretch of time · Right click: more'
         : 'Type: a note · Ctrl+Enter: the next note · Right click a note: more';
@@ -125,7 +125,7 @@ function datesOf(notes: PlanNote[]): Map<string, string> {
     const sp = n.place && !isBlank(n) ? w.get('map_space', n.place.space) : undefined;
     if (!sp) continue;
     const shot = w.get('sequence', (n.map ? n.map.shot : n.place!.shot)?.id ?? ''), where = shot?.id ?? sp.id;
-    const date = calendarOfSpace(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = map !== where && (many || !!shot || (!!map && map !== sp.id));
+    const date = calendarSaid(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = map !== where && (many || !!shot || (!!map && map !== sp.id));
     if (other || date !== was) out.set(n.id, other ? `${shot?.name ?? sp.name}, ${date}` : date);
     was = date; map = where;
   }

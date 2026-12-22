@@ -66,11 +66,14 @@ test('a new strike with a look shows no smoke, no fallout and no radiation: ever
   // The plan before is still all there under the look (the same parts in the same order), so that a strike's parts keep their numbers.
   const before = planDisaster('nuclear', 1000, 60, staged), after = planDisaster('nuclear', 1000, 60, strikeLook(staged));
   assert.deepEqual(after.sources.slice(0, before.sources.length).map((s) => s.type), before.sources.map((s) => s.type));
-  // Many with a brush stay conditions; their fallout is off unless chosen.
+  // (D13002) Many with a brush and a look named are one thing drawn by the map itself, its fallout and smoke too when
+  // chosen: their three conditions of before are kept (the recipe lives in them) and none is shown.
   const many = planDisaster('nuclear', 300, 60, { wind: 'steady', ground: 'all', ...appearanceChecked({ appearance: 'symbol' }) });
-  assert.deepEqual(many.sources.map((s) => [s.type, !!s.source.hidden]), [['damage', false], ['fire', false], ['radiation', true]]);
+  assert.deepEqual(many.sources.map((s) => [s.type, !!s.source.hidden]), [['damage', true], ['fire', true], ['radiation', true]]);
   const manyFallout = planDisaster('nuclear', 300, 60, { wind: 'steady', ground: 'all', ...appearanceChecked({ appearance: 'symbol', extras: { fallout: true } }) });
-  assert.ok(manyFallout.sources.every((s) => !s.source.hidden));
+  assert.ok(manyFallout.sources.every((s) => s.source.hidden));
+  // Without a look named (a flat map's, or one kept from before) they are the three conditions of before, shown.
+  assert.deepEqual(planDisaster('nuclear', 300, 60, { wind: 'steady', ground: 'all' }).sources.map((s) => !!s.source.hidden), [false, false, false]);
 });
 
 test('the look changes in one command and one undo: for one strike, for all on the map, for some', async () => {

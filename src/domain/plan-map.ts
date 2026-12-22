@@ -180,6 +180,25 @@ export function cutLands(arr: Arrangement, lands: ReadonlyArray<readonly string[
   });
 }
 
+/** A world with a note's own countries, names and colours in it, and the names it gives. */
+export function named(w: World, lands: readonly PlanLand[]): { world: World; names: Map<string, string> } {
+  const rows = new Map(w.rows('entity').map((r) => [r.id, r])), names = new Map<string, string>();
+  for (const l of lands) {
+    const was = rows.get(l.id);
+    if (!was && !l.made) continue;
+    const row: EntityRow = was ?? { id: l.id, type_id: 'polity', branch_id: MAIN_BRANCH, name: '', color: PALETTE[0], notes: '', created_seq: 1e9, style: '{}', group_id: '' };
+    rows.set(l.id, { ...row, name: l.name ?? row.name, ...(l.colour !== undefined ? ownColour(row, l.colour) : {}) });
+    if (l.name !== undefined || l.made) names.set(l.id, l.name ?? '');
+  }
+  return { world: w.withRows('entity', rows.values(), Engine.newStamp()), names };
+}
+
+/** Whose all of it is when the border between two goes: (D672) one with a name before one the plan made and nobody has named; else the larger's. */
+export function stayer(lands: readonly PlanLand[], a: string, b: string, size: (id: string) => number): string {
+  const bare = (id: string) => lands.some((l) => l.id === id && l.made && !l.name?.trim());
+  return bare(a) !== bare(b) ? (bare(a) ? b : a) : size(a) >= size(b) ? a : b;
+}
+
 /** The map as a note has it: the world and the engine to draw it with, and who holds what. */
 export class PlanView {
   readonly ground: PlanGround;
@@ -201,15 +220,8 @@ export class PlanView {
     this.base = map.coasts ? () => null : ownerReader(ground.arr, below.partitionState(ground.space, map.layer, instant(map.day, map.ms)));
     this.before = beforeOn(map, this.base);
     for (const l of map.lands) for (const id of l.takes ?? []) this.taken.set(id, l.id);
-    const w = ground.world, rows = new Map(w.rows('entity').map((r) => [r.id, r])), names = new Map<string, string>();
-    for (const l of map.lands) {
-      const was = rows.get(l.id);
-      if (!was && !l.made) continue;
-      const row: EntityRow = was ?? { id: l.id, type_id: 'polity', branch_id: MAIN_BRANCH, name: '', color: PALETTE[0], notes: '', created_seq: 1e9, style: '{}', group_id: '' };
-      rows.set(l.id, { ...row, name: l.name ?? row.name, ...(l.colour !== undefined ? ownColour(row, l.colour) : {}) });
-      if (l.name !== undefined || l.made) names.set(l.id, l.name ?? '');
-    }
-    this.world = w.withRows('entity', rows.values(), Engine.newStamp());
+    const { world, names } = named(ground.world, map.lands);
+    this.world = world;
     this.engine = below.through({ world: this.world, spaceId: ground.space, layer: map.layer, states: () => this.states(), delta: (s) => ground.deltaOf(s), nameAt: (id) => names.get(id), kept: ground.keptFor(below) });
   }
 
@@ -349,8 +361,8 @@ export class PlanView {
       for (const [f, o] of own) if (o === a) own.set(f, this.before(f));
       return this.written(own, this.taken, []);
     }
-    const { arr } = this.ground, size = (id: string) => landIn(arr, this.facesOf(id), onLand), big = size(a) >= size(b) ? a : b;
-    return this.take(big, big === a ? b : a);
+    const { arr } = this.ground, stays = stayer(this.map.lands, a, b, (id) => landIn(arr, this.facesOf(id), onLand));
+    return this.take(stays, stays === a ? b : a);
   }
 
   /** A closed line (the land within on its left): all of it is a new country, whoever holds it. */

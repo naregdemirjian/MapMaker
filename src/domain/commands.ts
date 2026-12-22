@@ -39,7 +39,7 @@ import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAW
 import { groupStyle } from './group-looks.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
 import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, strikeLookAfter, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
-import { disasterThings, disasterTagOf, type DisasterTag, type DisasterThing } from './disaster-things.ts';
+import { disasterThings, disasterTagOf, strikeCount, type DisasterTag, type DisasterThing } from './disaster-things.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
@@ -72,7 +72,7 @@ import {
 } from '../star-borders/settings.ts';
 import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
 import {
-  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, THEMES,
+  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, newMapLook, THEMES,
   type MapLook, type LookScope, type Theme,
 } from '../star-look/look.ts';
 import { FIELD, type LookValue } from '../star-look/fields.ts';
@@ -545,6 +545,8 @@ export interface StarMapOptions {
   /** For stars from a spreadsheet: the names of the groups each star belongs to, in the same order as the stars. */
   groupsOf?: ReadonlyArray<readonly string[] | undefined>;
   settings?: Partial<Omit<StarMapSettings, 'radiusLy' | 'lanes'>>;
+  /** The theme it starts in (the one new star maps start in, when left out). */
+  theme?: string;
 }
 
 /** The most stars one map can hold. */
@@ -566,7 +568,7 @@ export function createStarMap(world: World, name: string, options: StarMapOption
     const root = w.ids.next('face');
     tx.insert('map_space', {
       id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
-      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy } }),
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy }, look: newMapLook(options.theme) }),
     });
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {
@@ -4424,6 +4426,7 @@ function adopt(tx: Tx, th: DisasterThing): void {
  */
 export function updateDisaster(world: World, id: string, patch: { size?: number; windDeg?: number; wind?: DisasterLook['wind']; ground?: DisasterLook['ground']; burst?: 'air' | 'ground'; rings?: boolean; zones?: boolean; air?: boolean; stages?: boolean; tsunami?: boolean }): CommandResult {
   const th = thingOf(world, id), t0 = DISASTERS.find((d) => d.id === th.kind)!;
+  if (th.set) throw new Error('Many strikes brushed at once keep their sizes and wind: brush them anew to change those.');
   // (D647: one placed on a flat map keeps the flat map's sizes.)
   const range = th.look?.flat && t0.flat ? t0.flat.size : t0.size;
   const size = patch.size === undefined ? th.size : Math.max(range.min, Math.min(range.max, Number.isFinite(patch.size) ? patch.size : th.size));
@@ -4523,8 +4526,12 @@ export function setDisasterLooks(world: World, ids: string[], change: LookChange
     const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke, whole = !th.look?.appearance;
     return { th, look, plan: planDisaster(th.kind, th.size, th.windDeg, look), asPlanned: (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') };
   });
-  return run(world, things.length === 1 ? `Look of "${things[0].name}"` : `Look of ${things.length.toLocaleString('en')} nuclear strikes`, (tx) => {
-    for (const j of jobs) replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
+  return run(world, things.length === 1 ? `Look of "${things[0].name}"` : `Look of ${strikeCount(things).toLocaleString('en')} nuclear strikes`, (tx) => {
+    for (const j of jobs) {
+      // (D13002) A set brushed at once: its sources keep their recipe; they take the look in their tags and are not shown.
+      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } continue; }
+      replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
+    }
     return jobs.length;
   });
 }
@@ -4542,6 +4549,7 @@ function fieldLayerFor(tx: Tx, spaceId: string, type: FieldType) {
 /** A disaster moved as one thing (D363): its conditions and its crater to another place. One undoable step. */
 export function moveDisaster(world: World, id: string, at: [number, number]): CommandResult {
   const th = thingOf(world, id);
+  if (th.set) throw new Error('Many strikes brushed at once stay where they were brushed.');
   if (!Number.isFinite(at[0]) || !Number.isFinite(at[1]) || Math.abs(at[1]) > 90) throw new Error('That place is not on the map.');
   const lon = Math.round((((at[0] + 540) % 360) - 180) * 1e5) / 1e5, lat = Math.round(at[1] * 1e5) / 1e5;
   const space = world.get('map_space', th.spaceId);
@@ -4642,6 +4650,8 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
   const sizes = least === most ? planDisaster(o.disaster, least, wind).name.replace(/^[^(]*\(|\)$/g, '') : `${lo.name.replace(/^[^(]*\(|\)$/g, '')} to ${hi.name.replace(/^[^(]*\(|\)$/g, '')}`;
   const name = `${count.toLocaleString('en')} × ${t0.name.toLowerCase()} (${sizes})`;
   const seed = Math.round(o.seed ?? 1);
+  // (D13002) Nuclear strikes brushed with a ready-made look are one thing: each of its sources carries its tag.
+  const setTag = o.disaster === 'nuclear' && look?.appearance ? { id: newId('dis'), kind: o.disaster, size: mid, windDeg: wind, look, set: { least, most }, ...(ev ? {} : { own: true as const }) } : null;
   return run(world, name, (tx) => {
     const eventId = ev ? ev.id : insertEventIn(tx, { name: name[0].toUpperCase() + name.slice(1), start: o.t, end: null });
     const at = ev && compare(o.t, fromStore(ev.start_day, ev.start_ms)) > 0 ? o.t : null;
@@ -4656,7 +4666,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
       const l = lo.sources[i]?.source ?? p.source, h = hi.sources[i]?.source ?? p.source;
       const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
       const id = newId('feat');
-      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter } }), notes: '', created_seq: tx.world.nextSeq('feature') });
+      tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature') });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
     });
     return eventId;
@@ -5057,7 +5067,7 @@ function appendClaims(tx: Tx, effectId: string, entries: ClaimResolution['stars'
   tx.patch('effect', effectId, { resolution: JSON.stringify({ ...res, stars: [...stars, ...entries] } satisfies ClaimResolution) });
 }
 
-function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
+export function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   tx.insert('effect', {

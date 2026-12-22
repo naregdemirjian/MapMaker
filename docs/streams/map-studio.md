@@ -56,6 +56,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   climate at 40 km (no snow by its own height, no woods by slope yet); the globe shows the present satellite land;
   the colours arrive a second or two after the map rests, without a fade; Everest's north side too white, New
   Zealand's snow line too high.
+- 22 December 2026: **the Earth's finishing round done (D4007)**, on the parent's review: woods at 2.4 km so that
+  wooded hills read at middle distance; farmland by the year's greenness; less snow on walls and dry valleys at
+  Everest, New Zealand's line lower. Pictures: `pictures/finish-earth/`. Three mends to the far picture tried and
+  not kept (D4006). **Next, by the parent's plan**: one fresh session for the invented planets' detailed land and the
+  globe. Left on the Earth: no fade as the colours arrive; soft blotches in Alaska's lowlands and the Amazon close in.
 
 ## What the user asked for
 

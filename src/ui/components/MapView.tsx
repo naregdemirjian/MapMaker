@@ -45,7 +45,7 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
 import { placedSources, disasterLook, disasterSize } from './Fields.tsx';
-import { chosenStrikes, chosenMark, ctrlClickStrike, toggleChosen } from '../disaster-looks-ui.ts';
+import { chosenStrikes, chosenMark, setMark, ctrlClickStrike, toggleChosen } from '../disaster-looks-ui.ts';
 import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
@@ -906,7 +906,8 @@ export function MapView() {
     const out: Array<{ thing: DisasterThing; x: number; y: number }> = [];
     if (!s.world) return out;
     for (const th of disasterThings(s.world).values()) {
-      if (th.spaceId !== s.spaceId || !th.t || compare(th.t, s.time) > 0) continue;
+      // ((D13002) Many brushed at once have no one place: pressed anywhere on them with Select.)
+      if (th.spaceId !== s.spaceId || !th.t || th.set || compare(th.t, s.time) > 0) continue;
       const q = lonLatToScreen(v, th.at[0], th.at[1]);
       if (q && q[0] >= 0 && q[1] >= 0 && q[0] <= v.width && q[1] <= v.height) out.push({ thing: th, x: q[0], y: q[1] });
       if (out.length >= 400) break;
@@ -955,11 +956,13 @@ export function MapView() {
       ctx.restore();
     }
     // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
-    if (!presentation) for (const th of chosenStrikes()) { const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
+    if (!presentation) for (const th of chosenStrikes()) { if (th.set) { setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height, '#7cc7ff'); continue; } const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
     if (s.selection?.kind === 'disaster') {
       const th = disasterThings(w).get(s.selection.id);
-      const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId ? th.at : null;
+      const at = dr.kind === 'disaster-move' && dr.id === s.selection.id ? dr.at : th && th.spaceId === s.spaceId && !th.set ? th.at : null;
+      // ((D13002) Many brushed at once and chosen: a thin ring round each of its strikes.)
+      if (th?.set && th.spaceId === s.spaceId && !presentation) setMark(ctx, th, s.time, (lon, lat) => lonLatToScreen(v, lon, lat) as [number, number] | null, v.width, v.height);
       const q = at ? lonLatToScreen(v, at[0], at[1]) : null;
       if (q) {
         ctx.save();
@@ -1636,7 +1639,7 @@ export function MapView() {
     // (With Select or the Disasters tool: there a click anywhere else places another.)
     if (!presentation && e.button === 0 && (s.tool === 'select' || s.tool === 'disaster') && store.selection?.kind === 'disaster') {
       const th = disasterThings(s.world).get(store.selection.id);
-      const q = th && th.spaceId === s.spaceId ? lonLatToScreen(view, th.at[0], th.at[1]) : null;
+      const q = th && th.spaceId === s.spaceId && !th.set ? lonLatToScreen(view, th.at[0], th.at[1]) : null;
       if (th && q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= 12) { drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }
     }
     // (With the Disasters tool every disaster that has struck shows a small mark: a click on one chooses it, and it can
@@ -2193,7 +2196,9 @@ export function MapView() {
       const ds = store.disaster, days = ds.over * ({ hours: 1 / 24, days: 1, months: 30.44, years: 365.25 } as const)[ds.overUnit];
       let made: string[] = [];
       const ev = store.execute((wd) => placedSources(cmd.addDisasterScatter(wd, { spaceId: store.spaceId, disaster: ds.id, least: ds.least, most: ds.most, windDeg: ds.windDeg, path: d.points.map((q) => [q[0], q[1]] as [number, number]), widthKm: ds.brushKm, count: ds.count, spreadDays: days, t: store.time, eventId: store.recordEventId, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook({ ...ds, many: true }) }), (ids) => { made = ids; }));
-      if (ev) store.set({ selection: { kind: 'event', id: ev }, lastDisaster: made });
+      // ((D13002) Nuclear strikes brushed with a look are one thing: it is chosen, its row of looks at hand.)
+      const setId = ev ? [...disasterThings(store.world!).values()].find((th) => th.set && th.parts.some((q) => made.includes(q.featureId)))?.id : undefined;
+      if (ev) store.set({ selection: setId ? { kind: 'disaster', id: setId } : { kind: 'event', id: ev }, lastDisaster: made });
       force((n) => n + 1);
       return;
     }
