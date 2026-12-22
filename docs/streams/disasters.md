@@ -17,6 +17,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   off unless chosen. Strikes kept from before are drawn as before until "Give them the new look" is pressed.
   Pictures: `docs/research/disasters/overhaul/step-1/`. **Next: step 2** (many at once: a brushed set as one thing
   with a look, thousands that read far and near). Nothing waits for the user.
+- 22 December 2026, the user, asked outright: **"Symbol as usual look"** (as built).
 
 ## What the user asked for
 
