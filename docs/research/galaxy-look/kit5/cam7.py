@@ -1,0 +1,103 @@
+# Round 6: kit3's camera (glx3.march, shot3.expose) with two changes: the glowing gas is a cloud in three dimensions,
+# marched with the dust (it was a flat blurred map: discs from above, drips when tilted); and old light and glowing gas
+# are gathered apart in ONE march (kit4 marched three times). The tone curve is look4's, unchanged.
+#   python3 cam7.py <galaxy> <tag> [incl=0 az=180 h=36 tx=0 ty=0 half=0 N=2048 layers=0 W= H=] [old= stars= hii= gains] [camera key=value]
+#   half > 0: finer parcels and smaller flows for that much of the galaxy round the target (kpc)
+import sys, os, math, pickle, time, numpy as np, numba as nb
+from scipy import ndimage as ndi
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'kit4'))
+import look4, make7
+from make5 import glx
+shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil
+
+
+@nb.njit(parallel=True, fastmath=True)
+def march7(W, H, cam, zw, old2d, dust, hii, haze, hcw, hcb, P, oldcol, bulgecol, hiia, hiib, KAP, dbox, hbox):
+    out = np.zeros((H, W, 3), np.float32); pink = np.zeros((H, W, 3), np.float32); hz = np.zeros((H, W, 3), np.float32); ext = 20.0
+    hzo, Lb, rb, q, Ld, Lbar, bl, bax, cb, sb, scat, bz = P
+    for j in nb.prange(H):
+        for i in range(W):
+            px = (i - W / 2 + 0.5) * cam[12]; py = (H / 2 - j - 0.5) * cam[12]
+            ox = cam[0] + px * cam[3] + py * cam[6]; oy = cam[1] + px * cam[4] + py * cam[7]; oz = cam[2] + px * cam[5] + py * cam[8]
+            dx, dy, dz = cam[9], cam[10], cam[11]
+            b = ox * dx + oy * dy + oz * dz; c = ox * ox + oy * oy + oz * oz - 26.0 * 26.0; disc = b * b - c
+            if disc <= 0: continue
+            sq = math.sqrt(disc); t = -b - sq; t1 = -b + sq
+            h = (i * 374761393 + j * 668265263) & 0x7fffffff; h = (h ^ (h >> 13)) * 1274126177 & 0x7fffffff; jit = (h & 0xffff) / 65536.0
+            T0 = 1.0; T1 = 1.0; T2 = 1.0; first = True
+            L0 = 0.0; L1 = 0.0; L2 = 0.0; M0 = 0.0; M1 = 0.0; M2 = 0.0; N0 = 0.0; N1 = 0.0; N2 = 0.0
+            while t < t1:
+                x = ox + t * dx; y = oy + t * dy; z = oz + t * dz; R2 = x * x + y * y; az = abs(z); m = math.sqrt(R2 + z * z / (q * q))
+                if az < 1.3: ds = min(0.012 / (abs(dz) + 0.08), 0.09)
+                else: ds = max(0.03, 0.3 * (az - 1.25) / (abs(dz) + 1e-3)); ds = min(ds, 1.0)
+                ds = min(ds, 0.12 * m + 0.02)
+                if first: t += ds * jit; first = False; x = ox + t * dx; y = oy + t * dy; z = oz + t * dz; R2 = x * x + y * y; m = math.sqrt(R2 + z * z / (q * q)); az = abs(z)
+                e = 0.0; zl = z
+                if az < 5.0 and R2 < ext * ext:
+                    zl = z - bil(zw, x, y, ext)
+                    sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
+                    e = Ld * bil(old2d, x, y, ext) * (0.78 * sz * sz / (2 * hzo) + 0.22 * s2z * s2z / 1.8)
+                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2) + 2.5 * Lb * (1.0 + (m / 0.07) ** 2) ** -1.5
+                if Lbar > 0:
+                    xb = cb * x + sb * y; yb = -sb * x + cb * y; s2 = (abs(xb) / bl) ** 2.4 + (abs(yb) / (bl * bax)) ** 2
+                    if s2 < 60:
+                        hb = bz * (0.5 + 0.7 * math.exp(-(xb / (0.4 * bl)) ** 2)); cz = 1.0 / math.cosh(z / hb)
+                        eb += Lbar * 1.9 * math.exp(-2.1 * s2 ** 0.45) * cz * cz * 0.2 / hb
+                wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
+                j0 = e * (oldcol[0] * (1 - wo) + 0.74 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.87 * wo) + eb * bulgecol[1]; j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
+                rho = 0.0; g = 0.0
+                if abs(zl) < 0.42 and R2 < ext * ext:
+                    rho = dustat(dust, x - dbox[0], y - dbox[1], zl, dbox[2]); g = dustat(hii, x - hbox[0], y - hbox[1], zl, hbox[2])
+                a0 = math.exp(-rho * KAP[0] * ds); a1 = math.exp(-rho * KAP[1] * ds); a2 = math.exp(-rho * KAP[2] * ds)
+                w0 = T0 * ds * (0.5 + 0.5 * a0); w1 = T1 * ds * (0.5 + 0.5 * a1); w2 = T2 * ds * (0.5 + 0.5 * a2)
+                L0 += w0 * j0; L1 += w1 * j1; L2 += w2 * j2
+                if abs(zl) < 0.36 and R2 < ext * ext:                 # the haze of older stars, 90 pc thick
+                    n = bil(haze, x, y, ext) * math.exp(-0.5 * (zl / 0.09) ** 2) / 0.2256
+                    k = min(max((math.sqrt(R2) - 3.0) / 6.0, 0.0), 1.0); k = k * k * (3 - 2 * k)
+                    N0 += w0 * n * (hcw[0] * (1 - k) + hcb[0] * k); N1 += w1 * n * (hcw[1] * (1 - k) + hcb[1] * k); N2 += w2 * n * (hcw[2] * (1 - k) + hcb[2] * k)
+                if g > 0:                      # thin glow rose, dense glow salmon
+                    f = g / (g + 25.0)
+                    M0 += w0 * g * (hiia[0] * (1 - f) + hiib[0] * f); M1 += w1 * g * (hiia[1] * (1 - f) + hiib[1] * f); M2 += w2 * g * (hiia[2] * (1 - f) + hiib[2] * f)
+                T0 *= a0; T1 *= a1; T2 *= a2; t += ds
+                if T1 < 1e-4 and T0 < 1e-4: break
+            out[j, i, 0] = L0; out[j, i, 1] = L1; out[j, i, 2] = L2; pink[j, i, 0] = M0; pink[j, i, 1] = M1; pink[j, i, 2] = M2; hz[j, i, 0] = N0; hz[j, i, 1] = N1; hz[j, i, 2] = N2
+    return out, pink, hz
+
+
+HIIA = np.array([1.0, 0.38, 0.56], np.float32); HIIB = np.array([1.0, 0.54, 0.56], np.float32)          # M51's, M83's and the reference's pink, measured, is this pale
+SHARP_OVER, SOFT_KPC, SOFT_LEAST = 20.0, 0.04, 0.012    # as kit4's camera; close in, the light of the many faint stars runs together over 12 pc
+GAINS = dict(old=0.45, stars=2.0, hii=1.6)
+A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118)
+
+
+def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0)):
+    camv, W, H = glx.camera(incl=incl, az=az, width_kpc=h * W / H, W=W, H=H, target=target); d = G['d']; scale = camv[12]
+    P = np.array([d['hz_old'], 2.2 * d['bulge'], d['bulge_r'], d['bulge_q'], 1.3 * 1.6, 1.6 * d['bar'], d['bar_len'], d['bar_axis'], math.cos(math.radians(d['bar_angle'])), math.sin(math.radians(d['bar_angle'])), 0.0, 0.45], np.float32)
+    db = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); hb = np.array(G.get('hbox', (0, 0, 20.0)), np.float32)
+    hc = G.get('haze_col', (np.ones(3, np.float32),) * 2)
+    old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, glx.BULGECOL, HIIA, HIIB, glx.KAPPA, db, hb)
+    s = G['stars']; soft = s['lum'] < SHARP_OVER; o = []
+    for sel in (soft, ~soft):
+        a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], s['lum'][sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, glx.KAPPA, a, db); o.append(a)
+    sp = max(0.5, max(SOFT_KPC * h / 36, SOFT_LEAST) / scale)                # the soft mottle follows the view's nearness
+    z = np.zeros_like(old); return dict(old=old, old_p=z, hii=pink, hii_p=z, stars=hz + ndi.gaussian_filter(o[0], (sp, sp, 0)), stars_p=o[1])
+
+
+def main(name, tag, kv):
+    a = dict(A); g = {}; c = {}; gk = {}
+    for s in kv:
+        k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in GAINS else gk if k in make7.F7 else c)[k] = v
+    G = pickle.load(open(look4.O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}          # a kept galaxy seen with the kit's settings of today
+    if 'light' in G: make7.relight(G, G['K'])
+    if a['half'] > 0: G = make7.local(G, a['tx'], a['ty'], a['half'], a['N'])
+    L = expose(G, a['incl'], a['az'], a['h'], a['W'], a['H'], (a['tx'], a['ty'], 0)); np.savez(look4.O + 'L4_%s_%s.npz' % (name, tag), **L)
+    im, _ = look4.dev(name, tag, {**GAINS, **g}, c, suffix='_' + tag); return im, g, c, a
+
+
+if __name__ == '__main__':
+    t = time.time(); name, tag = sys.argv[1:3]; im, g, c, a = main(name, tag, sys.argv[3:])
+    if a['layers']:
+        look4.dev(name, tag + '_old', {**GAINS, **g, 'stars': 0, 'hii': 0}, c, '_' + tag); look4.dev(name, tag + '_young', {**GAINS, **g, 'old': 0}, c, '_' + tag)
+    if a['incl'] == 0 and a['h'] == 36:
+        import look6; print(look6.amounts(im))
+    print(tag, 'photographed in %.0f s' % (time.time() - t))

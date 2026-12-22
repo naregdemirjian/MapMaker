@@ -4,16 +4,27 @@ import sys, os, time, math, pickle, numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import make5, make6, flow7
-from make5 import glx, found, found4, make3, make4, sm, EXT, OUT
+from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=-0.3, fl_most=0.75, fl_wand=0.55, fl_z=1.0, fl_marg=0.7,
-    fl_life=22.0, fl_life_pow=0.5, fl_strain=0.8,
+    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.5, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_swirl=0.4, fl_width=0.05, fl_bend=0.3, fl_marg=0.7,
+    fl_life=20.0, fl_life_pow=0.2, fl_strain=0.95,
+    # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
+    fl_soft=0.015, fl_warm=0.5, fl_warm_L=0.18, fl_warm_cell=0.02,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
-    lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.2,
+    lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.4,
     # the gas before any flow: the arms' swell only
-    lane_in=0.3, lane_share=0.0, floor=0.35, act_arm=0.35, act_wand=0.25)
+    kappa=0.12,
+    # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.4, pk_steep=0.9, pk_least=2.0, pk_age=8.0, pk_hollow=0.8, pk_cap=2.0, hz_points=0.12,
+    lane_in=0.3, lane_share=0.0, floor=0.8,
+    # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
+    # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
+    mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.95, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.0, vary=0.6, gap=0.5,
+    # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
+    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), lit_m=(0.95, 0.95, 0.98, 1.05, 1.3, 1.6, 1.9, 2.4, 3.2, 4.5),
+    comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.1, young_col=(0.60, 0.84, 1.0), gen_col=(0.80, 0.90, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -28,25 +39,163 @@ def laneflow(K, N, seed, F):
         n = np.stack([-tg[:, 1], tg[:, 0]], 1); n *= np.sign((n * q).sum(1))[:, None]                    # outward
         w = sm(f / s['fade'][0]) * sm((1 - f) / s['fade'][1]) * sm((r - K['arm_from']) / K['arm_rise'])
         if K.get('arm_end') and K['arm_end'][i]: w = w * sm((K['arm_end'][i] - r) / 1.5)
-        w = w * np.clip(1.0 + 0.35 * found.noise1(m, 1.5 / 0.02, rg) - 0.2, 0, 1) * min(1.0, 0.55 + 0.45 * K['weights'][i])          # the lane breaks and mends along its way
-        dist, idx = cKDTree(q).query(P, distance_upper_bound=2.0); ok = np.isfinite(dist); I = np.nonzero(ok)[0]; idx = idx[I]
+        w = w * np.clip(1.0 + 0.3 * found.noise1(m, 1.5 / 0.02, rg) - 0.1, 0, 1) * min(1.0, 0.55 + 0.45 * K['weights'][i])          # the lane breaks and mends along its way
+        dist, idx = Tree(q).query(P, distance_upper_bound=2.0); ok = np.isfinite(dist); I = np.nonzero(ok)[0]; idx = idx[I]
         sg = K['sigma'][i]; t = ((P[I] - q[idx]) * n[idx]).sum(1) + K['lane_off'] * sg
         c = np.where(t < 0, K['lane_c'][0], K['lane_c'][1]) * w[idx]; wd = np.where(t < 0, K['lane_w'][0], K['lane_w'][1]) * (0.6 + 0.5 * sg)
         a = -t * c * np.exp(-np.abs(t) / wd); DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)
     return DX.reshape(N, N), DY.reshape(N, N)
 
 
-def ground(K):
-    """Everything the flow needs, before any parcel is carried."""
-    cast = make6.CAST_B if K.get('layout', 'b') == 'b' else make6.CAST_A
-    K = {**make3.DEF, **make4.DEF4, **{k: v for k, v in found4.MW.items() if k != 'hist'}, **make4.LIGHT4, **make5.F5, 'mem_per': 1.0, **make6.F6, **cast, **F7, 'layout': 'b', **K}
-    N = K['N']; seed = K['seed']; sd = seed * 1000
-    lay = make6.layout_b(K, seed) if K['layout'] == 'b' else make6.layout_a(K); found.mw_strands = lambda: lay
-    F = make5.composition(K, N, seed); make6.middle(K, F, N, seed)
-    G = dict(K=K, N=N, sig0=F['sig'], Rr=F['Rr'].astype(np.float32))
-    G['z0'] = (K['z0'] * (glx.grf(N, 1.0, sd + 61) + 0.5 * glx.grf(N, 0.4, sd + 62))).astype(np.float32)
-    G['hz'] = (K['zrms'] * np.exp(K['h_var'] * glx.grf(N, 1.5, sd + 63))).astype(np.float32)
-    G['DX'], G['DY'] = laneflow(K, N, seed, F)
-    # how strong the flows are: more by the arms and in the inner disc, less toward the rim, wandering
-    G['act'] = np.clip((0.8 + K['act_arm'] * np.minimum(F['Sg'], 1.0) + K['act_wand'] * glx.grf(N, 2.0, sd + 64)) * (1 - 0.35 * sm((F['R'] - 8) / 8)), 0.2, 1.4).astype(np.float32)
-    return K, F, G
+_F = {}; _comp = make5.composition; _stars6 = make6.stars6
+
+
+_n1 = found.noise1
+def noise1(m, L, rng):
+    """kit2's wandering number along a course, but safe on a course shorter than the wander (it blew up there)."""
+    M = int(max(m, 8 * L)) + 1; return _n1(M, L, rng)[:m] if M > m + 1 else _n1(m, L, rng)
+found.noise1 = noise1
+
+
+class Tree(cKDTree):
+    def query(self, x, **k): return cKDTree.query(self, x, workers=-1, **k)
+make5.cKDTree = Tree
+
+
+def more_courses(K, seed):
+    """Broken arm pieces and spurs, by lot: a spur leaves a great arm's outer side steeply and bends over to trail; a piece
+    is a short faint arm of its own. Added to the layout's courses, with their own casts."""
+    st, bar, rmax = found.mw_strands(); st = list(st); K = dict(K); rng = np.random.default_rng(seed + 4242)
+    if any(s['name'].startswith('by lot') for s in st): return K, (st, bar, rmax)
+    great = [s for s, w in zip(st, K['weights']) if w >= 1]; n0 = len(st); add = []
+    for k in range(int(K['spurs'] + K['pieces'])):
+        if k < K['spurs']:
+            p = great[rng.integers(len(great))]['pts']; q = p[int(len(p) * rng.uniform(0.02, 0.75))]; r0 = math.hypot(*q); th0 = math.atan2(q[1], q[0]); a, b = rng.uniform(32, 48), rng.uniform(9, 16); L = rng.uniform(1.6, 5.0)
+            wt = rng.uniform(0.35, 0.8); fade = (0.1, 0.6)
+        else:
+            r0 = math.sqrt(rng.uniform(4.2 ** 2, 16.5 ** 2)); th0 = rng.uniform(0, 2 * math.pi); a = b = 8 + rng.gamma(4, 2.2); L = rng.uniform(3.0, 9.0); wt = rng.uniform(0.3, 0.75); fade = (0.35, 0.45)
+        m = 200; u = np.linspace(0, 1, m); pit = np.radians(a + (b - a) * sm(u * 1.6)) + 0.12 * found.noise1(m, 40, rng); ds = L / m
+        r = r0 + np.cumsum(np.sin(pit)) * ds; th = th0 + np.cumsum(np.cos(pit) / r) * ds
+        add.append((dict(name='by lot %d' % k, weight=0.3, width=0.3, pts=np.stack([r * np.cos(th), r * np.sin(th)], 1), fade=fade), wt * (0.8 if r0 > 12 else 1.0), rng.uniform(0.18, 0.34)))
+    st += [a for a, _, _ in add]
+    fill = lambda key, vals: K.__setitem__(key, list(K[key][:n0]) + vals)
+    fill('weights', [w for _, w, _ in add]); fill('wold', [0.6 * w for _, w, _ in add]); fill('sigma', [s_ for _, _, s_ in add]); fill('sig_old', [s_ * 1.3 for _, _, s_ in add]); fill('arm_end', [0] * len(add))
+    return K, (st, bar, rmax)
+
+
+def bar_lanes(K, F, DX, DY):
+    """The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow."""
+    bar = F['bar']; c, s = math.cos(bar['angle']), math.sin(bar['angle']); N = DX.shape[0]; DX = DX.reshape(-1); DY = DY.reshape(-1); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32); rng = np.random.default_rng(K['seed'] + 313)
+    for sg in (1, -1):
+        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * (0.16 * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
+        q = np.stack([c * x - s * y, s * x + c * y], 1); tg = np.gradient(q, axis=0); tg /= np.hypot(tg[:, 0], tg[:, 1])[:, None]; n = np.stack([-tg[:, 1], tg[:, 0]], 1)
+        w = sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
+        dist, idx = Tree(q).query(P, distance_upper_bound=1.6); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; t = ((P[I] - q[idx]) * n[idx]).sum(1); e = np.exp(-0.5 * (dist[I] / 0.32) ** 2) * w[idx]
+        g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * 0.88 * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
+        DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)
+    F['sig'] = F['sig'] + g.reshape(N, N)
+
+
+def up(a, N):
+    M = a.shape[0]
+    if M == N: return a
+    c = (np.arange(N) + 0.5) / N * M - 0.5; return ndi.map_coordinates(ndi.spline_filter(a.astype(np.float32), 3, output=np.float32), np.meshgrid(c, c, indexing='ij'), order=3, prefilter=False, mode='nearest', output=np.float32)
+
+
+def composition7(K, N, seed):
+    M = int(K['comp_n']); K2, lay = more_courses(K, seed); found.mw_strands = lambda: lay
+    F = _comp(K2, M, seed); f = np.exp(np.minimum(F['Rw'], 22) / F['hR'] * (1 / 1.8 - 1 / K['gas_scale']) - 8.0 / F['hR'] * (1 / 1.8 - 1 / K['gas_scale'])); F['sig'] = F['sig'] * (f * sm((19.0 - F['Rr']) / 7.0)).astype(np.float32)          # thins out before the map ends
+    # the gas lies in complexes, not evenly: here rich, there nearly empty
+    F['sig'] = F['sig'] * np.exp(K['gas_cloud'] * (0.8 * glx.grf(M, 1.8, seed * 1000 + 401) + 0.6 * glx.grf(M, 0.7, seed * 1000 + 402)) - 0.5 * K['gas_cloud'] ** 2).astype(np.float32)
+    DX, DY = laneflow(K2, M, seed, F); bar_lanes(K, F, DX, DY)
+    act = activity(K, F, M, seed * 1000)
+    ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * EXT - EXT; X, Y = np.meshgrid(ax, ax)
+    for k in ('So', 'Sg', 'sig', 'sfm', 'Rw', 'Rr'): F[k] = np.maximum(up(F[k], N), 0) if k not in ('Rw', 'Rr') else up(F[k], N)
+    F.update(X=X, Y=Y, R=np.hypot(X, Y) + 1e-4); _F.clear(); _F.update(F=F, flow=(up(DX, N), up(DY, N)), act=up(act, N)); return F
+
+
+def activity(K, F, N, sd):
+    """How strong the flows are: more by the arms and in the inner disc, less toward the rim, wandering."""
+    return np.clip((K['act'] + K['act_arm'] * np.minimum(F['Sg'], 1.0) + K['act_wand'] * glx.grf(N, 2.0, sd + 64)) * (1 - 0.35 * sm((F['R'] - 8) / 8)) * (1 - 0.4 * np.exp(-(F['R'] / (0.9 * F['bar']['half'])) ** 4)), 0.2, 1.4).astype(np.float32)
+
+
+def dust7(G, box, N, log=print):
+    """In place of make5.dust5: the gas carried by the flows, in optical depth a kpc, and its column."""
+    K = G['K']; cx, cy, half = box; t0 = time.time(); NZ = K['nz']; dz = 2 * glx.ZH / NZ
+    if 'act' not in G: G['DX'], G['DY'] = _F['flow']; G['act'] = _F['act']
+    s, Ls = flow7.dust(K, G, box, N, K.get('sub', 2)); col = s.sum(0) * dz
+    log('flow %.0f s (%d sizes, %.0f to %.0f pc); column mean %.1f' % (time.time() - t0, Ls.size, Ls[0] * 1000, Ls[-1] * 1000, col.mean()))
+    ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * half - half; X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y)
+    rr = G['Rr'] if half >= EXT else make5.samp(G['Rr'], X, Y)
+    rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2) * sm((K['dust_out'] - rr) / K['dust_fade'])
+    hole = make5.holes(G, box, N, col); s *= (hole * rich * K['kappa'])[None].astype(np.float32); col = col * hole
+    G['_rich'] = rich
+    return s, col
+
+
+def birth7(K, F, col, g, amid, N):
+    """Where the stars of an age were born: in the net of that time. Star birth holds itself in: where much is born the
+    gas is blown away, so no stretch of an arm outshines the others by far (without this a white crescent stood there)."""
+    if amid < 4.0: b = col.astype(np.float64)
+    else:
+        M = N // 2; G = dict(sig0=F['sig'], act=_F['act'], DX=_F['flow'][0], DY=_F['flow'][1])
+        b = np.repeat(np.repeat(flow7.column(K, G, M, amid, g), 2, 0), 2, 1).astype(np.float64)
+    pw = K['sf_pow']; S = ndi.gaussian_filter((b ** pw * F['sfm'])[::4, ::4].astype(np.float32), 0.45 * N / (2 * EXT) / 4); R4 = F['R'][::4, ::4]
+    S0 = K['sf_hold'] * np.percentile(S[(R4 > 5) & (R4 < 12)], 80); f = (1 + (S / S0) ** 2) ** (-0.5 / pw)
+    return b * up(f, N)
+
+
+def pink7(G, sig, box, N, dust=None):
+    """Glowing gas in three dimensions: the net's own gas, within the reach of each young cluster's light. The glow goes as
+    the density squared, but gas past a certain density is not lit through and stays dark: so the glow lies as rims and
+    threads round the dark lines, never as a disc; and a cluster some million years old has swept a hollow round itself."""
+    K = G['K']; C = G['C']; dust = G['dust'] if dust is None else dust; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
+    y = (C['age'] < K['pk_age']) & (C['mass'] > K['pk_least']); a = C['age'][y]; m = C['mass'][y]
+    rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0); I = np.zeros((N, N), np.float32); edges = [0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9]
+    def lay(sel, r, amp):
+        rr = max(float(np.average(r[sel])) * pxk, 0.5)
+        return ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][sel] - cx) * f, (C['y'][y][sel] - cy) * f, (amp[sel] * (r[sel] * pxk) ** 2 * 2 * np.pi).astype(np.float32)), rr)
+    p = np.clip(1 - a / K['pk_age'], 0, 1) ** 0.6 * (m / 60.0) ** K['pk_steep']; hol = np.clip(a / 4.0, 0, 1) * K['pk_hollow']
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        b = (rs >= lo) & (rs < hi)
+        if b.any(): I += lay(b, rs, p) - lay(b, 0.55 * rs, p * hol)
+    I = K['pk_cap'] * (1 - np.exp(-np.maximum(I, 0) / K['pk_cap'])); q = (1.0 / (np.maximum(G['_rich'], 0.05) * K['kappa'] * K['pk_ref'])).astype(np.float32)
+    out = np.empty_like(dust)
+    for l in range(dust.shape[0]): r = dust[l] * q; out[l] = I * r * r * np.exp(-r)
+    return out * np.float32(K['pk_gain'] * 60.0)
+
+
+def stars7(C, Sm, K, rng, F, Sb, N):
+    """make6's young light, but the haze of older stars (0.3 to 1 billion years), which no telescope parts into stars, is a
+    smooth map marched through the dust; only its few brightest are points. (As points alone it was salt.)"""
+    share = K['hz_points']; st = _stars6(C, Sm, {**K, 'gen_lum': K['gen_lum'] * share, 'gen_pts': K['gen_pts'] * 0.5}, rng, F, Sb, N); sd = K['seed'] * 1000
+    mot = np.exp(K['haze_mottle'] * (0.7 * glx.grf(N, 1.6, sd + 301) + 0.6 * glx.grf(N, 0.5, sd + 302) + 0.4 * glx.grf(N, 0.15, sd + 303)))
+    p = np.exp(-F['Rw'] / (K['haze_hR'] * F['hR'])) * sm((23.0 - F['Rw']) / 14.0) * (1 + K['haze_arm'] * np.minimum(Sb, 1.4)) * mot
+    _F['haze'] = (p * (K['gen_lum'] * (1 - share) * 4.6e6 * 1.8e-5 / (p.sum(dtype=np.float64) * (2 * EXT / N) ** 2))).astype(np.float32); return st
+
+
+def relight(G, K):
+    """The smooth lights by rings."""
+    L = G['light']; m = (np.interp(L['Rw'], K['lit_r'], K['lit_m']) * sm((22.0 - L['Rw']) / 10.0)).astype(np.float32); G['old2d'] = L['old'] * m; G['haze'] = L['haze'] * m
+
+
+def patch():
+    make5.composition = composition7; make5.dust5 = dust7; make6.birth_field = birth7; make5.hii5 = pink7; make6.stars6 = stars7
+
+
+def build(K, log=print):
+    patch(); G = make6.build({**F7, 'layout': 'b', **K}, log); G['own'] = dict(K); G['light'] = dict(old=G['old2d'], haze=_F['haze'], Rw=_F['F']['Rw'].astype(np.float32), Rr=_F['F']['Rr'].astype(np.float32)); relight(G, G['K']); G['haze_col'] = tuple(np.array(G['K'][k], np.float32) for k in ('gen_warm', 'gen_col')); return G
+
+
+def local(G, cx, cy, half, N=2048, log=print):
+    """A closer view: the same flows, finer parcels, smaller flows added."""
+    patch(); G2 = dict(G); G2['dust'], sig = dust7(G2, (cx, cy, half), N, log); G2['dbox'] = G2['hbox'] = (cx, cy, half)
+    G2['hii'] = pink7(G2, sig, (cx, cy, half), N); return G2
+
+
+if __name__ == '__main__':
+    K = {}
+    for a in sys.argv[2:]:
+        k, v = a.split('=', 1); K[k] = eval(v)
+    t = time.time(); G = build(K, log=lambda *a: print(*a, flush=True))
+    pickle.dump(G, open(OUT + 'G3_%s.pkl' % sys.argv[1], 'wb'), protocol=4); print(sys.argv[1], 'made in %.0f s' % (time.time() - t), flush=True)

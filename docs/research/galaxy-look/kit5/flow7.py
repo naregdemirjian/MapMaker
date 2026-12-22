@@ -1,11 +1,13 @@
 # Round 6: the dust made by FLOW. Gas is laid smooth (the arms' swell only); every parcel is carried a short way by
 # random flows of every size and by the arms' own flow to their lanes; where flows meet the gas piles up in lines.
-# The sizes are carried ONE AFTER ANOTHER, the smallest first (lead_flow.py added them up in one step): each flow alone
-# hardly ever makes lines cross, and the small net is then gathered into the strands of the larger one, so there are
-# fine threads and thick strands with no veils. It can be asked at any place and any fineness: a closer view lays finer
-# parcels and adds smaller flows BEFORE the others, which stay the same. Parcels keep their height; the flows change
+# The sizes are carried ONE AFTER ANOTHER, the largest first (lead_flow.py added them up in one step): each flow alone
+# hardly ever makes lines cross, so there are no veils. Gas has pressure: a large flow gathers it into a wide strand, not
+# a hair, so after each flow the parcels are scattered by a share of its size; the smaller flows then net the strand into
+# threads. It can be asked at any place and any fineness: a closer view lays finer parcels and adds smaller flows AFTER
+# the others, which stay the same. Parcels keep their height; the flows change
 # slowly with height, so walls stand up through the layer and lean.
 import math, numpy as np, numba as nb
+from scipy import ndimage as ndi
 import make5
 from make5 import hsh, sm, SPIN, V0, RC
 
@@ -45,8 +47,8 @@ def bl(a, x, y, ext):
     return (a[j, i] * (1 - fu) + a[j, i + 1] * fu) * (1 - fv) + (a[j + 1, i] * (1 - fu) + a[j + 1, i + 1] * fu) * fv
 
 
-@nb.njit(parallel=True, fastmath=True)
-def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, seed, sig0, z0m, hzm, act, DX, DY, ext):
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft):
     """Lays the parcels of every slice, carries them, and gathers them: out[slice, y, x] in solar masses a cubic unit."""
     NZ, N, _ = out.shape; no = Ls.size; M = int((N + 2 * marg)); nt = tabs.shape[1]
     for l in nb.prange(NZ):
@@ -62,12 +64,14 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                 w = bl(sig0, x, y, ext) * math.exp(-e) / (hh * 2.5066) * inv
                 if w < 1e-4: continue
                 st = bl(act, x, y, ext)
+                # where the nets are looked up is bent by a slow field: they never lie combed one way
+                q1 = pnd(x / 1.7 + 3.1, y / 1.7 + 9.7, 0.5, seed + 910); q2 = pnd(x / 1.7 + 8.3, y / 1.7 + 1.9, 0.5, seed + 911); bx = bend * q1[0]; by = bend * q2[0]
                 for o in range(no):
                     if o == lane_o:
                         ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
                     L = Ls[o]; r = math.sqrt(x * x + y * y) + 1e-6; t = r / dr; it = min(int(t), nt - 2); ft = t - it
                     ph = tabs[o, it] * (1 - ft) + tabs[o, it + 1] * ft; s = stab[o, it]
-                    c = math.cos(ph); sn = math.sin(ph); xs = c * x + sn * y; ys = -sn * x + c * y; pz = zj * zsc[o]
+                    c = math.cos(ph); sn = math.sin(ph); xs = c * (x + bx) + sn * (y + by); ys = -sn * (x + bx) + c * (y + by); pz = zj * zsc[o]
                     iL = 1.0 / L; R = rots[o]
                     a = (R[0, 0] * xs + R[0, 1] * ys) * iL + R[0, 2] * pz + offs[o, 0]
                     b = (R[1, 0] * xs + R[1, 1] * ys) * iL + R[1, 2] * pz + offs[o, 1]
@@ -80,9 +84,18 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                     tx = (gx * ys - gy * xs) * s / (r * r)                    # the shear's share, along the radius
                     ex = c * gx - sn * gy; ey = sn * gx + c * gy
                     k = amps[o] * L * m / (1 + s * s)
-                    x2 = x + k * (ex + tx * x); y += k * (ey + tx * y); x = x2
+                    dx_ = ex + tx * x; dy_ = ey + tx * y; w3 = swirl if (o & 1) else -swirl; x += k * (dx_ - w3 * dy_); y += k * (dy_ + w3 * dx_)
+                    if wid > 0:
+                        h2 = hsh(ii + 7919 * o, jj, l, seed + 78); x += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0; h2 = hsh(jj, ii + 7919 * o, l, seed + 79); y += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0
                 if lane_o >= no:
                     ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
+                if soft > 0:
+                    # gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp. Every
+                    # neighbourhood of parcels shares the way out evenly among them, so the softness adds no grain
+                    f = ((ii & 1) + 2 * (jj & 1) + 4 * (l & 1) + ((h >> 5) & 1023) / 1024.0) / 8.0
+                    v, _a, _b, _c = pnd(x / 0.45 + 17.3, y / 0.45 + 5.1, 0.5, seed + 900)
+                    w2 = soft * math.exp(0.8 * v) * -math.log(1.0 - 0.98 * f); r = math.sqrt(x * x + y * y) + 1e-6
+                    ax = (0.6 * x + 0.8 * SPIN * -y) / r * w2; ay = (0.6 * y + 0.8 * SPIN * x) / r * w2; x += ax; y += ay
                 u = (x - x0) / d - 0.5; v = (y - y0) / d - 0.5
                 if u < 0 or v < 0 or u >= N - 1 or v >= N - 1: continue
                 i = int(u); j = int(v); fu = u - i; fv = v - j
@@ -100,32 +113,68 @@ def lap():
     return _LAP
 
 
-def flows(K, cell, seed):
-    """The sizes, smallest first; the same size is always the same flow."""
+def flows(K, cell, seed, age=0.0, group=0, least=0.0):
+    """The sizes, largest first; the same size is always the same flow. Asked for gas of an age (Myr), every flow
+    whose life is shorter than that is drawn afresh."""
     Ls = []; L = K['fl_max']
-    while L >= K['fl_cells'] * cell: Ls.append(L); L /= K['fl_ratio']
-    n = len(Ls); order = np.arange(n)[::-1]; Ls = np.array(Ls)
+    while L >= max(K['fl_cells'] * cell, least): Ls.append(L); L /= K['fl_ratio']
+    n = len(Ls); order = np.arange(n); Ls = np.array(Ls)
     amps = K['fl_amp'] * (Ls / 0.1) ** K['fl_slope']; amps = np.minimum(amps, K['fl_most']) / lap()
     rots = np.zeros((n, 3, 3)); offs = np.zeros((n, 3))
     for o in range(n):
-        rng = np.random.default_rng(seed * 7919 + 31 * o + 40005); q, _ = np.linalg.qr(rng.standard_normal((3, 3))); rots[o] = q; offs[o] = rng.random(3) * 1000
+        old = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow'] < age
+        rng = np.random.default_rng(seed * 7919 + 31 * o + 40005 + (100003 * (group + 1) if old else 0)); q, _ = np.linalg.qr(rng.standard_normal((3, 3))); rots[o] = q; offs[o] = rng.random(3) * 1000
     dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size))
     for o in range(n):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
         stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']); tabs[o] = np.cumsum(stab[o] / r * dr)
     zsc = K['fl_z'] / np.maximum(Ls, 0.12)
-    lane_o = int((Ls[order] < K['lane_at']).sum())
+    lane_o = int((Ls[order] >= K['lane_at']).sum())
     # each size keeps its own number, so that a finer view changes nothing of the sizes it shares
     return [a[order] for a in (Ls, amps, rots, offs, tabs, stab, zsc)] + [dr, lane_o]
 
 
-def dust(K, G, box, N, sub=2):
-    """The gas of a square part, carried: (24 slices, N, N), solar masses a square parsec a kpc of height."""
+def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
     import glx3 as glx
-    cx, cy, half = box; NZ = K['nz']; zc = (np.arange(NZ) + 0.5) / NZ * 2 * glx.ZH - glx.ZH; d = 2 * half / N
-    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'])
+    NZ = K['nz']; dz = 2 * glx.ZH / NZ; zc = (np.arange(NZ) + 0.5) * dz - glx.ZH; d = 2 * half / N; f = np.float32
+    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], least=least)
     out = np.zeros((NZ, N, N), np.float32); marg = 0 if half >= 20 else int(K['fl_marg'] / d)
-    f = np.float32
-    carry(out, cx - half, cy - half, d, marg, sub, zc, 2 * glx.ZH / NZ, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['seed'],
-          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0)
-    return out, Ls[::-1]
+    carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
+          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft)
+    return out, Ls
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def add_up(out, a, share, x0, y0, d, X0, Y0, D):
+    """Adds the coarser cloud a (cell D) to out (cell d)."""
+    NZ, N, _ = out.shape; M = a.shape[1]
+    for l in nb.prange(NZ):
+        for j in range(N):
+            v = min(max((y0 + (j + 0.5) * d - Y0) / D - 0.5, 0.0), M - 1.001); jj = int(v); fv = v - jj
+            for i in range(N):
+                u = min(max((x0 + (i + 0.5) * d - X0) / D - 0.5, 0.0), M - 1.001); ii = int(u); fu = u - ii
+                out[l, j, i] = (1 - share) * out[l, j, i] + share * ((a[l, jj, ii] * (1 - fu) + a[l, jj, ii + 1] * fu) * (1 - fv) + (a[l, jj + 1, ii] * (1 - fu) + a[l, jj + 1, ii + 1] * fu) * fv)
+
+
+def dust(K, G, box, N, sub=2):
+    """The gas of a square part, carried: (24 slices, N, N), solar masses a square parsec a kpc of height. Two kinds of gas:
+    the cold, which every flow gathers into lines; and a share that is warm and diffuse, which only the larger flows move:
+    the brown veil round the lines."""
+    cx, cy, half = box; d = 2 * half / N
+    out, Ls = lay(K, G, cx, cy, half, N, sub, soft=K['fl_soft'])
+    if K['fl_warm'] > 0:
+        D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
+        a, _ = lay(K, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.05)
+        for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
+        add_up(out, a, K['fl_warm'], cx - half, cy - half, d, cx - h2, cy - h2, D)
+    return out, Ls
+
+
+def column(K, G, N, age, group):
+    """Where the gas lay at an earlier time: one thin sheet through the layer's middle, the same composition and arms' flow."""
+    d = 40.0 / N; f = np.float32
+    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], age, group)
+    out = np.zeros((1, N, N), np.float32); one = np.ones((4, 4), np.float32)
+    carry(out, -20.0, -20.0, d, 0, 2, np.zeros(1), 0.0, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
+          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'])
+    return out[0] * 2.5066
