@@ -240,8 +240,17 @@ export type StarPart = 'all' | 'stalks' | 'glow' | 'body';
 export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null, part: StarPart = 'all'): void {
   // (D6004) A look chooses how its stars are drawn (`stars.kind`): another drawing is one more case here.
   switch (look.kind('stars')) {
+    // (D6005) Lights: the light itself is a picture of Deep space, laid by the renderer under these (star-space.ts);
+    // here go the stalks and the small marks, rings and symbols over it, by the classic settings.
+    case 'lights':
     case 'dots': default: drawStarDots(ctx, view, stars, scene, cfg, look, marks, part);
   }
+}
+
+/** (D6005) How strongly a star shines in Deep space: 1 as ever, less where the map dims it (dimmed by hand, outside known space or the map's layer), 0 hidden. */
+export function starShines(s: Star, cfg: Partial<SlabSettings>, marks: StarMarks | null): number {
+  if (s.visibility === 2) return 0;
+  return s.visibility === 1 || (marks?.known && !marks.known.has(s.id)) || (cfg.slab === 'faint' && !inSlab(cfg, s.height)) ? 0.3 : 1;
 }
 
 /** The stars of the classic looks (`stars.kind`: dots), as drawStars describes them; the stalks too. */

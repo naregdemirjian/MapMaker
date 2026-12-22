@@ -3,16 +3,22 @@
 // belongs to one category; those marked `per` can also be set for one kind of thing, one group or a
 // single item, and the most specific value wins (see look.ts).
 
+import { SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_FIELDS } from './space-fields.ts';
+
 export type LookValue = string | number | boolean;
 export type LookValues = Record<string, LookValue>;
 
-export type CategoryId = 'background' | 'grid' | 'stars' | 'names' | 'territory' | 'routes' | 'places' | 'legend' | 'depth' | 'motion';
+export type CategoryId = 'background' | 'dust' | 'light' | 'lens' | 'grid' | 'stars' | 'names' | 'territory' | 'routes' | 'places' | 'legend' | 'depth' | 'motion';
 
 export interface Category { id: CategoryId; name: string; note: string }
 
 /** The categories of Style mode, in the order they are listed. */
 export const CATEGORIES: Category[] = [
   { id: 'background', name: 'Background', note: 'Colours, nebula clouds, dust, darkened corners, paper grain' },
+  // (D6005) Deep space's own: listed only while the look draws it (`categoryShown`).
+  { id: 'dust', name: 'Dust', note: 'The clouds of Deep space: how much, their shape and colour; nebulae and rifts' },
+  { id: 'light', name: 'Light', note: 'How the map’s stars light the dust: strength, reach, shadows, colour' },
+  { id: 'lens', name: 'Lens and film', note: 'Exposure, glow, colour, corners, grain, the mood, the balance of the parts' },
   { id: 'grid', name: 'Grid and guides', note: 'Distance rings or a square or hexagon grid, its labels, the compass' },
   { id: 'stars', name: 'Stars', note: 'Size, colour, glow and symbols; which stars show' },
   { id: 'names', name: 'Star names', note: 'Typeface, size, outline; which names show and where they sit' },
@@ -94,7 +100,8 @@ export const DRAWING_PARTS = Object.keys(DRAWINGS) as DrawingPart[];
 
 export const FIELDS: LookField[] = [
   // ---- Background
-  { key: 'space.kind', cat: 'background', group: 'Space', label: 'Drawn as', hint: 'How space itself is drawn', type: 'pick', options: [['plain', 'Plain space']] },
+  { key: 'space.kind', cat: 'background', group: 'Space', label: 'Drawn as', hint: 'How space itself is drawn', type: 'pick', options: [['plain', 'Plain space'], ['deep', 'Deep space']] },
+  ...SPACE_BACKGROUND_FIELDS,
   { key: 'background.colour', cat: 'background', group: 'Colours', label: 'Middle', hint: 'The colour of space at the middle of the picture', type: 'color' },
   { key: 'background.edge', cat: 'background', group: 'Colours', label: 'Edges', hint: 'The colour towards the edges. The same as the middle gives a flat background', type: 'color' },
   { key: 'background.nebula', cat: 'background', group: 'Nebula clouds', label: 'Clouds', hint: 'Soft clouds of colour behind the stars. They belong to the map: they move with it when the camera moves', type: 'num', ...pc },
@@ -108,6 +115,9 @@ export const FIELDS: LookField[] = [
   { key: 'background.cornerColour', cat: 'background', group: 'Texture', label: 'Corner colour', hint: 'The colour the corners shade towards', type: 'color', more: true, when: ['background.corners', []] },
   { key: 'background.grain', cat: 'background', group: 'Texture', label: 'Paper grain', hint: 'The blotches and fibres of old paper. They stay still when the camera moves, like the sheet the map is drawn on', type: 'num', ...pc, more: true },
   { key: 'background.scan', cat: 'background', group: 'Texture', label: 'Scan lines', hint: 'Fine horizontal lines, as on a display', type: 'num', ...pc, more: true },
+
+  // ---- (D6005) Dust, light, lens: Deep space
+  ...SPACE_FIELDS,
 
   // ---- Grid and guides
   { key: 'grid.kind', cat: 'grid', group: 'Grid', label: 'Kind', hint: 'Rings of equal distance from the centre, or a grid of squares or hexagons', type: 'pick', options: [['rings', 'Distance rings'], ['square', 'Squares'], ['hex', 'Hexagons']] },
@@ -127,7 +137,8 @@ export const FIELDS: LookField[] = [
   { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
 
   // ---- Stars
-  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots']] },
+  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots'], ['lights', 'Lights']] },
+  ...SPACE_STAR_FIELDS,
   { key: 'stars.size', cat: 'stars', group: 'Size', label: 'Size', hint: 'How large every star is drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
   { key: 'stars.contrast', cat: 'stars', group: 'Size', label: 'Bright against faint', hint: 'How much larger a truly bright star is drawn than a faint one. At 0 all stars are the same size', type: 'num', min: 0, max: 2, step: 0.05 },
   { key: 'stars.faint', cat: 'stars', group: 'Size', label: 'Faint stars', hint: 'How strongly the faintest stars show. Lower is calmer: they fall back and the bright stars stand out', type: 'num', ...pc },
@@ -165,7 +176,8 @@ export const FIELDS: LookField[] = [
   { key: 'name.dy', cat: 'names', group: 'This name', label: 'Moved down', hint: 'How far the name has been moved by hand, downwards', type: 'num', min: -400, max: 400, step: 1, per: 'star', itemOnly: true, more: true },
 
   // ---- Territory
-  { key: 'territory.kind', cat: 'territory', group: 'Drawing', label: 'Drawn as', hint: 'How the territory of a power is drawn', type: 'pick', options: [['glow', 'Glowing borders']] },
+  { key: 'territory.kind', cat: 'territory', group: 'Drawing', label: 'Drawn as', hint: 'How the territory of a power is drawn', type: 'pick', options: [['glow', 'Glowing borders'], ['light', 'Lines of light']] },
+  { key: 'territory.core', cat: 'territory', group: 'Drawing', label: 'Bright core', hint: 'A hair of bright light along the very edge of each border', type: 'num', ...pc, when: ['territory.kind', ['light']] },
   { key: 'territory.colours', cat: 'territory', group: 'Colour', label: 'Coloured by', hint: 'Each power in its own colour, or every power in one colour (with a second colour for the powers you mark)', type: 'pick', options: [['own', 'Each power’s own colour'], ['one', 'One colour for all']] },
   { key: 'territory.colour', cat: 'territory', group: 'Colour', label: 'The colour', hint: 'The colour of every territory', type: 'color', when: ['territory.colours', ['one']] },
   { key: 'territory.colour2', cat: 'territory', group: 'Colour', label: 'The second colour', hint: 'The colour of the powers marked "second colour" in their own panel: the enemy, say', type: 'color', when: ['territory.colours', ['one']] },
@@ -356,6 +368,12 @@ export function fieldInUse(field: LookField, get: (key: string) => LookValue | u
   if (!field.when) return true;
   const [key, values] = field.when, v = get(key);
   return values.length ? values.includes(v as LookValue) : typeof v === 'number' ? v > 0 : !!v;
+}
+
+/** (D6005) Whether a category has anything to set with these values: Deep space's own categories are listed only while the look draws it. */
+export function categoryShown(cat: CategoryId, get: (key: string) => LookValue | undefined): boolean {
+  if (cat !== 'dust' && cat !== 'light' && cat !== 'lens') return true;
+  return FIELDS.some((f) => f.cat === cat && !f.itemOnly && fieldInUse(f, get));
 }
 
 /** Whether a setting gives a choice at all: a list with a single entry (a way of drawing with no other built yet) is not shown. */
