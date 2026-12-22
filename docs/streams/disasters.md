@@ -11,6 +11,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   photographs of today and designs in `docs/research/disasters/overhaul/`. Nothing built yet. **Next: its step 1** (the
   nuclear strike's looks: Symbol, Realistic, Rings; the row of pictures that picks them), once the user has said yes
   to the three questions at the end of the plan's §9 (the usual look; the split with the Looks page; coast towns).
+- 22 December 2026: **step 1 is built and joined** (D13001): the nuclear strike's three ready-made looks (Symbol, the
+  usual one; Realistic, which plays from above; Rings), their few settings, and the row of pictures that picks them,
+  in the strike's panel and the tool, for one, all on the map or the chosen. Smoke, fallout, danger zone and name are
+  off unless chosen. Strikes kept from before are drawn as before until "Give them the new look" is pressed.
+  Pictures: `docs/research/disasters/overhaul/step-1/`. **Next: step 2** (many at once: a brushed set as one thing
+  with a look, thousands that read far and near). Nothing waits for the user.
 
 ## What the user asked for
 
@@ -37,6 +43,12 @@ In the user's words, added to as they give the tasks.
   coast and into the sea which is really strange. And the animation of stuff like that looks really horrible. So yeah
   plan and design and truly think how this will be done. As appearance of these, especially when a lot of them is
   happening, is a top priority."
+- 22 December 2026, after seeing the plan and its pictures: "Ok build all the steps with utmost quality, do it
+  automatically". The plan's three questions, taken as it recommended since the user gave the go without changing
+  them: (1) a new disaster's usual look is **Symbol**, for every kind; (2) the split with the Looks area as the plan's
+  §7 says: this area builds what every disaster's looks are, how they are drawn and the row of pictures that picks
+  them, in its own files, and the Looks page only shows that row through one small seam of its own; (3) a strike on a
+  coast town: the burnt ground keeps to the land.
 
 ## What is yours
 
@@ -45,7 +57,9 @@ fallout and radiation, fire, smoke, floods, lava, earthquakes, waves, missiles, 
 
 `src/domain/disasters.ts`, `disaster-things.ts`, `fields.ts`, `scatter.ts`; `src/world-model/view-fields.ts`;
 `src/ui/components/Disasters.tsx`, `Fields.tsx`; `src/render-engine/fields-gl.ts`; `test/disasters`, `fields`,
-`missiles`, `view-fields`; `docs/research/disasters/`.
+`missiles`, `view-fields`; `docs/research/disasters/`. Since D13001 also `src/domain/disaster-looks.ts`,
+`src/render-engine/disaster-draw.ts`, `src/ui/disaster-looks-ui.ts`, `src/ui/components/DisasterLooks.tsx`,
+`test/disaster-looks`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -60,6 +74,22 @@ New files of the area are yours too: name them so that it shows.
   drawing as that plan says. Before changing how a strike is drawn, read that plan's progress table (§6): while its
   step 3 runs, work elsewhere; after it has joined, build on it. Choosing a look on the Looks page is theirs; what
   a disaster is and does is yours.
+  **The seam the Looks page needs (theirs to put in; D13001; none of their files is changed by us)**: a strike
+  pressed on the map is the selection `{ kind: 'disaster', id }`. (a) In `src/ui/looks-parts.ts`, `lookKindOf`: a
+  `'disaster'` in `LookKind`, and `case 'disaster': return disasterThings(w).has(id) ? 'disaster' : null;`
+  (`disasterThings` from `src/domain/disaster-things.ts`). (b) In `src/ui/panels/look/LookPanel.tsx`, for that kind:
+  `const th = disasterThings(w).get(id); return th ? <DisasterLooks th={th} /> : null;` (`DisasterLooks` from
+  `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step, and shows
+  itself for nuclear strikes on round maps only for now). The looks' names for a list: `APPEARANCES` in
+  `src/domain/disaster-looks.ts`; a small picture of one: `LookPicture` in `DisasterLooks.tsx`.
+  **Asked by the Looks area (22 December, for their step 3: one strike alone on a plain stage, played again and
+  again, its settings beside it), not built yet; for the parent to place (our step 6 holds the seam)**: (1) the
+  drawing without a map: one strike in a given look at a given second, in the middle of a plain canvas at so many
+  pixels a kilometre. Today `drawLookPicture` draws a still only (Realistic at one fixed moment); the parts it would
+  be made of are there (`strikeMoment`, `strikeLot`, `signArrival`, `STRIKE_SECONDS` = 26 in `disaster-looks.ts`;
+  `drawBurn`, `drawFires`, `drawShock`, `drawCloud`, `drawLight` inside `disaster-draw.ts`), and the same second is
+  always the same picture. (2) `DisasterLooks` taking a look and an `onChange`, its settings in parts shown one at a
+  time. Today it takes a strike (`th`), not the selection, and writes by its own command.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -95,5 +125,24 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The globe** shows conditions only in its "Map" look (it lays the map's picture over the sphere).
 - `src/world-model/view-fields.ts`, listed above as this area's, is about how maps are seen, not about conditions:
   left alone until the parent says whose it is.
-- With the Looks area: the split recommended in the plan's §7 waits for the user's yes. Until then change none of
-  their files and do not build the strike's looks.
+- With the Looks area: the split of the plan's §7 stands (taken as recommended, 22 December). Change none of their
+  files; what they need for the seam is under "Neighbours".
+- **How a look is built (D13001)**. A strike's look is named in its tag (`DisasterLook.appearance`, `extras`,
+  `style`, checked by `appearanceChecked`); none named = kept from before, and nothing of the new code touches it.
+  With one, `planNuclear` hides every condition of the strike and adds two (`fallout`, `haze`) shown only when chosen;
+  the picture is drawn by `drawDisasterLooks` in `disaster-draw.ts`, called once from the map's frame after the
+  conditions (in `fieldsNow()` of `map-renderer.ts`: one line of ours). A new kind's looks go the same way: its
+  looks in `disaster-looks.ts`, its drawing in `disaster-draw.ts`, its settings in `DisasterLooks.tsx`.
+- **The clocks**: seconds come from a film's clock where a film is made (`transitions.secondsSince`), else from the
+  working map's own (`playLooks`, `liveSeconds` in `disaster-draw.ts`; `playStrikes` and the watcher in
+  `disaster-looks-ui.ts`); standing still, only what stays is drawn. All chance comes from the strike's own number
+  (`strikeLot`), never from the clock: a film's frame is the same whenever made.
+- **What lies on the ground is cut by the land** with `onLand` in `disaster-draw.ts` (the map's own land picture).
+- **Proofs to run again after any change to drawing**: `step-1/kept.mjs` before and after (kept pictures the same to
+  the pixel), `step-1/film.mjs` (a frame made twice), `step-1/looks.mjs` (every look, with frame times). A test
+  browser reads counts and our own drawing time from `window.__disasterLooks.lastLooks`.
+- **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
+  page's.
+- **Faults known after step 1**: a brushed set is still conditions (blast and fire as before, its fallout off unless
+  chosen); the Symbol's signs lie over each other between "with room" and "crowded" (a few hundred across a
+  continent at one size of view); on the globe the looks are paler, through the map's picture.
