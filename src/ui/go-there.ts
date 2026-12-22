@@ -12,7 +12,7 @@ import { planning } from './plan/turn.ts';
 function frame(box: ReturnType<typeof landBox>): void {
   if (!box) return;
   const cam = cameraOn(store.camera, box, store.mapSize[0], store.mapSize[1], 0.75);
-  if (cam) store.setCamera(cam);
+  if (cam) store.jumpCamera(cam);
 }
 
 export function showOnMap(kind: 'entity' | 'event' | 'feature', id: string): void {

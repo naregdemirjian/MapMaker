@@ -6,7 +6,8 @@ import { isFeatureKind } from '../domain/commands.ts';
 import { CHANGE_LOOK } from '../domain/change-look-commands.ts';
 import { STRIKE_LOOK } from '../domain/strike-look-commands.ts';
 import { PART_LOOKS, kindWords, wearing } from '../domain/part-looks.ts';
-import { disasterThings, strikesOn } from '../domain/disaster-things.ts';
+import { disasterThings, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
+import { lonLatToVec } from '../geo-kernel/vec.ts';
 import { groupTree, heldBy } from '../domain/groups.ts';
 import { looksOf, type LookKind } from '../domain/looks-store.ts';
 import { strikeByHand, strikeShown } from './strike-stage.ts';
@@ -44,7 +45,11 @@ function read(s: AppStore, w: World): Omit<LibrarySource, 'whole'> {
     // (Of the map viewed: those of another map stand in the groups they are in.)
     if (l.space_id === s.spaceId) by.get(l.kind)!.push(t);
   }
-  const strike = (th: { id: string; name: string }): LibraryThing => ({ on: 'disaster', id: th.id, name: th.name, kind: 'strike' });
+  // (D7010) Strikes are all called alike: one whose event was given a name of its own is called that, and each says where it falls (worked out when it is asked for).
+  const strike = (th: DisasterThing): LibraryThing => {
+    let where: string | null = null;
+    return { on: 'disaster', id: th.id, name: (th.ownEvent && th.eventId && w.get('event', th.eventId)?.name) || th.name, kind: 'strike', get also() { where ??= strikeWhere(s, th); return where ? [where] : []; } };
+  };
   const strikes = strikesOn(w, s.spaceId).map(strike), things = disasterThings(w);
   const looks = (k: LookKind<never>) => looksOf(w, k).map(lookRow);
   const kinds: LibraryKind[] = KIND_NAMES.map(([id, name]) => ({ id, name, words: (n) => `${n} ${id === 'other' ? (n === 1 ? 'thing' : 'things') : kindWords(id, n)}`, looks: id in PART_LOOKS ? looks(PART_LOOKS[id as 'country'] as unknown as LookKind<never>) : [], things: by.get(id)!.sort(byName) }));
@@ -57,6 +62,21 @@ function read(s: AppStore, w: World): Omit<LibrarySource, 'whole'> {
     return { id: n.id, name: n.row.name, note: n.row.notes, depth: n.depth, things: inIt.sort((a, b) => place.get(a.kind)! - place.get(b.kind)! || byName(a, b)), looks: h.looks.flatMap((id) => named.get(id) ?? []) };
   });
   return { kinds, groups, grouped, worn: (t) => (t.on === 'disaster' ? strikeWorn(w, t.id) : wearing(w, { on: t.on, id: t.id })) };
+}
+/** Where a strike falls, on its day: the city there or near, else the country ('' far out at sea). */
+export function strikeWhere(s: AppStore, th: DisasterThing): string {
+  const w = s.world, e = s.engine, [lon, lat] = th.at, at = lonLatToVec(lon, lat);
+  if (!w || !e || !th.t) return '';
+  let best = '', near = Infinity;
+  for (const c of e.charactersAt(th.spaceId, th.t)) {
+    const city = w.get('entity', c.entity), v = city?.type_id === 'settlement' ? lonLatToVec(c.lon, c.lat) : null;
+    if (!v) continue;
+    const d = Math.acos(Math.min(1, v[0] * at[0] + v[1] * at[1] + v[2] * at[2])) * 6371;
+    if (d < near) { near = d; best = e.nameAt(c.entity, th.t) ?? city!.name; }
+  }
+  if (near < 40) return best;
+  const layer = th.spaceId === s.spaceId ? s.layerId : '', owner = layer ? e.valueAtPoint(th.spaceId, layer, at, th.t) : null;
+  return near < 400 ? `near ${best}` : owner ? `in ${e.nameAt(owner, th.t) ?? w.get('entity', owner)?.name ?? ''}` : best && near < 1500 ? `near ${best}` : '';
 }
 /** The look a strike wears. */
 export function strikeWorn(w: World, id: string): { looks: string[]; byHand: boolean } {

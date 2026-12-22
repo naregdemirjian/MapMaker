@@ -24,7 +24,14 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
 
 **Looked at in their place** (for the main sessions to look at again):
 
-- nothing yet.
+- **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
+  Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
+  the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a
+  Symbol every patch and hole has its own outline; the approved picture `design-6-drought-coast.jpg` shows one area
+  from the middle with a soft edge. Passed on, small: by Athens a fire still gets over to the island, by the narrow
+  water at Chalkis (water under 1.2 km is crossed; to be seen only with the detailed heights). Open, by the step's own
+  report: a large crater is a lake from the moment it strikes; a new moment of 300 droughts takes 1.0 s in software
+  drawing (0.5 to 0.7 before). Its 2,101 passing tests are its own count; not run again here.
 
 ### D12002. A twelfth area: disasters and effects on a map (22 December 2026)
 

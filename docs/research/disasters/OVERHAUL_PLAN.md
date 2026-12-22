@@ -271,5 +271,5 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 | 2 | 22 December 2026 | D13002 |
 | 3 | 22 December 2026 | D13003 (how a strike plays), D13004 |
 | 4 | 22 December 2026 | D13005 |
-| 5 | – | |
+| 5 | part A (faults mended first) 22 December 2026 | D13006 |
 | 6 | – | |

@@ -114,18 +114,12 @@ export function lookOpen(s: AppStore): NamedLook<PartLook> | null {
   const l = lookNamed(s.world, s.designAll.slice(5));
   return isPartLook(l) ? l : null;
 }
-/** On its own page those that wear it are lit until it is changed there: then the map is seen as it is. */
-let lit: { look: string; serial: number } | null = null;
-/** On the map's upper sheet: a light over the land of those that wear the look (its edges left free: they may be what is looked at), a ring round a place, a line along a shape. */
+/** On the map's upper sheet, a look in hand: a light over the land of those that wear it, a ring round a place, a line along a shape. */
 export function lightWearers(ctx: CanvasRenderingContext2D, view: View): void {
-  const s = store, given = lookInHand(), l = given ?? lookOpen(s), w = s.world;
-  if (!l || !w) { lit = null; return; }
-  if (!given) { const serial = w.tableRevision('meta'); if (lit?.look !== l.id) lit = { look: l.id, serial }; if (s.stageAlone || lit.serial !== serial) return; }
-  if (isStrikeLook(l)) {
-    markStrikes(ctx, view, wearersOf(w, l.id).flatMap((at) => (at.on === 'disaster' ? [at.id] : [])));
-    return;
-  }
-  lightThings(ctx, view, wearerIds(w, l.id), !!given);
+  const l = lookInHand(), w = store.world;
+  if (!l || !w) return;
+  if (isStrikeLook(l)) markStrikes(ctx, view, wearersOf(w, l.id).flatMap((at) => (at.on === 'disaster' ? [at.id] : [])));
+  else lightThings(ctx, view, wearerIds(w, l.id));
 }
 /** A mark round each of these strikes that has fallen on the map viewed. */
 function markStrikes(ctx: CanvasRenderingContext2D, view: View, ids: string[]): void {
@@ -133,7 +127,7 @@ function markStrikes(ctx: CanvasRenderingContext2D, view: View, ids: string[]): 
   for (const id of ids) { const th = strikeOf(s.world!, id); if (!th?.t || th.spaceId !== s.spaceId || compare(th.t, s.time) > 0) continue; if (th.set) setMark(ctx, th, s.time, to, view.width, view.height, '#5ef2ff'); else { const q = to(th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); } }
 }
 /** Those with one of these ids, wherever the last frame drew them. */
-function lightThings(ctx: CanvasRenderingContext2D, view: View, ids: ReadonlySet<string>, strong: boolean): void {
+function lightThings(ctx: CanvasRenderingContext2D, view: View, ids: ReadonlySet<string>): void {
   const s = store, w = s.world!, r = s.renderer;
   if (!ids.size) return;
   ctx.save();
@@ -141,7 +135,7 @@ function lightThings(ctx: CanvasRenderingContext2D, view: View, ids: ReadonlySet
     const faces: number[] = [];
     for (const [f, st] of s.engine.partitionState(s.spaceId, s.layerId, s.time)) if (st.value && ids.has(st.value)) faces.push(f);
     if (faces.length) r.withFaces(ctx, view, w.arrangement(s.spaceId), faces, (p) => {
-      ctx.fillStyle = strong ? 'rgba(150, 240, 255, 0.34)' : 'rgba(150, 240, 255, 0.16)'; ctx.fill(p, 'evenodd');
+      ctx.fillStyle = 'rgba(150, 240, 255, 0.34)'; ctx.fill(p, 'evenodd');
     });
   }
   for (const c of [...r.lastCharacters, ...r.lastCities]) { const q = ids.has(c.entity) && lonLatToScreen(view, c.lon, c.lat); if (q) ringPlace(ctx, view, c, q as Pt, '#5ef2ff'); }
@@ -155,15 +149,4 @@ function lightThings(ctx: CanvasRenderingContext2D, view: View, ids: ReadonlySet
     ctx.stroke();
   }
   ctx.restore();
-}
-/** (D7009) A group open on the Looks page: all in it lit the same way, until something of its look is changed. */
-let litGroup: { id: string; style: string; key: string; ids: ReadonlySet<string>; strikes: string[] } | null = null;
-export function lightGroup(ctx: CanvasRenderingContext2D, view: View): void {
-  const s = store, w = s.world, g = s.selection?.kind === 'group' && s.pageNow() === 'looks' ? w?.get('entity_group', s.selection.id) : undefined;
-  if (!w || !g) { litGroup = null; return; }
-  const key = ['entity', 'feature', 'entity_group', 'meta'].map((t) => w.tableRevision(t as 'entity')).join('|');
-  if (litGroup?.id !== g.id || litGroup.key !== key) { const h = heldWithin(w, g.id); litGroup = { id: g.id, style: litGroup?.id === g.id ? litGroup.style : g.style, key, ids: new Set([...h.entities, ...h.features]), strikes: h.strikes }; }
-  if (s.stageAlone || litGroup.style !== g.style) return;
-  lightThings(ctx, view, litGroup.ids, false);
-  if (litGroup.strikes.length) markStrikes(ctx, view, litGroup.strikes);
 }
