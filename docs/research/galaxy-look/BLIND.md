@@ -199,3 +199,21 @@ set was left out, its question being answered). No photograph miscalled.
   10 of 13** ("short, disconnected black scratches that never join into proper lanes", "dark cracks like a noise pattern,
   ignoring the arms"); **the star grain too even, 8 of 13** ("the same fine star powder everywhere"); pink alike, 6; **the
   bar, 4** (it was 13 of 16). The heart was mended; a change to the dust made in the same step had made the dust worse.
+
+**Fourth run** (galaxy g13: dust drawn out by the disc's turning, star clouds unequal, a smaller, whiter heart). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 94, 90, 90 | **91 %** |
+| Ours | 95, 93, 94 | 94 % |
+| Today's app | 99, 98, 98 | 98 % |
+
+**Pairs: ours beside today's app: ours 5 of 5, now three times "by far" and twice "plain". Ours beside the reference: the
+reference 5 of 5, "plain" each time.** For ours against today's: "A passes for a telescope photograph at first glance". Two of
+the three on the set: ours "could pass at a glance", today's app not.
+
+- Named in ours: **the dust in the inner disc, 13 of 13** ("short, brushed strokes like hair", "combed fur"); **the dust lane
+  on the bar, 10 of 13** ("a dark squiggle like a crack"); knots strung evenly "like beads", 6; stars "sprinkled evenly like
+  spray" or arms as "even bands", 4. All ten who placed the dust's fault placed it in the inner disc, not between the outer
+  arms as before. The first two had plain causes and were mended at once (`LOG.md` 11, trial 20).

@@ -5,7 +5,7 @@ from PIL import Image
 import cam7, make7
 from cam7 import look4
 from bands7 import bands, points
-COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'bar_lane', 'bar_sweep', 'bar_even', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
+COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'bar_lane', 'bar_sweep', 'bar_pull', 'swirl', 'swirl_n', 'bar_even', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
 P = dict(tx=-5.0, ty=5.0, h=16.49, W=512, H=512, half=8.6, N=880)
 if os.environ.get('PIECE'): P['tx'], P['ty'] = map(float, os.environ['PIECE'].split(','))          # another place: PIECE=0,0
 _D = {}; _MW = make7.found.mw_strands
@@ -15,7 +15,7 @@ def one(G, kv, P, T):
     for s in kv.split():
         k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 else c)[k] = v
     G = dict(G); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}; make7.relight(G, G['K']); make7.restar(G, G['K']); T.append(time.time())
-    key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
+    key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act', 'war')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
     key += str([(k, G['K'].get(k)) for k in COMP])
     if key not in _D and any(k in gk for k in COMP):
         K = {**G['K'], 'comp_n': 640}; make7.found.mw_strands = _MW; lay = (make7.make6.layout_b if K['layout'] == 'b' else lambda K, s: make7.make6.layout_a(K))(K, K['seed']); make7.found.mw_strands = lambda: lay

@@ -11,20 +11,20 @@ F7 = dict(
     fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.3, fl_marg=0.7,
     fl_life=10.0, fl_life_pow=1.0, fl_strain=2.5, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.008, fl_warm=0.45, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
+    fl_soft=0.008, fl_in=0.6, fl_in_L=0.1, fl_warm=0.45, fl_warm_in=0.7, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
-    # the gas before any flow: the arms' swell only
-    kappa=0.21,
+    # the gas before any flow: the arms' swell (and the long shades between them: swirl)
+    kappa=0.24,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.11, pk_steep=1.0, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.65, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.11, pk_steep=1.0, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.65, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, burst=1.2, burst_L=1.3, burst_grain=0.7, stream=0.7, bay=0.42, bar2=3.0,
     lane_in=0.15, lane_share=0.35, lane2=0.9, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.28, 1.48, 1.55, 1.12, 1.05, 1.38, 1.57, 1.9, 2.55, 6.0, 13.0), rim_round=0.9,
-    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=160.0, heart_wide=25.0, heart_r=0.12, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.9, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=0.8, mid_glow_r=0.6, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=4.0, bar_lane=0.2, bar_sweep=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
+    lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.58, 1.5, 1.24, 1.08, 1.6, 1.7, 1.93, 2.5, 7.0, 16.0), rim_round=0.9,
+    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=300.0, heart_wide=25.0, heart_r=0.14, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.9, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=1.1, mid_glow_r=0.5, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=6.0, swirl_n=24, bar_gas=0.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -87,13 +87,26 @@ def bar_lanes(K, F, DX, DY):
     """The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow."""
     bar = F['bar']; c, s = math.cos(bar['angle']), math.sin(bar['angle']); N = DX.shape[0]; DX = DX.reshape(-1); DY = DY.reshape(-1); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32); rng = np.random.default_rng(K['seed'] + 313)
     for sg in (1, -1):
-        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng) + 0.035 * found.noise1(400, 14, rng); x = sg * tt * bar['half']
+        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
         q = np.stack([c * x - s * y, s * x + c * y], 1); tg = np.gradient(q, axis=0); tg /= np.hypot(tg[:, 0], tg[:, 1])[:, None]; n = np.stack([-tg[:, 1], tg[:, 0]], 1)
         w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
         dist, idx = Tree(q).query(P, distance_upper_bound=1.6); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; t = ((P[I] - q[idx]) * n[idx]).sum(1); e = np.exp(-0.5 * (dist[I] / K['bar_lane']) ** 2) * w[idx] ** 2          # gas only where the flow gathers it: no blunt horn at the heart
-        g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * 0.88 * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
+        g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * K['bar_pull'] * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
         DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)
     F['sig'] = F['sig'] + g.reshape(N, N)
+
+
+def swirls(K, F, seed):
+    """Broad long shades between the arms and in to the bar, by lot: where gas lies thicker along the turning, with no star
+    birth to show for it. Every ring keeps its gas, only shared out anew."""
+    N = F['X'].shape[0]; rng = np.random.default_rng(seed + 5151); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32)
+    for k in range(int(K['swirl_n'])):
+        r0 = rng.uniform(1.3, 6.5); th0 = rng.uniform(0, 2 * math.pi); L = rng.uniform(5.0, 14.0); m = 300; u = np.linspace(0, 1, m); ds = L / m
+        pit = np.radians(8 + rng.gamma(4, 1.8)) + 0.16 * found.noise1(m, 60, rng); r = r0 + np.cumsum(np.sin(pit)) * ds; th = th0 + SPIN * -np.cumsum(np.cos(pit) / r) * ds
+        q = np.stack([r * np.cos(th), r * np.sin(th)], 1); w = sm(u / 0.35) * sm((1 - u) / 0.45) * np.clip(1 + 0.5 * found.noise1(m, 45, rng), 0.1, 2) * rng.uniform(0.5, 1.2); wd = rng.uniform(0.14, 0.34) * (0.6 + 0.1 * r)
+        dist, idx = Tree(q).query(P, distance_upper_bound=2.0); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; g[I] += (w[idx] * np.exp(-0.5 * (dist[I] / wd[idx]) ** 2)).astype(np.float32)
+    f = 1 + K['swirl'] * g.reshape(N, N) * sm((F['R'] - 0.8) / 1.2) * (1 - sm((F['R'] - 7.5) / 3.5)); b = np.minimum((F['R'] * 10).astype(np.int32), 299); mean = np.bincount(b.ravel(), f.ravel(), 300) / np.maximum(np.bincount(b.ravel(), minlength=300), 1)
+    F['sig'] = (F['sig'] * f / np.interp(F['R'], (np.arange(300) + 0.5) / 10, ndi.gaussian_filter1d(mean, 4))).astype(np.float32)
 
 
 def up(a, N):
@@ -107,6 +120,7 @@ def composition7(K, N, seed):
     F = _comp(K2, M, seed); f = np.exp(np.minimum(F['Rw'], 22) / F['hR'] * (1 / 1.8 - 1 / K['gas_scale']) - 8.0 / F['hR'] * (1 / 1.8 - 1 / K['gas_scale'])); F['sig'] = F['sig'] * (f * sm((18.5 - np.maximum(F['Rr'], F['Rw'])) / 7.0) * sm((19.0 - F['R']) / 3.0)).astype(np.float32)          # thins out before the map ends
     # the gas lies in complexes, not evenly: here rich, there nearly empty
     F['sig'] = F['sig'] * np.exp(K['gas_cloud'] * (0.8 * glx.grf(M, 1.8, seed * 1000 + 401) + 0.6 * glx.grf(M, 0.7, seed * 1000 + 402)) - 0.5 * K['gas_cloud'] ** 2).astype(np.float32)
+    if K['swirl'] > 0: swirls(K, F, seed)
     DX, DY = laneflow(K2, M, seed, F); bar_lanes(K, F, DX, DY)
     act = activity(K, F, M, seed * 1000)
     ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * EXT - EXT; X, Y = np.meshgrid(ax, ax)
@@ -155,17 +169,23 @@ def clusters7(K, F, col, z0, rng):
     C['x'] = C['x'] + dx; C['y'] = C['y'] + dy; C['z'][me] = C['z'][par]; Sm['x'] = Sm['x'] + dx[Sm['ci']]; Sm['y'] = Sm['y'] + dy[Sm['ci']]; return C, Sm
 
 
+def burst(K, x, y):
+    """Star birth comes in bursts, stretch by stretch of an arm: how much more or less of the very young is here."""
+    s = K['burst']; q = [flow7.sheet(np.asarray(x, np.float32)[None], np.asarray(y, np.float32)[None], L, K['seed'] + 960 + i)[0] for i, L in enumerate((K['burst_L'], 0.4 * K['burst_L']))]
+    return np.exp(s * (0.85 * q[0] + 0.55 * q[1]) - 0.5 * s * s)
+
+
 def pink7(G, sig, box, N, dust=None):
     """Glowing gas in three dimensions: the net's own gas, within the reach of each young cluster's light. The glow goes as
     the density squared, but gas past a certain density is not lit through and stays dark: so the glow lies as rims and
     threads round the dark lines, never as a disc; and a cluster some million years old has swept a hollow round itself."""
     K = G['K']; C = G['C']; dust = G['dust'] if dust is None else dust; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
     y = (C['age'] < K['pk_age']) & (C['mass'] > K['pk_least']); a = C['age'][y]; m = C['mass'][y]
-    rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0); I = np.zeros((N, N), np.float32); edges = [0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9]
+    bu = burst(K, C['x'][y], C['y'][y]); rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0) * bu ** 0.2; I = np.zeros((N, N), np.float32); edges = [0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9]
     def lay(sel, r, amp):
         rr = max(float(np.average(r[sel])) * pxk, 0.5)
         return ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][sel] - cx) * f, (C['y'][y][sel] - cy) * f, (amp[sel] * (r[sel] * pxk) ** 2 * 2 * np.pi).astype(np.float32)), rr)
-    p = np.clip(1 - a / K['pk_age'], 0, 1) ** 0.6 * (m / 60.0) ** K['pk_steep']; hol = np.clip(a / 4.0, 0, 1) * K['pk_hollow']
+    p = np.clip(1 - a / K['pk_age'], 0, 1) ** 0.6 * (m / 60.0) ** K['pk_steep']; p = p * bu * (p.sum() / (p * bu).sum()); hol = np.clip(a / 4.0, 0, 1) * K['pk_hollow']
     for lo, hi in zip(edges[:-1], edges[1:]):
         b = (rs >= lo) & (rs < hi)
         if b.any(): I += lay(b, rs, p) - lay(b, 0.55 * rs, p * hol)
@@ -222,7 +242,7 @@ def grain7(G, K, h=36.0, box=None):
     many again, few bright and many faint, as Hubble's M83 does at every scale. Laid only within the box (kpc) looked at.
     Most drift from the young clusters, some belong to the old disc."""
     rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; L0 = 1.2 * min(1.0, h / 36.0) ** 2; n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
-    w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']); W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
+    w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']) * burst(K, C['x'], C['y']) ** K['burst_grain']; W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
     if box is not None:
         cx, cy, b = box[0], box[1], box[2] + 0.3; I = np.nonzero((np.abs(C['x'] - cx) < b) & (np.abs(C['y'] - cy) < b))[0]; g = (np.arange(m) + 0.5) * cell - EXT; J = np.nonzero(((np.abs(g - cy) < b)[:, None] & (np.abs(g - cx) < b)[None]).ravel())[0]
     n1 = int(n * (1 - K['grain_old']) * w[I].sum() / W); n2 = int(n * K['grain_old'] * q[J].sum() / Q); i = I[rng.choice(I.size, n1, p=w[I] / w[I].sum())]; a = C['age'][i]
