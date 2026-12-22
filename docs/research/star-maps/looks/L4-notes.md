@@ -16,18 +16,18 @@ the stand-in; `glide`, `turn`, `zoom`, `fly` in motion; `app`. Remade with `tria
 - **Coarse while the view moves or a value is tried, fine at rest**; ground not yet made comes a square to a frame, the
   finest first. A value tried with the whole map in view remakes only what it touches (closer in: all ground in sight).
 - **Nine settings** (page Dust, group "In 3D"): "Rise and fall" and "Thick clouds stand higher" at once, seven behind
-  "More settings", the table under the map among them (0: none). Quality: Low one slice, Medium five, Fine as set
-  (seven); Off, no graphics card or no float buffers: the stand-in. The theme chooser's pictures stand in 3D too.
+  "More settings", the table under the map among them (0: none). Quality: Coarse one slice, Medium five, Fine as
+  set (seven); Off, no graphics card or no float buffers: the stand-in. The theme chooser's pictures stand in 3D too.
 - **Shots, exports and posters still draw the stand-in** (plain space with dots) until L5.
 
-**Measured** (test browser, software drawing). Straight above, 3D against flat: mean difference 0.88 of 255, close in
-1.13. The glide goes in even steps (a frame changes by 1.1, rising to 10.3, down to 4.7). A slow turn changes a frame by
-2.6 as the map opens, 2.4 low down, 4.3 close in (without dust 2.2, 2.5, 3.1). The worst jump of one frame over its
-neighbours in 40: turn 0.04, tilt 0.10, glide 0.10, zoom 0.43 (once 2.6, ground made anew late), flying 1.5. Time a
-frame at 1,274 × 970: the opening 2.9 s at rest and 0.7 s moving, closer 3.9 and 0.9 s (1.9 to 2.6 where ground
-is made or finer clouds come in), after a zoom two frames of 11 to 12 s; a value tried by hand 0.6 to 0.7 s, the dust's
-1.6; the stand-in 0.1 to 0.2 s, the flat map 1.1 and 0.4 s. **No real graphics card was measured.** Graphics memory at
-rest 145 MB, close in 223. Untouched, before and after: 26 pictures of the classic
+**Measured** (test browser, software drawing; `trial/measure-l4-*.e2e.ts.txt`). Straight above, 3D against flat: mean
+difference 0.88 of 255, close in 1.13. The glide goes in even steps (a frame changes by 1.1, rising to 10.3, down to
+4.7). A slow turn changes a frame by 2.6 as the map opens, 2.4 low down, 4.3 close in (without dust 2.2, 2.5, 3.1).
+The worst jump of one frame over its neighbours in 40: turn 0.04, tilt 0.10, glide 0.10, zoom 0.43 (once 2.6, ground
+made anew late), flying 1.5. Time a frame at 1,274 × 970: the opening 2.9 s at rest and 0.7 s moving, closer 3.9 and
+0.9 s (1.9 to 2.6 where ground is made or finer clouds come in), after a zoom two frames of 11 to 12 s; a value tried
+by hand 0.6 to 0.7 s, the dust's 1.6; the stand-in 0.1 to 0.2 s, the flat map 1.1 and 0.4 s. **No real graphics card
+was measured.** Graphics memory at rest 145 MB, close in 223. Untouched, before and after: 26 pictures of the classic
 looks, 20 of the templates and the stand-in, 8 of flat Deep space: **largest difference 0**.
 
 **Tried and not kept.** The design's slices met one by one (stripes where a line of sight grazes a fold); denser dust
@@ -55,7 +55,8 @@ The dust is one thin layer: from the side a band, and the nebulae lie flat in it
   exposure: give every tile the whole picture's, or the clouds change at the seams.
 - **Fault of its own found and mended**: "automatic" quality could step down for good after one moving frame that also
   made ground.
-- **To be asked of the user**: how smoothly it turns on their own computer; if it does not, Quality "Medium" or "Low".
+- **To be asked of the user**, once they have a build: how smoothly the 3D map turns on their own computer; if it does
+  not, Looks › Background › "Quality", "Medium" or "Coarse".
 
 ## Corrections to BUILD.md
 
