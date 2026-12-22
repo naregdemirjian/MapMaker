@@ -1,8 +1,10 @@
 // The parts of a country, of several countries chosen together, and of a group (D7001): its fill, its border, its
-// effects, its name. One set of fields for the three: what is shown is the first one's, a change goes to all of them.
+// effects, its name. One set of fields for the three: of several, what is shown is the first one's, and a change made on
+// it is carried on to the others (look-edit.ts, D7005).
 import { createContext, useContext, useMemo, useState } from 'react';
 import { useStore } from '../../store.ts';
 import * as cmd from '../../../domain/commands.ts';
+import { worksOn } from '../../../domain/thing-looks.ts';
 import { changeStyles, kept, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
 import { groupStyle, labelWithGroup } from '../../../domain/group-looks.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
@@ -17,7 +19,9 @@ import { FillEditor } from '../../components/CountryFill.tsx';
 import { LookEditor, MapLightField } from '../../components/LookEditor.tsx';
 import { LabelStyleEditor } from '../../components/LabelStyles.tsx';
 import { Row, Line, Head, Check, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
-import { editAll, editLook } from '../../look-edit.ts';
+import { editAll, editLook, giveLook } from '../../look-edit.ts';
+import { differ, type ThingKind } from '../../look-carry.ts';
+import { useMany } from '../../components/Many.tsx';
 import { startEffectDrag } from '../../effect-drag.ts';
 import { ThingEffects } from './ThingEffects.tsx';
 import { whichBorder, type WhichBorder } from '../../looks-parts.ts';
@@ -31,45 +35,39 @@ function first(w: World, t: Wearers) {
   const row = w.get(t.table, t.ids[0]);
   return { row, style: isGroup(t) ? groupStyle(row) : cmd.entityStyle(row) };
 }
-/** Whether all of them have the same value of something. */
-const alike = (w: World, t: Wearers, of: (row: { color: string; style?: string }) => unknown) => new Set(t.ids.map((id) => JSON.stringify(of(w.get(t.table, id)!) ?? null))).size < 2;
-/** The keys of a shot are for one thing's settings: round one's fields, none round several's. */
-const Keys = ({ t, path, children }: { t: Wearers; path?: string[]; children: React.ReactNode }) => (t.ids.length > 1 ? <>{children}</> : <KeyThing table={t.table} id={t.ids[0]} base={path}>{children}</KeyThing>);
+const Keys = ({ t, path, children }: { t: Wearers; path?: string[]; children: React.ReactNode }) => <KeyThing table={t.table} id={t.ids[0]} base={path}>{children}</KeyThing>;
 
 // ---- Fill
 
 export function FillPart({ t }: { t: Wearers }) {
-  const s = useStore();
+  const s = useStore(), several = !!useMany();
   const w = s.lookWorld!, { row, style } = first(w, t);
   if (!row) return null;
   const e = isGroup(t) ? null : w.get('entity', row.id)!;
   const g = e?.group_id ? w.get('entity_group', e.group_id) : undefined;
   // (D237) In a group drawing its members in its colour: that colour, until one is chosen here.
-  const groups = t.ids.length === 1 && !!g && !!groupStyle(g).colorMembers, own = !isGroup(t) && cmd.entityStyle(e).ownColor === true;
+  const groups = !!g && !!groupStyle(g).colorMembers, own = !isGroup(t) && cmd.entityStyle(e).ownColor === true;
   const color = groups && !own ? g!.color : row.color;
   const layer = w.get('layer', s.layerId), layerLook = layerLookOf(parseJSON<{ look?: unknown }>(layer?.style ?? '{}', {}).look);
   const look = countryLookOf((style as { look?: unknown }).look);
   const base: CountryLook = look ?? (!isGroup(t) && layerLook ? { elevation: layerLook.elevation, opacity: layerLook.opacity, effects: layerLook.effects } : EMPTY);
-  const setColor = (c: string) => editLook((wd) => (isGroup(t) ? cmd.setEntityGroupColor(wd, t.ids[0], c) : t.ids.length === 1 ? cmd.setEntityColor(wd, t.ids[0], c)
-    : cmd.run(wd, `Colour of ${t.ids.length} countries`, (tx) => { for (const id of t.ids) tx.patch('entity', id, { color: c, style: JSON.stringify({ ...cmd.entityStyle(wd.get('entity', id)), ownColor: true }) }); })));
-  const same = alike(w, t, (r) => r.color);
-  const testId = isGroup(t) ? 'group' : t.ids.length > 1 ? 'multi' : 'entity';
+  const setColor = (c: string) => editLook((wd) => (isGroup(t) ? cmd.setEntityGroupColor(wd, t.ids[0], c) : cmd.setEntityColor(wd, t.ids[0], c)));
+  const testId = isGroup(t) ? 'group' : several ? 'multi' : 'entity';
   return (
     <Keys t={t}>
       <div className="lk-fields">
-        <Row label="Colour">
+        <Row label="Colour" set={['color']}>
           <Keyed path={['color']} value={color} label="Colour" testId={`${testId}-color`}><input type="color" value={color} onChange={(ev) => setColor(ev.target.value)} data-testid={`${testId}-color`} /></Keyed>
-          {groups ? (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); editLook((wd) => cmd.setEntityColor(wd, row.id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again`} data-testid="entity-group-color">The group's colour</button> : <span className="muted">the group's</span>)
-            : !same ? <span className="muted">they differ</span> : null}
+          {groups ? (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setEntityColor(wd, row.id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again`} data-testid="entity-group-color">The group's colour</button> : <span className="muted">the group's</span>) : null}
         </Row>
         {isGroup(t) && <Check label="Members" words="Drawn in this colour" on={!!groupStyle(row).colorMembers} onChange={(on) => editLook((wd) => cmd.setGroupStyle(wd, row.id, { colorMembers: on }))} testId="group-color-members" title="Members with a colour of their own keep it" />}
-        <Row label="Strength (%)" title="How strongly the fill covers the map; its effects keep their own strength">
+        <Row label="Strength (%)" title="How strongly the fill covers the map; its effects keep their own strength" set={['style', 'look', 'opacity']}>
           <KeyPart path={['style', 'look']} label="Look"><Keyed path={['opacity']} value={look ? look.opacity : undefined} label="Strength of the fill (%)" testId={`${testId}-strength`}>
             <Percent value={base.opacity} def={1} onCommit={(n) => editLook((wd) => changeStyles(wd, t, 'Strength of the fill', (st) => ({ ...st, look: { ...(countryLookOf(st.look) ?? base), opacity: n } })))} testId={`${testId}-strength`} />
           </Keyed></KeyPart>
         </Row>
       </div>
-      <FillEditor fill={(style as cmd.EntityStyle).fill} color={color} many={isGroup(t) || t.ids.length > 1}
+      <FillEditor fill={(style as cmd.EntityStyle).fill} color={color} many={isGroup(t) || several}
         change={(next) => (wd) => changeStyles(wd, t, 'Fill', (st) => { const { fill: _f, ...rest } = st; return next && next.kind !== 'color' ? { ...rest, fill: next } : rest; })} />
     </Keys>
   );
@@ -79,8 +77,8 @@ export function FillPart({ t }: { t: Wearers }) {
 
 /** Which border: with one neighbour, all its own, its coasts, or all on the layer. */
 export function BorderPart({ t }: { t: Wearers }) {
-  const s = useStore();
-  const w = s.lookWorld!, id = t.ids[0], layer = w.get('layer', s.layerId), one = !isGroup(t) && t.ids.length === 1;
+  const s = useStore(), several = useMany();
+  const w = s.lookWorld!, id = t.ids[0], layer = w.get('layer', s.layerId), one = !isGroup(t) && !several;
   const partition = layer?.kind === 'partition' ? layer : null;
   // (Worked out once for each date, country and change of the map: a big map has many borders.)
   const near = useMemo(() => (one && partition ? neighboursOf(s, partition.id, id) : []), [partition?.id, id, one, s.time.day, s.time.ms, w]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,7 +118,7 @@ export function BorderPart({ t }: { t: Wearers }) {
         : which === 'layer' ? <KeyThing table="layer" id={partition.id} base={['style', 'borders', 'between']} label="Borders between countries">{fields}</KeyThing>
           : <Keys t={t} path={['style', which === 'coast' ? 'coast' : 'border']}>{fields}</Keys>}
       <div className="lk-foot">
-        {own && <button className="small" onClick={() => editLook(change(null))} title="Its own style taken away" data-testid="border-plain">{other ? 'As its other borders' : which === 'layer' ? 'Plain again' : 'As the layer\'s'}</button>}
+        {(own || (several && which !== 'layer' && differ(several.rows, ['style', which === 'coast' ? 'coast' : 'border']))) && <button className="small" onClick={() => giveLook('Border taken away', change(null))} title="Its own style taken away" data-testid="border-plain">{other ? 'As its other borders' : which === 'layer' ? 'Plain again' : 'As the layer\'s'}</button>}
         {own && other && <button className="small" onClick={() => { editLook((wd) => setOwnBorder(wd, t, 'border', own)); pick('all'); }} title="This look for every border with its neighbours" data-testid="border-use-all">Use for all its neighbours</button>}
         {!own && <span className="muted" data-testid="border-none">{other ? 'As its other borders, until you change it.' : 'As the layer\'s, until you change it.'}</span>}
       </div>
@@ -143,8 +141,10 @@ const ITEMS = new Map(catalogue().flatMap((i) => (i.folder === 'countries' ? [[i
 
 /** The effects that work on a kind of thing, in families: pointed at, shown on it; pressed, given to it; dragged, given to another (`all`: of all cities or names, given and not shown before). */
 export function EffectCards({ wearer, color, give, all }: { wearer: EffectWearer; color?: string; give: (kind: EffectKind) => (w: World) => cmd.CommandResult; all?: boolean }) {
+  // (Of different things chosen together: those that work on all of them.)
+  const many = useMany(), kinds = wearer === 'name' ? [] : [...many?.kinds ?? []].filter((k): k is Exclude<ThingKind, 'thing'> => k !== 'thing');
   const win = useContext(InWindow), found = new Set(filterItems([...ITEMS.values()], win?.filter ?? '').map((i) => i.id));
-  const families = effectsFor(wearer).map((f) => ({ ...f, kinds: f.kinds.filter((k) => found.has(`countries:${k}`)) })).filter((f) => f.kinds.length);
+  const families = effectsFor(wearer).map((f) => ({ ...f, kinds: f.kinds.filter((k) => found.has(`countries:${k}`) && kinds.every((x) => worksOn(k, x))) })).filter((f) => f.kinds.length);
   return (
     <div className="lk-families" data-testid="add-effect">
       <Head>Add an effect</Head>
@@ -159,21 +159,21 @@ export function EffectCards({ wearer, color, give, all }: { wearer: EffectWearer
 }
 
 export function EffectsPart({ t }: { t: Wearers }) {
-  const s = useStore();
+  const s = useStore(), several = useMany();
   const w = s.lookWorld!, { row, style } = first(w, t);
   if (!row) return null;
   const own = countryLookOf((style as { look?: unknown }).look), prefix = isGroup(t) ? 'group' : 'country';
-  const same = alike(w, t, (r) => countryLookOf(parseJSON<{ look?: unknown }>(r.style ?? '{}', {}).look));
-  const put = (look: CountryLook | null) => editLook((wd) => changeStyles(wd, t, 'Effects', (st) => { const { look: _l, ...rest } = st; return look ? { ...rest, look } : rest; }));
+  const same = !several || !differ(several.rows, ['style', 'look']);
+  const put = (look: CountryLook | null) => (look ? editLook : (fn: Parameters<typeof editLook>[0]) => giveLook('Effects taken away', fn))((wd) => changeStyles(wd, t, 'Effects', (st) => { const { look: _l, ...rest } = st; return look ? { ...rest, look } : rest; }));
   const color = 'color' in row && typeof row.color === 'string' ? row.color : undefined;
-  const cards = <EffectCards wearer={isGroup(t) ? 'group' : 'country'} color={color} give={(kind) => (wd) => changeStyles(wd, t, EFFECTS[kind].name, (st) => ({ ...st, look: givenEffect(countryLookOf(st.look), kind, color) }))} />;
+  const cards = <EffectCards wearer={isGroup(t) ? 'group' : 'country'} color={color} give={(kind) => (wd) => changeStyles(wd, t, EFFECTS[kind].name, (st) => ({ ...st, look: givenEffect(countryLookOf(st.look), kind, (wd.get(t.table, t.ids[0]) as { color?: string } | undefined)?.color ?? color) }))} />;
   const lit = own?.effects.some((x) => 'light' in x && x.light === 'map'), layerHas = !!layerLookOf(parseJSON<{ look?: unknown }>(w.get('layer', s.layerId)?.style ?? '{}', {}).look)?.effects.length;
   return (
     <Keys t={t}>
-      <Line label="On it"><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : !same ? 'they differ: one added goes to each' : own ? 'its own' : layerHas ? 'those of its whole layer' : 'none yet'}</span>
+      <Line label="On it" name="Effects" set={['style', 'look', 'effects']}><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : several && own?.effects.length ? `as on ${several.name}` : own ? 'its own' : layerHas ? 'those of its whole layer' : 'none yet'}</span>
         {(own || !same) && <button className="small link lk-end" onClick={() => put(null)} data-testid={`${prefix}-look-reset`}>{isGroup(t) || !layerHas ? 'Take them away' : 'Use its layer\'s'}</button>}
       </Line>
-      {same ? <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own ? ['style', 'look'] : undefined} ready={cards} color={color} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} /> : cards}
+      <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own || several ? ['style', 'look'] : undefined} ready={cards} color={color} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} />
     </Keys>
   );
 }
@@ -192,8 +192,8 @@ const letterStyle = (p: CountryLabel): React.CSSProperties => ({
 });
 
 export function NamePart({ t }: { t: Wearers }) {
-  const s = useStore();
-  const w = s.lookWorld!, { row, style } = first(w, t), group = isGroup(t), one = !group && t.ids.length === 1;
+  const s = useStore(), several = useMany();
+  const w = s.lookWorld!, { row, style } = first(w, t), group = isGroup(t), one = !group && !several;
   const own: CountryLabel = (style as { label?: CountryLabel }).label ?? {};
   const [text, setText] = useText(row?.id ?? '', own.text ?? '');
   if (!row) return null;
@@ -204,11 +204,11 @@ export function NamePart({ t }: { t: Wearers }) {
   const place = labelPlaceOf(own), prefix = group ? 'group-label' : 'country-label';
   const change = (patch: Partial<Record<keyof CountryLabel, unknown>>, what = 'Name') => (wd: World) => changeStyles(wd, t, what, (st) => { const { label, ...rest } = st; const next = kept({ ...(label ?? {}), ...patch } as CountryLabel); return next ? { ...rest, label: next } : rest; });
   const set = (patch: Partial<Record<keyof CountryLabel, unknown>>) => editLook(change(patch));
-  const bare = Object.fromEntries(Object.keys({ ...own }).filter((k) => lookKeys.includes(k)).map((k) => [k, undefined]));
+  const asAll = (wd: World) => changeStyles(wd, t, 'Name', (st) => { const { label, ...rest } = st, stays = kept(Object.fromEntries(Object.entries(label ?? {}).filter(([k]) => k === 'hidden' || k === 'text' || k === 'effects' || LABEL_PLACE_KEYS.includes(k))) as CountryLabel); return stays ? { ...rest, label: stays } : rest; });
   const has = (p: CountryLabel) => Object.entries(p).every(([k, v]) => (own as Record<string, unknown>)[k] === v);
   return (
     <div data-testid={prefix}>
-      <Check label="On the map" words={one ? 'Shown' : 'Their names shown'} on={!merged.hidden} onChange={(on) => set({ hidden: on ? (fromGroup?.hidden ? false : undefined) : true })} testId="label-shown" />
+      <Check set={['style', 'label', 'hidden']} label="On the map" words={one ? 'Shown' : 'Their names shown'} on={!merged.hidden} onChange={(on) => set({ hidden: on ? (fromGroup?.hidden ? false : undefined) : true })} testId="label-shown" />
       {fromGroup?.hidden && <p className="muted small-text">The group "{gRow!.name}" hides its members' names; this one {merged.hidden ? 'too' : 'is shown anyway'}.</p>}
       {!merged.hidden && <>
         {one && <Row label="Text" title="Written instead of its name, at every date. Empty: its name.">
@@ -221,7 +221,7 @@ export function NamePart({ t }: { t: Wearers }) {
         <ThingEffects b={{ where: 'name', wearer: 'name', table: t.table, ids: t.ids }} prefix="name" quiet />
         <div className="lk-foot">
           {one && place.at && <button className="small" onClick={() => set({ at: undefined })} title="The map puts it where its land has most room" data-testid="label-unpin">Let the map place it</button>}
-          <button className="small" disabled={!lookKeys.length} onClick={() => set(bare)} title="Its own look of letters taken away" data-testid="label-reset">As all names</button>
+          <button className="small" disabled={!lookKeys.length && !(several && differ(several.rows, ['style', 'label']))} onClick={() => giveLook('Name as all names', asAll)} title="Its own look of letters taken away" data-testid="label-reset">As all names</button>
           <button className="small link lk-end" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">All names…</button>
         </div>
         {one && !place.at && <p className="muted small-text">Drag the name on the map to put it where you want.</p>}

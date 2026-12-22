@@ -17,6 +17,8 @@ import { givenEffect, withEffect, type EffectItem } from '../render-engine/effec
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
+import { manyChosen } from './look-edit.ts';
+import { deleteEntitiesAsked, deleteFeaturesAsked } from './components/ContextMenu.tsx';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
@@ -98,8 +100,9 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     const box = eventsBox(w, engine, [ev.id], s.spaceId);
     return box ? { box } : null;
   }
-  const here = pointsAt(sel, s.time);
-  if (here) return here;
+  // (D7005) Several chosen: all of them that are there.
+  const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: sel.kind, id } as Sel, s.time) ?? []) : pointsAt(sel, s.time);
+  if (here?.length) return here;
   for (const t of candidateDates(sel, s.time)) {
     const pts = pointsAt(sel, t);
     if (pts) {
@@ -238,6 +241,7 @@ export function copyThing(): boolean {
 /** (D7002) The look copied onto the thing chosen: all of it onto one of its kind, else its effects. One undo step. */
 export function pasteThing(): boolean {
   const c = copied, b = lookThing(), w = store.lookWorld ?? store.world, how = b && pastes(b.wearer);
+  if (c && w && manyChosen(w)) return pasteMany();
   if (!c || !b || !w) { store.toast('Copy a look first (Ctrl+Alt+C).', 'refusal'); return false; }
   const table = b.where as 'entity' | 'feature', name = w.get(table, b.ids[0])?.name ?? '';
   if (!how) { store.toast(`Nothing in the look of ${c.from} works on ${name}.`, 'refusal'); return false; }
@@ -246,12 +250,35 @@ export function pasteThing(): boolean {
       for (const id of b.ids) {
         const row = wd.get(table, id);
         if (!row) continue;
-        const own = parseJSON<Record<string, unknown>>(row.style, {}), stays = Object.fromEntries(Object.entries(own).filter(([k]) => NOT_LOOK.includes(k)));
-        tx.patch(table, id, { style: JSON.stringify({ ...stays, ...c.style }), ...(table === 'entity' && c.colour ? { color: c.colour } : {}) });
+        tx.patch(table, id, wholeOnto(row, table, c));
       }
       return true;
     })));
   if (r !== undefined) store.toast(`The ${how === 'all' ? 'look' : 'effects'} of ${c.from} ${how === 'all' ? 'is' : 'are'} pasted onto ${name}.`, 'done');
+  return r !== undefined;
+}
+
+/** The whole look copied, on a row that is no country: what is no look of it stays. */
+function wholeOnto(row: { style: string }, table: 'entity' | 'feature', c: NonNullable<typeof copied>): { style: string; color?: string } {
+  const own = parseJSON<Record<string, unknown>>(row.style, {}), stays = Object.fromEntries(Object.entries(own).filter(([k]) => NOT_LOOK.includes(k)));
+  return { style: JSON.stringify({ ...stays, ...c.style }), ...(table === 'entity' && c.colour ? { color: c.colour } : {}) };
+}
+
+/** (D7005) The look copied, onto all chosen together: the whole of it onto those of its kind, its effects onto the others that take them. One undo step. */
+export function pasteMany(): boolean {
+  const c = copied, w = store.lookWorld ?? store.world, m = w && manyChosen(w);
+  if (!c || !w || !m) { store.toast('Copy a look first (Ctrl+Alt+C).', 'refusal'); return false; }
+  const lands = m.ids.filter((id) => m.table === 'entity' && political(w.get('entity', id)?.type_id)), whole: string[] = [], some: Bearer[] = [];
+  if (lands.length === m.ids.length) return pasteLook(lands);
+  for (const id of m.ids) { const b = bearerOf(w, { kind: m.table, id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
+  const onLand = lands.length && (c.wearer === 'country' || c.effects.length) ? lands : [], n = whole.length + some.length + onLand.length;
+  if (!n) { store.toast(`Nothing in the look of ${c.from} works on what is chosen.`, 'refusal'); return false; }
+  const label = `${n} things: Paste the look of ${c.from}`;
+  const r = store.executeLooks((wd) => {
+    const done = cmd.run(wd, label, (tx) => { for (const id of whole) tx.patch(m.table, id, wholeOnto(wd.get(m.table, id)!, m.table, c)); for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
+    return { ...done, diffs: [...done.diffs, ...some.flatMap((b) => setWorn(wd, b, label, () => wornable(c.effects, b.wearer)).diffs)] };
+  });
+  if (r !== undefined) store.toast(`The look of ${c.from} is pasted onto ${n === m.ids.length ? `the ${n} chosen` : `${n} of the ${m.ids.length} chosen: it does not work on the others`}.`, 'done');
   return r !== undefined;
 }
 
@@ -268,30 +295,31 @@ export function copyLook(id: string): boolean {
   return true;
 }
 
+/** The look copied, on one country (from what is no country: its effects). */
+function landOnto(wd: World, id: string, c: NonNullable<typeof copied>, parts: LookPart[]): { style: string; color?: string } {
+  if (c.wearer !== 'country') parts = ['effects'];
+  const look = c.wearer === 'country' ? c.look : c.effects.length ? { elevation: 1, opacity: 1, effects: c.effects } : null;
+  const st: Record<string, unknown> = { ...cmd.entityStyle(wd.get('entity', id)) };
+  const put = (k: string, v: unknown) => { if (v === null || v === undefined) delete st[k]; else st[k] = v; };
+  if (parts.includes('fill')) put('fill', c.fill);
+  if (parts.includes('effects')) put('look', look);
+  if (parts.includes('label')) {
+    const own = (st.label ?? {}) as Record<string, unknown>;
+    const next = { ...(c.label as object ?? {}), ...(own.text !== undefined ? { text: own.text } : {}), ...(own.hidden !== undefined ? { hidden: own.hidden } : {}) };
+    put('label', Object.keys(next).length ? next : null);
+  }
+  return { style: JSON.stringify(st), ...(parts.includes('colour') ? { color: c.colour } : {}) };
+}
+
 /** The look copied, onto every country chosen (the parts ticked; all when none are given). One undo step. */
 export function pasteLook(ids: string[], parts: LookPart[] = ['colour', 'fill', 'effects', 'label']): boolean {
   const c = copied, w = store.lookWorld ?? store.world;
   if (!c || !w) { store.toast('Copy a country\'s look first (right-click it, Copy look; or Ctrl+Alt+C).', 'refusal'); return false; }
   const targets = ids.filter((id) => political(w.get('entity', id)?.type_id));
   if (!targets.length) { store.toast('Choose the countries to paste the look onto.', 'refusal'); return false; }
-  if (c.wearer !== 'country') parts = ['effects'];
-  const look = c.wearer === 'country' ? c.look : c.effects.length ? { elevation: 1, opacity: 1, effects: c.effects } : null;
-  if (c.wearer !== 'country' && !look) { store.toast(`${c.from} has no effects to paste onto a country.`, 'refusal'); return false; }
+  if (c.wearer !== 'country' && !c.effects.length) { store.toast(`${c.from} has no effects to paste onto a country.`, 'refusal'); return false; }
   const r = store.executeLooks((wd) => cmd.run(wd, `Paste the look of ${c.from}`, (tx) => {
-    for (const id of targets) {
-      const e = wd.get('entity', id);
-      if (!e) continue;
-      const st: Record<string, unknown> = { ...cmd.entityStyle(e) };
-      const put = (k: string, v: unknown) => { if (v === null || v === undefined) delete st[k]; else st[k] = v; };
-      if (parts.includes('fill')) put('fill', c.fill);
-      if (parts.includes('effects')) put('look', look);
-      if (parts.includes('label')) {
-        const own = (st.label ?? {}) as Record<string, unknown>;
-        const next = { ...(c.label as object ?? {}), ...(own.text !== undefined ? { text: own.text } : {}), ...(own.hidden !== undefined ? { hidden: own.hidden } : {}) };
-        put('label', Object.keys(next).length ? next : null);
-      }
-      tx.patch('entity', id, { style: JSON.stringify(st), ...(parts.includes('colour') ? { color: c.colour } : {}) });
-    }
+    for (const id of targets) if (wd.get('entity', id)) tx.patch('entity', id, landOnto(wd, id, c, parts));
     return true;
   }));
   if (r) store.toast(`The look of ${c.from} is pasted onto ${targets.length === 1 ? w.get('entity', targets[0])?.name : `the ${targets.length} chosen`}.`, 'done');
@@ -375,6 +403,19 @@ export function looksMenu(who: string, ids: string[]): MenuItem[] {
     { label: 'Looks…', shortcut: 'Ctrl+D', testId: 'menu-design', run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: ids.length > 1 ? { kind: 'entity', ids } : null }); store.design(); } },
     ...lookMenuItems(who, ids),
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
+  ];
+}
+
+/** (D7005) The menu of several places or shapes chosen, on the Looks page: the look of the first copied, one pasted onto them all; them taken out. */
+export function chosenLookMenu(): MenuItem[] {
+  const w = store.lookWorld ?? store.world, m = w && manyChosen(w), from = lookCopied();
+  if (!w || !m) return [];
+  const n = m.ids.length;
+  return [
+    { label: `Copy look of ${w.get(m.table, m.ids[0])?.name}`, shortcut: 'Ctrl+Alt+C', testId: 'menu-copy-look', run: () => { if (lookThing()) copyThing(); else copyLook(m.ids[0]); } },
+    { label: from ? `Paste look of ${from} onto the ${n}` : 'Paste look', shortcut: 'Ctrl+Alt+V', testId: 'menu-paste-look', disabled: !from, run: () => pasteMany() },
+    { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
+    { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => (m.table === 'entity' ? deleteEntitiesAsked(m.ids, false) : deleteFeaturesAsked(m.ids)) },
   ];
 }
 

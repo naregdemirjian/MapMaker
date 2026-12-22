@@ -17,7 +17,9 @@ import { FillPart } from './look/CountryParts.tsx';
 import { CityPart, EntityColour } from './look/ThingParts.tsx';
 import { lookPanel } from './look/LookPanel.tsx';
 import { GroupNote } from './look/Head.tsx';
-import { editLook } from '../look-edit.ts';
+import { editLook, manyChosen } from '../look-edit.ts';
+import { kindsOf, manyWords } from '../look-carry.ts';
+import { ManyThings } from '../components/Many.tsx';
 import { lookKindOf } from '../looks-parts.ts';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
@@ -60,16 +62,17 @@ function QuickLooks() {
   const s = useStore();
   const w = s.lookWorld!, sel = s.selection;
   if (sel?.kind === 'entity') {
-    const several = s.multi?.kind === 'entity' ? s.multi.ids.filter((x) => lookKindOf(w, { kind: 'entity', id: x }) === 'country') : [];
-    const kind = lookKindOf(w, sel, several.length);
+    // (D7005) Several together, as in the Looks studio: a change made goes to all of them.
+    const many = manyChosen(w), kinds = many ? kindsOf(w, many) : [];
+    const kind = new Set(kinds).size > 1 ? 'mixed' : lookKindOf(w, sel, many?.ids.length);
     if (!kind) return <Hint />;
-    const t = { table: 'entity' as const, ids: kind === 'several' ? several : [sel.id] };
-    return <KeyThing table="entity" id={sel.id}><div className="panel" data-testid={kind === 'several' ? 'looks-multi' : 'looks-entity'}>
-      {kind === 'several' && <h3 data-testid="looks-multi-count">{several.length} chosen</h3>}
+    const t = { table: 'entity' as const, ids: [sel.id] };
+    return <KeyThing table="entity" id={sel.id}><ManyThings many={many}><div className="panel" data-testid={many ? 'looks-multi' : 'looks-entity'}>
+      {many && <h3 data-testid="looks-multi-count">{manyWords(kinds)}</h3>}
       {kind === 'country' && <GroupNote id={sel.id} />}
       {kind === 'country' || kind === 'several' ? <><FillPart t={t} /><QuickLabel ids={t.ids} /></>
         : kind === 'city' ? <CityPart id={sel.id} part="dot" /> : <><EntityColour id={sel.id} />{kind === 'character' && <CharacterIconSection id={sel.id} />}</>}
-    </div></KeyThing>;
+    </div></ManyThings></KeyThing>;
   }
   if (sel?.kind === 'group' && w.get('entity_group', sel.id)) return <div className="panel" data-testid="looks-group"><FillPart t={{ table: 'entity_group', ids: [sel.id] }} /></div>;
   if (sel?.kind === 'layer' || sel?.kind === 'feature' || sel?.kind === 'event' || sel?.kind === 'star' || sel?.kind === 'flat' || sel?.kind === 'river') return null;

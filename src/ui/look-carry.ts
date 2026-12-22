@@ -336,6 +336,10 @@ export function madeAlike(w: World, m: Many, paths: PathStep[][], name: string):
   return { label: `${words}: ${name} alike`, diffs: put(w, m, name, next), result: undefined };
 }
 
+/** What a part shared by different kinds holds. */
+export const sharedPaths = (table: ManyTable, part: string): PathStep[][] => (table === 'entity' ? (part === 'colour' ? [['color']] : part === 'effects' ? [['style', 'look', 'effects']] : part === 'symbol' ? [['style', 'icon']] : [])
+  : part === 'effects' ? [['style', 'effects']] : part === 'name' ? [['style', 'showName']] : part === 'line' ? [['style', 'color'], ['style', 'width'], ['style', 'dash']] : [['style', 'color']]);
+
 /** What a part of the panel holds, for *Make all alike* and for finding those with the same look there. */
 export function partPaths(kind: ThingKind, part: string, border: 'border' | 'coast' = 'border'): PathStep[][] {
   const st = (...keys: string[]): PathStep[][] => keys.map((k) => ['style', k]), look = (...keys: string[]): PathStep[][] => keys.map((k) => ['style', 'look', k]);

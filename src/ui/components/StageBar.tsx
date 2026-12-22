@@ -3,6 +3,8 @@
 // colours, looks, fills and names left out (stage.ts), so that what is designed stands out as it will look.
 // (D533) The bar names whatever is chosen, holds the date viewed with a slider and steps, and shows Alone and the
 // framings only when something is chosen they work on; every kind of thing can be framed (looks-stage.ts).
+import { manyChosen } from '../look-edit.ts';
+import { kindsOf, manyWords } from '../look-carry.ts';
 import { useEffect, useRef } from 'react';
 import { useStore, store } from '../store.ts';
 import { keyWords } from '../keys.ts';
@@ -27,7 +29,9 @@ if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) =>
 /** The name of what is chosen, of any kind (looks-21). */
 function chosenName(s: ReturnType<typeof useStore>): string | null {
   const w = s.world!, sel = s.selection;
-  if (s.multi?.kind === 'entity' && s.multi.ids.length > 1) return `${s.multi.ids.length} chosen`;
+  const many = manyChosen(w);
+  if (many) return manyWords(kindsOf(w, many));
+  if (s.multi?.kind === 'event' && s.multi.ids.length > 1) return `${s.multi.ids.length} events, the first: ${w.get('event', sel?.kind === 'event' ? sel.id : '')?.name}`;
   if (sel?.kind === 'entity') return w.get('entity', sel.id)?.name ?? null;
   if (sel?.kind === 'group') return w.get('entity_group', sel.id)?.name ?? null;
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }

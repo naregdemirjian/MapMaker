@@ -4,7 +4,7 @@ import type { World } from '../world-model/world.ts';
 
 /** What is designed, by kind. */
 export type LookKind =
-  | 'country' | 'several' | 'group'
+  | 'country' | 'several' | 'mixed' | 'group'
   | 'layer' | 'layer-field' | 'layer-area' | 'layer-line' | 'layer-point'
   | 'city' | 'character' | 'thing'
   | 'area' | 'line' | 'point' | 'event'
@@ -18,6 +18,7 @@ const FILL = tab('fill', 'Fill'), BORDER = tab('border', 'Border'), EFFECTS = ta
 const TABS: Record<LookKind, PartTab[]> = {
   country: [FILL, BORDER, EFFECTS, NAME, DRAWINGS],
   several: [FILL, BORDER, EFFECTS, NAME],
+  mixed: [tab('colour', 'Colour'), EFFECTS],
   group: [FILL, BORDER, EFFECTS, NAME],
   layer: [FILL, tab('border', 'Borders', 'part-borders'), tab('coast', 'Coasts'), EFFECTS, DRAWINGS],
   'layer-field': [tab('strength', 'Strength')],
@@ -41,13 +42,20 @@ const TABS: Record<LookKind, PartTab[]> = {
   body: [tab('look', 'Look')],
 };
 export const partTabs = (kind: LookKind): PartTab[] => TABS[kind];
+/** (D7005) The parts that things of different kinds chosen together all have. */
+export function sharedTabs(kinds: Iterable<string>): PartTab[] {
+  const k = new Set(kinds), only = (...of: string[]) => [...k].every((x) => of.includes(x)), [colour] = TABS.mixed;
+  if (only('area', 'line')) return [tab('line', 'Line'), EFFECTS, NAME];
+  if (only('area', 'line', 'point')) return [colour, EFFECTS, NAME];
+  if (k.has('thing')) return [colour];
+  return only('city', 'person') ? [colour, EFFECTS, tab('symbol', 'Symbol')] : [colour, EFFECTS];
+}
 
 /** Parts that do the same work under another name: a border kept open goes on to a layer's borders, a name to a city's name. */
-const ALIKE: string[][] = [['border', 'coast', 'line'], ['name', 'cities'], ['dot', 'marker', 'symbol', 'fill']];
+const ALIKE: string[][] = [['border', 'coast', 'line'], ['name', 'cities'], ['dot', 'marker', 'symbol', 'fill', 'colour']];
 
 /** The part that opens: the one wanted where the thing has it, else the one alike, else its first. */
-export function partOpen(kind: LookKind, want: string): string {
-  const tabs = TABS[kind];
+export function partOpen(kind: LookKind, want: string, tabs: PartTab[] = TABS[kind]): string {
   if (tabs.some((t) => t.id === want)) return want;
   for (const set of ALIKE) if (set.includes(want)) { const t = tabs.find((x) => set.includes(x.id)); if (t) return t.id; }
   return tabs[0].id;
