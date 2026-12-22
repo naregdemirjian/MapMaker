@@ -100,8 +100,11 @@ export const DRAWING_PARTS = Object.keys(DRAWINGS) as DrawingPart[];
 
 export const FIELDS: LookField[] = [
   // ---- Background
-  { key: 'space.kind', cat: 'background', group: 'Space', label: 'Drawn as', hint: 'How space itself is drawn', type: 'pick', options: [['plain', 'Plain space'], ['deep', 'Deep space']] },
+  { key: 'space.kind', cat: 'background', group: 'Space', label: 'Drawn as', hint: 'How space itself is drawn', type: 'pick', options: [['plain', 'Plain space'], ['deep', 'Deep space'], ['paper', 'Paper']] },
   ...SPACE_BACKGROUND_FIELDS,
+  // (D6009) Paper: the classic background (its colours, corners and grain all still apply) with the fine tooth of a printed sheet.
+  { key: 'paper.tooth', cat: 'background', group: 'Paper', label: 'Tooth', hint: 'The fine, even grain of a printed sheet. It stays still when the camera moves, like the sheet the map is printed on. At 0 the paper is smooth', type: 'num', ...pc, when: ['space.kind', ['paper']] },
+  { key: 'paper.toothSize', cat: 'background', group: 'Paper', label: 'Size of the tooth', hint: 'How coarse the paper’s grain is', type: 'num', min: 0.5, max: 4, step: 0.1, more: true, when: ['space.kind', ['paper']] },
   { key: 'background.colour', cat: 'background', group: 'Colours', label: 'Middle', hint: 'The colour of space at the middle of the picture', type: 'color' },
   { key: 'background.edge', cat: 'background', group: 'Colours', label: 'Edges', hint: 'The colour towards the edges. The same as the middle gives a flat background', type: 'color' },
   { key: 'background.nebula', cat: 'background', group: 'Nebula clouds', label: 'Clouds', hint: 'Soft clouds of colour behind the stars. They belong to the map: they move with it when the camera moves', type: 'num', ...pc },
@@ -137,8 +140,15 @@ export const FIELDS: LookField[] = [
   { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
 
   // ---- Stars
-  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots'], ['lights', 'Lights']] },
+  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots'], ['lights', 'Lights'], ['signs', 'Map signs']] },
   ...SPACE_STAR_FIELDS,
+  // (D6009) Map signs: flat ink signs in a few sizes. Size, Bright against faint, Faint stars and the colour settings below all apply to them.
+  { key: 'signs.capital', cat: 'stars', group: 'Map signs', label: 'Sign of a capital', hint: 'The sign that marks a capital', type: 'pick', options: [['square', 'Boxed square'], ['star', 'Star in a ring'], ['ring', 'Dot in two rings']], when: ['stars.kind', ['signs']] },
+  { key: 'signs.major', cat: 'stars', group: 'Map signs', label: 'Sign of a major star', hint: 'The sign that marks a major star', type: 'pick', options: [['ring', 'Dot in a ring'], ['diamond', 'Diamond'], ['square', 'Square']], when: ['stars.kind', ['signs']] },
+  { key: 'signs.capitalSize', cat: 'stars', group: 'Map signs', label: 'Size of capitals’ signs', hint: 'How large the sign of a capital is against the other signs', type: 'num', min: 0.5, max: 2.5, step: 0.05, when: ['stars.kind', ['signs']] },
+  { key: 'signs.majorSize', cat: 'stars', group: 'Map signs', label: 'Size of major stars’ signs', hint: 'How large the sign of a major star is against the other signs', type: 'num', min: 0.5, max: 2.5, step: 0.05, when: ['stars.kind', ['signs']] },
+  { key: 'signs.line', cat: 'stars', group: 'Map signs', label: 'Outline of the signs', hint: 'How heavy the outlines of the signs are drawn', type: 'num', min: 0.5, max: 3, step: 0.1, more: true, when: ['stars.kind', ['signs']] },
+  { key: 'signs.rings', cat: 'stars', group: 'Map signs', label: 'Rings of held stars', hint: 'How heavy the ring is that shows who holds a star (where the map draws those rings). At 0 there are none: the tints already show who holds what', type: 'num', min: 0, max: 3, step: 0.1, more: true, when: ['stars.kind', ['signs']] },
   { key: 'stars.size', cat: 'stars', group: 'Size', label: 'Size', hint: 'How large every star is drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
   { key: 'stars.contrast', cat: 'stars', group: 'Size', label: 'Bright against faint', hint: 'How much larger a truly bright star is drawn than a faint one. At 0 all stars are the same size', type: 'num', min: 0, max: 2, step: 0.05 },
   { key: 'stars.faint', cat: 'stars', group: 'Size', label: 'Faint stars', hint: 'How strongly the faintest stars show. Lower is calmer: they fall back and the bright stars stand out', type: 'num', ...pc },
@@ -164,6 +174,8 @@ export const FIELDS: LookField[] = [
   { key: 'names.italic', cat: 'names', group: 'Lettering', label: 'Slanted', hint: 'Star names in italics', type: 'bool', more: true },
   { key: 'names.upper', cat: 'names', group: 'Lettering', label: 'In capitals', hint: 'Star names in capital letters', type: 'bool', more: true },
   { key: 'names.spacing', cat: 'names', group: 'Lettering', label: 'Space between letters', hint: 'Extra room between the letters', type: 'num', min: 0, max: 0.5, step: 0.01, more: true },
+  { key: 'names.capitalUpper', cat: 'names', group: 'Lettering', label: 'Capitals in capital letters', hint: 'The names of capitals written in capital letters, as an atlas does', type: 'bool', more: true },
+  { key: 'names.majorWeight', cat: 'names', group: 'Lettering', label: 'Major stars heavier', hint: 'The names of major stars written at least semi-bold, so that they stand between the capitals and the rest', type: 'bool', more: true },
   { key: 'names.halo', cat: 'names', group: 'Outline', label: 'Outline colour', hint: 'The outline that keeps a name readable over whatever is behind it', type: 'color' },
   { key: 'names.haloWidth', cat: 'names', group: 'Outline', label: 'Outline', hint: 'How heavy the outline is. At 0 there is none', type: 'num', ...pc },
   { key: 'names.which', cat: 'names', group: 'Which names show', label: 'Named', hint: 'Which stars are named. Names never overlap: where they would, the more important star keeps its name', type: 'pick', options: [['all', 'Every star there is room for'], ['named', 'Stars with real names'], ['ranked', 'Major stars and capitals only']] },
@@ -176,7 +188,11 @@ export const FIELDS: LookField[] = [
   { key: 'name.dy', cat: 'names', group: 'This name', label: 'Moved down', hint: 'How far the name has been moved by hand, downwards', type: 'num', min: -400, max: 400, step: 1, per: 'star', itemOnly: true, more: true },
 
   // ---- Territory
-  { key: 'territory.kind', cat: 'territory', group: 'Drawing', label: 'Drawn as', hint: 'How the territory of a power is drawn', type: 'pick', options: [['glow', 'Glowing borders'], ['light', 'Lines of light']] },
+  { key: 'territory.kind', cat: 'territory', group: 'Drawing', label: 'Drawn as', hint: 'How the territory of a power is drawn', type: 'pick', options: [['glow', 'Glowing borders'], ['light', 'Lines of light'], ['flat', 'Flat tints']] },
+  // (D6009) Flat tints: Colour inside is the tint; the band lies along the inside of each border, under its line.
+  { key: 'territory.band', cat: 'territory', group: 'Drawing', label: 'Band inside the border', hint: 'A deeper band of the power’s colour along the inside of its border, as a printed atlas has. At 0 there is none', type: 'num', ...pc, per: 'power', when: ['territory.kind', ['flat']] },
+  { key: 'territory.bandWidth', cat: 'territory', group: 'Drawing', label: 'Width of the band', hint: 'How far the band reaches in from the border', type: 'num', min: 1, max: 40, step: 0.5, per: 'power', when: ['territory.kind', ['flat']] },
+  { key: 'territory.bandSoft', cat: 'territory', group: 'Drawing', label: 'Soft inner edge', hint: 'At 0 the band ends in a crisp edge; higher, it fades into the tint', type: 'num', ...pc, more: true, per: 'power', when: ['territory.kind', ['flat']] },
   { key: 'territory.core', cat: 'territory', group: 'Drawing', label: 'Bright core', hint: 'A hair of bright light along the very edge of each border', type: 'num', ...pc, when: ['territory.kind', ['light']] },
   { key: 'territory.colours', cat: 'territory', group: 'Colour', label: 'Coloured by', hint: 'Each power in its own colour, or every power in one colour (with a second colour for the powers you mark)', type: 'pick', options: [['own', 'Each power’s own colour'], ['one', 'One colour for all']] },
   { key: 'territory.colour', cat: 'territory', group: 'Colour', label: 'The colour', hint: 'The colour of every territory', type: 'color', when: ['territory.colours', ['one']] },
@@ -205,6 +221,7 @@ export const FIELDS: LookField[] = [
   { key: 'territory.nameTone', cat: 'territory', group: 'Names', label: 'Lighter or darker', hint: 'The name against the power’s colour: to the right lighter, to the left darker', type: 'num', min: -1, max: 1, step: 0.05, more: true },
   { key: 'territory.nameOpacity', cat: 'territory', group: 'Names', label: 'Strength', hint: 'How strongly names show', type: 'num', ...pc, more: true },
   { key: 'territory.nameHalo', cat: 'territory', group: 'Names', label: 'Outline', hint: 'An outline in the background’s colour that keeps names readable', type: 'num', ...pc, more: true },
+  { key: 'territory.nameUnder', cat: 'territory', group: 'Names', label: 'Under the stars’ names', hint: 'Star names are written wherever there is room for them, and the name of a power lies under them: its letters give way where a star’s name stands. Off: star names keep clear of the names of powers', type: 'bool', more: true },
   { key: 'power.name', cat: 'territory', group: 'Names', label: 'Its name', hint: 'Whether this power’s name is written on its territory', type: 'pick', options: [['auto', 'Shown'], ['never', 'Not shown']], per: 'power', itemOnly: true },
   { key: 'territory.hatch', cat: 'territory', group: 'Statuses', label: 'Occupied and disputed stripes', hint: 'How strongly the stripes over occupied and disputed ground show', type: 'num', ...pc, more: true },
   { key: 'territory.neutral', cat: 'territory', group: 'Statuses', label: 'Neutral zones', hint: 'The colour of the strips kept empty between neighbours', type: 'color', more: true },
@@ -255,6 +272,7 @@ export const FIELDS: LookField[] = [
   { key: 'regions.fill', cat: 'places', group: 'Regions', label: 'Colour inside', hint: 'How strongly regions are coloured in', type: 'num', ...pc },
   { key: 'regions.clouds', cat: 'places', group: 'Regions', label: 'Cloud texture', hint: 'Soft drifting clouds inside nebulae (and, less, inside the other regions)', type: 'num', ...pc },
   { key: 'regions.edge', cat: 'places', group: 'Regions', label: 'Edge', hint: 'How the edge of a region is drawn: soft and fading, or a line', type: 'pick', options: [['soft', 'Soft'], ['dashed', 'Dashed line'], ['solid', 'Line'], ['none', 'None']] },
+  { key: 'regions.ragged', cat: 'places', group: 'Regions', label: 'Ragged edges', hint: 'Nebulae and rifts end in an uneven, cloudy edge. Off: every region ends cleanly at its outline, as on a printed map', type: 'bool', more: true },
   { key: 'regions.nebula', cat: 'places', group: 'Regions', label: 'Nebulae', hint: 'The colour of nebulae', type: 'color' },
   { key: 'regions.hazard', cat: 'places', group: 'Regions', label: 'Hazard zones', hint: 'The colour of hazard zones (drawn with warning stripes)', type: 'color' },
   { key: 'regions.rift', cat: 'places', group: 'Regions', label: 'Rifts', hint: 'The colour of rifts and voids (drawn darker than the space round them)', type: 'color' },
@@ -269,7 +287,17 @@ export const FIELDS: LookField[] = [
   { key: 'region.name', cat: 'places', group: 'This region', label: 'Its name', hint: 'Whether its name is written', type: 'pick', options: [['auto', 'Shown'], ['never', 'Not shown']], per: 'region', itemOnly: true },
 
   // ---- Legend and titles
-  { key: 'frame.kind', cat: 'legend', group: 'Frame', label: 'Frame', hint: 'A frame round the whole picture', type: 'pick', options: [['none', 'None']] },
+  { key: 'frame.kind', cat: 'legend', group: 'Frame', label: 'Frame', hint: 'A frame round the whole picture', type: 'pick', options: [['none', 'None'], ['atlas', 'Atlas frame']] },
+  // (D6009) The Atlas frame: two fine lines round the picture, with the letters and numbers of the map's index squares between them.
+  { key: 'frame.colour', cat: 'legend', group: 'Frame', label: 'Colour', hint: 'The colour of the frame’s lines, letters and numbers', type: 'color', when: ['frame.kind', ['atlas']] },
+  { key: 'frame.margin', cat: 'legend', group: 'Frame', label: 'Paper round the frame', hint: 'How far the frame stands in from the edge of the picture', type: 'num', min: 0, max: 80, step: 1, when: ['frame.kind', ['atlas']] },
+  { key: 'frame.band', cat: 'legend', group: 'Frame', label: 'Width of the frame', hint: 'The room between the frame’s two lines, where the index letters and numbers stand', type: 'num', min: 4, max: 80, step: 1, when: ['frame.kind', ['atlas']] },
+  { key: 'frame.line', cat: 'legend', group: 'Frame', label: 'Line weight', hint: 'How heavy the frame’s lines are', type: 'num', min: 0.3, max: 4, step: 0.1, more: true, when: ['frame.kind', ['atlas']] },
+  { key: 'frame.index', cat: 'legend', group: 'Frame', label: 'Index letters and numbers', hint: 'Letters across and numbers down, naming the squares of the map’s index. A place keeps its square when the map is slid or zoomed. In 3D, and on a turned map, they are written on the map itself', type: 'bool', when: ['frame.kind', ['atlas']] },
+  { key: 'frame.step', cat: 'legend', group: 'Frame', label: 'Size of an index square', hint: 'The side of one index square. Automatic follows the size of the map (never the zoom), so that the whole map is about ten squares across', type: 'pick', options: [['0', 'Automatic'], ['1', '1 light-year'], ['2', '2 light-years'], ['5', '5 light-years'], ['10', '10 light-years'], ['20', '20 light-years'], ['50', '50 light-years'], ['100', '100 light-years']], when: ['frame.kind', ['atlas']] },
+  { key: 'frame.grid', cat: 'legend', group: 'Frame', label: 'Index squares on the map', hint: 'How strongly the lines of the index squares show on the map itself. At 0 only the frame shows them', type: 'num', ...pc, when: ['frame.kind', ['atlas']] },
+  { key: 'frame.indexSize', cat: 'legend', group: 'Frame', label: 'Size of the letters', hint: 'How large the index letters and numbers are written', type: 'num', min: 0.5, max: 2.5, step: 0.05, more: true, when: ['frame.kind', ['atlas']] },
+  { key: 'frame.font', cat: 'legend', group: 'Frame', label: 'Typeface', hint: 'The typeface of the index letters and numbers', type: 'font', more: true, when: ['frame.kind', ['atlas']] },
   { key: 'legend.title', cat: 'legend', group: 'Title block', label: 'Title block', hint: 'The map’s title and the line under it (written in the box above), in a corner of the frame', type: 'bool' },
   { key: 'legend.titlePos', cat: 'legend', group: 'Title block', label: 'Sits', hint: 'Which corner the title block sits in', type: 'pick', options: CORNERS, when: ['legend.title', []] },
   { key: 'legend.titleFont', cat: 'legend', group: 'Title block', label: 'Typeface', hint: 'The typeface of the title', type: 'font', when: ['legend.title', []] },
@@ -280,6 +308,7 @@ export const FIELDS: LookField[] = [
   { key: 'legend.keyPos', cat: 'legend', group: 'Legend', label: 'Sits', hint: 'Which corner the legend sits in', type: 'pick', options: CORNERS, when: ['legend.key', []] },
   { key: 'legend.powers', cat: 'legend', group: 'Legend', label: 'Powers', hint: 'The powers that hold ground at the moment shown', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.routes', cat: 'legend', group: 'Legend', label: 'Kinds of route', hint: 'Each kind of route on the map, drawn as it looks', type: 'bool', when: ['legend.key', []] },
+  { key: 'legend.signs', cat: 'legend', group: 'Legend', label: 'Signs of the stars', hint: 'Where stars are drawn as map signs: the sign of a capital, of a major star and of the other stars', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.places', cat: 'legend', group: 'Legend', label: 'Places and regions', hint: 'Each kind of place and region on the map', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.scale', cat: 'legend', group: 'Scale and direction', label: 'Scale bar', hint: 'A bar of a round number of light-years, kept true at every zoom', type: 'bool' },
   { key: 'legend.scalePos', cat: 'legend', group: 'Scale and direction', label: 'Scale bar sits', hint: 'Which corner the scale bar sits in', type: 'pick', options: CORNERS, when: ['legend.scale', []] },
@@ -293,6 +322,7 @@ export const FIELDS: LookField[] = [
   { key: 'legend.colour', cat: 'legend', group: 'Panels', label: 'Writing', hint: 'The colour of the writing in the panels', type: 'color' },
   { key: 'legend.panel', cat: 'legend', group: 'Panels', label: 'Panel colour', hint: 'The colour of the box behind each piece', type: 'color' },
   { key: 'legend.panelOpacity', cat: 'legend', group: 'Panels', label: 'Panel strength', hint: 'How solid the box behind each piece is. At 0 there is none', type: 'num', ...pc },
+  { key: 'legend.panelLine', cat: 'legend', group: 'Panels', label: 'Line round each panel', hint: 'A fine line round each piece, with square corners, as on a printed map. At 0 the panels are soft boxes', type: 'num', ...pc, more: true },
   { key: 'legend.margin', cat: 'legend', group: 'Panels', label: 'Distance from the edge', hint: 'How far the pieces sit from the edge of the frame', type: 'num', min: 0, max: 120, step: 1, more: true },
 
   // ---- Depth

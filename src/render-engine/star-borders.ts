@@ -10,6 +10,7 @@ import type { Look, PowerLook } from '../star-look/look.ts';
 import { rgba, toned, luminance } from '../star-look/colour.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { nameLine, nameSpan, pointAlong, depthAt, type NameLine } from '../star-look/name-path.ts';
+import { flatBand } from './star-atlas.ts';
 
 export interface BorderLabel {
   text: string; x: number; y: number; size: number; color?: string; italic?: boolean; light?: boolean; spacing?: number; major?: boolean;
@@ -267,13 +268,15 @@ export class StarBorderPainter {
     // (D6004) A look chooses how territory is drawn (`territory.kind`): another drawing is one more case here and in drawLines.
     switch (look.kind('territory')) {
       // (D6005) Lines of light: the same fills, which its look keeps to hardly anything.
+      // (D6009) Flat tints: the same picture of colours and strengths, with a band along the inside of each border in place of the glow.
+      case 'flat': this.fillsGlow(lc, view, scene, look, colorOf, spare, true); break;
       case 'light':
       case 'glow': default: this.fillsGlow(lc, view, scene, look, colorOf, spare);
     }
   }
 
   /** The fills of the classic looks (`territory.kind`: glow), as drawFills describes them. */
-  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
+  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, flat = false): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), hatchStrength = look.num('territory.hatch');
     const base = spare(3), mask = spare(4);
@@ -308,14 +311,15 @@ export class StarBorderPainter {
       mask.fillStyle = `rgba(0,0,0,${pl.fill.toFixed(3)})`;
       mask.fill(path, 'evenodd');
       const patterned = pl.pattern !== 'none' && pl.patternStrength > 0;
-      if (!patterned && !(pl.glow > 0)) continue;
+      if (!patterned && !(flat ? pl.band > 0 : pl.glow > 0)) continue;
       mask.save();
       mask.clip(path, 'evenodd');
       if (patterned) {
         const pattern = this.fillPattern(mask, pl.pattern, pl.patternSize, pl.patternStrength, u, c.m);
         if (pattern) { mask.fillStyle = pattern; mask.fill(path, 'evenodd'); }
       }
-      if (pl.glow > 0) {
+      if (flat) flatBand(mask, path, pl, u);
+      else if (pl.glow > 0) {
         // Stacked soft strokes along the border, of which only the inner half shows: strongest at the border, gone at the set distance.
         const N = 8;
         mask.strokeStyle = `rgba(0,0,0,${(pl.glow / N).toFixed(4)})`;
@@ -382,6 +386,8 @@ export class StarBorderPainter {
     switch (look.kind('territory')) {
       // (D6005) Lines of light: each border a thin line with a soft light inside it and a bright hair along its very edge.
       case 'light': this.linesGlow(ctx, view, scene, look, colorOf, spare, part, look.num('territory.core')); break;
+      // (D6009) Flat tints: the classic lines, which the look keeps thin and in each power's dark tone.
+      case 'flat':
       case 'glow': default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part);
     }
   }

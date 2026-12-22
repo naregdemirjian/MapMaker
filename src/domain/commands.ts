@@ -5094,6 +5094,12 @@ export function setEffectTransition(world: World, effectId: string, spec: Transi
   return run(world, 'Change transition', (tx) => tx.patch('effect', effectId, { transition: spec ? JSON.stringify(spec) : '' }));
 }
 
+/** (D9005, border moves) The transitions of several changes set together, as one step for Undo. */
+export function setEffectTransitions(world: World, items: Array<[string, TransitionSpec | null]>, label = 'Change transition'): CommandResult {
+  for (const [id] of items) if (!world.get('effect', id)) throw new Error('That change no longer exists.');
+  return run(world, label, (tx) => { for (const [id, spec] of items) tx.patch('effect', id, { transition: spec ? JSON.stringify(spec) : '' }); });
+}
+
 // ---------------------------------------------------------------- star claims
 // On a star map a power's territory is worked out from the stars it holds (see star-borders/). Who
 // holds a star is history: a claim effect in an event, read by the temporal engine like any other

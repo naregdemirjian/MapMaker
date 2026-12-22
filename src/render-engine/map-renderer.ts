@@ -809,6 +809,8 @@ export class MapRenderer {
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
   lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | LayerNote['note']; by?: string }> = [];
+  /** (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on a moving border finds its change. */
+  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2759,6 +2761,7 @@ export class MapRenderer {
     const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     this.lastMoveNotes = [];
+    this.lastMoves = [];
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
@@ -2798,6 +2801,7 @@ export class MapRenderer {
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
       const wars = ls.fronts ? warsAt(world, engine, t, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
+      for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -4486,6 +4490,8 @@ export class MapRenderer {
       }
       for (const [id, e] of index) {
         if (o.mode !== 'all' && !own(e.a)) continue;
+        // (D9005) A change told never to move ("at once") is not moved by a film either.
+        if (engine.neverMoves(id)) continue;
         // (D9004, new work) A change recorded as moving that the film shows as recorded has had its move when that is
         // over: the film does not move it a second time (it did: land already taken turned back and was taken again).
         if (turn && !o.restyleRecorded && !own(e.a) && e.a.transition && compare(e.a.end, e.a.t) > 0) {
@@ -5163,6 +5169,7 @@ export class MapRenderer {
     this.lastTransitions = inner.lastTransitions;
     this.lastFronts = inner.lastFronts;
     this.lastMoveNotes = inner.lastMoveNotes;
+    this.lastMoves = [];
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the

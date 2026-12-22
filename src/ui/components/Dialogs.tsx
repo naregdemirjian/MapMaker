@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, store, AppStore, SERVICE_STOPPED, type PendingEdit } from '../store.ts';
 import { changeOwners } from './ChangePanel.tsx';
+import { HeldNotesList } from './ArrivalChoice.tsx';
 import { changeFaces } from '../map-outline.ts';
 import type { Conflict } from '../../temporal-engine/engine.ts';
 import { Api, type VersionInfo, type BackupInfo } from '../api.ts';
@@ -761,6 +762,7 @@ export function HealthDialog() {
     <Modal title="History health" onClose={close} wide side testId="health-dialog">
       <Help said label="About these checks" text="Problems are listed here, never fixed silently: you decide. Point at a problem to see its land on the map." />
       {live === 0 && <div className="ok-box">No problems found.</div>}
+      <HeldNotesList />
       {/* (D580, feedback-37) Only for changes that name deleted countries or characters. */}
       {conflicts.some((c) => c.kind === 'broken' && /someone who no longer exists/.test(c.message)) && (
         <div className="conflict broken">
