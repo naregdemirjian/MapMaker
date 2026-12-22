@@ -191,6 +191,18 @@ try {
     if (!(lg.S > 3e5) || giant.lit / giant.n < 0.3) fail('the giant star is not in the picture');
     // (D1006) Its face burnt out to white, its light spilt through the glow's copies carried on (their own passes).
     if (giant.bright / giant.n < 0.1) fail('the giant star\'s face is not burnt out to white');
+    // (D1010) The drawing of hot ground asked for before any is shown, as the app does for a planet that may glow: the
+    // card prepares it while other pictures are drawn, and the glow (below) waits for no program.
+    await page.evaluate(() => {
+      const g = (window as any).__globe, t0 = performance.now(), early = ((window as any).__early = { took: null as number | null, says: true });
+      g.expectHeat();
+      const look = () => {
+        const P = (g.renderer.programs() as Array<{ name: string; done: boolean | null }>).filter((p) => p.name.includes('(hot)'));
+        early.says = P.some((p) => p.done !== null);
+        if (P.length === 2 && P.every((p) => p.done !== false)) early.took = (performance.now() - t0) / 1000; else setTimeout(look, 50);
+      };
+      look();
+    });
     await planet('test-sun', undefined, 1); await sharp();
     const own = await picture('own-sun');
     log(`a planet with a Sun of its own: ${own.bright} bright pixels, ${((100 * own.lit) / own.n).toFixed(1)}% lit`);
@@ -198,6 +210,8 @@ try {
     // (D1008) Hot ground's own light: the hot kind's programs (the invented planet's with two small pictures of
     // numbers more, as half floats), and a planet whose ground glows on its night side: by what its air evens out and
     // by the heat its day stored. Lit with the glow, dark without it.
+    const early = await page.evaluate(() => (window as any).__early as { took: number | null; says: boolean });
+    log(`the drawing of hot ground, asked for beforehand: ${!early.says ? 'the card cannot say when it is prepared' : early.took === null ? 'not prepared yet' : `prepared after ${early.took.toFixed(1)} s`}`);
     const hotFrom = Date.now();
     await page.evaluate(async () => {
       const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, W = 64, H = 32, n = W * H;

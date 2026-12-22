@@ -411,6 +411,7 @@ async function refreshInvented(): Promise<boolean> {
   // (D1008) Its heat with its pictures, so that hot ground does not show as bright paint first: waited for a
   // moment (its model's results are there already, as a rule); what takes longer is put on the globe when it comes.
   const heat = now.heat().catch((e) => { console.error(e); return null; });
+  if (now.mayGlow()) v.expectHeat();
   const p = await now.make();
   if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
   const soon = await Promise.race([heat, new Promise<'late'>((r) => setTimeout(() => r('late'), 1500))]);

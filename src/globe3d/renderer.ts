@@ -250,6 +250,9 @@ export class GlobeRenderer {
     this.scene(this.asked);
   }
 
+  /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
+  foresee(kind: SceneKind): void { if (!this.everything) this.scene(kind); }
+
   /**
    * Whether the shaders are prepared: those every world shares, and the scene's for a kind of world (D1007: the kind
    * asked for last where none is named; the Earth's at first). Asks without waiting where the card can say; else, or

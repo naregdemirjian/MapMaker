@@ -32,7 +32,7 @@ export interface InventedPictures {
 
 /** Whether the map open can be shown as a planet now: its pictures' key and their maker, or why not, or what it waits for. */
 export type InventedNow =
-  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null> }
+  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null>; /** (D1010) Whether its ground could glow, from its settings alone. */ mayGlow: () => boolean }
   | { ready: false; problem: string | null; waiting: string | null };
 
 /** The map open as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
@@ -51,7 +51,7 @@ export function inventedNow(): InventedNow {
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space) };
+  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), mayGlow: () => { const def = simOf(space); return !!def && mayGlow(def); } };
 }
 
 /**

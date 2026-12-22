@@ -295,6 +295,11 @@ export class GlobeView {
     if (!next || next === 'waiting') { this.renderer.drop('heat:place'); this.renderer.drop('heat:day'); }
     this.touch();
   }
+  /**
+   * (D1010) The planet to come may glow: the card gets the drawing of hot ground to prepare now, while the planet's
+   * pictures are being made or its map is shown under the lamp, so that the glow is there when it is wanted.
+   */
+  expectHeat(): void { if (this.settings.heatGlow > 0) this.renderer.foresee('hot'); }
   /** (D1008) Whether hot ground's glow is drawn now: 'waiting' for the planet's heat, 'none' (nothing hot enough), 'off' (the setting, or a look lit by a lamp), 'on'. */
   heatShown(): 'waiting' | 'none' | 'off' | 'on' {
     if (this.world().id !== 'invented' || !this.heat) return 'none';
