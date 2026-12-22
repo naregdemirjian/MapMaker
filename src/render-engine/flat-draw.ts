@@ -11,7 +11,7 @@ import { paintRegionNow } from './blocks.ts';
 import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
 import { gridStep } from '../domain/flat-marks.ts';
@@ -183,12 +183,12 @@ function riverToShore(t: Thing, hs: Heights, sea: number): number[] {
 }
 
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
   const sp = world.get('map_space', spaceId);
-  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}`;
+  return `${world.tableRevision('flat_thing')}|${world.tableRevision('flat_chunk')}|${world.tableRevision('flat_kind')}|${world.tableRevision('flat_tile')}|${sp?.settings.length ?? 0}|${hashText(sp?.settings ?? '')}|${strokeEpoch()}`;
 }
 /** Whether a flat map has a video or an animation on the ground (its kept picture changes with the moment, D386). */
 export function flatMoves(world: World, spaceId: string): boolean {
@@ -575,14 +575,18 @@ export class FlatPainter {
     const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
-    if (gp && gp.key === key) return gp;
+    if (gp && gp.key === key) {
+      // (D8013) A stroke under way: only the cells it changed are drawn again.
+      if (hs.live && gp.repaint && gp.liveN !== hs.live.n) { gp.repaint(hs.live.box); gp.liveN = hs.live.n; }
+      return gp;
+    }
     // (The pictures before are kept, three of them: going back and forth between years of another ground, D426,
     // or another sea, D424, shows each at once after its first time. Not for the largest grounds: their memory.)
     const back = this.groundKept.get(key);
     if (gp && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
     if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
-    const same = gp && gp.key.startsWith(`${hs.key}|`);
+    const same = gp && (gp.key.startsWith(`${hs.key}|`) || (!!hs.live && gp.key.startsWith(`${hs.key.replace(/\|live$/, '')}|`)));
     gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
     this.ground.set(slot, gp);
     if (!g.colours && (!g.shading || f.view === 'flat') && hs.min >= g.sea && part === 'both') return gp;
@@ -621,7 +625,7 @@ export class FlatPainter {
     // (D8004) The sea lighter at the shore, fading out over some six cells.
     const off = hs.min < g.sea && hs.max >= g.sea && n <= 6e6 && part === 'both' ? seaDistance(hs, g.sea).h : null;
     const lightSea = shallow[0] + shallow[1] + shallow[2] > 380;
-    for (let r = 0; r < rows; r++) for (let cI = 0; cI < cols; cI++) {
+    const paint = (ra: number, rb: number, ca: number, cb: number) => { for (let r = ra; r <= rb; r++) for (let cI = ca; cI <= cb; cI++) {
       const i = r * cols + cI, v = H[i], o = i * 4;
       let c0: number, c1: number, c2: number;
       if (v < g.sea) {
@@ -652,8 +656,13 @@ export class FlatPainter {
       if (part === 'shading') { const k = Math.min(1, (m0 + m1 + m2) / 3) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; continue; }
       if (part === 'colours') { d[o] = c0 * Math.max(1, m0); d[o + 1] = c1 * Math.max(1, m1); d[o + 2] = c2 * Math.max(1, m2); d[o + 3] = 255; continue; }
       d[o] = c0 * m0; d[o + 1] = c1 * m1; d[o + 2] = c2 * m2; d[o + 3] = 255;
-    }
+    } };
+    paint(0, rows - 1, 0, cols - 1);
     cc.putImageData(img, 0, 0);
+    if (hs.live) {
+      gp.liveN = hs.live.n;
+      gp.repaint = (b) => { const ca = Math.max(0, b[0] - 1), ra = Math.max(0, b[1] - 1), cb = Math.min(cols - 1, b[2] + 1), rb = Math.min(rows - 1, b[3] + 1); if (ca > cb || ra > rb) return; paint(ra, rb, ca, cb); cc.putImageData(img, 0, 0, ca, ra, cb - ca + 1, rb - ra + 1); };
+    }
     gp.canvas = cv;
     return gp;
   }
@@ -780,6 +789,8 @@ export class FlatPainter {
     const stride = Math.max(1, Math.floor((mpp * 1.5) / hs.cell));
     const ck = `${interval}|${stride}`;
     let lines = gp.contours.get(ck);
+    // (D8013) While a stroke is under way the lines and tops stay as they were (they are worked out again when it is kept).
+    if (!lines && hs.live) lines = [];
     if (!lines) {
       lines = contourLines(hs, interval, stride).map((l) => {
         const p = new Path2D();
@@ -810,7 +821,7 @@ export class FlatPainter {
     }
     c.globalAlpha = 1;
     // The coast.
-    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights') {
+    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights' && !hs.live) {
       const ck2 = `coast|${g.sea}|${stride}`;
       let cl = gp.contours.get(ck2);
       if (!cl) {
@@ -875,6 +886,7 @@ export class FlatPainter {
       c.restore();
     }
     if ((g.spots && seen !== 'flat') || part === 'heights') {
+      if (!gp.spots && hs.live) gp.spots = [];
       if (!gp.spots) gp.spots = spotHeights(hs, Math.max(4, Math.min(hs.cols, hs.rows) / 12), 120);
       c.save();
       c.font = '10px "Inter", system-ui, sans-serif';

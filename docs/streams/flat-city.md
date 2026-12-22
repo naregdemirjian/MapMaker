@@ -13,7 +13,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
 
 - **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
-  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012). **Open: step 9, finer ground** (measured, D8009: needs a
+  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012), and the brush as paint (D8013). **Open: step 9, finer ground** (measured, D8009: needs a
   session of its own); textures of woods, rock and water; valleys carved by water in a built range; city maps'
   own overhaul. The user has not yet seen the result in their own app.
 
@@ -33,6 +33,14 @@ In the user's words, added to as they give the tasks.
   and also just overall maps of landscapes and stuff like that, including terrain maps and the lot. And the inbetween
   of a decently looking terrain but also very minimalistic. Everything all the sort. The colours, the mild textures
   and everything like that"
+
+- 22 December 2026 (the go for D8000's steps): "Ok start the steps and do them all automatically including changing
+  the model and effort. Go ahead and finish this quickly. And if you need to, use fast mode as well"
+- 22 December 2026 (D8013, through the area's parent): "also something to consider as well, just a little idea that
+  you could add. Changing how the brush works for stuff like raise land and stuff like that. It should be
+  automatically applied alongside the brush, like a paint brush, not so you need to hold down, drag the brush
+  around, and then when you let go it applies. It should apply on the fly so you could circle around the same place
+  and it goes higher and higher and that sort of stuff. But anyways keep that in mind and continue"
 
 ## What is yours
 

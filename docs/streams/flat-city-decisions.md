@@ -97,3 +97,19 @@ The user: "start the steps and do them all automatically". The five decisions of
 - **D8012, the starts remade.** Rolling hills, Hills and ridges and An island are built with ridged noise, with
   plains between the heights (before: soft lumps). Kept maps are untouched (a start is only made when asked).
 - Checked in the app (`kit/tour8.mjs`, `built/steps10-12.jpg`); 1,638 tests pass, type check and build pass.
+
+## D8013: the ground brushes work as paint (22 December 2026)
+
+The user: "It should apply on the fly so you could circle around the same place and it goes higher and higher".
+
+- A stroke is applied while it is drawn and seen at once; let go, it is kept as one step of Undo. Each cell gathers
+  of the brush by the way the brush travels past it (the fall-off summed along the line: one straight pass gives
+  the Strength under its middle), so one pass is even, a second pass adds as much again, and the amount does not
+  depend on the hand's speed or the computer's. Flatten, Terrace and Smooth go no further than fully done; Land and
+  Sea go by the distance to the line (painting twice does not raise twice). A press without a drag: one dab.
+- While held, only the cells the last move changed are drawn again; height lines and spot heights stay as they
+  were until the stroke is kept. `sculptGround` runs the same routine.
+- **Checked** in the test browser on a region (`kit/tour9.mjs`, `built/live-brush.jpg`): one pass 200 m; the same
+  place circled three times in one stroke 610 m, seen growing while held; a slow and a fast hand both 200 m; one
+  Undo takes the whole stroke back. About 20 ms more a move for the drawing (700,000 cells, the test browser).
+  **A guess**: that it keeps up as well on the user's computer and with the widest brushes; not measured there.
