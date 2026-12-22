@@ -78,7 +78,7 @@ def build(K, qual='quick', log=print):
     # old light: the smooth cream ground, with the old stars' own broad weak wave under each arm
     Sb = ndi.gaussian_filter(S, 0.5 * N / (2 * EXT))
     disc = np.exp(-Rw / hR) * edge
-    G['old2d'] = (disc * (1 + K.get('old_arm', 1.2) * (Sb - 0.2)) + K.get('outer', 0.012) * np.exp(-Rw / (2.2 * hR)) * found.sm((1.5 * rm - Rw) / (0.6 * rm))).clip(0).astype(np.float32)
+    G['old2d'] = (disc * (1 + K.get('old_arm', 1.2) * (Sb - 0.2)) + K.get('outer', 0.03) * np.exp(-Rw / (2.2 * hR)) * found.sm((1.5 * rm - Rw) / (0.6 * rm))).clip(0).astype(np.float32)
     rng = np.random.default_rng(seed)
     # the dust cloud from the parcels
     NZ = K.get('nz', 24); ZH = glx.ZH
@@ -97,7 +97,7 @@ def build(K, qual='quick', log=print):
     # middle-aged stars (0.2 to 1 billion years): a broad pale band along each arm, as fine grain
     nm = int(K.get('mid', 1.0) * Q['nst'] * 0.8)
     Sm = ndi.gaussian_filter(S, 0.3 * N / (2 * EXT))
-    pm = (np.exp(-Rw / (1.25 * hR)) * edge * (K.get('mid_base', 0.06) + Sm + 0.3 * ndi.gaussian_filter(S, 1.5 * N / (2 * EXT))) ** K.get('mid_pow', 1.8) * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
+    pm = (np.exp(0.45 * glx.grf(N, 1.4, sd + 61) + 0.35 * glx.grf(N, 0.45, sd + 62)) * np.exp(-Rw / (1.25 * hR)) * edge * (K.get('mid_base', 0.06) + Sm + 0.3 * ndi.gaussian_filter(S, 1.5 * N / (2 * EXT))) ** K.get('mid_pow', 1.8) * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
     idx = rng.choice(pm.size, nm, p=pm)
     mx = X.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N; my = Y.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N
     ml = (1 - rng.random(nm) * (1 - 2000.0 ** -1.5)) ** (-1 / 1.5) * 0.10 * K.get('mid_lum', 1.0)
@@ -120,12 +120,13 @@ def build(K, qual='quick', log=print):
     glow = ndi.gaussian_filter(sp, 0.03 * pxk) + 0.6 * ndi.gaussian_filter(sp, 0.08 * pxk)
     glow *= 1.0 / (np.percentile(glow[glow > 0], 99.5) + 1e-9)
     finegas = ndi.gaussian_filter(gas, 0.6) / (ndi.gaussian_filter(gas, 0.25 * pxk) + 0.3 * gas.mean())
-    vol *= (K.get('mid_dust', 0.35) + (1 - K.get('mid_dust', 0.35)) * (1 - np.exp(-(R / K.get('mid_dust_r', 1.8)) ** 2)))[None]
+    vol *= (K.get('mid_dust', 0.35) + (1 - K.get('mid_dust', 0.35)) * (1 - np.exp(-(R / K.get('mid_dust_r', 1.8)) ** 4)))[None]
     # the newborn clear the dust round them: glowing gas is seen through a hole, not through its own cloud
     g0 = 0.5
     vol *= (1 / (1 + K.get('clear', 1.5) * ndi.gaussian_filter(glow, 1.0) / g0))[None]
     G['dust'] = vol.astype(np.float32)
     hraw = K.get('hii', 1.0) * 0.25 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 2.0)
+    hraw = hraw * gas / (gas + gas.mean())
     cap = K.get('hii_cap', 1.2); G['hii'] = (cap * (1 - np.exp(-hraw / cap))).astype(np.float32)
     Mz = 256
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
@@ -137,7 +138,7 @@ def build(K, qual='quick', log=print):
     return G
 
 KINDS = dict(
-    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=4.0, clear=0.3, pull_fall=0.6, mid_dust=0.0, mid_dust_r=1.5, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=1.4, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
+    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=2.5, clear=0.3, pull_fall=0.6, mid_dust=0.0, mid_dust_r=2.3, patch=0.9, vary=0.6, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=1.4, bar_light=3.0, bulge=0.4, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'

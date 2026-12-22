@@ -332,11 +332,11 @@ def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, h
                     zl = z - bil(zw, x, y, ext)
                     sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
                     e = Ld * bil(old2d, x, y, ext) * (0.86 * sz * sz / (2 * hzo) + 0.14 * s2z * s2z / 1.8)
-                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2)
+                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2) + 2.5 * Lb * (1.0 + (m / 0.07) ** 2) ** -1.5      # round 2: a small bright heart in a smooth climb
                 if Lbar > 0:
                     xb = cb * x + sb * y; yb = -sb * x + cb * y
                     s2 = (abs(xb) / bl) ** 2.4 + (abs(yb) / (bl * bax)) ** 2 + (az / bz) ** 2
-                    if s2 < 20: eb += Lbar * math.exp(-s2)
+                    if s2 < 60: eb += Lbar * 1.35 * math.exp(-1.25 * s2 ** 0.8)      # round 2: the bar's light climbs to the middle (no flat top)
                 wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
                 j0 = e * (oldcol[0] * (1 - wo) + 0.78 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.86 * wo) + eb * bulgecol[1]
                 j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]

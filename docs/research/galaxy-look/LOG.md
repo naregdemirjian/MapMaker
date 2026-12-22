@@ -134,3 +134,12 @@ reference). The Milky Way's arms are the app's (`export-arms.ts` writes `mw-arms
   First pair that stands in the reference's family: `trials/R2-01-from-above-pair.jpg`, `R2-01-tilted-pair.jpg`
   (2 million parcels, made in 176 s, a picture 30 s). Open: a clean oval rim, the middle burnt out with faint nested
   rings, pink too much on the outer arms, the arms' pale band airbrushed.
+- **R8. Quality levels differ in look**: at 3 million parcels and half the step the threads are finer and the lanes
+  fainter than at 2 million (the standard since: `mid`, 2 million parcels, 1 Myr steps, made in about 155 s). The
+  plan must make draft and finished share the dust's strength (open).
+- **R9. The middle**: bar light that climbs to a small bright heart (no flat top); dust cleared inside 2.3 kpc.
+  Outer arms break into patches (`patch` 0.9). Standing pair: `mw@Q`.
+- **R10. Close in beside M51 and M83 at the same scale** (10.7 pc a pixel): ours is salt-and-pepper grain (every old
+  star a point), dust soft, pink dull. Photographs: smooth cream light, crisp brown webs, vivid pink with white
+  hearts, little grain. Next: steeper brightness law for old points, sharper dust (children of parcels and a
+  sharpening move), brighter hearts.
