@@ -1,7 +1,7 @@
 # Satellite colours for the terrain view: the plan (D4000)
 
-22 December 2026. **Step 1 (the look on paper) is done (D4001): the sample sheets are in `pictures/step1/`. Awaits the
-user's choice of look.** Nothing is built in the app. The pictures are in `pictures/`, the tools that made them in `kit/`.
+22 December 2026. **Step 1 (the look on paper) is done in two rounds (D4001, D4002): the user found round one's sheets
+(`pictures/step1/`) not good enough; the improved look is in `pictures/step1b/`. Awaits the user's word on it.** Nothing is built in the app. The pictures are in `pictures/`, the tools that made them in `kit/`.
 
 ## The wish, in the user's words
 
@@ -232,7 +232,8 @@ land cover would add a credit line (CC BY 4.0): only if step 4 needs finer data.
 
 One rule makes all three, so they agree where they meet.
 
-**A palette to start from** (superseded by step 1: the three palettes are `PALETTES` in `kit/step1_paint.py`, somewhat
+**A palette to start from** (superseded: the rule to build from is `colour` and `PALETTES` in `kit/step1b_paint.py`, D4002: a
+colour for each of the land cover's kinds, weighed by the plants' density; round one's are in `kit/step1_paint.py`, somewhat
 darker than this table; kept for the record; lightness on the scale where today's terrain land runs from
 31 at the shore to 49 at 3,000 m).
 
