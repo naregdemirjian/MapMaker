@@ -3,6 +3,49 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4001. Satellite colours, step 1: the look on paper: three palettes on sample sheets (22 December 2026)
+
+**Why.** The user's go for step 1 ("Ok begin."): the look is theirs to pick, from pictures, before anything is built.
+
+**What.** Nothing in the app. Six sample sheets and four full-size pictures in
+`docs/research/map-studio/satellite-colours/pictures/step1/`, made outside the app as D4000's sketches were (the app's
+own terrain picture at 1,916 x 1,118, its relief laid on new land colours; sea, lakes, rivers the picture's own), at 18
+fixed places, three distances. The tools: the plan's `kit/` (`step1_*`, its `README.md`).
+- **Layer 1, roughly**: plants from the MODIS vegetation index (2019), the mean of each place's three greenest months;
+  forest, farmland, towns and lasting ice from the MODIS land cover (2020); the bare ground's tone from Blue Marble's
+  twelve months, snowy months left out; all smoothed, water filled in from the land around, farmland smoothed wider
+  (no speckle), ice only where it is cold (salt pans were classed as ice). Warmth from latitude and height alone.
+- **Three palettes**, the same rule, different colours: **A Quiet** (muted, nearest today's view), **B Full** (strong
+  greens and sands), **C Warm** (olive and ochre, like a painted map). Land's mean lightness 37 to 60 against today's 37
+  to 41: forest and grass sit at today's, sand is lighter (59 to 62; the older choice's 76 washed the relief out).
+- **Without people**: farmland and towns take the plants and forest that Natural Earth II's colour of the place stands
+  for, learnt from the land with no farmland.
+- **Close in**: the fine heights lay the colours out (woods on slopes, open valley floors, meadow above the tree line,
+  rock, snow, glaciers' tongues from the land cover), also at middle distance from 1,000 km across.
+
+**What was looked at.** Blue Marble in January, April, July and October beside the plan's one picture: the green
+season moves too much for any one month (the Sahel's edge by 500 km). Every sheet by eye.
+
+**Measured.** The relief's spread of lightness in 200-pixel windows against today's view: 1.00 to 1.27 in all three
+looks (the Alps, Everest, the Andes, the Hoggar, the Nile, the Amazon): pass mark 2 is met, on sand too.
+
+**Tried and not kept.** The snow line read from the land cover's ice: its lower third put it 600 m too low in the
+Andes, its middle 400 m too high in the Alps and at Everest (two tries). Kept instead: the lower third, held within
+400 m of a table by latitude. The tree line from the land cover is kept (within 40 m of the table at two places).
+Natural Earth's glaciers were fetched and not used (the land cover's ice was enough for the sheets).
+
+**Faults in the sheets.** Alaska's Brooks Range is snowed over (the table's snow line is too low for dry cold
+ranges). Pale smears along the Amazon's rivers. Flat farmland and flat jungle are one plain colour close in. Close
+in, the three looks differ little (rock and snow are nearly the same). Today against without people differs only
+mildly. In B farmland is a strong grass green. **In the app, the Earth area's**: faint straight seams in the terrain
+view over Egypt at 1,600 km across (they show in today's picture too).
+
+**The plan corrected.** NASA GIBS serves one Blue Marble picture whatever the date: the months come from
+`assets.science.nasa.gov`. The starting palette's table is superseded.
+
+**Recommended.** A Quiet: it keeps the terrain view's character and gets least in the way; B if the user wants more
+colour. The Earth as it is today (as D4000). **Waits for the user**: the look; today or without people.
+
 ### D4000. Satellite colours for the terrain view: planned, with three sketches of the aim (22 December 2026)
 
 **Why.** The user: the terrain view "lacks colour", on the Earth map and on invented maps alike. It is to stay as

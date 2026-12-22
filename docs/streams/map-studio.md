@@ -11,9 +11,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   pictures and the tools that made them: `docs/research/map-studio/satellite-colours/` (`PLAN.md` first).
   **Waits for the user**: from step 1's sheets, the look and whether the Earth is shown as it is today or without
   people; later the name, whether new maps start with it, and the installer's size.
-- 22 December 2026: **the user's go for step 1** ("Ok begin."). Step 1, the look on paper (sample sheets for the
-  user to pick from, nothing changed in the app), runs in the sub-session "Map Studio · satellite colours, step 1:
-  the look". The parent session shows its sheets to the user.
+- 22 December 2026: **step 1 done (D4001): the look on paper.** Six sample sheets and four full-size pictures in
+  `docs/research/map-studio/satellite-colours/pictures/step1/` (sheet 1 first): today's terrain view beside three
+  looks (A Quiet, B Full, C Warm) from afar, at middle distance and close in; other kinds of land close in; the Earth
+  as it is today beside without people. Nothing changed in the app. Recommended: A, today's Earth.
+  **Waits for the user**: which look; today or without people. **Next**: step 2 (from afar, in the app), only after
+  the user's choice and go.
 
 ## What the user asked for
 
@@ -84,5 +87,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The colour choices today**: the list "Colours" (`PALETTES` in `look.ts`) has eight. "Satellite" draws the
   Earth's photographs unless "Photographs from space" is unticked; then it draws a coarse picture of ten kinds of
   land (D100). The satellite colours of D4000 are a ninth entry, not a change to any of these.
+- **Step 1's tools** (D4001): `kit/step1_*` make layer 1 roughly from public data and paint a view in a palette
+  outside the app; the palettes are `PALETTES` in `kit/step1_paint.py`. Two heavy Python jobs at once run out of
+  memory here (15 GB): one at a time. NASA GIBS serves one Blue Marble picture only; the months are at
+  `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.
