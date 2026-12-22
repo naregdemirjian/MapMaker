@@ -105,6 +105,9 @@ export interface CloseUpOptions {
 /** A close-up: its tiles' heights blended at their joins (T × T each, by face/x/y), and how many tiles were made for it. */
 export interface CloseUp { level: number; heights: Map<string, Float32Array>; made: number }
 
+/** (Map Studio, D4014) How many tiles are read from what is kept at a time: fewer than any store keeps in memory. */
+const LOADED = 64;
+
 /**
  * Makes the close-up of `want` (tiles at `level`) in the background workers: every tile it needs that `store` does not
  * hold, level by level from the relief's (from `top`, the coarsest level), each kept in `store`; and the wanted tiles'
@@ -115,10 +118,18 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
   // (From the close-up's level up, the tiles not in hand (those kept on disk read first); where a level has them all,
   // the levels above are not needed.)
   const missing = new Map<number, ReliefTileId[]>();
+  // (Map Studio, D4014) The tiles this close-up needs are held here until the level below is made of them: the store
+  // lets go of those used longest ago, and a large picture (a poster) needs more at once than it keeps.
+  const held = new Map<string, ReliefTile>(), id = (L: number, t: ReliefTileId) => `${L}/${keyOf(t)}`;
+  const hold = (L: number, t: ReliefTileId) => { const r = held.get(id(L, t)) ?? store.get(L, t); if (r) held.set(id(L, t), r); return r; };
+  const load = async (L: number) => {
+    const ts = plan.make.get(L)!;
+    for (let k = 0; k < ts.length; k += LOADED) { const part = ts.slice(k, k + LOADED); await store.load!(L, part, signal); for (const t of part) hold(L, t); }
+  };
   let from = level;
   for (; from >= RELIEF; from--) {
-    if (store.load) await store.load(from, plan.make.get(from)!, signal);
-    const m = plan.make.get(from)!.filter((t) => !store.get(from, t));
+    if (store.load) await load(from);
+    const m = plan.make.get(from)!.filter((t) => !hold(from, t));
     missing.set(from, m);
     if (!m.length) break;
   }
@@ -126,8 +137,8 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
   // (D433) The levels above asked for, all in hand: blended too.
   if (opts.onLevel) for (const L of [...(opts.levels ?? [])].sort((a, b) => b - a)) {
     if (L !== from - 1 || L < RELIEF) continue;
-    if (store.load) await store.load(L, plan.make.get(L)!, signal);
-    if (plan.make.get(L)!.some((t) => !store.get(L, t))) break;
+    if (store.load) await load(L);
+    if (plan.make.get(L)!.some((t) => !hold(L, t))) break;
     missing.set(L, []);
     from = L;
   }
@@ -137,7 +148,7 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
   for (let L = from; L <= level; L++) {
     const todo = missing.get(L)!, heightsAbove = above;
     const read = (w: TopWindow, k: number) => {
-      const q = { face: w.f[k], x: w.gi[k] >> 8, y: w.gj[k] >> 8 }, h = heightsAbove.get(keyOf(q)), r = store.get(L - 1, q);
+      const q = { face: w.f[k], x: w.gi[k] >> 8, y: w.gj[k] >> 8 }, h = heightsAbove.get(keyOf(q)), r = held.get(id(L - 1, q));
       if (!h || !r) throw new Error('A close-up\'s level above is missing a tile');
       const c = (w.gj[k] & 255) * T + (w.gi[k] & 255);
       w.h[k] = h[c]; w.Q[k] = r.Q[c]; w.dir[k] = r.dir[c];
@@ -150,13 +161,14 @@ export async function makeCloseUp(level: number, want: ReliefTileId[], ctx: { sr
       if (r.h.length !== KEPT * KEPT || r.Q.length !== T * T) throw new Error('A close-up\'s tile came back damaged');
       // (Its heights in whole metres, as kept on disk: the same tile in hand as read back, D287.)
       for (let k = 0; k < r.h.length; k++) r.h[k] = Math.max(-32768, Math.min(32767, Math.round(r.h[k])));
-      store.put(L, t, r); made++;
+      store.put(L, t, r); held.set(id(L, t), r); made++;
       opts.onProgress?.(++done / Math.max(1, total));
     });
     // (This level's tiles blended at their joins: those the level below reads, or the close-up's own.)
     const blended = new Map<string, Float32Array>();
-    for (const t of plan.blend.get(L)!) blended.set(keyOf(t), bakeTile(t.face, t.x, t.y, (q) => store.get(L, q)?.h, L));
+    for (const t of plan.blend.get(L)!) blended.set(keyOf(t), bakeTile(t.face, t.x, t.y, (q) => held.get(id(L, q))?.h, L));
     above = blended;
+    for (const t of plan.make.get(L - 1) ?? []) held.delete(id(L - 1, t));
     if (signal?.aborted || opts.stop?.aborted) throw new DOMException('Cancelled', 'AbortError');
     if (L < level) opts.onLevel?.(L, blended);
   }

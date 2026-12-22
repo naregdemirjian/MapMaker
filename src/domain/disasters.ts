@@ -423,10 +423,14 @@ function asSymbol(id: DisasterId, plan: DisasterPlan, look: DisasterLook): Disas
   return {
     ...plan, sources: plan.sources.map((p, i) => {
       if (i === area) { const { hidden: _h, ...src } = p.source; return { ...p, source: { ...src, outline: colour, ground: 'land' as const } }; }
+      // (D13006) A wildfire: where it burns now, as a soft bright band inside its outline.
+      if (area >= 0 && id === 'wildfire' && p.type === 'fire') { const { hidden: _h, ...src } = p.source; return { ...p, source: { ...src, ...FRONT(src.grow ?? 1), outline: colour, dress: 'front' as const, ground: 'land' as const } }; }
       return p.type === 'wave' || p.type === 'airborne' ? p : { ...p, source: { ...p.source, hidden: true as const } };
     }),
   };
 }
+/** A front's life at one place (D13006), by how many days its fire spreads: a thin line at any size of fire. */
+const FRONT = (grow: number) => ({ rise: 0.006 * grow, hold: 0.012 * grow, decay: 0.022 * grow });
 /** Which condition of a plan says where the disaster lies on the ground: what stays longest of burnt land, dry land or water. */
 export function areaPart(plan: DisasterPlan): number {
   const named = plan.sources.findIndex((p) => p.name === 'Burnt land');

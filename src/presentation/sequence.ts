@@ -1003,7 +1003,17 @@ export function steadyLayout(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
 }
 
 /** (D6009) What a shot's date keeps clear of on a map whose look has a frame: the frame's room from each side, and the panels inside it ([x, y, width, height], in the picture's points). */
-export interface KeepClear { inset: number; panels: Array<[number, number, number, number]> }
+export interface KeepClear {
+  inset: number; panels: Array<[number, number, number, number]>;
+  /** (D6011) The look's own hand for a shot's date, where its frame is a template's: the date is then written so, and the shot's plate is not drawn. */
+  hand?: DateHand | null;
+}
+
+/** (D6011) How a look with a template's frame writes a shot's date: its typeface at a size, its ink, and its panel behind the date. */
+export interface DateHand {
+  font(size: number): string; colour: string;
+  panel(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number, unit: number): void;
+}
 
 /** (D6009) How far a box must move to stand inside the frame and clear of every panel: sideways only to come inside, then up from a panel in the lower half and down from one in the upper. */
 export function clearOf(box: [number, number, number, number], width: number, height: number, keep: KeepClear, gap: number): [number, number] {
@@ -1027,7 +1037,9 @@ export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
     const size = o.size * unit;
     ctx.save();
     ctx.globalAlpha = it.alpha;
-    ctx.font = `600 ${size}px ${font}`;
+    // (D6011) In the look's own hand where its frame is a template's (never a date the user gave a style of its own).
+    const hand = o.kind === 'date' && !o.style ? keep?.hand ?? null : null;
+    ctx.font = hand ? hand.font(size) : `600 ${size}px ${font}`;
     ctx.textBaseline = 'middle';
     let y = o.y * height;
     const x = o.x * width;
@@ -1039,6 +1051,18 @@ export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
     const gs = o.style ? graphicStyleOf(o.style) : null;
     // (D6009) On a map with a frame the date keeps clear of the frame and of the panels inside it.
     if (keep && o.kind === 'date') { const [dx, dy] = clearOf([left - size * 0.35 - (gs ? accentInset(gs.panel, unit) : 0), y - size * 0.75, w + size * 0.7 + (gs ? accentInset(gs.panel, unit) : 0), size * 1.5], width, height, keep, 6 * unit); left += dx; y += dy; }
+    if (hand) {
+      const pad = size * 0.35;
+      hand.panel(ctx, left - pad, y - size * 0.75, w + pad * 2, size * 1.5, unit);
+      ctx.font = hand.font(size); ctx.textBaseline = 'middle'; ctx.fillStyle = hand.colour;
+      for (const r of lay.runs) {
+        ctx.textAlign = r.cell === null ? 'left' : 'center';
+        ctx.fillText(r.text, r.cell === null ? left + r.x : left + r.x + r.cell / 2, y);
+      }
+      ctx.restore();
+      rects.push({ id: o.id, x: left - pad, y: y - size * 0.75, w: w + pad * 2, h: size * 1.5 });
+      continue;
+    }
     if (gs) {
       // In a style of its own (D184): the date's or the title's panel and letters.
       const pad = size * 0.35, inset = accentInset(gs.panel, unit);

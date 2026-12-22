@@ -31,7 +31,9 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   stands under the map (D677: `HistoryTime.tsx`, its parts in `src/ui/time/`, for the Timeline page's overhaul too). Every thing has its page, with the way back
   (D678: `PageParts.tsx`, `trail.ts`; a link from a page uses `store.follow`). Status marks and names that link
   (D679: `status.ts`, `mentions.ts`). When each thing was made
-  and changed, and the diary (D680: `diary.ts`). Next: Find.
+  and changed, and the diary (D680: `diary.ts`). Find, with filters, saved
+  lists and loose ends (D681: `src/ui/find/`; what your kind of map has to find goes in `extras.ts`). Saved views (D682:
+  `src/domain/views.ts`, `src/ui/saved-views.ts`). Next: the project's home.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

@@ -32,6 +32,24 @@ test('satellite colours close in: woods below the tree line, then meadow and roc
   assert.ok(treeLine(46) > 2000 && treeLine(46) < 2300);
 });
 
+test('satellite colours close in: the data\'s ice ends along the heights, not along its own cells (D4012)', () => {
+  // Level ground 300 m under the snow line; the ice's share rising from none in the west to all in the east.
+  const width = 160, height = 40, flat = { width, height, step: 0.005, data: new Float32Array(width * height).fill(2600), west: 7.5, north: 46.5, dLon: 0.005, dLat: 0.005, z: 9, key: 'test' } as unknown as DetailGrid;
+  const p = patch(0);
+  for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) p.ice[y * p.width + x] = x < 2 ? 0 : x > 4 ? 255 : (255 * (x - 2)) / 3 + 0.5;
+  const out = gridColours(flat, p), white = (x: number) => (lum(at(out, flat, x)) - lum(at(out, flat, 2))) / (lum(at(out, flat, width - 3)) - lum(at(out, flat, 2)));
+  assert.ok(white(width - 3) === 1 && lum(at(out, flat, width - 3)) > 215 && lum(at(out, flat, 2)) < 140, 'bare in the west, white in the east');
+  // Between, the white comes within a fifth of the way the share takes to rise (before: over all of it, a soft smear).
+  let from = 0, to = 0, rise0 = 0, rise1 = 0;
+  for (let x = 2; x < width - 2; x++) { if (!from && white(x) > 0.1) from = x; if (!to && white(x) > 0.9) to = x; }
+  for (let x = 0; x < width; x++) { const lon = flat.west + (x + 0.5) * 0.005, u = (lon - p.west) / p.d - 0.5; if (!rise0 && u > 2) rise0 = x; if (!rise1 && u > 4) rise1 = x; }
+  assert.ok(from > rise0 && to < rise1 && to - from < 0.2 * (rise1 - rise0), `white from cell ${from} to ${to}; the share rises from ${rise0} to ${rise1}`);
+  // And on a slope under full ice the white reaches 350 to 600 m under the line, as before.
+  const g = slope(4000), q = patch(0); q.ice.fill(255);
+  const o2 = gridColours(g, q), xAt = (m: number) => Math.round(((m - 300) / 3700) * (g.width - 1));
+  assert.ok(lum(at(o2, g, xAt(2600))) > 215 && lum(at(o2, g, xAt(2200))) < 150, 'white from 600 to 350 m under the line');
+});
+
 test('satellite colours close in: no jump along a steady slope, and the same result in slices as at once', () => {
   const g = slope(4000), a = gridColourer(g, patch()), b = gridColourer(g, patch());
   a.rows(0, g.height);

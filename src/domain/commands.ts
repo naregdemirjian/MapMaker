@@ -4562,6 +4562,9 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const f = tx.world.get('feature', p.featureId);
       const k = plan.sources.findIndex((x, i) => !done.has(i) && named(x.name) === named(p.name));
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
+      // (D13006) A condition the plan no longer has (the fallout and thin smoke only a look has, once the look is taken
+      // off): kept, not shown, and told what its disaster is now, as its others are.
+      if (f && at < 0) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, tag) });
       if (!f || at < 0) continue;
       done.add(at);
       const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;

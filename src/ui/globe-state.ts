@@ -183,9 +183,19 @@ function mapMoment(time: number): number | null {
 }
 const DAY_MS = 86400000;
 
+/** (D682) The globe's own camera as it stands, and the globe brought to one kept (a saved view): as it opens, else at once. */
+export const globeViewNow = (): unknown => (host && view ? view.view : keptView);
+let openAt: unknown = null;
+export function globeOpensAt(v: unknown): void { openAt = v; if (view && state.ready) void goOver(); }
+
 async function goOver(): Promise<void> {
-  const o = openOver, v = view;
+  const o = openOver, v = view, at = openAt;
   openOver = null;
+  if (at && v && state.ready) {
+    openAt = null;
+    const A = await loadApi();
+    if (view === v && A.soundView(at)) { v.goTo(at as View, true); return; }
+  }
   // (planets-12) Over the place the flat map showed in every look, the Sun's too (before, a look the Sun lights opened
   // where it was left, which was often wherever the Sun stood, over open sea).
   if (!o || !v || !state.ready || state.scope === 'solar') return;

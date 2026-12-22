@@ -170,25 +170,31 @@ try {
     }
   });
   // POSTER='[lon, lat, zoom]': a poster of the map there in the satellite colours (File, Export a poster: A4 across at
-  // 300 dots an inch, a PNG of 3,508 x 2,480), copied to OUT as poster.png.
+  // 300 dots an inch, a PNG of 3,508 x 2,480), copied to OUT as poster.png. POSTER_DPI and POSTER_LOOK: other than these.
   if (process.env.POSTER) await h.step('A poster in the satellite colours', async () => {
     const [lon, lat, zoom] = JSON.parse(process.env.POSTER!) as [number, number, number];
-    await page.evaluate(([lon, lat, zoom]) => {
+    await page.evaluate(([lon, lat, zoom, look]) => {
       const m = (window as any).__mapmaker, s = m.store;
-      s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette: 'mapcolour', colours: true, relief: true, photo: false }));
+      s.execute((w: any) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette: look, colours: true, relief: true, photo: false }));
       s.setCamera({ ...s.camera, lon, lat, zoom, rotation: 0 });
-    }, [lon, lat, zoom]);
+    }, [lon, lat, zoom, process.env.POSTER_LOOK ?? 'mapcolour'] as [number, number, number, string]);
     await page.waitForTimeout(3000);
     const t0 = Date.now();
     await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
     await page.getByTestId('poster-dialog').waitFor();
     await page.getByTestId('poster-paper').selectOption('a4');
     await page.getByTestId('poster-across').check();
-    await page.getByTestId('poster-dpi').fill('300');
+    await page.getByTestId('poster-dpi').fill(process.env.POSTER_DPI ?? '300');
     await page.getByTestId('poster-format').selectOption('png');
     console.log(`  ${(await page.getByTestId('poster-size').textContent() ?? '').slice(0, 80)}`);
     await page.getByTestId('poster-export').click();
-    await page.getByTestId('poster-result').waitFor({ timeout: 1_800_000 });
+    let wrong = '';
+    page.on('pageerror', (e) => { wrong ||= String(e); });
+    while (!(await page.getByTestId('poster-result').count())) {
+      await page.waitForTimeout(1000);
+      // (An error in the page: what the poster's window says a little later, and no longer waited for.)
+      if (wrong) { await page.waitForTimeout(8000); if (await page.getByTestId('poster-result').count()) break; await page.screenshot({ path: join(OUT, 'poster-fault.png') }); throw new Error(`The poster was not made: ${wrong}`); }
+    }
     const file = (await page.getByTestId('poster-file').innerText()).trim();
     cpSync(file, join(OUT, 'poster.png'));
     console.log(`  the poster made in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

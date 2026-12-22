@@ -7,6 +7,7 @@ import { add, compare, fromStore, fromJSONValue, type Instant, type Precision } 
 import { cameraAt, dateAt, defaultShot, shotTransitions, timeAt, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
 import { eventsOver, filmNow, justAfter, movingFilm } from '../presentation/film-moves.ts';
 import { planVideo } from '../presentation/video-encoder.ts';
+import type { Camera } from '../render-engine/camera.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { chapterNode, inChapter, chapterTree, chapterWithin, homeChapter, isTheme, UNSORTED } from '../domain/chapters.ts';
@@ -122,28 +123,32 @@ export function askMp4(): void {
  * (present-62); its size, frame rate, file, date detail and grid as the shot chosen before (present-20); a new one as
  * an MP4 film where this computer can make one (session-11).
  */
-/** `from`: (words-35) an event by its id, or 'date' for the date viewed; left out, the event chosen if any. */
-export function createShot(from?: string): string | null {
+/** (D682) Where a shot begins that is made of a saved view: its map, date, camera and layers. */
+export interface ShotStart { name: string; space: string; at: Instant; branch: string; camera: Camera; layers?: string[] }
+/** `from`: (words-35) an event by its id, or 'date' for the date viewed; a saved view; left out, the event chosen if any. */
+export function createShot(from?: string | ShotStart): string | null {
   const s = store, w = s.world;
   if (!w) return null;
   const shots = shotsInOrder(w);
   const before = settingsOf(s.shotId ? w.get('sequence', s.shotId) : null) ?? settingsOf(shots[shots.length - 1]);
-  let start: Instant = s.time, end: Instant = add(s.time, 365), fromEvent: string | undefined;
-  const evId = from === 'date' ? null : from ?? (s.selection?.kind === 'event' ? s.selection.id : null);
+  const own = typeof from === 'object' ? from : null, first = own?.at ?? s.time;
+  let start: Instant = first, end: Instant = add(first, 365), fromEvent: string | undefined;
+  const evId = own || from === 'date' ? null : (from as string | undefined) ?? (s.selection?.kind === 'event' ? s.selection.id : null);
   const ev = evId ? w.get('event', evId) : null;
   if (ev && !isBaseEvent(ev.id)) {
     start = fromStore(ev.start_day, ev.start_ms);
     end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : add(start, 30);
     if (s.engine) end = eventsOver(w, s.engine, s.spaceId, [ev.id], end);
     fromEvent = ev.id;
-  } else if (from !== 'date') {
+  } else if (!own && from !== 'date') {
     const last = settingsOf(shots[shots.length - 1]);
     // (D9008) What changed on the last shot's last date was shown there: this one goes on from just after it.
     if (last) { start = fromJSONValue(last.time[last.time.length - 1].at); end = add(start, 365); if (last.spaceId === s.spaceId) start = justAfter(start); }
   }
-  const settings = defaultShot(s.spaceId, s.camera, start, end, before?.fps ?? 24);
+  const settings = defaultShot(own?.space ?? s.spaceId, own?.camera ?? s.camera, start, end, before?.fps ?? 24);
+  if (own?.layers) settings.layers = own.layers;
   // (A shot shows the timeline being viewed when it is made, D150.)
-  if (s.branch !== MAIN_BRANCH) settings.branch = s.branch;
+  if ((own?.branch ?? s.branch) !== MAIN_BRANCH) settings.branch = own?.branch ?? s.branch;
   if (fromEvent) settings.fromEvent = fromEvent;
   // (D676) Made in a chapter, it tells that chapter (an event's own, where that is inside it).
   const now = chapterNow(), inIt = now && now !== UNSORTED && !isTheme(w.get('event_group', now)) ? now : null;
@@ -157,7 +162,7 @@ export function createShot(from?: string): string | null {
     if (p) settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: p } : o));
     if (!before.overlays.some((o) => o.kind === 'date')) settings.overlays = settings.overlays.filter((o) => o.kind !== 'date');
   } else if (mp4) settings.format = 'mp4' as ExportFormat;
-  const name = ev && !isBaseEvent(ev.id) ? ev.name : `Shot ${shots.length + 1}`;
+  const name = own ? own.name : ev && !isBaseEvent(ev.id) ? ev.name : `Shot ${shots.length + 1}`;
   // (D9008, border moves) Its borders move by default: it stands a moment before its first change, and gives the last its whole time.
   const film = s.engine ? movingFilm(w, s.engine, settings) : settings;
   const id = s.execute((wd) => cmd.createSequence(wd, name, film));

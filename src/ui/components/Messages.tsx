@@ -3,7 +3,7 @@
 // refusal is grey, a result blue, a real failure red and kept until closed. The newest four are shown, a failure never
 // pushed out ("+2 more" opens the rest); the pointer resting on them holds them. The note after closing a window with
 // work kept (`KeptNote`, D496) is one of them. The last twenty are kept in a list opened from the bottom line.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore, store, type Toast } from '../store.ts';
 import { visibleMessages } from '../messages.ts';
@@ -108,9 +108,15 @@ export function Messages() {
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
   }, [s.toasts.length > 0]);
+  // (D7010) On the Looks page over the stage, left of the map's buttons and above the bar of an example: the panel the changes are made in stays free.
+  const [place, setPlace] = useState<{ right: number; bottom?: number }>(), looks = !!s.world && s.pageNow() === 'looks';
+  useLayoutEffect(() => {
+    const stage = looks && s.toasts.length ? document.querySelector('.viewer-panel')?.getBoundingClientRect() : null, bar = stage && document.querySelector('.viewer-panel .loop-bar')?.getBoundingClientRect();
+    setPlace(stage ? { right: Math.round(window.innerWidth - stage.right + 58), ...(bar?.height ? { bottom: Math.round(window.innerHeight - bar.top + 12) } : {}) } : undefined);
+  }, [looks, s.toasts.length > 0, s.selection, s.designAll]);
   return (
     <>
-      <div className={`toasts${noBar ? ' no-bar' : ''}`} ref={ref}>
+      <div className={`toasts${noBar ? ' no-bar' : ''}`} style={place} ref={ref}>
         <KeptNote />
         {more > 0 && <button className="small toast-more" onClick={() => store.showMessages(true)} data-testid="toast-more" title="The messages not shown: in the list of the last messages">+{more} more</button>}
         {shown.map((t) => <MessageCard key={t.id} t={t} />)}

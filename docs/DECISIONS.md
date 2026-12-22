@@ -61,6 +61,61 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D682. The workflow, stage 7d: saved views (22 December 2026)
+
+**Files of other areas touched:** `globe-state.ts` (its camera read, and set as it opens), `map-pictures.tsx` (a picture as Map or Terrain, whatever is on now).
+
+**Why.** D656, idea 35: "Kiev falls, 6 December 1240" is a place, a date, a room and its layers. To return to it one had to set each by hand, or remember.
+
+**What.** "Saved views" in the Maps list, under the maps: "+ View" keeps what is looked at now under a name (what is chosen, the chapter or the country in the middle is offered as one). Each is a row with
+a small picture, its date and its room. A click goes there; a double-click renames it; a right click makes a shot of it, saves it anew as one looks now, or deletes it. They are also in the View menu,
+under the View button (the last five), in Find ("Saved views" is a kind), and in a star map's own View menu.
+- Kept: the map, the date, the timeline (branch), the place and closeness, how the map is seen (Map, Terrain, the globe with its own camera, Orbits...), the room, the chapter and the years its
+  timeline showed, what was chosen, the layers shown; in Presentation the shot and its frame.
+- In a window or a room of another size the whole of what was seen is in view.
+- Going there is one step of the two arrows: ← leads back to where one was.
+- **The layers are the project's own**, so putting them as they were is one step of Undo, said in a note with Undo. A layer made since is left as it is. Everything else moves the user only.
+- In Plan the map and the date go there, no more; nothing is saved from there (Plan's notes keep places of their own).
+- What has gone since is left out: a deleted chapter, event or shot; a view whose map is deleted is not listed until the map is back.
+
+**Kept in the project** as rows of `meta` (`view:<id>`), no new file format.
+
+**Not kept in a view, knowingly:** the event being recorded into (a click on a picture must not decide what the next stroke is written to; Continue on the project's home will offer it).
+
+**Checked.** In the app: every room, the globe, a star map, a city map, a solar system, a galaxy, a shot made of one, Find, Plan, Undo, windows of 1,000 × 640 and 1,916 × 1,118. New `test/views.test.ts` and a step in
+`e2e/workflows.e2e.ts`.
+
+### D681. The workflow, stage 7c: Find, loose ends and the two arrows (22 December 2026)
+
+**Files of other areas touched:** `link-actions.ts` (an import). `components/Search.tsx` is gone: its box is `src/ui/find/`, going to a result `src/ui/go-there.ts`, the export window
+`components/DataExport.tsx`; `src/domain/search.ts` is now `find.ts`.
+
+**Why.** D656, ideas 23 to 27, 36 and 37. The search was a small list under a magnifier: names only at a glance, no way to ask "the wars around Hungary in the 1240s", and nothing told what was
+still loose in a project of a thousand events.
+
+**What.** The box in the bar at the top (Ctrl+K anywhere) opens one window over the page.
+- It finds as before by name, earlier name and text, on every map, and now also by who takes part; sky, today's places, notes, commands and tools too. Each thing has a small picture of the map
+  there and then, what it is, its dates and chapter, and the sentence the word stands in (or what the event did to the land). Kinds in groups, the likeliest first; the first five of each.
+- Narrowed by When (typed as anywhere: "1235 – 1245"), Kind, Chapter, Who, Where (in view, near a city), Status, Changed; the words can be left out. Ordered by match, date, name, last change.
+- Any search can be saved as a list of the project's own, which always shows what answers now. Ready-made: Still to draw, To check, Drafts, Changed this week.
+- **Loose ends**, found by the app: events that may still need land; events that look as if there is nothing to draw (all marked so with one button); in no chapter; cities and people on no map;
+  neighbouring countries of one colour. Each, or a whole kind, can be left as it is and brought back. Seen only here: nothing on the pages counts or nags.
+- Enter goes there on the map, in the room one is in; Alt+Enter opens its page alone. The bar then says "2 of 19" with ‹ and › (F3): one after the other, no window between. A right click on a
+  row sets its status, chapters, pin; "Choose all" takes them all in hand.
+- Nothing typed: what was opened last and what was changed last.
+- **Two arrows** before the map's name: back and forward through everything opened (Alt+← and Alt+→ since D678; a right click: the list). "Back to Timeline" stands in the first one's place.
+- A chapter's page: "6 still to draw", "2 to check" lead to those events.
+In Plan the window has no lists, no status and no tools, and one left open in Work waits there. The Timeline page's Ctrl+F and the star maps' own finder stay as they were.
+
+**Kept in the project** (rows of `meta`, no new file format): the lists (`lists`), what was left as it is (`aside`).
+
+**What is loose is a guess, and says so** ("May still need land", "Perhaps nothing to draw"): by an event's type and the words of its name. In the example 34 events have nothing drawn: 9 of the
+first kind, 25 of the second.
+
+**Checked.** In the app: keys, filters, lists, loose ends, stepping, every room, Plan, windows from 1,000 × 640 to 1,916 × 1,118, a city; stars, a solar system and an invented star map by their kept steps.
+The project of 1,000 events: the window opens in 50 ms, a letter typed answers in 20 to 70. All 1,827 ordinary tests on the joined copy. New `test/find.test.ts` and a step in `e2e/workflows.e2e.ts`; three lines there that the tidy-up and the
+diary had left out of date mended.
+
 ### D680. The workflow, stage 7b: when a thing was made and changed, and the diary (22 December 2026)
 
 **Files of other areas touched:** `Features.tsx` (one line at the foot of an area's page).

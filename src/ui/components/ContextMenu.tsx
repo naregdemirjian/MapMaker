@@ -67,7 +67,7 @@ export function openMenu(e: { clientX: number; clientY: number; preventDefault: 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /** (D675) To the top of the Cast, or from it. */
-const pinItem = (w: World, kind: Pin['kind'], ids: string[]): MenuItem => {
+export const pinItem = (w: World, kind: Pin['kind'], ids: string[]): MenuItem => {
   const on = ids.every((id) => isPinned(w, kind, id));
   return { label: on ? 'Unpin from the top of the Cast' : 'Pin to the top of the Cast', testId: 'menu-pin', run: () => store.execute((wd) => setPinned(wd, kind, ids, !on)) };
 };

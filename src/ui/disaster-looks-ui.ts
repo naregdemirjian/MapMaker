@@ -77,24 +77,35 @@ export function ctrlClickStrike(at: [number, number] | null, nearRad: number): b
 }
 /**
  * (D13002) The mark of a brushed set that is chosen: a thin ring round each of its strikes that has struck by the date
- * viewed and lies in the picture (a few hundred at most: of more, every so-many-th).
+ * viewed and lies in the picture; where they stand close, one line round them all (D13006), so that the mark never
+ * covers what was brushed.
  */
+let markPicture: HTMLCanvasElement | null = null;
 export function setMark(ctx: CanvasRenderingContext2D, th: DisasterThing, time: Instant, toScreen: (lon: number, lat: number) => [number, number] | null | undefined, width: number, height: number, colour = '#ffd166'): void {
   if (!th.set || !th.t) return;
-  const s = setStrikes(th.set), age = daysBetween(th.t, time), seen: Array<[number, number]> = [];
+  const s = setStrikes(th.set), age = daysBetween(th.t, time), seen: Array<[number, number]> = [], taken = new Set<number>();
   for (let j = 0; j < s.n; j++) {
     if (s.delay[j] > age) continue;
     const q = toScreen(s.lon[j], s.lat[j]);
-    if (q && q[0] >= -12 && q[1] >= -12 && q[0] <= width + 12 && q[1] <= height + 12) seen.push([q[0], q[1]]);
+    if (!q || q[0] < -16 || q[1] < -16 || q[0] > width + 16 || q[1] > height + 16) continue;
+    // (Of those within three screen points of each other one is enough: their line is the same.)
+    const cell = Math.round(q[0] / 3) * 65536 + Math.round(q[1] / 3);
+    if (!taken.has(cell)) { taken.add(cell); seen.push([q[0], q[1]]); }
   }
-  const step = Math.max(1, Math.ceil(seen.length / 400));
-  ctx.save();
-  for (const [color, w] of [['rgba(0, 0, 0, 0.55)', 3.5], [colour, 1.5]] as const) {
-    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
-    for (let i = 0; i < seen.length; i += step) { ctx.moveTo(seen[i][0] + 11, seen[i][1]); ctx.arc(seen[i][0], seen[i][1], 11, 0, Math.PI * 2); }
-    ctx.stroke();
+  if (!seen.length) return;
+  const m = ctx.getTransform(), k = Math.hypot(m.a, m.b) || 1, c = markPicture ?? (markPicture = document.createElement('canvas')), w = Math.ceil(width * k), h = Math.ceil(height * k);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const x = c.getContext('2d')!;
+  // (All their discs filled as one, then slightly smaller ones taken out of it: what is left is one line round them.)
+  const discs = (r: number) => { for (let i = 0; i < seen.length; i += 500) { x.beginPath(); for (const [px, py] of seen.slice(i, i + 500)) { x.moveTo(px + r, py); x.arc(px, py, r, 0, Math.PI * 2); } x.fill(); } };
+  for (const [color, wide] of [['rgba(0, 0, 0, 0.55)', 3.5], [colour, 1.5]] as const) {
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+    x.setTransform(k, 0, 0, k, 0, 0);
+    // (Filled whole and laid on in its colour's strength: discs over each other would add up else.)
+    x.fillStyle = color === colour ? colour : '#000'; discs(11 + wide / 2);
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; discs(11 - wide / 2);
+    ctx.save(); ctx.globalAlpha *= color === colour ? 1 : 0.55; ctx.drawImage(c, 0, 0, w / k, h / k); ctx.restore();
   }
-  ctx.restore();
 }
 /** The mark of a strike chosen together with others: a ring round it. */
 export function chosenMark(ctx: CanvasRenderingContext2D, x: number, y: number): void {

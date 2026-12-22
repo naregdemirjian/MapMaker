@@ -44,7 +44,7 @@ const Keys = ({ t, path, children }: { t: Wearers; path?: string[]; children: Re
 
 // ---- Fill
 
-export function FillPart({ t }: { t: Wearers }) {
+export function FillPart({ t, colour }: { t: Wearers; /** (D7010) A group whose look is a colour only. */ colour?: boolean }) {
   const s = useStore(), several = !!useMany();
   const w = seenWorld(s)!, { row, style } = first(w, t);
   if (!row) return null;
@@ -67,13 +67,13 @@ export function FillPart({ t }: { t: Wearers }) {
         </Row>}
         {!holds(s, 'fill') && !staged(s)?.page && <NotHeld words="The rest" />}
         {isGroup(t) && <Check label="Members" words="Drawn in this colour" on={!!groupStyle(row).colorMembers} onChange={(on) => editLook((wd) => cmd.setGroupStyle(wd, row.id, { colorMembers: on }))} testId="group-color-members" title="Members with a colour of their own keep it" />}
-        {holds(s, 'fill') && <Row label="Strength (%)" title="How strongly the fill covers the map; its effects keep their own strength" set={['style', 'look', 'opacity']}>
+        {!colour && holds(s, 'fill') && <Row label="Strength (%)" title="How strongly the fill covers the map; its effects keep their own strength" set={['style', 'look', 'opacity']}>
           <KeyPart path={['style', 'look']} label="Look"><Keyed path={['opacity']} value={look ? look.opacity : undefined} label="Strength of the fill (%)" testId={`${testId}-strength`}>
             <Percent value={base.opacity} def={1} onCommit={(n) => editLook((wd) => changeStyles(wd, t, 'Strength of the fill', (st) => ({ ...st, look: { ...(countryLookOf(st.look) ?? base), opacity: n } })))} testId={`${testId}-strength`} />
           </Keyed></KeyPart>
         </Row>}
       </div>
-      {!holds(s, 'fill') ? <Yours /> : <FillEditor fill={(style as cmd.EntityStyle).fill} color={color} many={isGroup(t) || several}
+      {colour ? null : !holds(s, 'fill') ? <Yours /> : <FillEditor fill={(style as cmd.EntityStyle).fill} color={color} many={isGroup(t) || several}
         change={(next) => (wd) => changeStyles(wd, t, 'Fill', (st) => { const { fill: _f, ...rest } = st; return next && next.kind !== 'color' ? { ...rest, fill: next } : rest; })} yours={<Yours />} />}
     </Keys>
   );

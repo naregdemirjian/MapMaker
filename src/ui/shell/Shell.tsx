@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
-import { SearchBox } from '../components/Search.tsx';
+import { FindBox } from '../find/Find.tsx';
+import { WayBack } from './WayBack.tsx';
 import { MapChooser, CurrentDate } from './Bars.tsx';
 import { MapCrumb } from '../components/Links.tsx';
 import { visiblePanels } from './dock.ts';
@@ -23,6 +24,8 @@ import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.ts
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
 import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
+import { savedViews } from '../../domain/views.ts';
+import { openView, saveViewAsked, showViews, viewDate, viewSays } from '../saved-views.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PlanHint } from '../plan/PlanNotes.tsx';
 
@@ -58,8 +61,7 @@ export function StudioBar() {
       </div>
       {/* (shell-69, D529) Presentation's Shots | Export switch is at the top of its page, over the preview: the map chooser
           and the buttons here stay where they are in every studio. (Window › Presentation: Shots and Presentation: Export.) */}
-      {s.cameFrom && s.world && <button className="small back-jump" onClick={() => s.goBack()} data-testid="back-jump"
-        title={`Back to where you came from, with the same thing chosen (${keyWords('Alt+←')}, or the mouse's Back button, goes back a step at a time)`}><Icon name="arrow-left" size={12} /> Back to {PAGES.find((p) => p.id === s.cameFrom!.page)?.name ?? 'the page before'}</button>}
+      <WayBack />
       {/* (D530, mapstudio-96) Not on Map Studio: its Maps list does the same. */}
       {page !== 'map' && <MapChooser />}
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
@@ -73,7 +75,7 @@ export function StudioBar() {
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
-      <SearchBox />
+      <FindBox />
       <UndoButtons icons />
       {/* (flatcity-19, D553) The panel layout's three lines behind one small button (and in the Window menu), not two
           buttons on every page's bar. */}
@@ -155,7 +157,7 @@ function ViewButton() {
             // (D551, views-45) The arrows move through the choices; Enter takes the one with the focus.
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             e.preventDefault();
-            const items = [...(menu.current?.querySelectorAll<HTMLElement>('.view-choice:not(:disabled), .view-tick input') ?? [])];
+            const items = [...(menu.current?.querySelectorAll<HTMLElement>('.view-choice:not(:disabled), .view-tick input, .view-line') ?? [])];
             const i = items.indexOf(document.activeElement as HTMLElement);
             items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
           }}>
@@ -185,6 +187,12 @@ function ViewButton() {
           {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}
           {/* (D551, views-47) The footer only the first few times: the button's hover says the same. */}
           {(presenting || (flat && opened < FOOTER_TIMES)) && <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are saved with the map; its pictures and exports show the same.' : 'Used for shots and exports. For a globe, choose Globe as the Projection in the shot\'s Camera.'}</div>}
+          {/* (D682) What was looked at and kept, whichever map it is of. */}
+          {!presenting && <div className="view-saved" data-testid="view-saved">
+            {savedViews(s.world!).slice(0, 5).map((v) => <button key={v.id} className="view-line" title={`Back to “${v.name}”: ${viewSays(v)}`} onClick={() => { setOpen(false); openView(v.id); }} data-testid={`view-saved-${v.name}`}><span className="cut">{v.name}</span><span className="muted">{viewDate(v)}</span></button>)}
+            {savedViews(s.world!).length > 5 && <button className="view-line plan-away" onClick={() => { setOpen(false); showViews(); }} data-testid="view-saved-all"><span className="cut">All {savedViews(s.world!).length} saved views…</span></button>}
+            <button className="view-line plan-away" onClick={() => { setOpen(false); void saveViewAsked(); }} title="Keep what you look at now under a name: the map, the place, the date, the room and the layers" data-testid="view-save"><span className="cut">Save this view…</span></button>
+          </div>}
           {!presenting && <div className="view-note view-keys">Keys: 1, 2, 3… for each; ` for the next.</div>}
         </div>
       )}

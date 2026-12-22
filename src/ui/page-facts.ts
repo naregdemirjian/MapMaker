@@ -1,14 +1,17 @@
 // What the pages in Properties tell that has to be worked out from the map (D678), kept until it changes: where a country lies
 // at its largest, where some events change the map, the camera of a small picture, what is near a place.
-import { addMs, compare, fromStore, NEG_INF, type Instant } from '../core-time/index.ts';
+import { addMs, compare, fromStore, instant, NEG_INF, type Instant } from '../core-time/index.ts';
+import { chapterSettings, inChapter } from '../domain/chapters.ts';
 import type { LandLine } from '../domain/land-ledger.ts';
-import { eventSpots, eventsNear, landOfEvent } from '../domain/thing-history.ts';
+import { eventDates, eventSpots, eventsNear, landOfEvent } from '../domain/thing-history.ts';
 import { flatOf, radiusOf } from '../domain/flat.ts';
 import { angle, lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { lonLatToScreen, makeView, type Camera } from '../render-engine/camera.ts';
-import { isBaseEvent } from '../world-model/schema.ts';
+import { isBaseEvent, type EventRow } from '../world-model/schema.ts';
 import { boxInView, cameraOn, eventsBox, facesBox, type PlaceBox } from './event-places.ts';
+import { eventsHere } from './events-here.ts';
 import { landNow } from './land.ts';
+import type { PictureOf } from './map-pictures.tsx';
 import { store } from './store.ts';
 
 const frames = new WeakMap<LandLine, { box: PlaceBox | null }>();
@@ -39,6 +42,16 @@ export function eventsFrame(of: string, ids: string[]): { space: string; box: Pl
     places.set(k, (out = { space, box: w.get('map_space', space)?.kind === 'space' ? null : eventsBox(w, e, ids, space) }));
   }
   return out;
+}
+
+/** The events of a chapter on the timeline viewed, in order of time. */
+export const chapterEvents = (id: string): EventRow[] => { const w = store.world; return w ? eventsHere().filter((e) => inChapter(w, e.id, id)) : []; };
+/** What a chapter's cover shows: the map kept for it, else its events' at their end; null: nothing. */
+export function coverOf(id: string, events: readonly EventRow[], w: number, h: number): { pic: Exclude<PictureOf, { shot: string }>; own: boolean; box: PlaceBox | null } | null {
+  const world = store.world!, row = world.get('event_group', id), own = row ? chapterSettings(row).cover : undefined, { space, box } = eventsFrame(`chapter:${id}`, events.map((e) => e.id));
+  if (own && world.get('map_space', own.space)) return { pic: { space: own.space, t: instant(own.day, own.ms), branch: store.branch, camera: own.camera as unknown as Camera }, own: true, box };
+  const last = events.length ? roundEvent(events.reduce((a, b) => (compare(eventDates(b).end ?? eventDates(b).start, eventDates(a).end ?? eventDates(a).start) > 0 ? b : a)).id) : null;
+  return last && world.get('map_space', space) ? { pic: { space, t: last.after, branch: store.branch, ...cameraFor(space, box, w, h) }, own: false, box } : null;
 }
 
 /** What a small picture `w` by `h` of a map shows: a box with some room round it, or, on a map that cannot be aimed so, the map as it was last seen. */

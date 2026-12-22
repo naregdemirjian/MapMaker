@@ -3,6 +3,94 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4014. Satellite colours: the last proofs; a planet's large posters close in mended (22 December 2026)
+
+**Why.** Five things photographed in the app, not reasoned, before the work is called done.
+
+**Every other colour choice.** The app as it was before the satellite colours (42a7adbc) and the app of now, the same
+settled views at the user's map size, compared point for point (`kit/compare.py`):
+
+| | Pictures | The same to the last point | The others |
+|---|---|---|---|
+| The Earth: 10 choices, the world, the Himalaya, the Alps close in | 30 | 11 | the Himalaya: 1 point of 2.1 million by 1 step of 255; the world: 13 to 28 points by at most 3 |
+| A planet made and **kept by the old app**, opened in the new: 8 choices, the world, a range, close in | 24 | 17 | the world: 14 to 18 points by at most 5 |
+
+**The few points are not this work's.** The atlas look's world picture by the old app, by D4003's and by D4009's:
+not one point differs; the difference first shows in 45929adf, where another area's work was taken in. (The
+Himalaya's one point was not looked into.) Pictures, before and now: `pictures/proofs/sheet-1-…`, `sheet-2-…`.
+
+**An export.** A poster of planet 11 in the satellite colours, A4 at 300 dots an inch (3,508 × 2,480 points):
+`pictures/proofs/full-1-poster-300-dots.jpg` (made smaller; its snow and deserts as before D4015).
+
+**A fault found on the way and mended (`src/planet/detail/closeup.ts`).** That poster first failed ("a close-up's level
+above is missing a tile"), in the old app too and in its own colours: a planet close in keeps its last 300 pieces of
+land in memory, and this poster needs 356 at once. The close-up now holds the pieces it needs until the next level is
+made of them, then lets them go; the heights are the same (`test/planet-closeup.test.ts`, one more: a store of 3
+pieces gives the same heights as one that keeps all).
+
+**No internet.** `pictures/proofs/sheet-3-offline.jpg`: the world, the Alps at 150 km and close in with the network
+off: the new choice works from what the app ships; close in it is softer, since the finest heights come from the net.
+
+**Time until the picture rests** (this slow test machine, one choice a run, two runs each; beside the
+planet's runs light work at the lowest priority):
+
+| | The first choice | Satellite colours |
+|---|---|---|
+| The Earth: the Himalaya | 19.1 and 17.9 s | 28.1 and 30.7 s |
+| The Earth: the Alps close in | 18.1 and 18.7 s | 30.2 and 30.3 s |
+| Planet 11: a range at 5 km | 101.6 and 102.7 s | 116.5 and 121.9 s |
+| Planet 11: close in | 38.8 and 39.2 s | 53.2 and 52.3 s |
+
+Some 10 to 20 s more here; the relief shows first, the colours come last and fade in (D4011). **A guess, not
+checked**: a second or two on the user's computer, where the graphics card draws what the processor draws here.
+
+### D4013. Satellite colours on the Earth: the woods' patches keep their shapes; finer open land not kept (22 December 2026)
+
+**Why.** Alaska's lowlands at 50 km were soft green blobs on olive (D4008 left it: "needs the open kinds at 2.4 km").
+
+**The kit first.** By its documented commands the Earth's data came out again the same to the last point (64 tiles),
+in 19 minutes with the downloads (the kit's `README.md`: `pyshp` was missing from its needs).
+
+**Tried and not kept: the open land's colour at 2.4 km** (its seven kinds from the land cover's 2 km cells, coloured
+by the app's rule, 32 more tiles of 1.3 to 3 MB, the app reading them). Measured in the data before any look: the
+finer colour differs from the 4.9 km one made finer by under 1 step of 255 on average (Alaska 0.8, Siberia 1.0, the
+Amazon 0.6, Europe 2.4; 95 of 100 cells under 2 to 6 steps). Nothing to see: the open land's colour comes from the
+plants' density and the ground's tone (4 km data), hardly from its kinds. D4008's guess was wrong: the blobs are
+the woods. Taken out again (not seen in the app: the data alone says it).
+
+**What is kept (second try): the woods' share with less blur.** `pack_woods.py` blurred the land cover's forest
+cells (2 km) by 1.3 cells before sampling them at 2.4 km; now by 0.7. The 32 woods tiles made again (2.6 MB before,
+4.0 MB now); no change to the app's code, to the far picture or to the other tiles.
+
+**Seen** (`pictures/finish-earth-3/sheet-3-woods-…`, `sheet-4-woods-…`, `full-rondonia.jpg`): woods' patches have
+outlines with lobes and bays where they were round soft blobs: west Siberia's taiga edge and Rondônia's clearings
+gain most; southern Germany and the Alps a little more small woods (2.7 and 5.6 % of points changed by more than 6
+steps). **Alaska's lowlands at 50 km are only a little better**: a few more shapes, still soft. Single forest cells
+show as small round dots (the Yukon's banks). What is left needs the land cover at 1 km or 500 m (NASA GIBS has it
+at level 6 and 7: some 3,200 tiles for the world at 1 km, the woods' share then at 1.2 km, some 8 MB, and the app's
+finer cells four to a side in `mapcolour-tiles.ts`): not built, a guess that it would be worth it.
+
+**A lesson for the kit.** The build copies `data/` into `dist/ui/data`: after a change of data build again before
+photographing (a first round here photographed the old data).
+
+### D4012. Satellite colours on the Earth: the ice's white ends along the heights (22 December 2026)
+
+**Why.** In the Karakoram and east of it the snow ended against bare rock along soft straight smears, and soft
+white blobs lay on the plateau (`finish-earth-2/sheet-2`). The cause was not the snow line (it changes by 2 m a
+kilometre there) but the white under it where the data has lasting ice: it was the ice's share times a band of
+height, so its edge was the data's 4.9 km cell, blurred.
+
+**What** (first try, kept; `gridColourer`'s Earth branch in `mapcolour-close.ts`, one line): the ice's share now
+lowers the height from which the ground is white (by up to 475 m under the snow line where a cell is all ice, as
+before there), in place of thinning the white. The white ends along a height, so along the ground's own shape.
+
+**Seen** (`pictures/finish-earth-3/sheet-1-karakoram-before-after.jpg`, `full-karakoram.jpg`, `sheet-2-…`): the
+smears and the soft blobs are gone; the plateau's small ice caps have firm edges that follow their hills. Everest's
+north side has rock between its snow where smears lay. The Aletsch, Monte Rosa close in, Patagonia's ice field
+and Denali: a little crisper, 0.5 to 4 % of the picture's points changed. A low glacier tongue in a cell that is
+only part ice is no longer half white: it is white where it lies above the lowered height, else rock.
+`test/mapcolour-close.test.ts` (one more). The far picture and the data are untouched.
+
 ### D4011. Satellite colours: the close-in colours come in over a moment (22 December 2026)
 
 **Why.** Close in, a finer grid's own colours were ready a second or two after the map rested and replaced the far

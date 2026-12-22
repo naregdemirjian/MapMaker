@@ -8,8 +8,10 @@ import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/st
 import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked, openHere, openMenu } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { savedViews } from '../domain/views.ts';
+import { openView, saveViewAsked, showViews, viewDate, viewItems } from './saved-views.ts';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
@@ -235,6 +237,8 @@ export const COMMANDS: Command[] = [
   // (D670) The same as "Show the plan while working" in the notes' own menu.
   { id: 'guide-plan', name: 'Guides: the plan', enabled: world, checked: () => guiding(), run: () => guide() },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
+  // (D682) What is looked at kept under a name; those kept stand under it (menuItems).
+  { id: 'save-view', name: 'Save this view…', enabled: (s) => !!s.world?.get('map_space', s.spaceId), why: () => 'Open a map first', run: () => void saveViewAsked() },
   // Map
   { id: 'new-map', name: 'New map…', shortcut: 'Ctrl+Alt+M', run: (s) => s.openGallery() },
   // (shell-99) Back to the map viewed before (again: the one before that, back and forth).
@@ -337,7 +341,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
   { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'save-view', 'saved-views', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
   { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
@@ -354,6 +358,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  */
 export const STAR_MENUS: typeof MENUS = [
   { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
+  { id: 'star-view', name: 'View', items: ['save-view', 'saved-views'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -400,6 +405,12 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
   return undefined;
 }
 
+/** (D682) Which saved view, then what is done to it, under the star map's View menu. */
+function changeViews(): void {
+  const r = document.querySelector('[data-testid="menu-star-view"]')?.getBoundingClientRect(), at = { clientX: r?.left ?? 0, clientY: (r?.bottom ?? 0) + 2, preventDefault: () => {} };
+  setTimeout(() => openMenu(at, savedViews(store.world!).map((v) => ({ label: v.name, note: viewDate(v), run: () => openHere(() => viewItems(v.id), v.name) })), 'Saved views'), 0);
+}
+
 /** A menu's items as they stand now (those not in it now left out, and no line where nothing is either side of it). */
 export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
   const out: MenuItem[] = [];
@@ -420,6 +431,15 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (id.startsWith('#')) { const last = out[out.length - 1]; if (last && typeof last === 'object' && 'heading' in last) out.pop(); else if (last === 'divider') out.pop(); out.push({ heading: id.slice(1) }); continue; }
     // (shell-63) The page's named arrangements, each a line of its own.
     if (id === 'arrangements') { for (const a of arrangementsOf(s.pageNow())) out.push({ label: a.name, indent: true, run: () => applyArrangement(a.name), testId: `arrangement-${a.name}` }); continue; }
+    // (D682) The views saved last, each a line of its own; the rest a click on.
+    if (id === 'saved-views') {
+      const kept = s.world ? savedViews(s.world) : [];
+      for (const v of kept.slice(0, 6)) out.push({ label: v.name, note: viewDate(v), indent: true, run: () => openView(v.id), testId: `saved-view-${v.name}` });
+      // (A star map's screen has no Maps list to do it in.)
+      if (kept.length && s.onStarMap && !planning()) out.push({ label: 'Rename or delete one…', indent: true, testId: 'saved-views-change', run: changeViews });
+      else if (kept.length > 6 && !planning()) out.push({ label: `All ${kept.length} saved views…`, indent: true, run: () => showViews(), testId: 'saved-views-all' });
+      continue;
+    }
     const c = command(id);
     if (c.visible && !c.visible(s)) continue;
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
@@ -452,9 +472,11 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['← →', 'Previous / next day'],
   ['Ctrl+← →', 'Previous / next week (Shift: month; Shift+Alt: year)'],
   ['Page Up, Page Down', 'A year back or on'],
-  ['Ctrl+F', 'Search (on the Timeline page: find an event)'],
+  ['Ctrl+F', 'Find anything (on the Timeline page: find an event)'],
   // (shell-113) Written nowhere before.
-  ['Ctrl+K', 'Search, on every page (the Timeline page too)'],
+  ['Ctrl+K', 'Find anything, on every page (the Timeline page too)'],
+  // (D681)
+  ['F3, Shift+F3', 'With something chosen out of what Find found: the next of them, the one before'],
   ['Ctrl+A', 'Choose everything: the Timeline\'s events, a flat map\'s things, a map\'s countries, a star map\'s stars'],
   ['Enter', 'Finish drawing; in a window, press its blue button'],
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],
