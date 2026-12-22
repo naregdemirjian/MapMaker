@@ -57,7 +57,7 @@ export const PANELS: PanelInfo[] = [
   // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
   { id: 'timebar', title: 'Time', pages: ['map', 'history'], hint: 'The date viewed, the event drawn into, playing history', minH: 84 },
   // (The Timeline studio's own, D241.)
-  { id: 'groups', title: 'Groups', pages: ['timeline'], hint: 'Event groups, each a timeline track: show, colour, name', minW: 200 },
+  { id: 'groups', title: 'Chapters', pages: ['timeline'], hint: 'The story’s chapters, each a timeline track: show, colour, name', minW: 200 },
   { id: 'types', title: 'Types', pages: ['timeline'], hint: 'Event types: colours, how territory spreads, default length', minW: 200 },
   { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Branches, alternative timelines that split off at a date: view, make, edit, delete', minW: 200 },
   { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers that change over time (people, armies…), shown as counters in shots', minW: 200 },
@@ -182,7 +182,7 @@ const looksRightD533 = () => split('col', [stack(['parts'], 210), stack(['looks'
 
 function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
-  // (timeline-95) the small map taller, nearer the Earth's shape, over the Groups tab; (shell-10, D553) a share of the
+  // (timeline-95) the small map taller, nearer the Earth's shape, over the Chapters tab; (shell-10, D553) a share of the
   // column's height (half), not a fixed strip, and the column a little wider.
   return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }

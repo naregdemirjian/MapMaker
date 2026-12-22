@@ -9,6 +9,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D673** (22 December): chapters (format 17): `src/domain/chapters.ts` reads the tree, an event's own chapter, counts and years; the
+  commands in `commands.ts` under "chapters"; the one gone into is `src/ui/chapter.ts` (`chapterNow`, `enterChapter`, `eventFilterSet`,
+  `filterKey` for whatever is kept until the events shown change); `chapter-acts.ts` the menu; `ChapterCrumb.tsx`. Every new event goes
+  where `World.newEventsIn` says unless its `groups` are given.
 - **D672** (22 December): Plan mode's borders on star maps (`src/domain/plan-stars.ts`: a note's powers by their stars; the renderer's
   `lastPowerNames`: where each power's name stands), and a note's borders on the globe (`globePlanned`).
 - **D671** (22 December): Plan mode in every room: words, arrows and a small picture on every kind of map and on the picture of a shot

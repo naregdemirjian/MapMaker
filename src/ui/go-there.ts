@@ -6,6 +6,7 @@ import { compare, fromStore } from '../core-time/index.ts';
 import { landBox, eventsBox, cameraOn } from './event-places.ts';
 import { countryChangeTimes } from './country-changes.ts';
 import { goToResult } from './components/Search.tsx';
+import { chapterToShow } from './chapter.ts';
 
 function frame(box: ReturnType<typeof landBox>): void {
   if (!box) return;
@@ -20,6 +21,7 @@ export function showOnMap(kind: 'entity' | 'event' | 'feature', id: string): voi
     const ev = w.get('event', id);
     if (!ev) return;
     s.set({ selection: { kind: 'event', id }, multi: null });
+    chapterToShow(id);
     s.setTime(fromStore(ev.start_day, ev.start_ms));
     frame(eventsBox(w, e, [id], s.spaceId));
     return;

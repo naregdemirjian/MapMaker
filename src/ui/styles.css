@@ -147,6 +147,15 @@ summary:hover { color: var(--text); }
 .online-cloud.warn { color: var(--text); }
 .online-cloud.off { opacity: .6; }
 .topbar.one-row > .project-name::before { margin-left: 0; }
+/* (D673) The chapter the user is in, after the project's name. */
+.chapter-crumb { flex: 0 1 auto; display: inline-flex; align-items: center; min-width: 0; color: var(--muted); }
+.chapter-crumb::before { content: '›'; flex: none; }
+.chapter-crumb button { border: none; background: none; color: inherit; }
+.chapter-crumb button:hover:not(:disabled) { background: none; color: var(--text); }
+.chapter-crumb .crumb-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 240px; padding: 2px 4px 2px 8px; }
+.chapter-crumb .crumb-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-crumb.in { color: var(--text); }
+.chapter-crumb.in .crumb-word { font-weight: 600; }
 /* The tool in hand: its name, how it is used, its choices. Choices that need a second line lie over the top of the map
    (which keeps its size and place), and what the panels either side hold moves down below them, so that nothing of theirs
    is covered. */

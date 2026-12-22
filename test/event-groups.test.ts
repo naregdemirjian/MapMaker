@@ -29,7 +29,7 @@ test('event groups: create, assign to several groups, filter, rename, delete; ev
   const run = <T,>(r: cmd.CommandResult<T>) => { steps.push(r); return r.result; };
   const varn = run(cmd.createEventGroup(world, 'Varn'));
   const sel = run(cmd.createEventGroup(world, 'Sel'));
-  assert.throws(() => cmd.createEventGroup(world, ' varn '), /already a group called "varn"/);
+  assert.throws(() => cmd.createEventGroup(world, ' varn '), /already a chapter called "varn"/);
   assert.throws(() => cmd.createEventGroup(world, '  '), /name/);
   assert.notEqual(world.get('event_group', varn)!.color, world.get('event_group', sel)!.color, 'groups get distinct colours');
 
