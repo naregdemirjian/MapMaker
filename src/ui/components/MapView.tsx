@@ -31,6 +31,7 @@ import type { RenderOptions } from '../../render-engine/map-renderer.ts';
 import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
@@ -2699,6 +2700,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!presentation && !lookOnly && <PlanOnMap view={view} w={size.w} h={size.h} clip={planEdge} />}
+      {!presentation && !lookOnly && calm.adds && <PlanGuide view={view} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
       <div className="on-map plan-away">
       {!presentation && !lookOnly && !side && <LookHover view={view} canvas={canvasRef} busy={() => plan || drag.current.kind !== 'none' || flatTakes()} />}

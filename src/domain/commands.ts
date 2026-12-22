@@ -2254,7 +2254,8 @@ export interface EventInput {
   name: string; type_id?: string; start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
 }
 
-function insertEventIn(tx: Tx, e: EventInput): string {
+/** A new event, within a change being made (also by a plan put into the project, D670). */
+export function insertEventIn(tx: Tx, e: EventInput): string {
   if (!e.name.trim()) throw new Error('Give the event a name.');
   if (e.end && compare(e.end, e.start) < 0) throw new Error('An event cannot end before it starts.');
   const id = newId('evt');
@@ -3333,6 +3334,9 @@ export function takeLockedSkipped(): string[] {
 /** The same, by id, without taking them (D499: the note names each by the name it has at the date). */
 export function lockedSkippedIds(): string[] { return [...lockedLeftOut.keys()]; }
 
+/** (D670) A locked country's land left as it was, to be named as the others are. */
+export function leaveLocked(world: World, id: string): void { lockedLeftOut.set(id, world.get('entity', id)!.name); }
+
 /** Refuse an edit that would change a locked country. */
 function refuseLocked(world: World, ids: Iterable<string | null | undefined>): void {
   for (const id of ids) if (id && isLocked(world, id)) throw new Error(`"${world.get('entity', id)!.name}" is locked: unlock it to change its land.`);
@@ -3449,7 +3453,7 @@ function nextOrdinal(world: World, eventId: string): number {
   return world.all('effect').filter((f) => f.event_id === eventId).reduce((m, f) => Math.max(m, f.ordinal), 0) + 1;
 }
 
-function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
+export function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   recordable(tx.world, o.eventId, at);
@@ -4161,25 +4165,27 @@ export function setPlacementArrival(world: World, effectId: string, arrive: 'tra
 export function renameFrom(world: World, o: { entity: string; name: string; mode: EditMode }): CommandResult<string> {
   const e = world.get('entity', o.entity);
   if (!e) throw new Error('That no longer exists.');
-  const name = o.name.trim();
-  if (!name) throw new Error('Give the new name.');
-  return run(world, `${e.name} is called ${name}`, (tx) => {
-    if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
-    const eventId = eventForMode(tx, o.mode);
-    const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
-    const at = t && t.day !== -Infinity ? toStore(t) : null;
-    recordable(world, eventId, at);
-    const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
-      && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
-    const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
-    if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
-    const id = newId('eff');
-    tx.insert('effect', {
-      id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
-      at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
-    });
-    return id;
+  if (!o.name.trim()) throw new Error('Give the new name.');
+  return run(world, `${e.name} is called ${o.name.trim()}`, (tx) => renameIn(tx, o));
+}
+/** The same within a change being made (also by a plan put into the project, D670). */
+export function renameIn(tx: Tx, o: { entity: string; name: string; mode: EditMode }): string {
+  const world = tx.world, name = o.name.trim();
+  if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
+  const eventId = eventForMode(tx, o.mode);
+  const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
+  const at = t && t.day !== -Infinity ? toStore(t) : null;
+  recordable(world, eventId, at);
+  const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
+    && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
+  const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
+  if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
+  const id = newId('eff');
+  tx.insert('effect', {
+    id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
+    at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
   });
+  return id;
 }
 
 /** A placement made without an event holds from the beginning instead of from its date (the starting map). */

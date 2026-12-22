@@ -12,6 +12,7 @@ import { GroupFilter, eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { layoutTracks, barAt, snap, LANE, BAR, type TLEvent, type TLTrack, type TLBar } from '../timeline-layout.ts';
 import { inkOn, mixWhite } from '../ink.ts';
 import { planning, useSides } from '../plan/turn.ts';
+import { useGuiding } from '../plan/guide.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
 import { fitPlans, timeDown, timeHover, timeLeaves, timelineThere, timeMenu, timeMove, timeStops, timeUp } from '../plan/time-hand.ts';
 import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
@@ -412,13 +413,16 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }, [marksKey]);
   const chosenChanges = s.chosen('change'), chosenChangeSet = new Set(chosenChanges);
   if (!story) store.timelineChanges = marks;
-  // (D669) In Plan the planned events have the room under the tracks, and rows at its foot where the tracks fill it.
-  const { on: plan } = useSides();
-  const { frame: planned, least } = usePlanRows({ w, start, end, ruler: RULER, room: tracksH, tall: lay.height, scroll });
-  const maxScroll = Math.max(0, lay.height - tracksH + (plan ? least : 0));
+  // (D669) In Plan the planned events have the room under the tracks, and rows at its foot where the tracks fill it; in Work too, while the plan guides (D670).
+  const { on: plan } = useSides(), guided = useGuiding();
+  const { frame: planned, least, some } = usePlanRows({ w, start, end, ruler: RULER, room: tracksH, tall: lay.height, scroll });
+  const rows = plan || (guided && some && !story);
+  const maxScroll = Math.max(0, lay.height - tracksH + (rows ? least : 0));
   const scrolled = Math.min(scroll, maxScroll);
   /** The tracks' own room, and whether they are cut off at its foot. */
-  const shownH = plan ? planned.top - RULER : tracksH, cut = plan && lay.height - scrolled > shownH + 0.5;
+  const shownH = rows ? planned.top - RULER : tracksH, cut = rows && lay.height - scrolled > shownH + 0.5;
+  /** What of the tracks is under a place of the timeline. */
+  const barOn = (x: number, y: number) => (y >= RULER && y < RULER + shownH ? barAt(lay.tracks, x, y - RULER + scrolled) : null);
   useEffect(() => (story ? undefined : timelineThere()), [story]);
 
   // (Where the bars lie, for whoever asks from outside: the tests, and lists that scroll the timeline to an event.)
@@ -449,7 +453,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const bar = t.bars.find((x) => x.ids.includes(oneChosen) || holds(x.kids));
       if (!bar) continue;
       const y = t.y + bar.lane * LANE;
-      if (y < scrolled || y + LANE > scrolled + tracksH) setScroll(Math.max(0, Math.min(maxScroll, y - tracksH / 3)));
+      if (y < scrolled || y + LANE > scrolled + shownH) setScroll(Math.max(0, Math.min(maxScroll, y - tracksH / 3)));
       break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -786,7 +790,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }
   /** What of the project is at a place in Plan: what it says, and what a click does (an event: its date; a block: closer in). */
   function underPlan(x: number, y: number): { id: string | null; says: string; click: () => void } | null {
-    const bar = y >= RULER && y < planned.top ? barAt(lay.tracks, x, y - RULER + scrolled)?.bar : null;
+    const bar = barOn(x, y)?.bar;
     if (!bar) return null;
     const ev = bar.ids.length === 1 ? store.world!.get('event', bar.ids[0]) : undefined;
     if (ev) return { id: ev.id, says: `${ev.name} · Click: to its date`, click: () => store.setTime(fromStore(ev.start_day, ev.start_ms)) };
@@ -808,7 +812,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     // (D504, input-4) Space held: the hand.
     if (e.button === 0 && spaceHeld()) { spaceUsed(); drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     // (D524, timeline-113) Shift on an event adds it to those chosen, as Ctrl does; Shift elsewhere drags the view.
-    if (e.button === 0 && e.shiftKey && y >= RULER && y < h - otherH) { const sh = barAt(lay.tracks, x, y - RULER + scrolled); if (sh && sh.bar.ids.length === 1) { store.pick('event', sh.bar.ids[0], { ctrlKey: true }, []); return; } }
+    if (e.button === 0 && e.shiftKey && y >= RULER && y < h - otherH) { const sh = barOn(x, y); if (sh && sh.bar.ids.length === 1) { store.pick('event', sh.bar.ids[0], { ctrlKey: true }, []); return; } }
     if (e.button === 1 || e.button === 2 || e.shiftKey) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled }; return; }
     if (e.button !== 0) return;
     // The ends of the span of several events chosen, on the ruler (D245): held to stretch them.
@@ -819,7 +823,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
         return;
       }
     }
-    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    const hit = barOn(x, y);
     // (input-13, D497) The second click of a double-click on a block does no more than the first: before, it chose
     // the event then under the pointer, moved the date to it and threw the view back out to the whole history.
     if (performance.now() - blockZoomed.current < 500) return;
@@ -912,7 +916,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
   }
   function pointerOver(x: number, y: number): string {
     if (span && y < RULER && span.b - span.a > 1e-6 && stretchSide(x)) return 'ew-resize';
-    const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+    const hit = barOn(x, y);
     if (!hit) return 'default';
     if (hit.bar.ids.length > 1) return 'zoom-in';
     const ev = store.world!.get('event', hit.bar.ids[0]);
@@ -929,7 +933,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       if (e.currentTarget.style.cursor !== c) e.currentTarget.style.cursor = c;
       // (D520, timeline-62) The change under the pointer in the open strip, named.
       const near = otherOpen && y >= h - otherH ? marks.reduce<{ m: (typeof marks)[number]; d: number } | null>((b, m) => { const dd = Math.abs(m.x - x); return dd <= 4 && (!b || dd < b.d) ? { m, d: dd } : b; }, null) : null;
-      const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+      const hit = barOn(x, y);
       const id = hit && hit.bar.ids.length === 1 ? hit.bar.ids[0] : null;
       // (D576, timeline-109) A dashed bar or ring explained under the pointer: nothing drawn into it yet.
       const planned = id && !eventFacts(world).has(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
@@ -1331,7 +1335,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               );
             })}
           </div>
-          {plan && <div className={cut ? 'tl-heads-cut' : ''} style={{ flex: 1 }} />}
+          {rows && <div className={cut ? 'tl-heads-cut' : ''} style={{ flex: 1 }} />}
           <button className="tl-other-head" style={{ height: otherH }} aria-expanded={otherOpen} onClick={() => { if (roomy) toggleOther(); else store.toast('Drag the timeline taller, or open the Timeline studio.'); }} title="Every change and where branches split; click to choose, Delete removes it" data-testid="track-other" data-looks="">
             <span className="twisty" aria-hidden="true"><Fold open={otherOpen} /></span>{otherOpen ? <span className="tl-other-names"><span>All changes{marks.length ? ` (${marks.length})` : ''}</span>{hasBranches && <span>Branches</span>}</span> : <span>{hasBranches ? 'All changes, branches' : 'All changes'}</span>}
           </button>
@@ -1352,7 +1356,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               if (performance.now() - blockZoomed.current < 800) return;
               const x = localX(e), y = localY(e);
               const onTracks = y >= RULER && y < h - otherH;
-              if (onTracks && !barAt(lay.tracks, x, y - RULER + scrolled)) {
+              if (onTracks && !barOn(x, y)) {
                 // (D505) In a group's track: that group is ticked in New event.
                 const yy = y - RULER + scrolled, tr = lay.tracks.find((t) => yy >= t.y && yy < t.y + t.height);
                 const group = tr && tr.id !== cmd.UNGROUPED ? tr.id : null;
@@ -1364,7 +1368,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
                 return;
               }
               // (D520, timeline-56) A bar: its name ready for typing in Properties (the ruler and the strip still fit).
-              const bar = onTracks ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              const bar = barOn(x, y);
               if (bar && bar.bar.ids.length === 1) {
                 const id = bar.bar.ids[0];
                 store.set({ selection: { kind: 'event', id }, multi: null });
@@ -1378,7 +1382,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
               e.preventDefault();
               if (planning()) return;
               const x = localX(e), y = localY(e);
-              const hit = y >= RULER && y < h - otherH ? barAt(lay.tracks, x, y - RULER + scrolled) : null;
+              const hit = barOn(x, y);
               const t = timeAtYear(yearAt(x));
               const here: MenuItem[] = [
                 { label: `New event on ${calendarNow().format(t, 'day')}…`, testId: 'timeline-new-event', run: () => { store.setTime(t); store.set({ dialog: 'new-event' }); } },
