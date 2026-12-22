@@ -100,7 +100,7 @@ import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '
 import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
-import { aloneWorld, keptBy } from '../stage.ts';
+import { aloneWorld, keptBy, holdsField } from '../stage.ts';
 import { previewWorld, litWorld, looksMenu, chosenLookMenu, groupHere, hereMenu } from '../looks-stage.ts';
 import { chosenThings } from '../choose-things.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
@@ -798,6 +798,8 @@ export function MapView() {
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
     const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi, s.also) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
+    // (D7010) Alone is without strikes and conditions too, where none of them is what is chosen.
+    if (kept && !holdsField(s.world, kept)) passes.delete('fields');
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
