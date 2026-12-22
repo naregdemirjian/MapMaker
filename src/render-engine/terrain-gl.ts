@@ -161,6 +161,8 @@ uniform int u_useDetailColour;
 // into the picture (the finer grid's, the first under it, the second).
 uniform int u_nest;
 uniform vec3 u_fade;
+// (Map Studio, D4011) How far each of these grids' own colours have come in over the whole picture's (1: all).
+uniform vec3 u_colourFade;
 uniform sampler2D u_under;
 uniform int u_useUnder;
 uniform vec4 u_underBox;
@@ -322,10 +324,12 @@ float whole(vec2 u, vec2 size) {
 
 // (D433) A nested grid's colours at a place, as much as it shows there ("w"), added to "lN" and its frozen sea's share
 // to "iN": its own where it has colours ("has"), else those under it all ("land", "ice": the whole picture's cover).
-void nestColour(sampler2D tex, bool has, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, float ice, inout vec3 lN, inout float iN) {
+// (D4011: "come", how far its own colours have come in over those.)
+void nestColour(sampler2D tex, bool has, float come, vec2 u, vec2 gxu, vec2 gyu, float w, vec3 land, float ice, inout vec3 lN, inout float iN) {
   if (w <= 0.0) return;
   if (!has) { lN += w * land; iN += w * ice; return; }
   vec4 c = textureGrad(tex, u, gxu, gyu);
+  if (come < 1.0) { lN += w * mix(land, c.rgb, come); iN += w * mix(ice, smoothstep(0.35, 0.65, c.a), come); return; }
   lN += w * c.rgb; iN += w * smoothstep(0.35, 0.65, c.a);
 }
 
@@ -613,10 +617,10 @@ void main() {
     // (D433) Nested, each grid's own colours where it shows, blended as its heights are; the cover's under them all.
     vec3 lN = vec3(0.0);
     float iN = 0.0;
-    nestColour(u_detailColour, inD && u_useDetailColour == 1, uvD, gxD, gyD, nestW.x, land, seaIce, lN, iN);
-    nestColour(u_underColour, u_useUnderColour == 1, uvU, gxU, gyU, nestW.y, land, seaIce, lN, iN);
-    nestColour(u_under2Colour, u_useUnder2Colour == 1, uvV, gxV, gyV, nestW.z, land, seaIce, lN, iN);
-    nestColour(u_underColour, false, uvU, gxU, gyU, nestW.w, land, seaIce, lN, iN);
+    nestColour(u_detailColour, inD && u_useDetailColour == 1, u_colourFade.x, uvD, gxD, gyD, nestW.x, land, seaIce, lN, iN);
+    nestColour(u_underColour, u_useUnderColour == 1, u_colourFade.y, uvU, gxU, gyU, nestW.y, land, seaIce, lN, iN);
+    nestColour(u_under2Colour, u_useUnder2Colour == 1, u_colourFade.z, uvV, gxV, gyV, nestW.z, land, seaIce, lN, iN);
+    nestColour(u_underColour, false, 1.0, uvU, gxU, gyU, nestW.w, land, seaIce, lN, iN);
     if (u_mode != 0) land = lN;
     if (u_coverIce == 1) seaIce = iN;
   } else if (inD && u_useDetailColour == 1) {
@@ -664,7 +668,7 @@ void main() {
   outColor = vec4(col, 1.0);
 }`;
 
-const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
+const UNIFORMS = ['u_elev', 'u_tex', 'u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_mode', 'u_shadeTint', 'u_exag', 'u_trueLight', 'u_strength', 'u_sun', 'u_seaRelief', 'u_light', 'u_sea', 'u_seaN', 'u_land', 'u_landN', 'u_seaLevel', 'u_band', 'u_mask', 'u_useMask', 'u_closeCoast', 'u_override', 'u_useOverride', 'u_cover', 'u_useCover', 'u_coverIce', 'u_dry', 'u_coverTex', 'u_detail', 'u_useDetail', 'u_detailBox', 'u_detailTex', 'u_detailColour', 'u_useDetailColour', 'u_nest', 'u_fade', 'u_colourFade', 'u_under', 'u_useUnder', 'u_underBox', 'u_underTex', 'u_under2', 'u_useUnder2', 'u_under2Box', 'u_under2Tex', 'u_underColour', 'u_useUnderColour', 'u_under2Colour', 'u_useUnder2Colour', 'u_nestHard', 'u_world', 'u_useWorld', 'u_photo', 'u_usePhoto', 'u_photoBox', 'u_rich', 'u_tone', 'u_lookPx', 'u_evenCells'] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
 
@@ -1048,6 +1052,7 @@ class TerrainGL {
     const sizeOf = (g: DetailGrid | undefined): [number, number] => (g ? [Math.min(g.width, this.max), Math.min(g.height, this.max)] : [1, 1]);
     gl.uniform1i(u.u_nest, detail && nest ? 1 : 0);
     gl.uniform3f(u.u_fade, nest?.fades[0] ?? 1, nest?.fades[1] ?? 1, nest?.fades[2] ?? 1);
+    gl.uniform3f(u.u_colourFade, nest?.colourFades?.[0] ?? 1, nest?.colourFades?.[1] ?? 1, nest?.colourFades?.[2] ?? 1);
     gl.uniform1i(u.u_nestHard, detail && nest?.hard ? 1 + under.length : 0);
     gl.uniform1i(u.u_under, 8);
     gl.uniform1i(u.u_useUnder, under[0] ? 1 : 0);
@@ -1103,6 +1108,8 @@ export function terrainDrawable(): boolean { return !!terrainGL(); }
  */
 export interface TerrainNest {
   under: DetailGrid[]; fades: number[]; key: string;
+  /** (Map Studio, D4011) How far each grid's own colours have come in over the whole picture's (the finer grid's, then those under it; none: all). */
+  colourFades?: number[];
   /** (D433) The last grid covers the view: drawn to its edge, not fading into the whole picture (a planet's close-ups). */
   hard?: boolean;
 }

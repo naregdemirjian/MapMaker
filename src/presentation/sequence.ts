@@ -264,6 +264,11 @@ export interface ShotTransitions {
    * made before): as `inTurn` there decides.
    */
   inTurn?: boolean;
+  /**
+   * (D9006, with `inTurn`) Steps that come too quick for the eye: 'flow', shown in one steady flow, at most a second and
+   * a half behind the dates and caught up by the last frame; 'dates', each exactly on its date. Absent: flow.
+   */
+  fast?: 'flow' | 'dates';
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
   front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string; /** (D7004) The country's border along a whole line; absent: drawn. */ border?: boolean };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
@@ -954,7 +959,24 @@ export function steadyLayout(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
   return { width: x, runs };
 }
 
-export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, width: number, height: number, items: OverlayDraw[], unit: number, font: string, project?: (lon: number, lat: number) => [number, number] | null): OverlayRect[] {
+/** (D6009) What a shot's date keeps clear of on a map whose look has a frame: the frame's room from each side, and the panels inside it ([x, y, width, height], in the picture's points). */
+export interface KeepClear { inset: number; panels: Array<[number, number, number, number]> }
+
+/** (D6009) How far a box must move to stand inside the frame and clear of every panel: sideways only to come inside, then up from a panel in the lower half and down from one in the upper. */
+export function clearOf(box: [number, number, number, number], width: number, height: number, keep: KeepClear, gap: number): [number, number] {
+  const m = keep.inset + gap, [x0, y0, w, h] = box;
+  const inside = (v: number, lo: number, hi: number): number => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+  const x = inside(x0, m, width - m - w);
+  let y = inside(y0, m, height - m - h);
+  for (let n = 0; n < 6; n++) {
+    const hit = keep.panels.find((p) => x < p[0] + p[2] + gap && x + w > p[0] - gap && y < p[1] + p[3] + gap && y + h > p[1] - gap);
+    if (!hit) break;
+    y = hit[1] + hit[3] / 2 > height / 2 ? hit[1] - gap - h : hit[1] + hit[3] + gap;
+  }
+  return [x - x0, y - y0];
+}
+
+export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, width: number, height: number, items: OverlayDraw[], unit: number, font: string, project?: (lon: number, lat: number) => [number, number] | null, keep?: KeepClear | null): OverlayRect[] {
   const rects: OverlayRect[] = [];
   for (const it of items) {
     const o = it.overlay;
@@ -964,13 +986,16 @@ export function drawOverlays(ctx: CanvasRenderingContext2D | OffscreenCanvasRend
     ctx.globalAlpha = it.alpha;
     ctx.font = `600 ${size}px ${font}`;
     ctx.textBaseline = 'middle';
-    const x = o.x * width, y = o.y * height;
+    let y = o.y * height;
+    const x = o.x * width;
     // (Steady: a date's day and year keep their places, and the box its size, as the date changes. A text that
     // never changes, a title, is written as it is, D178: laid out steady, a month's name in it stood apart.)
     const lay = /\{[^}]+\}/.test(o.text) ? steadyLayout(ctx, it.text, it.shows) : { width: ctx.measureText(it.text).width, runs: [{ text: it.text, x: 0, cell: null }] };
     const w = lay.width;
-    const left = o.align === 'left' ? x : o.align === 'center' ? x - w / 2 : x - w;
+    let left = o.align === 'left' ? x : o.align === 'center' ? x - w / 2 : x - w;
     const gs = o.style ? graphicStyleOf(o.style) : null;
+    // (D6009) On a map with a frame the date keeps clear of the frame and of the panels inside it.
+    if (keep && o.kind === 'date') { const [dx, dy] = clearOf([left - size * 0.35 - (gs ? accentInset(gs.panel, unit) : 0), y - size * 0.75, w + size * 0.7 + (gs ? accentInset(gs.panel, unit) : 0), size * 1.5], width, height, keep, 6 * unit); left += dx; y += dy; }
     if (gs) {
       // In a style of its own (D184): the date's or the title's panel and letters.
       const pad = size * 0.35, inset = accentInset(gs.panel, unit);

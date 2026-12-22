@@ -300,6 +300,99 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
   });
 
+  // ---- (D9006) Play in History, and "Play this move" for a change that arrives on its date
+  // In 1950 and 1951 East takes the north back in two plain steps (nothing recorded but the change: Automatic).
+  const plain = await page.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+    const ring = ([w, a, e, b]: number[]) => { const pts: Array<[number, number]> = []; for (let x = w; x < e - 1e-9; x += 0.5) pts.push([x, a]); for (let y = a; y < b - 1e-9; y += 0.5) pts.push([e, y]); for (let x = e; x > w + 1e-9; x -= 0.5) pts.push([x, b]); for (let y = b; y > a + 1e-9; y -= 0.5) pts.push([w, y]); return pts.map(([x, y]) => B.lonLatToVec(x, y)); };
+    const east = s.world.all('entity').find((e: any) => e.name === 'East').id;
+    const ids: string[] = [];
+    for (const [year, box] of [[1950, [106, 62, 114, 68]], [1951, [98, 62, 106, 68]]] as Array<[number, number[]]>) {
+      const before = new Set(s.world.all('effect').map((f: any) => f.id));
+      const at = B.gregorian.fromCivil({ year, month: 6, day: 1 });
+      const ev = s.execute((w: any) => B.commands.createEvent(w, { name: `East comes back ${year}`, start: at, end: null }));
+      s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { spaceId: s.spaceId, layerId: s.layerId, ring: ring(box), value: east, snap: 1e-7, mode: { kind: 'new', eventId: ev }, transition: null }));
+      ids.push(s.world.all('effect').find((f: any) => !before.has(f.id)).id);
+    }
+    s.set({ selection: null, multi: null });
+    return ids;
+  });
+  /** What is under way in the map's last picture: each change and how far it has come. */
+  const underWay = () => page.evaluate(() => (window as any).__mapmaker.store.renderer.lastMoves.map((x: any) => ({ id: x.effectId as string, p: x.progress as number })));
+  /** Watches the map for so long, picture after picture: the date, and what is under way. */
+  const watch = (ms: number) => page.evaluate((span) => new Promise<Array<{ day: number; moves: Array<{ id: string; p: number }> }>>((done) => {
+    const s = (window as any).__mapmaker.store, out: Array<{ day: number; moves: Array<{ id: string; p: number }> }> = [], t0 = performance.now();
+    const tick = () => { out.push({ day: s.time.day + s.time.ms / 86400000, moves: s.renderer.lastMoves.map((x: any) => ({ id: x.effectId, p: x.progress })) }); if (performance.now() - t0 < span) requestAnimationFrame(tick); else done(out); };
+    requestAnimationFrame(tick);
+  }), ms);
+
+  await h.step('Standing on a date a plain change is finished from its date, as before', async () => {
+    await day(1950, 6, 2);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await underWay(), []);
+    await day(1950, 12, 1);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await underWay(), []);
+  });
+
+  await h.step('Play in History: the plain changes move while it plays, one run through both steps', async () => {
+    await day(1950, 3, 1);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(true));
+    const seen = await watch(2600);
+    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(false));
+    const first = seen.filter((f) => f.moves.some((x) => x.id === plain[0] && x.p > 0.02 && x.p < 0.98)).length, second = seen.filter((f) => f.moves.some((x) => x.id === plain[1] && x.p > 0.02 && x.p < 0.98)).length;
+    assert.ok(first >= 3, `the first step is seen under way (${first} pictures)`);
+    assert.ok(second >= 3, `and the second (${second} pictures)`);
+    // Only forward, and no picture with the second under way before the first has arrived.
+    let p0 = 0, p1 = 0;
+    for (const f of seen) {
+      const a = f.moves.find((x) => x.id === plain[0])?.p, b = f.moves.find((x) => x.id === plain[1])?.p;
+      if (a !== undefined) { assert.ok(a >= p0 - 1e-9, 'the first never goes back'); p0 = a; }
+      if (b !== undefined) { assert.ok(a === undefined, 'the second sets off when the first has arrived'); assert.ok(b >= p1 - 1e-9); p1 = b; }
+    }
+  });
+
+  await h.step('Play stopped inside a move: the date stands, the move finishes in its own time, no jump', async () => {
+    await day(1950, 3, 1);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(true));
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(false));
+    const stopped = await page.evaluate(() => { const t = (window as any).__mapmaker.store.time; return t.day + t.ms / 86400000; });
+    await shot('11-play-stopped-inside-a-move');
+    const seen = await watch(3200);
+    assert.ok(seen.every((f) => Math.abs(f.day - stopped) < 1e-6), 'the date stands where Play stopped');
+    const ps = seen.map((f) => f.moves.find((x) => x.id === plain[0])?.p).filter((p): p is number => p !== undefined);
+    assert.ok(ps.length >= 5, `the move goes on after the stop (${ps.length} pictures)`);
+    for (let i = 1; i < ps.length; i++) { assert.ok(ps[i] >= ps[i - 1] - 1e-9, 'only forward'); assert.ok(ps[i] - ps[i - 1] < 0.35, `no jump (${ps[i - 1].toFixed(2)} to ${ps[i].toFixed(2)})`); }
+    assert.deepEqual(seen[seen.length - 1].moves, [], 'then it has arrived and nothing moves');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await underWay(), [], 'and standing on the date nothing changes');
+  });
+
+  await h.step('"Play this move" plays a change that arrives on its date, the date standing', async () => {
+    await day(1950, 6, 1);
+    await page.waitForTimeout(400);
+    const [x, y] = await at(106, 65);
+    await page.mouse.move(x - 40, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    const play = page.getByTestId('move-play');
+    assert.ok(await play.isEnabled(), 'not greyed any more');
+    await shot('12-play-this-move');
+    await play.click();
+    const seen = await watch(2400);
+    const d0 = seen[0].day;
+    assert.ok(seen.every((f) => f.day === d0), 'the date stands');
+    const ps = seen.map((f) => f.moves.find((m2) => m2.id === plain[0])?.p).filter((p): p is number => p !== undefined);
+    assert.ok(ps.filter((p) => p > 0.02 && p < 0.98).length >= 5, `it is seen moving (${ps.length} pictures)`);
+    assert.ok(seen.every((f) => f.moves.every((m2) => m2.id === plain[0])), 'it alone');
+    assert.deepEqual(seen[seen.length - 1].moves, []);
+    await page.keyboard.press('Escape');
+  });
+
   assert.deepEqual(h.pageErrors, [], 'no errors in the page');
   console.log(`\n${h.results.filter((r) => r.ok).length} of ${h.results.length} steps passed. Pictures: ${h.out}`);
   if (h.results.some((r) => !r.ok)) process.exitCode = 1;

@@ -239,7 +239,14 @@ try {
       await set(Object.fromEntries(Object.keys(values).map((k) => [k, THEME_BY_ID.get('atlas-plate')!.values[k]])));
     }
     assert.equal((await draw('plateBack', null)).sum, plate);
+    // What a shot's date keeps clear of: the frame's room and the panels inside it; nothing in a look without a frame.
+    const room = () => p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; return s.renderer.stars.keepClear(m.viewFor(1920, 1080), s.world, s.engine, s.spaceId, s.time, { passes: new Set(['legend']), transparent: true, layerIds: [], basemap: null }); });
+    const kept = await room();
+    assert.ok(kept && kept.inset > 20 && kept.panels.length >= 3, `the frame and its panels are known (${JSON.stringify(kept)})`);
+    assert.ok(kept.panels.every((q: number[]) => q[0] >= kept.inset && q[1] >= kept.inset && q[0] + q[2] <= 1920 - kept.inset && q[1] + q[3] <= 1080 - kept.inset), 'every panel stands inside the frame');
+    assert.equal((await draw('plateAfterRoom', null)).sum, plate, 'asking changes nothing of the picture');
     await theme('deep-field');
+    assert.equal(await room(), null);
     assert.equal((await draw('classicAgain', null)).sum, classicSum, 'the classic look draws what it drew before the Atlas was ever chosen');
     for (const values of [{ 'stars.kind': 'signs' }, { 'territory.kind': 'flat' }, { 'frame.kind': 'atlas' }, { 'space.kind': 'paper' }]) {
       await set(values);

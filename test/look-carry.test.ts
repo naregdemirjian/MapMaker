@@ -12,6 +12,7 @@ import { countryLookOf, firstEffect, type Effect } from '../src/render-engine/co
 import { DEFAULT_BORDER } from '../src/render-engine/border-look.ts';
 import { givenEffect } from '../src/render-engine/effects-catalogue.ts';
 import { alikeWith, carried, differ, madeAlike, manyWords, partPaths, readMany, thingKind, type Many } from '../src/ui/look-carry.ts';
+import { changeName, nameSeen, nameShown, showNames } from '../src/domain/name-looks.ts';
 import type { PathStep } from '../src/presentation/shot-looks.ts';
 
 type Style = Record<string, any>;
@@ -176,7 +177,7 @@ test('a change of something else goes nowhere further; one alone is as before', 
 });
 
 test('they differ: told setting by setting, made alike one by one or a whole part, undone', () => {
-  const w = made(), size: PathStep[] = ['style', 'cityLook', 'dotSize'], before = dump(w);
+  const w = made(), size: PathStep[] = ['style', 'cityLook', 'dotScale'], before = dump(w);
   assert.equal(differ(readMany(w, C), size), true);
   assert.equal(differ(readMany(w, many('entity', 'c1', 'c3')), size), false, 'one without a size of its own is as usual');
   const r = madeAlike(w, C, [size], 'Dot size');
@@ -217,4 +218,26 @@ test('300 at once: a setting, and a look given whole, in far under half a second
   carried(w, e, (x) => changeStyles(x, t('n0'), 'Glow', (s) => ({ ...s, look: givenEffect(countryLookOf(s.look), 'inner-glow', '#123456') })), m, { whole: true });
   assert.ok(ids.every((id) => styleOf(w, m, id).look.effects.length === 3));
   assert.ok(performance.now() - t0 < 2000);
+});
+
+test('names (D7008): a setting of one goes to all, whatever their kinds; a size kept beside all cities\' gives way', () => {
+  const w = made(), m = many('entity', 'k1', 'c2', 'c3', 'p1'), t = { table: 'entity' as const, ids: ['k1'] }, label = (id: string) => styleOf(w, m, id).label;
+  const italic = carried(w, e, (x) => changeName(x, t, 'Name', (l) => ({ ...l, italic: true, color: '#3355aa' })), m, { name: 'Letters' });
+  assert.equal(italic.label, '1 country, 2 cities, 1 person: Letters');
+  for (const id of m.ids) assert.deepEqual(label(id), { italic: true, color: '#3355aa' }, id);
+  assert.equal(styleOf(w, m, 'c2').cityLook.nameSize, 1.5, 'its size is not touched by another setting');
+  assert.equal(nameSeen(w, { table: 'entity', ids: ['c2'] }).sizeScale, 1.5);
+  carried(w, e, (x) => changeName(x, t, 'Name', (l) => ({ ...l, sizeScale: 2 })), m);
+  assert.deepEqual(m.ids.map((id) => nameSeen(w, { table: 'entity', ids: [id] }).sizeScale), [2, 2, 2, 2]);
+  assert.deepEqual([styleOf(w, m, 'c2').cityLook.nameSize, styleOf(w, m, 'c2').cityLook.dotSize, styleOf(w, m, 'c3').cityLook], [undefined, 2, undefined]);
+  // Hidden, shown again; and its own letters taken away.
+  carried(w, e, (x) => showNames(x, t, false), m);
+  assert.deepEqual(m.ids.map((id) => nameShown(w, { table: 'entity', ids: [id] })), [false, false, false, false]);
+  carried(w, e, (x) => showNames(x, t, true), m);
+  carried(w, e, (x) => changeName(x, t, 'Name', () => undefined, true), m, { whole: true });
+  assert.deepEqual(m.ids.map(label), [undefined, undefined, undefined, undefined]);
+  // Areas, lines and points alike.
+  const f = many('feature', 'a1', 'l1', 'q1'), had = f.ids.map((id) => styleOf(w, f, id));
+  carried(w, e, (x) => changeName(x, { table: 'feature', ids: ['a1'] }, 'Name', (l) => ({ ...l, letterSpacing: 0.3 })), f);
+  assert.deepEqual(f.ids.map((id) => styleOf(w, f, id)), had.map((s) => ({ ...s, label: { letterSpacing: 0.3 } })));
 });

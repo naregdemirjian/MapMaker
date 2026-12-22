@@ -62,6 +62,7 @@ import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, mo
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
+import { borderPlay } from '../border-play.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -80,6 +81,7 @@ import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
+import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
 import { photoNeed, METRES_PER_DEGREE, PHOTO_CREDIT, type PhotoRegion } from '../../terrain/photo.ts';
@@ -604,6 +606,8 @@ export function MapView() {
   // (D7003) On the Looks page an event's change played on the map, in its look; or alone on the stage, the map not drawn.
   // (In Plan the map itself, at the date viewed.)
   const played = presentation || plan ? null : playedOnMap(s), covered = !presentation && !plan && stageShown(s);
+  // (D9006) While History plays, and for a moment after it stops, border moves are shown by Play's clock.
+  const bplay = shot || presentation || plan || played || lookOnly || side ? null : borderPlay(s);
   const time = shot ? timeAt(shot, s.shotFrame) : played?.t ?? s.time;
   /** (D668) With two dates side by side only the one viewed is drawn on: where the other begins. */
   const planEdge = s.compare.on && s.mode === 'world' ? (side ? frame.w : splitX) : null;
@@ -699,6 +703,8 @@ export function MapView() {
     let waitsForRest = false;
     // (D357) Finer heights are fading into the picture: it is drawn again at the next frame.
     let fadingIn = false;
+    // (Map Studio, D4011) The satellite colours of a finer grid are coming in: drawn again at the next frame, as for those.
+    let coloursComing = false;
     // Close in on the Earth (D101): finer heights for the region in view and around it, downloaded
     // when the map rests (meanwhile the last region's, where it reaches).
     if (terrain && carved && look?.detail && terrainSourceOf(space) === 'earth') {
@@ -721,8 +727,10 @@ export function MapView() {
         let made = '';
         for (const g of st.grids) { const c = ownLook ? closeColours(g, () => store.notify()) : null; if (c) g.colour = c; else delete g.colour; made += c ? '1' : '0'; }
         if (ownLook && terrain.nest) terrain.nest.key += `|own:${made}`;
+        // (D4011) Colours that arrive on a grid already in the picture come in over a moment, not at once.
+        if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
       }
-      fadingIn = !!st?.settling;
+      fadingIn = !!st?.settling || coloursComing;
       if (need && moving) waitsForRest = true;
     }
     // Close in on a simulated planet today (D277): its relief at about 5 km for the region in view and around it,
@@ -750,8 +758,10 @@ export function MapView() {
             let made = '';
             for (const g of st.grids) made += wearColours(g, ownLook ? simCloseColours(simDef, g, () => store.notify()) : null) ? '1' : '0';
             if (ownLook) terrain.nest = { under: st.grids.slice(1), fades: st.fades, hard: st.hard, key: `${st.grids.slice(1).map((g) => g.key).join('+')}|${st.fades.map((f) => Math.round(f * 64)).join(',')}|${st.hard ? 'hard' : ''}|own:${made}` };
+            // (D4011) And they come in over a moment, as the Earth's.
+            if (ownLook && terrain.nest) { const come = coloursComeIn(st.grids, started); terrain.nest.colourFades = come.fades; terrain.nest.key += come.key; coloursComing = come.coming; }
           }
-          if (st?.settling) fadingIn = true;
+          if (st?.settling || coloursComing) fadingIn = true;
           if (moving) waitsForRest = true;
         }
       }
@@ -790,7 +800,7 @@ export function MapView() {
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
+      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions ?? bplay?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? bplay?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts }) } : null, canvasRef);
       if (!shot && !plan && !lookOnly && !side) sawMoveNotes(s.renderer.lastMoveNotes);
@@ -2260,6 +2270,8 @@ export function MapView() {
       setCursor(null);
       const ll = Math.max(d.moved, Math.hypot(p[0] - d.from[0], p[1] - d.from[1])) > 4 ? screenToLonLat(view, p[0], p[1]) : null;
       if (ll) store.execute((wd) => cmd.placeCharacter(wd, { spaceId: store.spaceId, entity: d.entity, lon: ll[0], lat: ll[1], mode: placementMode() }));
+      // (D7008) Pressed, not moved, on the Looks page: what is marked there opens, its name or its dot.
+      else if (pressesNow() && !flatTakes()) { const under = thingsUnder(view, d.from); if (!pressInHand(under)) pressUnder(under); return; }
       store.set({ selection: { kind: 'entity', id: d.entity } });
       return;
     }

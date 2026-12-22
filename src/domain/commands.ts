@@ -164,7 +164,8 @@ export function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: B
   tx.insert('map_space', {
     id: spaceId, name, kind: flat ? 'plane' : 'sphere', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null,
     root_face: root, sort_order: w.all('map_space').length,
-    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm } : { projection: 'equirectangular', basemap }),
+    // (D9006, border moves) A map made from now on: History's Play moves its plain changes (ui/border-play.ts).
+    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm } : { projection: 'equirectangular', basemap, borderMoves: { play: true } }),
   });
   tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
   tx.insert('layer', {
@@ -2001,8 +2002,8 @@ export interface EntityStyle {
   markerSize?: number;
 }
 
-/** A city's own marker (D534): the dot's kind, the dot's and the name's sizes (1: as all cities), its colour drawn. */
-export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotSize?: number; nameSize?: number; colored?: boolean }
+/** A city's own marker (D534): the dot's kind, its size whatever all cities' is (`dotScale`, D7008), its colour drawn. Set before D7008: the dot's and the name's size beside all cities' (`dotSize`, `nameSize`). */
+export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotScale?: number; dotSize?: number; nameSize?: number; colored?: boolean }
 
 /** A city's own marker set (D534): unset parts are as all cities'. One undo step. */
 export function setCityLook(world: World, id: string, patch: Partial<CityLook>): CommandResult {

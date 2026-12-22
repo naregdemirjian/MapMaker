@@ -91,7 +91,7 @@ export function goToWearer(at: Wearer, part?: string): void {
   if (at.on === 'disaster') { chooseStrikes(at.id, [at.id]); return; }
   if (at.on === 'entity' || at.on === 'feature') { store.set({ designAll: null, multi: null, drawingId: null, ...(part ? { lookPart: part } : {}) }); showOnMap(at.on, at.id); store.openPanel('looks'); return; }
   if (at.on === 'group' || at.on === 'layer') { store.set({ designAll: null, multi: null, drawingId: null, selection: { kind: at.on, id: at.id }, ...(part ? { lookPart: part } : {}) }); return; }
-  if (at.on === 'names' || at.on === 'cities') { store.set({ selection: null, multi: null, designAll: at.on === 'names' ? 'labels' : 'cities' }); return; }
+  if (at.on === 'names' || at.on === 'cities' || at.on === 'people') { store.set({ selection: null, multi: null, designAll: at.on === 'names' ? 'labels' : at.on, ...(part ? { lookPart: part } : {}) }); return; }
   if (at.on === 'event') { store.set({ designAll: null, drawingId: null, changeOnMap: false }); showOnMap('event', at.id); store.openPanel('looks'); }
   else if (at.on === 'project') store.set({ selection: null, multi: null, designAll: 'changes', changeOnMap: false });
   else { store.jumpTo('shots'); store.set({ shotId: at.id, shotFrame: 0 }); }
@@ -103,12 +103,12 @@ export function WhereUsed({ id }: { id: string }) {
   const s = useStore(), w = s.world!, [all, setAll] = useState(false), l = lookNamed(w, id);
   useEffect(() => setAll(false), [id]);
   if (!l) return null;
-  const rank: Record<string, number> = { project: 0, names: 0, cities: 0, layer: 0, group: 1, disaster: 1, event: 1, entity: 2, feature: 2, shot: 2 }, mine = isPartLook(l) ? l : null, strike = isStrikeLook(l), held = mine ? Object.keys(mine.value.parts) : [];
+  const rank: Record<string, number> = { project: 0, names: 0, cities: 0, people: 0, layer: 0, group: 1, disaster: 1, event: 1, entity: 2, feature: 2, shot: 2 }, mine = isPartLook(l) ? l : null, strike = isStrikeLook(l), held = mine ? Object.keys(mine.value.parts) : [];
   const rows = wearersOf(w, id).map((at) => {
     if (mine) {
       // (Which of its parts, where not all that it can wear.)
       const has = PARTS[mine.kind as LookedKind], parts = marksFor(w, id).filter((m) => m.on === at.on && m.id === at.id).map((m) => m.part!), can = held.filter((p) => partsFor(w, at).includes(p));
-      return { at, day: 0, name: at.on === 'names' ? 'All names' : at.on === 'cities' ? 'All cities' : (at.on === 'group' ? w.get('entity_group', at.id) : at.on === 'layer' ? w.get('layer', at.id) : w.get(at.on as 'entity', at.id))?.name || 'Unnamed', note: parts.length < can.length ? parts.map((p) => has[p].name.toLowerCase()).join(', ') : at.on === 'group' || at.on === 'layer' ? at.on : '', part: parts.includes(s.lookPart) ? undefined : parts[0] };
+      return { at, day: 0, name: at.on === 'names' ? 'All names' : at.on === 'cities' ? 'All cities' : at.on === 'people' ? 'All people' : (at.on === 'group' ? w.get('entity_group', at.id) : at.on === 'layer' ? w.get('layer', at.id) : w.get(at.on as 'entity', at.id))?.name || 'Unnamed', note: parts.length < can.length ? parts.map((p) => has[p].name.toLowerCase()).join(', ') : at.on === 'group' || at.on === 'layer' ? at.on : '', part: parts.includes(s.lookPart) ? undefined : parts[0] };
     }
     if (strike) { const th = at.on === 'disaster' ? strikeOf(w, at.id) : null; return { at, day: th?.t?.day ?? 0, name: th?.name ?? 'Every new strike', note: th?.t ? (th.set ? `${strikeCount([th]).toLocaleString('en')} strikes` : fmt(th.t, 'day')) : '' }; }
     const ev = at.on === 'event' ? w.get('event', at.id) : undefined;
@@ -116,7 +116,7 @@ export function WhereUsed({ id }: { id: string }) {
   }).sort((a, b) => rank[a.at.on] - rank[b.at.on] || a.day - b.day || a.name.localeCompare(b.name));
   const shown = all || rows.length <= FEW + 1 ? rows : rows.slice(0, FEW);
   const off = (r: (typeof rows)[number]) => {
-    if (mine) { if (editAll((x) => ({ ...takeLookOff(x, id, { ...r.at, layer: s.layerId || undefined }), result: true }))) store.result(`"${l.name}" is off ${r.at.on === 'names' || r.at.on === 'cities' ? r.name.toLowerCase() : `"${r.name}"`}.`); return; }
+    if (mine) { if (editAll((x) => ({ ...takeLookOff(x, id, { ...r.at, layer: s.layerId || undefined }), result: true }))) store.result(`"${l.name}" is off ${r.at.on === 'names' || r.at.on === 'cities' || r.at.on === 'people' ? r.name.toLowerCase() : `"${r.name}"`}.`); return; }
     if (strike) { if (editAll((x) => ({ ...takeLookOff(x, id, r.at), result: true }))) store.result(r.at.on === 'project' ? 'New strikes come as at first.' : `"${l.name}" is off "${r.name}": it looks as before.`); return; }
     if (editAll((x) => { const done = takeLookOff(x, id, r.at); return { ...done, result: true }; })) store.result(r.at.on === 'project' ? 'The whole map\'s changes look as at first.' : `"${r.name}" looks as the whole project's changes again.`); };
   return (

@@ -16,8 +16,11 @@
 //                    when one of its pictures says two moves were under way on the same land, or one waited for another
 //                    (the renderer's `lastMoveNotes`: 'over', 'again', 'waits long', 'overrules'): what step 3 is for; or that
 //                    a film did not move a change a second time after its recorded move ('once'), or that a country
-//                    gaining land while losing all it has set off from the land it still shows ('last land'): faults mended in D9004. Any other
-//                    scenario drawn otherwise fails. With --keep: kept anew.
+//                    gaining land while losing all it has set off from the land it still shows ('last land'): faults mended in D9004; or
+//                    (D9006) that a step keeps its run's pace ('pace'), or that a fast film is drawn in its steady flow,
+//                    a little behind the dates ('behind'). Any other scenario drawn otherwise fails. With --keep: kept anew.
+//   ... --no-pace    with the renderer's `pacing` off (step 4's drawing): with --new, every scenario without a note of
+//                    D9004 must then be drawn exactly as kept.
 //
 // It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept, and when a
 // pinned scenario (nothing in it follows on closely) is not drawn to the pixel as with the timing of before. Written to
@@ -84,7 +87,7 @@ try {
     await project();
     const scenarios = batch;
     if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
-    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork }) => {
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork, noPace }) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const started = performance.now();
       const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
@@ -198,7 +201,7 @@ try {
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
       let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
-      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land'];
+      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land', /* D9006 */ 'pace', 'behind'];
       const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); else if (LAYERED.includes(n.note)) layered.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
@@ -303,7 +306,7 @@ try {
 
         sc.plays.forEach((play: any, pi: number) => {
           const isFilm = play.clock === 'film';
-          const fresh = new B.MapRenderer(); fresh.caching = 'off';
+          const fresh = new B.MapRenderer(); fresh.caching = 'off'; if (noPace) fresh.pacing = false;
           // The clock: a place on it is a day (standing on dates) or a frame (a film).
           let shot: any = null, lo: number, hi: number;
           if (isFilm) {
@@ -312,7 +315,10 @@ try {
             fresh.quality = { ...B.EXPORT_QUALITY };
             lo = 0; hi = shot.frames - 1;
           } else { lo = first - 10; hi = lastEnd + 10; }
-          const dayAt = (pos: number): number => (isFilm ? daysOf(B.timeAt(shot, pos)) - b.base : pos);
+          // (D9006) In a fast film's steady flow the borders are drawn by a clock a little behind the film's own (at most
+          // 1.5 s; `border-pace.e2e.ts` measures how far): the rules are judged by the dates that clock shows.
+          const behind = (pos: number): number => (isFilm && B.transitionOptions && fresh.flowBehindAt ? fresh.flowBehindAt(s.world, engine, spaceId, layerId, B.transitionOptions(shot, pos)) * shot.fps : 0);
+          const dayAt = (pos: number): number => (isFilm ? daysOf(B.timeAt(shot, Math.max(0, pos - behind(pos)))) - b.base : pos);
           const posOf = (day: number): number | null => {
             if (!isFilm) return day;
             if (dayAt(lo) > day || dayAt(hi) < day) return null;
@@ -503,7 +509,9 @@ try {
                 if (day < endOf(c)) return false;
                 if (!isFilm) return true;
                 const p = posOf(c.at);
-                return p === null || (pos[k] - p) / 24 >= secondsOf(c) + 0.25;
+                // (D9006) A step of a run lasts until the next step when that comes within two and a half times the
+                // film's seconds, and a run's last step up to twice them: only then is it surely over.
+                return p === null || (pos[k] - p) / 24 >= secondsOf(c) * (asBefore ? 1 : 2.5) + 0.25;
               });
               if (!rest) continue;
               let pic = at(pos[k]), rec = recordAt(day);
@@ -571,6 +579,9 @@ try {
           const outF: Uint8ClampedArray[] = [];
           for (const play of sc.plays) {
             const r = new B.MapRenderer(); r.caching = 'off';
+            // (D9006) The pin is of the planner's timing (D9002): the pace of a run, which rightly lets a step last
+            // until the next one within two and a half times the film's seconds, is left out of it.
+            r.pacing = false;
             if (play.clock === 'film') {
               const pad = Math.max(3, 2 * play.dps), shot = filmSettings(b, play, play.from ?? first - pad, play.to ?? last + pad);
               shot.transitions = { ...shot.transitions, inTurn: !old };
@@ -617,7 +628,7 @@ try {
         const first = dates[0], lastEnd = Math.max(...sc.changes.map(endOf), ...sc.changes.map((c: any) => c.at));
         sc.plays.forEach((play: any, pi: number) => {
           const isFilm = play.clock === 'film';
-          const r = new B.MapRenderer(); r.caching = 'off';
+          const r = new B.MapRenderer(); r.caching = 'off'; if (noPace) r.pacing = false;
           let shot: any = null, lo: number, hi: number;
           if (isFilm) { const pad = Math.max(3, 2 * play.dps); shot = filmSettings(b, play, play.from ?? first - pad, play.to ?? lastEnd + pad); r.quality = { ...B.EXPORT_QUALITY }; lo = 0; hi = shot.frames - 1; }
           else { lo = first - 10; hi = lastEnd + 10; }
@@ -747,7 +758,7 @@ try {
         }
       }
       return { rows, sheet: btoa(bin), seconds, film, dumped: (window as any).__dumped };
-    }, { scenarios, OWNERS, timeFilm: first && !only && !oldWork, sheet: first && !oldWork, asBefore, oldWork });
+    }, { scenarios, OWNERS, timeFilm: first && !only && !oldWork, sheet: first && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace') });
     return got;
   };
   for (const [bi, batch] of batches.entries()) if (batch.length) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {

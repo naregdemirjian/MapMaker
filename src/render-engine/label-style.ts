@@ -149,6 +149,8 @@ export interface CityStyle {
   growWithZoom: boolean;
   /** (D7002) The shadow, glow and outline of every city's dot without effects of its own (none: not there). */
   effects?: Effect[];
+  /** (D7008) The letters of every city's name without its own, over the name's settings above. */
+  label?: CountryLabel;
 }
 
 export const DEFAULT_CITY_STYLE: CityStyle = {
@@ -165,6 +167,7 @@ export function resolveCityStyle(stored: string | null | undefined): CityStyle {
     dotSize: num(st.dotSize, 0.2, 4, d.dotSize), nameSize: num(st.nameSize, 0.3, 4, d.nameSize),
     font: str(st.font, d.font), color: str(st.color, d.color), haloColor: str(st.haloColor, d.haloColor), haloWidth: num(st.haloWidth, 0, 10, d.haloWidth),
     byImportance: num(st.byImportance, 0, 1.5, d.byImportance), fade: bool(st.fade, d.fade), density: num(st.density, 0.2, 5, d.density), growWithZoom: bool(st.growWithZoom, d.growWithZoom), ...(effects.length ? { effects } : {}),
+    ...(st.label && typeof st.label === 'object' && Object.keys(st.label).length ? { label: st.label } : {}),
   };
 }
 
