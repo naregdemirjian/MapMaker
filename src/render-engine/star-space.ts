@@ -86,6 +86,9 @@ interface Program { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null>
 export const DUST_KEYS = ['dust.amount', 'dust.size', 'dust.seed', 'dust.dx', 'dust.dy', 'dust.from', 'dust.to', 'dust.billows', 'dust.threads', 'dust.knots', 'dust.fine', 'nebula.ragged', 'nebula.warm', 'nebula.cool', 'rift.depth', 'dust.again', 'dust.againStep', 'dust.againFloor', 'dust.againMost', 'dust.againFrom', 'dust.againTo', 'light.hollow', 'light.rim', 'light.hollowLeft', 'light.contrast'];
 export const LIGHT_KEYS = ['light.floor', 'light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour', 'star.dustLight'];
 const valuesOf = (look: Look, keys: string[]): string => keys.map((k) => look.get(k)).join('|');
+/** What a dust map, and the light on it, are made from, beyond the ground they show: while these stay the same, so do they. */
+export const dustKeyOf = (look: Look, starKey: number, regionKey: number): string => `${valuesOf(look, DUST_KEYS)}|${regionKey}|${look.region('', 'nebula').colour}|${look.num('light.hollow') > 0 ? starKey : ''}`;
+export const lightKeyOf = (look: Look, starKey: number): string => `${valuesOf(look, LIGHT_KEYS)}|${starKey}`;
 
 /** The colour of a star's light in a look. */
 function lightColour(look: Look, s: SpaceStar): RGB {
@@ -174,6 +177,11 @@ export class Card {
     t = { fbo, tex, w, h };
     this.targets.set(name, t);
     return t;
+  }
+
+  /** Pictures no longer wanted: their memory is given back. */
+  free(...names: string[]): void {
+    for (const name of names) { const t = this.targets.get(name); if (t) { this.gl.deleteFramebuffer(t.fbo); for (const x of t.tex) this.gl.deleteTexture(x); this.targets.delete(name); } }
   }
 
   into(t: Target | null, w = 0, h = 0): void {
@@ -277,7 +285,7 @@ export class StarSpace {
       gl.disable(gl.BLEND);
       // (D6013) In 3D the dust is the flat map's own, kept over the ground, and every line of sight is followed through it.
       if (frame.deep) {
-        if (dustOn) unfinished = this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, !!opts.bits, starKey, regionKey);
+        if (dustOn) unfinished = this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, tried, !!opts.bits, starKey, regionKey);
         this.ground.compose(card, frame, look, W, H, dustOn, moving, step === 'carry' ? 'coarse' : step);
       } else {
         if (dustOn) this.maps(card, frame, look, stars, regions, W, H, moving, starKey, regionKey);
@@ -390,9 +398,9 @@ export class StarSpace {
     if (n.setting === 'auto' && !n.tried) {
       // (D6013) Nor does a moving frame in 3D that also made ground: the next ones use it. It counts only when it was slow enough to be felt.
       if (n.moving && n.frame.deep && spaceMeter.squaresMade && ms < 160) return;
-      const next = autoStep(this.auto, n.moving ? { moving: ms } : spaceMeter.dustMade ? {} : { rest: ms });
+      const made = spaceMeter.dustMade || spaceMeter.squaresMade > 0, next = autoStep(this.auto, n.moving ? { moving: ms } : made ? {} : { rest: ms });
       // (A resting frame that also made the dust map says little about the next: only a slow one counts.)
-      this.auto = !n.moving && spaceMeter.dustMade ? (ms > 1500 ? autoStep(this.auto, { rest: ms }) : this.auto) : next;
+      this.auto = !n.moving && made ? (ms > 1500 ? autoStep(this.auto, { rest: ms }) : this.auto) : next;
     }
   }
 
@@ -420,7 +428,7 @@ export class StarSpace {
       const dx = px - m[4], dy = py - m[5], x = inv[0] * dx + inv[2] * dy, y = inv[1] * dx + inv[3] * dy;
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     }
-    const dustKey = `${valuesOf(look, DUST_KEYS)}|${regionKey}|${look.region('', 'nebula').colour}|${look.num('light.hollow') > 0 ? starKey : ''}`, lightKey = `${valuesOf(look, LIGHT_KEYS)}|${starKey}`;
+    const dustKey = dustKeyOf(look, starKey, regionKey), lightKey = lightKeyOf(look, starKey);
     let d = this.dust;
     const holds = !!d && d.key === dustKey && d.x <= x0 && d.y <= y0 && d.x + d.w >= x1 && d.y + d.h >= y1;
     const fits = holds && (moving ? d!.ppl > ppl * 0.45 && d!.ppl < ppl * 2.4 : Math.abs(d!.ppl / ppl - 1) < 0.002);

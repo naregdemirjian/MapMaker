@@ -186,6 +186,24 @@ try {
         const b = await differ('as', 'back'); assert.ok(b.mean < 0.4 && b.far < 0.0005, `${what}: taken back, the picture is as before: ${JSON.stringify(b)}`);
       }
     });
+    await h.step('a setting remakes only what it touches in 3D too, and the picture is the one made from scratch', async () => {
+      // (All in one go, so that the map on screen cannot draw in between; coarsely, as while a value is tried. A lost card: made from scratch.)
+      const made = await p.evaluate(([cam, steps]) => {
+        const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement, r = el.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(r.height);
+        s.cameras.set(s.spaceId, cam);
+        return (steps as unknown as Array<[string, Record<string, unknown> | null]>).map(([name, values]) => {
+          if (values) s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, values)); else m.loseStarSpaceCard();
+          const canvas = new OffscreenCanvas(W, H), layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+          s.renderer.render(canvas.getContext('2d', { willReadFrequently: true }), m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(['background', 'nebula', 'starGlow', 'stars']), transparent: false, layerIds: layers, basemap: null, moving: true, deepSpace: { moving: true } });
+          ((window as any).__pics ??= {})[name] = canvas; const k = m.starSpace(); return [k.drawn, k.squaresMade, k.dustMade, k.lightMade].join();
+        });
+      }, [deep, [['start', { 'dust.amount': 1.1 }], ['lens', { 'lens.exposure': 1.3 }], ['glow', { 'dust.glow': 2 }], ['light', { 'light.reach': 30 }], ['light, from scratch', null], ['dust', { 'dust.amount': 1.4 }], ['dust, from scratch', null]]] as const);
+      console.log('  drawn, squares made, dust made, light made:', made.join(' · '));
+      assert.equal(made[1], 'true,0,false,false', 'the lens: no ground'); assert.equal(made[2], 'true,1,false,false', 'the galaxy’s light: neither the dust nor the stars’ light');
+      assert.equal(made[3], 'true,1,false,true', 'the stars’ light: not the dust'); assert.equal(made[5], 'true,1,true,true', 'the dust: all of it');
+      for (const n of ['light', 'dust']) assert.equal((await t.changed(n, `${n}, from scratch`, 0)).points, 0, `${n}: the same picture, point for point, as one made from scratch`);
+      await t.set({ 'lens.exposure': undefined, 'dust.glow': undefined, 'light.reach': undefined, 'dust.amount': undefined });
+    });
     await h.step('the qualities work in 3D; a lost card is survived; without one the stand-in is drawn', async () => {
       for (const q of ['coarse', 'medium', 'fine']) { await t.set({ 'space.quality': q }); const m = await draw(q, { ...deep, rotation: 3 }); assert.ok(m.drawn && m.step === q, q); console.log(`  ${q}: ${m.w} by ${m.h}`); }
       const d = await differ('coarse', 'fine'); console.log('  coarse against fine', d); assert.ok(d.mean < 6);
@@ -215,6 +233,25 @@ try {
 assert.equal((await p.getByTestId('selection-count').textContent())!.trim(), '1 star selected');
       const picked = await p.evaluate(() => { const s = (window as any).__mapmaker.store; return s.starIds.map((id: string) => s.scene.byId.get(id)?.name).join(); });
       assert.equal(picked, 'Khasia');
+    });
+    await h.step('in the app: a slider dragged in 3D is drawn at once, coarsely, and finely when the hand rests; letting go keeps the value', async () => {
+      const value = (key: string) => p.evaluate((key) => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).look?.set ?? {})[key]; }, key);
+      const now = () => p.evaluate(() => { const m = (window as any).__mapmaker; return { ...m.starSpace(), left: m.store.renderer.stars.lastUnfinished, tries: { ...(window as any).__spaceTry }, tilt: m.store.camera.tilt } as any; });
+      await p.getByTestId('mode-style').click(); await p.getByTestId('style-cat-dust').click();
+      // (One that moves the layer alone, and one for which the ground is made anew.)
+      for (const key of ['deep3d.wave', 'dust.amount']) {
+        const slider = p.getByTestId(`look-${key}`); await slider.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+        const b = (await slider.boundingBox())!, was = await now(), y = b.y + b.height / 2;
+        await p.mouse.move(b.x + b.width * 0.35, y); await p.mouse.down();
+        for (let i = 1; i <= 24; i++) await p.mouse.move(b.x + b.width * (0.35 + 0.02 * i), y);
+        await p.waitForFunction((n) => (window as any).__spaceTry.shown > n, was.tries.shown, { timeout: 30_000 });
+        const mid = await now(); assert.ok(mid.tilt > 0 && mid.drawn && mid.tried, `${key}: tried in 3D, coarsely: ${JSON.stringify(mid)}`); assert.equal(await value(key), undefined, 'nothing is kept while dragging');
+        await p.waitForFunction(() => { const m = (window as any).__mapmaker; return !m.starSpace().tried && !m.store.renderer.stars.lastUnfinished; }, null, { timeout: 60_000 });
+        const fine = await now(); assert.ok(fine.drawn && fine.w > mid.w, `${key}: the fine picture follows: ${mid.w} then ${fine.w}`);
+        await p.mouse.up(); await p.waitForTimeout(400);
+        console.log(`  ${key}: ${mid.tries.asked - was.tries.asked} values asked for, ${mid.tries.shown - was.tries.shown} drawn so far, ${mid.w} by ${mid.h} in ${Math.round(mid.ms)} ms; at rest ${fine.w} by ${fine.h} in ${Math.round(fine.ms)} ms; kept: ${await value(key)}`);
+        assert.equal(typeof await value(key), 'number', 'letting go keeps the value'); await t.set({ [key]: undefined });
+      }
     });
   }
   await h.finish();
