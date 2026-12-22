@@ -21,11 +21,19 @@ import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
 import { StrikeLookSelect, StrikesGoTo } from './StrikeHead.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
-import type { ReactNode } from 'react';
-import { groupsOver } from '../../../domain/groups.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { groupsOver, heldWithin, isEmptyGroup } from '../../../domain/groups.ts';
+import { setGroupNote } from '../../../domain/group-commands.ts';
+import { renameEntityGroup, setEntityGroupColor } from '../../../domain/commands.ts';
+import { setLookNote } from '../../../domain/looks-store.ts';
+import type { Thing } from '../../choose-things.ts';
+import { KIND_NAMES, kindOfEntity } from '../../library-source.ts';
+import { chooseStrikes } from '../../strike-stage.ts';
+import { ColourSquare, GrowText, NameInPlace } from '../PropParts.tsx';
+import { useFocusRequest } from '../../keys.ts';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
-export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; /** (D7009) Its name, changed in its place; and what is said and pressed under it. */ named?: ReactNode; below?: ReactNode; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
 
 const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
@@ -64,9 +72,9 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
   const choose = (ids: string[]) => s.set(choiceOf(ids.map((x) => ({ on: tableOf(w, x), id: x })), ids.includes(id) ? id : ids[0]));
   let now = 'this';
   if (sub.kind === 'group') {
-    const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === alike[0]).map((e) => e.id);
+    const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === (alike.includes('country') ? 'country' : alike[0])).map((e) => e.id);
     to.push({ v: 'this', name: 'The group: laid over each in it', go: () => undefined });
-    if (of.length > 1) to.push({ v: 'each', name: `Each of the ${of.length} in it, as its own`, go: () => choose(of) });
+    if (of.length > 1) to.push({ v: 'each', name: `Each of the ${of.length}${of.length < members.length && alike.includes('country') ? ' countries' : ''} in it, as its own`, go: () => choose(of) });
   } else if (kind && ['country', 'several', 'mixed', 'city', 'character', 'thing', 'area', 'line', 'point'].includes(sub.kind)) {
     const name = w.get(table, id)?.name || 'this one', many = sub.ids.length > 1, m: Many = { table, ids: sub.ids };
     const sets = setsOf(s, table, id, part, () => citiesInCountries(s)), set = many ? sets.find((x) => sameIds(x.ids, sub.ids)) : undefined;
@@ -143,11 +151,40 @@ export function GroupNote({ id }: { id: string }) {
     <span className="muted">The look of its group is laid over it:</span> <button className="small link" onClick={() => s.set({ selection: { kind: 'group', id: g.id }, multi: null })} data-testid="looks-open-group">{g.name}</button></div>;
 }
 
+/** (D7009) A group's name, changed in its place. */
+const GroupName = ({ id, name }: { id: string; name: string }) => <NameInPlace key={id} value={name} onRename={(n) => store.execute((w) => renameEntityGroup(w, id, n))} testId="looks-group-name" focusKey={useFocusRequest(useStore().focusName)} />;
+/** (D7009) The user's own words on a group or a look, found by the Library's search. */
+export function NoteBox({ value, save, testId }: { value: string; save: (v: string) => void; testId: string }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return <div className="lk-words"><GrowText value={text} onChange={setText} onBlur={() => { if (text !== value) save(text); }} placeholder="Add a note…" testId={testId} /></div>;
+}
+/** A look's note (`below` in the head of its page). */
+export const lookNoteBox = (l: { id: string; note?: string }): ReactNode => <NoteBox key={l.id} value={l.note ?? ''} save={(v) => store.execute((w) => setLookNote(w, l.id, v))} testId="look-note-box" />;
+/** (D7009) A group's note, and all that is in it and in the groups in it: a press chooses those of a kind, or everything, to change together. */
+function GroupIn({ id }: { id: string }) {
+  const s = useStore(), w = s.world!, g = w.get('entity_group', id);
+  if (!g) return null;
+  const h = heldWithin(w, id), kinds = new Map<string, Thing[]>(), put = (k: string, t: Thing) => { const l = kinds.get(k); if (l) l.push(t); else kinds.set(k, [t]); };
+  for (const x of h.entities) put(kindOfEntity(w.get('entity', x)?.type_id ?? ''), { on: 'entity', id: x });
+  for (const x of h.features) put(w.get('layer', w.get('feature', x)?.layer_id ?? '')?.kind ?? 'other', { on: 'feature', id: x });
+  const all = [...kinds.values()].flat(), list = KIND_NAMES.flatMap(([k, name]) => { const of = kinds.get(k); return of ? [{ name, of }] : []; });
+  // (The first of them shown first, as where the first of several is pressed.)
+  const chip = (name: string, of: Thing[]) => <button key={name} type="button" className="small" onClick={() => s.set(choiceOf(of, of[0].id))} title={of.length === 1 ? 'Choose it' : 'Choose them, to change together'} data-testid={`group-in-${name}`}>{name} <span className="muted">{of.length.toLocaleString('en')}</span></button>;
+  return <>
+    <NoteBox key={id} value={g.notes} save={(v) => s.execute((wd) => setGroupNote(wd, id, v))} testId="looks-group-note-box" />
+    {all.length + h.strikes.length > 0 ? <div className="lk-in" data-testid="looks-group-in">{all.length > 0 && (list.length > 1 || h.strikes.length > 0) && chip('All', all)}{list.map((x) => chip(x.name, x.of))}
+      {h.strikes.length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(h.strikes[0], h.strikes)} title="Choose them, to change together" data-testid="group-in-Strikes">Strikes <span className="muted">{h.strikes.length}</span></button>}</div>
+      : <p className="muted small-text">Nothing in it yet: drag things onto it in the Library, or right-click them.</p>}
+  </>;
+}
+
 export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick, d = null, more }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void; /** (D7006) What is designed there, as what wears looks. */ d?: Designed | null; more?: ReactNode }) {
   const strike = sub.kind.startsWith('strike-');
   return (
     <div className="lk-headbox">
-      <div className="lk-title">{sub.swatch}{sub.title ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
+      <div className="lk-title">{sub.swatch}{sub.title ?? sub.named ?? <h3 title={sub.names ?? sub.name} data-testid={sub.names ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.names ? <button className="small icon-only lk-end" onClick={() => store.set({ selection: store.selection, multi: null })} title={keyWords('Back to the one (Escape)')} aria-label="Back to the one" data-testid="look-one"><Icon name="close" size={12} /></button> : sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
+      {sub.below}
       {strike && !sub.title && <><StrikesGoTo strike={sub.ids[0] ?? null} />{sub.ids[0] && <StrikeLookSelect strike={sub.ids[0]} />}</>}
       {!strike && !sub.title && <ChangeRow sub={sub} part={open} d={d} />}
       {strike ? null : sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : !sub.title && <LookRow sub={sub} d={d} part={open} />}
@@ -168,7 +205,12 @@ export function subjectOf(w: World, kind: LookKind, ids: string[]): Subject | nu
     return { kind, ids, ...(kind === 'several' ? { table: 'entity' as const } : {}), name: manyWords(kindsOf(w, { table, ids })), names: ids.length > 20 ? `${names} and ${ids.length - 20} more` : names, word: '', swatch: kind === 'several' ? <span className="look-chips">{ids.slice(0, 5).map((x) => <span key={x} className="swatch" style={{ background: w.get('entity', x)?.color }} />)}</span> : undefined };
   }
   if (e && (kind === 'country' || kind === 'city' || kind === 'character' || kind === 'thing')) return { kind, ids, ...(kind === 'country' ? { table: 'entity' as const } : {}), name: s.engine?.nameAt(id, s.time) ?? e.name, word: kind === 'country' ? (e.type_id === 'faction' ? 'faction' : 'country') : kind === 'city' ? 'city' : kind === 'character' ? 'person' : '', swatch: <FillSwatch entity={e} /> };
-  if (kind === 'group') { const g = w.get('entity_group', id); if (!g) return null; const n = groupMembers(w, id).length; return { kind, ids, table: groupMembers(w, id).every((m) => m.type_id === 'settlement' || m.type_id === 'character') && n ? undefined : 'entity_group', name: g.name, word: `group of ${n}`, swatch: dot(g.color) }; }
+  if (kind === 'group') {
+    const g = w.get('entity_group', id);
+    if (!g) return null;
+    const h = heldWithin(w, id), lands = h.entities.some((x) => { const t = w.get('entity', x)?.type_id; return t !== 'settlement' && t !== 'character'; });
+    return { kind, ids, table: lands || isEmptyGroup(w, id) || !groupLooksPlain(groupStyle(g)) ? 'entity_group' : undefined, name: g.name, word: 'group', swatch: <ColourSquare key={id} color={g.color} onPick={(c) => s.execute((wd) => setEntityGroupColor(wd, id, c))} testId="looks-group-colour" />, named: <GroupName id={id} name={g.name} />, below: <GroupIn id={id} /> };
+  }
   if (kind.startsWith('layer')) { const l = w.get('layer', id); return l ? { kind, ids, ...(kind === 'layer' && l.kind === 'partition' ? { table: 'layer' as const } : {}), name: l.name, word: 'layer' } : null; }
   if (kind === 'area' || kind === 'line' || kind === 'point') { const f = w.get('feature', id); return f ? { kind, ids, name: f.name || 'Unnamed', word: kind, swatch: undefined } : null; }
   if (kind === 'event') { const ev = w.get('event', id); return ev ? { kind, ids, ...(ids.length > 1 ? { name: `${ids.length} events`, names: ids.slice(0, 20).map((x) => w.get('event', x)?.name).join(', ') } : { name: ev.name }), word: 'event' } : null; }

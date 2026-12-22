@@ -103,7 +103,7 @@ import { aloneWorld, keptBy } from '../stage.ts';
 import { previewWorld, litWorld, looksMenu, chosenLookMenu, groupHere, hereMenu } from '../looks-stage.ts';
 import { chosenThings } from '../choose-things.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
-import { boxInHand, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
+import { boxInHand, lightGroup, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -1048,6 +1048,7 @@ export function MapView() {
     }
     ringChosen(ctx, v);
     lightWearers(ctx, v);
+    lightGroup(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);

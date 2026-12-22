@@ -13,10 +13,11 @@ import { strikeByHand, strikeShown } from './strike-stage.ts';
 import type { LibraryKind, LibraryLook, LibrarySource, LibraryThing } from './library-rows.ts';
 
 type AppStore = typeof theStore;
-const NAMES: Array<[string, string]> = [['country', 'Countries'], ['city', 'Cities'], ['person', 'People'], ['other', 'Others'], ['area', 'Areas'], ['line', 'Lines'], ['point', 'Points']];
+/** The kinds of things, in the order they are listed everywhere. */
+export const KIND_NAMES: Array<[string, string]> = [['country', 'Countries'], ['city', 'Cities'], ['person', 'People'], ['other', 'Others'], ['area', 'Areas'], ['line', 'Lines'], ['point', 'Points']];
 const sorter = new Intl.Collator(undefined, { numeric: true }), byName = (a: { name: string }, b: { name: string }) => sorter.compare(a.name, b.name);
 const lookRow = (l: { id: string; name: string; kind: string; note?: string; group?: string }): LibraryLook => ({ id: l.id, name: l.name, kind: l.kind, ...(l.note ? { note: l.note } : {}), ...(l.group ? { group: l.group } : {}) });
-const kindOfType = (t: string) => (t === 'polity' || t === 'faction' ? 'country' : t === 'settlement' ? 'city' : t === 'character' ? 'person' : 'other');
+export const kindOfEntity = (t: string) => (t === 'polity' || t === 'faction' ? 'country' : t === 'settlement' ? 'city' : t === 'character' ? 'person' : 'other');
 
 let kept: { key: string; world: World; source: Omit<LibrarySource, 'whole'> } | null = null;
 /** (`whole`: the parts of the whole map's look, worked out by the panel: they follow what is chosen there.) */
@@ -28,10 +29,10 @@ export function librarySource(s: AppStore, whole: LibrarySource['whole']): Libra
 export const librarySig = (s: AppStore): string => { const w = s.world!; return `${w.serial}|${['entity', 'feature', 'layer', 'entity_group', 'meta'].map((t) => w.tableRevision(t as 'entity')).join('|')}|${s.spaceId}|${s.engine?.revision ?? 0}`; };
 
 function read(s: AppStore, w: World): Omit<LibrarySource, 'whole'> {
-  const by = new Map<string, LibraryThing[]>(NAMES.map(([k]) => [k, []])), all = new Map<string, LibraryThing>(), layers = new Map(w.rows('layer').map((l) => [l.id, l]));
+  const by = new Map<string, LibraryThing[]>(KIND_NAMES.map(([k]) => [k, []])), all = new Map<string, LibraryThing>(), layers = new Map(w.rows('layer').map((l) => [l.id, l]));
   for (const e of w.rows('entity')) {
     if (e.type_id === 'body') continue;
-    const kind = kindOfType(e.type_id), also = s.engine?.namesOf(e.id).map((n) => n.name).filter((n) => n !== e.name);
+    const kind = kindOfEntity(e.type_id), also = s.engine?.namesOf(e.id).map((n) => n.name).filter((n) => n !== e.name);
     const t: LibraryThing = { on: 'entity', id: e.id, name: e.name, kind, ...(e.notes ? { note: e.notes } : {}), ...(also?.length ? { also } : {}) };
     all.set(e.id, t); by.get(kind)!.push(t);
   }
@@ -46,7 +47,7 @@ function read(s: AppStore, w: World): Omit<LibrarySource, 'whole'> {
   const strike = (th: { id: string; name: string }): LibraryThing => ({ on: 'disaster', id: th.id, name: th.name, kind: 'strike' });
   const strikes = strikesOn(w, s.spaceId).map(strike), things = disasterThings(w);
   const looks = (k: LookKind<never>) => looksOf(w, k).map(lookRow);
-  const kinds: LibraryKind[] = NAMES.map(([id, name]) => ({ id, name, words: (n) => `${n} ${id === 'other' ? (n === 1 ? 'thing' : 'things') : kindWords(id, n)}`, looks: id in PART_LOOKS ? looks(PART_LOOKS[id as 'country'] as unknown as LookKind<never>) : [], things: by.get(id)!.sort(byName) }));
+  const kinds: LibraryKind[] = KIND_NAMES.map(([id, name]) => ({ id, name, words: (n) => `${n} ${id === 'other' ? (n === 1 ? 'thing' : 'things') : kindWords(id, n)}`, looks: id in PART_LOOKS ? looks(PART_LOOKS[id as 'country'] as unknown as LookKind<never>) : [], things: by.get(id)!.sort(byName) }));
   kinds.push({ id: 'change', name: 'Border changes', words: String, looks: looks(CHANGE_LOOK as unknown as LookKind<never>), things: [] });
   kinds.push({ id: 'strike', name: 'Nuclear strikes', words: (n) => `${n} ${n === 1 ? 'strike' : 'strikes'}`, looks: looks(STRIKE_LOOK as unknown as LookKind<never>), things: strikes.sort(byName) });
   const place = new Map(kinds.map((k, i) => [k.id, i])), named = new Map(kinds.flatMap((k) => k.looks).map((l) => [l.id, l])), grouped = new Set<string>();

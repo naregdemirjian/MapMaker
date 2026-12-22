@@ -16,7 +16,7 @@ export type LibraryRow =
   | { row: 'whole'; id: string; name: string; note: string }
   | { row: 'group'; id: string; name: string; depth: number; open: boolean; count: number; holds: boolean; note: string }
   | { row: 'look'; id: string; name: string; depth: number; look: LibraryLook; fold?: string; open: boolean }
-  | { row: 'thing'; id: string; name: string; depth: number; thing: LibraryThing }
+  | { row: 'thing'; id: string; name: string; depth: number; thing: LibraryThing; /** The look it stands under. */ under?: string }
   | { row: 'words'; id: string; name: string };
 
 export const ROW = 32;
@@ -82,7 +82,7 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
       inside(g.id, g.things, g.looks, g.depth + 1);
     });
     const things = src.kinds.flatMap((k) => k.things).filter((t) => !src.grouped.has(t.id)), looks = src.kinds.flatMap((k) => k.looks).filter((l) => !l.group);
-    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length, 'lib:loose', true, 'group:')) inside('loose', things, looks, 1);
+    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length + looks.length, 'lib:loose', true, 'group:')) inside('loose', things, looks, 1);
     return { rows: out, found: [] };
   }
   for (const k of src.kinds) {
@@ -105,7 +105,7 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
     for (const l of k.looks) {
       const of = wear.get(l.id) ?? [], fold = `lib:worn:${l.id}`, open = of.length > 0 && !shut(fold, true);
       out.push({ row: 'look', id: l.id, name: l.name, depth: 0, look: l, open, ...(of.length ? { fold } : {}) });
-      if (open) for (const t of of) thing(t, 2);
+      if (open) for (const t of of) out.push({ row: 'thing', id: t.id, name: t.name, depth: 2, thing: t, under: l.id });
     }
     if (hand.length && head(`hand-${k.id}`, 'Set by hand', 1, hand.length, `lib:hand:${k.id}`, true)) for (const t of hand) thing(t, 2);
     if (plain.length && head(`plain-${k.id}`, 'As the whole map', 1, plain.length, `lib:plain:${k.id}`, true)) for (const t of plain) thing(t, 2);
