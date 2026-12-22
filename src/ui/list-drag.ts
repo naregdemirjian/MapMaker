@@ -13,10 +13,15 @@ import { openMenu } from './components/ContextMenu.tsx';
 import { wholePieces } from './map-select.ts';
 import { toolsFor } from './tools.ts';
 import { fmt } from './inputs.tsx';
+import { groupThings, putInGroup } from './group-things.ts';
+import { whyNotInto, type GroupThing } from '../domain/group-commands.ts';
 
 const TYPE = 'application/x-mapmaker-things';
 // (What is carried cannot be read before it is let go: kept here.)
 let carried: string[] = [];
+// (D7009) And, for the groups of the lists, everything taken hold of with it: areas, lines, points and groups too.
+const INTO = 'application/x-mapmaker-into-group';
+let into: GroupThing[] = [];
 const nameOf = (id: string) => store.world?.get('entity', id)?.name ?? '';
 const isCountry = (id: string) => ['polity', 'faction'].includes(store.world?.get('entity', id)?.type_id ?? '');
 
@@ -27,7 +32,23 @@ export function carryThing(e: DragEvent, id: string): void {
   e.dataTransfer.effectAllowed = 'copy';
   e.dataTransfer.setData(TYPE, carried.join(' '));
   e.dataTransfer.setData('text/plain', carried.map(nameOf).join(', '));
+  intoGroup(e, { on: 'entity', id });
 }
+/** (D7009) A row taken hold of that a group can hold; with it the others chosen where it is one of several. */
+export function intoGroup(e: DragEvent, t: GroupThing): void {
+  into = t.on === 'group' ? [t] : groupThings(t);
+  e.dataTransfer.effectAllowed = 'copyMove';
+  e.dataTransfer.setData(INTO, String(into.length));
+}
+/** What a group's row does with rows held over it and let go on it. */
+export const takesInto = (group: string) => {
+  const can = (e: DragEvent) => [...e.dataTransfer.types].includes(INTO) && !!store.world && !whyNotInto(store.world, into, group);
+  return {
+    onDragOver: (e: DragEvent<HTMLElement>) => { if (!can(e)) return; e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('effect-here'); },
+    onDragLeave: (e: DragEvent<HTMLElement>) => e.currentTarget.classList.remove('effect-here'),
+    onDrop: (e: DragEvent<HTMLElement>) => { e.currentTarget.classList.remove('effect-here'); if (!can(e)) return; e.preventDefault(); e.stopPropagation(); putInGroup(into, group, true); },
+  };
+};
 /** What is carried over an element, if rows of the Cast are. */
 export const carriedOver = (e: DragEvent): string[] => ([...e.dataTransfer.types].includes(TYPE) ? carried.filter((id) => !!store.world?.get('entity', id)) : []);
 

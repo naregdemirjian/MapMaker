@@ -37,3 +37,5 @@ export function heldWithin(world: World, id: string): Held {
   const all = [...within].map((g) => heldBy(world, g));
   return { entities: all.flatMap((h) => h.entities), features: all.flatMap((h) => h.features), strikes: all.flatMap((h) => h.strikes), looks: all.flatMap((h) => h.looks) };
 }
+/** Whether a group holds nothing at all, nor any group in it. */
+export function isEmptyGroup(world: World, id: string): boolean { const h = heldWithin(world, id); return !(h.entities.length + h.features.length + h.strikes.length + h.looks.length); }

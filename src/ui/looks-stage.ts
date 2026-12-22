@@ -25,6 +25,8 @@ import { manyChosen } from './look-edit.ts';
 import { kindsOf, manyWords, tableOf } from './look-carry.ts';
 import { deleteThingsAsked } from './components/ContextMenu.tsx';
 import { heldWithin } from '../domain/groups.ts';
+import { groupThings, groupingItems } from './group-things.ts';
+import type { GroupThing } from '../domain/group-commands.ts';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
@@ -426,11 +428,12 @@ export function lookMenuItems(who: string, ids: string[]): MenuItem[] {
 }
 
 /** A country's menu on the Looks page: design it, its look copied or pasted, it alone. */
-export function looksMenu(who: string, ids: string[]): MenuItem[] {
+export function looksMenu(who: string, ids: string[], group = true): MenuItem[] {
   return [
     { label: 'Looks…', shortcut: 'Ctrl+D', testId: 'menu-design', run: () => { store.set({ selection: { kind: 'entity', id: who }, multi: ids.length > 1 ? { kind: 'entity', ids } : null }); store.design(); } },
     ...lookMenuItems(who, ids),
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
+    ...(group ? groupingItems(ids.map((id) => ({ on: 'entity', id }))) : []),
   ];
 }
 
@@ -443,10 +446,22 @@ export function chosenLookMenu(): MenuItem[] {
     { label: `Copy look of ${w.get(m.table, m.ids[0])?.name}`, shortcut: 'Ctrl+Alt+C', testId: 'menu-copy-look', run: () => { if (lookThing()) copyThing(); else copyLook(m.ids[0]); } },
     { label: from ? `Paste look of ${from} onto the ${n}` : 'Paste look', shortcut: 'Ctrl+Alt+V', testId: 'menu-paste-look', disabled: !from, run: () => pasteMany() },
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
+    ...groupingItems(groupThings()),
+    'divider',
     { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => deleteThingsAsked(m.ids) },
   ];
 }
 
+/** (D7009) The first place, shape or strike under the pointer, put in a group from the menu: with the others chosen where it is one of them. */
+export function groupHere(list: Under[]): MenuItem[] {
+  for (const u of list) {
+    const o = u.opens.selection;
+    if (o?.kind !== 'entity' && o?.kind !== 'feature' && o?.kind !== 'disaster') continue;
+    const t: GroupThing = { on: o.kind, id: o.id }, items = groupingItems(groupThings(t)), n = groupThings(t).length;
+    return n > 1 ? items : items.map((x) => (x !== 'divider' && 'heading' in x ? { heading: `Group: ${u.words}` } : x));
+  }
+  return [];
+}
 /** (D7001) What is here, for a right click on the Looks page: each thing under the pointer, to open it. */
 export function hereMenu(list: Under[]): MenuItem[] {
   return list.map((u, i) => ({ label: u.words, testId: `menu-here-${i}`, run: () => pressUnder([u]) }));

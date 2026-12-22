@@ -11,6 +11,8 @@ import { keepLookIn, lookNamed } from './looks-store.ts';
 export interface GroupThing { on: 'entity' | 'feature' | 'disaster' | 'look' | 'group'; id: string }
 
 const there = (w: World, t: GroupThing): boolean => (t.on === 'look' ? !!lookNamed(w, t.id) : t.on === 'disaster' ? disasterThings(w).has(t.id) : !!w.get(t.on === 'group' ? 'entity_group' : t.on, t.id));
+/** What a thing is called. */
+export const thingName = (w: World, t: GroupThing): string => (t.on === 'look' ? lookNamed(w, t.id)?.name : t.on === 'disaster' ? disasterThings(w).get(t.id)?.name : w.get(t.on === 'group' ? 'entity_group' : t.on, t.id)?.name) ?? '';
 /** The group a thing is in ('' none). */
 export function groupOf(w: World, t: GroupThing): string {
   if (t.on === 'look') return lookNamed(w, t.id)?.group ?? '';
