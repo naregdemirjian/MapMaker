@@ -29,8 +29,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
     (the Alps) and none at all in Alaska: round one's snow, laid out by height, looked better; the Amazon close in
     speckled with cleared land (man-made, reads as grain); forest edges blocky from afar in places (the Amazon's
     south edge); farmland one flat green (India, northern China, the Po plain); white specks on salt pans.
-  - **One sub-session a step, one at a time**, made by the parent, which looks at each step's pictures before the
-    next and shows them to the user:
+  - **One sub-session carried on through all the steps** (on the user's word to it, 22 December; the plan had been
+    one a step), the parent showing each step's pictures to the user:
 
     | Step | What | Model, effort |
     |---|---|---|
