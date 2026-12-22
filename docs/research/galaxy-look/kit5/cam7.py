@@ -65,7 +65,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, b
     return out, pink, hz
 
 
-HIIA = np.array([1.0, 0.38, 0.64], np.float32); HIIB = np.array([1.0, 0.54, 0.62], np.float32)          # M51's, M83's and the reference's pink, measured, is this pale
+HIIA = np.array([1.0, 0.47, 0.88], np.float32); HIIB = np.array([1.0, 0.58, 0.72], np.float32)          # so that, seen through its own dust, it has the reference's measured tones
 SOFT_LEAST = 0.012                                      # close in, the light of the many faint stars runs together over 12 pc
 GAINS = dict(old=0.45, stars=2.4, hii=1.6)
 KAP7 = np.array([0.60, 1.0, 1.38], np.float32)           # Hubble's red is a deep red (F814W) that dust dims less: dust reads brown, not black

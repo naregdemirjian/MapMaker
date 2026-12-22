@@ -239,3 +239,46 @@ with today's app was not asked again (15 of 15 for ours in the three runs before
   around it"); the disc's even round fade, 4 ("like a vignette"); pink patches alike or "stamped on", 4; dust as "hairline
   cracks" or "torn scraps", 4; a sky with almost no far galaxies, 1.
 - Named in the reference, by all five of the pairs: murky, smoky outskirts, "which look painted".
+
+**Sixth run** (galaxy g15: veins across the bar, a lopsided rim, a rosier pink). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 92, 95, 94 | **94 %** |
+| **Ours** | 91, 93, 93 | **92 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours and today's app last. **Pair, ours beside the reference: the reference 5 of 5, twice
+"narrow", three times "plain"**: no better than the fifth run.
+
+- Named in ours: **the middle, 8 of 8** ("a soft, out-of-focus smear with little structure"); the dust, 6 ("short separate
+  dabs", "blotchy dust instead of clear lanes"); arms closing "into near-rings", 3; pink "pasted-on", blotchy or
+  alike, 3; an even haze or fade, 4.
+- **g14 beside g15**, five fresh judges, sides swapped: **g14 4 of 5, "narrow" every time**. All five prefer g15's colour or
+  pink, and all five fault its haze ("a milky blue haze over the outer disc softens the star clouds"); four fault g14's rim
+  ("fades in a near-perfect circle", "like a vignette"). The haze was my lopsided rim, which brightened the smooth blue
+  light on one side: mended (`LOG.md` 11, trial 27).
+
+**Seventh run** (galaxy g16, the last: a net of dust beside a clear bar, pink in many small knots, no haze from the rim). No
+photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 94, 90, 94 | **93 %** |
+| **Ours** | 94, 95, 94 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. "08 [ours] could pass at a quick glance or small size."
+**Pair, ours beside the reference: ours 2 of 5, for the first time (0 of 25 in the five runs before)**, once "plain" and once
+"narrow"; the reference 3 of 5, twice "plain", once "narrow". All five judges faulted the reference's outskirts.
+
+- For ours: "reads as a telescope photograph: its arms break up into crisp star clouds and pink knots, dust lanes hug the arms'
+  inner edges"; "a cleaner black sky and a more natural outer disc".
+- **What is still named lies in one place, the middle**: the dust beside the bar, 7 of 8 ("short brown brush-strokes that don't
+  read as real dust lanes"); the bar itself, 6 of 8 ("a blank glow", "burnt-out ... with no distinct nucleus"). Star specks
+  too even, 4. **The pink is named by nobody any more** (12 of 16 in the second run), nor is the haze.
+- For the reference: "its bar runs into the arms at both ends, the dust lies in thin branching threads along them".
+
+**The seven runs together** (the reference's mean, then ours): 92/97, 90/94, 92/95, 91/94, 93/92, 94/92, 93/94. Ours over today's
+app 15 of 15; ours over the reference 0 of 25, then 2 of 5. Three judges a run cannot part 92 from 94; what they can say is
+that since the fifth run ours is named about as surely as the reference, and today's app always more surely than both.

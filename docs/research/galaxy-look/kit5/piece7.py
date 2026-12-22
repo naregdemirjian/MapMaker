@@ -13,7 +13,9 @@ def one(G, kv, P, T):
     T.append(time.time())
     a = {**cam7.A, 'over': cam7.A['over'], **P}; g = {}; c = dict(cam7.CAM7); gk = {}
     for s in kv.split():
-        k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 else c)[k] = v
+        k, v = s.split('=', 1); v = eval(v); known = {**look4.shot3.CAM, **look4.DEV4, **cam7.CAM7}
+        if not (k in a or k in cam7.GAINS or k in make7.F7 or k in G['K'] or k in known): raise SystemExit('no such setting: ' + k)          # one passed over in silence cost a false trial
+        (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 or k in G['K'] else c)[k] = v
     G = dict(G); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}; make7.relight(G, G['K']); make7.restar(G, G['K']); T.append(time.time())
     key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act', 'war')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
     key += str([(k, G['K'].get(k)) for k in COMP])
