@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { FIELD, FIELDS, fieldInUse, fieldOffered, type LookValue } from '../src/star-look/fields.ts';
 import { THEMES, THEME_BY_ID, themeProblem, NEW_MAP_THEME } from '../src/star-look/themes.ts';
 import { resolveLook, withTheme, withValues, galleryGroups, themeList, EMPTY_LOOK } from '../src/star-look/look.ts';
+import { clearOf } from '../src/presentation/sequence.ts';
 import { indexStep, indexHalf, indexSquare, indexMarks, indexLetters, frameInset, signStep, INDEX_STEPS } from '../src/star-look/atlas-index.ts';
 
 const NEW_KEYS = [
@@ -138,4 +139,15 @@ test('the room the frame takes, and the three sizes of an ordinary star’s sign
   assert.equal(frameInset('atlas', 12, 22), 34);
   assert.equal(frameInset('none', 12, 22), 0);
   assert.deepEqual([-1, 2.4, 2.5, 7.9, 8, 15].map(signStep), [2, 2, 1, 1, 0, 0]);
+});
+
+test('a shot’s date keeps clear of the frame and of the panels inside it', () => {
+  // A picture 1920 × 1080, the frame 34 points, the scale panel bottom left, the key top right.
+  const keep = { inset: 34, panels: [[46, 989, 180, 45], [1700, 46, 174, 300]] as Array<[number, number, number, number]> };
+  const move = (box: [number, number, number, number]) => { const [dx, dy] = clearOf(box, 1920, 1080, keep, 6); return [box[0] + dx, box[1] + dy]; };
+  assert.deepEqual(move([600, 500, 400, 66]), [600, 500], 'clear already: it stays');
+  assert.deepEqual(move([80, 939, 400, 66]), [80, 989 - 6 - 66], 'on the scale: it moves up, clear of it by the gap');
+  assert.deepEqual(move([1500, 40, 400, 66]), [1920 - 40 - 400, 46 + 300 + 6], 'on the key at the top: it comes inside the frame and moves down');
+  assert.deepEqual(move([-50, 1060, 400, 66]), [40, 989 - 6 - 66], 'outside the picture’s frame: inside, then clear of the scale');
+  assert.deepEqual(clearOf([600, 500, 400, 66], 1920, 1080, { inset: 0, panels: [] }, 6), [0, 0]);
 });

@@ -2,7 +2,8 @@
 
 For the sessions that build the steps of `PLAN.md`. Read that first; this page says how.
 The pictures were made by `trial/` (numpy and PIL): `space.py` is the arithmetic of the realistic view, `flat.py` the
-flat map, `deep.py` 3D, `sketches.py` the four template sketches. **`space.py` and `flat.py` are the reference**: a
+flat map, `far.py` the dust far in (D6007), `deep.py` 3D as first tried and `deep2.py` 3D as designed (D6010),
+`sketches.py` the four template sketches. **`space.py` and `flat.py` are the reference**: a
 shader that does the same sums gives the plan's picture. `python3 flat.py flat out.png` remakes it (40 seconds).
 
 ## The steps
@@ -11,14 +12,17 @@ The user's go, 22 December 2026: "Yes do the templates you did. And ok the deep 
 also, maybe after you first build it, I want to be able to fully customise it in depth. Do not ask anymore questions or
 stop until you're done the entire thing or if you really need to. Just do what you recommend."
 
-One sub-session a step, one after another. The state of each is kept in the table on the area's page.
+One sub-session a step. Two tracks may run side by side while they share no files: Deep space (L2 to L5) and the
+templates (L6 to L10). **Every file has one track that may edit it** (each brief lists them); a session that needs a
+change in the other track's file asks the parent, who passes it on. The state of each step is kept in the table on
+the area's page, by the parent session.
 
 | Step | What | Done when |
 |---|---|---|
 | L1 | Groundwork (part 1) | a look can choose its drawings; the ten classic looks draw exactly as before, proved |
 | L2 | Deep space on the flat map (part 2) | a map in the "Deep space" template looks like `design-flat.jpg` and `design-close.jpg` in the app, the user's nebulae and rifts included; every number of the look is a setting |
 | L3 | Adjusting it in depth (part 3) | the short list, the moods and every setting work and are shown in pictures |
-| L4 | Deep space in 3D (part 4) | the same dust and light in 3D, as `design-3d.jpg` or better |
+| L4 | Deep space in 3D (part 4) | the same dust and light in 3D, as `design-3d-sharp.jpg` (D6010) |
 | L5 | Shots, exports, posters, small pictures (part 5) | each of them draws Deep space; **then** new maps start in it |
 | L6 | Atlas (part 6) | the template, as good as its sketch promises, in pictures |
 | L7 | Antique chart | the same |
@@ -37,8 +41,10 @@ One sub-session a step, one after another. The state of each is kept in the tabl
    not the end of a step. Says plainly where the result falls short.
 5. Leaves pictures in this folder (`L<step>-<what>.jpg`, before beside after, under 600 KB each).
 6. Runs the fast checks: `npm run typecheck`, `npm test`, `npm run build`, `e2e/star-map.e2e.ts`, and its own tests.
-7. Records: a decision entry (the next free number in `docs/streams/star-maps-decisions.md`), the step's state and any
-   note on the area's page, and this page corrected wherever the build taught otherwise.
+7. Records, **in a file of its own** (`L<step>-notes.md` in this folder; since L6): the decision entry under the number
+   its brief reserves, what the area's page must say, and corrections to this page. The parent session alone writes the
+   shared records (the area's page, the decisions, this page, `PLAN.md`) and folds the notes in, so that two sessions
+   never write the same file.
 8. Joins as `docs/STREAMS.md` says (its step 4), and sends the parent session one short message: the result first,
    the checks' numbers, the pictures' names, what is not done, faults found.
 
@@ -253,14 +259,49 @@ size and glow reach its light; every setting at both ends of its range still giv
 moves the picture while it is dragged (the coarse frame), and only the caches that a setting touches are remade;
 the Deep space look saved as a theme of one's own and loaded again is the same picture.
 
+Added before the build (the parent, 22 December):
+- **Dust placed by hand** (a step of its own, "L3b", after L3: it needs the map's drawing routines, which the
+  templates' track holds while L3 is built): a new kind of region, "dust cloud", lit like the look's own dust (a rift
+  is dark dust that takes no light, a nebula glows). With the look's dust at nothing the map shows only the clouds the
+  user drew. In the other looks it is drawn as today's regions are.
+- **The cloud size suits the map**: set once, when the look is put on a map, to about a sixth of the map's width (24
+  light-years on the plan's map of 50 light-years' radius), then the user's number; the setting's range widened for
+  large maps. A map that has the look keeps its number.
+- The moods are Natural (today's look), Cold, Warm, Clear, Heavy, Dawn.
+
 ## 4. In 3D (L4)
 
-The trial (`deep.py`): the dust map times a thin profile in height (about one light-year thick, waving some five up
-and down, its billows leaning a little), with fine 3D noise; marched at half size in 72 steps; light from a coarse
-block of values in space, times the flat light map's shadows; each star dimmed by the dust before it. **A thick layer
-with the same dust at every height smears into curtains when seen from the side: tried, not kept.** The map's lines
-are laid over the dust and never hidden by it. Low quality: the dust map drawn as one more sheet on the plane, no march.
-The far sky is today's all-round sky in the new stars' look; a band of glow along the map's plane is optional.
+**The design (D6010): the flat map's own picture of the dust, standing in space as a thin wavy layer** (`trial/deep2.py`,
+`design-3d-sharp.jpg`). A star map opens in 3D (D6001), so this is the first picture a user sees. The first trial
+(`deep.py`, `design-3d.jpg`) marched through a layer a light-year thick with the same dust at every height: soft, and
+smeared into streaks (one pattern seen at many heights slides apart on the picture). The sharper trial:
+
+- **Each place of the ground shows what the flat map shows there**: the dust's own light (the galaxy's and the stars',
+  shadows and relief included, from the flat view's dust and light pictures), how much it hides, the nebulae's glow.
+  So both views show the same clouds lit the same way, and 3D needs no light of its own.
+- **The layer**: its middle waves up and down by some five light-years (`12 · fbm(place / 50, 3 layers)`); thick dust
+  stands a little higher (`0.5 ·` the dust smoothed over 0.35 light-years, less its mean: more reads as sand dunes);
+  and it is thin, a bell curve 0.12 to 0.33 light-years wide (`0.25 · (0.5 + 0.8 · noise)`). Thin is the point.
+- **Slices**: the layer is cut into 5 to 11 slices through its thickness (−2 to +2 widths, weighted by the bell curve);
+  every ray of the picture meets each slice exactly. A slice hides `tau · weight / |the ray's fall|` (the fall not
+  under 0.16) and gives the light a thick layer of that dust would give, `A / (1 − e^−tau)`, times what it hides:
+  seen from straight above, the slices together give the flat map's picture exactly. The trial steps to each crossing
+  in six rounds and shows stripes where rays graze the layer: a build must stay calm there (no stripes, no shimmer).
+- **The dust ends** beyond the map: it thins out from 1.2 to 1.6 of the map's radius.
+- **Stars** stand where they are; one behind dust (on the camera's ray) is dimmed and reddened by it. The far sky all
+  round, dimmed by the dust before it. Lens, film and the exposure rule as on the flat map.
+- The map's lines, names and marks lie over the dust and are never hidden by it.
+- Low quality: one slice. Off: today's plain 3D.
+
+Tried, not kept: a layer a light-year thick in 14 slices (streaks); the light from a block of values in space, by each
+star's true height (dimmer than the flat map, and another picture than the flat map's); relief of 1.5 (dunes).
+
+For the build: the trial works the flat picture out once over the ground in view (2,200 points across 164
+light-years) and is too coarse close in: the app needs the dust and light pictures over the ground, fine round the
+place looked at and coarser far off (nested pictures, or the flat view's own pictures made for a square of ground).
+The generations of clouds (part 2, "Far in") come in by the points to a light-year at the place looked at, and follow
+the zoom as on the flat map (`dustGens`, `genShift`), or zooming jumps. The camera turns freely: nothing may swim or
+shimmer while it moves (take the slices' places from the ground, never from the screen).
 
 ## 5. Shots, exports, posters, small pictures (L5)
 
@@ -302,6 +343,16 @@ larger map, flat and in 3D, and as a poster.
   rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
   under each name a line of data; heights as signed numbers with a small mark up or down; a key of classes, sizes and
   marks; powers hidden unless switched on.
+
+**Built so far.** *Atlas* (D6009, notes in `L6-notes.md`): the id is `atlas-plate`, and the classic `atlas` is shown as
+"Atlas (classic)". The choosers now offer: space plain | deep | paper; stars dots | lights | signs; territory glow |
+light | flat; frame none | atlas; routes still one drawing (`lines`: the Atlas's routes are the classic lines, thin and
+dark). The paper's colour is the classic `background.colour`; its tooth `paper.tooth`, `paper.toothSize`. The index
+letters are drawn in the `legend` layer with the frame, the squares' hairlines in `graticule`. A frame gives its room
+by `frameRoom(look)`; the app's buttons lift by `frameInset` (`StarMapView.tsx`). Switches any template may use:
+`names.capitalUpper`, `names.majorWeight`, `territory.nameUnder` (a power's name under the stars' names),
+`regions.ragged`, `legend.panelLine`. The key drawn alone as a layer equals the key of the full picture only since
+D6009. Tests never pin how many templates there are. Shipped looks: 2 templates and the 10 classic ones.
 
 ## 7. What the trial does not cover
 
