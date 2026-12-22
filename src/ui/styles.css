@@ -3416,3 +3416,74 @@ mark { background: none; color: var(--accent2); }
 .row.holding { gap: 0 8px; }
 .holding .page-words { font-size: 11px; }
 .row.holding > .holding-with { flex: 0 1 auto; max-width: calc(100% - 16px); margin: 0 0 0 16px; font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (D683) The project's home: it lies over the room, which waits under it as it is (out of sight, its size kept). In Plan it
+   is out of sight itself. */
+html:not(.planning) .app.at-home > :is(.dock-area, .build-bar, .options-slot), html:not(.planning) .app.star-screen.at-home > :not(.topbar),
+html:not(.planning) .app.at-home :is(.view-box, .datebar, .flat-top, .layout-button, .workspace-buttons) { visibility: hidden; }
+.home { position: fixed; inset: 64px 0 26px; z-index: 46; background: var(--bg); }
+@media (min-width: 1880px) { .home { top: 40px; } }
+body > .home { inset: 40px 0 0; }
+.home-tab { display: inline-flex; align-items: center; gap: 4px; }
+.planning .studios .studio-tab.under { color: var(--on-accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.home-page { height: 100%; box-sizing: border-box; overflow-y: auto; padding: 24px 32px; }
+.home-page > * { max-width: 1840px; margin: 0 auto; }
+.home-title { display: flex; align-items: flex-start; gap: 8px; }
+.home-title > button { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.home-words { flex: 1; min-width: 0; }
+.home-words h2, .story-page h2 { font-size: 20px; line-height: 24px; overflow-wrap: anywhere; }
+.home-words p { margin: 4px 0 0; }
+.home-page > .home-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 32px; margin-top: 24px; }
+.home-column { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+@media (max-width: 1100px) { .home-page { padding: 16px; } .home-page > .home-columns { grid-template-columns: minmax(0, 1fr); } }
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 8px; }
+.home-head h3 { margin: 0; }
+.home-head .diary-kinds { margin: 0; }
+.home-head button { display: inline-flex; align-items: center; gap: 4px; }
+.home-count { font-size: 12px; font-weight: 400; }
+.home-part .row { margin: 0 -8px; }
+/* Where one left off. */
+.home-left { display: flex; gap: 24px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.home-left-map { flex: 0 1 400px; }
+.home-left-map .map-picture { display: block; aspect-ratio: 16 / 9; }
+.home-left-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
+.home-left-words h3 { margin: 0; }
+.home-left-words > .cut { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-left-words .primary { min-width: 120px; margin-top: 8px; }
+.home-recording { display: flex; align-items: center; gap: 4px; color: var(--danger-text); }
+/* Cards: a chapter's cover, a saved view's picture. */
+.home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 12px; }
+.home-card { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; cursor: pointer; }
+.home-card:hover { border-color: var(--line-strong); }
+.home-card.on { border-color: var(--accent); }
+.home-card:is(.drop-before, .drop-after)::before { content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+.home-card.drop-after::before { right: 0; }
+.home-cover { display: block; aspect-ratio: 16 / 9; background: var(--input-bg); }
+.home-cover .map-picture { display: block; width: 100%; height: 100%; }
+.home-card-colour { flex: none; height: 4px; }
+.home-card-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px; font-size: 12px; line-height: 16px; }
+.home-card-words .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-card-words b { font-size: 13px; font-weight: 600; }
+.home-card-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.home-far { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.home-bar { flex: 1; height: 4px; border-radius: 3px; background: var(--line-strong); overflow: hidden; }
+.home-bar > span { display: block; height: 100%; background: var(--muted); }
+.home-card .row-more { position: absolute; top: 4px; right: 4px; visibility: hidden; border: none; background: var(--over); color: var(--text); }
+.home-card:hover .row-more, .home-card .row-more:focus-visible { visibility: visible; }
+/* The story so far, to read: the contents at the left; when, what, and the map it changed. */
+.story-read { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; }
+.story-contents { overflow-y: auto; padding: 12px 8px; background: var(--panel); border-right: 1px solid var(--line); }
+.story-contents > .link { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.story-page { overflow-y: auto; padding: 24px 32px; user-select: text; }
+.story-page > * { max-width: 960px; margin-left: auto; margin-right: auto; }
+.told { display: grid; grid-template-columns: 136px minmax(0, 1fr) 224px; gap: 16px; padding: 8px 0; }
+article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.told-when { font-size: 12px; line-height: 20px; text-align: right; }
+.told-words { min-width: 0; }
+.told-words p { margin: 4px 0 0; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.told-words h2, .told-words h3 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.told-words button.link { min-height: 20px; padding: 0; border: none; font-size: 13px; font-weight: 600; line-height: 20px; text-align: left; white-space: normal; color: var(--text); }
+.told-words button.link:hover:not(:disabled) { background: none; border: none; text-decoration: underline; }
+.told-map { width: 224px; height: 126px; border-radius: 3px; outline: 1px solid var(--line); outline-offset: -1px; }
+.story-chapter > .told:first-child { padding-top: 24px; }
+.story-next { display: flex; align-items: center; gap: 4px; margin: 16px 0; justify-self: start; }
+@media (max-width: 1100px) { .story-read { grid-template-columns: 200px minmax(0, 1fr); } .told { grid-template-columns: 96px minmax(0, 1fr); } .told-map { grid-column: 2; } }

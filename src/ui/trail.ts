@@ -1,10 +1,10 @@
 // The way back through what was opened (D656, D678), as in a web browser: every thing chosen, room, map or timeline opened is
 // a step, kept with the date and the view as they were last seen there. This file only remembers; the store says what is
 // open now and goes where it is told (store.ts `walk`).
-import type { Instant } from '../core-time/index.ts';
+import { fromJSONValue, toJSONValue, type Instant } from '../core-time/index.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import type { AppStore, Selection } from './store.ts';
-import type { Page } from './shell/studios.ts';
+import { isPage, type Page } from './shell/studios.ts';
 
 export interface Step {
   page: Page;
@@ -19,11 +19,16 @@ export interface Step {
   camera: Camera | null;
   /** Opened by a link on another thing's page, which is then offered at its top. */
   linked?: boolean;
+  /** (D683) The project's home over the room, or the story read there (and which chapter of it). */
+  home?: Home | null;
+  reading?: string;
 }
+/** What of the project's home is open: its front page, or the story to read. */
+export type Home = 'project' | 'read';
 
 /** Steps kept, and how long one act may take that says itself in parts: the map first, then what is chosen on it (milliseconds). */
-const MOST = 80, ONE_ACT = 40;
-const roomOf = (s: Step): string => `${s.page}|${s.space}|${s.branch}|${s.shot}`;
+const MOST = 80, ONE_ACT = 40, KEPT = 40;
+const roomOf = (s: Step): string => `${s.page}|${s.space}|${s.branch}|${s.shot}|${s.home ?? ''}|${(s.home && s.reading) || ''}`;
 const keyOf = (s: Step): string => `${roomOf(s)}|${JSON.stringify(s.selection)}`;
 
 export class Trail {
@@ -86,4 +91,15 @@ export class Trail {
     return out;
   }
   clear(): void { this.steps = []; this.at = -1; this.when = -Infinity; this.linking = false; }
+  /** (D683) What was opened up to now, to be kept with the project's view: the way back goes on when the project is opened again. */
+  keep(): unknown[] { return this.steps.slice(Math.max(0, this.at + 1 - KEPT), this.at + 1).map((s) => ({ ...s, multi: null, time: toJSONValue(s.time) })); }
+  load(kept: unknown): void {
+    this.clear();
+    for (const k of Array.isArray(kept) ? kept as Array<Partial<Step> | null> : []) {
+      const c = k?.camera, sel = k?.selection;
+      if (!k || !isPage(k.page ?? '') || typeof k.space !== 'string' || typeof k.branch !== 'string' || (c && ![c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))) || (sel && typeof sel.kind !== 'string')) continue;
+      try { this.steps.push({ page: k.page!, space: k.space, branch: k.branch, shot: typeof k.shot === 'string' ? k.shot : null, selection: sel ?? null, multi: null, time: fromJSONValue(k.time as unknown as Parameters<typeof fromJSONValue>[0]), camera: c ?? null, ...(k.linked ? { linked: true } : {}), ...(k.home === 'project' || k.home === 'read' ? { home: k.home, reading: typeof k.reading === 'string' ? k.reading : '' } : {}) }); } catch { /* one that cannot be read is left out */ }
+    }
+    this.at = this.steps.length - 1;
+  }
 }

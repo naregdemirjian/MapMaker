@@ -2,6 +2,7 @@
 // does. The menu bar is drawn from it, the keyboard runs it, and the list of shortcuts is read from it, so a
 // command has one home and one description.
 import { manyChosen } from './look-edit.ts';
+import { isBaseEvent } from '../world-model/schema.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
@@ -65,7 +66,8 @@ export interface Command {
   run: (s: AppStore) => void;
 }
 
-const world = (s: AppStore) => s.mode === 'world';
+/** (On the project's home the room under it, be it Presentation, does not matter: runCommand goes on from there.) */
+const world = (s: AppStore) => !!s.world && (s.mode === 'world' || !!s.home);
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
 // (A flat or city map is never the Earth's ground: no Earth heights or Earth guides in its menus.)
 const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth' && !flatNow(s); };
@@ -293,9 +295,11 @@ export const COMMANDS: Command[] = [
   } },
   // Window
   // (present-86, D529) Alt+5 again, in Presentation: from Shots to Export and back.
-  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id,
+  { id: 'home', name: 'Project home', shortcut: 'Alt+0', enabled: (s) => !!s.world?.rows('map_space').length, checked: (s) => atHome(s), run: (s) => s.openHome() },
+  { id: 'read-story', name: 'Read the story so far', enabled: (s) => world(s) && s.world!.rows('event').some((e) => !isBaseEvent(e.id)), run: (s) => s.openHome('') },
+  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => !atHome(s) && s.studioNow() === st.id,
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
-  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
+  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
   { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
@@ -348,7 +352,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['plan', '#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 
@@ -358,7 +362,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  */
 export const STAR_MENUS: typeof MENUS = [
   { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
-  { id: 'star-view', name: 'View', items: ['save-view', 'saved-views'] },
+  { id: 'star-view', name: 'View', items: ['home', '-', 'save-view', 'saved-views'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -373,7 +377,23 @@ const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-
 const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);
 
-export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && (!c.enabled || c.enabled(s));
+/** (D683) The project's home (not seen in Plan): what works there and leaves it open, and what has nothing chosen to act on there. All else goes to the room under it first. */
+const AT_HOME = new Set(['new-project', 'projects', 'save-now', 'close-project', 'versions', 'diary', 'online-now', 'online-auto', 'online', 'save-version', 'data-export', 'show-exports', 'undo', 'redo', 'versions-back', 'settings', 'drawing-speed', 'save-view',
+  'new-map', 'event-types', 'branches', 'calendar', 'new-event', 'stop-recording', 'health', 'find', 'home', 'read-story', 'plan', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'shortcuts', 'help-texts', 'data-sources', 'detail-test', 'about']);
+const NOT_AT_HOME = new Set(['delete', 'merge', 'design', 'copy-look', 'paste-look', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'shot-duplicate', 'shot-delete']);
+export const atHome = (s: AppStore = store): boolean => !!s.home && !planning();
+/** A command run from a menu or a list of commands. */
+export function runCommand(c: Command, s: AppStore = store): void {
+  if (atHome(s) && (!AT_HOME.has(c.id) || (c.id === 'new-event' && s.mode === 'present'))) {
+    s.set({ home: null });
+    // (What Presentation, the room under it, does not do is done in History.)
+    if (s.mode === 'present' && !canRun(c, s)) s.setPage('history');
+    if (!canRun(c, s)) return;
+  }
+  c.run(s);
+}
+
+export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && !(atHome(s) && NOT_AT_HOME.has(c.id)) && (!c.enabled || c.enabled(s));
 
 /**
  * (shell-33, flatcity-46, D553) Why a menu line is greyed, said under it. Lines that cannot work on the map viewed stay
@@ -446,7 +466,7 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     const disabled = !canRun(c, s), work = disabled && planning() && !inPlan(id, s);
     if (work) grey = true;
-    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled && !work ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
+    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => runCommand(c), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled && !work ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
   }
   while (out.length && (out[out.length - 1] === 'divider' || 'heading' in (out[out.length - 1] as object))) out.pop();
   // (D666) Said once for all the lines that are Work's.
@@ -458,7 +478,8 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
 export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
   // (Ctrl+Shift+Z is redo too.)
   if (matches(e, 'Ctrl+Shift+Z')) return canRun(command('redo'), s) ? command('redo') : null;
-  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && matches(e, c.shortcut)) return canRun(c, s) ? c : null;
+  // (D683) On the project's home a key does nothing in the room under it, unseen.
+  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
   return null;
 }
 

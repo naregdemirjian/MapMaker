@@ -331,6 +331,7 @@ try {
     await page.waitForTimeout(800); // the view (with the filter) is remembered half a second after the last change
     await page.reload();
     await page.locator('.project-row').first().dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => /1 of 2 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
       .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
@@ -487,6 +488,7 @@ try {
     // Close and reopen: the draft is still there.
     await page.reload();
     await page.locator('.project-row').first().dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     await page.waitForFunction(() => (window as any).__mapmaker.store.drafts.length === 1);
     await h.chooseTool('pen');
@@ -6865,6 +6867,7 @@ try {
     // history, no climate, no water, no biomes), and it is the same planet bit for bit.
     await page.reload();
     await page.locator('.project-row').first().dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     await page.evaluate((id) => {
       const s = (window as any).__mapmaker.store;
@@ -8748,6 +8751,48 @@ try {
     await named.click({ button: 'right' }); await page.getByTestId('view-delete').click(); await named.waitFor({ state: 'detached' });
     await page.keyboard.press('Control+z'); await named.waitFor();
     await named.click({ button: 'right' }); await page.getByTestId('view-delete').click(); await named.waitFor({ state: 'detached' });
+  });
+
+  await h.step("The project's home (D683): it opens over the room left; Continue goes on there, recording; a chapter's card, a loose end, the story to read; a new chapter there; the choice in Settings", async () => {
+    const state = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return { home: s.home, page: s.pageNow(), day: s.time.day, into: s.recordEventId, chapter: s.chapter, chosen: s.selection?.id ?? null }; });
+    // Left on the Timeline, recording into an event of a chapter.
+    const { id, event, chapter, name } = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, w = s.world;
+      const chapter = s.execute((x: any) => c.createEventGroup(x, 'Told at home')), g = m.bench.gregorian;
+      const event = s.execute((x: any) => c.createEvent(x, { name: 'The bridge is built', type_id: 'general', start: g.fromCivil({ year: 1431 }), description: 'Stone, with nine arches.' }));
+      s.execute((x: any) => c.addEventsToGroup(x, [event], chapter));
+      s.setPage('timeline'); s.set({ chapter: null, selection: { kind: 'event', id: event } }); s.setTime(g.fromCivil({ year: 1431 })); s.set({ recordEventId: event });
+      return { id: s.projectId as string, event, chapter, name: w.get('event_group', chapter).name as string };
+    });
+    const left = await state();
+    await page.evaluate(async (id) => { const s = (window as any).__mapmaker.store; await s.flush(); s.closeProject(); await s.switchProject(id); }, id);
+    await page.getByTestId('project-home').waitFor();
+    assert.deepEqual([(await state()).home, (await state()).into], ['project', null]);
+    assert.match(await page.getByTestId('home-left').innerText(), /today \d\d:\d\d[\s\S]*Timeline[\s\S]*1431[\s\S]*The bridge is built[\s\S]*Recording into/);
+    await h.screenshot('project-home');
+    // The map's keys do nothing there; Continue goes on as it was.
+    await page.keyboard.press('Delete'); await page.keyboard.press('Escape');
+    await page.getByTestId('home-continue').click(); await page.getByTestId('project-home').waitFor({ state: 'detached' });
+    assert.deepEqual(await state(), { ...left, home: null });
+    // The story read, one chapter of it; Escape goes back, an event of it goes to the map.
+    await page.keyboard.press('Alt+0'); await page.getByTestId('home-read').click(); await page.getByTestId(`read-${name}`).click();
+    await page.getByTestId('read-event-The bridge is built').getByText('Stone, with nine arches.').waitFor();
+    await h.screenshot('story-read');
+    await page.keyboard.press('Escape'); await page.getByTestId('project-home').waitFor();
+    // Into a chapter by its card; back by the arrow; a new chapter made there stays there, and Undo takes it away.
+    await page.getByTestId(`home-chapter-${name}`).click(); await page.waitForFunction((c) => { const s = (window as any).__mapmaker.store; return !s.home && s.chapter === c; }, chapter);
+    await page.getByTestId('chapter-leave').click(); await page.getByTestId('studio-home').click();
+    await page.getByTestId('home-new-chapter').click(); await page.getByTestId('ask-input').fill('Made at home'); await page.getByTestId('ask-ok').click();
+    await page.getByTestId('home-chapter-Made at home').waitFor(); await page.keyboard.press('Control+z'); await page.getByTestId('home-chapter-Made at home').waitFor({ state: 'detached' });
+    await page.getByTestId('home-loose-noland').click(); await page.getByTestId('find').waitFor(); await page.keyboard.press('Escape'); await page.getByTestId('find').waitFor({ state: 'detached' });
+    assert.equal((await state()).home, 'project');
+    // By the choice in Settings a project opens where it was left.
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: 'settings' }));
+    await page.getByTestId('setting-opens-on').selectOption('left'); await page.keyboard.press('Escape');
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(async (id) => { const s = (window as any).__mapmaker.store; await s.flush(); s.closeProject(); await s.switchProject(id); }, id);
+    await page.getByTestId('map-canvas').waitFor(); assert.deepEqual([(await state()).home, (await state()).page], [null, 'history']);
+    await page.evaluate(({ event, chapter }) => { localStorage.removeItem('mapmaker.opensOn'); const m = (window as any).__mapmaker, s = m.store; s.set({ recordEventId: null, selection: null }); s.execute((x: any) => m.bench.commands.deleteEvent(x, event)); s.execute((x: any) => m.bench.commands.deleteEventGroup(x, chapter)); }, { event, chapter });
   });
 
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
@@ -11740,6 +11785,7 @@ try {
     // The project itself is as it was: a double click goes back to it (the popup only closes).
     await page.getByTestId('pp-view-home').click();
     await tile.dblclick();
+    await page.getByTestId('home-continue').click();
     await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
     await page.getByTestId('map-canvas').waitFor();
     // File › Close project: the popup alone, as at the start; the project opened from it again.
@@ -11750,6 +11796,7 @@ try {
     assert.equal(await page.getByTestId('map-canvas').count(), 0);
     assert.equal(await tile.getByTestId('pp-open-now').count(), 0);
     await tile.dblclick();
+    await page.getByTestId('home-continue').click();
     await page.getByTestId('map-canvas').waitFor();
   });
   await h.finish();

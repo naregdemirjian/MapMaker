@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D683. The workflow, stage 8: the project's home, and the story so far to read (22 December 2026)
+
+**Files of other areas touched:** `star/StarPanels.tsx` (the Project tab before Stars), `e2e/star-map.e2e.ts`, `e2e/desktop.e2e.ts` (a project opened by its tile opens on its home: one click more).
+
+**Why.** D656, ideas 18, 34 and 38: a project of dozens of chapters opened on a map, with nothing that said where one was, what there is and what is left.
+
+**What.** A project opened from the projects window opens on its home (the tab "Project", Alt+0): where one left off with its picture and a Continue button; the chapters as cards (cover, years, how much is drawn,
+when it was last changed; dragged into order; a click goes in); the diary; beside them the loose ends, the saved views, what was opened last, the maps. At its top the project's settings and "Read the story so
+far": the chapters and their events as text, with a small map beside each event that changed land. One chapter is read from its menu too.
+- **It is a layer over the room, not a sixth page.** The room stays beneath as it was left, its size kept and out of sight, so Continue lays nothing out anew (26 ms on the example, 91 on the large project), the tabs
+  need no new rules, and Plan, which is of the map, simply shows it.
+- **Where one was is kept** with the project's view on this computer: the room, the shot and its frame, the globe's camera, the event being recorded into (taken up again only by Continue), the way back.
+- **Whatever opens something puts the home away** (one rule, in `store.set`). A window opened there (event types, versions, Find) stays over it.
+- **None of the map's keys work there** (`cover` in `keys.ts`): Delete on the home deletes nothing unseen beneath. A command of a menu goes to the room first, and to History where Presentation cannot do it.
+- Nothing to fill in and nothing offered: all of it is read out of the project; a part with nothing in it is not there. To-dos were dropped already (D674).
+- "A project opens on: Its home / Where I left off" in Settings. A new project opens on the choice of its first map, as before.
+
+**Tried and not kept.** The home as a page beside the five (every page's panel layout, tool and key rule would have needed a sixth case); how many chapters there are beside the heading (it counted only those on top).
+
+**A fault found and mended.** What was looked at in the half second before a project was closed was not kept.
+
+**Checked.** In the app at 1,916 × 1,118, 1,277 × 745 and 1,000 × 640: the example, the large project (1,000 events), a star map, a town, Presentation and the globe beneath, Plan; a new test of the
+way back's keeping, a step in `e2e/workflows.e2e.ts`; all ordinary tests. Not checked: a solar system, a galaxy, a simulated planet beneath; the changed lines of the star map's and the desktop's long tests.
+
 ### D682. The workflow, stage 7d: saved views (22 December 2026)
 
 **Files of other areas touched:** `globe-state.ts` (its camera read, and set as it opens), `map-pictures.tsx` (a picture as Map or Terrain, whatever is on now).

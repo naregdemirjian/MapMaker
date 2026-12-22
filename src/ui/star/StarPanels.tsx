@@ -19,6 +19,7 @@ import { UndoButtons } from '../components/UndoButtons.tsx';
 import { Help } from '../components/Help.tsx';
 import { WhenSwitch } from './Territory.tsx';
 import { MenuBar } from '../shell/MenuBar.tsx';
+import { HomeTab } from '../shell/Shell.tsx';
 import { STAR_MENUS } from '../commands.ts';
 import { Icon } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
@@ -83,10 +84,11 @@ export function TopBar() {
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <nav className="studios" data-testid="star-modes">
+          <HomeTab />
           {STAR_MODES.map((m, i) => (
-            <button key={m.id} className={`studio-tab ${s.mode === 'world' && s.starMode === m.id ? 'on' : ''}`} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+            <button key={m.id} className={`studio-tab ${s.mode === 'world' && s.starMode === m.id ? (s.home ? 'under' : 'on') : ''}`} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
           ))}
-          <button className={`studio-tab ${s.mode === 'present' ? 'on' : ''}`} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+          <button className={`studio-tab ${s.mode === 'present' ? (s.home ? 'under' : 'on') : ''}`} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
         </nav>
       ) : (
         <div className="seg">
