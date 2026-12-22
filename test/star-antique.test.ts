@@ -8,7 +8,8 @@ import { THEMES, THEME_BY_ID, themeProblem } from '../src/star-look/themes.ts';
 import { resolveLook, withTheme, withValues, galleryGroups, themeList, EMPTY_LOOK } from '../src/star-look/look.ts';
 import { frameRoomOf, hasFrame, FRAME_ROOMS } from '../src/star-look/frame-room.ts';
 import { lot, lumps, billows, rulerStep, chartTicks, rulerNumber, starOutline, pointsOf, foldsOf } from '../src/star-look/chart-marks.ts';
-import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf } from '../src/render-engine/star-templates.ts';
+import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand } from '../src/render-engine/star-templates.ts';
+import { drawOverlays, type OverlayDraw, type DateHand } from '../src/presentation/sequence.ts';
 
 const NEW_KEYS = [
   'parchment.shade', 'parchment.mottle', 'parchment.mottleSize', 'parchment.edge', 'parchment.edgeWidth', 'parchment.stains', 'parchment.folds', 'parchment.foldsIn', 'parchment.seed',
@@ -128,4 +129,41 @@ test('the engraved signs: four, six and eight points by standing; the sheet\'s f
     assert.equal(billows(x, y, 7), billows(x, y, 7));
   }
   assert.notEqual(billows(3.7, -12.2, 7), billows(3.7, -12.2, 8), 'another seed, another sheet');
+});
+
+test('a shot\'s date is written in the look\'s own hand where its frame is a template\'s, and on the shot\'s plate everywhere else', () => {
+  // Every frame of the table gives a hand; a look without one gives none.
+  for (const id of ['antique-chart', 'atlas-plate']) {
+    const hand = dateHand(lookOf(id))!;
+    assert.ok(hand, id);
+    assert.match(hand.font(40), /^700 40\.0px /);
+    assert.equal(hand.colour, lookOf(id).str('legend.titleColour'));
+  }
+  for (const t of THEMES.filter((x) => x.family === 'classic' || x.id === 'deep-space')) assert.equal(dateHand(lookOf(t.id)), null, t.id);
+  assert.equal(dateHand(lookOf('antique-chart', { 'frame.kind': 'none' })), null);
+  // The drawing: with a hand, the hand's panel and ink and no plate; without, the plate as it was.
+  const drawn = (keep: { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null, style?: string) => {
+    const log: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (o, k: string) => (k in o ? o[k] : k === 'measureText' ? (t: string) => ({ width: t.length * 10 }) : (...a: unknown[]) => { log.push(k === 'fillText' ? `fillText:${String(o.fillStyle)}:${String(o.font)}` : k); return a; }),
+      set: (o, k: string, v) => { o[k] = v; return true; },
+    }) as unknown as CanvasRenderingContext2D;
+    const overlay = { id: 'date', kind: 'date', text: '{date}', x: 0.05, y: 0.9, size: 44, color: '#f4efe6', background: 'rgba(8,14,22,0.55)', align: 'left', ...(style ? { style } : {}) } as unknown as OverlayDraw['overlay'];
+    const rects = drawOverlays(ctx, 1920, 1080, [{ overlay, text: '1 January 2400', alpha: 1 }], 1, 'sans', undefined, keep);
+    return { log, rects };
+  };
+  let panels = 0;
+  const hand: DateHand = { font: (size) => `700 ${size}px serif`, colour: '#2b1d12', panel: () => { panels++; } };
+  const own = drawn({ inset: 30, panels: [], hand });
+  assert.equal(panels, 1, 'the look\'s panel is drawn');
+  assert.ok(!own.log.includes('roundRect'), 'the shot\'s plate is not');
+  assert.ok(own.log.some((l) => l.startsWith('fillText:#2b1d12:700 44px serif')), 'in the look\'s ink and typeface');
+  assert.equal(own.rects.length, 1);
+  const plain = drawn(null), framedOnly = drawn({ inset: 30, panels: [] });
+  for (const d of [plain, framedOnly]) {
+    assert.ok(d.log.includes('roundRect'), 'the plate as before');
+    assert.ok(d.log.some((l) => l.startsWith('fillText:#f4efe6:600 44px sans')));
+  }
+  assert.equal(panels, 1);
+  assert.deepEqual([own.rects[0].w, own.rects[0].h], [plain.rects[0].w, plain.rects[0].h], 'the same room either way');
 });
