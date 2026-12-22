@@ -27,7 +27,9 @@ class Rows {
 /** A ready picture's place on the sheet (texture coordinates). */
 export interface Slot { u0: number; v0: number; u1: number; v1: number }
 
-const SHEET = 2048, GUTTER = 6;
+// (Places and sizes on a grid of 16 points with as much clear margin: the sheet's smaller copies of a picture, down to an
+// eighth, are then made of that picture alone, wherever on the sheet it lies and whatever lies beside it.)
+const SHEET = 2048, GUTTER = 16;
 /** The sheet of ready pictures: each drawn once into its place, with a clear margin round it. */
 export class Sheet {
   readonly canvas: Picture;
@@ -43,13 +45,14 @@ export class Sheet {
   slot(key: string, size: number, draw: (ctx: Ctx2, size: number) => void): Slot | null {
     const kept = this.slots.get(key);
     if (kept) return kept;
-    if (this.x + size + GUTTER > SHEET) { this.x = GUTTER; this.y += this.row + GUTTER; this.row = 0; }
-    if (this.y + size + GUTTER > SHEET) return null;
+    const room = Math.ceil(size / GUTTER) * GUTTER;
+    if (this.x + room + GUTTER > SHEET) { this.x = GUTTER; this.y += this.row + GUTTER; this.row = 0; }
+    if (this.y + room + GUTTER > SHEET) return null;
     const c = this.ctx;
     c.save(); c.beginPath(); c.rect(this.x, this.y, size, size); c.clip(); c.translate(this.x, this.y); draw(c, size); c.restore();
     const s: Slot = { u0: this.x / SHEET, v0: this.y / SHEET, u1: (this.x + size) / SHEET, v1: (this.y + size) / SHEET };
     this.slots.set(key, s);
-    this.x += size + GUTTER; this.row = Math.max(this.row, size); this.version++;
+    this.x += room + GUTTER; this.row = Math.max(this.row, room); this.version++;
     return s;
   }
 }
@@ -339,7 +342,12 @@ class StampGL {
     const gl = this.gl;
     const scale = Math.min(1, this.max / Math.max(f.width, f.height)), w = Math.max(1, Math.round(f.width * scale)), h = Math.max(1, Math.round(f.height * scale));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    // (What is summed apart gets its room first: making room binds a texture, and the sheet must be the one bound after.)
+    const pw = Math.max(1, Math.ceil(w / PALL_SCALE)), ph = Math.max(1, Math.ceil(h / PALL_SCALE));
     gl.activeTexture(gl.TEXTURE0);
+    const ground = layers.burn.n + layers.fallout.n + layers.fire.n > 0 ? this.target('ground', w, h, 'rgba', false) : null;
+    const ringed = layers.ringed.n ? this.target('ringed', w, h, 'rgba', false) : null;
+    const pall = layers.pall.n ? this.target('pall', pw, ph, 'float', true) : null;
     gl.bindTexture(gl.TEXTURE_2D, this.sheetTex);
     if (this.sheetVersion !== sheet.version) {
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -408,7 +416,6 @@ class StampGL {
     gl.clearColor(0, 0, 0, 0);
 
     // What is summed apart first.
-    const ground = layers.burn.n + layers.fallout.n + layers.fire.n > 0 ? this.target('ground', w, h, 'rgba', false) : null;
     if (ground) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, ground.fbo); gl.viewport(0, 0, w, h); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT);
       // (Burnt ground and fallout: over each other they come nearer to full, never past it. Fires: they add.)
@@ -418,7 +425,6 @@ class StampGL {
       add(); gl.colorMask(false, false, true, false); sprites(layers.fire, 1, w, h, scale);
       gl.colorMask(true, true, true, true);
     }
-    const ringed = layers.ringed.n ? this.target('ringed', w, h, 'rgba', false) : null;
     if (ringed) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, ringed.fbo); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
@@ -426,8 +432,6 @@ class StampGL {
       gl.uniform2f(this.u.ringed.u_size, w, h); gl.uniform1f(this.u.ringed.u_scale, scale);
       rows(layers.ringed, this.vaoRinged);
     }
-    const pw = Math.max(1, Math.ceil(w / PALL_SCALE)), ph = Math.max(1, Math.ceil(h / PALL_SCALE));
-    const pall = layers.pall.n ? this.target('pall', pw, ph, 'float', true) : null;
     if (pall) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, pall.fbo); gl.viewport(0, 0, pw, ph); gl.clear(gl.COLOR_BUFFER_BIT);
       add();
