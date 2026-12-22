@@ -3,6 +3,8 @@ import sys, os, pickle, time, numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
 import glx
+glx.KAPPA[:] = (0.8, 1.0, 1.25)       # a greyer dust law than round 1's: dust finer than the cells dims all colours more alike
+glx.HIICOL[:] = (1.0, 0.33, 0.52)
 OUT = os.environ.get('GLX_OUT', '/tmp/claude-0/s/875860600972/scratchpad/out/')
 WB = np.array([0.90, 0.98, 1.12], np.float32)
 def develop(lin, pts, seed, ex=1.9, sat=0.55, **dk):

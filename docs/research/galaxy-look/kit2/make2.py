@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import glx, hist, found, dyn
 OUT = os.environ.get('GLX_OUT', '/tmp/claude-0/s/875860600972/scratchpad/out/')
 EXT = 20.0
-QUAL = dict(quick=dict(npar=1_000_000, M=768, dt=1.0, N=1024, nst=1_200_000), work=dict(npar=3_000_000, M=1024, dt=0.5, N=2048, nst=3_000_000),
+QUAL = dict(mid=dict(npar=2_000_000, M=1024, dt=1.0, N=2048, nst=3_000_000), quick=dict(npar=1_000_000, M=768, dt=1.0, N=1024, nst=1_200_000), work=dict(npar=3_000_000, M=1024, dt=0.5, N=2048, nst=3_000_000),
             fine=dict(npar=8_000_000, M=1536, dt=0.5, N=2048, nst=5_000_000))
 
 def build(K, qual='quick', log=print):
@@ -29,16 +29,24 @@ def build(K, qual='quick', log=print):
     gas0 = np.exp(-Rw / (1.8 * hR)) * found.sm((rm * 1.3 - Rw) / (0.45 * rm)) * (1 - K.get('gas_hole', 0.6) * np.exp(-(R / K.get('hole_r', 2.2)) ** 2))
     gas0 = gas0 * np.exp(K.get('gas_lumps', 0.25) * glx.grf(N, 4.0, sd + 71))
     if 'gas_r' in K: gas0 = np.exp(-((R - K['gas_r']) / (0.3 * K['gas_r'])) ** 2)
-    sfm = (K.get('sf_base', 0.25) + S) * found.sm((rm * 1.25 - Rw) / (0.5 * rm))
+    sfm = (K.get('sf_base', 0.25) + S) * found.sm((rm * 1.25 - Rw) / (0.5 * rm)) * (1 - K.get('sf_hole', 1.0) * np.exp(-(R / K.get('sf_hole_r', 3.0)) ** 4))
     t = time.time()
     hk = dict(seed=seed, M=Q['M'], npar=Q['npar'], dt=Q['dt'], bar=bar, nclusters=int(K.get('young', 1.0) * 120000), log=log)
     hk.update(K.get('hist', {}))
-    P, C = dyn.history(S, gas0[::2, ::2], sfm[::2, ::2].astype(np.float32), **hk)
+    r0 = K.get('pull_r0', 6.0)
+    hfile = OUT + 'H_%s.pkl' % K.get('hname', 'x')
+    if K.get('reuse') and os.path.exists(hfile): P, C = pickle.load(open(hfile, 'rb'))
+    else: P, C = dyn.history(S * (r0 / np.maximum(R, r0)) ** K.get('pull_fall', 1.0), gas0[::2, ::2], sfm[::2, ::2].astype(np.float32), **hk)
+    if not K.get('reuse'): pickle.dump((P, C), open(hfile, 'wb'), protocol=4)
     log('history %.0f s' % (time.time() - t))
-    d = glx.design(seed=seed, N=N, hR=hR, rmax=rm, bar=K.get('bar_light', 1.0 if bar else 0.0), bar_len=(bar['half'] * 0.8 if bar else 3.0),
-                   bar_axis=K.get('bar_axis', 0.36), bar_angle=(math.degrees(bar['angle']) if bar else 0.0), bulge=K.get('bulge', 1.0), bulge_r=K.get('bulge_r', 0.55),
-                   bulge_q=K.get('bulge_q', 0.7), hz_old=K.get('hz_old', 0.30), young=K.get('young', 1.0), nstars=Q['nst'], warp=K.get('warp', 0.3))
+    d = glx.design(seed=seed, N=N, hR=hR, rmax=rm, bar=K.get('bar_light', 1.0 if bar else 0.0), bar_len=(bar['half'] * K.get('bar_reach', 0.9) if bar else 3.0),
+                   bar_axis=K.get('bar_axis', 0.30), bar_angle=(math.degrees(bar['angle']) if bar else 0.0), bulge=K.get('bulge', 1.0), bulge_r=K.get('bulge_r', 0.55),
+                   bulge_q=K.get('bulge_q', 0.7), hz_old=K.get('hz_old', 0.20), young=K.get('young', 1.0), nstars=Q['nst'], warp=K.get('warp', 0.3))
     G = dict(d=d, N=N, K=K, S=S)
+    if os.environ.get('GLX_GASPIC'):
+        from PIL import Image
+        g = glx.splat2d(1400, P['x'] * 1.25, P['y'] * 1.25, np.ones(P['x'].size, np.float32)); g = ndi.gaussian_filter(g, 0.7); g /= g[g > 0].mean()
+        Image.fromarray((np.clip(np.log1p(g * 0.6) / np.log1p(12), 0, 1) * 255).astype(np.uint8)[::-1]).save(OUT + 'gas_' + os.environ['GLX_GASPIC'] + '.jpg', quality=88)
     # old light: the smooth cream ground, with the old stars' own broad weak wave under each arm
     Sb = ndi.gaussian_filter(S, 0.5 * N / (2 * EXT))
     disc = np.exp(-Rw / hR) * edge
@@ -50,17 +58,18 @@ def build(K, qual='quick', log=print):
     fine = ndi.gaussian_filter(vol, (0.6, 0.7, 0.7)); coarse = ndi.gaussian_filter(vol, (1.0, 3.0, 3.0))
     wgt = np.clip(coarse / (coarse.mean() * 0.8), 0, 1); vol = wgt * fine + (1 - wgt) * coarse
     gas = vol.sum(0); G['gas2d'] = gas.astype(np.float32)
-    vol *= 1.8 * K.get('dust', 1.0) / gas[(R > 0.2 * rm) & (R < 0.6 * rm)].mean() / (2 * hist.ZH / vol.shape[0])
+    env = K.get('dust_env', 0.35)      # thin gas round the threads: a soft envelope (0.16 kpc), so lanes have body
+    if env > 0: vol = (1 - env) * vol + env * ndi.gaussian_filter(vol, (0.0, 0.10 * N / (2 * EXT), 0.10 * N / (2 * EXT)))
+    vol *= 1.8 / gas[(R > 0.2 * rm) & (R < 0.6 * rm)].mean() / (2 * hist.ZH / vol.shape[0])
     col = vol.sum(0) * (2 * hist.ZH / vol.shape[0]) + 1e-6
     la, lp, lc = K.get('dlaw', (1.3, 0.8, 9.0))
-    vol *= ((col / la) ** lp / (1 + col / lc))[None]
-    G['dust'] = vol.astype(np.float32)
+    vol *= (K.get('dust', 1.0) * (col / la) ** lp / (1 + col / lc))[None]
     # stars from the history's clusters
     G.update(glx.stars_from(dict(x=C['x'], y=C['y'], mass=C['mass'], age=C['age']), d, rng, log))
     # middle-aged stars (0.2 to 1 billion years): a broad pale band along each arm, as fine grain
     nm = int(K.get('mid', 1.0) * Q['nst'] * 0.8)
     Sm = ndi.gaussian_filter(S, 0.3 * N / (2 * EXT))
-    pm = (np.exp(-Rw / (1.25 * hR)) * edge * (0.12 + Sm) ** 1.3 * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
+    pm = (np.exp(-Rw / (1.25 * hR)) * edge * (K.get('mid_base', 0.06) + Sm) ** K.get('mid_pow', 1.8) * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
     idx = rng.choice(pm.size, nm, p=pm)
     mx = X.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N; my = Y.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N
     ml = (1 - rng.random(nm) * (1 - 2000.0 ** -1.5)) ** (-1 / 1.5) * 0.10 * K.get('mid_lum', 1.0)
@@ -84,7 +93,12 @@ def build(K, qual='quick', log=print):
         s2 = (pw >= lo) & (pw < hi)
         if s2.any(): glow += ndi.gaussian_filter(glx.splat2d(N, cl['x'][sel][s2], cl['y'][sel][s2], pw[s2]), rad * pxk) / (rad / 0.035) ** 0.6
     finegas = gas / (ndi.gaussian_filter(gas, 0.25 * pxk) + 0.3 * gas.mean())
-    G['hii'] = (K.get('hii', 1.0) * 0.5 * glow * np.clip(finegas, 0, 5.0) ** 1.8).astype(np.float32)
+    vol *= (K.get('mid_dust', 0.35) + (1 - K.get('mid_dust', 0.35)) * (1 - np.exp(-(R / K.get('mid_dust_r', 1.8)) ** 2)))[None]
+    # the newborn clear the dust round them: glowing gas is seen through a hole, not through its own cloud
+    g0 = np.percentile(glow[glow > 0], 99.0) if (glow > 0).any() else 1.0
+    vol *= (1 / (1 + K.get('clear', 1.5) * ndi.gaussian_filter(glow, 1.0) / g0))[None]
+    G['dust'] = vol.astype(np.float32)
+    G['hii'] = (K.get('hii', 1.0) * 0.5 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 1.2)).astype(np.float32)
     Mz = 256
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
     zw = (0.035 * glx.grf(Mz, 5.0, sd + 90) + 0.02 * glx.grf(Mz, 2.0, sd + 91)) * found.sm(Rm / 3.0) \
@@ -95,11 +109,11 @@ def build(K, qual='quick', log=print):
     return G
 
 KINDS = dict(
-    mw=dict(mw=True, seed=7, hist=dict(bar_q=0.25, feedback=0.6, grav=1.0, arm_v=24.0)),
+    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=3.0, hii=1.0, old_arm=1.8, mid=0.5, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.45, sf_from=0.1)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'
-    K = dict(KINDS[name.split('@')[0]])
+    K = dict(KINDS[name.split('@')[0]]); K['hname'] = name
     for a in sys.argv[3:]:
         k, v = a.split('=', 1)
         if k.startswith('h.'): K['hist'] = {**K.get('hist', {}), k[2:]: eval(v)}

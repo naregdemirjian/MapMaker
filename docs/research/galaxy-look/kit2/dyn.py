@@ -33,7 +33,7 @@ def splat3(M, x, y, vx, vy, nt):
     return s
 
 @nb.njit(parallel=True, fastmath=True)
-def kickdrift(x, y, z, vx, vy, vz, dt, ax, ay, ux, uy, q, fz, Sx, Sy, phi, v0, rc, barA, rb, thb, q0, nu, spin, seed, vrand):
+def kickdrift(x, y, z, vx, vy, vz, qx, qy, stx, sty, dt, ax, ay, ux, uy, q, fz, Sx, Sy, phi, v0, rc, barA, rb, thb, q0, nu, spin, seed, vrand, zdamp):
     """One step. Mesh fields (inertial frame): ax, ay the gas's forces; ux, uy the crowd's motion; q how fast a parcel
     takes it. Sx, Sy: the arms' pull, a map in the pattern's own frame, which is turned by phi."""
     n = x.shape[0]; M = ax.shape[0]; sc = M / (2 * EXT); Ms = Sx.shape[0]; scs = Ms / (2 * EXT)
@@ -63,6 +63,9 @@ def kickdrift(x, y, z, vx, vy, vz, dt, ax, ay, ux, uy, q, fz, Sx, Sy, phi, v0, r
         VX = vx[k]; VY = vy[k]
         if u >= 0 and v >= 0 and u < M - 1 and v < M - 1:
             fx += bil(ax, u, v); fy += bil(ay, u, v)
+            ua = (qx[k] + EXT) * sc - 0.5; va = (qy[k] + EXT) * sc - 0.5      # stirring: a push that neighbours share, carried with the gas
+            if ua >= 0 and va >= 0 and ua < M - 1 and va < M - 1:
+                fx += bil(stx, ua, va); fy += bil(sty, ua, va)
             VX += fx * dt; VY += fy * dt
             qq = bil(q, u, v) + q0
             e = math.exp(-qq * dt)
@@ -71,7 +74,7 @@ def kickdrift(x, y, z, vx, vy, vz, dt, ax, ay, ux, uy, q, fz, Sx, Sy, phi, v0, r
             pz = bil(fz, u, v)
             sgn = 1.0 if z[k] >= 0 else -1.0
             vz[k] += (pz * sgn - nu * nu * z[k]) * dt
-            vz[k] *= math.exp(-dt * (0.02 + 0.5 * (qq - q0)))
+            vz[k] *= math.exp(-dt * (0.003 + zdamp * (qq - q0)))
         else:
             VX += fx * dt; VY += fy * dt
         if vrand > 0:
@@ -108,8 +111,8 @@ def kgrid(M):
 
 def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, spin=-1, v0=220 * KMS, rc=0.5,
             corot=11.0, arm_v=20.0, ramp=60.0, bar=None, bar_q=0.0, bar_corot=None,
-            cs=8.0, visc=1.5, q0=0.004, grav=1.0, sigma0=10.0, hsoft=0.08, gmax=3.0,
-            nclusters=100000, sf_from=0.4, sfpow=1.5, feedback=1.0, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
+            cs=8.0, stir=1.0, stir_every=20.0, visc=1.5, q0=0.004, grav=1.0, sigma0=10.0, hsoft=0.08, gmax=3.0,
+            nclusters=100000, sf_from=0.4, sfpow=1.5, feedback=1.0, fbcap=40.0, zh=0.085, zdamp=0.05, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
     """S: arm field (pattern frame at the end); gas0: where gas starts (map); sfmask: where stars may form (map).
     Returns the parcels and the clusters (place, speed, mass, age) at the end, in the design's frame."""
     rng = np.random.default_rng(seed * 7919 + 13)
@@ -122,7 +125,7 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
     om = spin * v0 / np.sqrt(r * r + rc * rc)
     vi = v_init * KMS
     vx = (-om * y + vi * rng.standard_normal(npar)).astype(np.float32); vy = (om * x + vi * rng.standard_normal(npar)).astype(np.float32)
-    z = (0.05 * rng.standard_normal(npar)).astype(np.float32); vz = (0.003 * rng.standard_normal(npar)).astype(np.float32)
+    z = (zh * rng.standard_normal(npar)).astype(np.float32); vz = (zh * 2 * math.pi / 70.0 * rng.standard_normal(npar)).astype(np.float32)
     omp = spin * v0 / corot
     # the arms' pull: depth arm_v (km/s) squared where S is 1
     Ss = ndi.gaussian_filter(S, S.shape[0] / (2 * EXT) * 0.12)
@@ -146,8 +149,20 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
     cs2 = (cs * KMS) ** 2
     nt = nb.get_num_threads()
     area = (gas0 > gas0.max() * 0.02).sum() * (2 * EXT / Ns) ** 2
+    import sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+    from glx import grf
+    qx = x.copy(); qy = y.copy(); stx = fz; sty = fz; every = max(1, int(round(stir_every / dt)))
     for it in range(nsteps):
         t = it * dt
+        if stir > 0 and it % every == 0:
+            # random speeds of about 7, 5, 3.5, 2.5 km/s at sizes 2, 0.8, 0.3, 0.12 kpc, gained over one renewal
+            ph = np.zeros((M, M), np.float32)
+            for i, (L, v) in enumerate(((2.0, 7.0), (0.8, 5.0), (0.3, 3.5), (0.12, 2.5))):
+                ph += v * KMS * L / (2 * np.pi) * grf(M, L, seed * 1000 + 500 + 10 * it + i, 0.5)
+            ph *= stir / stir_every
+            stx = (-(np.roll(ph, -1, 1) - np.roll(ph, 1, 1)) / (2 * cell)).astype(np.float32); sty = (-(np.roll(ph, -1, 0) - np.roll(ph, 1, 0)) / (2 * cell)).astype(np.float32)
+            qx[:] = x; qy[:] = y
         phi = omp * (t - T); thb = th_end + omb * (t - T)
         g3 = splat3(M, x, y, vx, vy, nt)
         rho = ndi.gaussian_filter(g3[0], 1.0); mx = ndi.gaussian_filter(g3[1], 1.0); my = ndi.gaussian_filter(g3[2], 1.0)
@@ -167,8 +182,8 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
             ax -= np.fft.irfft2(1j * kx * fk, s=(M, M)); ay -= np.fft.irfft2(1j * ky * fk, s=(M, M))
         ax = (ax + fbx).astype(np.float32); ay = (ay + fby).astype(np.float32)
         ramp_f = min(1.0, (t + dt) / ramp)
-        kickdrift(x, y, z, vx, vy, vz, dt, ax, ay, ux.astype(np.float32), uy.astype(np.float32), q, fz, Sx0 * ramp_f, Sy0 * ramp_f, phi,
-                  v0, rc, barA * ramp_f, rb, thb, q0, 2 * math.pi / 70.0, spin, it, vrand * KMS)
+        kickdrift(x, y, z, vx, vy, vz, qx, qy, stx, sty, dt, ax, ay, ux.astype(np.float32), uy.astype(np.float32), q, fz, Sx0 * ramp_f, Sy0 * ramp_f, phi,
+                  v0, rc, barA * ramp_f, rb, thb, q0, 2 * math.pi / 70.0, spin, it, vrand * KMS, zdamp)
         if cx.size: stars_step(cx, cy, cvx, cvy, dt, Sx0, Sy0, phi, v0, rc, barA, rb, thb, 0.5)
         # star birth: in dense gas, the likelier the denser; where the design lets stars form
         if t >= sf_from * T:
@@ -194,7 +209,7 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
                 s2 = sel & (age >= a0) & (age < a1)
                 if not s2.any(): continue
                 o = np.zeros((M, M), np.float32)
-                np.add.at(o, (np.clip(((cy[s2] + EXT) * pxk).astype(int), 0, M - 1), np.clip(((cx[s2] + EXT) * pxk).astype(int), 0, M - 1)), np.minimum(cm[s2], 300.0) ** 0.8)
+                np.add.at(o, (np.clip(((cy[s2] + EXT) * pxk).astype(int), 0, M - 1), np.clip(((cx[s2] + EXT) * pxk).astype(int), 0, M - 1)), np.minimum(cm[s2], fbcap) ** 0.8)
                 sg = (0.035 + 0.008 * (a0 + 2)) * pxk
                 pot += ndi.gaussian_filter(o, sg) * (2 * np.pi * sg * sg) ** 0.5
             k = feedback * (4.0 * KMS) ** 2
