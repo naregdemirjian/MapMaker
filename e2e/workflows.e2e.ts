@@ -4806,7 +4806,7 @@ try {
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('map_space').some((m: any) => m.kind === 'space')), false);
   });
 
-  await h.step('The solar system: the planets where they are on the date viewed, moving as the date changes; true or compressed distances; a planet\'s panel; side by side, a planet held and its holder over it; undone', async () => {
+  await h.step('The solar system: the planets where they are on the date viewed, moving as the date changes; true or compressed distances; a planet\'s panel; side by side, no body on another, turned about its middle, a planet held and its holder over it; undone', async () => {
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-solar').check();
@@ -4896,14 +4896,69 @@ try {
     assert.ok(psun[0] < pearth[0] - (await hook<number>('starRadius', 0)) * 0.5, 'the Sun\'s disc off to the left');
     assert.ok((await hook<number>('starRadius', 0)) > (await hook<number>('starRadius', 5)) * 6, 'the Sun far larger than Jupiter');
     await h.screenshot('solar-poster');
-    // As drawn to read well (D133): the Sun at the left, the planets in a row at even steps, the Moon below the Earth.
+    // (D5000) No body on another, Saturn with its rings; turned by a right-drag about the middle of the view, the row stays whole.
+    const body = async (id: number) => { const p = await hook<[number, number]>('starToPage', id); return { x: p[0], y: p[1], r: (await hook<number>('starRadius', id)) ?? 0 }; };
+    const inLine = () => Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(body));
+    type Body = Awaited<ReturnType<typeof body>>;
+    const gapsOf = (bodies: Body[]) => { const wide = (i: number) => bodies[i].r * (i === 6 ? 2.3 : 1); return bodies.slice(1).map((b, i) => b.x - wide(i + 1) - bodies[i].x - wide(i)); };
+    const posterGaps = gapsOf((await inLine()).slice(0, 9));
+    assert.ok(posterGaps.every((g) => g > 2 && Math.abs(g - posterGaps[1]) < 1.5), `the same gap between every two (${posterGaps.map((g) => g.toFixed(1)).join(', ')})`);
+    const canvas = (await page.getByTestId('map-canvas').boundingBox())!, mid = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
+    const turned = () => page.evaluate(() => (window as any).__mapmaker.store.camera.rotation as number);
+    await page.mouse.move(mid[0] + 300, mid[1] + 150);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(mid[0] - 100, mid[1] + 320, { steps: 12 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(200);
+    assert.ok(Math.abs(await turned()) > 45, `turned by the drag (${await turned()})`);
+    const upright = await Promise.all([1, 3, 5, 6, 8].map(body));
+    for (const b of upright) assert.ok(b.x - b.r >= canvas.x && b.x + b.r <= canvas.x + canvas.width && b.y - b.r >= canvas.y && b.y + b.r <= canvas.y + canvas.height, `in view however it is turned (${JSON.stringify(b)})`);
+    const cross = (upright[4].x - upright[0].x) * (mid[1] - upright[0].y) - (upright[4].y - upright[0].y) * (mid[0] - upright[0].x), long = Math.hypot(upright[4].x - upright[0].x, upright[4].y - upright[0].y);
+    assert.ok(Math.abs(cross / long) < 1, `the row still through the middle of the view (${(cross / long).toFixed(2)} pixels off)`);
+    await h.screenshot('solar-turned');
+    // Mars brought to the middle, closed in on and turned: it stays where it is.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
+    await page.waitForTimeout(200);
+    const marsHome = await body(4);
+    await page.mouse.dblclick(marsHome.x, marsHome.y);
+    await page.waitForTimeout(300);
+    const marsMid = await body(4);
+    assert.ok(Math.hypot(marsMid.x - mid[0], marsMid.y - mid[1]) < 2 && Math.abs(marsMid.r / marsHome.r - 1) < 0.01, `Mars brought to the middle (${JSON.stringify([marsMid, mid])})`);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 3 }); });
+    await page.waitForTimeout(300);
+    const marsNear = await body(4);
+    assert.ok(Math.hypot(marsNear.x - mid[0], marsNear.y - mid[1]) < 2 && Math.abs(marsNear.r / marsHome.r - 8) < 0.1, 'eight times as large, still in the middle');
+    await page.mouse.move(mid[0] + 300, mid[1] + 150);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(mid[0] + 60, mid[1] + 330, { steps: 12 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(200);
+    const marsTurned = await body(4);
+    assert.ok(Math.abs(await turned()) > 20 && Math.hypot(marsTurned.x - marsNear.x, marsTurned.y - marsNear.y) < 1 && Math.abs(marsTurned.r / marsNear.r - 1) < 0.01, `Mars where it was, as large (${JSON.stringify([marsNear, marsTurned])})`);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setCamera({ ...s.camera, zoom: 0, rotation: 0, target: undefined }); });
+    // As drawn to read well (D133): the Sun at the left, the planets in a row, the same gap between every two, the Moon below the Earth.
     await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-sizes').selectOption('styled');
     await page.getByTestId('solar-row-moons').selectOption('all');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.sizes === 'styled'; });
     await page.waitForTimeout(300);
+    const gaps = gapsOf(await inLine());
+    assert.ok(gaps.every((g) => g > 5 && Math.abs(g - gaps[0]) < 1.5), `the same gap between every two (${gaps.map((g) => g.toFixed(1)).join(', ')})`);
+    const evenly = await body(3), itsMoon = await body(31);
+    assert.ok(Math.abs(itsMoon.x - evenly.x) < 1 && itsMoon.y - itsMoon.r > evenly.y + evenly.r, 'the Moon below the Earth, clear of it');
+    // No overlapping off (D5000): every body exactly at its place, a step on from the one before; on again, as it was.
+    await (await h.quiet('solar-row-open')).click();
+    assert.equal(await page.getByTestId('solar-row-apart').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('solar-row-apart').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.apart === false; });
+    await page.waitForTimeout(300);
     const row = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 31].map((id) => hook<[number, number]>('starToPage', id)));
+    await page.getByTestId('solar-row-apart').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row?.apart === true; });
+    await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs((await body(3)).x - evenly.x) < 1, 'on again: as it was');
     const step = row[2][0] - row[1][0];
     for (let i = 1; i <= 9; i++) {
       assert.ok(Math.abs(row[i][1] - row[0][1]) < 1, `body ${i} in the row`);
@@ -4939,26 +4994,35 @@ try {
     assert.ok(Math.abs(ratio - 30.07 / 9.537) < 0.08, `Neptune three times as far as Saturn (${ratio.toFixed(2)})`);
     const shownNames = await page.evaluate(() => (window as any).__mapmaker.spaceNames() as string[]);
     assert.ok(shownNames.includes('Titan') && !shownNames.includes('Io'), `only the moons chosen: ${shownNames.filter((n) => ['Io', 'Titan', 'Moon'].includes(n)).join(', ')}`);
-    // How large and how far apart (D216): every body twice as large; then Fit screen for the spacing (the row from the
-    // Sun to Pluto across the screen, the sizes kept) and for the sizes (as large as they can be without touching).
-    const body = async (id: number) => ({ x: (await hook<[number, number]>('starToPage', id))[0], r: (await hook<number>('starRadius', id)) ?? 0 });
+    const clear = (bodies: Body[], when: string) => gapsOf(bodies).forEach((g, i) => assert.ok(g > 0, `${when}: bodies ${i} and ${i + 1} apart (${g.toFixed(1)})`));
+    clear(await inLine(), 'true sizes and distances');
+    // How large and how far apart (D216, D5000): every body twice as large; then, closed in on, the spacing fitted (the
+    // row from the Sun to Pluto across the screen, the sizes kept) and the sizes (as large as fit without touching).
     const jupiter0 = (await body(5)).r;
     await (await h.quiet('solar-row-open')).click();
     await page.getByTestId('solar-row-size').fill(String(Math.round(Math.log10(2) * 100)));
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return Math.abs(JSON.parse(s.world.get('map_space', s.spaceId).settings).space.row.scale - 2) < 0.01; });
     await page.waitForTimeout(200);
     assert.ok(Math.abs((await body(5)).r / jupiter0 - 2) < 0.05, 'twice as large');
+    clear(await inLine(), 'twice as large');
+    assert.ok(await page.getByTestId('solar-row-gap-fit').isDisabled(), 'seen whole, the row fits');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, zoom: 0.5 }); });
+    await page.waitForTimeout(200);
+    const jupiter1 = (await body(5)).r;
+    assert.ok(jupiter1 / jupiter0 > 2.5, 'closed in on, larger still');
     await page.getByTestId('solar-row-gap-fit').click();
     await page.waitForTimeout(300);
+    clear(await inLine(), 'the spacing fitted');
     const box = (await page.getByTestId('map-canvas').boundingBox())!;
     const sunB = await body(0), plutoB = await body(9);
     assert.ok(sunB.x - sunB.r >= box.x - 1 && plutoB.x + plutoB.r <= box.x + box.width + 1, `the row on the screen (${sunB.x - sunB.r} to ${plutoB.x + plutoB.r} in ${box.x} to ${box.x + box.width})`);
     assert.ok((plutoB.x + plutoB.r) - (sunB.x - sunB.r) > box.width * 0.85, 'across the screen');
-    assert.ok(Math.abs((await body(5)).r / jupiter0 - 2) < 0.05, 'the sizes kept');
+    assert.ok(Math.abs((await body(5)).r / jupiter1 - 1) < 0.05, 'the sizes kept');
     await page.getByTestId('solar-row-size-fit').click();
     await page.waitForTimeout(300);
-    const inRow = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(body));
-    for (let i = 1; i < inRow.length; i++) assert.ok(inRow[i - 1].x + inRow[i - 1].r <= inRow[i].x - inRow[i].r + 0.5, `bodies ${i - 1} and ${i} apart`);
+    const inRow = await inLine();
+    clear(inRow, 'the sizes fitted');
+    assert.ok(inRow[0].x - inRow[0].r >= box.x && inRow[9].x + inRow[9].r <= box.x + box.width && inRow[9].x + inRow[9].r - inRow[0].x + inRow[0].r > box.width * 0.85, 'the whole row across the screen');
     await h.screenshot('solar-row-fitted');
     await page.locator('[data-testid=solar-row-dialog] .modal-actions button').click();
     // The planets as photographed (D191): chosen in the look, credited.
@@ -8594,6 +8658,10 @@ try {
     await page.keyboard.press('Escape');
     await stage.waitFor({ state: 'detached' });
     await page.getByTestId('loop-bar').waitFor();
+    // (On the map each moment is drawn as another picture: it once stood still there while its time ran.)
+    await page.getByTestId('loop-play').click();
+    const drawnAt = async (share: number) => { await page.getByTestId('loop-slider').fill(String(Number((Number(await page.getByTestId('loop-slider').getAttribute('max')) * share).toFixed(6)))); await page.waitForTimeout(300); return await store('s.renderer.mediaSeconds') as number; };
+    assert.ok((await drawnAt(0.7)) - (await drawnAt(0.3)) > 0.1, 'the change moves on the map');
     // An event that changes no border says so.
     await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; const id = s.execute((w: any) => m.bench.commands.createEvent(w, { name: 'A death', start: s.time })); s.set({ selection: { kind: 'event', id } }); });
     await page.getByTestId('event-no-change').waitFor();
@@ -8601,6 +8669,123 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, designAll: null }));
     while ((await steps()) > before) { const n = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === n; i++) await page.waitForTimeout(50); await h.saved(); }
     assert.equal(await store(`s.world.get('meta', 'change_look') ?? null`), null);
+    await page.getByTestId('studio-history').click();
+  });
+
+  await h.step('Looks of border changes with names (D7004): one made on the page, worn by the whole project and five events, given three ways; changed for all, one keeping its own; as the look again; where it is used; the Library; a shot; deleted; undone, redone, opened again', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await store('s.journal.head')) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    // Two countries, and five years in which one takes land of the other; a sixth event that changes nothing.
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, vec = (lon: number, lat: number) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
+      const ring = (x: number, y: number) => [[x, y], [x + 3, y], [x + 3, y + 3], [x, y + 3]].map(([a, b]) => vec(a, b)), base = { spaceId: s.spaceId, layerId: s.layerId, snap: 1e-7 };
+      const layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition'); base.layerId = layer.id; s.set({ layerId: layer.id, selection: null, multi: null, designAll: null });
+      const one = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Looks One', color: '#aa3333' }));
+      const at = (year: number) => ({ day: Math.round((year - 1970) * 365.2425), ms: 0 });
+      const ev = [0, 1, 2, 3, 4].map((i) => { const id = s.execute((w: any) => cmd.createEvent(w, { name: `Looks change ${i}`, start: at(1800 + i) })); s.execute((w: any, e: any) => cmd.paintTerritory(w, e, { ...base, ring: ring(-140 + 4 * i, -40), value: one, mode: { kind: 'new', eventId: id } })); return id as string; });
+      const none = s.execute((w: any) => cmd.createEvent(w, { name: 'Looks nothing', start: at(1802) }));
+      return { ev, none: none as string };
+    });
+    const { ev } = made, choose = async (id: string) => { await page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: x }, multi: null }), id); await page.getByTestId('event-look').waitFor(); };
+    const of = async (id: string) => JSON.parse(await store(`s.world.get('event', ${JSON.stringify(id)}).presentation`) as string);
+    const part = (id: string) => page.getByTestId('look-strip').getByTestId(`part-${id}`).click();
+    const row = (name: string) => page.getByTestId(`library-look-${name}`);
+    // The Library is the first of the lists; from it, the whole map's border changes; a front line and a rough edge set; kept under a name.
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('dock-tab-library').first().click();
+    await page.getByTestId('library-changes').click();
+    await part('front'); await page.getByTestId('change-front-dash').selectOption('dotted');
+    await part('edge'); await page.getByTestId('change-roughness').fill('60'); await page.keyboard.press('Enter');
+    await page.getByTestId('change-new').click();
+    await page.keyboard.type('Dropped'); await page.keyboard.press('Escape');
+    assert.equal(await store(`s.world.all('meta').filter((r) => r.key.startsWith('look:')).length`), 0, 'Escape makes none');
+    await page.getByTestId('change-new').click();
+    await page.getByTestId('change-new-name').fill('Slow advance'); await page.keyboard.press('Enter');
+    await row('Slow advance').waitFor();
+    const id = (await store(`s.world.all('meta').find((r) => r.key.startsWith('look:')).key.slice(5)`)) as string, card = page.getByTestId(`change-look-${id}`), project = async () => JSON.parse(await store(`s.world.get('meta', 'change_look').value`) as string);
+    assert.deepEqual(await project(), { look: 'clean', set: { roughness: 0.6, front: { dash: 'dotted' } }, wears: id });
+    assert.equal(await card.getAttribute('aria-pressed'), 'true');
+    // Given: by its picture, by the list in the head, and dragged from the Library onto the row of an event (its list comes forward under the pointer).
+    await choose(ev[0]); await card.click();
+    await choose(ev[1]); await page.getByTestId('event-look').selectOption(`look:${id}`);
+    for (const i of [2, 3, 4]) {
+      await page.getByTestId('dock-tab-library').first().click();
+      const from = (await row('Slow advance').boundingBox())!;
+      await page.mouse.move(from.x + 60, from.y + 16); await page.mouse.down(); await page.mouse.move(from.x + 80, from.y + 30, { steps: 3 });
+      // (The Events tab is out of sight in the narrow group: held over its », the list comes forward.)
+      const t = (await page.getByTestId('dock-menu-library').boundingBox())!; await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 4 });
+      const to = page.getByTestId(`event-row-Looks change ${i}`).first(); await to.waitFor(); await to.scrollIntoViewIfNeeded();
+      const r = (await to.boundingBox())!; await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 }); await page.mouse.up();
+    }
+    assert.deepEqual(await Promise.all(ev.map(async (e) => (await of(e)).wears)), ev.map(() => id), 'all five wear it');
+    for (const e of ev) assert.deepEqual(await of(e), { ...(await of(e)), look: 'clean', lookSet: { roughness: 0.6, front: { dash: 'dotted' } }, wears: id });
+    // One that changes no border takes none, and it is said why.
+    const nothing = page.getByTestId('event-row-Looks nothing').first(); await nothing.scrollIntoViewIfNeeded();
+    await choose(ev[0]);
+    const c = (await card.boundingBox())!, n = (await nothing.boundingBox())!;
+    await page.mouse.move(c.x + 20, c.y + 20); await page.mouse.down(); await page.mouse.move(c.x - 30, c.y + 30, { steps: 3 }); await page.mouse.move(n.x + n.width / 2, n.y + n.height / 2, { steps: 4 }); await page.mouse.up();
+    await page.getByText('This event changes no border of this map.').first().waitFor();
+    assert.ok(!(await of(made.none)).wears);
+    // Changed for all from one of them, while it plays: one step. One has its own way in one thing, and keeps it.
+    await page.getByTestId('look-change').selectOption('all');
+    await h.saved(); const at = await steps();
+    await part('front'); await page.getByTestId('change-front-width').fill('6'); await page.keyboard.press('Enter'); await h.saved();
+    assert.equal(await steps(), at + 1);
+    for (const e of ev) assert.equal((await of(e)).lookSet.front.width, 6);
+    assert.equal((await project()).set.front.width, 6);
+    await choose(ev[1]);
+    assert.equal(await page.getByTestId('look-change').inputValue(), 'this', 'another event chosen: it alone again');
+    await page.getByTestId('change-front-glow').fill('30'); await page.keyboard.press('Enter');
+    await page.getByTestId('look-changed').waitFor();
+    // From the Library: the look itself; who wears it; to one of them by a press.
+    await page.getByTestId('dock-tab-library').first().click(); await row('Slow advance').click();
+    await page.getByTestId('look-used').waitFor();
+    assert.equal(await page.getByTestId('look-used-event').count(), 5);
+    await page.getByTestId('change-front-width').fill('4'); await page.keyboard.press('Enter');
+    await h.screenshot('looks-with-names');
+    assert.deepEqual([(await of(ev[0])).lookSet.front, (await of(ev[1])).lookSet.front], [{ dash: 'dotted', width: 4 }, { dash: 'dotted', width: 4, glow: 30 }]);
+    // On the map with nothing chosen: a real change, named; the next one by the arrow.
+    await page.evaluate(() => (window as any).__mapmaker.store.setTime({ day: Math.round((1800.5 - 1970) * 365.2425), ms: 0 }));
+    await page.getByTestId('stage-on-map').click();
+    await page.getByTestId('stage-plays').getByText('Looks change 1').waitFor();
+    await page.getByTestId('stage-date-on').click(); await page.getByTestId('stage-plays').getByText('Looks change 2').waitFor();
+    await page.getByTestId('stage-date-back').click(); await page.getByTestId('stage-plays').getByText('Looks change 1').waitFor();
+    await page.getByTestId('stage-alone').click();
+    await page.getByTestId('look-used-event').nth(1).click();
+    assert.equal(await page.getByTestId('looks-name').innerText(), 'Looks change 1');
+    await page.getByTestId('look-again').click();
+    assert.deepEqual((await of(ev[1])).lookSet.front, { dash: 'dotted', width: 4 });
+    // Taken off one; a copy; its name; the look deleted: what wore it looks the same.
+    await row('Slow advance').click();
+    await page.getByTestId('look-used-event').nth(4).locator('xpath=..').getByTestId('look-used-off').click();
+    assert.equal((await of(ev[4])).look, undefined);
+    await page.getByTestId('look-dots').click(); await page.getByTestId('look-copy-new').click(); await row('Slow advance 2').waitFor();
+    await page.getByTestId('look-dots').click(); await page.getByTestId('look-rename').click(); await page.getByTestId('look-name-input').fill('Raid'); await page.keyboard.press('Enter'); await row('Raid').waitFor();
+    await page.getByTestId('library-search').fill('slow'); await row('Raid').waitFor({ state: 'detached' }); await page.getByTestId('library-search').fill('');
+    // (A shot wears one by the list of its Transitions.)
+    const shot = await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, B = m.bench; const id = s.execute((w: any) => B.commands.createSequence(w, 'Looks shot', { ...B.defaultShot(s.spaceId, { lon: 10, lat: 48, zoom: 1, rotation: 0, projection: 'equirectangular' }, s.time, s.time, 24, 1) })); s.set({ shotId: id, shotFrame: 0, mode: 'present' }); return id as string; });
+    await page.getByTestId('shot-editor').waitFor(); await shotGroup('Transitions');
+    await page.getByTestId('transition-look').selectOption({ label: 'Slow advance' });
+    const worn = async () => JSON.parse(await store(`s.world.get('sequence', ${JSON.stringify(shot)}).settings`) as string).transitions;
+    assert.deepEqual([(await worn()).wears, (await worn()).front.width, (await worn()).front.dash, (await worn()).roughness], [id, 4, 'dotted', 0.6]);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'world', shotId: null })); await page.getByTestId('studio-looks').click();
+    const values = async () => { const strip = (o: any) => { const { wears: _w, ...x } = o; return x; }; return [strip(await project()), strip(await worn()), ...(await Promise.all(ev.map(async (e) => strip(await of(e)))))]; }, same = await values();
+    await row('Slow advance').click({ button: 'right' }); await page.getByTestId('look-delete').click(); await row('Slow advance').waitFor({ state: 'detached' });
+    assert.deepEqual(await values(), same); assert.equal((await of(ev[0])).wears, undefined);
+    await page.getByTestId('undo').click(); await row('Slow advance').waitFor(); assert.equal((await of(ev[0])).wears, id);
+    await page.getByTestId('redo').click(); await row('Slow advance').waitFor({ state: 'detached' });
+    await page.getByTestId('undo').click(); await row('Slow advance').waitFor(); await h.saved();
+    // Opened again: the same.
+    await page.evaluate(async () => { const s = (window as any).__mapmaker.store; await s.openProject(s.projectId); });
+    await page.waitForFunction((x) => !!(window as any).__mapmaker.store.world?.get('meta', `look:${x}`), id);
+    assert.deepEqual(await values(), same); assert.equal((await of(ev[0])).wears, id);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, designAll: null }));
+    while ((await steps()) > before) { const k = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === k; i++) await page.waitForTimeout(50); await h.saved(); }
+    assert.equal(await store(`s.world.all('meta').filter((r) => r.key.startsWith('look:') || r.key === 'change_look').length`), 0);
     await page.getByTestId('studio-history').click();
   });
 

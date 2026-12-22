@@ -57,6 +57,12 @@ export function withTabAfter(l: DockLayout, after: PanelId, tab: PanelId): DockL
   const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(after) ? { ...x, panels: [...x.panels.slice(0, x.panels.indexOf(after) + 1), tab, ...x.panels.slice(x.panels.indexOf(after) + 1)] } : x);
   return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
 }
+/** (D7004) A layout with a tab put first in the group that holds another, if it is nowhere and that one is somewhere. */
+export function withTabFirst(l: DockLayout, beside: PanelId, tab: PanelId): DockLayout {
+  if (holderOf(l, tab) || !holderOf(l, beside)) return l;
+  const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(beside) ? { ...x, panels: [tab, ...x.panels] } : x);
+  return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
+}
 export const canFoldGroup = (panels: PanelId[], page: string): boolean => !panels.includes(VIEWER) || page === 'timeline';
 
 /** The groups not folded away (D501): those of a folded column are out of sight. */

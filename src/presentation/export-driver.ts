@@ -38,7 +38,7 @@ import type { SkyLook } from '../space/sky-look.ts';
 import { SpaceRenderer } from '../space/space-renderer.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
 import { loadExoplanets } from '../space/exoplanets.ts';
-import { spaceScene } from '../space/scene.ts';
+import { spaceScene, spaceReach } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../space/galaxy-look.ts';
@@ -255,7 +255,7 @@ export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; b
 
 /** The shot's transition settings for one frame, as the renderer takes them. */
 export function transitionOptions(shot: ShotSettings, frame: number) {
-  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0) };
+  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps) };
 }
 
 /** The basemap a shot's world shows (loaded on first use), or null. */
@@ -618,7 +618,7 @@ let spaceRenderer: SpaceRenderer | null = null;
  */
 export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engine: Engine, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number, finish = true, frames: GalaxyFrames | null = null, bare = false): void {
   const t = timeAt(shot, frame);
-  const settings = spaceSettingsOf(world.get('map_space', shot.spaceId));
+  const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId));
   const scene = spaceScene(settings, t);
   const look = settings?.look;
   // A galaxy (D434): its render where the shot looks at it flat, else in three dimensions (its flat picture where the
@@ -627,7 +627,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
   const flat = render && isPictureCamera(camera) ? render : null;
-  const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, scene.radius, !!look?.chart || !!scene.row);
+  const view = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row);
   const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
   const transparent = bare || (all ? shot.transparent : !def.background);
   // (bare, D910: an SVG frame's marks over its picture of the galaxy: no sky and no galaxy.)

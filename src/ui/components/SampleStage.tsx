@@ -6,16 +6,16 @@ import { useEffect, useRef } from 'react';
 import { useStore, store } from '../store.ts';
 import { MapRenderer, type PassName } from '../../render-engine/map-renderer.ts';
 import { makeView, lonLatToScreen, type View } from '../../render-engine/camera.ts';
-import { fullLook, projectChangeLook, type ChangeLook } from '../../presentation/change-look.ts';
+import { projectChangeLook, type ChangeLook } from '../../presentation/change-look.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { stageClock, type StageClock } from '../stage-clock.ts';
-import { eventScene, sampleScene, sceneAt, scenePace, lookNow, maskOf, worldWithLook, type Scene } from '../look-samples.ts';
-import { BACKGROUNDS, PALE_LAND, changeSubject, lookedAt, stageSettings } from '../change-stage.ts';
-import { LoopBar } from './LoopBar.tsx';
+import { eventScene, sampleScene, sceneAt, scenePace, maskOf, worldWithLook, type Scene } from '../look-samples.ts';
+import { BACKGROUNDS, PALE_LAND, changeSubject, frameChange, eventPlayed, lookedAt, lookShown, stageSettings } from '../change-stage.ts';
+import { LoopBar, MapLoop } from './LoopBar.tsx';
 import { KeptFrames, SLOW_MS } from '../kept-frames.ts';
 
-/** A part of an example under the pointer: its key, its words, and what a press does. */
-export interface Under { key: string; words: string; press: () => void }
+/** A part of an example under the pointer: its key, its words, and what a press does. `passes`: a thin thing that moves, hard to hit. */
+export interface Under { key: string; words: string; press: () => void; passes?: boolean }
 /** An example as the stage plays it. `sig`: what it looks like, but for the moment. */
 export interface Example {
   sig: string;
@@ -37,7 +37,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     const el = box.current!, c = canvas.current!, ctx = c.getContext('2d')!, last = document.createElement('canvas');
     let raf = 0, before = performance.now(), drawn = '', lit = '', kept = false, pointer: [number, number] | null = null, under: Under | null = null;
     const times: number[] = [], film = new KeptFrames();
-    let slow = 0, slowFor = '', met = 0, filming = false, litAgain = 0;
+    let slow = 0, slowFor = '', met = 0, filming = false, litAgain = 0, passed: { by: Under; at: number } | null = null;
     // (The first two are slower than those after them: what is worked out once.)
     const slowed = (ms: number) => { if (ms > 0 && ++met > 2) slow = 0.7 * slow + 0.3 * ms; };
     const frame = (now: number) => {
@@ -79,6 +79,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
       const t1 = performance.now();
       const sh = sheet.current!, t = tag.current!;
       under = pointer && ex.under && back === 0 ? ex.under(pointer[0], pointer[1], W, H, at, sh) : null;
+      if (under?.passes) passed = { by: under, at: t1 };
       litAgain = now + 3 * (performance.now() - t1);
       sh.hidden = !under;
       t.hidden = !under;
@@ -92,12 +93,13 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     raf = requestAnimationFrame(frame);
     const place = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
     const move = (e: PointerEvent) => { pointer = place(e); }, off = () => { pointer = null; };
-    const press = (e: PointerEvent) => { if (e.button === 0) under?.press(); };
+    // (A front that runs across is still the one meant a moment after it has passed under the pointer.)
+    const press = (e: PointerEvent) => { if (e.button === 0) (clock.playing && passed && performance.now() - passed.at < 350 ? passed.by : under)?.press(); };
     c.addEventListener('pointermove', move); c.addEventListener('pointerleave', off); c.addEventListener('pointerdown', press);
     return () => { film.clear(); clock.setReady(1); cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', off); c.removeEventListener('pointerdown', press); };
   }, [clock]);
   return (
-    <div className="sample-stage" ref={box} data-testid={testId}>
+    <div className="sample-stage plan-away" ref={box} data-testid={testId}>
       <canvas ref={canvas} data-testid={`${testId}-canvas`} />
       <canvas ref={sheet} className="sample-lit" hidden aria-hidden="true" />
       <div ref={tag} className="look-hover-tag" hidden data-testid="stage-tag" />
@@ -151,7 +153,7 @@ function drawPeaks(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void {
 
 const open = (part: string) => () => store.set({ lookPart: part });
 const PARTS: Record<'front' | 'behind' | 'ahead', Under> = {
-  front: { key: 'front', words: 'Front line', press: open('front') },
+  front: { key: 'front', words: 'Front line', press: open('front'), passes: true },
   behind: { key: 'behind', words: 'Land behind', press: open('behind') },
   ahead: { key: 'ahead', words: 'Land ahead: the edge', press: open('edge') },
 };
@@ -190,7 +192,7 @@ function underChange() {
       }
       return gain && lose && moves;
     };
-    const part = near(i, 3) ? 'front' : v[i] === 255 ? 'behind' : 'ahead', want = part === 'behind' ? 255 : 0;
+    const part = near(i, stageClock.playing ? 7 : 3) ? 'front' : v[i] === 255 ? 'behind' : 'ahead', want = part === 'behind' ? 255 : 0;
     if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; }
     const sc2 = sheet.getContext('2d')!, img = sc2.createImageData(w, h), out = img.data;
     for (let p = 0; p < v.length; p++) {
@@ -206,8 +208,8 @@ function underChange() {
 function changeExample(under: ReturnType<typeof underChange>, kept: { key: string; scene: Scene | null }): Example | null {
   const s = store, sub = changeSubject(s), w = s.world;
   if (!sub || !w || !s.engine) return null;
-  const now = lookNow(w, sub.event), pointed = lookedAt.look, look = pointed ?? now.look;
-  const seconds = pointed && !sub.event ? fullLook(pointed).seconds : now.seconds;
+  const now = lookShown(w, sub), pointed = lookedAt.look, look = pointed ?? now.look;
+  const seconds = pointed?.set.seconds ?? now.seconds;
   const what = sub.event ? `${w.revision}|${s.spaceId}|${s.engine.revision}|${s.basemap ? 1 : 0}` : `${stageSettings.sample}|${stageSettings.colours}`;
   const sig = `${sub.event ?? ''}|${what}|${JSON.stringify(look)}|${seconds}|${stageSettings.background}`;
   if (kept.key !== sig) {
@@ -231,7 +233,21 @@ export function ChangeStage() {
   const s = useStore();
   const under = useRef<ReturnType<typeof underChange>>(null!), kept = useRef<{ key: string; scene: Scene | null }>({ key: '', scene: null });
   under.current ??= underChange();
-  const sub = changeSubject(s), key = `${sub?.event ?? ''}|${s.spaceId}`;
+  const sub = changeSubject(s), key = `${sub?.event ?? ''}|${sub?.look ?? ''}|${s.spaceId}`;
   useEffect(() => { stageClock.play(true); stageClock.restart(); }, [key]);
   return <SampleStage example={() => changeExample(under.current, kept.current)} clock={stageClock} testId="change-stage" />;
+}
+
+/** (D7003, D7004) A real change played on the map: the event's chosen, or with nothing chosen the next one after the date viewed. */
+export function ChangeOnMap() {
+  const s = useStore(), id = eventPlayed(s), free = !s.selection, first = useRef(true);
+  useEffect(() => {
+    if (!id) return;
+    if (first.current) stageClock.play(true);
+    stageClock.restart();
+    // (Come to by itself, the map is brought to it: wholly at first, then only where it is out of view.)
+    if (free) frameChange(id, !first.current);
+    first.current = false;
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return id ? <MapLoop clock={stageClock} /> : null;
 }

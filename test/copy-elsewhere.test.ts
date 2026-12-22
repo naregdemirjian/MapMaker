@@ -2,7 +2,7 @@
 // choosing; a copy made there before replaced; the projects folder and the project's own refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readdirSync, mkdirSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readdirSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ProjectRegistry } from '../src/server/projects.ts';
@@ -21,7 +21,13 @@ test('the whole project is copied elsewhere, opens there, and a second copy repl
     db.commit(r1.label, r1.diffs, db.journalState().head);
     db.createVersion('Kept');
     db.backupNow();
+    // (D11001) Its own pictures, kept planets and linked files go with it, there and in a duplicate.
+    for (const d of ['assets', 'foundations', 'reliefs', 'linked']) { mkdirSync(join(db.dir, d)); writeFileSync(join(db.dir, d, 'one.bin'), d); }
     const out = reg.copyTo(id, stick);
+    for (const d of ['assets', 'foundations', 'reliefs', 'linked']) assert.ok(existsSync(join(out.dir, d, 'one.bin')), d);
+    const twin = reg.duplicate(id);
+    for (const d of ['assets', 'foundations', 'reliefs', 'linked']) assert.ok(existsSync(join(twin.dir, d, 'one.bin')), `duplicate: ${d}`);
+    reg.remove(twin.id);
     assert.equal(out.dir, join(stick, 'Atlas.mapmaker'));
     assert.equal(out.replaced, false);
     assert.ok(existsSync(join(out.dir, 'project.db')));

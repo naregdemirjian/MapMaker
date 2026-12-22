@@ -7,6 +7,7 @@ import { DEFAULT_BORDER, type BorderStyle } from './border-look.ts';
 import type { CountryLabel } from './label-style.ts';
 import { GRAPHIC_TEMPLATES } from '../presentation/graphic-style.ts';
 import { TRANSITION_LOOKS } from '../presentation/sequence.ts';
+import type { ChangeLook } from '../presentation/change-look.ts';
 
 export type FolderId = 'countries' | 'borders' | 'labels' | 'graphics' | 'transitions' | 'saved';
 
@@ -28,7 +29,7 @@ export type EffectItem =
   | { id: string; folder: 'borders'; name: string; note: string; patch: Partial<BorderStyle> }
   | { id: string; folder: 'labels'; name: string; note: string; patch: CountryLabel }
   | { id: string; folder: 'graphics'; name: string; note: string; template: string }
-  | { id: string; folder: 'transitions'; name: string; note: string; look: string }
+  | { id: string; folder: 'transitions'; name: string; note: string; look: string; /** (D7004) One's own, with a name. */ own?: { id: string; value: ChangeLook } }
   | { id: string; folder: 'saved'; name: string; note: string; look: CountryLook };
 
 const COUNTRY_NOTES: Record<EffectKind, string> = {
@@ -76,14 +77,20 @@ const LABELS: Array<{ id: string; name: string; note: string; patch: CountryLabe
   { id: 'hidden', name: 'Hidden', note: 'No label', patch: { hidden: true } },
 ];
 
-/** Every effect, by folder, with the looks kept under names (D185) in "Saved by you". */
-export function catalogue(presets: LookPreset[] = []): EffectItem[] {
+type ChangeItem = Extract<EffectItem, { folder: 'transitions' }>;
+/** A look of changes as something to give: a ready-made one, or (D7004) one's own. */
+export const changeItem = (id: string): ChangeItem => { const t = TRANSITION_LOOKS.find((l) => l.id === id)!; return { id: `transitions:${t.id}`, folder: 'transitions', name: t.name, note: t.note, look: t.id }; };
+export const ownChangeItem = (l: { id: string; name: string; value: ChangeLook }): ChangeItem => ({ id: `transitions:${l.id}`, folder: 'transitions', name: l.name, note: `Your look "${l.name}"`, look: l.value.look, own: { id: l.id, value: l.value } });
+
+/** Every effect, by folder, with the looks kept under names (D185) in "Saved by you"; `changes`: one's own looks of border changes. */
+export function catalogue(presets: LookPreset[] = [], changes: Array<{ id: string; name: string; value: ChangeLook }> = []): EffectItem[] {
   return [
     ...EFFECT_KINDS.map((kind) => ({ id: `countries:${kind}`, folder: 'countries' as const, name: EFFECTS[kind].name, note: COUNTRY_NOTES[kind], kind })),
     ...BORDERS.map((b) => ({ id: `borders:${b.id}`, folder: 'borders' as const, name: b.name, note: b.note, patch: b.patch })),
     ...LABELS.map((l) => ({ id: `labels:${l.id}`, folder: 'labels' as const, name: l.name, note: l.note, patch: l.patch })),
     ...GRAPHIC_TEMPLATES.map((t) => ({ id: `graphics:${t.id}`, folder: 'graphics' as const, name: t.name, note: 'A whole look for the events box of a shot', template: t.id })),
-    ...TRANSITION_LOOKS.map((t) => ({ id: `transitions:${t.id}`, folder: 'transitions' as const, name: t.name, note: t.note, look: t.id })),
+    ...changes.map(ownChangeItem),
+    ...TRANSITION_LOOKS.map((t) => changeItem(t.id)),
     ...presets.map((p) => ({ id: `saved:${p.id}`, folder: 'saved' as const, name: p.name, note: `The look "${p.name}", kept: ${p.look.effects.length} effect${p.look.effects.length === 1 ? '' : 's'}`, look: p.look })),
   ];
 }

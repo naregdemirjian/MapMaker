@@ -19,7 +19,9 @@ export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'd
   // Radiation carried in the air (D365: the rare look of a cloud of it drifting over a continent).
   | 'airborne'
   // An earthquake's shaking, and a tsunami's waves at sea (D366).
-  | 'shaking' | 'wave';
+  | 'shaking' | 'wave'
+  // Shown with a strike's look only when chosen (D13001): fallout lying on the ground as a faint streak, thin smoke.
+  | 'fallout' | 'haze';
 
 /** A colour ramp: [share of the full value (0 to 1), red, green, blue, opacity (0 to 1)], in order. */
 export type FieldRamp = Array<[number, number, number, number, number]>;
@@ -41,6 +43,8 @@ export const FIELD_TYPES: Record<FieldType, { name: string; unit: string; full: 
   wave: { name: 'Tsunami', unit: 'height', full: 1, about: 'A tsunami crossing the sea: pale crests', ramp: [[0, 215, 238, 255, 0], [0.1, 215, 238, 255, 0.3], [0.5, 235, 247, 255, 0.65], [1, 255, 255, 255, 0.92]] },
   airborne: { name: 'Radiation in the air', unit: 'kBq/m³', full: 100, about: 'Radioactive air drifting with the winds: pale yellow where thin, through orange to red', ramp: [[0, 255, 240, 170, 0], [0.01, 255, 236, 150, 0.2], [0.08, 255, 205, 95, 0.4], [0.35, 250, 130, 60, 0.55], [1, 220, 40, 70, 0.68]] },
   shadow: { name: 'Cloud shadow', unit: 'darkness', full: 1, about: 'The shadow a cloud casts on the ground', ramp: [[0, 8, 10, 16, 0], [0.1, 8, 10, 16, 0.15], [1, 8, 10, 16, 0.42]] },
+  fallout: { name: 'Fallout on the ground', unit: 'strength', full: 1, about: 'Fallout lying on the land downwind: a faint, patchy, yellow-grey stain', ramp: [[0, 206, 190, 92, 0], [0.06, 206, 190, 92, 0.1], [0.45, 206, 190, 92, 0.3], [1, 198, 178, 78, 0.46]] },
+  haze: { name: 'Thin smoke', unit: 'thickness', full: 1, about: 'Thin grey smoke drifting with the wind', ramp: [[0, 172, 162, 150, 0], [0.08, 172, 162, 150, 0.1], [0.5, 164, 154, 142, 0.3], [1, 150, 140, 132, 0.44]] },
 };
 export const isFieldType = (v: unknown): v is FieldType => typeof v === 'string' && v in FIELD_TYPES;
 
@@ -137,6 +141,8 @@ export const DEFAULT_SOURCES: Record<FieldType, FieldSource> = {
   wave: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 1000, rise: 0, hold: 0.1, decay: 0.01, grow: 0.1, noise: 0, seed: 1, windDeg: 0, windKmPerDay: 0 },
   airborne: { shape: 'plume', spread: 'fire', intensity: 50, radiusKm: 30, rise: 0.3, hold: 10, decay: 3, grow: 0, noise: 0.6, seed: 1, windDeg: 90, windKmPerDay: 700 },
   shadow: { shape: 'circle', spread: 'fire', intensity: 1, radiusKm: 10, rise: 0.002, hold: 0.02, decay: 0.02, grow: 0.007, noise: 1, seed: 1, windDeg: 0, windKmPerDay: 0 },
+  fallout: { shape: 'plume', spread: 'fire', intensity: 1, radiusKm: 4, rise: 0.1, hold: 2, decay: 20, grow: 0, noise: 0.6, seed: 1, windDeg: 90, windKmPerDay: 60 },
+  haze: { shape: 'plume', spread: 'fire', intensity: 1, radiusKm: 4, rise: 0.05, hold: 1, decay: 0.7, grow: 0, noise: 0.6, seed: 1, windDeg: 90, windKmPerDay: 200 },
 };
 
 const num = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);

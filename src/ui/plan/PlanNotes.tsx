@@ -2,14 +2,19 @@
 // column of notes. A note is its words; nothing else is asked of it. The oldest is above, an empty line waits at the end.
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { instant } from '../../core-time/index.ts';
-import { isBlank, noteAnswers, writtenAt, type PlanNote } from '../../domain/plan.ts';
+import { compare, instant, type Calendar } from '../../core-time/index.ts';
+import { sayWhen, whenOf } from '../../domain/plan-time.ts';
+import { isBlank, mapTouched, noteAnswers, writtenAt, type PlanEvent, type PlanNote } from '../../domain/plan.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
+import { calendarNow } from '../calendar-now.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
 import { store, useStore, type MenuItem } from '../store.ts';
-import { findInNotes, nextNote, notesFull, openPlan, pickNote, planBack, planNow, takeNoteAway, usePlan, usePlanPart, writeNote } from './plan.ts';
+import { useHand } from './map-hand.ts';
+import { findInNotes, goesOn, nextFrom, nextNote, notesFull, openPlan, pickNote, planBack, planNow, takeNoteAway, usePlan, usePlanPart, writeNote } from './plan.ts';
+import { noSmallMap, SMALL_H, SMALL_W, smallMap } from './small.ts';
+import { eventMenu, toEvent, useTimeHand } from './time-hand.ts';
 import { planning, setPlanHand, turn, useSides } from './turn.ts';
 
 /** Work | Plan, at the far right of the top bar in every room: the lit half says where one is, a click anywhere on it turns the window over. */
@@ -27,8 +32,12 @@ export const PlanLine = () => <div className="options-bar plan-line plan-only" d
 
 /** What Plan's bottom line says: what the hand would do now, else what can be done. */
 export function PlanHint() {
-  const says = usePlanPart((p) => p.says);
-  return <span className="status-hint plan-only" data-testid="plan-hint"><b>Plan (\)</b> · {keyWords(says ?? 'Type: a note · Ctrl+Enter: the next note · Right click a note: more')}</span>;
+  const says = usePlanPart((p) => p.says), can = useHand((h) => h.can), timeline = useTimeHand((h) => h.there > 0);
+  const all = can === 'countries' ? 'Type: a note · Click the map: write there · Drag: a border or an arrow · Click a border: remove it · Drag a name onto a country: it takes it · Right click: more'
+    : can === 'words' ? 'Type: a note · Click the map: write there · Drag: an arrow · Right click: more'
+      : timeline ? 'Type: a note · Click the timeline: an event there · Drag: a stretch of time · Right click: more'
+        : 'Type: a note · Ctrl+Enter: the next note · Right click a note: more';
+  return <span className="status-hint plan-only" data-testid="plan-hint"><b>Plan (\)</b> · {keyWords(says ?? all)}</span>;
 }
 
 const areaOf = (id: string) => list?.querySelector<HTMLTextAreaElement>(`.plan-note[data-id="${id}"] textarea`) ?? null;
@@ -53,13 +62,36 @@ function wordsMenu(el: HTMLTextAreaElement): MenuItem[] {
 function noteMenu(e: React.MouseEvent, n: PlanNote): void {
   const el = (e.target as HTMLElement).closest('textarea');
   pickNote(n.id);
-  const own: MenuItem[] = isBlank(n) ? [] : [{ label: 'Remove this note', run: () => takeNoteAway(n.id), testId: 'note-remove' }];
+  const own: MenuItem[] = isBlank(n) ? [] : [
+    ...(goesOn(n.id) ? [{ label: 'New note from its map', shortcut: 'Ctrl+Shift+Enter', run: () => nextFrom(n.id), testId: 'note-from' }] : []),
+    { label: 'Remove this note', run: () => takeNoteAway(n.id), testId: 'note-remove' },
+  ];
   const items = [...(el ? wordsMenu(el) : []), ...(el && own.length ? ['divider' as const] : []), ...own];
   if (items.length) openMenu(e, items); else e.preventDefault();
 }
 
-/** `day`: today (a note says "Yesterday" from midnight on); `when`: the story's date, where it is another than the note's before. */
-const Note = memo(function Note({ n, on, when, hidden, day }: { n: PlanNote; on: boolean; when: string; hidden: boolean; day: string }) {
+/** The note's own map, small: only where something is planned on it. A click on it is one on the note. */
+function SmallMap({ n }: { n: PlanNote }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => { smallMap(ref.current!, n); });
+  useLayoutEffect(() => { const el = ref.current!; return () => noSmallMap(el); }, []);
+  return <canvas ref={ref} className="plan-small" width={SMALL_W} height={SMALL_H} role="img" aria-label="Its map" data-testid="note-map" />;
+}
+
+/** What is planned in time, in its order: when, and what. A click leads to it on the timeline. */
+function Dates({ n, cal }: { n: PlanNote; cal: Calendar }) {
+  const list = n.events!.map((e): [PlanEvent, ReturnType<typeof whenOf>] => [e, whenOf(e)]).sort((a, b) => compare(a[1].from, b[1].from));
+  return (
+    <div className="plan-dates" data-testid="plan-dates">
+      {list.map(([e, w]) => (
+        <button key={e.id} className="plan-date" tabIndex={-1} data-testid="plan-date" onPointerDown={(p) => { p.stopPropagation(); }} onMouseDown={(p) => p.preventDefault()}
+          onClick={() => toEvent(e.id)} onContextMenu={(m) => { m.stopPropagation(); eventMenu(m, { note: n.id, e }); }}><span>{sayWhen(w.from, w.to, cal, true)}</span><span>{e.text}</span></button>))}
+    </div>
+  );
+}
+
+/** `day`: today (a note says "Yesterday" from midnight on); `when`: the story's date, where it is another than the note's before; `cal`: its years. */
+const Note = memo(function Note({ n, on, when, hidden, day, cal }: { n: PlanNote; on: boolean; when: string; hidden: boolean; day: string; cal: Calendar }) {
   const blank = isBlank(n);
   return (
     <div className={`plan-note${on ? ' on' : ''}`} data-id={n.id} data-day={day} hidden={hidden} data-testid="plan-note" onContextMenu={(e) => noteMenu(e, n)}
@@ -70,10 +102,12 @@ const Note = memo(function Note({ n, on, when, hidden, day }: { n: PlanNote; on:
         pickNote(n.id, { go: true, end: true });
       }}>
       <div className="plan-stamp"><span>{writtenAt(blank ? Date.now() : n.made, Date.now())}</span>{when && <span>{when}</span>}</div>
+      {mapTouched(n.map) && <SmallMap n={n} />}
       <textarea rows={1} spellCheck={false} value={n.text} placeholder="Write here" aria-label="Note" data-testid="plan-words"
         onFocus={() => { if (planNow().at !== n.id) pickNote(n.id, { go: true }); }}
         onChange={(e) => writeNote(n.id, e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); document.execCommand('insertText', false, '\t'); } }} />
+      {n.events && <Dates n={n} cal={cal} />}
     </div>
   );
 });
@@ -90,6 +124,12 @@ function datesOf(notes: PlanNote[]): Map<string, string> {
     was = date; map = sp.id;
   }
   return out;
+}
+
+/** The calendar a note's years are said in: its map's. */
+function calendarOfNote(n: PlanNote): Calendar {
+  const sp = n.events && n.place && store.world?.get('map_space', n.place.space);
+  return sp ? calendarOfSpace(sp) : calendarNow();
 }
 
 /** Drawn again at each minute that passes while it is seen (the line that waits says the time now). */
@@ -132,6 +172,7 @@ export function PlanNotes() {
   const looked = p.find.trim(), hits = looked ? new Set(p.book.notes.filter((n) => noteAnswers(n, looked)).map((n) => n.id)) : null;
   const more = (e: React.MouseEvent) => openMenu(e, [
     { label: 'New note', shortcut: 'Ctrl+Enter', run: nextNote, testId: 'notes-new' },
+    { label: 'New note from its map', shortcut: 'Ctrl+Shift+Enter', disabled: !goesOn(), run: () => nextFrom(), testId: 'notes-from' },
   ]);
   return (
     <div className="plan-notes" data-testid="plan-notes">
@@ -143,7 +184,9 @@ export function PlanNotes() {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'ArrowDown') { const first = p.book.notes.find((n) => hits?.has(n.id)); if (first) { e.preventDefault(); pickNote(first.id, { go: true, end: true }); } } }} />
       <div className="plan-list" ref={box} data-testid="notes-list"
         onPointerDown={(e) => { if (e.button || e.target !== e.currentTarget || e.clientX > e.currentTarget.getBoundingClientRect().left + e.currentTarget.clientWidth) return; e.preventDefault(); nextNote(); }}>
-        {p.book.notes.map((n) => <Note key={n.id} n={n} on={n.id === p.at} when={dates.get(n.id) ?? ''} hidden={!!hits && !hits.has(n.id)} day={day} />)}
+        {p.book.notes.map((n, i, all) => (
+          // (One emptied is gone once another is in hand: only the line at the end waits empty.)
+          <Note key={n.id} n={n} on={n.id === p.at} when={dates.get(n.id) ?? ''} hidden={hits ? !hits.has(n.id) : n.id !== p.at && i < all.length - 1 && isBlank(n)} day={day} cal={calendarOfNote(n)} />))}
         {hits && !hits.size && <p className="plan-none">Not in the notes</p>}
       </div>
     </div>

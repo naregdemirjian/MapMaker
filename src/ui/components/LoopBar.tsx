@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { store } from '../store.ts';
 import { SPEEDS, type StageClock } from '../stage-clock.ts';
 import { Icon } from './Icon.tsx';
+import { planning } from '../plan/turn.ts';
 
 const SPEED_NAMES: Record<number, string> = { 0.25: '¼×', 0.5: '½×', 1: '1×', 2: '2×' };
 
@@ -11,7 +12,7 @@ export function LoopBar({ clock }: { clock: StageClock }) {
   useSyncExternalStore(clock.subscribe, () => `${clock.at}|${clock.length}|${clock.playing}|${clock.loop}|${clock.speed}|${clock.held}|${clock.ready}`);
   const { length, shown, playing } = clock;
   return (
-    <div className="loop-bar" data-testid="loop-bar">
+    <div className="loop-bar plan-away" data-testid="loop-bar">
       {clock.ready < 1 && <span className="loop-ready" data-testid="loop-ready">Many changes: smooth in a moment, {Math.floor(clock.ready * 100)} %</span>}
       <button className="primary icon-only" onClick={() => clock.play(!playing)} title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause' : 'Play'} data-testid="loop-play"><Icon name={playing ? 'pause' : 'play'} size={14} /></button>
       <button className={`small ${clock.loop ? 'on' : ''}`} onClick={() => clock.setLoop(!clock.loop)} aria-pressed={clock.loop} title="Again and again" data-testid="loop-loop"><Icon name="again" size={12} /> Loop</button>
@@ -31,7 +32,7 @@ export function MapLoop({ clock }: { clock: StageClock }) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - before) / 1000);
       before = now;
-      if (!document.hidden) clock.tick(dt);
+      if (!document.hidden && !planning()) clock.tick(dt);
     };
     raf = requestAnimationFrame(frame);
     let was = clock.shown;

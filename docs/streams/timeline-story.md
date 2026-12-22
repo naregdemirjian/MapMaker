@@ -7,6 +7,9 @@ Branch `claude/timeline-story` · decisions in `docs/streams/timeline-story-deci
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: **the main line works on these files** (the user: "implement all of them"): Plan mode's planned events are in
+  `Timeline.tsx` (D669), and the timeline overhaul (D657 to D659) is built there next, after the workflow (D656). Take in the joined
+  copy before starting anything here, and ask the user which session goes on.
 
 ## What the user asked for
 
@@ -43,4 +46,8 @@ The tests above; a look at the Timeline page and the story line in the test brow
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- In Plan (D666, D669) the canvas is Plan's: `planDown`, `planOver` and `underPlan` in `Timeline.tsx` hand the mouse to
+  `src/ui/plan/time-hand.ts`; `usePlanRows` keeps rows free under the tracks. The tracks' layout must stay the same on both sides.
+- Names' widths: `src/ui/label-width.ts`.

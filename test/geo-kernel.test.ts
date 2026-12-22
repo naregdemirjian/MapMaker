@@ -200,6 +200,13 @@ test('randomised rings: topology stays valid and point location agrees with d3-g
     const f = arr.locate(lonLatToVec(lon, lat));
     const containing = leaves.filter((g) => { const p = polys.get(g); return p ? geoContains(p, [lon, lat]) : true; });
     assert.ok(containing.includes(f), `point ${lon},${lat}: kernel says ${f}, d3 says ${containing}`);
+    // (D668) Found from a place close by, whose parcel is known, it is the same one.
+    let near = lonLatToVec(lon, lat), at = f;
+    for (let k = 0; k < 6; k++) {
+      const p = lonLatToVec(lon + r.float(-6, 6), Math.max(-89.5, Math.min(89.5, lat + r.float(-4, 4)))), g = arr.locateBeside(p, near, at);
+      assert.equal(g, arr.locate(p));
+      near = p; at = g;
+    }
   }
 });
 

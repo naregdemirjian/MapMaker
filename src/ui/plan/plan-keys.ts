@@ -7,8 +7,10 @@ import { command, commandForKey } from '../commands.ts';
 import { holderOf, openOverPage, setSideKeys } from '../keys.ts';
 import { menuKeys, openBarMenu } from '../shell/MenuBar.tsx';
 import { store } from '../store.ts';
-import { findInNotes, nextNote, notesFull, planBack, planNow, planSaved } from './plan.ts';
+import { boxUntouched, handStops } from './map-hand.ts';
+import { findInNotes, nextFrom, nextNote, notesFull, planBack, planNow, planSaved } from './plan.ts';
 import './rest.ts';
+import { timeBoxUntouched, timeStops } from './time-hand.ts';
 import { mapAloneKey, onTurn, planAlone, planning, sidesNow, turnKeyDown, turnKeyUp, turnsOver, WORK_WINDOW, writeOn } from './turn.ts';
 
 /** A field for a folder's path, where \ is a letter. */
@@ -40,8 +42,9 @@ function key(e: KeyboardEvent): 'used' | 'mine' | null {
   const mod = (e.ctrlKey || e.metaKey) && !e.altKey, k = e.key.toLowerCase();
   // (An unfinished letter of a script written with several keys is the box's own.)
   if (e.isComposing) return null;
-  if (mod && (k === 'z' || (k === 'y' && !e.shiftKey)) && (!field || note)) { planBack(k === 'y' || e.shiftKey); return 'used'; }
-  if (mod && e.key === 'Enter' && !e.repeat) { nextNote(); return 'used'; }
+  // (A border drawn by mistake, its name waited for: the border is what is taken back.)
+  if (mod && (k === 'z' || (k === 'y' && !e.shiftKey)) && (!field || note || boxUntouched() || timeBoxUntouched())) { planBack(k === 'y' || e.shiftKey); return 'used'; }
+  if (mod && e.key === 'Enter' && !e.repeat) { if (e.shiftKey) nextFrom(); else nextNote(); return 'used'; }
   if (mod && !e.shiftKey && k === 'k') { const box = document.querySelector<HTMLInputElement>('.studio-bar .search input'); if (box) box.focus(); else store.set({ palette: true }); return 'used'; }
   if (mod && !e.shiftKey && k === 'f') { document.querySelector<HTMLInputElement>('.plan-find')?.focus(); return 'used'; }
   if (mod && !e.shiftKey && k === 's') { void planSaved().then(() => store.result('All saved.')); return 'used'; }
@@ -56,6 +59,7 @@ function key(e: KeyboardEvent): 'used' | 'mine' | null {
     return field ? null : 'mine';
   }
   if (e.key === 'Escape') {
+    if (handStops() || timeStops()) return 'used';
     const p = planNow();
     if (field && !note && !t?.matches('.plan-find')) return null;
     if (p.find) findInNotes(''); else if (p.full) notesFull(false); else if (sidesNow().alone) planAlone(false);

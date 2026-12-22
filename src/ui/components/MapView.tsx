@@ -26,6 +26,11 @@ import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCan
 import { brushKey } from '../sculpt-brush.ts';
 import { controlsKey } from '../keys.ts';
 import { useMapBox, useSides } from '../plan/turn.ts';
+import { usePlanPart, planNow } from '../plan/plan.ts';
+import type { RenderOptions } from '../../render-engine/map-renderer.ts';
+import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
+import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
+import { PlanOnMap } from '../plan/PlanOnMap.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
@@ -38,6 +43,7 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
 import { placedSources, disasterLook, disasterSize } from './Fields.tsx';
+import { chosenStrikes, chosenMark, ctrlClickStrike, toggleChosen } from '../disaster-looks-ui.ts';
 import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
@@ -109,7 +115,9 @@ import { Icon } from './Icon.tsx';
 
 type Drag =
   | { kind: 'none' }
-  | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number; pin?: boolean }
+  | { kind: 'pan'; x: number; y: number; moved: number; startX: number; startY: number; pin?: boolean; menu?: boolean }
+  // (D668) In Plan: the hand that writes and draws there (plan/map-hand.ts).
+  | { kind: 'plan' }
   // Brush points are kept as map positions (longitude, latitude), so zooming or panning in the
   // middle of a stroke never changes the shape being drawn.
   | { kind: 'lasso'; points: Pt[] }
@@ -547,6 +555,11 @@ export function MapView() {
   // (D495) On the Timeline the map is a quiet preview: the picture alone, its choices behind one faint ☰, and clicks and
   // drags only move and zoom it, whatever tool is in hand.
   const calm = mapCalm(s.pageNow(), false, s.onStarMap), quiet = !presentation && calm.quiet, lookOnly = !presentation && calm.lookOnly;
+  // (D668) In Plan the map is written and drawn on, and shows the countries of the note in hand where that has changed them.
+  const planDraws = plan && !presentation && !lookOnly, naming = useHand((h) => (h.box?.kind === 'name' ? h.box.id : null));
+  usePlanPart(mapHere);
+  useEffect(() => onGround(() => force((n) => n + 1)), []);
+  useEffect(() => () => planFrame(null), []);
   // (D518) The Timeline's small map: framed on its story, then following the chosen event.
   usePreviewFollow(lookOnly && s.mode === 'world');
 
@@ -588,8 +601,11 @@ export function MapView() {
   // Where the line between two dates being compared stands: in Work's own frame, so that it stays at the turn.
   const splitX = around.left + Math.max(0, Math.min(1, s.compare.split)) * fw;
   // (D7003) On the Looks page an event's change played on the map, in its look; or alone on the stage, the map not drawn.
-  const played = presentation ? null : playedOnMap(s), covered = !presentation && stageShown(s);
+  // (In Plan the map itself, at the date viewed.)
+  const played = presentation || plan ? null : playedOnMap(s), covered = !presentation && !plan && stageShown(s);
   const time = shot ? timeAt(shot, s.shotFrame) : played?.t ?? s.time;
+  /** (D668) With two dates side by side only the one viewed is drawn on: where the other begins. */
+  const planEdge = s.compare.on && s.mode === 'world' ? (side ? frame.w : splitX) : null;
 
   // Drawn before the browser paints (a passive effect would show each movement a frame late).
   useLayoutEffect(() => {
@@ -756,14 +772,17 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
+    const planned = planDraws ? countriesOf(mapHere(planNow())) : null;
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      s.renderer.render(ctx, view, looked, shot ? s.engineFor(shot.branch) : s.engine, s.spaceId, time, { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut });
+      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
+      s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
+      planFrame(planDraws ? { view, opts } : null);
     } catch (e) {
       console.error(e);
     }
@@ -928,6 +947,8 @@ export function MapView() {
       }
       ctx.restore();
     }
+    // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
+    if (!presentation) for (const th of chosenStrikes()) { const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
     if (s.selection?.kind === 'disaster') {
       const th = disasterThings(w).get(s.selection.id);
@@ -1546,7 +1567,10 @@ export function MapView() {
       if (presentation) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       const at = local(e);
-      drag.current = overSplit && e.button === 0 ? { kind: 'swipe' } : { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: at[0], startY: at[1] };
+      // (The left button draws, on the date viewed; the others move the map, and one that did not move asks for the menu.)
+      const other = e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform));
+      if (overSplit && e.button === 0) drag.current = { kind: 'swipe' };
+      else if (planDraws && e.button === 0 && !other && !(planEdge !== null && at[0] > planEdge)) { drag.current = { kind: 'plan' }; handDown(at); } else drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, moved: 0, startX: at[0], startY: at[1], menu: other };
       return;
     }
     if (store.adjust && !presentation && !lookOnly && e.button === 0) {
@@ -1609,6 +1633,7 @@ export function MapView() {
     // be dragged at once.)
     if (!presentation && e.button === 0 && s.tool === 'disaster' && !s.disaster.many) {
       const th = disasterMarks(view).find((m) => Math.hypot(m.x - p[0], m.y - p[1]) <= 9)?.thing;
+      if (th && (e.ctrlKey || e.metaKey) && th.kind === 'nuclear') { toggleChosen(th.id); return; }
       if (th) { store.set({ selection: { kind: 'disaster', id: th.id }, multi: null }); drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }
     }
     // A river chosen (D220): its point under the pointer is picked up and moved; Alt+click takes it away. (With Select or
@@ -1949,6 +1974,7 @@ export function MapView() {
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = local(e);
     const d = drag.current;
+    if (plan && planDraws && (d.kind === 'plan' || (d.kind === 'none' && !overSplit && !(planEdge !== null && p[0] > planEdge)))) { handMove(p); e.currentTarget.style.cursor = cursorNow(); }
     if (plan && (presentation || (d.kind !== 'pan' && d.kind !== 'swipe' && !(d.kind === 'none' && s.compare.on)))) return;
     if (!plan && !presentation && !side && flatTakes() && flatMove(view, p)) return;
     // (citybuild-10) With Select over a chosen thing of a flat map: a move pointer where a drag moves it, a cross where
@@ -2100,7 +2126,10 @@ export function MapView() {
     const d = drag.current;
     drag.current = { kind: 'none' };
     const p = local(e);
-    if (plan) return;
+    if (plan) {
+      if (d.kind === 'plan') { handUp(p); e.currentTarget.style.cursor = cursorNow(); } else if (d.kind === 'pan' && d.menu && d.moved < 4 && planDraws && !(planEdge !== null && p[0] > planEdge)) handMenu(e, p);
+      return;
+    }
     if (!presentation && !side && flatTakes() && flatUp(view, p)) { force((n) => n + 1); return; }
     // Framing the shot: the view dragged to becomes the shot's camera (still for the whole shot).
     if (presentation && d.kind === 'pan') {
@@ -2214,6 +2243,8 @@ export function MapView() {
     // (D504: on a country its menu opens instead, from the canvas's right-click.)
     // (D537) In History the right-click's menu chooses what is under the pointer: nothing let go here.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
+    // (D13001) Ctrl-click on a nuclear strike: added to those chosen together, or taken out of them.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlClickStrike(screenToLonLat(view, d.startX, d.startY), 10 * radiansPerPixel(view))) return;
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);
@@ -2489,7 +2520,7 @@ export function MapView() {
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
-    if (plan && shot) return;
+    if (plan && (shot || drag.current.kind === 'plan')) return;
     const p = local(e);
     const [dx, dy] = wheelPixels(e);
     // (D504, input-7) "I use a touchpad": a two-finger swipe moves the map; only a pinch zooms.
@@ -2658,7 +2689,7 @@ export function MapView() {
   // (input-31, D497: a closed hand while the map is being moved, with any tool: the drag moves the map and draws nothing.)
   // (D506, present-3) Choosing a callout's place: a crosshair, and a note on the preview itself (Esc gives it up).
   const callout = presentation && !!s.pickCallout;
-  const cursorStyle = plan ? (drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation ? 'default' : drag.current.kind === 'pan' ? 'grabbing' : 'grab') : callout ? 'crosshair' : drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
+  const cursorStyle = plan ? (drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation ? 'default' : drag.current.kind === 'pan' ? 'grabbing' : planDraws ? cursorNow() : 'grab') : callout ? 'crosshair' : drag.current.kind === 'pan' ? 'grabbing' : drag.current.kind === 'swipe' || (overSplit && s.compare.on && !presentation) ? 'ew-resize' : presentation || lookOnly ? (drag.current.kind === 'overlay' || overOverlay ? 'move' : 'grab') : s.tool === 'select' ? 'grab' : s.tool === 'vertex' ? (hoverVertex !== null ? 'move' : 'default') : bzHover === 'piece' ? 'copy' : bzHover === 'close' ? 'pointer' : bzHover ? 'move' : 'crosshair';
   return (
     <div className="map-wrap" ref={wrapRef}>
       <canvas
@@ -2672,8 +2703,11 @@ export function MapView() {
         onDragOver={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; } if (presentation || lookOnly || side || ![...e.dataTransfer.types].includes(MAP_DRAG_TYPE) || !placesCanHaveMaps(s.world?.get('map_space', s.spaceId))) return; e.preventDefault(); e.dataTransfer.dropEffect = placeAt(view, local(e)) ? 'link' : 'none'; }}
         onDrop={(e) => { if (plan) return; if (!presentation && !lookOnly && !side && bringsFiles(e)) { e.preventDefault(); void bringInFiles([...e.dataTransfer.files], view); return; } const id = e.dataTransfer.getData(MAP_DRAG_TYPE); if (!id || presentation || lookOnly || side) return; e.preventDefault(); const place = placeAt(view, local(e)); if (place) linkDropped(id, place); else store.toast('Drop the map on a city, a country or an area to link it there.', 'refusal'); }}
         onContextMenu={(e) => { e.preventDefault(); if (presentation) previewMenu(e); else countryMenu(e); }}
+        onPointerLeave={() => { if (plan) handLeaves(); }}
+        onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }}
         data-testid="map-canvas"
       />
+      {!presentation && !lookOnly && <PlanOnMap view={view} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
       <div className="on-map plan-away">
       {!presentation && !lookOnly && !side && <LookHover view={view} canvas={canvasRef} busy={() => plan || drag.current.kind !== 'none' || flatTakes()} />}

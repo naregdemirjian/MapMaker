@@ -61,6 +61,72 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D669. Plan mode, stage 4: planned events on the timeline (22 December 2026)
+
+**Files of other areas touched:** the Timeline (area 10: its drawing cut off above the planned rows in Plan, its mouse there, names'
+widths moved to `src/ui/label-width.ts`) and `timeline-layout.ts` (three functions more).
+
+**Why**: D662, section 7: "Click a time and type: an event, dashed, with nothing but its words. Drag: a stretch of time." An idea of
+when has no date form, no group, no type to fill in; the project's history stays as it is.
+
+**What it is**: in Plan the timeline has rows of its own under the last track. A click at a time and words: an event; a drag: a
+stretch. A planned event is dragged to another time or row, its ends are pulled, a click changes its words, without words it is
+gone; right click: Change the words, Remove, "Write at 1307". All of it goes into the note in hand, one step each for Ctrl+Z; the
+events of the other notes are greyer, a click on one leads to its note. The note lists its own by time under its words; a click there
+leads to the timeline. The ruler is the date; the right button, Shift or Space moves the years; Fit holds what is planned too.
+The tracks do not move at the turn; where they fill their room the planned rows take its foot (half of it at most, two at least).
+
+**How** (`src/domain/plan-time.ts` the rules, `src/ui/plan/{time-hand,PlanOnTimeline}.ts(x)`): the time meant is no finer than the zoom
+shows (years, months once they are 5 pixels wide, days, hours) and a rounder one within 4 pixels is taken, in the map's own calendar;
+nothing about it is kept beside the date: the beginning of a year is said as that year. A row is a wish: where another event stands
+there at this zoom the next free one is taken, then names are cut short, then events joined. The timeline's picture is not drawn
+again for any of it.
+
+**Measured** (test browser): moving along the years is as fast as in Work (90 ms a step there, the timeline's own). **Checked**: every
+act above with the mouse; Escape in a drag and in a box; a turn in the middle of a word; the small timeline in History; from another
+room; the project's changes counted before and after: none. Also a border drawn on the round view, open since D668: right.
+
+**Open**: in History with the timeline open the time bar below it stands nearly empty, in Work too: with the workflow (D656).
+
+### D668. Plan mode, stage 3: words, arrows, borders and countries drawn on a note's own map (22 December 2026)
+
+**Shared files reshaped, for every area:** the map's renderer (`RenderOptions.plan`, `naming`, `caching`; how names find their
+place), the map view, the camera (`cameraOver`), the parcels, world and engine (each can be copied to be read), the menus (colours
+in a row; as wide as their words). Take in the joined copy before starting.
+
+**Why**: D662, in the user's words "not only write stuff down but borders as well ... almost like doodling but with words and even
+borders and maps". Nothing of it may touch the project.
+
+**What it is**: in Plan the map in view is the note's own. A click and typing: words there. A drag, judged while it is drawn and
+said in the bottom line: from edge to edge of a country a border (the part with less land becomes a new country, its name waiting
+to be written), closed a country (on no one's land too), else an arrow. A click on a border: the two become one. A click on a
+name: another name. A name dragged onto a country: it takes it. The right button: colours, "Name it" (a whole piece of land),
+"Coasts only", "As in the project again"; held, it moves the map. Planned borders are white dashes on a dark line, all else looks
+as in the project. In the column each such note has a small picture of the place planned, in the look of the map; a click leads
+back there. Ctrl+Shift+Enter: the next note goes on from this one's borders and names. Ctrl+Z takes back each step.
+
+**How** (`src/domain/plan-{line,map,land}.ts` the rules, `src/ui/plan/{map-hand,PlanOnMap,ground,small,paint}.ts(x)`): a note keeps
+only what is other than in the project: countries made, named, coloured, and for each the parcels and outlines of land it takes.
+The project is only read: the lines are cut into a copy of its parcels, kept while the project stays the same. Only the land
+changes hands (water counts for nothing, lakes go with the land round them). Land of no one has no parcels to part: the line is a
+wall on the map's own picture and the land beside it is flooded from both sides, in ever wider views up to the whole world.
+
+**Tried and not kept**: cutting a note's outlines in one after another (a note with 135 countries opened in 6.5 s; all at once, 2);
+planned borders drawn over the map instead of in it (they lay over names and ran out to sea).
+
+**Faults of the app's own found and mended**: on a map with many countries nearly all of a redraw went into asking whether each
+name stays on its own land (243 countries: 1.4 s after every change, in Work too): asked last and only of a place that is free, now
+0.05 to 0.2 s, the same names. A menu near the window's right edge squeezed its shortcuts onto a second line.
+
+**Measured** (test browser without a graphics card, 1,916 × 1,118): a border shows after 0.1 to 0.2 s on the Mongol example, 0.5 to
+0.75 s with 243 countries on the whole world, its name after 0.05 s; 280 lines drawn by lot: no fault, no land lost or doubled.
+
+**Checked**: `test/plan-line`, `plan-map`, `plan-land`, `camera`, `name-room`, `geo-kernel`; in the test browser every promise of the
+design's list for the map, on the Earth, an invented planet, over the date line, on the round view, in the plain look, a turned
+map, Compare, a city map, in every room; the project unchanged after all of it; the map the same pixel for pixel at the turn.
+**Known limits**: in a narrow strait land of no one is parted to about a pixel of the view it was drawn in; a line begun on a name
+carries the name. **Still to come**: planned events (4), into the project (5), star and solar maps and Presentation (6).
+
 ### D667. Plan mode, stage 2: the notes (22 December 2026)
 
 **Why**: the user: "I don't have anywhere quick to put them other than just locking them into place"; "for me to just write

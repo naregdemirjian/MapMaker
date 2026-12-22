@@ -28,8 +28,11 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - 22 December 2026: **Plan mode, stages 1 and 2 are in** (D666, D667): the two sides and the notes. What every area must
   know: a control that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there,
   where only what is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
-  (`src/ui/plan/turn.ts`), so that it stands still at the turn. Next: borders, words and arrows on the map (3), planned
-  events (4), into the project (5), the other rooms (6).
+  (`src/ui/plan/turn.ts`), so that it stands still at the turn.
+- 22 December 2026: **stage 3 is in** (D668): words, arrows, borders and countries on a note's own map. It touches the map's
+  renderer, the map view, the camera, the parcels and the menus. Next: into the project (5), the other rooms (6).
+- 22 December 2026: **stage 4 is in** (D669): planned events in rows of their own under the timeline's tracks (`Timeline.tsx` is
+  area 10's: written on its page).
 
 ## What the user asked for
 

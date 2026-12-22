@@ -670,7 +670,7 @@ function shots(b: Builder, maps: { earth: string; solar: string; nearby: string;
   b.useMap(maps.solar);
   shot(b, {
     name: '2 The Solar Age, 2029 to 2300', title: 'The Solar Age', subtitle: 'The Sun, its planets and their moons, side by side', precision: 'year', stats: 'People in space: {People in space}', eventsBox: { groups: ['The Solar Age', 'Sky and Earth'] },
-    time: [[0, Y(2029)], [60, Y(2300)]], camera: [[0, { lon: 0, lat: 90, zoom: 0.1 }]], captions: [],
+    time: [[0, Y(2029)], [60, Y(2300)]], camera: [[0, { lon: 0, lat: 90, zoom: 0 }]], captions: [],
   });
   b.useMap(maps.nearby);
   shot(b, {

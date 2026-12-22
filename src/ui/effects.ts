@@ -2,6 +2,9 @@
 // onto a country on the map, into the Looks panel, or onto a row of the lists. Each gift is one undo step, and says
 // what it did, or why it could not.
 import { shotOwnLook } from '../presentation/change-look.ts';
+import { setEventChangeLook } from '../domain/change-look-commands.ts';
+import { wearLook } from '../domain/looks-store.ts';
+import { eventChange } from './look-samples.ts';
 import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
@@ -162,7 +165,13 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
       return done(`${item.name}: the events box of ${where}.`);
     }
     case 'transitions': {
-      if (first.kind === 'event') { s.execute((wd) => cmd.setEventLook(wd, first.id, item.look)); return done(`${item.name}: the changes of ${where} as they animate.`); }
+      if (first.kind === 'event') {
+        // (D7004) One that changes no border takes no look: it would do nothing.
+        if (s.engine && !eventChange(s.world!, s.engine, s.spaceId, first.id)) return { ok: false, message: 'This event changes no border of this map.' };
+        s.execute((wd) => (item.own ? wearLook(wd, item.own.id, [{ on: 'event', id: first.id }]) : setEventChangeLook(wd, first.id, { look: item.look, set: {} })));
+        return done(`${item.name}: the changes of ${where} as they animate.`);
+      }
+      if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`${item.name}: the changes in ${where} as they animate.`); }
       const shot = first.kind === 'shot' ? parseJSON<ShotSettings | null>(w.get('sequence', first.id)?.settings ?? '', null) : null;
       if (shot && first.kind === 'shot') {
         s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: shotOwnLook(withTransitionLook(shotTransitions(shot), item.look)) } }));

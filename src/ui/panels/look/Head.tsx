@@ -12,20 +12,18 @@ import { FillSwatch } from '../../components/CountryFill.tsx';
 import { Line } from '../../components/LookFields.tsx';
 import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { editLook } from '../../look-edit.ts';
-import { TRANSITION_LOOKS } from '../../../presentation/sequence.ts';
-import { setLook } from '../../change-stage.ts';
-import { lookNow } from '../../look-samples.ts';
+import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
 import type { ReactNode } from 'react';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
-export interface Subject { kind: LookKind; name: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+export interface Subject { kind: LookKind; name: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
 
 const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
-/** A part's sign on the strip. */
-const SIGNS: Record<string, ReactNode> = {
+/** A part's sign on the strip (and in the Library). */
+export const SIGNS: Record<string, ReactNode> = {
   fill: S(<path d={LAND} fill="currentColor" fillOpacity="0.45" stroke="none" />), border: S(<path d={LAND} />), coast: S(<><path d="M3 7C6 5 8 9 11 7S15 5 17 7" /><path d="M3 11C6 9 8 13 11 11S15 9 17 11" opacity="0.6" /><path d="M3 15C6 13 8 17 11 15S15 13 17 15" opacity="0.35" /></>),
   effects: S(<><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" fillOpacity="0.3" stroke="none" /><rect x="3" y="3" width="10" height="10" rx="1" /></>), name: S(<path d="M4 16L10 4L16 16M6.2 12H13.8" />), drawings: S(<path d="M4 16L5 12L13.5 3.5L16.5 6.5L8 15Z" />),
   dot: S(<><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="6.5" /></>), symbol: S(<path d="M10 3L12 8H17L13 11.2L14.5 16.5L10 13.3L5.5 16.5L7 11.2L3 8H8Z" />), marker: S(<path d="M10 17.5C10 17.5 4.5 11.5 4.5 7.8A5.5 5.5 0 0 1 15.5 7.8C15.5 11.5 10 17.5 10 17.5Z" />),
@@ -134,15 +132,7 @@ function LookRow({ sub }: { sub: Subject }) {
 }
 
 /** (D7003) An event's changes: as the whole project's, or in a look of their own. */
-function EventLookRow({ id }: { id: string }) {
-  const { look, own } = lookNow(useStore().world!, id), changed = !!look && Object.keys(look.set).length > 0;
-  return <label className="lk-row" title="How its changes look when they move, on the map and in every film"><span className="lk-name">Look</span><span className="lk-field">
-    <select value={!own ? '' : changed ? 'own' : look!.look} onChange={(e) => { if (e.target.value !== 'own') setLook(id, e.target.value ? { look: e.target.value, set: {} } : null); }} data-testid="event-look">
-      <option value="">As the whole project's</option>
-      {own && changed && <option value="own">Its own, from {TRANSITION_LOOKS.find((l) => l.id === look!.look)?.name}</option>}
-      {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-    </select></span></label>;
-}
+const EventLookRow = ({ id }: { id: string }) => <label className="lk-row" title="How its changes look when they move, on the map and in every film"><span className="lk-name">Look</span><span className="lk-field"><ChangeLookSelect event={id} none="As the whole project's" testId="event-look" /></span></label>;
 
 /** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
 export function GroupNote({ id }: { id: string }) {
@@ -155,10 +145,10 @@ export function GroupNote({ id }: { id: string }) {
 export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void }) {
   return (
     <div className="lk-headbox">
-      <div className="lk-title">{sub.swatch}<h3 title={sub.name} data-testid={sub.kind === 'several' ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>{sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
+      <div className="lk-title">{sub.swatch}{sub.title ?? <h3 title={sub.name} data-testid={sub.kind === 'several' ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3>}{sub.back ? <button className="small link lk-end" onClick={sub.back.go} data-testid="look-back"><Icon name="left" size={12} /> {sub.back.name}</button> : <span className="muted">{sub.word}</span>}</div>
       <ChangeRow sub={sub} />
-      {sub.kind === 'event' ? tabs.length > 0 && <EventLookRow id={sub.ids[0]} /> : <LookRow sub={sub} />}
-      {sub.kind === 'changes' && <p className="muted small-text lk-note">Every change without a look of its own.</p>}
+      {sub.kind === 'event' ? tabs.length > 0 && <><ChangesGoTo event={sub.ids[0]} /><EventLookRow id={sub.ids[0]} /></> : sub.kind === 'changes' ? !sub.title && <ChangesGoTo event={null} /> : <LookRow sub={sub} />}
+      {sub.note && <p className="muted small-text lk-note" data-testid="look-note">{sub.note}</p>}
       {sub.kind === 'country' && <GroupNote id={sub.ids[0]} />}
       <Strip tabs={tabs} open={open} pick={pick} />
     </div>

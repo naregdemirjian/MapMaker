@@ -3,6 +3,40 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7004: looks of border changes of one's own, with names; the Library's first form (step 2b, built, 22 December 2026)
+
+**Why.** The user wants many things changed at once and their own order in a project of hundreds of things. Until now a look
+made on one event had to be made again on the next. Step 2b of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-2b/`.
+
+**What.**
+- **A look with a name** (`src/domain/looks-store.ts`): a row `look:<id>` of `meta`. What wears one keeps the look's full values
+  and its name's id (`wears`), so the map is drawn from the thing alone, and a deleted look leaves all as it was. A look changed
+  is written to every wearer in one undo step; what one has set by hand stays its own. No new file format. Steps 3 to 5
+  give another kind by a `LookKind` (how its wearers are read and written), as `CHANGE_LOOK` in `change-look-commands.ts`.
+- **On the page**: *+ New look* names in place; one's own stand under *Yours* and play under the pointer. *Change*: only this
+  event, or all with the look. *As the look again*, *Change the look to this*. A look's own page: where it is used, press to go there.
+- **Given** by its picture, by the list in the head, by a drag onto an event's row (held over a tab, or the group's », the list
+  opens), and in the Timeline's and a shot's lists. An event that changes no border refuses it and says so.
+- **The Library** (`LooksLibrary.tsx`), first tab at the left of the Looks page: the whole map's parts, then one's own looks and who
+  wears them; a search. A layout kept before gets the tab once.
+- **On the map with nothing chosen** a real change plays, the next from the date viewed, named; the arrows go to the ones beside it.
+- **The country's border along the front line** can be left out (*Its border*): a clean line. Absent in old projects: drawn as before.
+- For area 9: its list (`TransitionLook.tsx`) takes one optional property `own`; the one function behind it is `shotLooks` in
+  `src/ui/change-stage.ts`. The front line's border is one small condition in `map-renderer.ts`.
+
+**Measured** (1,916 × 1,118, no graphics card). 40 looks and 116 rows of events: the panel does not scroll in any part (ten of one's own
+shown, *All 41* for the rest); a change to a look that 25 events wear is on all of them in 0.14 s. Kept projects: 39 pictures of the
+Mongols example in the midst of its changes, half of them with looks given the old way: the build before beside this one, the same.
+
+**Found by looking, mended**: a drag ended when the Library gave way to the events under it; names cut in the Library; at a
+laptop's width *On the map* fell out of sight; an event's own seconds were lost when a look that says none was given.
+
+**Thought of and not taken**: the wearer keeping only the look's id: every reader of an event's look, area 9's too, would have had to ask
+the store, and a deleted look would have changed the map.
+
+**Not done**: no number beside *Borders* in the Library; several events chosen together still get a look one at a time (step 4);
+no folders or order of one's own (step 5).
+
 ## D7003: border changes alone on a stage, played again and again (step 2, built, 22 December 2026)
 
 **Why.** The user: "it shows is just an example of a border shift like there is a black/grey background, and we see a straight
@@ -26,12 +60,19 @@ line ... and then the ability to loop an example border shift. While we have all
 
 **Measured** (1,916 × 1,118, no graphics card). A picture of the straight line: 2 (Clean) to 13 ms (Dissolve); at twice the pixels
 3 to 46. Gaps between frames: 16.7 ms, 95 % within 16.7 to 33. *Bukhara and Samarkand* 67 ms a picture, *The empire divides* 812:
-from kept pictures both 16.7 ms throughout, whole after 7 and 46 s (it says so meanwhile). On the map 16.7; the heaviest 67 at
-worst. Projects without the new settings: 150 pictures (5 events, 7 looks and the working view, events with looks of before),
+from kept pictures both 16.7 ms throughout, whole after 7 and 46 s (it says so meanwhile). On the map (measured anew after the
+mend below): half the frames 16.7, 95 % within 67 (*Bukhara and Samarkand*), 50 (*The fall of the Jin*), 300 (*The empire
+divides*). Projects without the new settings: 150 pictures (5 events, 7 looks and the working view, events with looks of before),
 the build before beside this one: the same to the pixel.
 
 **Found by looking**: rings the wrong way round (land inside out); an event whose land a later border cut was told it changes
 nothing (the parcels are asked of the day's map now); a look pointed at on an event's stage stopped the page.
+
+**Mended by the parent session, who used it in the app**: on the map an event's change stood still while its time ran, then
+jumped to its end: the renderer keeps a picture by its date and its seconds on screen, and the map gave it none
+(`playedOnMap` does now; the long test's step asks for it). A front that runs across could hardly be pressed: still the one
+meant 0.35 s after it has passed (six presses of six). The part's name was cut to "Border ..." beside "Borders": names on the
+strip take two lines.
 
 **Left out**: *Direction* (nothing draws it any more); a double front line; the event's length in the head. **To know**: under a
 whole front line runs the country's own dark border, as in every film (not under dashes or dots). Where a country is split, each

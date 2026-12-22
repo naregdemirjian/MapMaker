@@ -32,11 +32,10 @@ export function centuriesSinceJ2000(t: Instant): number {
 
 const RAD = Math.PI / 180;
 
-/** Where a body is (au, ecliptic) at T Julian centuries from J2000. */
-export function bodyAt(b: Body, T: number): [number, number, number] {
-  const [a, e, I, L, wbar, node] = b.el.map((v, i) => v + b.rate[i] * T);
-  const w = wbar - node;
-  let M = (((L - wbar) % 360) + 540) % 360 - 180;
+/** How far round its orbit a body is at T: its eccentric anomaly (degrees). */
+function anomalyAt(b: Body, T: number): number {
+  const [, e, , L, wbar] = b.el.map((v, i) => v + b.rate[i] * T);
+  const M = (((L - wbar) % 360) + 540) % 360 - 180;
   // Kepler's equation, solved by Newton's method (in degrees, as the elements are).
   const estar = e / RAD;
   let E = M + estar * Math.sin(M * RAD);
@@ -45,26 +44,37 @@ export function bodyAt(b: Body, T: number): [number, number, number] {
     E += dE;
     if (Math.abs(dE) < 1e-9) break;
   }
-  const xp = a * (Math.cos(E * RAD) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E * RAD);
-  const cw = Math.cos(w * RAD), sw = Math.sin(w * RAD), cO = Math.cos(node * RAD), sO = Math.sin(node * RAD), cI = Math.cos(I * RAD), sI = Math.sin(I * RAD);
-  return [
-    (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
-    (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp,
-    sw * sI * xp + cw * sI * yp,
-  ];
+  return E;
 }
 
-/** The points of a body's orbit (au, ecliptic) as it is at T, `n` of them round it. */
-export function orbitAt(b: Body, T: number, n = 180): Array<[number, number, number]> {
+/** A body's orbit as it is at T: where a point of it is (au, ecliptic), by its eccentric anomaly (radians). */
+function orbitOf(b: Body, T: number): (E: number) => [number, number, number] {
   const [a, e, I, , wbar, node] = b.el.map((v, i) => v + b.rate[i] * T);
   const w = wbar - node;
   const cw = Math.cos(w * RAD), sw = Math.sin(w * RAD), cO = Math.cos(node * RAD), sO = Math.sin(node * RAD), cI = Math.cos(I * RAD), sI = Math.sin(I * RAD);
-  const out: Array<[number, number, number]> = [];
-  for (let i = 0; i <= n; i++) {
-    const E = (i / n) * Math.PI * 2, xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
-    out.push([(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp]);
-  }
-  return out;
+  return (E) => {
+    const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp];
+  };
+}
+
+/** Where a body is (au, ecliptic) at T Julian centuries from J2000. */
+export const bodyAt = (b: Body, T: number): [number, number, number] => orbitOf(b, T)(anomalyAt(b, T) * RAD);
+
+/**
+ * The turns round an orbit that its line is drawn through, on from where the body itself is (radians): `n` even steps,
+ * and ever finer ones close by the body. (D5001: the line goes straight from point to point, and between two of them it
+ * passed the Earth, closed in on, by some four of its radii.)
+ */
+export function orbitTurns(n: number): number[] {
+  const step = (2 * Math.PI) / n, near = [32, 16, 8, 4, 2].map((k) => step / k);
+  return [0, ...near, ...Array.from({ length: n - 1 }, (_, i) => (i + 1) * step), ...near.map((x) => 2 * Math.PI - x).reverse(), 2 * Math.PI];
+}
+
+/** The points of a body's orbit (au, ecliptic) as it is at T: `n` steps round it from where the body is. */
+export function orbitAt(b: Body, T: number, n = 180): Array<[number, number, number]> {
+  const at = orbitOf(b, T), from = anomalyAt(b, T) * RAD;
+  return orbitTurns(n).map((turn) => at(from + turn));
 }
 
 /** How long a body takes to go round the Sun (years), from its orbit's size. */
@@ -127,9 +137,12 @@ function moonRadius(m: Moon, scale: SolarScale): number {
   return 0.38 * (1 + 0.55 * rank);
 }
 
+/** How far round its planet a moon is at T (radians). */
+const moonAngle = (m: Moon, T: number) => ((m.L0 + (m.retrograde ? -1 : 1) * (360 * T * 36525) / m.days) % 360) * (Math.PI / 180);
+
 /** Where a moon is drawn (au, ecliptic, as drawn) at T centuries from J2000, given its planet's place as drawn. */
 export function moonAt(m: Moon, T: number, planet: [number, number, number], scale: SolarScale): [number, number, number] {
-  const days = T * 36525, a = ((m.L0 + (m.retrograde ? -1 : 1) * (360 * days) / m.days) % 360) * (Math.PI / 180), r = moonRadius(m, scale);
+  const a = moonAngle(m, T), r = moonRadius(m, scale);
   return [planet[0] + r * Math.cos(a), planet[1] + r * Math.sin(a), planet[2]];
 }
 
@@ -152,48 +165,6 @@ export function solarCatalogue(t: Instant, scale: SolarScale): StarCatalogue {
   return { radiusLy: SOLAR_RADIUS_AU, stars, byId: new Map(stars.map((s) => [s.id, s])) };
 }
 
-/**
- * The solar system side by side (D133): not where the bodies are but who they are, in order: the Sun at the
- * left, the planets in a row, each planet's large moons in a column below it, inner first. Units as drawn (the
- * row is `ROW_STEP` from body to body when even, centred on the middle of the map); distances from the Sun stay
- * true for the panels. How it is drawn can be chosen (D192, `SolarRow`): the bodies' sizes, the spacing of the row,
- * which moons. Every body keeps its id, so who holds what and the lanes between them stay.
- */
-export const ROW_STEP = 10;
-const MOON_STEP = 3.4, ROW_Y = 6, DWARF_Y = ROW_Y - 6;
-export const ROW_RADIUS = 33;
-
-/**
- * Sizes: as drawn before (picked to read well), all alike, true to each other, or compressed (by the square root);
- * or as a poster (D208): true to each other, the Sun too (only its edge showing at the left), the names slanting
- * up from the planets, and the dwarf planets (Ceres, Pluto, Eris) in a row of their own below.
- */
-export type RowSizes = 'styled' | 'equal' | 'true' | 'compressed' | 'poster';
-/** Spacing: even steps, true to the distances from the Sun, or compressed (by the square root). */
-export type RowSpacing = 'even' | 'true' | 'compressed';
-/**
- * A row's settings: how sizes and spacing are worked out, then (D216) how much larger every body is drawn (`scale`) and
- * how far apart they stand (`gap`), each a multiple of what the choice gives; and which moons.
- */
-export interface SolarRow { sizes: RowSizes; spacing: RowSpacing; moons: 'all' | 'none' | 'chosen'; chosen: number[]; scale: number; gap: number }
-export const DEFAULT_SOLAR_ROW: SolarRow = { sizes: 'styled', spacing: 'even', moons: 'all', chosen: [], scale: 1, gap: 1 };
-/** The range of the size and spacing multiples (D216). */
-export const ROW_SCALE = { min: 0.1, max: 10 }, ROW_GAP = { min: 0.25, max: 6 };
-
-/** A side-by-side solar system's settings as stored, checked. */
-export function solarRowOf(v: unknown): SolarRow {
-  const o = (v && typeof v === 'object' ? v : {}) as Partial<SolarRow>;
-  const ids = new Set(MOONS.map((m) => m.id));
-  return {
-    sizes: (['styled', 'equal', 'true', 'compressed', 'poster'] as const).includes(o.sizes as RowSizes) ? (o.sizes as RowSizes) : 'styled',
-    spacing: (['even', 'true', 'compressed'] as const).includes(o.spacing as RowSpacing) ? (o.spacing as RowSpacing) : 'even',
-    moons: o.moons === 'none' || o.moons === 'chosen' ? o.moons : 'all',
-    chosen: Array.isArray(o.chosen) ? [...new Set(o.chosen.filter((x): x is number => typeof x === 'number' && ids.has(x)))] : [],
-    scale: typeof o.scale === 'number' && Number.isFinite(o.scale) ? Math.max(ROW_SCALE.min, Math.min(ROW_SCALE.max, o.scale)) : 1,
-    gap: typeof o.gap === 'number' && Number.isFinite(o.gap) ? Math.max(ROW_GAP.min, Math.min(ROW_GAP.max, o.gap)) : 1,
-  };
-}
-
 /** Mean radii (km): the Sun, the planets and Pluto by id, and the moons. */
 export const RADIUS_KM: Readonly<Record<number, number>> = {
   0: 695700, 1: 2439.7, 2: 6051.8, 3: 6371, 4: 3389.5, 5: 69911, 6: 58232, 7: 25362, 8: 24622, 9: 1188.3,
@@ -201,124 +172,13 @@ export const RADIUS_KM: Readonly<Record<number, number>> = {
   101: 469.7, 102: 1163,
 };
 
-/** The dwarf planets shown in a poster row besides Pluto (D208): only there, where where they are does not matter. Mean distances from the Sun (au). */
-export const DWARFS: Array<{ id: number; name: string; color: string; au: number }> = [
-  { id: 101, name: 'Ceres', color: '#a8a29a', au: 2.7675 },
-  { id: 102, name: 'Eris', color: '#dcd6cf', au: 67.86 },
-];
-
-/**
- * The size a body is drawn at in a row (as a planet's `size`): true sizes have Jupiter 13 across its radius and the
- * rest to scale (the Sun, ten times wider, held at three Jupiters so the row still shows); compressed by the square
- * root of that; equal all alike; styled as before.
- */
-export function rowSize(id: number, sizes: RowSizes, styled: number): number {
-  const rel = (RADIUS_KM[id] ?? 1000) / RADIUS_KM[5];
-  if (sizes === 'styled') return styled;
-  if (sizes === 'equal') return id === 0 ? 9 : id > 10 ? 3 : 6;
-  if (sizes === 'true') return id === 0 ? 39 : Math.max(id > 10 ? 0.7 : 0.9, 13 * rel);
-  if (sizes === 'poster') return Math.max(id > 10 && id < 100 ? 0.7 : 0.9, 13 * rel);
-  return id === 0 ? 26 : Math.max(id > 10 ? 1.2 : 2, 13 * Math.sqrt(rel));
-}
-
-export function solarRowCatalogue(t: Instant, given: Partial<SolarRow> = DEFAULT_SOLAR_ROW): StarCatalogue {
-  const row: SolarRow = { ...DEFAULT_SOLAR_ROW, ...given };
-  const T = centuriesSinceJ2000(t), span = BODIES.length * ROW_STEP, x0 = -span / 2, far = Math.max(...BODIES.map((b) => b.el[0]));
-  // (Spacing and sizes as chosen, then as many times further apart and larger as set, D216: the row grows from the Sun.)
-  const g = row.gap, k = row.scale, along = (x: number) => x0 + (x - x0) * g;
-  const sized = (id: number, styled: number) => rowSize(id, row.sizes, styled) * k;
-  const xOf = (b: Body, i: number) => along(row.spacing === 'true' ? x0 + span * (b.el[0] / far) : row.spacing === 'compressed' ? x0 + span * Math.sqrt(b.el[0] / far) : x0 + (i + 1) * ROW_STEP);
-  const poster = row.sizes === 'poster';
-  // (As a poster, the Sun's edge just short of Mercury, its disc off to the left.)
-  const stars: Star[] = [{ id: 0, name: 'Sun', alt: '', x: poster ? along(x0 + ROW_STEP * 0.55) : x0, y: ROW_Y, z: 0, dist: 0, absmag: 4.83, spect: 'G2V', system: 0, color: '#ffd76a', size: sized(0, 15), ...(poster ? { limb: true } : {}) }];
-  BODIES.forEach((b, i) => {
-    const p = bodyAt(b, T);
-    // (As a poster, Pluto is with the dwarf planets, below the row, past Neptune.)
-    const dwarf = poster && b.id === 9;
-    stars.push({ id: b.id, name: b.name, alt: '', x: dwarf ? along(x0 + 8.6 * ROW_STEP) : xOf(b, i), y: dwarf ? DWARF_Y : ROW_Y, z: 0, dist: Math.hypot(p[0], p[1], p[2]), absmag: 0, spect: '', system: 0, color: b.color, size: sized(b.id, b.size * 1.5), ...(dwarf ? { dwarf: true } : {}) });
-  });
-  if (poster) {
-    // Ceres between Mars and Jupiter, Eris past Pluto.
-    const at: Record<number, number> = { 101: along(x0 + 4.5 * ROW_STEP), 102: along(x0 + 9.4 * ROW_STEP) };
-    for (const d of DWARFS) stars.push({ id: d.id, name: d.name, alt: 'a dwarf planet', x: at[d.id], y: DWARF_Y, z: 0, dist: d.au, absmag: 0, spect: '', system: 0, color: d.color, size: sized(d.id, 2), dwarf: true });
-  }
-  const shown = MOONS.filter((m) => row.moons === 'all' || (row.moons === 'chosen' && row.chosen.includes(m.id)));
-  for (const m of shown) {
-    const planet = stars[m.planet], rank = shown.filter((x) => x.planet === m.planet && x.days < m.days).length;
-    stars.push({ id: m.id, name: m.name, alt: `a moon of ${planet.name}`, x: planet.x, y: ROW_Y - 4.6 - MOON_STEP * rank, z: 0, dist: planet.dist, absmag: 0, spect: '', system: 0, color: m.color, size: sized(m.id, 2.8), kind: 'moon', minor: true, around: m.planet });
-  }
-  return { radiusLy: ROW_RADIUS, stars, byId: new Map(stars.map((s) => [s.id, s])) };
-}
-
-/** A body's drawn radius in pixels in a row seen whole (zoom 0) in a view this wide, as the renderer draws it. */
-const rowPx = (size: number, width: number, lookSize: number) => size * lookSize * (width / 1920);
-/** Pixels per unit of the row in a view this size, seen whole (zoom 0). */
-const rowUnitPx = (width: number, height: number) => (Math.min(width, height) * 0.46) / ROW_RADIUS;
-
-/** The bodies standing in the row itself, left to right (not the moons, nor the dwarf planets below a poster). */
-function rowBodies(cat: StarCatalogue): Star[] {
-  return cat.stars.filter((st) => !st.around && !st.dwarf).sort((a, b) => a.x - b.x);
-}
-
-/**
- * Spacing to fit the screen (D216): how far apart the bodies must stand, their sizes as they are, for the row from the
- * Sun to the last planet to fill a view this size seen whole, and where that view must look (the middle of the row).
- */
-export function fitRowGap(t: Instant, row: SolarRow, width: number, height: number, lookSize = 1): { gap: number; target: [number, number, number] } {
-  const one = rowBodies(solarRowCatalogue(t, { ...row, gap: 1 })), first = one[0], last = one[one.length - 1];
-  const unit = rowUnitPx(width, height), origin = -(BODIES.length * ROW_STEP) / 2;
-  // (A poster's Sun shows only its edge: the row starts a little left of it; otherwise at the Sun's own edge.)
-  const before = first.limb ? 14 : rowPx(first.size ?? 0, width, lookSize), after = rowPx(last.size ?? 0, width, lookSize) + 10;
-  const want = width * 0.92 - before - after;
-  const gap = Math.max(ROW_GAP.min, Math.min(ROW_GAP.max, want / Math.max(1e-9, (last.x - first.x) * unit)));
-  // (The row grows from where the Sun stands: its left end and its right at that spacing, in units.)
-  const left = origin + (first.x - origin) * gap - before / unit, right = origin + (last.x - origin) * gap + after / unit;
-  return { gap, target: [(left + right) / 2, 0, 0] };
-}
-
-/**
- * Sizes to fit the screen (D216): every body as large as it can be drawn, the spacing as it is, without two touching
- * (nor a planet and the first moon below it) and the largest no taller than most of the view, seen whole.
- */
-export function fitRowScale(t: Instant, row: SolarRow, width: number, height: number, lookSize = 1): number {
-  const cat = solarRowCatalogue(t, { ...row, scale: 1 }), bodies = rowBodies(cat), unit = rowUnitPx(width, height);
-  const px = (st: Star) => rowPx(st.size ?? 0, width, lookSize);
-  let most = Infinity;
-  for (let i = 0; i + 1 < bodies.length; i++) {
-    const a = bodies[i], b = bodies[i + 1], room = (b.x - a.x) * unit * 0.86;
-    // (A poster's Sun is only an edge: the next body's whole width must fit beside it.)
-    const need = a.limb ? 2 * px(b) : px(a) + px(b);
-    if (need > 0) most = Math.min(most, room / need);
-  }
-  for (const st of bodies) {
-    if (st.limb) continue;
-    if (px(st) > 0) most = Math.min(most, (height * 0.4) / px(st));
-    const moon = cat.stars.filter((m) => m.around === st.id).sort((p, q) => q.y - p.y)[0];
-    if (moon) most = Math.min(most, ((st.y - moon.y) * unit * 0.9) / Math.max(1e-9, px(st) + rowPx(moon.size ?? 0, width, lookSize)));
-  }
-  return Math.max(ROW_SCALE.min, Math.min(ROW_SCALE.max, Number.isFinite(most) ? most : 1));
-}
-
-/** The lines of the side-by-side solar system (D133): the row from the Sun to the last planet, and each planet's column of moons. */
-export function solarRowLines(cat: StarCatalogue): Array<{ color: string; points: Array<[number, number, number]> }> {
-  const sun = cat.byId.get(0)!, last = [...BODIES].reverse().map((b) => cat.byId.get(b.id)!).find((s) => !s.dwarf)!;
-  const out: Array<{ color: string; points: Array<[number, number, number]> }> = [{ color: 'rgba(170,190,220,0.6)', points: [[sun.x, sun.y, 0], [last.x, last.y, 0]] }];
-  for (const b of BODIES) {
-    const moons = cat.stars.filter((s) => s.around === b.id);
-    if (!moons.length) continue;
-    const p = cat.byId.get(b.id)!, low = Math.min(...moons.map((m) => m.y));
-    out.push({ color: 'rgba(170,190,220,0.45)', points: [[p.x, p.y, 0], [p.x, low, 0]] });
-  }
-  return out;
-}
-
-/** The planets' orbits as drawn, at an instant, and the circles the moons are drawn on round their planets. */
+/** The planets' orbits as drawn, at an instant, and the circles the moons are drawn on round their planets: each line from where its body is (`orbitTurns`). */
 export function solarOrbits(t: Instant, scale: SolarScale): Array<{ id: number; color: string; points: Array<[number, number, number]>; small?: boolean }> {
-  const T = centuriesSinceJ2000(t);
+  const T = centuriesSinceJ2000(t), round = orbitTurns(160);
   const planets = BODIES.map((b) => ({ id: b.id, color: b.color, points: orbitAt(b, T, b.id >= 5 ? 240 : 160).map((p) => scalePoint(p, scale)) }));
   const moons = MOONS.map((m) => {
-    const c = scalePoint(bodyAt(BODIES.find((b) => b.id === m.planet)!, T), scale), r = moonRadius(m, scale);
-    return { id: m.id, color: 'rgba(200,210,230,0.35)', points: Array.from({ length: 49 }, (_, i) => [c[0] + r * Math.cos((i / 48) * Math.PI * 2), c[1] + r * Math.sin((i / 48) * Math.PI * 2), c[2]] as [number, number, number]), small: true };
+    const c = scalePoint(bodyAt(BODIES.find((b) => b.id === m.planet)!, T), scale), r = moonRadius(m, scale), a = moonAngle(m, T);
+    return { id: m.id, color: 'rgba(200,210,230,0.35)', points: round.map((turn): [number, number, number] => [c[0] + r * Math.cos(a + turn), c[1] + r * Math.sin(a + turn), c[2]]), small: true };
   });
   return [...planets, ...moons];
 }
