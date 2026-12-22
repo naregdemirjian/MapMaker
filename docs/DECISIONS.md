@@ -61,6 +61,34 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D675. The workflow, stage 3: every country's land over time, and the Cast by the date viewed (22 December 2026)
+
+**Files of other areas touched:** the right-click menus of countries, people, cities, areas (one line: Pin); a country's ☰ (a tick: pinned).
+
+**Why.** D656, ideas 11, 13, 14: with dozens of countries over centuries the list said only their names, dimmed where they held nothing:
+not who is on the map now, who went, who is still to come, nor how large each is or was.
+
+**What.** *The land ledger* (`src/domain/land-ledger.ts`, pure): the history followed once, moment by moment, only the parcels each moment
+touches looked at: who gave land to whom at each event, and what every country held after it, in square metres on its map's body. From it:
+how much at a date (evenly on the way while a change takes years), the stretches with land, where a country stands (now, gone, to come,
+never). `src/ui/land.ts` keeps it for the map viewed and reads it again after a change of the history, 5 ms at a time, the one before standing
+meanwhile. The timeline's bands (History's timeline) and the pages are to be drawn from it too.
+**The Cast** (`src/ui/panels/CastRows.tsx`): On the map (now), No land yet, Gone before this date (the last first, "until 1238", "back 1242" where it
+returns), Coming later ("from 1250"); inside a chapter only those of its years, with Every country folded below. A country's row: its land over the
+story or the chapter as a small graph in its colour with a line at the date viewed, and how much it is now (km²; m² where nobody holds more than 5 km²: towns);
+on hover, since and until when, and by which event. People and cities on the map at the date come first, the others dimmed. ▾ beside the filter: by the date, or all
+by name in the user's groups (as before); the largest first. Left alone, a project whose land never changes or whose countries are in groups is listed by name.
+**Pins**: on the right-click menu and in a thing's ☰; Pinned stands at the top whatever the date. Kept in the project (`pins` in the `meta` table: no new format; an
+older version ignores it), undone as anything else.
+
+**Differences from the plan, and why.** By name, not by size, unless asked: rows that change places as the date moves cannot be remembered. The number of a
+country's cities went into the hint of its fold: its land takes that place. "In view" and recent things: with the lists' next stage and with back and forward.
+
+**Checked.** The ledger against the parcels themselves on two projects: 6,074 comparisons, none different; read in 5 ms (example), 20 ms (1,000 events, 243 countries;
+a first read half a second, in pieces). 5 new tests; all ordinary ones. In the app: the example, a chapter, pins, a new country, undo, a window of 1,000 × 640 (there the graphs go, the names come
+first), a town. The large project, Cast in front: a day 40 ms (53 before), a choice 56, into a chapter 80.
+**Seen on the way:** a wide box drawn round narrower ones leaves a sliver (its top is a great circle): such a country now shows as still on the map, with how little it holds.
+
 ### D674. The workflow, stage 2: the same five lists in every room, with the Story list (22 December 2026)
 
 **Files of other areas touched:** the Timeline page's first layout and its Groups panel (gone into the Story list), the Looks page's left

@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D675** (22 December): every country's land over time (`src/domain/land-ledger.ts`: `readLand` a piece at a time, `landAt`, `standAt`, `spellsOf`; kept for the
+  map viewed by `src/ui/land.ts`, `useLand()`), the Cast by the date viewed with small graphs (`src/ui/panels/CastRows.tsx`, moved out of `Lists.tsx`), pins
+  (`src/domain/pins.ts`, the `meta` row `pins`). Test: `test/land-ledger.test.ts`.
 - **D674** (22 December): the same five lists at the left of every room (`ORGANISER`, `organiser()` in `src/ui/shell/studios.ts`; `cleanDocks` puts them
   once into layouts kept from before; `nowCalled` in `dock.ts` renames old panels): Story (`src/ui/panels/Story.tsx`, its rows `src/ui/story-rows.ts`), Cast and Maps
   (`Lists.tsx`, `MADE_OF`), Shots (`Presentation.tsx`), Notes (`NotesList.tsx`); a chapter's page `ChapterPage.tsx`; a list opened from anywhere: `store.openList`.
