@@ -256,6 +256,12 @@ export interface ShotTransitions {
   easing: TransitionEasing;
   /** Also give changes recorded with their own animation this style and timing. */
   restyleRecorded: boolean;
+  /**
+   * Timed by the planner of border moves (D9002, domain/border-moves.ts): a change the shot animates has arrived when
+   * the change that follows on from it sets off, and by the shot's last frame. A new shot says true; absent (a shot
+   * made before): as `inTurn` there decides.
+   */
+  inTurn?: boolean;
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
   front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
@@ -409,6 +415,8 @@ export function defaultShot(spaceId: string, camera: Camera, start: Instant, end
       align: 'left', inFrame: 0, outFrame: frames - 1, fade: 0, datePrecision: 'day',
     }],
     layers: [], graticule: true, labels: true, transparent: false,
+    // (D9002) A shot made from now on times border changes in turn.
+    transitions: { ...DEFAULT_TRANSITIONS, front: { ...DEFAULT_TRANSITIONS.front }, inTurn: true },
   };
 }
 

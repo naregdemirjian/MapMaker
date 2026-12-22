@@ -21,6 +21,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 2 built** (D7003; pictures: `docs/research/looks/step-2/`): border changes alone on a stage, looped, in
   four parts; the project's look and one event's; the ten looks as pictures. Next: step 2b (looks with names, the Library),
   then step 3 (a detonation, on the same stage: give `SampleStage` an `Example`, and `LoopBar` its clock).
+- 22 December 2026: step 2 checked in the app by the parent session: it holds, with three things mended (D7003): the change
+  now moves on the map too, a front that runs can be pressed, the part's name is whole. **Step 2b is being built.**
 
 ## What the user asked for
 
@@ -60,9 +62,9 @@ New files of the area are yours too: name them so that it shows.
   is theirs).
 - **Star maps**, **flat maps** and **galaxies** have looks of their own (`src/star-look/`, `FlatLooks.tsx`,
   `GalaxyLook.tsx`): theirs.
-- **Disasters** (area 12, made 22 December after your plan): what a disaster is and how it is drawn is theirs
-  (`src/domain/disasters.ts`, `Disasters.tsx`, `Fields.tsx`). Your plan's step 3 (the detonation's looks) stands as
-  agreed and may change `DisasterLook` and the strike's drawing; their page tells them to keep clear while it runs.
+- **Disasters** (area 12): what a disaster is, how it looks and how it is drawn is theirs (the user gave their plan its go on
+  22 December). Your plan's step 3 has shrunk to the stage and the settings beside it: it begins when their step 1 has joined
+  and changes none of their files.
 - The drawing itself is in the shared `map-renderer.ts`.
 
 ## Read first

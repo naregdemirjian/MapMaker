@@ -70,14 +70,15 @@ export function changeSeconds(event: string | null, seconds: number | null): voi
 
 // ---- An event's change played on the map itself
 
-/** While an event's change plays on the map: the moment and the way it is drawn at (else null: the date viewed, as recorded). */
-export function playedOnMap(s: AppStore): { t: Instant; transitions: ShotTransitionOptions } | null {
+/** While an event's change plays on the map: the moment, the way it is drawn at, and how far it has played, by which the
+ *  renderer tells one picture of the same date from the next (else null: the date viewed, as recorded). */
+export function playedOnMap(s: AppStore): { t: Instant; transitions: ShotTransitionOptions; seconds: number } | null {
   if (!s.changeOnMap || s.selection?.kind !== 'event') return null;
   const sub = changeSubject(s), ch = sub?.event ? eventChange(s.world!, s.engine!, s.spaceId, sub.event) : null;
   if (!sub?.event || !ch) return null;
   const { seconds } = lookNow(s.world!, sub.event);
   stageClock.setLength(scenePace(ch as unknown as Scene, seconds).total);
-  return sceneAt(ch as unknown as Scene, projectChangeLook(s.world!), seconds, stageClock.shown);
+  return { ...sceneAt(ch as unknown as Scene, projectChangeLook(s.world!), seconds, stageClock.shown), seconds: stageClock.shown };
 }
 let shown: { key: string; world: World } | null = null;
 /** The map's world while a ready-made look is pointed at for the event playing on it. */
