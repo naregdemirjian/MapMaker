@@ -99,6 +99,19 @@ export function smoothstep(a: number, b: number, x: number): number {
 }
 
 /**
+ * (D6007) How much a smaller generation of the clouds counts: nothing while its clouds are under `from` design points
+ * on the picture, wholly from `to` points. So a view shows the dust of its own zoom, and zooming brings a generation
+ * in smoothly.
+ */
+export const generationWeight = (points: number, from: number, to: number): number => smoothstep(from, Math.max(to, from * 1.0001), points);
+/** How many generations a view needs whose first clouds are `points` design points large (the map's own dust is the first). */
+export function generationsAt(points: number, step: number, from: number): number {
+  let n = 1;
+  for (let size = points / step; size > from && n < 13; size /= step) n++;
+  return n;
+}
+
+/**
  * The ordinary layer that, laid over `before`, gives `after`: how light is handed to an export as a layer.
  * Colours from 0 to 1; returns red, green, blue and how solid the layer is.
  */

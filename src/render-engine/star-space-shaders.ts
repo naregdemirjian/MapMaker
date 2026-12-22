@@ -52,24 +52,6 @@ float ridged(uvec2 I, vec2 fr, float octs, uint seed){
   }
   return s;
 }
-// Clumps within clumps: layers of noise all of the same strength, about -0.5 to 0.5 each, so that there is as much
-// contrast at every size, however far the map is zoomed in.
-float clumps(uvec2 I, vec2 fr, float octs, uint seed){
-  float s = 0.0, last = 0.0;
-  for (int i = 0; i < 16; i++){
-    float w = clamp(octs - float(i), 0.0, 1.0);
-    if (w <= 0.0) break;
-    vec2 p = fr * float(1 << i) + vec2(3.7, 11.9) * float(i);
-    vec2 fl = floor(p);
-    last = gnoise((I << uint(i)) + uvec2(ivec2(fl)), p - fl, seed + uint(i) * 131u);
-    s += w * min(1.0, 0.4 + 0.2 * float(i)) * last;   // (the largest clumps gentler: the clouds keep their own shapes)
-  }
-  return s;
-}
-// By how much the dust at a place is thinned or thickened by its clumps (the mean stays about 1).
-float clumped(uvec2 I, vec2 fr, float octs, uint seed, float strength){
-  return exp(strength * 2.6 * clumps(I, fr, octs, seed) - 0.11 * strength * strength * octs);
-}
 float smooth01(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 `;
 
@@ -87,9 +69,9 @@ export const FS_DUST = HEAD + NOISE + `
 uniform uvec2 uI[9]; uniform vec2 uF[9]; uniform uint uSeed[9];
 uniform vec2 uStep;            // cloud sizes to a point of the dust map
 uniform float uOct[9];         // how many layers each lattice gets at this zoom
-uniform float uAmount, uFrom, uTo, uWarp, uThreads, uKnots, uClump;
-uniform vec2 uClumpStep;       // clump sizes to a point of the dust map
-uniform float uClumpFlow;      // a cloud size in clump sizes
+uniform float uAmount, uFrom, uTo, uWarp, uThreads, uKnots;
+uniform float uGen;            // 0: the map's own dust. Above: a smaller generation of the same clouds, and how strongly it counts
+uniform float uGenFloor, uGenMost, uGenMean;
 layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
 void main(){
   vec2 p = gl_FragCoord.xy * uStep;
@@ -98,8 +80,8 @@ void main(){
   float env = fbm(uI[2], uF[2] + q * 0.40, uOct[2], uSeed[2]) + 0.5;
   float E = smooth01(uFrom, uTo, env);
   float Es = smooth01(uFrom - 0.10, uTo, env);
-  float d = 0.0, plain = 0.0;
-  if (Es > 0.0 && uAmount > 0.0) {
+  float d = 0.0;
+  if (Es > 0.0 && (uAmount > 0.0 || uGen > 0.0)) {
     float bil = fbm(uI[3], uF[3] + q * 1.25, uOct[3], uSeed[3]) + 0.5;
     float body = smooth01(0.42, 0.66, bil + 0.22 * (E - 0.5)) * E;
     vec2 f = p + 1.25 * uWarp * w;
@@ -109,11 +91,12 @@ void main(){
     d = body * (0.50 + uThreads * (0.85 * pow(fil, 1.7) + 0.30 * fine * fine * fil)) + Es * (0.05 + uThreads * (0.34 * pow(fil, 2.6) + 0.10 * fine * fine * fine));
     float knot = smooth01(0.68, 0.84, bil) * E * (0.7 + 0.6 * fil);
     d += 1.5 * knot * uKnots;
-    plain = d;
-    if (uClump > 0.0) d *= clumped(uI[8], uF[8] + gl_FragCoord.xy * uClumpStep + 1.25 * uWarp * w * uClumpFlow, uOct[8], uSeed[8], uClump);   // (drawn out along the flow, as the threads are)
   }
-  // (The dust; none of it a rift's; the dust without its clumps, which gives the clouds their relief.)
-  oDust = vec4(d * uAmount, 0.0, plain * uAmount, 0.0);
+  // (D6007) A smaller generation: what the dust and the glow in hand are multiplied by. Thin where these small clouds
+  // have gaps, heaped where they have banks, about 1 on average.
+  if (uGen > 0.0) { float g = 1.0 - uGen + uGen * min(uGenMost, uGenFloor + (1.0 - uGenFloor) * d / uGenMean); oDust = vec4(g); oEmis = vec4(g); return; }
+  // (The dust; none of it a rift's.)
+  oDust = vec4(d * uAmount, 0.0, d * uAmount, 0.0);
   oEmis = vec4(0.0);
 }
 `;
@@ -136,8 +119,7 @@ uniform uvec2 uI[7]; uniform vec2 uF[7]; uniform uint uSeed[7];
 uniform vec2 uStep;            // region sizes to a point of the dust map
 uniform vec2 uStart;           // the dust-map point at the box's corner
 uniform float uOct[7];
-uniform float uRift, uRagged, uRiftDepth, uClump, uClumpOct;
-uniform uvec2 uClumpI; uniform vec2 uClumpF, uClumpStep; uniform uint uClumpSeed; uniform float uClumpFlow;
+uniform float uRift, uRagged, uRiftDepth;
 uniform vec3 uColour, uWarm, uCool;
 in vec2 vUv;
 layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
@@ -151,13 +133,12 @@ void main(){
   float bil = fbm(uI[3], uF[3] + u * 2.1, uOct[3], uSeed[3]) + 0.5;
   float body = smooth01(0.22, 0.95, wide * 1.65 + 0.38 * big + 0.45 * uRagged * (bil - 0.5) - 0.06) * smooth01(0.03, 0.30, wide);
   if (body <= 0.0) discard;
-  float clump = uClump > 0.0 ? clumped(uClumpI, uClumpF + gl_FragCoord.xy * uClumpStep + 0.6 * w * uClumpFlow, uClumpOct, uClumpSeed, uClump) : 1.0;
   // A rift: thick dust that takes hardly any light (the second number says how much of the dust here is a rift's).
-  if (uRift > 0.5) { float rd0 = body * (0.8 + 1.6 * bil) * uRiftDepth, rd = rd0 * (0.55 + 0.45 * min(clump, 2.0)); oDust = vec4(rd, rd, rd0, 0.0); oEmis = vec4(0.0); return; }
+  if (uRift > 0.5) { float rd = body * (0.8 + 1.6 * bil) * uRiftDepth; oDust = vec4(rd, rd, rd, 0.0); oEmis = vec4(0.0); return; }
   float heart = smooth01(0.30, 1.0, wide * 1.4 + 0.60 * big);
   float thread = ridged(uI[4], uF[4] + u * 3.1 + 0.4 * vec2(w.y, -w.x), uOct[4], uSeed[4]);
   float lane = smooth01(0.52, 0.82, ridged(uI[5], uF[5] + u * 1.5, uOct[5], uSeed[5])) * smooth01(0.42, 0.66, fbm(uI[6], uF[6] + u, uOct[6], uSeed[6]) + 0.5);
-  float dens = pow(body, 1.3) * (0.25 + 1.15 * pow(heart, 1.5)) * (0.70 + 0.45 * smooth01(0.3, 0.8, bil) + 0.30 * pow(thread, 2.4)) * (0.45 + 0.55 * min(clump, 2.5));
+  float dens = pow(body, 1.3) * (0.25 + 1.15 * pow(heart, 1.5)) * (0.70 + 0.45 * smooth01(0.3, 0.8, bil) + 0.30 * pow(thread, 2.4));
   float t = smooth01(0.2, 1.35, dens);
   vec3 col = mix(uColour * 0.62 + uCool * 0.38, uColour * 0.50 + uWarm * 0.16 + 0.34, t);
   oDust = vec4(body * lane * 1.5, 0.0, body * lane * 1.5, 0.0);
@@ -176,7 +157,7 @@ void main(){
   for (int i = -R; i <= R; i++){
     vec4 t = texelFetch(uSrc, clamp(at + d * i, ivec2(0), top), 0);
     float x = float(i), ka = exp(-x * x / (2.0 * uS1 * uS1)), kb = exp(-x * x / (2.0 * uS2 * uS2));
-    float first = mix(t.b, t.r, 0.3);   // the relief is that of the clouds, a little of their clumps
+    float first = t.r;   // (D6007) the relief is taken from the whole dust, its smaller generations and all
     a += ka * (uFirst == 1 ? first : t.g); wa += ka;
     b += kb * (uFirst == 1 ? first : t.b); wb += kb;
   }
