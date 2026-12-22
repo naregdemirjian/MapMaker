@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1006. A star's face: brilliance first, shapes second (22 December 2026)
+
+**Why.** Sheet 1 as joined: the giant star's face was a pale grey wall with a worm pattern, dimmer than the planet
+it lights, the dark sky with sharp stars at its edge. "Never a flat disc" is taken back.
+
+**What** (`light.ts`, `scene.ts`, `renderer.ts`, `shaders.ts`: the scene program changed).
+- **Burnt out.** An invented star large in the picture (8 to 25 % of its width; the real Sun never is) is not held
+  where its grain shows: under the eye and with everything visible it is written at clean white at least
+  (`FACE_WHITE` 6; truly the giant is 2.8 times white ground, pale grey on a screen), its edge's shade drawn
+  strongly. True brightness: as the setting leaves it; set for its face (19.5 stops less; the slider reaches 24)
+  its colour and darkening show, the sky black at its edge.
+- **Light that spills** through the glow's own copies, no new pass over the picture: the chain is carried on from
+  10 dots across to 2 and weighted (`SPILL`): copies of 48 dots or fewer count half the one before, each; the first
+  of 8 or fewer 0.3 times Glare more (a veil). And D1003's glow along its edge, on the sky alone; none where the
+  camera is set for the face. The sky's stars are lost beside it (`u_starDrown`). **A frame costs** six draws of 5
+  × 4 dots and fewer and one angle a sky dot more, with such a star only (counted; speed is not measured here);
+  still 16 pictures read (D437).
+- **Grain by cause** (`cellShare`): a cell against the star's width is 0.001 × T/5,772 × R/M (the Sun 1,000 across,
+  the red dwarf 1,400, a red supergiant some 30), none above 7,800 K, not drawn when finer than the picture's dots;
+  no mottle by lot. Spots: none on a hot star, two belts on one like the Sun, larger and anywhere on a red dwarf.
+
+**Measured** (grey of 255; as joined, now; the same moment: the kit sets 12:00 of the planet's clock). Low orbit,
+the eye: the face 227, 250; the sky 10, 60, 200 dots off its edge 194, 129, 44 and 179, 110, 45; the ground 193,
+193. The planet before its star: the star 219, 248; the planet 43, 64; a far corner 11, 20. Stills 320 to 2,560
+dots wide alike within 3; two runs dot for dot. **The real worlds as they were**: 90 pictures at most 1 step a dot
+from as joined; 12,064 frames number for number against the source as joined, which found one corner moved (the Sun
+through a long lens, the eye opened in the dark: put back); kept now as fingerprints
+(`test/fixtures/globe-light-fingerprints.json`, renewed only with an entry). 1,875 tests pass. The Windows
+check's rehearsal in software: ready, the giant's face 48.6 % burnt out.
+
+**Tried and not kept.** The face at 3 with all copies alike: fog (the far sky 90 to 105 against 26). The spill
+without the edge glow: the sky at its edge darker than as joined (109, 58 at 10, 60 dots). Copies at 0.6 each: the
+planet before its star 80 to 95. Weights by the copies' share of the picture's width: a still at four samples a dot
+had half the screen's glow. Under True brightness the bound of 12: the star glowed less than its world's air.
+
+**Does it read as blinding?** As far as a screen's white allows, yes, in my judgement: the star is the brightest
+thing in each picture of sheet 1 (248 to 250; the brightest ground 193), clean white, its light over its edge and
+the sky. Plainly: the planet before its star is veiled dark grey (64), not black. **Faults and limits.** True
+brightness' mark "A star's face" is the Sun's (15 stops less): a hot star needs more. The far views' thin orbit
+line lay half a dot differently in the afternoon's runs, in the app as joined alike.
+
 ### D1005. Step 1 judged by its pictures: what was mended, what is not good enough, faults found (22 December 2026)
 
 **Why.** The step's pictures (D1004), looked at one by one as the user would, beside the pictures from before.
