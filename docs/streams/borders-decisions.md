@@ -46,7 +46,10 @@ picture, 4 lines); one line in `shotStates` for `never`. `commands.ts`: `setEffe
 **Checked.** `e2e/border-moves-ui.e2e.ts` (kept; the real window at 1,916 x 1,118, the real pointer, 14 steps): the
 user's example by the record and by the picture, the other change untouched, the keeping, Undo, the moving front
 clicked, the strip dragged, the panel, the older change's switch, several at once, the recording bar, a note.
-`test/border-arrival.test.ts` (9 tests, the engine's own cross-check on). CHECKS_LINE
+`test/border-arrival.test.ts` (9 tests, the engine's own cross-check on). On the result joined
+(the joined copy taken in, `dab8bb80`): type check, build, all 1,954 tests, the yardstick (rule 1: 9, rule 2: 1,
+rule 3: 5, rule 4: 1, rules 5 and 6: 0, rule 7: 182; any rule: 185 of 385: the recorded numbers), `--old` and
+`--new` (both pass: no picture of what was recorded changed).
 
 **Limits and faults, known.** "Play this move" needs a length in the history: for a change that arrives on its date
 it is greyed, with the reason. A bar's end dragged turns "later by" into "on a date". The notes of the picture show
