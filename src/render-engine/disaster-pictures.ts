@@ -24,7 +24,7 @@ function lot(x: number, y: number): number {
 
 /** The moment of its play each sudden one is shown at, its size, how much of the ground is seen (km from top to bottom), and where on the picture its place is. */
 const SHOWN: Partial<Record<DisasterId, { size: number; sec: number; km: number; wind: number; at: [number, number]; seed: number }>> = {
-  earthquake: { size: 7.2, sec: 2.7, km: 0.66 * quakeKm(7.2).fault, wind: 0.95, at: [0.5, 0.5], seed: 5 },
+  earthquake: { size: 7.2, sec: 0.7, km: 1.2 * quakeKm(7.2).fault, wind: 0.95, at: [0.5, 0.5], seed: 5 },
   volcano: { size: 5, sec: 3.6, km: 2.15 * eruptionKm(5).cloud, wind: 1.05, at: [0.46, 0.54], seed: 3 },
   meteor: { size: 500, sec: 2.7, km: 3.5 * impactKm(500).thrown, wind: 1.05, at: [0.5, 0.5], seed: 3 },
   accident: { size: 5200, sec: 2.2, km: 4.4 * accidentKm(5200).burst, wind: 1.05, at: [0.44, 0.56], seed: 3 },

@@ -55,6 +55,7 @@ import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, waysKey, type DressGroup, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
+import { dressSums } from './disaster-dress.ts';
 import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
 import { comeTo, inTongues, spreadWays } from '../domain/spread-ways.ts';
 import { waterRound } from './spread-land.ts';
@@ -3385,7 +3386,7 @@ export class MapRenderer {
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
       // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
-      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: () => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }), onSphere: !!opts.textsApart });
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), onSphere: !!opts.textsApart });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -3497,8 +3498,8 @@ export class MapRenderer {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: W, height: H };
     const maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
-    /** The rectangles on the picture of a box of longitude and latitude, one for each copy of the planet shown (sampled across, as the projection curves the box). */
-    const rects = (box: [number, number, number, number]): Array<{ copy: number; rect: [number, number, number, number] }> => {
+    /** The rectangles on the picture of a box of longitude and latitude, one for each copy of the planet shown (sampled across, as the projection curves the box); `beyond`: and so many points outside the picture. */
+    const rects = (box: [number, number, number, number], beyond = 0): Array<{ copy: number; rect: [number, number, number, number] }> => {
       const out: Array<{ copy: number; rect: [number, number, number, number] }> = [];
       for (const copy of sheet.copies(box)) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -3509,13 +3510,15 @@ export class MapRenderer {
           const X = m.a * sx + m.c * sy + m.e, Y = m.b * sx + m.d * sy + m.f;
           if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
         }
-        x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W, Math.ceil(x1) + 2); y1 = Math.min(H, Math.ceil(y1) + 2);
+        x0 = Math.max(-beyond, Math.floor(x0) - 2); y0 = Math.max(-beyond, Math.floor(y0) - 2); x1 = Math.min(W + beyond, Math.ceil(x1) + 2); y1 = Math.min(H + beyond, Math.ceil(y1) + 2);
         if (x1 > x0 && y1 > y0) out.push({ copy, rect: [x0, y0, x1, y1] });
       }
       return out;
     };
     /** A condition in force as it is drawn: a spread's grid or a row for each copy of the planet, added to `inst` or `spreads`; whether it keeps to its ground. */
     const place = (a: ActiveSource, style: ReturnType<typeof fieldLayerStyleOf>, inst: FieldInstance[], spreads: FieldRaster[]): boolean => {
+      // (D13007: a dress that reads the values blurred reads some that lie beyond the picture.)
+      const worn = dressOf(a.source), sums = worn ? dressSums(worn, view.unit) : null, beyond = sums && sums.beyond ? sums.beyond + sums.step : 0;
       // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
       if (a.source.shape === 'spread' && (terrain || flatGround)) {
         // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
@@ -3524,8 +3527,8 @@ export class MapRenderer {
           : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
         const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
         // (D13007: a dressed one, drawn anew in every frame, only where it has come to.)
-        const come = g.ways && dressOf(a.source) ? comeTo(g, a.age, floodLevel(g, a.source, a.strength), a.source.grow > 0 ? a.source.grow : 1).flatMap((b) => rects(b)) : null;
-        for (const { copy, rect: whole } of rects(box)) {
+        const come = g.ways && dressOf(a.source) ? comeTo(g, a.age, floodLevel(g, a.source, a.strength), a.source.grow > 0 ? a.source.grow : 1).flatMap((b) => rects(b, beyond)) : null;
+        for (const { copy, rect: whole } of rects(box, beyond)) {
           const mine = come?.filter((c) => c.copy === copy).map((c) => c.rect);
           if (mine && !mine.length) continue;
           const rect: [number, number, number, number] = mine ? [Math.min(...mine.map((r) => r[0])), Math.min(...mine.map((r) => r[1])), Math.max(...mine.map((r) => r[2])), Math.max(...mine.map((r) => r[3]))] : whole;
@@ -3548,7 +3551,7 @@ export class MapRenderer {
       // (D13005) One that comes and goes place by place: at its full size and strength, with what its program needs.
       const w4 = waysDrawn(a.source, a.age);
       const r = w4 ? w4.radius : ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
-      for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
+      for (const { copy, rect: [x0, y0, x1, y1] } of rects(box, beyond)) {
         inst.push({
           ...(w4 ? { ways: w4.ways, ...(w4.life ? { life: w4.life } : {}) } : {}),
           rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
@@ -3629,20 +3632,23 @@ export class MapRenderer {
    * (the coastline's, or the terrain's where it decides, D96; lakes as water), over the whole canvas, at most
    * FIELD_LAND_MOST pixels across (larger canvases at a smaller scale). Kept while the frame stays.
    */
-  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): FieldMask | null {
-    const ground = land.terrainLand && terrain ? terrain : null;
+  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }, whole = false): FieldMask | null {
+    // (`whole`, D13007: the land of the whole of a large picture drawn in pieces, small, without the close-up heights
+    // fetched for one piece: where each disaster of a set stands is asked of it, so that every piece has the same answer.)
+    const ground = land.terrainLand && terrain ? (whole ? { ...terrain, detail: null } : terrain) : null;
     if (!ground && !land.basemap) return null;
-    const W = ctx.canvas.width, H = ctx.canvas.height, k = Math.min(1, FIELD_LAND_MOST / Math.max(W, H));
+    const W = whole ? Math.max(1, Math.round(view.width)) : ctx.canvas.width, H = whole ? Math.max(1, Math.round(view.height)) : ctx.canvas.height, k = Math.min(1, (whole ? 768 : FIELD_LAND_MOST) / Math.max(W, H));
     const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
     const partial = this.region && !this.regionWhole ? `|part${JSON.stringify(this.region)}` : '';
-    const key = `${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${terrain?.detail?.key ?? ''}` : 'coast'}${partial}`;
-    let c = this.fieldLandCanvas;
+    const key = `${whole ? 'whole|' : ''}${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${ground.detail?.key ?? ''}` : 'coast'}${partial}`;
+    let c = whole ? this.fieldLandWhole : this.fieldLandCanvas;
     if (!c || c.canvas.width !== w || c.canvas.height !== h) {
       const canvas = new OffscreenCanvas(w, h);
-      c = this.fieldLandCanvas = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+      c = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+      if (whole) this.fieldLandWhole = c; else this.fieldLandCanvas = c;
     }
     if (c.key !== key) {
-      const g = c.ctx, at = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
+      const g = c.ctx, at = whole ? new DOMMatrix([k, 0, 0, k, 0, 0]) : new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, h);
       g.fillStyle = '#fff';
@@ -3657,6 +3663,7 @@ export class MapRenderer {
     return { canvas: c.canvas, key };
   }
   private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
+  private fieldLandWhole: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
 
   /** (D647) A flat map's ground as the fields read it: heights at a place of its hidden sphere, its sea, its box, kept while they stay. */
   private flatGroundKept: FlatFieldGround | null = null;

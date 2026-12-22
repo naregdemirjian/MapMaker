@@ -8,7 +8,7 @@
 import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
 import { FIELD_TYPES, PATH_STEPS, PATCH_SCALE, type FieldDress, type FieldType } from '../domain/fields.ts';
 import type { SpreadRaster } from '../domain/spread.ts';
-import { DRESS, Dresser, type DressPass } from './disaster-dress.ts';
+import { DRESS, Dresser, dressSums, type DressPass } from './disaster-dress.ts';
 
 /** One source as drawn: its rectangle on the picture and what the shader needs of it (see FieldGL). */
 export interface FieldInstance {
@@ -990,19 +990,27 @@ class FieldGL {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     if (kept.gl !== this) { kept.sums.clear(); kept.gl = this; }
     const passes: DressPass[] = [];
+    // Where the planet's middle lies on the picture: the squares a sum is made in are counted from there (`dressSums`).
+    const ground = [f.m.e - (f.m.a * f.ox + f.m.c * f.oy) * f.S, f.m.f - (f.m.b * f.ox + f.m.d * f.oy) * f.S].map(Math.floor);
     for (const g of groups) {
       const tiles = tilesOf(g, offset, w, h, DRESS[g.dress].margin * unit);
       if (!tiles) continue;
-      const name = `${g.word}@${offset[0]},${offset[1]}`, key = `${g.key}|${w}x${h}|${mask?.key ?? ''}`;
+      const far = !!DRESS[g.dress].far, { beyond, step, res } = dressSums(g.dress, unit), at = (v: number, i: 0 | 1, round: (n: number) => number) => ground[i] + step * round((v - ground[i]) / step);
+      const x0 = far ? at(offset[0] - beyond, 0, Math.floor) : offset[0], y0 = far ? at(offset[1] - beyond, 1, Math.floor) : offset[1];
+      const x1 = far ? at(offset[0] + w + beyond, 0, Math.ceil) : x0 + w, y1 = far ? at(offset[1] + h + beyond, 1, Math.ceil) : y0 + h, sw = (x1 - x0) / res, sh = (y1 - y0) / res;
+      const name = `${g.word}@${offset[0]},${offset[1]}`, key = `${g.key}|${sw}x${sh}|${mask?.key ?? ''}`;
       let k = kept.sums.get(name);
       if (!k || k.key !== key) {
-        this.target(w, h);
-        this.sum(g.full, g.sources, g.rasters, f, offset, w, h, radiusKm, mask, whole, 6 * unit);
+        this.target(sw, sh);
+        // (On a coarser grid everything is that much smaller: the frame, where each lies, the whole picture.)
+        const small = <T extends { rect: [number, number, number, number] }>(list: T[]): T[] => (res === 1 ? list : list.map((s) => ({ ...s, rect: [s.rect[0] / res, s.rect[1] / res, s.rect[2] / res, s.rect[3] / res] as [number, number, number, number] })));
+        const fr = res === 1 ? f : { ...f, m: { a: f.m.a / res, b: f.m.b / res, c: f.m.c / res, d: f.m.d / res, e: f.m.e / res, f: f.m.f / res } as DOMMatrix };
+        this.sum(g.full, small(g.sources), small(g.rasters), fr, [x0 / res, y0 / res], sw, sh, radiusKm, mask, [whole[0] / res, whole[1] / res], (6 * unit) / res);
         // (The picture of numbers goes to the group; the one it had serves for the next sum.)
         if (DRESS[g.dress].far) { gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D); }
-        const mine = this.tex, spare = k && k.w === w && k.h === h ? k.tex : null;
+        const mine = this.tex, spare = k && k.w === sw && k.h === sh ? k.tex : null;
         if (k && !spare) gl.deleteTexture(k.tex);
-        k = { key, tex: mine, w, h };
+        k = { key, tex: mine, w: sw, h: sh };
         kept.sums.set(name, k);
         if (spare) {
           this.tex = spare;
@@ -1011,7 +1019,7 @@ class FieldGL {
           gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         } else { this.tex = gl.createTexture()!; this.size = [0, 0]; }
       }
-      passes.push({ dress: g.dress, tint: g.tint, much: g.much, opacity: g.opacity, sum: k.tex, full: this.floats ? 1 : g.full, ...tiles });
+      passes.push({ dress: g.dress, tint: g.tint, much: g.much, opacity: g.opacity, sum: k.tex, full: this.floats ? 1 : g.full, sums: [sw, sh], res, pad: [offset[0] - x0, y1 - offset[1] - h], ...tiles });
     }
     this.dresser ??= new Dresser(gl);
     this.dresser.draw(passes, under, f, offset, w, h, radiusKm, unit);
@@ -1246,12 +1254,13 @@ function tilesOf(g: DressGroup, offset: [number, number], w: number, h: number, 
 const DRESS_PART = 4096;
 
 let shared: FieldGL | null | undefined;
-let failed = false;
+let failed = false, had = false;
 function fieldGL(): FieldGL | null {
   if (failed) return null;
   if (shared === undefined || (shared && shared.lost)) {
     try { shared = FieldGL.create(); } catch (e) { console.error(e); shared = null; }
-    if (!shared) failed = true;
+    // (None at all here; but none just after one was lost: the next picture asks again.)
+    if (shared) had = true; else if (had) { shared = undefined; return null; } else failed = true;
   }
   return shared;
 }
@@ -1270,7 +1279,7 @@ export class FieldPictures {
   private kept = new Map<string, { key: string; image: ImageBitmap | OffscreenCanvas }>();
 
   /** The picture of a field layer for a frame (all of it), or null without WebGL2. `key`: what the picture shows. */
-  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, unit = 1): ImageBitmap | OffscreenCanvas | null {
+  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, unit = 1, again = false): ImageBitmap | OffscreenCanvas | null {
     const W = Math.max(1, Math.round(f.width)), H = Math.max(1, Math.round(f.height));
     const k = this.kept.get(layerId);
     // (D13004: which are outlines, and in what colour, is part of what the picture shows.)
@@ -1281,10 +1290,10 @@ export class FieldPictures {
     if (k && k.key === full) return k.image;
     const gl = fieldGL();
     if (!gl) return null;
-    let image: ImageBitmap | OffscreenCanvas;
+    let image: ImageBitmap | OffscreenCanvas | null = null;
     if (W <= gl.max && H <= gl.max) {
       gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H], unit);
-      image = gl.canvas.transferToImageBitmap();
+      if (!gl.lost) image = gl.canvas.transferToImageBitmap();
     } else {
       const out = new OffscreenCanvas(W, H), ctx = out.getContext('2d')!;
       for (let y = 0; y < H; y += gl.max) for (let x = 0; x < W; x += gl.max) {
@@ -1292,8 +1301,10 @@ export class FieldPictures {
         gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H], unit);
         ctx.drawImage(gl.canvas, x, y);
       }
-      image = out;
+      if (!gl.lost) image = out;
     }
+    // (D13007: the graphics card let everything go in the middle, a driver's reset: once more; a blank picture is never kept.)
+    if (!image) return again ? null : this.image(layerId, key, type, opacity, sources, f, radiusKm, rasters, fullAt, mask, unit, true);
     if (k && 'close' in k.image) k.image.close();
     this.kept.set(layerId, { key: full, image });
     return image;
@@ -1310,7 +1321,7 @@ export class FieldPictures {
    * The conditions of `groups` laid into the map as it stands on `ctx`'s canvas, one dress over the other as given
    * (from the ground up): each reads what is there and changes it. What the picture shows elsewhere is not touched.
    */
-  dressed(ctx: CanvasRenderingContext2D, groups: DressGroup[], f: TerrainFrame, radiusKm: number, mask: FieldMask | null, unit = 1): void {
+  dressed(ctx: CanvasRenderingContext2D, groups: DressGroup[], f: TerrainFrame, radiusKm: number, mask: FieldMask | null, unit = 1, again = false): void {
     this.lastDress = { groups: groups.length, ms: 0 };
     if (!groups.length) { if (this.sums.sums.size && shared) shared.forget(this.sums, () => false); return; }
     const gl = fieldGL();
@@ -1335,6 +1346,8 @@ export class FieldPictures {
       if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; } else b.ctx.clearRect(0, 0, w, h);
       b.ctx.drawImage(ctx.canvas, ox, oy, w, h, 0, 0, w, h);
       gl.dress(groups, b.canvas, f, [ox, oy], w, h, radiusKm, mask, [W, H], unit, this.sums);
+      // (The graphics card let everything go in the middle: nothing is laid yet, so once more, or the map stays as it is.)
+      if (gl.lost) { for (const d of done) d.image.close(); return again ? undefined : this.dressed(ctx, groups, f, radiusKm, mask, unit, true); }
       for (const g of groups) names.add(`${g.word}@${ox},${oy}`);
       if (whole) { this.lay(ctx, gl.canvas, [0, 0, w, h], [ox, oy]); break; }
       done.push({ image: gl.canvas.transferToImageBitmap(), from: [px0 - ox, py0 - oy, px1 - px0, py1 - py0], at: [px0, py0] });

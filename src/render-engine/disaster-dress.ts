@@ -15,11 +15,21 @@ import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
 import { NOISE, noiseData } from './disaster-real-gl.ts';
 import type { FieldDress } from '../domain/fields.ts';
 
-/** The usual colour of each dress (what `FieldSource.tint` changes); how far round a place it is drawn, screen points (a glow, a wet rim), and whether it reads the values round a place blurred for that (`far`). */
-export const DRESS: Record<FieldDress, { tint: string; margin: number; far?: true }> = {
-  dry: { tint: '#d9a95a', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: true }, mud: { tint: '#8d7557', margin: 20, far: true },
-  water: { tint: '#4a6a78', margin: 20, far: true }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: true }, fire: { tint: '#ff8a1c', margin: 32, far: true },
+/** The usual colour of each dress (what `FieldSource.tint` changes); how far round a place it is drawn, screen points (a glow, a wet rim); over how many it reads the values round a place blurred at most (`far`), and how many aside from it (`push`). */
+export const DRESS: Record<FieldDress, { tint: string; margin: number; far?: number; push?: number }> = {
+  dry: { tint: '#d9a95a', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: 22 }, mud: { tint: '#8d7557', margin: 20, far: 34, push: 31 },
+  water: { tint: '#4a6a78', margin: 20, far: 34, push: 31 }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: 16 }, fire: { tint: '#ff8a1c', margin: 32, far: 20 },
 };
+/**
+ * How the values are summed for a dress that reads them blurred: `beyond` pixels outside the part drawn, in squares of
+ * `step` pixels that lie where the ground does and not where this part begins. So two parts of a poster read the same at
+ * their join, and a shore stays as it is while the map is moved. One value for so many pixels each way (`res`): in a
+ * picture with many pixels to a point of the screen, a poster, on a coarser grid.
+ */
+export function dressSums(dress: FieldDress, unit: number): { beyond: number; step: number; res: number } {
+  const { far = 0, push = 0 } = DRESS[dress], res = far ? 2 ** Math.max(0, Math.floor(Math.log2(unit / 1.5))) : 1;
+  return { res, beyond: Math.ceil((far + push) * unit), step: res * 2 ** Math.ceil(Math.log2(Math.max(1, (far * unit) / res))) };
+}
 
 const VERTEX = `#version 300 es
 in vec2 a_corner; in vec4 i_rect; uniform vec2 u_size;
@@ -31,6 +41,8 @@ precision highp int;
 uniform highp sampler2D u_acc; uniform highp sampler2D u_far; uniform sampler2D u_under; uniform sampler2D u_noise;
 uniform vec2 u_size; uniform vec2 u_offset; uniform mat3 u_inv; uniform float u_S; uniform vec2 u_origin; uniform float u_lonRef; uniform int u_proj;
 uniform float u_round; uniform float u_full; uniform float u_opacity; uniform float u_unit; uniform vec3 u_tint; uniform vec2 u_much;
+// (The values' picture: how large, how many pixels of this one each of its is, and how far this one's corner lies in it.)
+uniform vec2 u_sums; uniform float u_res; uniform vec2 u_pad;
 out vec4 outColor;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
@@ -38,8 +50,11 @@ ${INVERT_PLANE}
 ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5;
 float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 // The values there (read so many points aside, S, where a dress frays its edge), and blurred over so many points of the screen.
-vec2 far(float px) { return textureLod(u_far, (vec2(P + S) + 0.5) / u_size, log2(max(1.0, px * u_unit))).rg * u_full; }
-vec2 val(ivec2 o) { return texelFetch(u_acc, clamp(P + S + o, ivec2(0), ivec2(u_size) - 1), 0).rg * u_full; }
+vec2 far(float px) { return textureLod(u_far, (vec2(P + S) + 0.5 + u_pad) / (u_sums * u_res), log2(max(1.0, px * u_unit / u_res))).rg * u_full; }
+vec2 val(ivec2 o) {
+  if (u_res > 1.5) return textureLod(u_far, (vec2(P + S + o) + 0.5 + u_pad) / (u_sums * u_res), 0.0).rg * u_full;
+  return texelFetch(u_acc, clamp(P + S + o + ivec2(u_pad), ivec2(0), ivec2(u_sums) - 1), 0).rg * u_full;
+}
 vec3 seen(ivec2 o) { vec4 u = texelFetch(u_under, clamp(P + o, ivec2(0), ivec2(u_size) - 1), 0); return u.a > 0.004 ? u.rgb / u.a : vec3(0.6, 0.58, 0.48); }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // Unevenness: a picture of it repeated on the ground, looked up twice, the second time turned and a little larger, so that
@@ -93,14 +108,21 @@ float flooded() {
 `;
 // What each dress makes of a place: its colour there, how much of it (0: the map as it was), and the light it gives.
 const MAIN = `
-void main() {
-  P = ivec2(gl_FragCoord.xy);
-  vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset;
+bool placeAt(vec2 dev, out vec2 q, out float phi) {
   vec2 plane = (u_inv * vec3(dev, 1.0)).xy / u_S + u_origin, ll;
   bool on = invertPlane(vec2(plane.x, -plane.y), ll);
-  float phi = clamp(ll.y, -1.55, 1.55);
-  Q = vec2(ll.x + u_lonRef, log(tan(PI / 4.0 + phi / 2.0))) / (2.0 * PI);
-  PX = max(max(length(dFdx(Q)), length(dFdy(Q))), 1e-12); KM = PX * u_round * cos(phi);
+  phi = clamp(ll.y, -1.55, 1.55);
+  q = vec2(ll.x + u_lonRef, log(tan(PI / 4.0 + phi / 2.0))) / (2.0 * PI);
+  return on;
+}
+void main() {
+  P = ivec2(gl_FragCoord.xy);
+  vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset, wide; float phi, unused;
+  bool on = placeAt(dev, Q, phi);
+  // (How much of the planet a pixel is, from places sixty-four pixels apart: zoomed in close, those of two pixels side by
+  // side are the same but for their last figure, and what is told by them jumps from pixel to pixel.)
+  placeAt(dev + 63.0 * vec2(P & 1) * vec2(1.0, -1.0), wide, unused);
+  PX = max(max(length(dFdx(wide)), length(dFdy(wide))) / 64.0, 1e-12); KM = PX * u_round * cos(phi);
   vec4 under = texelFetch(u_under, P, 0);
   outColor = under;
   if (!on) return;
@@ -153,10 +175,13 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float v = val(ivec2(0)).r / 55.0;
   if (v <= 0.01) return;
+  // (How burnt it is just beside: the last of the whole, cut by its edge, is no thin line of its own.)
+  int e = int(2.0 * u_res);
+  float most = max(v, max(max(val(ivec2(e, 0)).r, val(ivec2(-e, 0)).r), max(val(ivec2(0, e)).r, val(ivec2(0, -e)).r)) / 55.0); most = mix(v, most, sm(0.12, 0.4, 1.0 - v / most));
   float n1 = near(300.0, vec2(0.17, 0.43)), n2 = near(80.0, vec2(0.67, 0.11)), g = ground(34.0, vec2(0.83, 0.21)), f = speckle(3.0, vec2(0.37, 0.05)), f2 = fine(8.0, vec2(0.59, 0.87));
   float lot = 0.45 * n1 + 0.25 * g + 0.3 * f2;
   // (How far inside its rim a place is, a half at the rim; the smaller the whole of it, the less it frays.)
-  float large = sm(0.12, 0.42, far(22.0).r / (55.0 * v)), in_ = far(3.0 + 6.0 * large).r / (55.0 * v), fray = sm(0.34, 0.64, 0.4 * n1 + 0.35 * n2 + 0.25 * f2);
+  float large = sm(0.12, 0.42, far(22.0).r / (55.0 * most)), in_ = far(3.0 + 6.0 * large).r / (55.0 * most), fray = sm(0.34, 0.64, 0.4 * n1 + 0.35 * n2 + 0.25 * f2);
   float cut = sm(-0.05, 0.07, in_ - 0.48 - 0.46 * large * fray), rim = (1.0 - sm(0.70, 1.04, in_ - 0.2 * fray)) * large;
   float isle = 0.88 * sm(0.60, 0.645, 0.38 * n1 + 0.34 * n2 + 0.28 * f2) * large;
   a = sm(0.04, 0.42, v * (0.8 + 0.5 * lot)) * (1.0 - isle) * cut;
@@ -248,11 +273,11 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
 };
 
 /** Dressed conditions of one kind, colour, strength and see-through on a picture: the summed values are `sum` (a texture), and where they lie `tiles` (left, top, width, height each). */
-export interface DressPass { dress: FieldDress; tint: string | null; much: readonly number[]; opacity: number; sum: WebGLTexture; full: number; tiles: Float32Array; n: number; box: [number, number, number, number] }
+export interface DressPass { dress: FieldDress; tint: string | null; much: readonly number[]; opacity: number; sum: WebGLTexture; full: number; tiles: Float32Array; n: number; box: [number, number, number, number]; /** The sum's own size, how many pixels each of its is, and how far the part drawn lies in it from its left and its lower edge. */ sums: [number, number]; res: number; pad: [number, number] }
 
 const rgb = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
-const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_much'];
+const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_much', 'u_sums', 'u_res', 'u_pad'];
 
 /** The dresses on a graphics context (the conditions' own, `fields-gl.ts`): each program made when first needed. */
 export class Dresser {
@@ -335,6 +360,7 @@ export class Dresser {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.sum);
       gl.uniform1i(u.u_acc, 0); gl.uniform1i(u.u_far, 4); gl.uniform1i(u.u_under, 1); gl.uniform1i(u.u_noise, 3);
       gl.uniform2f(u.u_size, w, h); gl.uniform2f(u.u_offset, offset[0], offset[1]);
+      gl.uniform2f(u.u_sums, ...s.sums); gl.uniform1f(u.u_res, s.res); gl.uniform2f(u.u_pad, ...s.pad);
       gl.uniformMatrix3fv(u.u_inv, false, inv);
       gl.uniform1f(u.u_S, f.S); gl.uniform2f(u.u_origin, f.ox, f.oy); gl.uniform1f(u.u_lonRef, (f.lonRef * Math.PI) / 180); gl.uniform1i(u.u_proj, PROJ[f.kind] ?? 0);
       gl.uniform1f(u.u_round, 2 * Math.PI * radiusKm); gl.uniform1f(u.u_full, s.full); gl.uniform1f(u.u_opacity, s.opacity); gl.uniform1f(u.u_unit, unit);

@@ -24,7 +24,17 @@ export const LIGHT = { soft: 0, core: 1, trail: 2 } as const;
 
 /** Puffs of one colour: lit, in the shade, and how sooty and hot parts look. */
 export interface PuffColours { lit: RGB; dark: RGB; soot: RGB; hot: RGB; /** Dust: a haze without folds, the ground showing through (0 to 1). */ haze?: number }
-export interface PuffBatch extends PuffColours { rows: Rows; used: boolean }
+export interface PuffBatch extends PuffColours { rows: Rows; used: boolean; /** How coarse the grid they are heaped on (`gridFor`); which are laid later, over the others. */ grid: number; rank: number }
+
+/** How coarse the grid is that puffs are heaped and lit on: a share of the picture's own. */
+const GRIDS = [1, 0.8, 0.65, 0.5, 0.4, 1 / 3, 0.25];
+/**
+ * The grid of a cloud whose puffs are about `size` design points wide. Large heaps are heaped and lit on a coarser one,
+ * then laid on smoothly: cloud has no sharp edges, and drawn as finely as small ones they look like rock. By the
+ * cloud's own full size, never by what else is in the picture: a cloud stays the same through its play, beside
+ * others, and in the pieces a large picture is drawn in.
+ */
+export const gridFor = (size: number): number => { const want = (16 / Math.max(16, size)) ** 0.55; return GRIDS.find((g) => g <= 1.12 * want) ?? 0.25; };
 
 /** The layers of a frame. */
 export class RealLayers {
@@ -68,10 +78,11 @@ export class RealLayers {
   shade(x: number, y: number, m: ArrayLike<number>, alpha: number): void { this.round(this.shades, x, y, m, [0.02, 0.025, 0.04], alpha, LIGHT.soft); }
   /** A light; `below`: under the clouds (fires on the ground). */
   light(x: number, y: number, m: ArrayLike<number>, colour: RGB, alpha: number, how: number, below = false): void { this.round(below ? this.under : this.lights, x, y, m, colour, alpha, how); }
-  /** The puffs of a colour. */
-  puffsOf(key: string, colours: () => PuffColours): Rows {
+  /** The puffs of a colour, on a grid of their own; those of a higher `rank` are laid over the others. */
+  puffsOf(colour: string, colours: () => PuffColours, grid = 1, rank = 1): Rows {
+    const key = `${rank}|${grid}|${colour}`;
     let b = this.puffs.get(key);
-    if (!b) { b = { ...colours(), rows: new Rows(14), used: true }; this.puffs.set(key, b); }
+    if (!b) { b = { ...colours(), rows: new Rows(14), used: true, grid, rank }; this.puffs.set(key, b); }
     b.used = true;
     return b.rows;
   }
@@ -86,6 +97,8 @@ export class RealLayers {
 export interface RealFrame {
   width: number; height: number; unit: number;
   land: { canvas: TexImageSource; key: string } | null;
+  /** A piece of a larger picture (a poster's): nothing in it may go by what else is in this piece, or the next would not fit it. */
+  part?: boolean;
 }
 
 const PLACE = `vec4 place(vec2 p) { return vec4(p.x / u_size.x * 2.0 - 1.0, 1.0 - p.y / u_size.y * 2.0, 0.0, 1.0); }`;
@@ -427,10 +440,8 @@ void main() {
 const FS_LAY = `${HEAD}
 uniform sampler2D u_acc; uniform vec2 u_size; out vec4 o;
 void main() { o = textureLod(u_acc, gl_FragCoord.xy / u_size, 0.0); if (o.a <= 0.002) discard; }`;
-/** How many points of puffs a cloud may have, one over another, before its grid is made coarser. */
+/** How many points of puffs a frame may have, one over another, before their grids are made coarser still. */
 const PUFF_POINTS = 2.2e6;
-/** How coarse that grid may be: a share of the picture's own. */
-const GRIDS = [1, 0.8, 0.65, 0.5, 0.4, 1 / 3, 0.25];
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string, attribs: string[]): WebGLProgram {
   const p = gl.createProgram()!;
@@ -542,17 +553,14 @@ export class RealGL {
     // The squares of the picture that rows reach, each from its place out to `reach` points.
     const cols = Math.ceil(w / TILE), lines = Math.ceil(h / TILE);
     const box = [0, 0, 0, 0];
-    let reach = 0, broad = 0;
     const cover = (r: Rows): boolean => {
       if (this.marked.length < cols * lines) this.marked = new Uint8Array(cols * lines); else this.marked.fill(0, 0, cols * lines);
       const mk = this.marked, d = r.data;
-      box[0] = cols; box[1] = lines; box[2] = -1; box[3] = -1; reach = 0; broad = 0;
+      box[0] = cols; box[1] = lines; box[2] = -1; box[3] = -1;
       for (let i = 0, o = 0; i < r.n; i++, o += r.width) {
         const ex = Math.abs(d[o + 2]) + Math.abs(d[o + 4]), ey = Math.abs(d[o + 3]) + Math.abs(d[o + 5]), bx0 = d[o] - ex, by0 = d[o + 1] - ey, bx1 = d[o] + ex, by1 = d[o + 1] + ey;
         const x0 = Math.max(0, Math.floor((bx0 * scale - 2) / TILE)), x1 = Math.min(cols - 1, Math.floor((bx1 * scale + 2) / TILE)), y0 = Math.max(0, Math.floor((by0 * scale - 2) / TILE)), y1 = Math.min(lines - 1, Math.floor((by1 * scale + 2) / TILE));
         if (x1 < x0 || y1 < y0) continue;
-        const points = Math.max(0, Math.min(w, bx1 * scale) - Math.max(0, bx0 * scale)) * Math.max(0, Math.min(h, by1 * scale) - Math.max(0, by0 * scale));
-        reach += points; broad += points * d[o + 6];
         for (let ty = y0; ty <= y1; ty++) mk.fill(1, ty * cols + x0, ty * cols + x1 + 1);
         if (x0 < box[0]) box[0] = x0; if (y0 < box[1]) box[1] = y0; if (x1 > box[2]) box[2] = x1; if (y1 > box[3]) box[3] = y1;
       }
@@ -591,12 +599,18 @@ export class RealGL {
       rows(m, r, RING_POINTS);
     }
     lights(L.shades, false);
-    for (const b of L.puffs.values()) {
-      if (!b.rows.n || !cover(b.rows)) continue;
-      // (Large heaps are heaped and lit on a coarser grid, then laid on smoothly: cloud has no sharp edges, and drawn as
-      // finely as small ones they look like rock. So are puffs that lie many deep over a large picture: a cloud that
-      // fills the screen stays quick.)
-      const size = broad / Math.max(1, reach) / unit, want = Math.min(Math.sqrt(PUFF_POINTS / Math.max(1, reach)), (16 / Math.max(16, size)) ** 0.55), k = GRIDS.find((g) => g <= 1.12 * want) ?? 0.25;
+    // (The clouds from the finest to the coarsest: the same order whatever else is in the picture.)
+    const clouds = [...L.puffs].filter(([, b]) => b.rows.n > 0).sort(([p, a], [q, b]) => a.rank - b.rank || b.grid - a.grid || (p < q ? -1 : 1)).map(([, b]) => b);
+    // (Where puffs lie many deep over a large picture, all of them are drawn that much coarser: a cloud that fills the screen stays quick.)
+    let cost = 0;
+    if (!f.part) for (const { rows: { data: d, n, width }, grid } of clouds) for (let i = 0, o = 0; i < n; i++, o += width) {
+      const ex = Math.abs(d[o + 2]) + Math.abs(d[o + 4]), ey = Math.abs(d[o + 3]) + Math.abs(d[o + 5]);
+      cost += grid * grid * Math.max(0, Math.min(w, (d[o] + ex) * scale) - Math.max(0, (d[o] - ex) * scale)) * Math.max(0, Math.min(h, (d[o + 1] + ey) * scale) - Math.max(0, (d[o + 1] - ey) * scale));
+    }
+    const crowded = Math.min(1, Math.sqrt(PUFF_POINTS / Math.max(1, cost)));
+    for (const b of clouds) {
+      if (!cover(b.rows)) continue;
+      const k = crowded < 1 ? GRIDS.find((g) => g <= 1.12 * b.grid * crowded) ?? 0.25 : b.grid;
       const cw = Math.ceil(w * k), ch = Math.ceil(h * k), at = (m: Prog) => { gl.useProgram(m.p); gl.uniform2f(m.u.u_size, w * k, h * k); gl.uniform1f(m.u.u_scale, scale * k); };
       // (Only where its puffs are: a small cloud costs little in a large picture.)
       // (Two points more each way: laid on smoothly, its edge reads the points beside it, which must be empty.)
@@ -659,13 +673,14 @@ export function noiseData(): Uint8Array {
 }
 
 let shared: RealGL | null | undefined;
-let failed = false;
+let failed = false, had = false;
 /** This drawing on the graphics card (null: none here). */
 export function realGL(): RealGL | null {
   if (failed) return null;
   if (shared === undefined || (shared && shared.lost)) {
     try { shared = RealGL.create(); } catch (e) { console.error(e); shared = null; }
-    if (!shared) failed = true;
+    // (None at all here; but none just after one was lost: the next picture asks again.)
+    if (shared) had = true; else if (had) { shared = undefined; return null; } else failed = true;
   }
   return shared;
 }

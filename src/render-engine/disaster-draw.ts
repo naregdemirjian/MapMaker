@@ -500,8 +500,11 @@ export interface LooksFrame {
   secondsSince?: (t0: Instant) => number;
   /** Screen seconds into a film (0 on the working map): for what flickers. */
   mediaSeconds?: number;
-  /** The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none; nothing is cut). Asked for only when needed. */
-  land: () => { canvas: CanvasImageSource; key: string } | null;
+  /**
+   * The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none;
+   * nothing is cut). Asked for only when needed. `whole`: of all of a large picture of which a piece is drawn.
+   */
+  land: (whole?: boolean) => { canvas: CanvasImageSource; key: string } | null;
   /** The picture is laid on a globe: what is drawn round on the screen elsewhere (a sign, a point of light) is round on the ground here, so that it is round on the globe. */
   onSphere?: boolean;
 }
@@ -621,6 +624,13 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const [pk, pe, pf] = sheet.placement(view);
   const m = ctx.getTransform().multiply(new DOMMatrix([pk, 0, 0, pk, pe, pf]));
   const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90, kind = sheet.kind, S = sheet.S;
+  // (D13007) A large picture is drawn in pieces, and what lies over a join must be the same from both sides: every piece
+  // works through all that is in the whole picture (how crowded a place is, how finely each one is made, which of a set
+  // would stand in the sea), and draws what falls on it. The whole lies on this canvas from (`ox`, `oy`), `PW` × `PH`; on
+  // the working map and in a film it is the canvas itself.
+  const own = ctx.getTransform(), ww = own.a * view.width, wh = own.d * view.height;
+  const part = !own.b && !own.c && (Math.abs(own.e) > 0.5 || Math.abs(own.f) > 0.5 || ww > W + 1 || wh > H + 1);
+  const ox = part ? own.e : 0, oy = part ? own.f : 0, PW = part ? ww : W, PH = part ? wh : H;
   let PX = 0, PY = 0;
   const toScreen = (lon: number, lat: number): boolean => {
     const [px, py] = projectPoint(kind, lon - sheet.lonRef, lat > maxLat ? maxLat : lat < -maxLat ? -maxLat : lat);
@@ -649,7 +659,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       const x = PX, y = PY, c = Math.cbrt(s.kt[j]);
       // (Its light reaches about one and a half kilometres for each kiloton's cube root; three times that for the map's stretch.)
       const far = (G.real ? realKm : 4.8 * c * (G.look.style?.larger ?? 1) + long) * k0 * 2 + 70 * u;
-      if (x < -far || y < -far || x > W + far || y > H + far) continue;
+      if (x < ox - far || y < oy - far || x > ox + PW + far || y > oy + PH + far) continue;
       // (A step east and a step north of it on the picture: how many screen points a kilometre is there, each way.)
       const dLat = lat > 80 ? -0.04 : 0.04, dLon = 0.04 / Math.max(0.05, Math.cos(lat * rad));
       if (!toScreen(lon + dLon, lat)) continue;
@@ -670,9 +680,9 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   lastLooks.seen = nv; lastLooks.sphere = wrapped;
   if (!nv) { lastLooks.ms = nowMs() - began; return; }
   // How crowded each place is: a point of light is smaller and fainter the more crowd round it.
-  const crowd = new Crowd(W, H, CROWD_CELL * u);
-  for (let i = 0; i < nv; i++) crowd.add(vx[i], vy[i]);
-  for (let i = 0; i < nv; i++) vthin[i] = thinOf(crowd.near(vx[i], vy[i]));
+  const crowd = new Crowd(PW, PH, CROWD_CELL * u);
+  for (let i = 0; i < nv; i++) crowd.add(vx[i] - ox, vy[i] - oy);
+  for (let i = 0; i < nv; i++) vthin[i] = thinOf(crowd.near(vx[i] - ox, vy[i] - oy));
 
   layers.clear(); realLayers.clear();
   // (D13007: how finely each of the others is made, by how many of them are in view.)
@@ -690,7 +700,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   let ringNear = 0, ringCount = 0;
   const seenIn = new Set<number>();
   let onLand: ((x: number, y: number) => boolean) | null | undefined;
-  const isLand = (x: number, y: number): boolean => { if (onLand === undefined) { const land = f.land(); onLand = land ? landReader(land, W, H) : null; } return onLand ? onLand(x, y) : true; };
+  const isLand = (x: number, y: number): boolean => { if (onLand === undefined) { const land = f.land(part); onLand = land ? landReader(land, PW, PH) : null; } return onLand ? onLand(x - ox, y - oy) : true; };
 
   for (let i = 0; i < nv; i++) {
     const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
@@ -847,7 +857,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const n = signs.length, sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), allow = new Float32Array(n), kts = new Float32Array(n);
     for (let q = 0; q < n; q++) {
       const i = signs[q], G = groups[vgroup[i]];
-      sx[q] = vx[i]; sy[q] = vy[i]; kts[q] = G.s.kt[vj[i]]; sz[q] = signSize(G.look.style, kts[q]) * u; allow[q] = signRoom(crowd.near(vx[i], vy[i]));
+      sx[q] = vx[i]; sy[q] = vy[i]; kts[q] = G.s.kt[vj[i]]; sz[q] = signSize(G.look.style, kts[q]) * u; allow[q] = signRoom(crowd.near(vx[i] - ox, vy[i] - oy));
     }
     const order = Array.from({ length: n }, (_, q) => q).sort((a, b) => kts[b] - kts[a] || groups[vgroup[signs[a]]].s.seed[vj[signs[a]]] - groups[vgroup[signs[b]]].s.seed[vj[signs[b]]]);
     const { scale, share } = signShares(sx, sy, sz, order, allow, n);
@@ -913,17 +923,21 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   lastLooks.stamps = L.count + realLayers.count;
   // (D13007: the other kinds seen from above, on a canvas of their own, under the strikes'.)
-  const rgl = realLayers.empty ? null : realGL();
-  if (rgl) {
-    const RL = realLayers;
+  // (Twice at most: where the graphics card lets everything go in the middle, a driver's reset, once more.)
+  for (let turn = 0; turn < 2 && !realLayers.empty; turn++) {
+    const RL = realLayers, rgl = realGL();
+    if (!rgl) break;
     let land: ReturnType<LooksFrame['land']> = null;
     if (RL.grounded) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
-    const t1 = nowMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
+    const t1 = nowMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, part, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
+    if (rgl.lost) continue;
     if (scale === 1) ctx.drawImage(rgl.canvas, 0, 0); else ctx.drawImage(rgl.canvas, 0, 0, W, H);
     lastLooks.card = nowMs() - t1;
+    break;
   }
-  const gl = L.empty ? null : stampGL();
-  if (gl && pictureSheet.now) {
+  for (let turn = 0; turn < 2 && !L.empty && pictureSheet.now; turn++) {
+    const gl = stampGL();
+    if (!gl) break;
     const needsLand = L.burn.n + L.fallout.n + L.fire.n + L.ringed.n > 0;
     let land: ReturnType<LooksFrame['land']> = null;
     // (Asked for with the frame's own placing: the map makes its land's picture by it.)
@@ -935,8 +949,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     L.pallDrift = ((t.day % 4096) + t.ms / DAY) * (160 / Rkm);
     const t1 = nowMs();
     const scale = gl.draw(L, pictureSheet.now, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null, plane: [inv.a / S, inv.b / S, inv.c / S, inv.d / S, inv.e / S + sheet.ox, inv.f / S + sheet.oy] });
+    if (gl.lost) continue;
     if (scale === 1) ctx.drawImage(gl.canvas, 0, 0); else ctx.drawImage(gl.canvas, 0, 0, W, H);
     lastLooks.card += nowMs() - t1;
+    break;
   }
   // A danger zone, when chosen: a dashed line round the area kept out of, a small sign on it, while it stands.
   for (const z of zones) {
