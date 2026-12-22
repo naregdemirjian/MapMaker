@@ -12,6 +12,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 1 built** (D7001; pictures: `docs/research/looks/step-1/`): one panel with one part at a time, the
   thing pressed on the map, a country's own border and coast, the effects that work. Next: step 1b (effects on everything),
   then step 2.
+- 22 December 2026: step 1 checked in the app by the parent session: it holds. What it still showed (effects hardly seen,
+  the separate Effects window as before, and small things) is written at the head of step 1b in the plan.
 
 ## What the user asked for
 

@@ -191,6 +191,31 @@ Line numbers as of `e14fafbd`; they move.
   (`drawCharacterIcon`), a line and a name are drawn. Pulses, changes through history and shots' keys as for countries
   (`lookAt`).
 - The globe, films, posters: the same code path; look at each once.
+- **Seen when step 1 was checked in the app (22 December); mended here, first of all:**
+  - **An effect as first given is hardly seen.** A glow on the Mongol Empire changes the picture by 3.3 (ΔE, the middle of
+    the pixels it touches; an eye notices about 2.3), a glow and a shadow together by the same. Three causes: the whole
+    layer, effects too, is laid on the map at the layer's strength (`fillOpacity`, 0.5 in the examples), so an effect is
+    thinned twice; half of a blurred edge lies under the country itself; the glow's first colour is pale sand on sand. A
+    way that is right: what a country casts (shadow, glow) goes into a picture of its own, laid on the map at the effect's
+    own strength, with the shapes of its own height and higher cut out of it (so it never tints the country's own fill or
+    its lakes, nor a higher country). The glow's first colour from the thing's own colour, made lighter or stronger until
+    it stands out. **The mark: in the first 4 pixels outside the edge a middle change of 15 or more**, for the shadow, the
+    glow and the outline, as first given, in the terrain view, from space and on the plain map, light and dark; and every
+    other card (inner shadow, raised edge, slab, gradient, pattern, texture, light sweep) plainly seen in a photograph at
+    the middle distance. Effects kept in projects before stay as they were (a mark on those given from now on, as D7001
+    did for borders).
+  - **The separate Effects window** (Window menu) still lists all 49, for a city too, undimmed: the very thing the user
+    wrote about. It becomes the same list as the Effects part (one piece of code): what is on the thing, and the cards
+    that work on it, in the three groups; for a name, a border, an event, a shot: theirs. With nothing chosen: every card
+    in its group, to drag onto something, one line above saying so. Nothing that can be done with it today is lost
+    (dragging onto the map and the lists, finding by name, saved looks).
+  - After "+ Drawing" the drawing tool stays in hand when another part is opened: a press on the map then draws instead of
+    choosing. Leaving Drawings puts Select back.
+  - On the round Earth people and their names are squeezed sideways (`step-1/3-border-lit-under-the-pointer.jpg`): they are
+    painted on the flat picture that is wrapped on the sphere. Drawn upright over it, as names and cities are.
+  - Small: the eye before a drawing's name is cut off at the panel's edge; "With Jin dynasty ·" (the dot means it has a
+    look of its own: say it in words); the card "Cased" shows a red casing and gives a white one (a card shows what it
+    gives); "On it: as its layer's" in plainer words; at 1,366 wide "On the map" breaks into two lines above the stage.
 
 **Step 2: the stage**
 - The model is `TransitionPreview` (`TransitionLook.tsx`, area 9's; do not reshape it): a private `World`, its own
