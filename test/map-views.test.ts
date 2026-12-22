@@ -22,7 +22,7 @@ test('each kind of map offers the ways it can be seen, and no more', () => {
   const stars = apply(w, cmd.createSpaceMap(w, 'Stars', 'nearby'));
   assert.deepEqual(ids(space(w, earth)), ['map', 'terrain', 'globe'], 'a planet map: Map, Terrain, Globe');
   assert.deepEqual(ids(space(w, earth), true), ['map', 'terrain'], 'in Presentation: what the shots can show');
-  assert.deepEqual(ids(space(w, flat)), ['map'], 'a flat map: Map');
+  assert.deepEqual(ids(space(w, flat)), ['flat', 'light', 'terrain'], 'a flat map: Flat, Light terrain, Terrain (D8003)');
   // (D548, space-20) The orbits' flat chart is a view of its own.
   assert.deepEqual(ids(space(w, solar)), ['orbits', 'chart', 'row', 'globe']);
   assert.deepEqual(ids(space(w, solar), true), ['orbits', 'chart', 'row']);

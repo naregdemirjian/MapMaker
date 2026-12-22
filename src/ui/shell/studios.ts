@@ -49,7 +49,7 @@ export const PANELS: PanelInfo[] = [
   { id: 'events', title: 'Events', pages: WORLD, hint: 'The events of the timeline being viewed' },
   { id: 'properties', title: 'Properties', pages: WORLD, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
-  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'Every effect, in folders: drag one onto a country on the map (in Shots, the preview), into the Looks panel or onto a row of the lists; double-click gives it to what is chosen', minW: 170 },
+  { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'The effects of what is chosen; with nothing chosen all of them, to drag onto something on the map or in the lists', minW: 170 },
   { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
   // (D607, timeline-136) The story line a tab of its own beside Timeline, Table and Outline (before, a switch inside the Timeline tab).
   { id: 'story-line', title: 'Story line', pages: WORLD, hint: 'The events as stops on a line that splits where things happen at once' },

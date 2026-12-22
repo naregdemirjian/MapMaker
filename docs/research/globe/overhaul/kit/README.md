@@ -1,0 +1,43 @@
+# The overhaul's kit (D1000)
+
+The globe as it is, photographed, and the first trial of the aim. All in the test browser, which draws in
+software: nothing here says anything about speed. Each planet takes about 90 seconds.
+
+**Today** (from the repository's root, after `node scripts/build.mjs`). Each run makes a planet in the Planet
+Studio (seed 7, 200 million years of plate history), uses it for a map and photographs the studio, the map, the
+View menu, the globe as a map and as a photograph, the views of "Go to", the camera's menu and the Look sheet.
+
+    node docs/research/globe/overhaul/kit/planet.mjs <out> 4861 earthlike - '{}'
+    node docs/research/globe/overhaul/kit/planet.mjs <out> 4862 giantstar - '{"starMass":1000,"distance":0}'
+    node docs/research/globe/overhaul/kit/planet.mjs <out> 4863 lava lava '{}'
+    node docs/research/globe/overhaul/kit/planet.mjs <out> 4864 scorched scorched '{}'
+    node docs/research/globe/overhaul/kit/own.mjs <out> 4865
+
+(The fourth argument is a preset of the Planet Studio or `-`; the fifth, slider positions from 0 to 1000.
+`own.mjs`: a solar system of one's own with a red giant, two planets and a moon.)
+
+**The trial** (`trial.diff`: the star as it is, the heat's glow, stand-in clouds; some 50 lines in six files of the
+globe). In a scratch copy, never in the repository:
+
+    mkdir <scratch> && git archive HEAD | tar -x -C <scratch> && ln -s "$PWD/node_modules" <scratch>/node_modules
+    (cd <scratch> && patch -p1 < "$OLDPWD/docs/research/globe/overhaul/kit/trial.diff" && node scripts/build.mjs)
+    ROOT=<scratch> node docs/research/globe/overhaul/kit/planet-aim.mjs <out> 4871 earthlike - '{}' '{"clouds":1,"adapt":1}'
+    ROOT=<scratch> node docs/research/globe/overhaul/kit/planet-aim.mjs <out> 4872 giantstar - '{"starMass":1000,"distance":0}' '{"clouds":0,"adapt":1,"subK":8500,"nightK":790,"even":0}'
+    ROOT=<scratch> node docs/research/globe/overhaul/kit/planet-aim.mjs <out> 4873 lava lava '{}' '{"clouds":0,"adapt":1}'
+
+The last argument is the trial's own settings (the page's `window.__proto`): `clouds` 1 lays the Earth's cloud
+picture over the planet; `adapt` 1 lets the eye adapt wholly to the star's light, 0 is a camera set for the
+Earth's daylight; `glow` multiplies the heat's light; `subK`, `nightK`, `meanK` (kelvin) and `even` (0: the
+ground's own day and night, 1: evened out by thick air) give the heat by hand, here from the Planet Studio's own
+readouts. In the environment: `AIR=0` (no air), `EXPO=<stops>`, `WIDE=1` (a wide view with the sky).
+
+**The sky**: `python3 docs/research/globe/overhaul/kit/make_sky.py <folder> 7` (two minutes; needs numpy and
+Pillow). It writes `stars-glow-2k.webp` and `stars-points.bin` in the form the globe reads, and `preview.jpg`.
+To see it on the globe put the two files into `<scratch>/data/globe/` before building there (the build copies
+`data/` into `dist/ui/data/`: a file changed after the build is not seen).
+
+**The sheets**: `python3 docs/research/globe/overhaul/kit/sheets.py <today's shots> <the trial's shots> <the
+overhaul's folder>` (the trial's shots named as the script names them).
+
+**What the trial is not**: nothing of it is in the app. Its clouds are the Earth's; its heat is given by hand; it
+has no settings; the star's face is the Sun's photograph in another colour.

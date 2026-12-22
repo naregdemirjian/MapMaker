@@ -3,6 +3,78 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4003. Satellite colours, step 2: in the app, from afar (22 December 2026)
+
+**Why.** The user on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't
+seem like they have the snow that they should have. Other than that, it looks all good. Continue with the next steps
+and keep continuing until you are done." The look built is D, "Clear colours", the Earth as it is today.
+
+**What.** A new entry in the terrain view's Colours list, **"Satellite colours (the land as a clear world map)"**,
+beside the others; nothing else changes and no map takes it by itself.
+- **The rule is the app's own** (`src/terrain/mapcolour.ts`, round two's rule in the app's language): a colour for each
+  kind of land, the plants' density, the bare ground's tone in a band of lightness, lasting ice white.
+- **The Earth's picture is made once and ships** (`data/terrain/earth-mapcolour-8192.webp`, 8,192 × 4,096, 4.9 km a
+  pixel, 1.5 MB): `kit/build_world_layer1.py` brings the Earth's data to one grid,
+  `scripts/build-mapcolour-earth.ts` colours it by the rule, `kit/to_webp.py` saves it. Nothing is downloaded while
+  the app runs. The sources are named in `data/datasets.json` (`mapcolour-earth`).
+- **Snow on the high ranges**: lasting ice shows from a share of 6 % of a cell on (round two: from about 35 %), and
+  Natural Earth's glaciers are added to the land cover's ice; not where it is warm (salt pans).
+- **The sea and the relief are the terrain view's own**: the choice has the first choice's sea colours; the land's
+  colours go the way the present satellite choice's do (the cover), so relief, rivers, lakes and coasts are untouched.
+- "Photographs from space" is not offered with this choice: it never shows a photograph.
+
+**Files of other areas touched, as little as needed.** `src/terrain/look.ts` (the Earth area's: one name in the
+list of choices, one entry, one mark `own`); `src/terrain/cover.ts` (one loader); the shared `src/ui/store.ts` (one
+loader's state, one branch in `coverOf`), `MapView.tsx` (two lines), `ShowDialog.tsx` (one), `export-driver.ts`
+(two). The renderer and the shader are not touched.
+
+**Checked.** In the test browser at 1,916 × 1,118, the 18 fixed places, the terrain view before and the new choice
+(`pictures/step2/`: two sheets, two full pictures). From afar the picture is round two's, with snow on the Himalaya,
+Karakoram, Tian Shan, Andes, Alps, Alaska. The first choice: its pictures against those taken before the change
+differ by at most 2 to 6 levels in a few pixels at three of four places, and more at one (Asia) where finer heights
+were still arriving; the change does not reach its path (it reads no cover). Type check, build, `npm test` 1,643 of
+1,643; `test/mapcolour.test.ts` new (5).
+
+**Not yet (the next steps).** At middle distance and close in the far picture is only stretched: snow in soft blobs
+over the Alps, everything white at Everest. Steps 3 and 4 colour there from the fine heights. An invented planet with
+this choice shows its present satellite land until steps 6 and 7. The globe shows the present satellite land.
+
+### D4002. Satellite colours, step 1, round two: an improved look (22 December 2026)
+
+**Why.** The user on round one's sheets: "I feel like it could be a little bit better"; then "Make better samples".
+The parent session's eye named the faults: muddy greens, a soft and hazy picture, even deserts, too much snow, pale
+smears along the Amazon, flat land one plain colour.
+
+**What.** Still on paper, nothing in the app. `pictures/step1b/`: eight full-size pictures (the world, Africa and
+Europe, Asia, the Americas, the Alps twice, the Nile) and three sheets. The rule (`kit/step1b_paint.py`):
+- **A colour for each kind of land**: the land cover's kinds give the hue (rainforest deep green, broadleaf and mixed
+  forest mid green, needle forest dark blue-green, savanna olive-gold, steppe from straw to green, scrub, farmland,
+  wet ground, tundra where it is cold), the plants' density says how much of it shows over the bare ground.
+- **Half a data cell of smoothing** in place of two or more: the data's own fineness (2 km from afar, 1 km at middle
+  distance, 500 m close in) is kept; only farmland's plants are smoothed wider.
+- **The bare ground's variety kept**: Blue Marble's tone mapped straight into the band of lightness (40 to 67), not
+  flattened; its strength of colour nearly whole.
+- **Snow, cautiously**: by height only where the land cover has lasting ice within 12 km; the snow line never more
+  than 200 m below the latitude's, 250 m above it where the data is silent.
+- **Wet ground, water and their banks** no longer count as "few plants": filled in from the land around.
+- Two versions: **D Clear** and **E Rich** (fuller greens and sands).
+
+**Looked at** beside Blue Marble (July) and Natural Earth II cut to the same box (`kit/step1b_refs.py`), at full size.
+Two tries of three used: the first had open land too light and lime; the second deepened it.
+
+**Honestly, against a published atlas map.** From afar and at middle distance D stands beside Natural Earth II and is
+crisper than round one. Short of it still: farmland is one flat mid green over India, northern China and the Po
+plain; the Nile's desert is softer than Blue Marble's (its 1.9 km is the limit there); cleared land in the Amazon
+shows as pale patches (real, but man-made); a few white specks remain on salt pans in Central Asia; Alaska now has
+rather too little snow; close in, flat farmland is still nearly plain (a river's woods show, no more).
+
+**Round one's check.** One of 1,623 tests failed once and passed on a second whole run with no change (no program
+file was touched). Round one was joined after that. Before round two's join it showed again and was named: the
+plate history's speed mark in `test/planet-tectonics.test.ts` (20 s under the whole suite's load; it passes alone).
+
+**Recommended.** D Clear, the Earth as it is today. **Waits for the user**: whether this look is good enough to
+build (step 2), and D or E.
+
 ### D4001. Satellite colours, step 1: the look on paper: three palettes on sample sheets (22 December 2026)
 
 **Why.** The user's go for step 1 ("Ok begin."): the look is theirs to pick, from pictures, before anything is built.

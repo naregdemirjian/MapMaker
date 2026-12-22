@@ -16,7 +16,9 @@ test('the part open is kept from one thing to the next, or the one alike opens, 
   assert.equal(partOpen('line', 'border'), 'line');
   assert.equal(partOpen('city', 'name'), 'name');
   assert.equal(partOpen('city', 'drawings'), 'dot');
-  for (const k of ['country', 'several', 'group', 'layer', 'city', 'character', 'area', 'line', 'point', 'event', 'map'] as const) assert.equal(new Set(partTabs(k).map((t) => t.testId)).size, partTabs(k).length, k);
+  assert.equal(partOpen('event', 'behind'), 'behind');
+  assert.equal(partOpen('changes', 'border'), 'move');
+  for (const k of ['country', 'several', 'group', 'layer', 'city', 'character', 'area', 'line', 'point', 'event', 'changes', 'map'] as const) assert.equal(new Set(partTabs(k).map((t) => t.testId)).size, partTabs(k).length, k);
   assert.equal(whichBorder('pair:b', 'a', () => true), 'pair:b');
   assert.equal(whichBorder('pair:a', 'a', () => true), 'all', 'no border with itself');
   assert.equal(whichBorder('pair:c', 'a', () => false), 'all');

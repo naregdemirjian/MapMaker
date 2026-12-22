@@ -36,7 +36,7 @@ test('a new shot paces history evenly; its camera eases (D190)', () => {
 
 test('shot transitions: defaults fill in, saved settings win', () => {
   const shot = defaultShot('space', cam, Y(1900), Y(2000));
-  assert.deepEqual(shotTransitions(shot), DEFAULT_TRANSITIONS);
+  assert.deepEqual(shotTransitions(shot), { ...DEFAULT_TRANSITIONS, inTurn: true }); // (D9002: a shot made now times border changes in turn)
   shot.transitions = { ...DEFAULT_TRANSITIONS, mode: 'instant', front: { ...DEFAULT_TRANSITIONS.front, color: '#ff0000' } };
   assert.equal(shotTransitions(shot).mode, 'instant');
   assert.equal(shotTransitions(shot).front.color, '#ff0000');

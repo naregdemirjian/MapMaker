@@ -4,6 +4,7 @@
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON, leafDescendants, effectTime, isUntracked, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
+import { recordedNow } from '../../domain/border-moves.ts';
 import { compare, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { isBaseEvent, type EffectRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
@@ -169,6 +170,10 @@ export function setChangeAnimation(s: S, f: EffectRow, style: string): void {
     else if (!ev || ev.end_day === null) spec.for = { n: 1, unit: 'year' };
     if (old?.next) spec.next = true;
     if (spec.style === 'advance' && old?.origins) spec.origins = old.origins;
+    // (D9002) A change that starts to move now is timed in turn where it has no length of its own; one that moved
+    // already keeps its timing.
+    if (!old || old.style === 'instant') spec = recordedNow(spec);
+    else if (old.inTurn !== undefined) spec.inTurn = old.inTurn;
   }
   s.execute((wd) => cmd.setEffectTransition(wd, f.id, spec));
 }

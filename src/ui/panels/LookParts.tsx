@@ -117,7 +117,7 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
 }
 
 /** The Looks panel's part for each part named here. */
-const LOOK_PART: Record<string, string> = { fill: 'fill', colour: 'fill', effects: 'effects', border: 'border', borders: 'border', label: 'name', labels: 'name', marker: 'marker', dot: 'dot', look: 'line', changes: 'change' };
+const LOOK_PART: Record<string, string> = { fill: 'fill', colour: 'fill', effects: 'effects', border: 'border', borders: 'border', label: 'name', labels: 'name', marker: 'marker', dot: 'dot', look: 'line', changes: 'move' };
 /** A part's settings brought forward (D248, D7001): the Looks panel in front, that part open. */
 export function focusPart(p: Pick<Part, 'id' | 'drawing'>) {
   // (A drawing: its own looks in the Looks panel, D251.)

@@ -3,6 +3,8 @@ import type { RowDiff } from '../world-model/schema.ts';
 import type { Snapshot } from '../world-model/world.ts';
 import type { LinkView, LinkStat } from '../server/linked.ts';
 import type { LibraryPack } from '../server/library.ts';
+import type { OnlineStatus, OnlineProject, OnlineState } from '../server/online.ts';
+export type { OnlineStatus, OnlineProject, OnlineState };
 export type { LibraryPack };
 export type { LinkView, LinkStat };
 export interface JournalState { head: number; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null; undoSeq?: number | null; redoSeq?: number | null }
@@ -116,6 +118,12 @@ export const Api = {
   showLibraryFolder: () => call<{ ok: boolean }>('POST', '/api/library/folder'),
   /** (D440) A project is open: the desktop app's window, small while it showed the projects alone, is made full. */
   windowFull: () => call<{ ok: boolean }>('POST', '/api/window'),
+  /** (D11000) Saving online: what is so (and the cloud drives found on this computer), and the things to do. */
+  online: () => call<OnlineStatus & { drives: Array<{ id: string; name: string }> }>('GET', '/api/online'),
+  onlineConnect: (choice: { drive?: string; folder?: string }) => call<OnlineStatus>('POST', '/api/online/connect', choice),
+  onlineDisconnect: () => call<OnlineStatus>('POST', '/api/online/disconnect', {}),
+  onlineSync: () => call<OnlineStatus & { saved: string[]; got: string[]; failed: Array<{ name: string; why: string }> }>('POST', '/api/online/sync', {}),
+  onlineDo: (what: 'save' | 'get' | 'remove' | 'forget', name: string) => call<OnlineStatus & { got?: string }>('POST', `/api/online/${what}`, { name }),
   deletedProjects: () => call<DeletedProject[]>('GET', '/api/deleted'),
   restoreProject: (key: string) => call<ProjectInfo>('POST', `/api/deleted/${encodeURIComponent(key)}/restore`),
   purgeProject: (key: string) => call<{ ok: boolean }>('DELETE', `/api/deleted/${encodeURIComponent(key)}`),

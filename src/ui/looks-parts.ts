@@ -8,7 +8,7 @@ export type LookKind =
   | 'layer' | 'layer-field' | 'layer-area' | 'layer-line' | 'layer-point'
   | 'city' | 'character' | 'thing'
   | 'area' | 'line' | 'point' | 'event'
-  | 'map' | 'space' | 'solar' | 'galaxy' | 'flat' | 'river' | 'body';
+  | 'map' | 'changes' | 'space' | 'solar' | 'galaxy' | 'flat' | 'river' | 'body';
 
 /** A part: its name on the strip, its sign (LookSign), and the name tests find its button by. */
 export interface PartTab { id: string; name: string; testId: string }
@@ -21,17 +21,18 @@ const TABS: Record<LookKind, PartTab[]> = {
   group: [FILL, BORDER, EFFECTS, NAME],
   layer: [FILL, tab('border', 'Borders', 'part-borders'), tab('coast', 'Coasts'), EFFECTS, DRAWINGS],
   'layer-field': [tab('strength', 'Strength')],
-  'layer-area': [tab('line', 'Line'), FILL, DRAWINGS],
-  'layer-line': [tab('line', 'Line'), DRAWINGS],
-  'layer-point': [FILL, DRAWINGS],
-  city: [tab('dot', 'Dot'), NAME, tab('symbol', 'Symbol')],
-  character: [tab('marker', 'Marker'), tab('route', 'Route')],
+  'layer-area': [tab('line', 'Line'), FILL, EFFECTS, DRAWINGS],
+  'layer-line': [tab('line', 'Line'), EFFECTS, DRAWINGS],
+  'layer-point': [FILL, EFFECTS, DRAWINGS],
+  city: [tab('dot', 'Dot'), EFFECTS, NAME, tab('symbol', 'Symbol')],
+  character: [tab('marker', 'Marker'), EFFECTS, tab('route', 'Route')],
   thing: [FILL],
-  area: [tab('line', 'Line'), FILL, NAME],
-  line: [tab('line', 'Line'), tab('ends', 'Ends and marks'), NAME],
-  point: [tab('symbol', 'Symbol'), NAME],
-  event: [tab('change', 'Change')],
-  map: [tab('name', 'Names', 'part-label'), tab('cities', 'Cities'), tab('border', 'Borders', 'part-borders'), tab('shown', 'Shown'), tab('terrain', 'Terrain')],
+  area: [tab('line', 'Line'), FILL, EFFECTS, NAME],
+  line: [tab('line', 'Line'), tab('ends', 'Ends and marks'), EFFECTS, NAME],
+  point: [tab('symbol', 'Symbol'), EFFECTS, NAME],
+  event: [tab('move', 'Movement'), tab('front', 'Front line'), tab('edge', 'Edge'), tab('behind', 'Land behind')],
+  changes: [tab('move', 'Movement'), tab('front', 'Front line'), tab('edge', 'Edge'), tab('behind', 'Land behind')],
+  map: [tab('name', 'Names', 'part-label'), tab('cities', 'Cities'), tab('border', 'Borders', 'part-borders'), tab('changes', 'Border changes'), tab('shown', 'Shown'), tab('terrain', 'Terrain')],
   space: [tab('ready', 'Ready-made'), tab('seen', 'Seen as'), tab('stars', 'Stars'), tab('sky', 'Sky'), tab('lines', 'Lines'), tab('realms', 'Realms')],
   solar: [tab('ready', 'Ready-made'), tab('planets', 'Planets'), tab('seen', 'Seen as'), tab('stars', 'Stars'), tab('sky', 'Sky'), tab('lines', 'Lines'), tab('realms', 'Realms')],
   galaxy: [tab('look', 'Look')],

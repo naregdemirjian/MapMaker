@@ -3,6 +3,76 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7003: border changes alone on a stage, played again and again (step 2, built, 22 December 2026)
+
+**Why.** The user: "it shows is just an example of a border shift like there is a black/grey background, and we see a straight
+line ... and then the ability to loop an example border shift. While we have all the effect controls and looks". Step 2 of
+`docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-2/`.
+
+**What.**
+- **The stage** (`SampleStage.tsx`): one press on the whole map's part *Border changes*: four examples (`look-samples.ts`, small
+  lands made with the app's own commands), five backgrounds, two colours, kept on the computer. Drawn by the map's own renderer.
+  Escape or *On the map* goes back. It plays any `Example`: step 3 gives it a detonation.
+- **The bar** (`LoopBar.tsx`, `stage-clock.ts`): play, loop, slider, time, speed; a short rest, the first picture fades back.
+- **Four parts** (`ChangeParts.tsx`), each with the ten looks as pictures of themselves (`ChangePicture.tsx`); a press on the
+  front, the land behind or ahead opens its part. New: dashes and dots, colours for the glow and the land behind, how long.
+- **Whose look** (`change-look.ts`): the project's (row `change_look` of `meta`), an event's (`look`, `lookSet`), a shot's. A shot
+  still in the plain look nobody chose follows the project's; one chosen there (`lookOwn`), Clean too, stays. A look given from
+  now on also moves changes recorded with a movement; the project's only those of the plain front. No new file format.
+- **One event**: its change between its own countries, alone or on the map. One that changes no border says so in one line, in
+  the Effects window too. An event's *Alone* is now this stage (it was the map, muted).
+- **A slow event** (over 24 ms a picture) is played from pictures kept (`kept-frames.ts`), every eighth first.
+- **Mended**: far out, the chosen country's outline was drawn again beside the map (`withFaces` keeps to the planet's edge).
+
+**Measured** (1,916 × 1,118, no graphics card). A picture of the straight line: 2 (Clean) to 13 ms (Dissolve); at twice the pixels
+3 to 46. Gaps between frames: 16.7 ms, 95 % within 16.7 to 33. *Bukhara and Samarkand* 67 ms a picture, *The empire divides* 812:
+from kept pictures both 16.7 ms throughout, whole after 7 and 46 s (it says so meanwhile). On the map 16.7; the heaviest 67 at
+worst. Projects without the new settings: 150 pictures (5 events, 7 looks and the working view, events with looks of before),
+the build before beside this one: the same to the pixel.
+
+**Found by looking**: rings the wrong way round (land inside out); an event whose land a later border cut was told it changes
+nothing (the parcels are asked of the day's map now); a look pointed at on an event's stage stopped the page.
+
+**Left out**: *Direction* (nothing draws it any more); a double front line; the event's length in the head. **To know**: under a
+whole front line runs the country's own dark border, as in every film (not under dashes or dots). Where a country is split, each
+piece of land opens from its own middle: spots (area 9's movement). A look dragged onto an event's row in the lists is taken
+though the event changes no border.
+
+## D7002: effects on everything, plainly seen (step 1b, built, 22 December 2026)
+
+**Why.** The user: "most effects don't work with what I've got selected so what's the point." And the parent session, in the
+app: an effect as first given was hardly seen. Step 1b of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-1b/`.
+
+**What.**
+- **An effect given from now on carries `strong: true`** (`firstEffect`, `country-look.ts`): what a country casts is laid on the
+  map at the effect's own strength, not thinned by the layer's, and cut out where it lies itself. Glow and outline take the
+  thing's own colour, made strong (white was lost on a light map); a line's or a name's outline is white. Effects without the
+  mark are drawn as before. No new file format.
+- **Areas take all that countries have; cities, people, points, lines and names** shadow, glow and outline
+  (`thing-effects.ts`: what surrounds a small thing is drawn once and kept, so alike cities share one picture). Kept where
+  D7000's plan says; `[]` of its own means none though its layer has some (`src/domain/thing-looks.ts`).
+- **One list** (`ThingEffects.tsx`, `EffectsPart`) in the Looks panel and in the Effects window. Nothing chosen: every card
+  in its group, to drag onto the map or the lists. One press gives (it was a double-click). Copy and paste carry effects.
+- **A fault from D484 mended**: after pointing at a card the countries kept its effect on the map until something else changed
+  (`fillsWorldKey` did not tell a world shown with other looks from its own).
+- Leaving Drawings puts Select back; people stand upright on the map's round Earth; the small things of the plan's list.
+
+**Measured** (Jin dynasty, 1,916 × 1,118, middle distance; middle change in the first 4 pixels outside the edge, ΔE, before and
+after; mark 15).
+
+| | terrain | from space | plain, dark | plain, light |
+|---|---|---|---|---|
+| shadow | 2.1, 18.1 | 2.1, 20.2 | 1.8, 15.0 | 2.8, 31.1 |
+| glow | 10.3, 61.8 | 10.1, 56.7 | 11.0, 66.6 | 6.9, 59.5 |
+| outline | 0.0, 65.0 | 0.0, 60.0 | 0.0, 70.0 | 0.0, 62.4 |
+
+At twice the pixels the casts were first half as wide as they should be; mended. A black shadow on the dark map only just reaches the mark (27.4 on the side away from the light). 300 cities with a glow (247 in
+view), the map moving: 2.6 ms more a frame (three pairs: 2.6, 4.0, 1.2), without a graphics card. Five countries with effects
+from before, three views: at most 3 of 255 apart from the build before, as that build is from itself.
+
+**Left out, to tell**: effects on a city's or a person's own name; "all people" (step 4); no preview on pointing for all cities
+and all names; points are still squeezed on the round Earth; the Globe view shows no people (it never did).
+
 ## D7001: the Looks page, step 1: one part at a time; the thing itself pressed; own borders and coasts; the effects in order (built, 22 December 2026)
 
 **Why.** D7000 and the user's words there. Step 1 of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-1/`.

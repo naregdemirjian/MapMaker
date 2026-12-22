@@ -1,6 +1,7 @@
 // Giving the Effects panel's effects to things (D238): to what is chosen (a double-click, Enter), or by dragging one
 // onto a country on the map, into the Looks panel, or onto a row of the lists. Each gift is one undo step, and says
 // what it did, or why it could not.
+import { shotOwnLook } from '../presentation/change-look.ts';
 import { store } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
@@ -14,12 +15,14 @@ import { eventsBoxOf } from '../presentation/events-box.ts';
 import { drawingNow } from './panels/DrawingLooks.tsx';
 import { EFFECT_DEFAULTS } from '../render-engine/country-look.ts';
 import { DRAWING_EFFECTS } from '../domain/drawings.ts';
+import { bearerOf, giveWorn, setWorn, wornable, worksOn } from '../domain/thing-looks.ts';
 
 /** Something an effect is given to. */
 export type Target =
   | { kind: 'entity'; id: string }
   | { kind: 'group'; id: string }
   | { kind: 'layer'; id: string }
+  | { kind: 'feature'; id: string }
   | { kind: 'event'; id: string }
   | { kind: 'shot'; id: string }
   // (A drawing of a country's design, chosen in the Looks studio, D255.)
@@ -34,7 +37,7 @@ export function chosenTargets(): Target[] {
     const ids = s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id];
     return ids.map((id) => ({ kind: 'entity', id }));
   }
-  if (sel?.kind === 'group' || sel?.kind === 'layer' || sel?.kind === 'event') return [{ kind: sel.kind, id: sel.id }];
+  if (sel?.kind === 'group' || sel?.kind === 'layer' || sel?.kind === 'event' || sel?.kind === 'feature') return [{ kind: sel.kind, id: sel.id }];
   if (s.mode === 'present' && s.shotId) return [{ kind: 'shot', id: s.shotId }];
   return [];
 }
@@ -49,6 +52,7 @@ export function targetsText(targets: Target[]): string {
     case 'entity': return w.get('entity', t.id)?.name ?? 'it';
     case 'group': return `the group “${w.get('entity_group', t.id)?.name ?? ''}”`;
     case 'layer': return `the layer “${w.get('layer', t.id)?.name ?? ''}”`;
+    case 'feature': return w.get('feature', t.id)?.name || 'it';
     case 'event': return `the event “${w.get('event', t.id)?.name ?? ''}”`;
     case 'shot': return `the shot “${w.get('sequence', t.id)?.name ?? ''}”`;
     case 'drawing': return `the drawing “${cmd.drawingsOfOwner(w, t.owner).find((x) => x.id === t.id)?.name ?? ''}”`;
@@ -56,7 +60,11 @@ export function targetsText(targets: Target[]): string {
 }
 
 const isCountry = (id: string) => { const t = store.world?.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; };
-const receiverOf = (t: Target): Receiver | null => (t.kind === 'entity' ? (isCountry(t.id) ? 'country' : null) : t.kind === 'drawing' ? null : t.kind);
+const receiverOf = (t: Target): Receiver | null => (t.kind === 'entity' ? (isCountry(t.id) ? 'country' : null) : t.kind === 'drawing' || t.kind === 'feature' ? null : t.kind);
+/** (D7002) A city, a person, an area, a line, a point or a layer of them, as what wears effects. */
+const bearer = (t: Target | undefined) => (t && store.lookWorld && (t.kind === 'entity' || t.kind === 'feature' || t.kind === 'layer') ? bearerOf(store.lookWorld, t) : null);
+/** Whether what is no country takes an effect. */
+export const takesEffect = (item: EffectItem, t: Target): boolean => { const b = bearer(t); return !!b && (item.folder === 'countries' ? worksOn(item.kind, b.wearer) : item.folder === 'saved' && wornable(item.look.effects, b.wearer).length > 0); };
 const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
 const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -89,8 +97,15 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
     s.executeLooks((wd) => cmd.updateDrawing(wd, first.owner, first.id, { effects: [...d.effects, { ...EFFECT_DEFAULTS[item.kind as (typeof DRAWING_EFFECTS)[number]] }] }));
     return { ok: true, message: `${item.name} given to the drawing “${d.name}”.` };
   }
+  const b = bearer(first);
+  if (b) {
+    if (item.folder !== 'countries' && item.folder !== 'saved') return { ok: false, message: `“${item.name}” is for ${receiversText(item)}.` };
+    if (!takesEffect(item, first)) return { ok: false, message: `“${item.name}” does not work on ${targetsText(targets)}: a drop shadow, an outer glow or an outline does.` };
+    s.executeLooks((wd) => (item.folder === 'countries' ? giveWorn(wd, b, item.kind, item.name) : setWorn(wd, b, `The look “${item.name}”`, () => wornable(item.look.effects, b.wearer))));
+    return { ok: true, message: `${item.name} given to ${targetsText(targets)}.` };
+  }
   const recv = receiverOf(first);
-  if (!recv) return { ok: false, message: `Effects are for countries; for people and cities, use the Looks panel.` };
+  if (!recv) return { ok: false, message: `${targetsText(targets)} takes no effects.` };
   // (Borders belong to a layer: given to a country or a group, the layer drawn on.)
   if (item.folder === 'borders' && (recv === 'country' || recv === 'group')) {
     const layer = w.get('layer', s.layerId);
@@ -104,12 +119,12 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
   switch (item.folder) {
     case 'countries': {
       if (recv === 'country') {
-        s.executeLooks((wd) => cmd.setCountriesOwnLooks(wd, countries.map((id) => [id, givenEffect(countryLookOf(cmd.entityStyle(wd.get('entity', id)).look), item.kind)] as [string, CountryLook]), `a ${lc(item.name)}`));
+        s.executeLooks((wd) => cmd.setCountriesOwnLooks(wd, countries.map((id) => [id, givenEffect(countryLookOf(cmd.entityStyle(wd.get('entity', id)).look), item.kind, wd.get('entity', id)?.color)] as [string, CountryLook]), `a ${lc(item.name)}`));
         return done(`${item.name} given to ${where}.`);
       }
       if (first.kind === 'group') {
         const g = w.get('entity_group', first.id)!;
-        s.executeLooks((wd) => cmd.setGroupStyle(wd, first.id, { look: givenEffect(groupStyle(g).look ?? null, item.kind) }));
+        s.executeLooks((wd) => cmd.setGroupStyle(wd, first.id, { look: givenEffect(groupStyle(g).look ?? null, item.kind, g.color) }));
         return done(`${item.name} given to ${where}: all of its members.`);
       }
       if (first.kind === 'layer') {
@@ -150,7 +165,7 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
       if (first.kind === 'event') { s.execute((wd) => cmd.setEventLook(wd, first.id, item.look)); return done(`${item.name}: the changes of ${where} as they animate.`); }
       const shot = first.kind === 'shot' ? parseJSON<ShotSettings | null>(w.get('sequence', first.id)?.settings ?? '', null) : null;
       if (shot && first.kind === 'shot') {
-        s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: withTransitionLook(shotTransitions(shot), item.look) } }));
+        s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: shotOwnLook(withTransitionLook(shotTransitions(shot), item.look)) } }));
         return done(`${item.name}: the changes in ${where} as they animate.`);
       }
       break;

@@ -12,6 +12,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 1 built** (D7001; pictures: `docs/research/looks/step-1/`): one panel with one part at a time, the
   thing pressed on the map, a country's own border and coast, the effects that work. Next: step 1b (effects on everything),
   then step 2.
+- 22 December 2026: step 1 checked in the app by the parent session: it holds. What it still showed (effects hardly seen,
+  the separate Effects window as before, and small things) is written at the head of step 1b in the plan.
+- 22 December 2026: **step 1b built** (D7002; pictures: `docs/research/looks/step-1b/`): effects strong as first given, on
+  cities, people, areas, lines, points and names; the Effects window the same list as the Effects part. Next: step 2.
+- 22 December 2026: step 1b checked in the app by the parent session: it holds. **Step 2 is being built** (a border change alone on
+  a plain background, played again and again): it draws through the map's own renderer and leaves area 9's files alone.
+- 22 December 2026: **step 2 built** (D7003; pictures: `docs/research/looks/step-2/`): border changes alone on a stage, looped, in
+  four parts; the project's look and one event's; the ten looks as pictures. Next: step 2b (looks with names, the Library),
+  then step 3 (a detonation, on the same stage: give `SampleStage` an `Example`, and `LoopBar` its clock).
 
 ## What the user asked for
 

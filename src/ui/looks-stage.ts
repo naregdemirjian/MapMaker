@@ -9,7 +9,9 @@ import { add, fromStore, compare, toApproxYear, type Instant } from '../core-tim
 import { eventsBox } from './event-places.ts';
 import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
-import { countryLookOf } from '../render-engine/country-look.ts';
+import { countryLookOf, type Effect, type EffectWearer } from '../render-engine/country-look.ts';
+import { bearerOf, setWorn, wornBy, wornFrom, wornable, type Bearer } from '../domain/thing-looks.ts';
+import { parseJSON } from '../temporal-engine/engine.ts';
 import { pressUnder, type Under } from './look-press.ts';
 import { givenEffect, withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
@@ -214,7 +216,45 @@ export function recentDesigned(): Array<{ kind: string; id: string }> { return r
 /** The parts of a country's design a copied look can carry. */
 export type LookPart = 'colour' | 'fill' | 'effects' | 'label';
 export const LOOK_PARTS: Array<[LookPart, string]> = [['colour', 'Colour'], ['fill', 'Fill picture'], ['effects', 'Effects'], ['label', 'Label look']];
-let copied: { from: string; colour: string; fill: unknown; look: unknown; label: unknown } | null = null;
+/** `wearer`: what it was copied from; `style`: the whole look of what is no country; `effects`: those it wears. */
+let copied: { from: string; wearer: EffectWearer; colour: string; fill: unknown; look: unknown; label: unknown; style?: Record<string, unknown>; effects: Effect[] } | null = null;
+/** Parts of a style that are not its look: whose it is, whether its name shows, what it is contested with. */
+const NOT_LOOK = ['showName', 'contested', 'side', 'route', 'importance', 'alwaysShown', 'locked', 'pictures', 'drawings', 'ownColor', 'overSea', 'label', 'fill'];
+const lookOnly = (st: Record<string, unknown>) => Object.fromEntries(Object.entries(st).filter(([k]) => !NOT_LOOK.includes(k)));
+/** What of the things chosen a look is copied from and pasted onto (null: nothing with a look of that sort). */
+export function lookThing(s = store): Bearer | null { const sel = s.selection, w = s.lookWorld ?? s.world; return w && (sel?.kind === 'entity' || sel?.kind === 'feature') ? bearerOf(w, sel) : null; }
+/** Whether the look copied can go onto a kind of thing: the whole of it, its effects alone, or not at all. */
+export const pastes = (to: EffectWearer): 'all' | 'effects' | null => (!copied ? null : copied.wearer === to ? 'all' : wornable(copied.effects, to).length ? 'effects' : null);
+
+/** (D7002) The look of a city, a person, an area, a line or a point copied. */
+export function copyThing(): boolean {
+  const b = lookThing(), w = store.lookWorld ?? store.world, row = b && w?.get(b.where as 'entity' | 'feature', b.ids[0]);
+  if (!b || !w || !row) return false;
+  copied = { from: row.name, wearer: b.wearer, colour: 'color' in row ? row.color : '', fill: null, look: null, label: null, style: lookOnly(parseJSON<Record<string, unknown>>(row.style, {})), effects: wornBy(w, b) ?? wornFrom(w, b) };
+  store.toast(`The look of ${row.name} is copied: paste it onto others (Ctrl+Alt+V).`, 'done');
+  return true;
+}
+
+/** (D7002) The look copied onto the thing chosen: all of it onto one of its kind, else its effects. One undo step. */
+export function pasteThing(): boolean {
+  const c = copied, b = lookThing(), w = store.lookWorld ?? store.world, how = b && pastes(b.wearer);
+  if (!c || !b || !w) { store.toast('Copy a look first (Ctrl+Alt+C).', 'refusal'); return false; }
+  const table = b.where as 'entity' | 'feature', name = w.get(table, b.ids[0])?.name ?? '';
+  if (!how) { store.toast(`Nothing in the look of ${c.from} works on ${name}.`, 'refusal'); return false; }
+  const r = store.executeLooks((wd) => (how === 'effects' ? setWorn(wd, b, `Paste the effects of ${c.from}`, () => wornable(c.effects, b.wearer))
+    : cmd.run(wd, `Paste the look of ${c.from}`, (tx) => {
+      for (const id of b.ids) {
+        const row = wd.get(table, id);
+        if (!row) continue;
+        const own = parseJSON<Record<string, unknown>>(row.style, {}), stays = Object.fromEntries(Object.entries(own).filter(([k]) => NOT_LOOK.includes(k)));
+        tx.patch(table, id, { style: JSON.stringify({ ...stays, ...c.style }), ...(table === 'entity' && c.colour ? { color: c.colour } : {}) });
+      }
+      return true;
+    })));
+  if (r !== undefined) store.toast(`The ${how === 'all' ? 'look' : 'effects'} of ${c.from} ${how === 'all' ? 'is' : 'are'} pasted onto ${name}.`, 'done');
+  return r !== undefined;
+}
+
 export const lookCopied = (): string | null => copied?.from ?? null;
 
 /** A country's whole design copied: its colour, its fill picture, its effects and its label's look. */
@@ -223,7 +263,7 @@ export function copyLook(id: string): boolean {
   if (!e || !political(e.type_id)) return false;
   const st = cmd.entityStyle(e);
   const { text: _t, hidden: _h, ...labelLook } = (st.label ?? {}) as Record<string, unknown>;
-  copied = { from: e.name, colour: e.color, fill: st.fill ?? null, look: st.look ?? null, label: Object.keys(labelLook).length ? labelLook : null };
+  copied = { from: e.name, wearer: 'country', effects: countryLookOf(st.look)?.effects ?? [], colour: e.color, fill: st.fill ?? null, look: st.look ?? null, label: Object.keys(labelLook).length ? labelLook : null };
   store.toast(`The look of ${e.name} is copied: paste it onto other countries (Ctrl+Alt+V).`, 'done');
   return true;
 }
@@ -234,6 +274,9 @@ export function pasteLook(ids: string[], parts: LookPart[] = ['colour', 'fill', 
   if (!c || !w) { store.toast('Copy a country\'s look first (right-click it, Copy look; or Ctrl+Alt+C).', 'refusal'); return false; }
   const targets = ids.filter((id) => political(w.get('entity', id)?.type_id));
   if (!targets.length) { store.toast('Choose the countries to paste the look onto.', 'refusal'); return false; }
+  if (c.wearer !== 'country') parts = ['effects'];
+  const look = c.wearer === 'country' ? c.look : c.effects.length ? { elevation: 1, opacity: 1, effects: c.effects } : null;
+  if (c.wearer !== 'country' && !look) { store.toast(`${c.from} has no effects to paste onto a country.`, 'refusal'); return false; }
   const r = store.executeLooks((wd) => cmd.run(wd, `Paste the look of ${c.from}`, (tx) => {
     for (const id of targets) {
       const e = wd.get('entity', id);
@@ -241,7 +284,7 @@ export function pasteLook(ids: string[], parts: LookPart[] = ['colour', 'fill', 
       const st: Record<string, unknown> = { ...cmd.entityStyle(e) };
       const put = (k: string, v: unknown) => { if (v === null || v === undefined) delete st[k]; else st[k] = v; };
       if (parts.includes('fill')) put('fill', c.fill);
-      if (parts.includes('effects')) put('look', c.look);
+      if (parts.includes('effects')) put('look', look);
       if (parts.includes('label')) {
         const own = (st.label ?? {}) as Record<string, unknown>;
         const next = { ...(c.label as object ?? {}), ...(own.text !== undefined ? { text: own.text } : {}), ...(own.hidden !== undefined ? { hidden: own.hidden } : {}) };
@@ -268,7 +311,7 @@ export function previewWorld(world: World, p: { item?: EffectItem; ids: string[]
     const e = world.get('entity', id);
     if (!e || !political(e.type_id)) continue;
     const st = cmd.entityStyle(e);
-    const next = item.folder === 'countries' ? { ...st, look: givenEffect(countryLookOf(st.look), item.kind) }
+    const next = item.folder === 'countries' ? { ...st, look: givenEffect(countryLookOf(st.look), item.kind, e.color) }
       : item.folder === 'labels' ? { ...st, label: { ...(st.label ?? {}), ...item.patch } }
       : { ...st, look: item.look };
     entity[id] = { style: JSON.stringify(next) };

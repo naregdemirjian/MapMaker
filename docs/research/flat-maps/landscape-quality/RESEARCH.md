@@ -1,9 +1,9 @@
 # What good looks like: real maps and other map software (D8000)
 
 Gathered 22 December 2026. The parts on other software were read from their manuals and wikis (links below); some
-points on Wonderdraft and Inkarnate rest on search summaries only. The parts on real maps are the well-known rules of
-the craft with their standard sources; a fuller reading with numbers was begun and is added below if it arrived
-(see the end).
+points on Wonderdraft and Inkarnate rest on search summaries only. The parts on real maps: the table gives the rules as our marks; the
+published numbers behind them are in "Read, with numbers" at the end. Patterson's own site (shadedrelief.com) could
+not be reached; his rules come from two of his papers.
 
 ## Real landscape maps, as marks ours can be judged by
 
@@ -64,3 +64,43 @@ Sources: github.com/Azgaar/Fantasy-Map-Generator/wiki/Heightmap-customization ·
 /tools.html · help.world-machine.com (Layout Generator) · docs.quadspinner.com (Draw and Modify) ·
 dungeondraft-encyclopaedia.gitbook.io (Water Brush) · rpgmaps.profantasy.com (the CC3+ tutorial) ·
 dev.epicgames.com (Landscape Sculpt Mode). Not reached: Wonderdraft's manual, World Creator's pages.
+
+## Read, with numbers (real maps)
+
+**Shaded relief** (ETH Zurich's pages on Imhof's manner, ikgrelief.ethz.ch/design/; Patterson and others,
+ica-proc.copernicus.org/articles/1/90/2018/)
+- Light from the upper left, about 45° up; turned a little locally so no ridge is equally grey on both sides. No
+  cast shadows.
+- Contrast strongest on the highest peaks, softer toward the lowland (a grey-blue veil).
+- Flat land a calm light tone, never white. The US Park Service's old print values: densest shadow 15 % black,
+  flats 4 %, highlights 1 %.
+- Swiss colour: yellow on lit slopes (kept off plains and rock), cool blue in shade.
+- Texture shading mixed 40 : 60 with the relief, then lightened; rock texture only on the steepest slopes.
+- Too much detail is the usual fault: smooth the heights for the scale. "Resolution bumping": blend heights
+  smoothed five to ten times with the fine ones, 40 : 60 (Patterson, Cartographica 38).
+
+**Height colours** (naturalearthdata.com, cross-blended hypsometric tints; ikgrelief.ethz.ch/colours/hypsometric/)
+- Green lowland to red-brown highland is misread as vegetation. Softer ramps; "higher is brighter".
+- Classes at chosen heights (so the same colour means the same height); some six to ten blended steps.
+
+**Height lines** (US Topo's published standard, usgs.gov; Mapbox Terrain's and MapTiler's styles)
+- US Topo: index line 0.5 pt #915828, others 0.2 pt #B38659; every fifth is an index line, and only those are
+  labelled.
+- By zoom (Mapbox Terrain): every 500 m far out, then 200, 100, 50, 20, 10 m; all lines only when near.
+- A web outdoor style (MapTiler Terrain): lines 0.6 px at 30 %, index 1.1 px at 40 %.
+
+**The in between, published colours**
+| Style | Land | Wood | Water | Relief |
+|---|---|---|---|---|
+| Stamen Terrain | #dde0bd | #7c9e61 | #99b3cc | shadow only (#404040), strength 0.6, light at 300° |
+| MapTiler Terrain | #e8e5d8 | #c0d897 | #94c1e1 | 15 % |
+| Stadia Outdoors | #f9f3ea | #90d86c at 15 % | #adcceb | light |
+| OpenStreetMap standard (flat) | #f2efe9 | #add19e | #aad3df | none |
+
+Water names italic blue (#4d7499, #115AA7, #4d80b3). Shores: a darker blue edge a pixel off, or a soft glow of 5 to
+10 px. Woods' edges feathered read calmer than hard ones. The Park Service: all type one sans family, water names
+italic blue, relief printed light so it never competes with names (nps.gov/subjects/hfc/upload/map-standards.pdf).
+
+**Textures.** No published figure was found for how faint; "2 to 6 %" is the craft's habit, to be judged by eye.
+
+Not reached: shadedrelief.com, web.archive.org; no published default colours for Google's, Apple's or Esri's maps.

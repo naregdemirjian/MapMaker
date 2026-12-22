@@ -56,6 +56,7 @@ import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, mo
 import { scheduleShotPicture } from '../shot-actions.ts';
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
+import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -597,14 +598,17 @@ export function MapView() {
   if (!shot) s.mapSize = [fw, fh];
   // Where the line between two dates being compared stands: in Work's own frame, so that it stays at the turn.
   const splitX = around.left + Math.max(0, Math.min(1, s.compare.split)) * fw;
-  const time = shot ? timeAt(shot, s.shotFrame) : s.time;
+  // (D7003) On the Looks page an event's change played on the map, in its look; or alone on the stage, the map not drawn.
+  // (In Plan the map itself, at the date viewed.)
+  const played = presentation || plan ? null : playedOnMap(s), covered = !presentation && !plan && stageShown(s);
+  const time = shot ? timeAt(shot, s.shotFrame) : played?.t ?? s.time;
   /** (D668) With two dates side by side only the one viewed is drawn on: where the other begins. */
   const planEdge = s.compare.on && s.mode === 'world' ? (side ? frame.w : splitX) : null;
 
   // Drawn before the browser paints (a passive effect would show each movement a frame late).
   useLayoutEffect(() => {
     const c = canvasRef.current;
-    if (!c || !s.world || !s.engine || !s.spaceId) return;
+    if (!c || !s.world || !s.engine || !s.spaceId || covered) return;
     const vs = s.viewSettings;
     const started = performance.now();
     // (The working view's sharpness setting: fewer pixels to draw, shown at the same size.)
@@ -657,7 +661,7 @@ export function MapView() {
     riversDrawn.current = carved && on('rivers') ? carved.rivers : [];
     // The land's colours in the satellite look (D100): Earth's land cover, or a planet's biomes.
     // (With the biomes painted over it, D169.)
-    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain')) : null;
+    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
     const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
@@ -758,15 +762,15 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
-    const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : kept ? aloneWorld(s.world, kept) : s.world;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
+    const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
     const planned = planDraws ? countriesOf(mapHere(planNow())) : null;
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : undefined, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
+      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { view, opts } : null);
     } catch (e) {
@@ -2787,7 +2791,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const highTip = `Works out the planet's relief at about 2.5 km: (the same land, valleys, coasts and lakes, with the finer valleys and ridges the finer cells can hold). ${sayMinutes(highSeconds)} here with its colours, by what this computer has shown; a file of about 45 MB kept with the project; drawn closer in before it gets smooth.`;
   // The Earth as photographed (D138): whose photographs they are.
   const hudLook = s.mode === 'present' ? terrainLook(space) : s.workingLook(space);
-  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
+  const photographed = !!hudLook?.colours && hudLook.photo && !!PALETTES[hudLook.palette].cover && !PALETTES[hudLook.palette].own && terrainSourceOf(space) === 'earth' && (s.mode !== 'present' || shown(space, 'export', 'terrain'));
   const zoom = <div className="hud-buttons">
     <button className="icon-only" title="Zoom in" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
     <button className="icon-only" title="Zoom out" onClick={() => s.setCamera({ ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>

@@ -8,7 +8,7 @@
 // is worked out once for the stretch (LayerSnap), not once per frame.
 import { layerBordersOf, bordersMove, plainBorder, dashPattern, coastBorderOf, overSeaOf, pairKey, type BorderStyle, type LayerBorders } from './border-look.ts';
 import { ownBordersOf, ownBordersMove, drawnBorder, type OwnBorders } from './own-borders.ts';
-import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, INSIDE, type CountryLook, type Effect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
+import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, castsStrong, linesStrong, effectListOf, effectsAt, INSIDE, type CountryLook, type Effect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
 import { patternTile, textureTile } from './textures.ts';
 import { geoPath, geoCircle, geoCentroid, geoArea, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo';
 import type { World } from '../world-model/world.ts';
@@ -32,6 +32,7 @@ import { imageNow, videoNow, drawImageFit, assetEpoch, type MediaChannel } from 
 import { clusterPieces, joinBoxes, fitScales, type GeoBox, type FillPieces } from './fill-clusters.ts';
 import { Sheet, makeRing, addLine, projectPoint, isCylindrical, SHARP_UP_TO, type Ring } from './plane.ts';
 import { BlockPath, setPaintRegion, type DeviceRect } from './blocks.ts';
+import { Casts, ThingPictures, reachOf } from './thing-effects.ts';
 import { Kept as Weighed } from './kept.ts';
 import { parcelGeometry, type ParcelGeometry, type CycleGeom } from './parcel-geometry.ts';
 import { featureStyle, featureColor, isFeatureKind, type FeatureKind, type FeatureStyle } from './feature-style.ts';
@@ -41,7 +42,9 @@ import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as D
 import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
-import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
+import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
+import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
+import { inTurn, filmProgress } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -283,6 +286,8 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
+  /** (D7002) People left out as well: drawn upright over the sphere (the round Earth of a flat view). */
+  peopleApart?: boolean;
   /** Editing aid on a star map: hidden stars are drawn as ghosts so they can be found and brought back (never part of an export). */
   showHiddenStars?: boolean;
   /** Border settings being tried on a star map's layer (a slider being dragged, not yet saved): drawn with a quicker, coarser pass. */
@@ -361,35 +366,42 @@ export interface ShotTransitionOptions {
   easing: TransitionEase;
   restyleRecorded: boolean;
   /** The line along moving fronts; its colour 'auto': the new owner's, lightened (D137). */
-  front: { show: boolean; color: string; width: number; glow: number };
+  front: FrontLookOptions['front'];
   /** How fronts look (D137), each 0 to 1: ragged; the new colour running softly ahead; a glow over the land just taken. */
-  roughness?: number; soft?: number; wake?: number;
+  roughness?: number; soft?: number; wake?: number; wakeColor?: string; wakeLong?: number;
+  /** The look's name, and whether it is the shot's own (change-look.ts). */
+  look?: string; lookOwn?: boolean;
   /** How much fronts mind the land (D142), 0 to 1: slowed by mountains and by water to cross. */
   terrain?: number;
   /** Screen seconds since the frame that showed instant t (Infinity if before the shot). */
   secondsSince: (t: Instant) => number;
+  /** Timed by the planner of border moves (D9002): each change has arrived when the change that follows on from it sets off. */
+  inTurn?: boolean;
+  /** Screen seconds from this frame to the film's last frame (the planner: a move has arrived by then); absent: no end to mind. */
+  secondsToEnd?: number;
 }
 
-/** The events with a transition look of their own (D137), by id: the look's id. Worked out once per state of the events. */
-const ownLooksOf = new WeakMap<World, { revision: number; map: Map<string, string>; land: boolean }>();
-function ownLooks(world: World): { map: Map<string, string>; land: boolean } {
+type OwnLook = ChangeLook & { whole: boolean };
+/** The events with a transition look of their own (D137, D7003), by id. Worked out once per state of the events. */
+const ownLooksOf = new WeakMap<World, { revision: number; map: Map<string, OwnLook>; land: boolean }>();
+function ownLooks(world: World): { map: Map<string, OwnLook>; land: boolean } {
   const revision = world.tableRevision('event');
   let kept = ownLooksOf.get(world);
   if (!kept || kept.revision !== revision) {
-    const map = new Map<string, string>();
+    const map = new Map<string, OwnLook>();
     let land = false;
     for (const e of world.all('event')) {
       if (!e.presentation?.includes('"look"')) continue;
-      const l = eventTransitionLook(e.presentation);
+      const l = eventChangeLook(e.presentation);
       if (!l) continue;
       map.set(e.id, l);
-      land ||= (TRANSITION_LOOKS.find((x) => x.id === l)?.set.terrain ?? 0) > 0;
+      land ||= fullLook(l).terrain > 0;
     }
     ownLooksOf.set(world, (kept = { revision, map, land }));
   }
   return kept;
 }
-const eventLooksOf = (world: World): Map<string, string> => ownLooks(world).map;
+const eventLooksOf = (world: World): Map<string, OwnLook> => ownLooks(world).map;
 
 /**
  * Whether a front of this map may mind the land (D142): the look of the shot shown does (`tr`; none in the
@@ -397,7 +409,8 @@ const eventLooksOf = (world: World): Map<string, string> => ownLooks(world).map;
  */
 export function frontsMindLand(world: World, tr?: { mode?: string; terrain?: number } | null): boolean {
   if (tr?.mode === 'instant') return false;
-  return (tr?.terrain ?? 0) > 0 || ownLooks(world).land;
+  const project = projectChangeLook(world);
+  return (project ? (tr ? withProjectLook(world, tr as ShotTransitionOptions) : fullLook(project)).terrain ?? 0 : tr?.terrain ?? 0) > 0 || ownLooks(world).land;
 }
 
 /** The events with a time of their own on screen (D92), by id: seconds. Worked out once per state of the events. */
@@ -700,7 +713,8 @@ function styleLessBorders(style: string | null | undefined): string {
  * layers less what only their borders read. Equal for two worlds that differ only in their layers' borders' looks.
  */
 function fillsWorldKey(world: World, arr: Arrangement): string {
-  let s = `${world.serial}|${world.branch}|${world.historyRevision}|${arr.revision}`;
+  // (D7002: the fraction tells a world shown with other looks, a shot's or a card's pointed at, from the one it is a view of.)
+  let s = `${world.serial}|${world.branch}|${world.historyRevision}|${arr.revision}|${world.revision % 1}`;
   for (const t of TABLE_NAMES) if (t !== 'layer' && !TABLES[t].kernel) s += `|${world.tableRevision(t)}`;
   for (const l of world.rows('layer')) s += `|${JSON.stringify({ ...l, style: styleLessBorders(l.style) })}`;
   return s;
@@ -730,7 +744,9 @@ export class MapRenderer {
   lastGlobe: { picture: [number, number]; perRad: number; round: boolean; ms: number; reused: boolean } | null = null;
   private globeFlat: MapRenderer | null = null;
   /** The last globe frame when nothing on it was moving (see renderGlobe), and what the graphics card holds. */
-  private globeFrame: { key: string; canvas: OffscreenCanvas; labels: LabelInfo[]; cities: MapRenderer['lastCities'] } | null = null;
+  private globeFrame: { key: string; canvas: OffscreenCanvas; labels: LabelInfo[]; cities: MapRenderer['lastCities']; people: MapRenderer['lastCharacters'] } | null = null;
+  /** The entities by id as the last frame drew them (the round Earth draws its people from them). */
+  private people: Map<string, LabelEntity & { style?: string }> | null = null;
   private globeUploaded: string | null = null;
   /** The flat picture last laid on the globe: where it lies, what it shows (see renderGlobe). */
   private globeLast: { content: string; west: number; east: number; south: number; north: number; round: boolean; pw: number; ph: number; lonMid: number; latMid: number; perRad: number } | null = null;
@@ -1062,6 +1078,72 @@ export class MapRenderer {
     target.restore();
   }
 
+  private casts = new Casts();
+  private thingPictures = new ThingPictures();
+  /** The moment drawn, in days, and the map's light: for effects that change (D7002). */
+  private fxDay = 0;
+  private fxLight = 0;
+  private fxNow = (list: Effect[]): Effect[] => effectsAt(list, this.fxDay, this.mediaSeconds, this.fxLight);
+
+  /**
+   * (D7002) The shadows, glows and outside lines countries cast, laid on the map at their own strength: painted from the
+   * land they hold as it is seen (cut at the coast where the layer is, with its lakes), and cut out where they themselves
+   * and every country as high lie, so that none is tinted. `rim`: the strip along the coast that takes their colour (D83).
+   */
+  private strongCasts(c: CanvasRenderingContext2D, order: Array<{ owner: string; set: FaceSet; shape: Shape; look: CountryLook | null }>, u: number,
+    o: { faces: (list: number[]) => Box2; rim: ((g: CanvasRenderingContext2D, owner: string) => void) | null; trim: ((g: CanvasRenderingContext2D) => void) | null; whole: ReadonlySet<string> }): void {
+    type Item = (typeof order)[number];
+    const jobs = new Map<string, { e: Effect; height: number; line: boolean; items: Item[] }>();
+    for (const it of order) for (const e of it.look?.effects ?? []) {
+      const line = linesStrong(e);
+      if (!line && !(castsStrong(e) && castOf(e))) continue;
+      const height = it.look?.elevation ?? 0, key = `${line ? 'z' : height}|${JSON.stringify(e)}`, j = jobs.get(key);
+      if (j) j.items.push(it); else jobs.set(key, { e, height, line, items: [it] });
+    }
+    if (!jobs.size) return;
+    const cm = c.getTransform(), U = u * (Math.hypot(cm.a, cm.b) || 1); // (pixels of the canvas: a sharper screen has more of them)
+    const region = this.region, whole = this.regionWhole, W = c.canvas.width, H = c.canvas.height;
+    const paint = (g: CanvasRenderingContext2D, items: Item[]) => {
+      g.fillStyle = g.strokeStyle = '#000';
+      for (const sea of o.trim ? [false, true] : [true]) {
+        for (const it of items) if (!o.trim || o.whole.has(it.owner) === sea) { this.fill(g, it.shape); if (!sea) o.rim?.(g, it.owner); }
+        if (!sea) o.trim!(g);
+      }
+    };
+    // (Outside lines over the casts, whatever their countries' heights.)
+    for (const j of [...jobs.values()].sort((a, b) => Number(a.line) - Number(b.line))) {
+      const reach = Math.ceil(reachOf(j.e) * U) + 2;
+      // The part of the canvas it can touch, and that is being drawn.
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const it of j.items) { const b = o.faces(it.set.faces); if (b[2] > 0 && b[3] > 0) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); } }
+      x0 -= reach; y0 -= reach; x1 += reach; y1 += reach;
+      const near = region?.map(([x, y, w, h]) => [x - reach, y - reach, w + 2 * reach, h + 2 * reach] as DeviceRect) ?? null;
+      if (near) { x0 = Math.max(x0, Math.min(...near.map((q) => q[0]))); y0 = Math.max(y0, Math.min(...near.map((q) => q[1]))); x1 = Math.min(x1, Math.max(...near.map((q) => q[0] + q[2]))); y1 = Math.min(y1, Math.max(...near.map((q) => q[1] + q[3]))); }
+      x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
+      if (!(x1 > x0 && y1 > y0)) continue;
+      const box = [x0, y0, x1 - x0, y1 - y0] as const;
+      // (Its shape reaches a little beyond the strip being drawn, or the blur would fade along the strip's edge.)
+      this.region = near; this.regionWhole = false; setPaintRegion(near);
+      try {
+        const sil = this.casts.canvas(0, c, box, true), out = this.casts.canvas(1, c, box);
+        paint(sil, j.items);
+        if (j.line) {
+          const e = j.e as StrokeEffect;
+          this.casts.line(out, sil, e.color, 1, e.width * U, box);
+          this.casts.cut(out, sil, box);
+          // (Between two countries that both wear it, the line of each on the other's land.)
+          if (j.items.length > 1) { const on = this.casts.canvas(0, c, box, true); for (const it of j.items) this.strokeCountry(on, it.shape, { ...e, opacity: 1 }, u); o.trim?.(on); this.casts.lay(out, on, box); }
+        } else {
+          this.casts.cast(out, sil, j.e, U, box);
+          this.casts.cut(out, sil, box);
+          const higher = order.filter((it) => (it.look?.elevation ?? 0) >= j.height && !j.items.includes(it));
+          if (higher.length) { const by = this.casts.canvas(3, c, box, true); paint(by, higher); this.casts.cut(out, by, box); }
+        }
+        this.casts.lay(c, out, box, j.line ? (j.e as StrokeEffect).opacity : 1);
+      } finally { this.region = region; this.regionWhole = whole; setPaintRegion(region); }
+    }
+  }
+
   /** A line round a country (D181): inside its edge (clipped to it), on it, or outside it (clipped away from it). */
   private strokeCountry(c: CanvasRenderingContext2D, s: Shape, e: StrokeEffect, u: number): void {
     c.save();
@@ -1104,6 +1186,8 @@ export class MapRenderer {
       ctx.rotate((view.rotation * Math.PI) / 180);
       ctx.translate(-view.cx, -view.cy);
     }
+    // (D7003) Not beside the planet, where prepared geometry runs on: a map seen from far away.
+    if (outlineInView(view)) { const edge = new Path2D(); geoPath(view.projection, edge as unknown as CanvasRenderingContext2D)({ type: 'Sphere' }); ctx.clip(edge); }
     ctx.transform(k, 0, 0, k, e, f);
     draw(solid(shape.path), 1 / k);
     ctx.restore();
@@ -2500,7 +2584,9 @@ export class MapRenderer {
     // Each name as it is at this moment (names can change over time); colours, fills and labels with their group's
     // looks laid under their own (D237).
     const entities = new Map(world.all('entity').map((e0) => { const e = lookedEntity(world, e0), n = engine.nameAt(e.id, t); return [e.id, n ? { ...e, name: n } : e]; }));
+    this.people = entities;
     this.mediaSeconds = opts.mediaSeconds ?? 0;
+    this.fxDay = t.day + t.ms / 864e5; this.fxLight = mapLightOf(world.get('map_space', spaceId));
     this.mediaChannel = opts.mediaChannel ?? 'live';
     this.flatPainter.mediaChannel = this.mediaChannel;
     // Pictures and videos filling territory, by owner.
@@ -2574,24 +2660,25 @@ export class MapRenderer {
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || (placesText && layout.labels);
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; look?: unknown; borders?: unknown; coastBorder?: unknown };
     // How fronts look (D137): the shot's look (the plain one in the working view), or an event's own.
-    const tr = opts.transitions;
+    // (D7003) The project's where the shot has none of its own, and in the working view.
+    const project = projectChangeLook(world), tr = opts.transitions && withProjectLook(world, opts.transitions), trl = tr ?? (project ? fullLook(project) : undefined);
     const baseLook: FrontLookOptions = {
-      roughness: tr?.roughness ?? 0, soft: tr?.soft ?? 0, wake: tr?.wake ?? 0, terrain: tr?.terrain ?? 0,
-      front: tr?.front ?? { show: true, color: style.frontGlow, width: 2.2, glow: 10 },
+      roughness: trl?.roughness ?? 0, soft: trl?.soft ?? 0, wake: trl?.wake ?? 0, terrain: trl?.terrain ?? 0, wakeColor: trl?.wakeColor, wakeLong: trl?.wakeLong,
+      front: trl?.front ?? { show: true, color: style.frontGlow, width: 2.2, glow: 10 },
     };
     // The heights fronts mind (D142), and what names them in pictures kept: other heights, another picture.
     const fg = frontsMindLand(world, tr) ? opts.frontGround ?? opts.terrain ?? null : null;
     this.frontGround = fg ? { grid: fg.grid, key: fg.key, seaLevel: Math.round((fg.seaLevel ?? 0) / 10) * 10 } : null;
-    const groundSig = this.frontGround ? `|${tr?.terrain ?? 0}|${this.frontGround.key}|${this.frontGround.seaLevel}` : '';
+    const groundSig = this.frontGround ? `|${trl?.terrain ?? 0}|${this.frontGround.key}|${this.frontGround.seaLevel}` : '';
     const eventLooks = eventLooksOf(world);
     // (How the shot's changes look: a picture of the same moment in another look is another picture.)
-    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}${groundSig}` : groundSig;
+    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}|${tr.front.dash ?? ''}|${tr.front.glowColor ?? ''}|${tr.wakeColor ?? ''}|${tr.wakeLong ?? ''}${groundSig}` : groundSig;
     const looks = new Map<string, FrontLookOptions>();
     const lookOf = (a: Assignment): FrontLookOptions => {
       const id = eventLooks.get(a.eventId);
       if (!id) return baseLook;
-      let l = looks.get(id);
-      if (!l) looks.set(id, (l = lookById(id, baseLook) ?? baseLook));
+      let l = looks.get(a.eventId);
+      if (!l) looks.set(a.eventId, (l = fullLook(id)));
       return l;
     };
     const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
@@ -2604,7 +2691,9 @@ export class MapRenderer {
       let states = engine.partitionState(spaceId, layerId, t);
       let changing = engine.partitionChanging(spaceId, layerId, t);
       let sig = '';
-      if (opts.transitions) ({ states, changing, sig } = this.shotStates(engine, spaceId, layerId, t, states, changing, opts.transitions, eventSecondsOf(world), eventLooks));
+      if (tr) ({ states, changing, sig } = this.shotStates(engine, spaceId, layerId, t, states, changing, tr, eventSecondsOf(world), eventLooks));
+      // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
+      if ((project || eventLooks.size) && changing.length) ({ states, sig } = movedStates(states, changing, sig, eventLooks, tr && tr === opts.transitions ? null : project));
       const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(t)}|${sig}`, arr, states, changing, engine);
       const ls = parseJSON<LayerStyle>(layer.style, {});
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
@@ -2879,7 +2968,7 @@ export class MapRenderer {
               // (Drop shadows and outer glows: what a country casts on the land below it.)
               for (let k = i; k < j; k++) for (const e of order[k].look?.effects ?? []) {
                 const sh = castOf(e);
-                if (!sh) continue;
+                if (!sh || castsStrong(e)) continue;
                 const key = shadowKey(sh);
                 let g = shadows.get(key);
                 if (!g) shadows.set(key, (g = { sh, shapes: [] }));
@@ -2967,11 +3056,18 @@ export class MapRenderer {
           c.globalCompositeOperation = compositeOf(layerLook?.blend);
           c.drawImage(lc.canvas as CanvasImageSource, 0, 0);
           c.restore();
+          // (D7002) What countries cast, given from D7002 on: at its own strength over the layer, round the country only.
+          if (styled) this.strongCasts(c, order, u, {
+            faces: (list) => this.deviceBox(this.screenBox(view, arr, list), cm, 0, c.canvas.width, c.canvas.height),
+            rim: clip && opts.basemap && !terrainLand && this.basemapPainter.pathsFor(view, sheet, opts.basemap).coast === 'mixed' ? (g, owner) => { for (const [o, p] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) if (o === owner) { g.lineJoin = 'round'; this.strokeOnSheet(g, p, 2 * coastRim(view)); } } : null,
+            trim: clip ? (g) => this.trimToLand(g, view, sheet, opts.basemap ?? null, frameKey, false, terrainLand ? terrain : null, seaLevel, cm) : null,
+            whole: overSea,
+          });
           // The countries' strokes (D181), at their own strength over the fills, in the order of elevation.
-          if (styled && order.some((it) => it.look?.effects.some((e) => e.on && e.kind === 'stroke'))) {
+          if (styled && order.some((it) => it.look?.effects.some((e) => e.on && e.kind === 'stroke' && !linesStrong(e)))) {
             const ec = this.scratch(c);
             ec.lineJoin = 'round';
-            for (const it of order) for (const e of it.look?.effects ?? []) if (e.on && e.kind === 'stroke' && e.width > 0 && e.opacity > 0) this.strokeCountry(ec, it.shape, e, u);
+            for (const it of order) for (const e of it.look?.effects ?? []) if (e.on && e.kind === 'stroke' && !linesStrong(e) && e.width > 0 && e.opacity > 0) this.strokeCountry(ec, it.shape, e, u);
             // (Where the layer's borders are drawn as drawn, D221, so are the countries' strokes: out over the sea too.)
             if (clip && coastBorderOf(ls) !== 'drawn') this.trimToLand(ec, view, sheet, opts.basemap ?? null, frameKey, true, terrainLand ? terrain : null, seaLevel, cm);
             c.save();
@@ -2997,7 +3093,7 @@ export class MapRenderer {
             const color = fr.color === 'auto' ? lighten(colorOf(g.a.value) ?? colorOf(g.from) ?? style.frontGlow, 0.45) : fr.color;
             hc.save();
             this.clip(hc, g.changing);
-            if (wake) this.drawWake(hc, g, fxOf(g), color);
+            if (wake) this.drawWake(hc, g, fxOf(g), g.look.wakeColor ?? color);
             if (!fr.show) { hc.restore(); continue; }
             if (g.field) {
               // The front itself, within the change (D137): never along its edges.
@@ -3006,7 +3102,9 @@ export class MapRenderer {
                 hc.lineWidth = fr.width * view.unit;
                 hc.lineJoin = 'round';
                 hc.lineCap = 'round';
-                hc.shadowColor = color;
+                if (fr.dash === 'dashed') hc.setLineDash([Math.max(3, 3.5 * fr.width) * view.unit, Math.max(4, 3 * fr.width) * view.unit]);
+                else if (fr.dash === 'dotted') hc.setLineDash([0.01, Math.max(2, 2.2 * fr.width) * view.unit]);
+                hc.shadowColor = fr.glowColor ?? color;
                 hc.shadowBlur = fr.glow * view.unit;
                 hc.stroke(g.line);
               }
@@ -3175,7 +3273,7 @@ export class MapRenderer {
         ctx.restore();
       }
     }
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null);
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
     else this.lastFeatures = [];
     // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
     if (flatHere) {
@@ -3192,7 +3290,7 @@ export class MapRenderer {
     this.lastCityItems = cities;
     this.lastCharacters = [];
     this.lastTrails = 0;
-    if (opts.passes.has('characters')) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null);
+    if (opts.passes.has('characters') && !opts.peopleApart) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null);
     ctx.restore();
   }
 
@@ -3237,6 +3335,7 @@ export class MapRenderer {
    */
   /** The world whose features are being drawn (for the colours of contested areas' rivals, D93). */
   private featureWorld: World | null = null;
+  private featureSpace = '';
   /**
    * The field layers (D102), each a picture made on the graphics card from the sources in force at
    * `t`: every source drawn as a rectangle around its reach, in each copy of the planet the sheet shows.
@@ -3609,8 +3708,8 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null): void {
-    this.featureWorld = world;
+  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null, keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void): void {
+    this.featureWorld = world; this.featureSpace = spaceId;
     this.lastFeatures = [];
     this.pointNames = [];
     const [k, e, g] = this.place;
@@ -3647,6 +3746,8 @@ export class MapRenderer {
       const layer = world.get('layer', layerId);
       if (!layer || !isFeatureKind(layer.kind) || layer.space_id !== spaceId) continue;
       const kind = layer.kind;
+      // (D7002) A layer whose areas or lines wear effects: their shapes kept as a picture, only their names drawn every time.
+      const kept = kind !== 'point' && this.keepFeatures(layer, kind, engine, world, t, entities, view, u, shapeOf, toScreen, kDot, keep);
       for (const fa of engine.featuresAt(layerId, t)) {
         const row = world.get('feature', fa.feature);
         if (!row) continue;
@@ -3657,12 +3758,12 @@ export class MapRenderer {
         // While a new shape appears (D79): the shape before fades out, the new one comes in as its event goes on.
         const p = fa.progress;
         const appearing = p !== undefined && fa.style ? fa.style : null;
-        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row.name, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null);
+        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row.name, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
         const hit = this.drawFeatureShape(ctx, view, kind, fa.parts, row.name, st, color, width, dash,
           appearing === 'fade' || (appearing && kind === 'point') || (appearing === 'draw' && kind === 'area') ? p! : 1,
           appearing === 'draw' || (appearing === 'grow' && kind === 'line') ? p! : null,
           appearing === 'grow' && kind === 'area' ? p! : null,
-          shapeOf, toScreen, kDot, nameSize, u, appearing === 'grow' && kind === 'point' ? p! : null);
+          shapeOf, toScreen, kDot, nameSize, u, appearing === 'grow' && kind === 'point' ? p! : null, kept);
         for (const h of hit) this.lastFeatures.push({ id: row.id, kind, place: [k, e, g], ...h });
       }
     }
@@ -3678,7 +3779,7 @@ export class MapRenderer {
   private drawFeatureShape(ctx: CanvasRenderingContext2D, view: View, kind: FeatureKind, parts: number[][], name: string, st: ReturnType<typeof featureStyle>, color: string, width: number, dash: number[],
     alpha: number, cut: number | null, grow: number | null,
     shapeOf: (kind: FeatureKind, parts: number[][]) => { path: Path2D | null; lines: Float32Array[] }, toScreen: (l: Float32Array) => Float32Array,
-    kDot: number, nameSize: number, u: number, scale: number | null): Array<{ path: Path2D | null; lines: Float32Array[]; x: number; y: number; r: number; width: number }> {
+    kDot: number, nameSize: number, u: number, scale: number | null, namesOnly = false): Array<{ path: Path2D | null; lines: Float32Array[]; x: number; y: number; r: number; width: number }> {
     const [k, e, g] = this.place;
     const out: Array<{ path: Path2D | null; lines: Float32Array[]; x: number; y: number; r: number; width: number }> = [];
     if (alpha <= 0.001) return out;
@@ -3688,6 +3789,8 @@ export class MapRenderer {
       const lon = parts[0][0], lat = parts[0][1];
       for (const [x, y] of this.pointCopies(view, lon, lat)) {
         const r = Math.max(2, ((st.size ?? 9) / 2) * kDot * u) * (scale ?? 1);
+        const fx = st.effects ? this.fxNow(effectListOf(st.effects)) : [];
+        if (fx.length) this.thingPictures.under(ctx, `point|${st.symbol}|${r.toFixed(2)}|${color}`, fx, x, y, [1.4 * r + u, 1.4 * r + u], u, (c) => this.drawSymbol(c, st.symbol ?? 'circle', 0, 0, r, color, u));
         this.drawSymbol(ctx, st.symbol ?? 'circle', x, y, r, color, u);
         if (st.showName && nameSize && this.pointNameFree(ctx, name, x + r + 4 * u, y, nameSize)) this.featureName(ctx, name, x + r + 4 * u, y, 'left', 0, u, nameSize);
         out.push({ path: null, lines: [], x, y, r, width });
@@ -3701,7 +3804,7 @@ export class MapRenderer {
     const screen = sh.lines.map(toScreen);
     if (!screen.length && !sh.path) { ctx.restore(); return out; }
     if (kind === 'line' && st.look === 'missile') {
-      for (const l of screen) this.drawMissile(ctx, l, cut!, color, width);
+      if (!namesOnly) for (const l of screen) this.drawMissile(ctx, l, cut!, color, width);
       ctx.restore();
       out.push({ path: null, lines: screen, x: 0, y: 0, r: 0, width });
       return out;
@@ -3717,7 +3820,7 @@ export class MapRenderer {
         ctx.clip(clip);
       }
     }
-    if (kind === 'area' && sh.path) {
+    if (kind === 'area' && sh.path && !namesOnly) {
       ctx.save();
       ctx.transform(k, 0, 0, k, e, g);
       // Contested (D93): stripes of its own colour and the other claimant's, instead of the plain fill.
@@ -3743,7 +3846,7 @@ export class MapRenderer {
       ctx.restore();
     }
     // Drawn so far along: an arrow's head travels with the end of what is drawn.
-    const drawn = cut === null ? screen : screen.map((l) => cutLine(l, cut)).filter((l) => l.length >= 4);
+    const drawn = namesOnly ? [] : cut === null ? screen : screen.map((l) => cutLine(l, cut)).filter((l) => l.length >= 4);
     // A campaign arrow (D106): a broad body narrowing to its tail, its head at the end of what is drawn.
     if (kind === 'line' && st.look === 'arrow' && width > 0 && drawn.length) {
       ctx.save();
@@ -3790,6 +3893,86 @@ export class MapRenderer {
     ctx.restore();
     out.push({ path: sh.path, lines: screen, x: 0, y: 0, r: 0, width });
     return out;
+  }
+
+  /**
+   * (D7002) The areas or lines of a layer with what they cast, in order, as one kept picture; false where none of them
+   * wears an effect (they are then drawn as ever). Lines alike that follow one another cast together: where two cross,
+   * neither lies in the other's shadow.
+   */
+  private keepFeatures(layer: { id: string; style: string }, kind: 'area' | 'line', engine: Engine, world: World, t: Instant, entities: ReadonlyMap<string, { color?: string }>, view: View, u: number,
+    shapeOf: (kind: FeatureKind, parts: number[][]) => { path: Path2D | null; lines: Float32Array[] }, toScreen: (l: Float32Array) => Float32Array, kDot: number,
+    keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void): boolean {
+    type One = { fa: ReturnType<Engine['featuresAt']>[number]; st: FeatureStyle; color: string; name: string; id: string; effects: Effect[]; key: string };
+    const all: One[] = [];
+    let any = false, moves = false, sig = '';
+    for (const fa of engine.featuresAt(layer.id, t)) {
+      const row = world.get('feature', fa.feature);
+      if (!row) continue;
+      const st = featureStyle(kind, layer.style, row.style), color = featureColor(kind, layer.style, row.style, entities.get(row.entity_id)?.color);
+      const stored = st.effects ? effectListOf(st.effects) : [], effects = stored.length ? this.fxNow(stored) : [];
+      const l = { elevation: 0, opacity: 1, effects: stored };
+      if (effects.length) any = true;
+      if (movesOnScreen(l) || (st.flow && st.flow !== 'none')) moves = true;
+      const key = effects.length ? JSON.stringify(effects) : '';
+      all.push({ fa, st, color, name: row.name, id: row.id, effects, key });
+      sig += `|${row.id}:${color}:${row.style}:${key}:${fa.progress ?? ''}${st.contested ? entities.get(st.contested)?.color : ''}`;
+    }
+    if (!any) return false;
+    const steps = world.get('map_space', this.featureSpace)?.settings ?? '';
+    keep(`features:${layer.id}`, `${engine.revision}|${engine.stretchOf(t)}|${layer.style}${sig}${moves ? `|${this.mediaSeconds}` : ''}${all.some((x) => x.effects.some((e) => e.kind === 'extrude' && e.stat)) ? `|${t.day}:${t.ms}|${steps.length}` : ''}`, (c) => {
+      const draw = (g: CanvasRenderingContext2D, x: One, ink = x.color, solid = false) => {
+        const width = Math.max(0.5, (x.st.width ?? 2) * u), dash = solid ? [] : x.st.dash === 'dashed' ? [4 * width, 2.5 * width] : x.st.dash === 'dotted' ? [0.01, 2 * width] : [];
+        const p = x.fa.progress, how = p !== undefined && x.fa.style ? x.fa.style : null;
+        if (how && x.fa.before) this.drawFeatureShape(g, view, kind, x.fa.before, '', x.st, ink, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, 0, u, null);
+        this.drawFeatureShape(g, view, kind, x.fa.parts, '', x.st, ink, width, dash, how === 'fade' || (how === 'draw' && kind === 'area') ? p! : 1, how === 'draw' || (how === 'grow' && kind === 'line') ? p! : null, how === 'grow' && kind === 'area' ? p! : null, shapeOf, toScreen, kDot, 0, u, null);
+      };
+      const cm = c.getTransform(), W = c.canvas.width, H = c.canvas.height, U = u * (Math.hypot(cm.a, cm.b) || 1);
+      const [k, e0, f0] = this.place;
+      for (let i = 0; i < all.length;) {
+        let j = i + 1;
+        while (j < all.length && all[j].key === all[i].key) j++;
+        const run = all.slice(i, j), effects = all[i].effects;
+        i = j;
+        if (!effects.length) { for (const x of run) draw(c, x); continue; }
+        // Where they are on the canvas, and with room for what they cast.
+        const boxes = run.map((x) => { let q = [Infinity, Infinity, -Infinity, -Infinity]; for (const l of shapeOf(kind, x.fa.parts).lines) for (let n = 0; n < l.length; n += 2) { const X = l[n] * k + e0, Y = l[n + 1] * k + f0; q = [Math.min(q[0], X), Math.min(q[1], Y), Math.max(q[2], X), Math.max(q[3], Y)]; } return q; });
+        const all4 = boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+        const wide = Math.max(...run.map((x) => (kind === 'line' ? 3 : 1) * (x.st.width ?? 2))) * U;
+        const at = (q: number[], pad: number): Box2 => (q[2] >= q[0] ? this.deviceBox([q[0], q[1], q[2] - q[0], q[3] - q[1]], cm, pad, W, H) : [0, 0, 0, 0]);
+        const box = at(all4, Math.max(...effects.map(reachOf)) * U + wide + 4);
+        if (!(box[2] > 0 && box[3] > 0)) continue;
+        const region = this.region;
+        this.region = null; setPaintRegion(null);
+        try {
+          const sil = this.casts.canvas(0, c, box, true), out = this.casts.canvas(1, c, box);
+          for (const x of run) {
+            const path = kind === 'area' && x.fa.progress === undefined ? shapeOf(kind, x.fa.parts).path : null;
+            if (path) { sil.save(); sil.transform(k, 0, 0, k, e0, f0); sil.fill(path, 'evenodd'); sil.restore(); } else draw(sil, x, '#000000');
+          }
+          for (const e of effects) this.casts.cast(out, sil, e, U, box, kind === 'line');
+          for (const e of effects) if (e.kind === 'extrude') {
+            const h = slabHeight(e, run[0].name, e.stat ? statisticsOf(world.get('map_space', this.featureSpace)) : [], t), a = (e.angle * Math.PI) / 180;
+            for (const x of run) { const path = shapeOf(kind, x.fa.parts).path; if (h > 0 && path) this.drawSlab(out, this.casts.canvas(2, c, box, true), { path, onSheet: true }, x.color, e.shade, Math.cos(a) * h * U, -Math.sin(a) * h * U, box); }
+          }
+          // (Round a broken line the outline runs on: a band under its dashes.)
+          if (kind === 'line' && effects.some((e) => e.kind === 'stroke')) for (const x of run) if (x.st.dash && x.st.dash !== 'solid') draw(sil, x, '#000000', true);
+          for (const e of effects) if (e.kind === 'stroke' && (kind === 'line' || e.position === 'outside')) this.casts.line(out, sil, e.color, e.opacity, e.width * U, box, kind === 'line');
+          // (An area is seen through: what it casts lies round it, never under it.)
+          if (kind === 'area') this.casts.cut(out, sil, box);
+          this.casts.lay(c, out, box);
+          run.forEach((x, n) => {
+            draw(c, x);
+            const path = kind === 'area' ? shapeOf(kind, x.fa.parts).path : null;
+            if (!path) return;
+            const shape: Shape = { path, onSheet: true };
+            for (const e of effects) if (INSIDE.has(e.kind)) this.insideEffect(c, this.casts.canvas(2, c, [0, 0, W, H], true), shape, e, (pad) => at(boxes[n], pad), U);
+            for (const e of effects) if (e.kind === 'stroke' && e.position !== 'outside') this.strokeCountry(c, shape, e, u);
+          });
+        } finally { this.region = region; setPaintRegion(region); }
+      }
+    });
+    return true;
   }
 
   /**
@@ -4113,7 +4296,7 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, string> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
     if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '' };
@@ -4123,14 +4306,32 @@ export class MapRenderer {
     const specOf = (a: Assignment): CompiledTransition => {
       const id = eventLooks.get(a.eventId);
       if (!id) return spec;
-      let sp = specs.get(id);
+      let sp = specs.get(a.eventId);
       if (!sp) {
-        const l = TRANSITION_LOOKS.find((x) => x.id === id)?.set;
-        specs.set(id, (sp = l ? { ...spec, style: l.style ?? spec.style, easing: l.easing ?? spec.easing } : spec));
+        const l = fullLook(id);
+        specs.set(a.eventId, (sp = { ...spec, style: l.style, easing: l.easing }));
       }
       return sp;
     };
-    const progressOf = (a: Assignment): number => shotProgress(a, t, o, own(a));
+    // (D9002, border moves) A film timed in turn: the planner says how far each change has come, so that it has
+    // arrived when the change that follows on from it sets off, and by the film's last frame.
+    const turn = inTurn(o.inTurn);
+    const planned = (a: Assignment, seconds: number): number => {
+      const next = engine.followerOf(spaceId, layerId, a);
+      return filmProgress(seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+    };
+    const progressOf = (a: Assignment): number => {
+      if (!turn) return shotProgress(a, t, o, own(a));
+      const ownS = own(a);
+      if (ownS && ownS > 0) return planned(a, ownS);
+      if (o.timing === 'event' && compare(a.end, a.t) > 0) {
+        // Through its event: a stage until the next step of its advance; a length set by hand as it is.
+        let end = a.end;
+        if (!a.transition?.byHand) { const next = engine.followerOf(spaceId, layerId, a); if (next && compare(next, a.t) > 0 && compare(next, end) < 0) end = next; }
+        return diffMs(a.t, t) / Math.max(1, diffMs(a.t, end));
+      }
+      return planned(a, Math.max(1e-3, o.seconds));
+    };
     /** How far a change has come when it must be over by `next` (its progress `p` otherwise). */
     const endingBy = (a: Assignment, next: Instant, p: number): number => {
       const ownS = own(a);
@@ -4187,9 +4388,12 @@ export class MapRenderer {
         // Its land changing hands again before this animation would end (maps of years close together, a
         // shot's whole history at a few years a second): it ends then, so that the next change starts from
         // all of it instead of what it had not reached jumping to its end.
-        if (e.next === undefined) e.next = engine.nextHandover(spaceId, layerId, e.faces, e.a.t, e.a.value);
-        if (e.next) p = endingBy(e.a, e.next, p);
-        if (!(p >= 0 && p < 1)) continue;
+        // (In turn, D9002: the planner has minded what follows already.)
+        if (!turn) {
+          if (e.next === undefined) e.next = engine.nextHandover(spaceId, layerId, e.faces, e.a.t, e.a.value);
+          if (e.next) p = endingBy(e.a, e.next, p);
+          if (!(p >= 0 && p < 1)) continue;
+        }
         // (A change recorded with an animation of its own keeps it when its event takes its own time.)
         const tspec = own(e.a) && e.a.transition ? e.a.transition : specOf(e.a);
         for (let i = 0; i < e.faces.length; i++) {
@@ -4537,7 +4741,7 @@ export class MapRenderer {
    * clipped to the change.
    */
   private drawWake(c: CanvasRenderingContext2D, g: TransitionGroup, fx: FrontFx, color: string): void {
-    const f = g.field!, p = g.progress, span = g.look.wake * 0.35, K = 5;
+    const f = g.field!, p = g.progress, span = wakeSpan(g.look), K = 5;
     const disc = g.disc;
     if (!disc) return;
     const sigma = Math.min(48, Math.max(0.6, (span / K) * this.levelPixels(f, fx) * 0.6));
@@ -4657,7 +4861,7 @@ export class MapRenderer {
       pc.ctx.clearRect(0, 0, pw, ph);
       inner.quality = this.quality;
       inner.caching = this.caching === 'off' ? 'off' : 'always';
-      inner.render(pc.ctx, flat, world, engine, spaceId, t, { ...opts, moving: false, holdNames: false, fillAround: false, textsApart: true });
+      inner.render(pc.ctx, flat, world, engine, spaceId, t, { ...opts, moving: false, holdNames: false, fillAround: false, textsApart: true, peopleApart: true });
       this.globeLast = { content, west: area.round ? -Math.PI : lon0 + area.west, east: area.round ? Math.PI : lon0 + area.east, south: area.south, north: area.north, round: area.round, pw, ph, lonMid, latMid, perRad };
       if (area.round) Object.assign(this.globeLast, { west, east, south, north });
     }
@@ -4668,7 +4872,7 @@ export class MapRenderer {
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
     // same view of it the whole frame, names included, is the one drawn last.
-    const still = !reuse && inner.lastTransitions.length === 0 && !inner.lastCharacters.some((c) => c.moving) && inner.lastFeatures.length === 0
+    const still = !reuse && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
       && Object.values(inner.lastParts).every((v) => v === 'kept') && !this.timeMoves(world, spaceId);
     const pictureKey = `${steady}|${engine.stretchOf(t)}|${pw}x${ph}|${lonMid}|${latMid}|${perRad}`;
     const frameKey = `${pictureKey}|${W}x${H}|${cx}|${cy}|${R}|${lon0}|${lat0}|${roll}`;
@@ -4680,6 +4884,7 @@ export class MapRenderer {
       ctx.restore();
       this.lastLabels = keptFrame.labels;
       this.lastCities = keptFrame.cities;
+      this.lastCharacters = keptFrame.people;
       this.lastGlobe = { picture: [pw, ph], perRad, round: area.round, ms: performance.now() - started, reused: true };
       return;
     }
@@ -4702,8 +4907,9 @@ export class MapRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(out as unknown as CanvasImageSource, 0, 0);
     ctx.restore();
-    // Names over the sphere, upright: from their places on the flat picture, where those face the viewer.
-    if (textsWanted) {
+    // Names and people over the sphere, upright: from their places on the flat picture, where those face the viewer.
+    this.fxDay = t.day + t.ms / 864e5; this.fxLight = mapLightOf(world.get('map_space', spaceId)); this.mediaSeconds = opts.mediaSeconds ?? 0;
+    if (textsWanted || opts.passes.has('characters')) {
       const toLonLat = (x: number, y: number): [number, number] => [(lonMid + (x - pw / 2) / perRad) / RAD, (latMid - (y - ph / 2) / perRad) / RAD];
       const c0 = Math.cos(lat0), s0 = Math.sin(lat0);
       const facing = (lon: number, lat: number) => { const la = lat * RAD; return s0 * Math.sin(la) + c0 * Math.cos(la) * Math.cos(lon * RAD - lon0); };
@@ -4734,9 +4940,13 @@ export class MapRenderer {
         ctx.rotate((view.rotation * Math.PI) / 180);
         ctx.translate(-view.cx, -view.cy);
       }
-      this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut);
+      const people = opts.passes.has('characters'), entities = people ? inner.people : null;
+      const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
+      this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.placedTexts = null;
+      this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, t, entities, onFace) : []);
       if (opts.passes.has('cities')) this.drawCities(ctx, cities, view.unit);
       if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, view.unit);
+      if (entities) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null, onFace);
       ctx.restore();
       this.lastLabels = labels;
       this.lastCities = cities.map((c) => ({ entity: c.entity, name: c.name, x: c.x, y: c.y, lon: c.lon, lat: c.lat, moving: false, named: c.drawn, box: c.box, size: c.size, weight: c.weight, dot: c.r }));
@@ -4748,7 +4958,7 @@ export class MapRenderer {
       fx.setTransform(1, 0, 0, 1, 0, 0);
       fx.clearRect(0, 0, W, H);
       fx.drawImage(ctx.canvas as CanvasImageSource, 0, 0);
-      this.globeFrame = { key: frameKey, canvas: fc, labels: this.lastLabels, cities: this.lastCities };
+      this.globeFrame = { key: frameKey, canvas: fc, labels: this.lastLabels, cities: this.lastCities, people: this.lastCharacters };
     } else this.globeFrame = null;
     this.lastGlobe = { picture: [pw, ph], perRad, round: reuse && last ? last.round : area.round, ms: performance.now() - started, reused: reuse || !upload };
   }
@@ -4826,7 +5036,9 @@ export class MapRenderer {
       this.timeMovesValue = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId)
         || world.all('entity').some((e) => typeof e.style === 'string' && e.style.includes('"video"'))
         // (A group's video fill, D237, plays in its members.)
-        || world.all('entity_group').some((g) => typeof g.style === 'string' && g.style.includes('"video"'));
+        || world.all('entity_group').some((g) => typeof g.style === 'string' && g.style.includes('"video"'))
+        // (D7002: a glow that pulses or changes through history, on a city, a person or a name.)
+        || [...world.all('entity').map((e) => e.style), world.get('meta', 'city_style')?.value, world.get('meta', 'label_style')?.value].some((v) => typeof v === 'string' && /"(pulses|motions)":\[\{/.test(v));
     }
     return this.timeMovesValue;
   }
@@ -5503,7 +5715,8 @@ export class MapRenderer {
       if (g.advance) {
         if (ins) this.strokeWhere(ctx, ins, width, [g], [], 1, [g], boxOf);
         if (outs) this.strokeWhere(ctx, outs, width, [], [g], 1, [g], boxOf);
-        this.frontLine(ctx, g, width, boxOf);
+        // (D7003) A front of dashes or dots is its own line: no whole one under it.
+        if (!g.look.front.show || !g.look.front.dash || g.look.front.dash === 'solid') this.frontLine(ctx, g, width, boxOf);
       } else {
         if (ins) { ctx.globalAlpha = g.progress; stroke(ins); }
         if (outs) { ctx.globalAlpha = 1 - g.progress; stroke(outs); }
@@ -5805,7 +6018,7 @@ export class MapRenderer {
         continue;
       }
       if (was.progress === g.progress) continue;
-      const soft = g.look.soft > 0.01 ? g.look.soft * 0.25 : 0, wake = g.look.wake > 0.01 ? g.look.wake * 0.35 : 0;
+      const soft = g.look.soft > 0.01 ? g.look.soft * 0.25 : 0, wake = g.look.wake > 0.01 ? wakeSpan(g.look) : 0;
       // (The soft edge and the glow are blurred: three widths of their blur, in view pixels; and a cell, for the lines' rounding.)
       const across = f.travel * perDegree * k;
       const blur = (3 * Math.min(48, Math.max(0.6, Math.max((soft / 6) * across * 0.6, (wake / 5) * across * 0.6)))) / k;
@@ -6431,7 +6644,7 @@ export class MapRenderer {
       let icon = e.style ? this.iconStyles.get(e.style) : null;
       if (icon === undefined && e.style) { if (this.iconStyles.size > 2000) this.iconStyles.clear(); icon = iconOfStyle(e.style); this.iconStyles.set(e.style, icon); }
       const across = icon ? dotAt * (own?.dotSize ?? 1) * u * 4.2 * (icon.size ?? 1) : 0;
-      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: icon ? across / 2 : cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, ...(icon ? { icon, iconAcross: across } : {}), size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
+      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: icon ? across / 2 : cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, ...(icon ? { icon, iconAcross: across } : {}), size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, effects: wornEffects(e.style), tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
     }
     // The most important first (they are named first where names crowd), then a steady order (the same every frame).
     return out.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity));
@@ -6443,45 +6656,19 @@ export class MapRenderer {
     const cs = this.cityStyle;
     ctx.save();
     ctx.lineJoin = 'round';
+    // (D7002) What the cities' marks cast, under all of them and their names.
+    const all = cs.effects ? this.fxNow(cs.effects) : [];
+    for (const c of items) {
+      const fx = c.effects ? this.fxNow(c.effects) : all;
+      if (!fx.length || !(c.r > 0)) continue;
+      const ink = c.color ?? cs.color, size = c.icon ? c.iconAcross! / 2 : c.r * 1.3 + 2 * u;
+      ctx.globalAlpha = c.alpha;
+      this.thingPictures.under(ctx, `city|${c.dot ?? cs.dotStyle}|${c.r.toFixed(2)}|${ink}|${cs.haloColor}|${c.capital ? 1 : 0}${c.icon ? `|${JSON.stringify(c.icon)}|${assetEpoch()}` : ''}`, fx, c.x, c.y, [size, size], u, (g) => { g.lineJoin = 'round'; this.cityMark(g, { ...c, x: 0, y: 0 }, ink, u); });
+    }
     for (const c of items) {
       ctx.globalAlpha = c.alpha;
       const ink = c.color ?? cs.color;
-      if (c.icon && c.iconAcross) {
-        const def = c.icon.set ? iconById(c.icon.set) : undefined, img = !def && c.icon.asset ? imageNow(c.icon.asset) : null, A = c.iconAcross;
-        if (c.icon.look === 'badge') {
-          ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
-          if (def) drawIcon(ctx, def, c.x, c.y, A * 0.66, { color: '#ffffff', detail: ink });
-          else if (img) { ctx.save(); ctx.clip(); drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'cover'); ctx.restore(); }
-          ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 1.6 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
-        } else if (def) drawIcon(ctx, def, c.x, c.y, A, { color: ink, detail: 'rgba(10,16,24,0.88)', halo: 3.5 });
-        else if (img) drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'contain');
-      } else if (c.r > 0) {
-        ctx.beginPath();
-        switch (c.dot ?? cs.dotStyle) {
-          case 'map': {
-            // As maps online: a white dot edged in grey; a country's capital a white ring round a dark dot.
-            ctx.arc(c.x, c.y, c.capital ? c.r * 1.3 : c.r, 0, Math.PI * 2);
-            ctx.fillStyle = '#ffffff'; ctx.fill();
-            ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.strokeStyle = '#4b5056'; ctx.stroke();
-            if (c.capital) { ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.55, 0, Math.PI * 2); ctx.fillStyle = '#4b5056'; ctx.fill(); }
-            break;
-          }
-          case 'ring':
-            ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-            ctx.lineWidth = Math.max(1, 2.4 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
-            ctx.lineWidth = Math.max(0.8, 1.3 * u); ctx.strokeStyle = ink; ctx.stroke();
-            break;
-          case 'square':
-            ctx.rect(c.x - c.r * 0.9, c.y - c.r * 0.9, c.r * 1.8, c.r * 1.8);
-            ctx.fillStyle = ink; ctx.fill();
-            ctx.lineWidth = Math.max(0.8, 1.2 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
-            break;
-          default:
-            ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-            ctx.fillStyle = ink; ctx.fill();
-            ctx.lineWidth = 1.6 * u; ctx.strokeStyle = cs.haloColor; ctx.stroke();
-        }
-      }
+      this.cityMark(ctx, c, ink, u);
       if (!c.drawn) continue;
       ctx.font = cityFont(this.sizeNow(c.size), c.weight, cs.font);
       ctx.textAlign = c.align;
@@ -6491,6 +6678,47 @@ export class MapRenderer {
       ctx.fillText(c.name, c.tx, c.ty);
     }
     ctx.restore();
+  }
+
+  /** A city's own mark: its symbol, or its dot. */
+  private cityMark(ctx: CanvasRenderingContext2D, c: CityItem, ink: string, u: number): void {
+    const cs = this.cityStyle;
+    if (c.icon && c.iconAcross) {
+      const def = c.icon.set ? iconById(c.icon.set) : undefined, img = !def && c.icon.asset ? imageNow(c.icon.asset) : null, A = c.iconAcross;
+      if (c.icon.look === 'badge') {
+        ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
+        if (def) drawIcon(ctx, def, c.x, c.y, A * 0.66, { color: '#ffffff', detail: ink });
+        else if (img) { ctx.save(); ctx.clip(); drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'cover'); ctx.restore(); }
+        ctx.beginPath(); ctx.arc(c.x, c.y, A / 2, 0, Math.PI * 2); ctx.lineWidth = Math.max(1, 1.6 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
+      } else if (def) drawIcon(ctx, def, c.x, c.y, A, { color: ink, detail: 'rgba(10,16,24,0.88)', halo: 3.5 });
+      else if (img) drawImageFit(ctx, img, c.x - A / 2, c.y - A / 2, A, A, 'contain');
+    } else if (c.r > 0) {
+      ctx.beginPath();
+      switch (c.dot ?? cs.dotStyle) {
+        case 'map': {
+          // As maps online: a white dot edged in grey; a country's capital a white ring round a dark dot.
+          ctx.arc(c.x, c.y, c.capital ? c.r * 1.3 : c.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff'; ctx.fill();
+          ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.strokeStyle = '#4b5056'; ctx.stroke();
+          if (c.capital) { ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 0.55, 0, Math.PI * 2); ctx.fillStyle = '#4b5056'; ctx.fill(); }
+          break;
+        }
+        case 'ring':
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.lineWidth = Math.max(1, 2.4 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
+          ctx.lineWidth = Math.max(0.8, 1.3 * u); ctx.strokeStyle = ink; ctx.stroke();
+          break;
+        case 'square':
+          ctx.rect(c.x - c.r * 0.9, c.y - c.r * 0.9, c.r * 1.8, c.r * 1.8);
+          ctx.fillStyle = ink; ctx.fill();
+          ctx.lineWidth = Math.max(0.8, 1.2 * u); ctx.strokeStyle = cs.haloColor; ctx.stroke();
+          break;
+        default:
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fillStyle = ink; ctx.fill();
+          ctx.lineWidth = 1.6 * u; ctx.strokeStyle = cs.haloColor; ctx.stroke();
+      }
+    }
   }
 
   private widths = new Map<string, number>();
@@ -6606,7 +6834,7 @@ export class MapRenderer {
   }
 
   /** (scale-15) Where people's markers will be drawn (boxes, view pixels), for the countries' names to keep off them. */
-  private characterDots(view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>): Array<[number, number, number, number]> {
+  private characterDots(view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>, seen: ((lon: number, lat: number) => boolean) | null = null): Array<[number, number, number, number]> {
     const out: Array<[number, number, number, number]> = [];
     const k = pointScale(view, 0.6, 1.3) * this.pointSizes.character;
     for (const c of engine.charactersAt(spaceId, t)) {
@@ -6614,6 +6842,7 @@ export class MapRenderer {
       if (!e || e.type_id === 'settlement') continue;
       const p = view.projection([c.lon, c.lat]);
       if (!p || p[0] < -40 || p[1] < -40 || p[0] > view.width + 40 || p[1] > view.height + 40) continue;
+      if (seen && !seen(c.lon, c.lat)) continue;
       const r = 8 * k * view.unit * markerSizeOf(e.style);
       out.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
     }
@@ -6621,7 +6850,7 @@ export class MapRenderer {
   }
 
   /** Characters: a marker in the character's colour and its name beside it. Points, never territory. */
-  private drawCharacters(ctx: CanvasRenderingContext2D, view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>, trails = false, since: Instant | null = null): void {
+  private drawCharacters(ctx: CanvasRenderingContext2D, view: View, engine: Engine, spaceId: string, t: Instant, entities: Map<string, LabelEntity>, trails = false, since: Instant | null = null, seen: ((lon: number, lat: number) => boolean) | null = null): void {
     const u = view.unit;
     const list = engine.charactersAt(spaceId, t);
     if (!list.length) return;
@@ -6653,11 +6882,13 @@ export class MapRenderer {
         const done = compare(b.t, t) <= 0 ? 1 : Math.max(0, Math.min(1, diffMs(a.t, t) / span));
         const from = since && compare(a.t, since) < 0 ? Math.max(0, Math.min(done, diffMs(a.t, since) / span)) : 0;
         const n = Math.max(2, Math.ceil(24 * (done - from)));
+        let gap = false;
         for (let k = 0; k <= n; k++) {
           const [lon, lat] = slerpLonLat(a.lon, a.lat, b.lon, b.lat, from + ((done - from) * k) / n);
           const q = view.projection([lon, lat]);
-          if (!q) continue;
-          if (k === 0) path.moveTo(q[0], q[1]); else path.lineTo(q[0], q[1]);
+          if (!q || (seen && !seen(lon, lat))) { gap = true; continue; }
+          if (k === 0 || (seen && gap)) path.moveTo(q[0], q[1]); else path.lineTo(q[0], q[1]);
+          gap = false;
           any = true;
         }
       }
@@ -6680,22 +6911,32 @@ export class MapRenderer {
       if (!e || e.type_id === 'settlement') continue;
       const p = view.projection([c.lon, c.lat]);
       if (!p || p[0] < -80 || p[1] < -80 || p[0] > view.width + 80 || p[1] > view.height + 80) continue;
+      if (seen && !seen(c.lon, c.lat)) continue;
       const color = colorOf(e);
-      const drawn = this.drawCharacterIcon(ctx, view, c, p, k, color, e.style);
       // (looks-124) The round marker's own size.
-      const r = drawn ? drawn.r : 8 * k * u * markerSizeOf(e.style);
-      if (!drawn) {
-        ctx.shadowColor = 'rgba(0,0,0,0.55)';
-        ctx.shadowBlur = 6 * u;
-        ctx.beginPath();
-        ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 2.2 * Math.min(1, k) * u;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
+      const round = 8 * k * u * markerSizeOf(e.style);
+      const mark = (g: CanvasRenderingContext2D, at: [number, number], bare: boolean) => {
+        const icon = this.drawCharacterIcon(g, view, c, p, k, color, e.style, at, bare);
+        if (icon) return icon;
+        if (!bare) { g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 6 * u; }
+        g.beginPath();
+        g.arc(at[0], at[1], round, 0, Math.PI * 2);
+        g.fillStyle = color;
+        g.fill();
+        g.shadowBlur = 0;
+        g.lineWidth = 2.2 * Math.min(1, k) * u;
+        g.strokeStyle = '#ffffff';
+        g.stroke();
+        return null;
+      };
+      const fx = this.fxNow(wornEffects(e.style) ?? []);
+      if (fx.length) {
+        const q = c.ahead ? view.projection(c.ahead) : null, way = q ? Math.atan2(q[1] - p[1], q[0] - p[0]).toFixed(1) : '';
+        const half = Math.max(round + 2 * u, 0.75 * 42 * k * u * (iconOfStyle(e.style ?? '')?.size ?? 1));
+        this.thingPictures.under(ctx, `person|${e.style}|${color}|${k.toFixed(3)}|${way}|${assetEpoch()}`, fx, p[0], p[1], [half, half], u, (g) => { g.lineJoin = 'round'; mark(g, [0, 0], true); });
       }
+      const drawn = mark(ctx, p, false);
+      const r = drawn ? drawn.r : round;
       ctx.font = `600 ${(20 * k * u).toFixed(1)}px "Segoe UI", Arial, sans-serif`;
       ctx.textBaseline = 'middle';
       const tw = ctx.measureText(e.name).width, th = 22 * k * u, gap = r + 5 * k * u;
@@ -6771,7 +7012,7 @@ export class MapRenderer {
    * picture once loaded (until then, the round marker). Turned or flipped to face the way it is
    * travelling, or last travelled. Returns how far it reaches from its middle (where the name goes).
    */
-  private drawCharacterIcon(ctx: CanvasRenderingContext2D, view: View, c: { lon: number; lat: number; ahead?: [number, number] }, p: [number, number], k: number, color: string, style: string | undefined): { r: number; icon: string; angle: number; mirror: boolean } | null {
+  private drawCharacterIcon(ctx: CanvasRenderingContext2D, view: View, c: { lon: number; lat: number; ahead?: [number, number] }, p: [number, number], k: number, color: string, style: string | undefined, to: [number, number] = p, bare = false): { r: number; icon: string; angle: number; mirror: boolean } | null {
     if (!style) return null;
     let icon = this.iconStyles.get(style);
     if (icon === undefined) { if (this.iconStyles.size > 2000) this.iconStyles.clear(); icon = iconOfStyle(style); this.iconStyles.set(style, icon); }
@@ -6797,38 +7038,36 @@ export class MapRenderer {
     const ring = 2.2 * Math.min(1, k) * u;
     if (look === 'badge') {
       const R = size * 0.5;
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 6 * u;
+      if (!bare) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 6 * u; }
       ctx.beginPath();
-      ctx.arc(p[0], p[1], R, 0, Math.PI * 2);
+      ctx.arc(to[0], to[1], R, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
       ctx.shadowBlur = 0;
-      if (def) drawIcon(ctx, def, p[0], p[1], size * 0.66, { color: '#ffffff', detail: color, angle, mirror });
+      if (def) drawIcon(ctx, def, to[0], to[1], size * 0.66, { color: '#ffffff', detail: color, angle, mirror });
       else if (img) {
         ctx.save();
         ctx.clip();
-        ctx.translate(p[0], p[1]);
+        ctx.translate(to[0], to[1]);
         if (angle) ctx.rotate(angle);
         if (mirror) ctx.scale(-1, 1);
         drawImageFit(ctx, img, -R, -R, 2 * R, 2 * R, 'cover');
         ctx.restore();
       }
       ctx.beginPath();
-      ctx.arc(p[0], p[1], R, 0, Math.PI * 2);
+      ctx.arc(to[0], to[1], R, 0, Math.PI * 2);
       ctx.lineWidth = ring;
       ctx.strokeStyle = def ? '#ffffff' : color;
       ctx.stroke();
       return { r: R + ring / 2, icon: def?.id ?? 'picture', angle, mirror };
     }
-    if (def) drawIcon(ctx, def, p[0], p[1], size, { color, detail: 'rgba(10,16,24,0.88)', halo: 3.5, angle, mirror });
+    if (def) drawIcon(ctx, def, to[0], to[1], size, { color, detail: 'rgba(10,16,24,0.88)', halo: 3.5, angle, mirror });
     else if (img) {
       ctx.save();
-      ctx.translate(p[0], p[1]);
+      ctx.translate(to[0], to[1]);
       if (angle) ctx.rotate(angle);
       if (mirror) ctx.scale(-1, 1);
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 5 * u;
+      if (!bare) { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 5 * u; }
       drawImageFit(ctx, img, -size / 2, -size / 2, size, size, 'contain');
       ctx.restore();
     }
@@ -6853,42 +7092,54 @@ export class MapRenderer {
     return q;
   }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, labels: LabelInfo[], _style: MapStyle, _u: number): void {
+  private drawLabels(ctx: CanvasRenderingContext2D, labels: LabelInfo[], _style: MapStyle, u: number): void {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
+    // (D7002) What the names cast, under all of them.
     for (const l of labels) {
-      if (!l.drawn) continue; // no free place (see placeTexts)
-      const st = l.style;
-      const size = this.sizeNow(l.size);
-      ctx.font = labelFont(st, size);
-      const spacing = st.letterSpacing * size;
-      (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${spacing.toFixed(2)}px`;
-      const lines = l.lines.length ? l.lines : [l.text];
-      const lh = l.size * LINE_HEIGHT;
-      // With letter spacing the text grows to the right; shift it back so it stays centred.
-      // (D566) A label turned is drawn about its middle.
-      const turned = !!l.angle;
-      if (turned) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate((l.angle! * Math.PI) / 180); }
-      const x = (turned ? 0 : l.x) + spacing / 2, y0 = turned ? 0 : l.y;
-      ctx.globalAlpha = st.opacity;
-      lines.forEach((t, i) => {
-        const y = y0 - ((lines.length - 1) * lh) / 2 + i * lh;
-        if (st.haloWidth > 0) {
-          ctx.lineWidth = Math.max(1, size * st.haloWidth);
-          ctx.strokeStyle = st.haloColor;
-          ctx.strokeText(t, x, y);
-        }
-        ctx.fillStyle = st.color;
-        ctx.fillText(t, x, y);
+      const fx = l.drawn && l.style.effects ? this.fxNow(l.style.effects) : [];
+      if (!fx.length) continue;
+      const size = this.sizeNow(l.size), lines = l.lines.length ? l.lines : [l.text], { effects: _e, opacity, ...letters } = l.style;
+      const wide = Math.max(...lines.map((x) => x.length)) * size * (1 + Math.max(0, l.style.letterSpacing)) * 0.5 + size, high = (lines.length * l.size * LINE_HEIGHT) / 2 + size * 0.4;
+      ctx.globalAlpha = opacity;
+      this.thingPictures.under(ctx, `name|${lines.join('/')}|${size.toFixed(1)}|${l.angle ?? 0}|${JSON.stringify(letters)}`, fx, l.x, l.y, l.angle ? [wide, wide] : [wide, high], u, (g) => {
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        this.writeLabel(g, { ...l, x: 0, y: 0, style: { ...l.style, opacity: 1 } });
       });
-      if (turned) ctx.restore();
     }
+    for (const l of labels) if (l.drawn) this.writeLabel(ctx, l); // (not drawn: no free place, see placeTexts)
     ctx.restore();
   }
 
-
+  /** One name, in its letters. */
+  private writeLabel(ctx: CanvasRenderingContext2D, l: LabelInfo): void {
+    const st = l.style;
+    const size = this.sizeNow(l.size);
+    ctx.font = labelFont(st, size);
+    const spacing = st.letterSpacing * size;
+    (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${spacing.toFixed(2)}px`;
+    const lines = l.lines.length ? l.lines : [l.text];
+    const lh = l.size * LINE_HEIGHT;
+    // With letter spacing the text grows to the right; shift it back so it stays centred.
+    // (D566) A label turned is drawn about its middle.
+    const turned = !!l.angle;
+    if (turned) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate((l.angle! * Math.PI) / 180); }
+    const x = (turned ? 0 : l.x) + spacing / 2, y0 = turned ? 0 : l.y;
+    ctx.globalAlpha = st.opacity;
+    lines.forEach((t, i) => {
+      const y = y0 - ((lines.length - 1) * lh) / 2 + i * lh;
+      if (st.haloWidth > 0) {
+        ctx.lineWidth = Math.max(1, size * st.haloWidth);
+        ctx.strokeStyle = st.haloColor;
+        ctx.strokeText(t, x, y);
+      }
+      ctx.fillStyle = st.color;
+      ctx.fillText(t, x, y);
+    });
+    if (turned) ctx.restore();
+  }
 }
 
 /**
@@ -6980,12 +7231,22 @@ interface CityItem {
   entity: string; name: string; lon: number; lat: number; x: number; y: number; r: number; size: number; tx: number; ty: number; align: CanvasTextAlign; drawn: boolean; box?: [number, number, number, number];
   /** How bold its name is, whether it is a country's capital, how opaque (fading in), and how important (D219). */
   weight: number; capital: boolean; alpha: number; rank: number;
-  /** Its own dot and colour (D534), over the look of all cities. */
-  dot?: string; color?: string;
+  /** Its own dot and colour (D534), over the look of all cities; its own effects (D7002; none: all cities'). */
+  dot?: string; color?: string; effects?: Effect[];
   /** (looks-8) Its own symbol or picture, drawn in place of the dot (as across, in design pixels times the unit). */
   icon?: CharacterIcon; iconAcross?: number;
 }
 
+const wornKept = new Map<string, Effect[] | undefined>();
+/** (D7002) The effects a city or a person wears of its own, from its stored style (undefined: none of its own). */
+function wornEffects(style: string | undefined): Effect[] | undefined {
+  if (!style?.includes('"look"')) return undefined;
+  if (wornKept.has(style)) return wornKept.get(style);
+  const l = countryLookOf(parseJSON<{ look?: unknown }>(style, {}).look);
+  if (wornKept.size > 4000) wornKept.clear();
+  wornKept.set(style, l?.effects);
+  return l?.effects;
+}
 const markerSizes = new Map<string, number>();
 /** (looks-124) A person's round marker's own size (1: as at first), from its stored style. */
 function markerSizeOf(style: string | undefined): number {
@@ -7068,17 +7329,28 @@ export interface FrontLookOptions {
   wake: number;
   /** How much the front minds the land (D142; 0: not at all). */
   terrain: number;
-  front: { show: boolean; color: string; width: number; glow: number };
+  wakeColor?: string;
+  wakeLong?: number;
+  front: { show: boolean; color: string; width: number; glow: number; dash?: 'solid' | 'dashed' | 'dotted'; glowColor?: string };
 }
+/** How far back the glow behind a front reaches, as a share of the way. */
+const wakeSpan = (l: FrontLookOptions): number => l.wake * 0.35 * (l.wakeLong ?? 1);
 
 /** How many cells across a change's longer side its front's field may have (D136): the coarsest that suits its size on screen. */
 const FIELD_CELLS = [32, 48, 72, 108, 160];
 
-/** A look by its id (presentation/sequence.ts TRANSITION_LOOKS), its front line's width and glow as in `base` unless set. */
-function lookById(id: string, base: FrontLookOptions): FrontLookOptions | null {
-  const l = TRANSITION_LOOKS.find((x) => x.id === id);
-  if (!l) return null;
-  return { roughness: l.set.roughness ?? 0, soft: l.set.soft ?? 0, wake: l.set.wake ?? 0, terrain: l.set.terrain ?? 0, front: { ...base.front, ...(l.set.front ?? {}) } };
+/** (D7003) The changes under way moved as the look of their event, or the project's, says (change-look.ts `movedAs`). */
+function movedStates(states: Map<number, FaceState>, changing: number[], sig: string, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null): { states: Map<number, FaceState>; sig: string } {
+  let out: Map<number, FaceState> | null = null;
+  const as = new Map<string, CompiledTransition | null>();
+  for (const f of changing) {
+    const st = states.get(f), a = st?.assignment, was = st?.transition;
+    if (!a || !was || was.spec.shot) continue;
+    let sp = as.get(a.effectId);
+    if (sp === undefined) as.set(a.effectId, (sp = movedAs(own.get(a.eventId), project, was.spec)));
+    if (sp) (out ??= new Map(states)).set(f, { ...st, transition: { ...was, spec: sp } });
+  }
+  return out ? { states: out, sig: `${sig}|as:${[...as].map(([id, sp]) => `${id}:${sp?.style ?? ''}`).join(',')}` } : { states, sig };
 }
 
 /** A colour mixed toward white (`k` 0 to 1), as #rrggbb; the colour unchanged when it cannot be read. */

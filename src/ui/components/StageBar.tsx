@@ -11,7 +11,10 @@ import { stepChange } from './Timeline.tsx';
 import { fromApproxYear, toApproxYear } from '../../core-time/index.ts';
 import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
 import type { Framing } from '../stage.ts';
+import { BACKGROUNDS, PALE_LAND, changeSubject, setStage, stageSettings } from '../change-stage.ts';
+import { SAMPLES } from '../look-samples.ts';
 import { Icon } from './Icon.tsx';
+import { useSides } from '../plan/turn.ts';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
 export function frameThing(which: Framing): boolean { return frameAny(which); }
@@ -51,8 +54,44 @@ function StageDate() {
   );
 }
 
+/** (D7003) The bar while border changes are designed: alone on the stage, with its example and background, or on the map. */
+function ChangeBar({ event, name }: { event: string | null; name: string }) {
+  const s = useStore(), alone = !s.changeOnMap, set = stageSettings;
+  const colour = (i: 0 | 1, words: string) => <input type="color" value={set.colours[i]} onChange={(e) => setStage({ colours: i ? [set.colours[0], e.target.value] : [e.target.value, set.colours[1]] })} title={words} aria-label={words} data-testid={`stage-colour-${i + 1}`} />;
+  return (
+    <div className="stage-bar" data-testid="stage-bar">
+      <span className="stage-name" data-testid="stage-name">{name}</span>
+      <span className="seg" role="group" aria-label="How it is shown">
+        <button className={`small ${alone ? 'on' : ''}`} onClick={() => s.set({ changeOnMap: false })} aria-pressed={alone} title={keyWords('The change alone, on a plain background (A)')} data-testid="stage-alone">Alone</button>
+        <button className={`small ${!alone ? 'on' : ''}`} onClick={() => s.set({ changeOnMap: true })} aria-pressed={!alone} title={keyWords('On the map (A, Esc)')} data-testid="stage-on-map">On the map</button>
+      </span>
+      {alone && <>
+        {!event && <>
+          <select value={set.sample} onChange={(e) => setStage({ sample: e.target.value as typeof set.sample })} aria-label="The example" title="The example" data-testid="stage-sample">{SAMPLES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <span className="stage-colours">{colour(0, 'The colour of the one who takes')}{colour(1, 'The colour of the one who loses')}</span>
+        </>}
+        <span className="stage-grounds" role="group" aria-label="Background"><span className="muted">Background</span>
+          {BACKGROUNDS.map((b) => <button key={b.id} className={`stage-ground ${set.background === b.id ? 'on' : ''}`} aria-pressed={set.background === b.id} style={{ background: b.id === 'map' ? `linear-gradient(135deg, ${b.color} 50%, ${PALE_LAND} 50%)` : b.color }} onClick={() => setStage({ background: b.id })} title={b.name} aria-label={b.name} data-testid={`stage-ground-${b.id}`} />)}
+        </span>
+      </>}
+      {!alone && <><StageDate />{event && <Frames />}</>}
+    </div>
+  );
+}
+
+/** (looks-113) One-time zooms: plain buttons, not a lasting choice. */
+function Frames() {
+  return (
+    <span className="stage-frames plan-away" role="group" aria-label="Frame it">
+      {(['far', 'middle', 'near'] as const).map((f) => (
+        <button key={f} className="small" onClick={() => frameAny(f)} title={f === 'far' ? 'Frame it seen from afar, small among the rest' : f === 'middle' ? keyWords('Frame all of it, filling the view (F)') : 'Frame it closer than all of it: its borders and fill up close'} data-testid={`stage-${f}`}>{f === 'far' ? 'Far' : f === 'middle' ? 'Middle' : 'Near'}</button>
+      ))}
+    </span>
+  );
+}
+
 export function StageBar() {
-  const s = useStore();
+  const s = useStore(), plan = useSides().on;
   const w = s.world;
   const sel = s.selection;
   const selKey = sel && 'id' in sel ? `${sel.kind}:${String(sel.id)}` : '';
@@ -71,24 +110,24 @@ export function StageBar() {
     if (performance.now() - pressedOnMap < 1500) return;
     frameAny('middle', true);
   }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (D7003) Border changes left: the next ones open alone again.
+  const change = changeSubject(s);
+  useEffect(() => { if (!change && store.changeOnMap) store.set({ changeOnMap: false }); }, [!change]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
   const name = chosenName(s);
+  // (In Plan the map itself is there, at its date.)
+  if (change && !plan) return <ChangeBar event={change.event} name={change.event ? name ?? '' : 'Border changes'} />;
   const can = framable(w, sel);
   return (
     <div className="stage-bar" data-testid="stage-bar">
       <span className="stage-name" data-testid="stage-name">{name ?? ''}</span>
       <StageDate />
       {can && <>
-        <span className="seg" role="group" aria-label="How it is shown">
+        <span className="seg plan-away" role="group" aria-label="How it is shown">
           <button className={`small ${s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: true })} aria-pressed={s.stageAlone} title={keyWords('It alone: everything else pale and faint, other countries\' looks and names left out (A)')} data-testid="stage-alone">Alone</button>
           <button className={`small ${!s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: false })} aria-pressed={!s.stageAlone} title={keyWords('On the map, with everything else as it is (A)')} data-testid="stage-on-map">On the map</button>
         </span>
-        {/* (looks-113) One-time zooms: plain buttons, not a lasting choice. */}
-        <span className="stage-frames" role="group" aria-label="Frame it">
-          {(['far', 'middle', 'near'] as const).map((f) => (
-            <button key={f} className="small" onClick={() => frameAny(f)} title={f === 'far' ? 'Frame it seen from afar, small among the rest' : f === 'middle' ? keyWords('Frame all of it, filling the view (F)') : 'Frame it closer than all of it: its borders and fill up close'} data-testid={`stage-${f}`}>{f === 'far' ? 'Far' : f === 'middle' ? 'Middle' : 'Near'}</button>
-          ))}
-        </span>
+        <Frames />
       </>}
     </div>
   );

@@ -1,92 +1,47 @@
-// The Effects panel (S4 of the studios plan, D238): every effect the software has, in folders (Countries, Borders,
-// Labels, Graphics, Transitions, Saved looks), found by name. An effect is dragged onto a country on the map, into the
-// Looks panel (the thing chosen there), or onto a row of the lists (a country, a group, a layer, an event); a
-// double-click or Enter gives it to what is chosen. Its settings are then in the Looks panel, like any other.
-// (D533) Each row shows a small picture of what it does and says it plainly; resting on a row shows the effect on the
-// countries chosen; the folder that suits what is chosen opens first and the effects it cannot take are dimmed; the
-// Graphics folder (a shot's events box) is in Presentation only; the foot says plainly what takes no effects.
-import { useEffect, useRef, useState } from 'react';
+// The Effects window (D238; D7002). With something chosen: the same list as in the Looks panel, the very same code, for
+// what is chosen (a country, a group, a layer, a city, a person, an area, a line, a point; a name or a border where
+// that is what is open there; an event or a shot: how its changes play). With nothing chosen: every card there is, in
+// its group, to drag onto something on the map or in the lists. Found by name; saved looks at the foot.
+import { useState, type ReactNode } from 'react';
 import { useStore, store } from '../store.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
-import { catalogue, filterItems, givesTo, FOLDERS, type EffectItem, type FolderId, type Receiver } from '../../render-engine/effects-catalogue.ts';
-import { chosenTargets, giveToChosen, targetsText, effectUsed, type Target } from '../effects.ts';
-import { effectsFor } from '../../render-engine/country-look.ts';
+import { catalogue, filterItems, FOLDERS, type EffectItem, type FolderId } from '../../render-engine/effects-catalogue.ts';
+import { labelFont, resolveLabelStyle } from '../../render-engine/label-style.ts';
+import { chosenTargets, giveToChosen, takesEffect, targetsText, type Target } from '../effects.ts';
+import { bearerOf } from '../../domain/thing-looks.ts';
+import { effectsFor, type EffectWearer } from '../../render-engine/country-look.ts';
 import { EffectPicture } from '../components/EffectPicture.tsx';
+import { ChangePicture } from '../components/ChangePicture.tsx';
+import { eventChange } from '../look-samples.ts';
+import { LinePicture } from '../components/BorderEditor.tsx';
+import { ReadyRow } from '../components/LookFields.tsx';
 import { startEffectDrag } from '../effect-drag.ts';
 import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
-import { Icon, Fold, type IconName } from '../components/Icon.tsx';
+import { Icon, Fold } from '../components/Icon.tsx';
+import { BorderPart, EffectsPart, InWindow, NamePart } from './look/CountryParts.tsx';
+import { LayerPart } from './look/ThingParts.tsx';
+import { ThingEffects } from './look/ThingEffects.tsx';
 
-/** A small sign for each folder's effects. */
-const SIGN: Record<FolderId, IconName> = { countries: 'half', borders: 'dashed', labels: 'text', graphics: 'frame', transitions: 'shift', saved: 'star' };
-
-function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids: string[] }) {
-  const timer = useRef(0);
-  // (looks-13) Resting on the row shows the effect on the countries chosen; moving away, or giving it, drops it.
-  const rest = () => { window.clearTimeout(timer.current); if (!ids.length || !takes) return; timer.current = window.setTimeout(() => store.set({ fxPreview: { item, ids } }), 220); };
-  const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  return (
-    <div className={`effect-item fx-${item.folder} ${takes ? '' : 'cannot'}`} tabIndex={0} role="button" data-testid={`effect-${item.id}`}
-      title={`${item.note}. Drag it onto a country on the map, into the Looks panel or onto a row of the lists; double-click to give it to what is chosen.`}
-      onPointerDown={(ev) => { leave(); startEffectDrag(item, ev); }}
-      onPointerEnter={rest} onPointerLeave={leave}
-      onDoubleClick={() => { leave(); giveToChosen(item); }}
-      onContextMenu={item.folder === 'saved' ? (ev) => {
-        // (An effect saved by you, D250: renamed or forgotten.)
-        const id = item.id.slice('saved:'.length);
-        openMenu(ev, [
-          { label: 'Rename…', testId: 'saved-rename', run: async () => { const n = await store.askText('Rename the look', 'Its name', item.name, 'Rename'); if (n) store.execute((w) => cmd.renameLookPreset(w, id, n)); } },
-          { label: 'Forget it', danger: true, testId: 'saved-forget', run: () => store.execute((w) => cmd.deleteLookPreset(w, id)) },
-        ], item.name);
-      } : undefined}
-      onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveToChosen(item); } }}>
-      {item.folder === 'countries' ? <span className="fx-pic" data-testid="fx-pic"><EffectPicture kind={item.kind} /></span>
-        : <span className="fx-sign" aria-hidden="true">{item.folder === 'labels' ? 'Aa' : <Icon name={SIGN[item.folder]} />}</span>}
-      <span className="fx-name">{item.name}</span><span className="fx-note">{item.note}</span>
-    </div>
-  );
+/** What a card shows: the thing it does, drawn. */
+function picture(i: EffectItem, wearer: EffectWearer): ReactNode {
+  if (i.folder === 'countries') return <EffectPicture kind={i.kind} wearer={wearer} />;
+  if (i.folder === 'borders') return <LinePicture s={i.patch} />;
+  if (i.folder === 'labels') { const st = resolveLabelStyle(i.patch); return <span className="lk-abc" style={{ font: labelFont(st, 15), letterSpacing: `${st.letterSpacing}em`, color: st.color, opacity: i.patch.hidden ? 0.25 : 1, textTransform: st.uppercase ? 'uppercase' : undefined, WebkitTextStroke: st.haloWidth ? `${st.haloWidth * 15}px ${st.haloColor}` : undefined, paintOrder: 'stroke fill' }}>Abc</span>; }
+  if (i.folder === 'saved') return <EffectPicture kind={i.look.effects[i.look.effects.length - 1]?.kind ?? 'gradient'} wearer={wearer} />;
+  if (i.folder === 'transitions') return <ChangePicture look={i.look} />;
+  return <span className="fx-sign"><Icon name="frame" /></span>;
 }
 
-/** What the things chosen are, as the Effects panel's receivers (null: nothing that takes effects). */
-function receiverOf(targets: Target[]): Receiver | null {
-  const t = targets[0];
-  if (!t) return null;
-  if (t.kind === 'entity') { const ty = store.world?.get('entity', t.id)?.type_id; return ty === 'polity' || ty === 'faction' ? 'country' : null; }
-  return t.kind === 'drawing' ? null : t.kind;
-}
-
-/**
- * (D7001) What is shown for the thing chosen: only what works on it and belongs to its effects (borders and names have
- * their own parts in the Looks panel). With nothing chosen everything is here, to drag onto something.
- */
-const OF: Record<Receiver, FolderId[]> = { country: ['countries', 'saved'], group: ['countries', 'saved'], layer: ['countries', 'saved'], event: ['transitions'], shot: ['graphics', 'transitions'] };
-
-/** (looks-42) The folder that suits what is chosen. */
-function suiting(recv: Receiver | null, drawing: boolean, present: boolean): FolderId[] {
-  if (drawing) return ['countries'];
-  if (recv === 'event') return ['transitions'];
-    if (recv === 'shot' || (present && !recv)) return ['graphics', 'transitions'];
-  if (recv === 'country' || recv === 'group' || recv === 'layer') return ['countries'];
-  return [];
-}
-
-/** (looks-22, -23) The foot: what a double-click does, plainly, and when what is chosen takes no effects. */
-function footText(targets: Target[], recv: Receiver | null): React.ReactNode {
-  const s = store, sel = s.selection, w = s.world!;
-  if (targets[0]?.kind === 'drawing') return <>Double-click a drop shadow or an outer glow to give it to <b>{targetsText(targets)}</b>.</>;
-  if ((sel?.kind === 'entity' && !recv) || sel?.kind === 'feature') return 'Choose a country, a group or a layer: its effects are here.';
-  if (targets.length) {
-    return <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.</>;
-  }
-  // (words-100) Until the first effect has been given; after, each effect's hover says the same.
-  if (effectUsed()) return null;
-  if (s.pageNow() === 'shots') return 'Drag an effect onto a country on the preview or into the Looks panel; Graphics and Transitions dropped on the preview go to the shot.';
-  // (looks-82) With nothing chosen, the Looks panel says once how to choose; here only how effects are given.
-  return 'Drag an effect onto a country on the map or onto a row of the lists.';
-}
-
-/** (looks-36) The saved looks' own menu: saved to a file, or added from one (another project's). */
+/** A saved look's own menu: renamed or forgotten. */
+const savedItemMenu = (item: EffectItem) => (ev: React.MouseEvent) => {
+  const id = item.id.slice('saved:'.length);
+  openMenu(ev, [
+    { label: 'Rename…', testId: 'saved-rename', run: async () => { const n = await store.askText('Rename the look', 'Its name', item.name, 'Rename'); if (n) store.execute((w) => cmd.renameLookPreset(w, id, n)); } },
+    { label: 'Forget it', danger: true, testId: 'saved-forget', run: () => store.execute((w) => cmd.deleteLookPreset(w, id)) },
+  ], item.name);
+};
+/** (looks-36) The saved looks' menu: saved to a file, or added from one (another project's). */
 function savedMenu(ev: React.MouseEvent) {
   ev.stopPropagation();
   const presets = store.world ? cmd.lookPresets(store.world) : [];
@@ -96,69 +51,79 @@ function savedMenu(ev: React.MouseEvent) {
   ], 'Saved looks');
 }
 
-/** The Effects panel. */
+/** Cards of one group: pressed, given to what is chosen; dragged, to what they are let go on. */
+function Group({ id, items, wearer = 'country', ids = [], name }: { id: FolderId; items: EffectItem[]; wearer?: EffectWearer; ids?: string[]; name?: string }) {
+  const s = useStore(), f = FOLDERS.find((x) => x.id === id)!, folded = s.collapsed.includes(`fx:${id}`);
+  const plane = id === 'countries' && s.world?.get('map_space', s.spaceId)?.kind === 'plane';
+  return (
+    <div className="effects-folder" data-testid={`effects-folder-${id}`}>
+      <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(`fx:${id}`)} data-testid={`effects-folder-head-${id}`}>
+        <span className="twisty"><Fold open={!folded} /></span><b>{name ?? (plane ? 'Districts' : f.name)}</b><span className="muted"> {items.length}</span>
+        {id === 'saved' && <button className="small link fx-folder-menu icon-only" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu"><Icon name="menu" /></button>}
+      </div>
+      {!folded && <ReadyRow testId={`effects-${id}`} items={items.map((i) => ({ id: i.id, name: i.name, title: i.note, picture: picture(i, wearer), testId: `effect-${i.id}`, run: () => { giveToChosen(i); }, show: ids.length ? { item: i, ids } : undefined, drag: (ev) => startEffectDrag(i, ev), menu: i.folder === 'saved' ? savedItemMenu(i) : undefined }))} />}
+      {!folded && !items.length && id === 'saved' && <p className="muted small-text">Looks you save (Save… beside Look, in a country's Looks) are here.</p>}
+    </div>
+  );
+}
+
+/** The part of the Looks panel for what is chosen (null: nothing chosen, or it wears no effects). `finds`: its cards can be found by name. */
+function partFor(target: Target | undefined): { part: ReactNode; finds: boolean } | null {
+  const s = store, w = s.lookWorld, sel = s.selection;
+  if (!w || !target) return null;
+  const b = bearerOf(w, target);
+  if (b) return { part: <ThingEffects b={b} />, finds: true };
+  if (target.kind === 'layer') return w.get('layer', target.id)?.kind === 'partition' ? { part: <LayerPart id={target.id} part="effects" />, finds: true } : null;
+  const political = (id: string) => ['polity', 'faction'].includes(w.get('entity', id)?.type_id ?? '');
+  const t = target.kind === 'group' ? (w.all('entity').some((e) => e.group_id === target.id && political(e.id)) ? { table: 'entity_group' as const, ids: [target.id] } : null)
+    : target.kind === 'entity' && political(target.id) ? { table: 'entity' as const, ids: s.multi?.kind === 'entity' && sel?.kind === 'entity' && s.multi.ids.includes(target.id) ? s.multi.ids.filter(political) : [target.id] } : null;
+  if (!t) return null;
+  if (s.pageNow() === 'looks' && s.lookPart === 'name') return { part: <NamePart t={t} />, finds: false };
+  if (s.pageNow() === 'looks' && s.lookPart === 'border') return { part: <BorderPart t={t} />, finds: false };
+  return { part: <EffectsPart t={t} />, finds: true };
+}
+
 export function EffectsPanel() {
   const s = useStore();
   const [filter, setFilter] = useState('');
-  const targets = s.world ? chosenTargets() : [];
-  const recv = receiverOf(targets);
-  const drawing = targets[0]?.kind === 'drawing';
-  const present = s.mode === 'present';
-  const suits = suiting(recv, drawing, present).join(',');
-  // (looks-42) What is chosen changing to another kind: the folder that suits it opened, the rest folded.
-  const kindRef = useRef<string | null>(null);
-  useEffect(() => {
-    const kind = `${recv ?? (drawing ? 'drawing' : 'none')}|${present}`;
-    if (kindRef.current === kind) return;
-    const firstTime = kindRef.current === null;
-    kindRef.current = kind;
-    if (!suits || (firstTime && !targets.length)) return;
-    const want = suits.split(',');
-    const others = FOLDERS.map((f) => `fx:${f.id}`).filter((k) => !want.includes(k.slice(3)));
-    s.set({ collapsed: [...s.collapsed.filter((k) => !k.startsWith('fx:') || k === 'fx:saved'), ...others.filter((k) => k !== 'fx:saved')] });
-  }, [recv, drawing, present, suits]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!s.world) return null;
-  const items = filterItems(catalogue(cmd.lookPresets(s.world)), filter)
-    // (looks-43) A shot's events box is designed in Presentation only.
-    .filter((i) => present || i.folder !== 'graphics');
-  const countries = targets.filter((t): t is { kind: 'entity'; id: string } => t.kind === 'entity').map((t) => t.id);
-  const none = !targets.length && !!s.selection && ['entity', 'feature'].includes(s.selection.kind);
-  const takes = (i: EffectItem) => none ? false : (drawing ? i.folder === 'countries' && effectsFor('drawing')[0].kinds.includes(i.kind) : recv ? givesTo(i, recv) && OF[recv].includes(i.folder) : true);
-  const works = items.filter(takes);
-  // (present-67, D529) On the Shots page the folders made for shots first and open, the others folded below (one click away).
-  const shots = s.pageNow() === 'shots';
-  const SHOT_FOLDERS: string[] = ['graphics', 'transitions'];
-  // (looks-17) On a space map with no powers, no folders for countries, their borders or labels.
-  const sp = s.world.get('map_space', s.spaceId);
-  const political = sp?.kind !== 'space' || s.world.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
-  const shown = FOLDERS.filter((f) => (present || f.id !== 'graphics') && (political || !['countries', 'borders', 'labels'].includes(f.id)));
-  const folders = shots ? [...shown.filter((f) => SHOT_FOLDERS.includes(f.id)), ...shown.filter((f) => !SHOT_FOLDERS.includes(f.id))] : shown;
-  const foldKey = (id: string) => (shots ? `fxs:${id}` : `fx:${id}`);
+  const w = s.world;
+  if (!w) return null;
+  const targets = chosenTargets(), first = targets[0], present = s.mode === 'present', shots = s.pageNow() === 'shots';
+  const items = filterItems(catalogue(cmd.lookPresets(w)), filter), of = (id: FolderId) => items.filter((i) => i.folder === id);
+  const sp = w.get('map_space', s.spaceId), political = sp?.kind !== 'space' || w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
+  const mine = first?.kind === 'event' || first?.kind === 'shot' || first?.kind === 'drawing' ? null : partFor(first);
+  // What is chosen that wears nothing: a river, a condition.
+  const nothing = !mine && !!s.selection && first?.kind !== 'event' && first?.kind !== 'drawing' && first?.kind !== 'shot';
+  let line: ReactNode = null, body: ReactNode, finds = true;
+  if (first?.kind === 'drawing') {
+    const kinds = effectsFor('drawing').flatMap((f) => f.kinds as string[]);
+    line = <>Press one to give it to <b>{targetsText(targets)}</b>.</>;
+    body = <Group id="countries" name="Shadow and glow" items={of('countries').filter((i) => i.folder === 'countries' && kinds.includes(i.kind))} />;
+  } else if (first?.kind === 'event' && !eventChange(w, s.engine!, s.spaceId, first.id)) {
+    // (D7003)
+    finds = false; line = 'This event changes no border of this map.';
+  } else if (first?.kind === 'event') {
+    line = <>Press one: how the changes of <b>{targetsText(targets)}</b> play.</>;
+    body = <Group id="transitions" items={of('transitions')} />;
+  } else if (mine) {
+    const b = bearerOf(s.lookWorld!, first), saved = of('saved').filter((i) => !b || takesEffect(i, first));
+    line = <>For <b>{targetsText(targets)}</b>.</>;
+    finds = mine.finds;
+    body = <><InWindow.Provider value={{ filter }}><div className="lk-body">{mine.part}</div></InWindow.Provider>
+      {finds && saved.length > 0 && <Group id="saved" items={saved} wearer={b?.wearer} ids={targets.flatMap((t) => (t.kind === 'entity' ? [t.id] : []))} />}</>;
+  } else if (nothing) { finds = false; line = 'What is chosen wears no effects.'; } else {
+    const order: FolderId[] = shots ? ['graphics', 'transitions', 'countries', 'borders', 'labels', 'saved'] : ['countries', 'borders', 'labels', ...(present ? ['graphics' as const] : []), 'transitions', 'saved'];
+    const shown = order.filter((id) => political || !['countries', 'borders', 'labels'].includes(id)).filter((id) => !filter.trim() || of(id).length);
+    line = shots && first?.kind === 'shot' ? <>Press one of the first two groups to give it to <b>{targetsText(targets)}</b>; drag the others onto something on the map.</> : 'Nothing is chosen: drag a card onto something on the map or in the lists.';
+    body = <>{shown.map((id) => <Group key={id} id={id} items={of(id)} />)}{!shown.length && <p className="muted small-text">No effect is called that.</p>}</>;
+  }
   return (
     <div className="effects-panel" data-testid="effects-panel">
-      <div className="effects-find">
+      {line && <p className="effects-line muted" data-testid="effects-line">{line}</p>}
+      {finds && <div className="effects-find">
         <input type="search" value={filter} placeholder="Find an effect" onChange={(ev) => setFilter(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Escape') setFilter(''); }} data-testid="effects-filter" />
-      </div>
-      <div className="effects-folders">
-        {folders.map((f) => {
-          const list = works.filter((i) => i.folder === f.id);
-          if (!list.length && (filter.trim() || none || drawing || (recv && !OF[recv].includes(f.id)))) return null;
-          const flipped = s.collapsed.includes(foldKey(f.id));
-          const folded = !filter.trim() && (shots && !SHOT_FOLDERS.includes(f.id) ? !flipped : flipped);
-          return (
-            <div key={f.id} className="effects-folder" data-testid={`effects-folder-${f.id}`}>
-              <div className="effects-folder-head" title={f.note} onClick={() => s.toggleCollapsed(foldKey(f.id))} data-testid={`effects-folder-head-${f.id}`}>
-                <span className="twisty"><Fold open={!folded} /></span><b>{f.id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane' ? 'Districts' : f.name}</b><span className="muted"> {list.length}</span>
-                {f.id === 'saved' && <button className="small link fx-folder-menu icon-only" onClick={savedMenu} title="Saved looks to a file, or added from one" aria-label="Saved looks: files" data-testid="saved-menu"><Icon name="menu" /></button>}
-              </div>
-              {!folded && list.map((it) => <EffectRow key={it.id} item={it} takes={takes(it)} ids={countries} />)}
-              {!folded && !list.length && f.id === 'saved' && <p className="muted small-text">Looks you save (Save this look…, in a country's Looks) are here, to give at once.</p>}
-            </div>
-          );
-        })}
-        {!works.length && !none && <p className="muted">No effect is called that.</p>}
-      </div>
-      {(() => { const t = footText(targets, recv); return t ? <p className="effects-foot muted" data-testid="effects-foot">{t}</p> : null; })()}
+      </div>}
+      <div className="effects-folders">{body}</div>
     </div>
   );
 }
