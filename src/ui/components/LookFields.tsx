@@ -59,13 +59,13 @@ export function More({ id, words, children }: { id: string; words: string; child
 export const Head = ({ children }: { children: ReactNode }) => <div className="lk-head">{children}</div>;
 
 /** A ready-made look: its name, its picture, and what it does (`edit`, shown on the map before it is pressed; or `run`); `drag`: it can be dragged onto a thing. */
-export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string; show?: { item: EffectItem; ids: string[] }; drag?: (ev: PointerEvent<HTMLElement>) => void; menu?: (ev: MouseEvent) => void }
+export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string; show?: { item: EffectItem; ids: string[] }; /** (D7006) Shown on the map before it is pressed, where `run` gives it. */ pre?: LookChange; drag?: (ev: PointerEvent<HTMLElement>) => void; menu?: (ev: MouseEvent) => void }
 
 export function ReadyRow({ items, testId, across = 4 }: { items: Ready[]; testId: string; across?: 4 | 5 }) {
   const timer = useRef(0);
   const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
   useEffect(() => leave, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.show) timer.current = window.setTimeout(() => store.set({ fxPreview: it.show! }), 220); else if (it.edit && !it.on) timer.current = window.setTimeout(() => { const over = wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
+  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.show) timer.current = window.setTimeout(() => store.set({ fxPreview: it.show! }), 220); else if ((it.edit || it.pre) && !it.on) timer.current = window.setTimeout(() => { const over = it.pre ? wouldBe(it.pre, true) : wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
   return (
     <div className={`lk-ready ${across === 5 ? 'five' : ''}`} data-testid={testId}>
       {items.map((it) => (

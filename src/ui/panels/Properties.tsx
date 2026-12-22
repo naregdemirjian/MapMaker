@@ -1,6 +1,7 @@
 // Properties at the right (D200, D202, D209): the thing selected (a country, an event, a layer, a place, a point of the
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
 import { keyWords, useFocusRequest } from '../keys.ts';
+import { ChapterPage } from './ChapterPage.tsx';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { settled } from '../keep-typed.ts';
 import { useState, useEffect, useRef } from 'react';
@@ -9,6 +10,7 @@ import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../compon
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
 import { entityMenu, eventMenu, featureMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
+import { isPinned, setPinned } from '../../domain/pins.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -288,6 +290,7 @@ export function Inspector() {
       {sel?.kind === 'river' && <RiverPanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'stroke' && <StrokePanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
+      {sel?.kind === 'chapter' && <ChapterPage id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>
@@ -585,7 +588,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
     <div className="panel">
       <h3>Getting started</h3>
       <ol className="steps">
-        <li>Create a power under <Go to={() => store.openPanel('countries')}>Powers</Go> (+ Power).</li>
+        <li>Create a power under <Go to={() => store.openList('countries')}>Powers</Go> (+ Power).</li>
         <li>Pick the <b>Star systems</b> tool (S), choose the power, and click stars to give them to it ({keyWords('Ctrl and a drag for a box of them')}).</li>
         <li>Pick <b>Lanes</b> (N) and click a star, then another: a lane between them.</li>
         <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to a date, and give stars again: the realms now change at that date.</li>
@@ -617,7 +620,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
         <li>Draw its changes in History: <b>Draw in History <Icon name="open" size={12} /></b> in its Properties.</li>
       </ol> : <ol className="steps">
         {/* (words-3) The list named as a link that opens it (in History, from the pages without it). */}
-        <li>{sp?.kind === 'plane' ? <>Create a district under <Go to={() => { if (store.pageNow() === 'map') store.jumpTo('history'); store.openPanel('countries'); }}>Districts and owners</Go> (+ District).</> : <>Create a country under <Go to={() => { if (store.pageNow() !== 'history') store.jumpTo('history'); store.openPanel('countries'); }}>Countries{store.pageNow() !== 'history' && <> <Icon name="open" size={12} /></>}</Go> (+ Country).</>}</li>
+        <li>{sp?.kind === 'plane' ? <>Create a district under <Go to={() => { if (store.pageNow() === 'map') store.jumpTo('history'); store.openList('countries'); }}>Districts and owners</Go> (+ District).</> : <>Create a country under <Go to={() => { if (store.pageNow() !== 'history') store.jumpTo('history'); store.openList('countries'); }}>Countries{store.pageNow() !== 'history' && <> <Icon name="open" size={12} /></>}</Go> (+ Country).</>}</li>
         <li>Pick the {store.pageNow() === 'history' ? <b>Territory brush</b> : <button className="link" onClick={() => store.takeTool({ tool: 'lasso' })} data-testid="start-brush" title="History, with the Territory brush in hand">Territory brush <Icon name="open" size={12} /></button>}, choose who gets the land in Give to, and draw around an area.</li>
         <li>Choose: a change, or a correction.<Help text="After drawing, say if it is a change from this date or a correction." /></li>
         <li>Add an <b>event</b>, drag the red line in the Time bar at the bottom to its date, and draw again: history now changes at that date.</li>
@@ -748,6 +751,8 @@ function EntityPanel({ id }: { id: string }) {
               <input type="checkbox" checked={cmd.isLocked(w, id)} onChange={(ev) => s.execute((wd) => cmd.setLocked(wd, [id], ev.target.checked))} data-testid="entity-locked" /> Lock its land and borders
             </label>
           )}
+          {/* (D675) On the right-click menu too. */}
+          {e.type_id !== 'body' && <label className="check"><input type="checkbox" checked={isPinned(w, 'entity', id)} onChange={(ev) => s.execute((wd) => setPinned(wd, 'entity', [id], ev.target.checked))} data-testid="entity-pinned" /> Pinned to the top of the Cast</label>}
           {/* (D547, properties-16) The right-click menu's question and words; (D537, history-90) at once, with "Deleted … · Undo". */}
           <button className="danger" onClick={() => { deleteEntitiesAsked([id]); if (!store.world?.get('entity', id)) s.set({ selection: null }); }} data-testid="entity-delete">Delete this {kindName}</button>
         </MoreSettings>

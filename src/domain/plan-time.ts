@@ -61,6 +61,14 @@ export function sayWhen(from: Instant, to: Instant | null, cal: Calendar = grego
   return b === a ? a : short && !/ /.test(a + b) ? `${a}–${b}` : `${a} to ${b}`;
 }
 
+/** The years alone, for a narrow column: "1206–1240", "500–200 BCE", "1241". */
+export function sayYears(from: Instant, to: Instant, cal: Calendar = gregorian): string {
+  const a = cal.format(from, 'year'), b = cal.format(to, 'year');
+  if (a === b) return a;
+  const era = / \D+$/.exec(b)?.[0] ?? '', short = era && a.endsWith(era) ? a.slice(0, -era.length) : a;
+  return / /.test(short) ? `${short} to ${b}` : `${short}–${b}`;
+}
+
 export interface When { from: Instant; to: Instant | null }
 export const whenOf = (e: PlanEvent): When => ({ from: instant(e.from[0], e.from[1]), to: e.to ? instant(e.to[0], e.to[1]) : null });
 /** From one moment to another, whichever comes first (the same twice: that moment). */

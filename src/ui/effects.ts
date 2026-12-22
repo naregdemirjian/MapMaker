@@ -3,7 +3,8 @@
 // what it did, or why it could not.
 import { shotOwnLook } from '../presentation/change-look.ts';
 import { setEventChangeLook } from '../domain/change-look-commands.ts';
-import { wearLook } from '../domain/looks-store.ts';
+import { lookNamed, wearLook, type Wearer } from '../domain/looks-store.ts';
+import { isPartLook, kindWords, lookedKind, partsFor } from '../domain/part-looks.ts';
 import { eventChange } from './look-samples.ts';
 import { store } from './store.ts';
 import { eventsChosen } from './change-stage.ts';
@@ -69,8 +70,14 @@ const isCountry = (id: string) => { const t = store.world?.get('entity', id)?.ty
 const receiverOf = (t: Target): Receiver | null => (t.kind === 'entity' ? (isCountry(t.id) ? 'country' : null) : t.kind === 'drawing' || t.kind === 'feature' ? null : t.kind);
 /** (D7002) A city, a person, an area, a line, a point or a layer of them, as what wears effects. */
 const bearer = (t: Target | undefined) => (t && store.lookWorld && (t.kind === 'entity' || t.kind === 'feature' || t.kind === 'layer') ? bearerOf(store.lookWorld, t) : null);
+/** (D7006) A thing as what wears a look with a name, where it is of the look's kind. */
+function wearerFor(item: Extract<EffectItem, { folder: 'named' }>, t: Target): Wearer | null {
+  if (t.kind !== 'entity' && t.kind !== 'group' && t.kind !== 'layer' && t.kind !== 'feature') return null;
+  const w = store.world, l = w ? lookNamed(w, item.named.id) : undefined, at: Wearer = { on: t.kind, id: t.id };
+  return w && isPartLook(l) && lookedKind(w, at) === item.named.kind && partsFor(w, at).some((p) => l.value.parts[p]) ? (t.kind === 'entity' ? { ...at, layer: store.layerId || undefined } : at) : null;
+}
 /** Whether what is no country takes an effect. */
-export const takesEffect = (item: EffectItem, t: Target): boolean => { const b = bearer(t); return !!b && (item.folder === 'countries' ? worksOn(item.kind, b.wearer) : item.folder === 'saved' && wornable(item.look.effects, b.wearer).length > 0); };
+export const takesEffect = (item: EffectItem, t: Target): boolean => { if (item.folder === 'named') return !!wearerFor(item, t); const b = bearer(t); return !!b && (item.folder === 'countries' ? worksOn(item.kind, b.wearer) : item.folder === 'saved' && wornable(item.look.effects, b.wearer).length > 0); };
 const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
 const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -95,6 +102,13 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
   if (!w) return { ok: false, message: 'Open a project first.' };
   if (!targets.length) return { ok: false, message: `Choose something to give “${item.name}” to (${receiversText(item)}), or drag it there.` };
   const first = targets[0];
+  // (D7006) A look with a name: to those of its kind.
+  if (item.folder === 'named') {
+    const to = targets.flatMap((t) => wearerFor(item, t) ?? []);
+    if (!to.length) return { ok: false, message: `“${item.name}” is a look for ${kindWords(item.named.kind, 2)}.` };
+    s.executeLooks((wd) => wearLook(wd, item.named.id, to));
+    return { ok: true, message: `${item.name} given to ${to.length === targets.length ? targetsText(targets) : `${to.length} of the ${targets.length} chosen`}.` };
+  }
   // (A drawing takes the effects that cast from what it draws, D255.)
   if (first.kind === 'drawing') {
     const d = cmd.drawingsOfOwner(w, first.owner).find((x) => x.id === first.id);

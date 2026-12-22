@@ -4,8 +4,8 @@
 import { useSyncExternalStore } from 'react';
 import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
-import { add, fromStore, fromJSONValue, type Instant, type Precision } from '../core-time/index.ts';
-import { defaultShot, shotTransitions, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
+import { add, compare, fromStore, fromJSONValue, type Instant, type Precision } from '../core-time/index.ts';
+import { cameraAt, defaultShot, shotTransitions, timeAt, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
 import { planVideo } from '../presentation/video-encoder.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
@@ -44,6 +44,46 @@ export function chooseShot(id: string): void {
   store.chooseShot(id, st?.spaceId, { playing: false });
   rememberShot(id);
 }
+
+/** (D674) A shot looked at from another room than Presentation: its map, the date it begins and what its camera sees there; it is the one Presentation opens with. */
+export function goToShot(id: string): void {
+  const s = store, st = settingsOf(s.world?.get('sequence', id));
+  if (!st) return;
+  if (st.spaceId !== s.spaceId && s.world!.get('map_space', st.spaceId)) s.openMap(st.spaceId);
+  s.set({ shotId: id, shotFrame: 0, presentCamera: null });
+  rememberShot(id);
+  // (A map of space keeps its own view: its camera is another.)
+  const sp = s.world!.get('map_space', s.spaceId);
+  if (sp && sp.kind !== 'space') s.setCamera(cameraAt(st, 0));
+  s.setTime(timeAt(st, 0));
+}
+/** (D674) The moment in view: in Presentation the shot's own at the frame shown, else the project's date. */
+export function momentInView(): Instant {
+  const st = store.mode === 'present' ? settingsOf(store.world?.get('sequence', store.shotId ?? '')) : null;
+  return st ? timeAt(st, store.shotFrame) : store.time;
+}
+/** The first frame of a shot that shows a moment, or null where its dates do not reach it. */
+export function frameAt(st: ShotSettings, t: Instant): number | null {
+  const last = st.frames - 1;
+  if (compare(t, timeAt(st, 0)) < 0 || compare(t, timeAt(st, last)) > 0) return null;
+  let lo = 0, hi = last;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (compare(timeAt(st, m), t) >= 0) hi = m; else lo = m + 1; }
+  return lo;
+}
+/** (D674) In Presentation, the shot stepped to a moment; where its dates do not reach it, that is said, with the first shot that has it. */
+export function showInShot(t: Instant, name: string): void {
+  const s = store, w = s.world!, st = settingsOf(w.get('sequence', s.shotId ?? '')), at = st && frameAt(st, t);
+  if (at !== null) { s.set({ shotFrame: at, presentCamera: null, playing: false }); return; }
+  for (const row of shotsInOrder(w)) {
+    const other = settingsOf(row), k = other && frameAt(other, t);
+    if (k === null) continue;
+    s.toast(`“${name}” is not in this shot.`, 'info', { label: `Open “${row.name}”`, run: () => { chooseShot(row.id); store.set({ shotFrame: k }); } });
+    return;
+  }
+  s.toast(`“${name}” is in no shot yet.`, 'info');
+}
+/** Presentation, with this shot. */
+export function openShot(id: string): void { store.setPage('shots'); chooseShot(id); }
 
 // ---- when a shot was exported (present-80): kept on this computer, the project unchanged
 const EXPORTED_KEY = (projectId: string) => `mapmaker.exported.${projectId}`;
@@ -127,7 +167,7 @@ export function duplicateShot(id: string): void {
   const row = store.world?.get('sequence', id);
   if (!row) return;
   const copy = store.execute((w) => cmd.duplicateSequence(w, id, `${row.name} (copy)`));
-  if (copy) chooseShot(copy);
+  if (copy && store.mode === 'present') chooseShot(copy); else if (copy) store.set({ shotId: copy });
 }
 
 /** (present-22) Deleted at once, no question: Undo brings it back (the user's rule for Delete). */

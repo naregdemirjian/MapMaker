@@ -32,7 +32,7 @@ import { RangeReset } from './Reset.tsx';
 import { TOOLS, toolsFor, stackOf, toolSaid, solarMap, type ToolInfo } from '../tools.ts';
 import { ToolIcon } from './ToolIcon.tsx';
 import { fmt } from '../inputs.tsx';
-import { outlinerLists } from '../panels/Lists.tsx';
+import { outlinerLists } from '../panels/CastRows.tsx';
 import { DrawToolOptions } from '../panels/DrawingLooks.tsx';
 import { Icon } from '../components/Icon.tsx';
 

@@ -19,6 +19,16 @@ function smallThingAt(x: number, y: number, item: EffectItem): Target | null {
   return null;
 }
 
+/** (D7006) A look let go on one of several chosen goes to all of them. */
+function withChosen(to: Target[], item?: EffectItem): Target[] {
+  const [t] = to;
+  if (item?.folder !== 'named' || (t?.kind !== 'entity' && t?.kind !== 'feature')) return to;
+  const ids = store.chosen(t.kind);
+  return ids.length > 1 && ids.includes(t.id) ? ids.map((id) => ({ kind: t.kind, id })) : to;
+}
+/** A look with a name dragged from its picture. */
+export const startLookDrag = (l: { id: string; name: string; kind: string }, ev: ReactPointerEvent<HTMLElement>): void => startEffectDrag({ id: `named:${l.id}`, folder: 'named', name: l.name, note: `Your look "${l.name}"`, named: l }, ev);
+
 /** What a point of the page offers an effect let go there: the things it would go to, and the element marked. */
 export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets: Target[]; el: Element; onMap: boolean } | null {
   const el = document.elementFromPoint(x, y)?.closest('[data-drop]');
@@ -32,12 +42,12 @@ export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets
     const played = item?.folder === 'transitions' ? changeSubject(store)?.event : null;
     if (played) return { targets: [{ kind: 'event', id: played }], el, onMap: true };
     // (D7002) A city, a person, an area, a line or a point under it that takes the effect, before the country it lies on.
-    const small = item && smallThingAt(x, y, item), id = small ? null : countryAtPage(x, y);
-    return { targets: small ? [small] : id ? [{ kind: 'entity', id }] : [], el, onMap: true };
+    const named = item?.folder === 'named' ? item.named.kind : null, small = item && named !== 'country' && smallThingAt(x, y, item), id = small || (named && named !== 'country') ? null : countryAtPage(x, y);
+    return { targets: withChosen(small ? [small] : id ? [{ kind: 'entity', id }] : [], item), el, onMap: true };
   }
   if (d === 'looks') return { targets: chosenTargets(), el, onMap: false };
   const i = d.indexOf(':'), kind = d.slice(0, i), id = d.slice(i + 1);
-  if (kind === 'entity' || kind === 'group' || kind === 'layer' || kind === 'event' || kind === 'feature') return { targets: [{ kind, id }], el, onMap: false };
+  if (kind === 'entity' || kind === 'group' || kind === 'layer' || kind === 'event' || kind === 'feature') return { targets: withChosen([{ kind, id }], item), el, onMap: false };
   return null;
 }
 
