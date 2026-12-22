@@ -68,7 +68,7 @@ export function frontSourceOf(arr: Arrangement, changing: number[], owner: strin
 }
 
 /** A place (longitude, latitude) as a direction. */
-function dirOf(p: [number, number]): Vec3 {
+export function dirOf(p: [number, number]): Vec3 {
   const x = (p[0] * Math.PI) / 180, y = (p[1] * Math.PI) / 180;
   return [Math.cos(y) * Math.cos(x), Math.cos(y) * Math.sin(x), Math.sin(y)];
 }
@@ -79,7 +79,7 @@ function dirOf(p: [number, number]): Vec3 {
  * a long one bows toward the pole (by a fifth of a degree over 14° of longitude at 48° N; by degrees over a
  * continent), and the land between the arc and the straight line would be left out of the field.
  */
-function between(a: [number, number], b: [number, number]): Array<[number, number]> {
+export function between(a: [number, number], b: [number, number]): Array<[number, number]> {
   const span = Math.abs(((b[0] - a[0] + 540) % 360) - 180);
   const n = Math.min(90, Math.ceil(span));
   if (n < 2) return [];
@@ -95,7 +95,7 @@ function between(a: [number, number], b: [number, number]): Array<[number, numbe
 }
 
 /** A parcel's ring with points put along its long borders (see `between`); the ring itself when none is long. */
-function bowed(r: Array<[number, number]>): Array<[number, number]> {
+export function bowed(r: Array<[number, number]>): Array<[number, number]> {
   let out: Array<[number, number]> | null = null;
   for (let i = 0; i < r.length; i++) {
     const more = between(r[i], r[(i + 1) % r.length]);
@@ -106,7 +106,7 @@ function bowed(r: Array<[number, number]>): Array<[number, number]> {
 }
 
 /** A place (longitude, latitude) of a direction. */
-function lonLatOf(v: Vec3): [number, number] {
+export function lonLatOf(v: Vec3): [number, number] {
   return [(Math.atan2(v[1], v[0]) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, v[2]))) * 180) / Math.PI];
 }
 

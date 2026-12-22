@@ -74,3 +74,18 @@ python3 -I $K/step1b_sheets.py $W docs/research/map-studio/satellite-colours/pic
   view's fields in `$W/cache2`: delete that folder after changing anything but the palettes.
 - `step1b_refs.py`: the two reference maps cut to a view's box, to judge ours beside them.
 - `step1b_sheets.py`: eight full-size pictures (under 600 KB) and three sheets.
+
+## The app's data (D4003, D4004)
+
+```sh
+python3 -I $K/build_world_layer1.py $W                      # the Earth's data on one grid of 8,192 × 4,096 ($W/l1/world8192)
+node scripts/build-mapcolour-earth.ts $W/l1/world8192 $W/l1/world8192/earth-mapcolour2.rgb $W/parts   # coloured by the app's rule; the parts for the tiles
+python3 -I $K/to_webp.py ...                                # the far picture: data/terrain/earth-mapcolour-8192.webp
+python3 -I $K/pack_tiles.py $W $W/parts data/terrain/mapcolour   # the 32 tiles for close in, with the snow line
+```
+
+- `pack_tiles.py`: each tile holds six parts one under the other (the open land's colour, the woods' colour, the woods'
+  share, the ice's share, the plants' density, the snow line in steps of 25 m). **The snow line** is a table by
+  latitude, pulled to the height of the data's ice where there is ice near, raised where the land is dry; it prints the
+  line at eleven known places. Change the table there, pack again, build, look.
+- `planets.e2e.ts`: a quick and a simulated planet in the app, the present satellite colours beside the new choice.

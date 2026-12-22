@@ -32,6 +32,7 @@ import { sideColumn } from './shell/Dock.tsx';
 import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
+import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
 
 export interface Command {
   id: string;
@@ -137,6 +138,11 @@ export const COMMANDS: Command[] = [
   { id: 'save-now', name: 'Save now (saved as you work)', enabled: world, run: (s) => { void s.flush().then(() => { if (!s.savingStopped) s.result('All saved.'); }); } },
   { id: 'close-project', name: 'Close project', run: (s) => void s.closeProjectAsked() },
   { id: 'versions', name: 'Versions and backups…', run: dialog('versions') },
+  // (D11002) Saving online (online-now.ts): now, the project's own switch (both only while a drive is chosen), and the
+  // window of the drives and online saves.
+  { id: 'online-now', name: 'Save online now', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, run: () => void saveOnlineNow() },
+  { id: 'online-auto', name: 'Save online automatically', visible: () => onlineConnected(), enabled: (s) => !!s.projectId && !!s.world, checked: () => onlineAuto(), run: () => void setOnlineAuto(!onlineAuto()) },
+  { id: 'online', name: 'Save online…', nameNow: () => (onlineConnected() ? 'Online saving…' : 'Save online…'), run: () => openOnlineWindow() },
   // (dialogs-76) A version kept at once, named after the last change, without opening the window.
   { id: 'save-version', name: 'Keep a version now', shortcut: 'Ctrl+S', enabled: (s) => !!s.projectId && !!s.world, run: (s) => void s.keepVersionNow() },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
@@ -325,7 +331,7 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
@@ -343,7 +349,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  * the main menus that work there (the project, versions, settings, History Health, help), the same commands.
  */
 export const STAR_MENUS: typeof MENUS = [
-  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'settings'] },
+  { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -352,10 +358,10 @@ export const STAR_MENUS: typeof MENUS = [
  * (D666) What the menus and the keys do in Plan: all that looks, goes somewhere or sets the window; nothing that changes
  * the project. (In Presentation a view is what the shots show, kept with the map.)
  */
-const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
+const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
   'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
 // (A window left open in Work keeps its place: none is opened over it.)
-const WINDOWS = new Set(['new-project', 'projects', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
+const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);
 
 export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && (!c.enabled || c.enabled(s));

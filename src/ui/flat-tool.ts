@@ -59,6 +59,13 @@ function toScreen(view: View, x: number, y: number): Pt {
   const q = rotatePoint(t.e + x * t.a, t.f - y * t.a, view.cx, view.cy, view.rotation);
   return [q[0], q[1]];
 }
+/** (D8017) The part of the map in view and the metres a pixel shows: a small brush from near makes a fine stroke by it. */
+function nearOf(view: View): { box: [number, number, number, number]; mpp: number } | null {
+  const ps = [toPlan(view, [0, 0]), toPlan(view, [view.width, 0]), toPlan(view, [0, view.height]), toPlan(view, [view.width, view.height])];
+  if (ps.some((p) => !p)) return null;
+  const xs = ps.map((p) => p![0]), ys = ps.map((p) => p![1]);
+  return { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], mpp: metresPerPx(view) };
+}
 const metresPerPx = (view: View) => { const sp = store.world!.get('map_space', store.spaceId)!; return 1 / planXform(view, radiusOf(sp)).a; };
 
 // ------------------------------------------------------------------------------------------------ choosing
@@ -445,7 +452,7 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
       if (tool.ground.mode === 'brush') {
         // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
         const g = tool.ground, gb = groundBrushNow(g, here.f);
-        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: here.f.ground?.interval || undefined, seed: g.seed, from: workYear() });
+        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: here.f.ground?.interval || undefined, seed: g.seed, from: workYear() }, nearOf(view));
         if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
         drag = { kind: 'stroke', points: [q] }; redraw();
       }

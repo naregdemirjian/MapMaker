@@ -1,0 +1,81 @@
+// How the app's own layers of the trial map were taken (D6003): the map is made in the test browser, and its borders,
+// routes, marks and names are drawn layer by layer through the app's renderer, with where each star stands.
+// A reference, not one of the repository's tests. To run it again: copy it to e2e/_starparts.e2e.ts (scratch tests are
+// never committed) and run  MAPMAKER_E2E_VIEWPORT=1916x1118 node e2e/_starparts.e2e.ts
+// The territory is taken in today's default look (fill 0.15, the glow inside the border): flat.py lays the fill at 0.22
+// of its strength, which comes to a fill of about 0.03, and the border's line a little fainter. The realistic view's
+// own territory settings are in ../BUILD.md.
+import { Harness } from './harness.ts';
+const h = new Harness('starparts', 4482);
+try {
+  await h.open();
+  const p = h.page;
+  p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console:', m.text().slice(0, 300)); });
+  await p.evaluate(() => { (window as any).__r = Math.random; Math.random = () => 0.4242; });
+  await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('T'); await p.getByTestId('project-create').click(); await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check(); 
+  await (await p.getByTestId('new-map-create').count() ? p.getByTestId('new-map-create') : p.getByTestId('create-world')).first().click();
+  await p.evaluate(() => { Math.random = (window as any).__r; });
+  await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(700);
+  // powers, routes, a region, a range ring
+  await p.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+    const stars = s.scene.stars.filter((x: any) => x.visibility === 0);
+    const spots: Array<[string, number, number, number, string]> = [['Karaz League', -24, 14, 19, '#3f8fd2'], ['Vostra', 20, 16, 17, '#d2603f'], ['Free Suns of Emer', 4, -24, 17, '#4fb286']];
+    s.setStarMode('territory');
+    for (const [name, x, y, r, color] of spots) {
+      const id = s.execute((w: any) => c.createEntity(w, { type_id: 'polity', name, color }));
+      const ids = stars.filter((q: any) => Math.hypot(q.x - x, q.y - y) < r).map((q: any) => q.id);
+      s.execute((w: any, e: any) => c.claimStars(w, e, { spaceId: sp, layerId: s.layerId, starIds: ids, value: id, slot: 'owner', mode: { kind: 'correct', t: s.time } }));
+    }
+    const named = stars.filter((q: any) => !q.numbered).sort((a: any, b: any) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    s.execute((w: any) => c.addRoute(w, sp, { stops: named.slice(0, 5).map((q: any) => ({ star: q.id })), type: 'lane' }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'nebula', name: 'Veil of Ash', points: [[-10, 34], [10, 40], [24, 34], [12, 28], [-6, 27]] }));
+    s.setStarMode('stars'); s.set({ selection: null });
+  });
+  await p.waitForTimeout(600);
+  const fs = await import('node:fs');
+  const OUT = process.env.STAR_LOOKS_OUT ?? 'docs/research/star-maps/looks/trial/app';
+  for (let i = 0; i < 4; i++) await p.locator('.toast .x').first().click({ timeout: 400 }).catch(() => undefined);
+  // The map's furniture as the realistic view would set it: thin lines of light, hardly any fill, quiet names.
+  // Small quiet marks and a faint grid, as the realistic view sets them (set through the store, one step).
+  await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store;
+    s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, { 'territory.nameOpacity': 0.8, 'grid.opacity': 0.09, 'stars.glow': 0, 'stars.size': 0.6, 'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 1 })); });
+  for (let i = 0; i < 4; i++) await p.locator('.toast .x').first().click({ timeout: 400 }).catch(() => undefined);
+  const box = async () => (await p.getByTestId('map-canvas').boundingBox())!;
+  const grab = async (tag: string) => {
+    await p.mouse.move(5, 5); await p.waitForTimeout(1500);
+    const b = await box(); const W = Math.round(b.width), H = Math.round(b.height);
+    const groups: Record<string, string[]> = { terr: ['fills', 'borderGlow', 'borders'], fills: ['fills'], lines: ['borders'], glow: ['borderGlow'], routes: ['routes'], names: ['starNames'], labels: ['labels'], grid: ['graticule'], marks: ['stars'], stalks: ['stalks'], places: ['places'] };
+    for (const [name, passes] of Object.entries(groups)) {
+      const b64 = await p.evaluate(async ([W, H, passes]) => {
+        const m = (window as any).__mapmaker, s = m.store;
+        const canvas = new OffscreenCanvas(W as number, H as number), ctx = canvas.getContext('2d')!;
+        const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+        s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(passes as string[]), transparent: true, layerIds: layers, basemap: null });
+        const blob = await canvas.convertToBlob({ type: 'image/png' }); const buf = new Uint8Array(await blob.arrayBuffer());
+        let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(bin);
+      }, [W, H, passes] as const);
+      fs.writeFileSync(`${OUT}/${tag}-${name}.png`, Buffer.from(b64, 'base64'));
+    }
+    const stars = await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; return s.scene.stars.map((x: any) => ({ name: x.name, at: m.starNameToPage(x.name), foot: m.lonLatToPage(x.lon, x.lat) })); });
+    const cam = await p.evaluate(() => ({ ...(window as any).__mapmaker.store.camera }));
+    fs.writeFileSync(`${OUT}/${tag}.json`, JSON.stringify({ W, H, box: b, cam, stars }));
+    await p.screenshot({ path: `${OUT}/${tag}-app.png`, clip: { x: b.x, y: b.y, width: b.width, height: b.height } });
+    console.log(tag, W, H, JSON.stringify(cam));
+  };
+  const cx0 = async () => h.centre();
+  await p.getByTestId('view-map').click(); await p.waitForTimeout(1300);
+  await grab('flat');
+  // closer in, on the Karaz League's brightest star
+  await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; const st = s.scene.stars.find((x: any) => x.name === 'Gleisralon'); s.setCamera({ ...s.camera, lon: st.lon * 0.55, lat: st.lat * 0.72, zoom: s.camera.zoom + 1.45 }); });
+  await grab('close');
+  await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+  await p.getByTestId('view-3d').click(); await p.waitForTimeout(1500);
+  await grab('deep');
+  const c = await cx0();
+  await p.mouse.move(c.cx - 100, c.cy + 330); await p.mouse.down(); await p.mouse.move(c.cx + 60, c.cy + 300, { steps: 8 }); await p.mouse.up();
+  await p.mouse.move(c.cx, c.cy); for (let i = 0; i < 3; i++) { await p.mouse.wheel(0, -240); await p.waitForTimeout(60); }
+  await p.waitForTimeout(600);
+  await grab('deep2');
+  await h.finish();
+} catch (e) { await h.screenshot('FAILED'); await h.finish(e); }

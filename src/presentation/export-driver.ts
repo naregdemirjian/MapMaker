@@ -62,6 +62,8 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadEarthCover, loadEarthMapColour, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
+import { simMapCovers } from '../ui/mapcolour-sim.ts';
+import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
@@ -253,7 +255,7 @@ export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; b
 
 /** The shot's transition settings for one frame, as the renderer takes them. */
 export function transitionOptions(shot: ShotSettings, frame: number) {
-  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps) };
+  return { ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}` };
 }
 
 /** The basemap a shot's world shows (loaded on first use), or null. */
@@ -286,7 +288,7 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
   if (planet) {
     const grid = await planetTerrain(planet), key = planetKey(planet), look = terrainLook(space), radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
     // Coloured by the climate models (D169): worked out once for the shot, on its heights at its first frame.
-    if (look?.climate && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover) {
+    if (look?.climate && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover && !PALETTES[look.palette].own) {
       const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, 0) : { day: Infinity, ms: 0 }), radiusKm);
       const c = await quickPlanetCover(planet, radiusKm, carved.grid);
       return { grid, key, cover: c ? { ...c, key: `quick-cover:${carved.key}:${radiusKm}` } : null };
@@ -301,7 +303,7 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
   if (sim) {
     const r = await simTerrain(sim);
     // (Its biomes at each of its pictures, when the look colours the land by them: D167.)
-    const covers = shownLook && PALETTES[look.palette].cover ? await simCovers(sim, r.set.ages) : null;
+    const covers = shownLook && PALETTES[look.palette].cover ? await (PALETTES[look.palette].own ? simMapCovers : simCovers)(sim, r.set.ages) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
     const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
     // (Its relief at about 5 km, where made: D277, the finest made, D285; with its ground's colours where the look
@@ -410,8 +412,10 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     if (!shows || !around || mpp >= RELIEF_CLOSE_M) return null;
     // (D288) Closer in than the relief's cells: the frame's own close-up (made where it is not kept, then kept).
     const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
-    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
-    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coverPicture(ground.covers?.covers[0]), shown(space, 'export', 'grain')), photo: null };
+    // (Map Studio, D4005: with the satellite colours the close-ups carry no colours of their own.)
+    const coarse = PALETTES[look.palette].own ? null : coverPicture(ground.covers?.covers[0]);
+    if (level !== null && region && ground.simDef) return { heights: await closeUpNow(ground.simDef, ground.relief, shows, region, level, coarse, shown(space, 'export', 'grain')), photo: null };
+    return { heights: reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coarse, shown(space, 'export', 'grain')), photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
   const radius = (space?.radius_m ?? 6371008.8) / 1000;
@@ -428,6 +432,11 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     const own = !!(await refreshPrepared())?.overview;
     const need = detailNeed(bounds(0.1) ?? around, mpp, 900, null, own);
     heights = need ? await detailNow(shows, need, carved) : null;
+    // (Map Studio, D4004) With the satellite colours, the finer heights' land in its own colours.
+    if (heights) {
+      const c = look.colours && PALETTES[look.palette].own && shown(space, 'export', 'terrain') ? await closeColoursNow(heights) : null;
+      if (c) heights.colour = c; else delete heights.colour;
+    }
   }
   if (look.photo && look.colours && PALETTES[look.palette].cover && ground.cover?.photo && shown(space, 'export', 'terrain')) {
     const need = photoNeed(around, metresPerPixel(view, 6371.0088) / METRES_PER_DEGREE, 300);
@@ -498,7 +507,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // (And its ground's colours, where made: D279.)
   // (D352: with the land's fine pattern where the map's exports show it.)
   const grain = shown(space, 'export', 'grain') && relief?.groundBaseFine ? relief.groundBaseFine : null;
-  const groundCover = relief?.groundBase && ground ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true } : null;
+  // (Map Studio, D4005: not with the satellite colours, whose land is coloured from the planet's climate.)
+  const groundCover = relief?.groundBase && ground && !PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? { ...(grain ?? relief.groundBase), key: `ground:${ground.reliefKey}:${GROUND_VERSION}${grain ? ':grain' : ''}`, ice: true, trueLight: true } : null;
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
@@ -516,10 +526,10 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet)) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null))
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null))
     : null;
   // (With the biomes painted over it, D169.)
-  const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
+  const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
   const terrain = carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel: seaLevelAt(seaPoints, t) + glacial, override: carved.touched && basemap ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes: relief?.lakeShapes && on('lakes') ? relief.lakeShapes : null, cover, detail: detail?.heights ?? null, photo: detail?.photo ?? null, ...(lookPx > 1 ? { lookPx } : {}) } : null;
   const passes = new Set<PassName>(def.passes.filter((p) => (p !== 'graticule' || (shot.graticule && on('graticule'))) && (p !== 'labels' || labels) && (p !== 'characters' || (shot.characters !== false && on('characters'))) && (p !== 'cities' || cities) && (p !== 'borders' || on('borders')) && (p !== 'features' || on('features')) && (p !== 'fields' || on('fields')) && (p !== 'terrain' || !!terrain?.look)));
   const transparent = def.name === 'all' ? shot.transparent : !def.background;

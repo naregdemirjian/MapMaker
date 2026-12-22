@@ -43,6 +43,8 @@ export interface CompiledTransition {
   /** Wipe direction in degrees (shot-level wipes). */ angle?: number; /** Made by a shot's transition settings, not recorded. */ shot?: boolean;
   /** Its length was set by hand (until a date, for a while; D86): the planner of border moves leaves it alone (D9002). */
   byHand?: boolean;
+  /** New work (D9002, D9003; `inTurn` in domain/border-moves.ts): drawn by the routines of the overhaul. Absent: as before. */
+  inTurn?: boolean;
 }
 
 /** The distance (radians) from the nearest of an expansion's starting points. */
@@ -562,7 +564,7 @@ export class Engine {
     const lasts = !!end && compare(end, t) > 0;
     const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
-      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}) }
+      ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}), ...(inTurn(spec.inTurn) ? { inTurn: true } : {}) }
       : null;
     if (compiled && staged) this.staged.add(ef.id);
     const res = resolutionOf(ef);
@@ -1208,6 +1210,36 @@ export class Engine {
       this.followers.set(key, next);
     }
     return next;
+  }
+
+  /** (D9003) The parcels each gainer of each change asked about takes. Kept for one state of history. */
+  private lands = new Map<string, number[]>();
+  private landsFor = -1;
+
+  /**
+   * (D9003, where a border move starts) The land of a change's move for the gainer of the assignment given: the
+   * parcels that are that gainer's by this change from its moment and were another's just before. In order.
+   */
+  landOf(spaceId: string, layerId: string, a: Assignment): number[] {
+    this.ensure();
+    if (this.landsFor !== this.compiledRevision) { this.lands.clear(); this.landsFor = this.compiledRevision; }
+    const key = `${a.effectId}|${a.value ?? ''}`;
+    let faces = this.lands.get(key);
+    if (!faces) {
+      faces = [];
+      const arr = this.world.arrangements.get(spaceId);
+      if (arr) {
+        const roots = (this.effectAssignments.get(a.effectId) ?? [a]).filter((x) => (x.value ?? '') === (a.value ?? ''));
+        for (const leaf of leafDescendants(arr, roots.map((x) => x.face))) {
+          const now = this.latest(spaceId, layerId, leaf, a.t);
+          if (!now || now.effectId !== a.effectId) continue;
+          if ((this.latest(spaceId, layerId, leaf, a.t, now)?.value ?? '') !== (a.value ?? '')) faces.push(leaf);
+        }
+        faces.sort((x, y) => x - y);
+      }
+      this.lands.set(key, faces);
+    }
+    return faces;
   }
 
   /**

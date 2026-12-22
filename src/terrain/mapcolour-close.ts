@@ -1,0 +1,232 @@
+// Satellite colours close in (Map Studio, D4004): the land's colour from the fine heights. From afar the Earth's
+// finished picture is drawn (D4003). Where the map has finer heights (D101), each of their cells is coloured here by
+// the same rule (src/terrain/mapcolour.ts) from its parts on the shipped cells of 4.9 km (the open land's colour, the
+// woods' colour and share, the plants' density, the lasting ice, the snow line) and from the cell's own height and
+// slope: woods end at the tree line and keep to the slopes, then mountain meadow, bare rock, lasting snow above the
+// snow line. Only what the heights and the data say: no grain, no texture.
+import type { DetailGrid } from './detail.ts';
+import { landColour } from './mapcolour.ts';
+
+/** The rule's parts over a region, on cells of `d` degrees from its north-west corner (bytes, row by row). */
+export interface LandPatch {
+  west: number; north: number; d: number; width: number; height: number;
+  /** The open land's colour and the woods' colour (three bytes a cell). */
+  open: Uint8Array; woods: Uint8Array;
+  /** The woods' share, the lasting ice's share, the plants' density (0 to 255), and the snow line (25 m a step). */
+  share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array;
+}
+
+const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+const TREE_LAT = [0, 20, 30, 40, 46, 60, 68, 72, 90], TREE_M = [3600, 3900, 3900, 3000, 2150, 900, 350, 0, 0];
+/** The Earth's tree line by latitude (degrees), metres. */
+export function treeLine(lat: number): number {
+  const a = Math.abs(lat);
+  for (let i = 1; i < TREE_LAT.length; i++) if (a <= TREE_LAT[i]) return TREE_M[i - 1] + ((TREE_M[i] - TREE_M[i - 1]) * (a - TREE_LAT[i - 1])) / (TREE_LAT[i] - TREE_LAT[i - 1]);
+  return 0;
+}
+
+/** A patch made `n` times finer, smoothly (cubic B-spline: no creases, no overshoot). */
+export function finerPatch(p: LandPatch, n: number): LandPatch {
+  if (n <= 1) return p;
+  const W = p.width * n, H = p.height * n;
+  const up = (src: Uint8Array, ch: number): Uint8Array => {
+    const mid = new Float32Array(W * p.height * ch), out = new Uint8Array(W * H * ch);
+    const taps = (size: number, k: number): [Int32Array, Float32Array] => {
+      const at = new Int32Array(size * n * 4), w = new Float32Array(size * n * 4);
+      for (let x = 0; x < size * n; x++) {
+        const u = (x + 0.5) / n - 0.5, i = Math.floor(u), t = u - i;
+        const ws = [((1 - t) ** 3) / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+        for (let q = 0; q < 4; q++) { at[4 * x + q] = Math.min(size - 1, Math.max(0, i - 1 + q)) * k; w[4 * x + q] = ws[q]; }
+      }
+      return [at, w];
+    };
+    const [ax, wx] = taps(p.width, ch), [ay, wy] = taps(p.height, W * ch);
+    for (let y = 0; y < p.height; y++) for (let x = 0; x < W; x++) for (let c = 0; c < ch; c++) {
+      const r = y * p.width * ch + c;
+      mid[(y * W + x) * ch + c] = src[r + ax[4 * x]] * wx[4 * x] + src[r + ax[4 * x + 1]] * wx[4 * x + 1] + src[r + ax[4 * x + 2]] * wx[4 * x + 2] + src[r + ax[4 * x + 3]] * wx[4 * x + 3];
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W * ch; x++) {
+      out[y * W * ch + x] = Math.round(mid[ay[4 * y] + x] * wy[4 * y] + mid[ay[4 * y + 1] + x] * wy[4 * y + 1] + mid[ay[4 * y + 2] + x] * wy[4 * y + 2] + mid[ay[4 * y + 3] + x] * wy[4 * y + 3]);
+    }
+    return out;
+  };
+  return { west: p.west, north: p.north, d: p.d / n, width: W, height: H, open: up(p.open, 3), woods: up(p.woods, 3), share: up(p.share, 1), ice: up(p.ice, 1), plants: up(p.plants, 1), snowLine: up(p.snowLine, 1) };
+}
+
+/** How many times finer a patch is worth making for a grid: to the grid's own cells, four times at most, the whole kept small. */
+export function finerFor(p: LandPatch, g: { dLon: number }): number {
+  let n = Math.min(4, Math.max(1, Math.round(p.d / g.dLon)));
+  while (n > 1 && p.width * p.height * n * n > 3e6) n--;
+  return n;
+}
+
+const DEG = 180 / Math.PI, M_PER_DEG = 111320;
+/** How rugged the land is around: the mean slope (degrees) over blocks of `B` cells of a grid, smoothed once. */
+export interface Ruggedness { B: number; bw: number; bh: number; mean: Float32Array }
+export function ruggednessOf(g: DetailGrid): Ruggedness {
+  const B = 24, bw = Math.max(1, Math.ceil(g.width / B)), bh = Math.max(1, Math.ceil(g.height / B)), sum = new Float32Array(bw * bh), num = new Float32Array(bw * bh);
+  const dy = g.dLat * M_PER_DEG;
+  for (let y = 1; y < g.height - 1; y += 6) {
+    const dx = g.dLon * M_PER_DEG * Math.max(0.05, Math.cos((g.north - (y + 0.5) * g.dLat) / DEG));
+    for (let x = 1; x < g.width - 1; x += 6) {
+      const i = y * g.width + x, sx = (g.data[i + 1] - g.data[i - 1]) / (2 * dx), sy = (g.data[i - g.width] - g.data[i + g.width]) / (2 * dy);
+      const b = Math.floor(y / B) * bw + Math.floor(x / B);
+      sum[b] += Math.atan(Math.sqrt(sx * sx + sy * sy)) * DEG; num[b]++;
+    }
+  }
+  for (let b = 0; b < sum.length; b++) sum[b] = num[b] ? sum[b] / num[b] : 0;
+  const mean = new Float32Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    let t = 0, n = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) { t += sum[yy * bw + xx]; n++; } }
+    mean[y * bw + x] = t / n;
+  }
+  return { B, bw, bh, mean };
+}
+
+/**
+ * What colours a grid's rows: made once, then called for runs of rows (so that the work can be done in slices). For a
+ * band of a larger grid (the work shared among workers): `g` is the band with a row more above and below where the
+ * grid goes on (`above`, `below`: 0 or 1), `rug` the whole grid's ruggedness and `row0` the band's first row in it;
+ * the rows asked for and written are the band's own, without those extra rows.
+ */
+export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = ruggednessOf(g), row0 = 0, above = 0, below = 0): { out: Uint8Array; rows: (y0: number, y1: number) => void } {
+  const W = g.width, H = g.height - above - below, d = g.data, out = new Uint8Array(4 * W * H);
+  const dy = g.dLat * M_PER_DEG, pw = patch.width, ph = patch.height, north0 = g.north - above * g.dLat;
+  const open = [0, 0, 0], woods = [0, 0, 0], line = new Float32Array(pw * 10), rugRow = new Float32Array(W);
+  // (Each cell's place in the patch, the same for every row.)
+  const pxAt = new Int32Array(W), pxF = new Float32Array(W);
+  for (let x = 0; x < W; x++) {
+    const u = Math.min(pw - 1, Math.max(0, ((((g.west + (x + 0.5) * g.dLon - patch.west) % 360) + 360) % 360) / patch.d - 0.5));
+    pxAt[x] = Math.min(pw - 2 < 0 ? 0 : pw - 2, Math.floor(u)); pxF[x] = pw > 1 ? u - pxAt[x] : 0;
+  }
+  const rows = (ya: number, yb: number) => {
+    for (let y = Math.max(0, ya); y < Math.min(H, yb); y++) {
+      const lat = north0 - (y + 0.5) * g.dLat, dx2 = 2 * g.dLon * M_PER_DEG * Math.max(0.05, Math.cos(lat / DEG)), tl0 = treeLine(lat), north = lat > 0 ? 1 : -1;
+      // The patch's two rows around this one, blended into one line.
+      const v = Math.min(ph - 1, Math.max(0, (patch.north - lat) / patch.d - 0.5)), py0 = Math.min(Math.max(0, ph - 2), Math.floor(v)), py1 = Math.min(ph - 1, py0 + 1), fy = ph > 1 ? v - py0 : 0, gy = 1 - fy;
+      for (let x = 0, a = py0 * pw, b = py1 * pw; x < pw; x++, a++, b++) {
+        const o = 10 * x;
+        line[o] = patch.open[3 * a] * gy + patch.open[3 * b] * fy; line[o + 1] = patch.open[3 * a + 1] * gy + patch.open[3 * b + 1] * fy; line[o + 2] = patch.open[3 * a + 2] * gy + patch.open[3 * b + 2] * fy;
+        line[o + 3] = patch.woods[3 * a] * gy + patch.woods[3 * b] * fy; line[o + 4] = patch.woods[3 * a + 1] * gy + patch.woods[3 * b + 1] * fy; line[o + 5] = patch.woods[3 * a + 2] * gy + patch.woods[3 * b + 2] * fy;
+        line[o + 6] = patch.share[a] * gy + patch.share[b] * fy; line[o + 7] = patch.plants[a] * gy + patch.plants[b] * fy;
+        line[o + 8] = patch.ice[a] * gy + patch.ice[b] * fy; line[o + 9] = (patch.snowLine[a] * gy + patch.snowLine[b] * fy) * 25;
+      }
+      // How rugged the land is along the row.
+      {
+        const bv = Math.min(rug.bh - 1, Math.max(0, (row0 + y + 0.5) / rug.B - 0.5)), by0 = Math.floor(bv), by1 = Math.min(rug.bh - 1, by0 + 1), fb = bv - by0;
+        for (let x = 0; x < W; x++) {
+          const bu = Math.min(rug.bw - 1, Math.max(0, (x + 0.5) / rug.B - 0.5)), bx0 = Math.floor(bu), bx1 = Math.min(rug.bw - 1, bx0 + 1), fx = bu - bx0;
+          rugRow[x] = ss((rug.mean[by0 * rug.bw + bx0] * (1 - fx) + rug.mean[by0 * rug.bw + bx1] * fx) * (1 - fb) + (rug.mean[by1 * rug.bw + bx0] * (1 - fx) + rug.mean[by1 * rug.bw + bx1] * fx) * fb, 1.5, 7);
+        }
+      }
+      const r0 = (y + above) * W, rn = Math.max(0, y + above - 1) * W, rs = Math.min(g.height - 1, y + above + 1) * W;
+      for (let x = 0; x < W; x++) {
+        const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
+        open[0] = (line[p] * e + line[q] * f) / 255; open[1] = (line[p + 1] * e + line[q + 1] * f) / 255; open[2] = (line[p + 2] * e + line[q + 2] * f) / 255;
+        woods[0] = (line[p + 3] * e + line[q + 3] * f) / 255; woods[1] = (line[p + 4] * e + line[q + 4] * f) / 255; woods[2] = (line[p + 5] * e + line[q + 5] * f) / 255;
+        const share = (line[p + 6] * e + line[q + 6] * f) / 255, plants = (line[p + 7] * e + line[q + 7] * f) / 255;
+        out[o + 3] = 255;
+        if (h < -20) { landColour(open, 0, woods, 0, share, plants, 0, 0, 0, 0, out, o, 255); continue; }
+        const ice = (line[p + 8] * e + line[q + 8] * f) / 255, sl = line[p + 9] * e + line[q + 9] * f;
+        const tl = Math.min(tl0, sl - 600);
+        const sx = (d[r0 + Math.min(W - 1, x + 1)] - d[r0 + Math.max(0, x - 1)]) / dx2, sy = (d[rn + x] - d[rs + x]) / (2 * dy);
+        const tan = Math.sqrt(sx * sx + sy * sy), r = rugRow[x];
+        // (Flat low land far under every line: the open land and the woods by their share, nothing to work out.)
+        if (h < tl - 400 && (tan < 0.02 || r === 0) && ice < 0.3) { landColour(open, 0, woods, 0, Math.min(0.96, share * (1 - 0.45 * r)), plants, 0, 0, 0, 0, out, o, 255); continue; }
+        const slope = Math.atan(tan) * DEG;
+        // (A slope that rises to the pole looks at the sun: its lines lie higher; the shady side's lower.)
+        const sun = tan > 1e-5 ? Math.min(1, Math.max(-1, (north * sy) / tan)) * Math.min(1, slope / 15) : 0;
+        const up = ss(h, tl - 110 + 120 * sun, tl + 110 + 120 * sun);
+        // (Woods keep to the slopes, the valley floors open.)
+        const woodsA = Math.min(0.96, Math.max(0, share * (1 + r * (0.9 * ss(slope, 3, 14) - 0.45)))) * (1 - up);
+        const thin = ss(h, tl + 150, Math.max(tl + 500, sl - 150));
+        const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
+        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.7 * ss(slope, 40, 55)), ss(ice, 0.35, 0.7) * ss(h, sl - 900, sl - 600));
+        landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, snow, out, o, 255);
+      }
+    }
+  };
+  return { out, rows };
+}
+
+/** A patch's rows `y0` to `y1` alone. */
+export function patchRows(p: LandPatch, y0: number, y1: number): LandPatch {
+  const a = Math.max(0, y0), b = Math.min(p.height, Math.max(a + 1, y1)), w = p.width;
+  return { west: p.west, north: p.north - a * p.d, d: p.d, width: w, height: b - a, open: p.open.slice(3 * a * w, 3 * b * w), woods: p.woods.slice(3 * a * w, 3 * b * w), share: p.share.slice(a * w, b * w), ice: p.ice.slice(a * w, b * w), plants: p.plants.slice(a * w, b * w), snowLine: p.snowLine.slice(a * w, b * w) };
+}
+
+/**
+ * A band of a grid to colour: its rows `y0` to `y1` (even numbers, but for the grid's last row), with up to `HALO`
+ * rows of heights more above and below where the grid goes on (`top`, `bottom` say how many), the patch (not yet made
+ * finer: `finer` times), and the whole grid's ruggedness. Plain data, so that it can be handed to a worker.
+ */
+export interface BandJob {
+  width: number; rows: number; top: number; bottom: number; y0: number; data: Float32Array;
+  west: number; north: number; dLon: number; dLat: number;
+  patch: LandPatch; finer: number; rug: Ruggedness;
+  /** The rule worked out for every second cell each way (on the mean heights of four) and spread smoothly: four times quicker. */
+  half: boolean;
+}
+export const HALO = 4;
+
+/** A grid's bands (`n` of them, or fewer), each with what it needs. */
+export function bandsOf(g: DetailGrid, patch: LandPatch, n: number, half = g.width * g.height > 1.5e6): BandJob[] {
+  const rug = ruggednessOf(g), finer = finerFor(patch, half ? { dLon: g.dLon * 2 } : g), jobs: BandJob[] = [];
+  const per = Math.max(64, 2 * Math.ceil(g.height / Math.max(1, n) / 2));
+  for (let y0 = 0; y0 < g.height; y0 += per) {
+    const y1 = Math.min(g.height, y0 + per), top = Math.min(HALO, y0), bottom = Math.min(HALO, g.height - y1);
+    const north = g.north - (y0 - top) * g.dLat, south = g.north - (y1 + bottom) * g.dLat;
+    const p0 = Math.floor((patch.north - north) / patch.d) - 3, p1 = Math.ceil((patch.north - south) / patch.d) + 3;
+    jobs.push({ width: g.width, rows: y1 - y0, top, bottom, y0, data: new Float32Array(g.data.subarray((y0 - top) * g.width, (y1 + bottom) * g.width)), west: g.west, north, dLon: g.dLon, dLat: g.dLat, patch: patchRows(patch, p0, p1), finer, rug, half });
+  }
+  return jobs;
+}
+
+/** A band's colours (RGBA for its own rows). The same whether a grid is coloured whole or in bands. */
+export function bandColours(j: BandJob): Uint8Array {
+  const patch = finerPatch(j.patch, j.finer), W = j.width, all = j.top + j.rows + j.bottom;
+  const whole = { width: W, height: all, data: j.data, west: j.west, north: j.north, dLon: j.dLon, dLat: j.dLat } as unknown as DetailGrid;
+  if (!j.half) {
+    const a = Math.min(1, j.top), b = Math.min(1, j.bottom);
+    const g = a === j.top && b === j.bottom ? whole : { ...whole, height: a + j.rows + b, data: j.data.subarray((j.top - a) * W, (j.top + j.rows + b) * W), north: j.north - (j.top - a) * j.dLat } as unknown as DetailGrid;
+    const c = gridColourer(g, patch, j.rug, j.y0, a, b);
+    c.rows(0, j.rows);
+    return c.out;
+  }
+  // Half the cells each way: the mean heights of four, coloured, then spread back smoothly over the band's own rows.
+  const w2 = Math.ceil(W / 2), h2 = Math.ceil(all / 2), d2 = new Float32Array(w2 * h2);
+  for (let y = 0; y < h2; y++) {
+    const ra = 2 * y * W, rb = Math.min(all - 1, 2 * y + 1) * W;
+    for (let x = 0; x < w2; x++) { const xa = 2 * x, xb = Math.min(W - 1, xa + 1); d2[y * w2 + x] = (j.data[ra + xa] + j.data[ra + xb] + j.data[rb + xa] + j.data[rb + xb]) / 4; }
+  }
+  // (A row of colours more each side of the band's own where there is one, to spread from; a row of heights beyond that for the slopes.)
+  const t2 = j.top / 2, own2 = Math.ceil((j.top + j.rows) / 2) - t2, b2 = h2 - t2 - own2, ca = Math.min(1, t2), cb = Math.min(1, b2), sa = Math.min(1, t2 - ca), sb = Math.min(1, b2 - cb);
+  const first = t2 - ca - sa, count = sa + ca + own2 + cb + sb;
+  const g2 = { width: w2, height: count, data: d2.subarray(first * w2, (first + count) * w2), west: j.west, north: j.north - first * 2 * j.dLat, dLon: 2 * j.dLon, dLat: 2 * j.dLat } as unknown as DetailGrid;
+  const rug2: Ruggedness = { ...j.rug, B: j.rug.B / 2 };
+  const c = gridColourer(g2, patch, rug2, (j.y0 - j.top) / 2 + first + sa, sa, sb);
+  const n2 = ca + own2 + cb;
+  c.rows(0, n2);
+  const out = new Uint8Array(4 * W * j.rows), src = c.out;
+  for (let y = 0; y < j.rows; y++) {
+    // (The half grid's row of this row, counted from the first coloured one.)
+    const v = Math.min(n2 - 1, Math.max(0, (j.top + y + 0.5) / 2 - 0.5 - (t2 - ca))), v0 = Math.min(Math.max(0, n2 - 2), Math.floor(v)), v1 = Math.min(n2 - 1, v0 + 1), fy = v - v0, gy = 1 - fy;
+    for (let x = 0; x < W; x++) {
+      const u = Math.min(w2 - 1, Math.max(0, (x + 0.5) / 2 - 0.5)), u0 = Math.min(Math.max(0, w2 - 2), Math.floor(u)), u1 = Math.min(w2 - 1, u0 + 1), fx = u - u0, gx = 1 - fx;
+      const a = 4 * (v0 * w2 + u0), b = 4 * (v0 * w2 + u1), e = 4 * (v1 * w2 + u0), f = 4 * (v1 * w2 + u1), o = 4 * (y * W + x);
+      out[o] = (src[a] * gx + src[b] * fx) * gy + (src[e] * gx + src[f] * fx) * fy + 0.5;
+      out[o + 1] = (src[a + 1] * gx + src[b + 1] * fx) * gy + (src[e + 1] * gx + src[f + 1] * fx) * fy + 0.5;
+      out[o + 2] = (src[a + 2] * gx + src[b + 2] * fx) * gy + (src[e + 2] * gx + src[f + 2] * fx) * fy + 0.5;
+      out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/** A whole grid's colours, here and now (exports, tests; the map shares the bands among workers). */
+export function gridColours(g: DetailGrid, patch: LandPatch, bands = 1, half?: boolean): Uint8Array {
+  const out = new Uint8Array(4 * g.width * g.height);
+  for (const j of bandsOf(g, patch, bands, half)) out.set(bandColours(j), 4 * g.width * j.y0);
+  return out;
+}
