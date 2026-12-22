@@ -1,0 +1,606 @@
+// The yardstick of border moves (docs/research/borders/PLAN.md, sections 2 and 8; D9001): for each scenario of
+// `border-moves.scenarios.ts`, which of the plan's seven rules the software breaks. The picture is the judge: every
+// scenario is built with the app's own commands on land and dates of its own, drawn small and off screen by the app's
+// renderer at many moments (standing on dates, and as a film's frames), and each point's owner is read from its colour.
+//
+//   node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts            the score, against the kept one
+//   node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts --keep     and keep it as the new score
+//
+// It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept. Written to
+// e2e/output/border-moves/: score.json, score.md (the table) and worst.png (small frames of the worst cases).
+//
+// The rules, as measured (a point's owner is the nearest owner's colour; points on a line or a highlight are left out):
+//  1 no jump: between two moments, land changing owner that does not shrink as the moments are taken closer;
+//  2 it starts at the border: the first land a move takes touches land its owner showed when it set off (with no
+//    shared border on record: the part of its land nearest to that owner's);
+//  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner;
+//  4 only forward: land that came to show its owner does not show another before its next recorded change;
+//  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
+//  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
+//    against the working view at the same instant, agree;
+//  7 what is clicked is what is seen: the engine's answer for a point (`valueAtPoint`) against the picture.
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { Harness } from './harness.ts';
+import { named, byLot, OWNERS, type Scenario } from './border-moves.scenarios.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const KEPT = join(here, 'border-moves.score.json');
+const keep = process.argv.includes('--keep');
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
+let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
+if (only) scenarios = scenarios.filter((s) => s.name.includes(only));
+
+type Mark = 'ok' | 'broken' | 'na';
+interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values: number[]; notes: string[] }
+
+const h = new Harness('border-moves', 4463);
+try {
+  await h.open();
+  const { page } = h;
+  let projects = 0;
+  /** A new project with an Earth map, in History (each batch of scenarios has its own: a map with thousands of parcels is slow to play). */
+  const project = async (): Promise<void> => {
+    if (projects++) await page.reload();
+    await page.getByTestId('project-new').click();
+    await page.getByTestId('project-name').fill(`Border moves ${projects}`);
+    await page.getByTestId('project-create').click();
+    await page.getByTestId('new-map-earth').check();
+    await page.getByTestId('new-map-create').click();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; if (s.viewNow() === 'terrain') s.chooseView('map'); return s.viewNow() === 'map'; });
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('map-canvas').waitFor();
+    await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
+  };
+
+  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[] };
+  const out: Out = { rows: [], sheet: '', seconds: 0, film: null };
+  // The named ones together (the sheet of the worst cases and the film's timing are made in their project), then those by lot, fifty at a time.
+  const batches: Scenario[][] = [scenarios.filter((x) => x.kind !== 'By lot')];
+  for (let lot = scenarios.filter((x) => x.kind === 'By lot'); lot.length; lot = lot.slice(50)) batches.push(lot.slice(0, 50));
+  for (const [bi, batch] of batches.entries()) if (batch.length) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {
+    await project();
+    const scenarios = batch, first = bi === 0;
+    if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet }) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+      const started = performance.now();
+      const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
+      const START = { day: -Infinity, ms: 0 };
+      const names = Object.keys(OWNERS);
+      const rgb = names.map((k) => { const v = parseInt(OWNERS[k].slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; });
+      const instant = (day: number) => { const d = Math.floor(day); return { day: d, ms: Math.min(DAY - 1, Math.max(0, Math.round((day - d) * DAY))) }; };
+      const daysOf = (t: { day: number; ms: number }) => t.day + t.ms / DAY;
+      const exec = <T,>(fn: (w: any, e: any) => any): T => s.execute(fn);
+      const layerId: string = s.layerId, spaceId: string = s.spaceId;
+
+      // ---- building
+      interface Built { sc: any; i: number; lon0: number; lat0: number; base: number; ids: Record<string, string>; events: string[]; own: Array<{ eventId: string | null; effects: string[] }>; cam: any; view: any }
+      let lines = 0;
+      const place = (sc: any, i: number): [number, number] => (sc.dateLine ? [174, -60 + 7 * (lines++)] : [-160 + (i % 23) * 14, -60 + Math.floor(i / 23) * 7]);
+      const ringOf = (b: Built, piece: number[]): Array<[number, number]> => {
+        let c: Array<[number, number]> = [];
+        if (piece.length === 4) { const [x0, y0, x1, y1] = piece; c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+        else for (let k = 0; k + 1 < piece.length; k += 2) c.push([piece[k], piece[k + 1]]);
+        let area = 0;
+        for (let k = 0; k < c.length; k++) { const [x0, y0] = c[k], [x1, y1] = c[(k + 1) % c.length]; area += x0 * y1 - x1 * y0; }
+        if (area < 0) c.reverse();
+        const pts: Array<[number, number]> = [];
+        for (let k = 0; k < c.length; k++) {
+          const [x0, y0] = c[k], [x1, y1] = c[(k + 1) % c.length];
+          const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
+          for (let j = 0; j < n; j++) pts.push([b.lon0 + x0 + ((x1 - x0) * j) / n, b.lat0 + y0 + ((y1 - y0) * j) / n]);
+        }
+        return pts;
+      };
+      const vecs = (b: Built, piece: number[]) => ringOf(b, piece).map(([x, y]) => B.lonLatToVec(x, y));
+      const specOf = (b: Built, tr: any) => {
+        if (!tr) return null;
+        const o: any = { style: tr.style };
+        if (tr.easing) o.easing = tr.easing;
+        if (tr.forDays) o.for = { n: tr.forDays, unit: 'day' };
+        if (tr.until !== undefined) o.until = [b.base + tr.until, 0];
+        if (tr.next) o.next = true;
+        if (tr.origin) o.origin = [b.lon0 + tr.origin[0], b.lat0 + tr.origin[1]];
+        return o;
+      };
+      const record = (b: Built, c: any): { eventId: string | null; effects: string[] } => {
+        const before = new Set(s.world.all('effect').map((e: any) => e.id));
+        let eventId: string | null = null, mode: any;
+        if (c.ev !== undefined) mode = { kind: 'new', eventId: b.events[c.ev], at: instant(b.base + c.at) };
+        else { eventId = exec<string>((w) => B.commands.createEvent(w, { name: `${b.sc.name} · day ${c.at}`, start: instant(b.base + c.at), end: null })); mode = { kind: 'new', eventId }; }
+        if (c.divide) exec((w, e) => B.commands.divideLand(w, e, { spaceId, layerId, from: b.ids[c.divide.from], zones: c.divide.zones.map((z: any) => ({ owner: b.ids[z.owner], polygons: z.land.map((p: number[]) => [ringOf(b, p)]) })), mode, transition: specOf(b, c.tr), label: 'Divide' }));
+        else exec((w, e) => B.commands.paintTerritory(w, e, { spaceId, layerId, rings: c.land.map((p: number[]) => vecs(b, p)), value: c.owner ? b.ids[c.owner] : null, snap: 1e-7, mode, transition: specOf(b, c.tr) }));
+        return { eventId, effects: s.world.all('effect').map((e: any) => e.id).filter((id: string) => !before.has(id)) };
+      };
+      const build = (sc: any, i: number): Built => {
+        const [lon0, lat0] = place(sc, i);
+        const base = B.gregorian.fromCivil({ year: 200 + 12 * i, month: 3, day: 1 }).day;
+        const b: Built = { sc, i, lon0, lat0, base, ids: {}, events: [], own: [], cam: { lon: lon0 + 6, lat: lat0 + 2.5, zoom: Math.log2((360 * PX) / (0.96 * W)), rotation: 0, projection: 'equirectangular' }, view: null };
+        b.view = B.makeView(b.cam, W, H);
+        const used = new Set<string>();
+        for (const st of sc.start) used.add(st.owner);
+        const note = (c: any) => { if (c.owner) used.add(c.owner); for (const z of c.divide?.zones ?? []) used.add(z.owner); };
+        for (const c of sc.changes) note(c);
+        for (const e of sc.edits ?? []) if (e.op === 'insert') note(e.change);
+        for (const k of used) b.ids[k] = exec<string>((w) => B.commands.createEntity(w, { type_id: 'polity', name: `${k} ${i}`, color: OWNERS[k] }));
+        for (const st of sc.start) exec((w, e) => B.commands.paintTerritory(w, e, { spaceId, layerId, rings: st.land.map((p: number[]) => vecs(b, p)), value: b.ids[st.owner], snap: 1e-7, mode: { kind: 'correct', t: START }, transition: null }));
+        for (const ev of sc.events ?? []) {
+          const id = exec<string>((w) => B.commands.createEvent(w, { name: `${sc.name} · event`, start: instant(base + ev.start), end: ev.end === null ? null : instant(base + ev.end) }));
+          if (ev.seconds) exec((w) => B.commands.setEventScreenSeconds(w, id, ev.seconds));
+          b.events.push(id);
+        }
+        for (const c of sc.changes) b.own.push(record(b, c));
+        return b;
+      };
+
+      // ---- reading a picture
+      const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+      const fills = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
+      const passes = new Set(['fills']);
+      interface Pic { own: Uint8Array; raw: Uint8ClampedArray }
+      /** Each point's owner (1 and up: the scenario's owners in OWNERS' order; 0 nobody; 255 not told), and its colour with its opacity worked in. */
+      let palette: number[] = names.map((_, j) => j);
+      const read = (): Pic => {
+        const d = cx.getImageData(0, 0, W, H).data;
+        const own = new Uint8Array(N), raw = new Uint8ClampedArray(N * 4);
+        for (let p = 0, q = 0; p < N; p++, q += 4) {
+          const a = d[q + 3], k = a / 200;
+          raw[q] = d[q] * k; raw[q + 1] = d[q + 1] * k; raw[q + 2] = d[q + 2] * k; raw[q + 3] = a;
+          if (a < 40) { own[p] = 0; continue; }
+          let best = 255, bd = 75 * 75;
+          for (const j of palette) { const c = rgb[j], dr = d[q] - c[0], dg = d[q + 1] - c[1], db = d[q + 2] - c[2], dd = dr * dr + dg * dg + db * db; if (dd < bd) { bd = dd; best = j + 1; } }
+          own[p] = best;
+        }
+        return { own, raw };
+      };
+      const filmSettings = (b: Built, play: any, from: number, to: number) => {
+        const seconds = Math.max(0.5, (to - from) / play.dps);
+        const shot = B.defaultShot(spaceId, b.cam, instant(b.base + from), instant(b.base + to), 24, seconds);
+        shot.width = W; shot.height = H; shot.overlays = [];
+        const last = shot.frames - 1;
+        if (play.ease === 'smooth') shot.time = shot.time.map((k: any) => ({ ...k, ease: 'smooth' }));
+        if (play.ease === 'hold') {
+          const mid = instant(b.base + (from + to) / 2), j = (t: any) => [t.day, t.ms];
+          shot.time = [{ ...shot.time[0] }, { frame: Math.round(last * 0.4), at: j(mid), ease: 'hold' }, { frame: Math.round(last * 0.6), at: j(mid), ease: 'linear' }, { ...shot.time[shot.time.length - 1] }];
+        }
+        shot.transitions = { ...(shot.transitions ?? {}), mode: play.mode, style: play.style ?? 'border', angle: 0, timing: play.timing, seconds: play.seconds, easing: 'smooth', restyleRecorded: !!play.restyle, front: { show: true, color: '#ffe9a6', width: 2.2, glow: 10 }, look: 'clean', roughness: 0, soft: 0, wake: 0, terrain: 0 };
+        return shot;
+      };
+
+      // ---- measuring one scenario as it stands
+      const RULES = 7;
+      interface Case { rule: number; value: number; note: string; play: number; at: number[] }
+      const measure = (b: Built, phase: string): { marks: number[]; values: number[]; cases: Case[] } => {
+        const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
+        // 0 not judged, 1 kept, 2 broken
+        const marks = new Array(RULES).fill(0), values = new Array(RULES).fill(0), cases: Case[] = [];
+        const judge = (rule: number, broken: boolean, value: number, note: string, play: number, at: number[]) => {
+          marks[rule - 1] = Math.max(marks[rule - 1], broken ? 2 : 1);
+          if (broken) { values[rule - 1] = Math.max(values[rule - 1], value); cases.push({ rule, value, note: phase ? `${note} (${phase})` : note, play, at }); }
+        };
+        const order = names.filter((k) => b.ids[k]);
+        palette = order.map((k) => names.indexOf(k));
+        const idx = new Map<string, number>(order.map((k) => [b.ids[k], names.indexOf(k) + 1]));
+        const vec: any[] = new Array(N), face = new Int32Array(N);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x; vec[p] = B.lonLatToVec(b.lon0 - EDGE + (x + 0.5) / PX, b.lat0 + 5 + EDGE - (y + 0.5) / PX); face[p] = arr.locate(vec[p]); }
+        const recordAt = (day: number): Uint8Array => {
+          const t = instant(b.base + day), o = new Uint8Array(N), seen = new Map<number, number>();
+          for (let p = 0; p < N; p++) { let v = seen.get(face[p]); if (v === undefined) { const a = engine.latest(spaceId, layerId, face[p], t); v = a && a.value ? idx.get(a.value) ?? 255 : 0; seen.set(face[p], v); } o[p] = v; }
+          return o;
+        };
+        const EPS = 1 / DAY;
+        /** A point well inside one owner's land by the record (not on a border, where a pixel is two owners' at once). */
+        const inside = (rec: Uint8Array, p: number): boolean => { const x = p % W, y = (p - x) / W; return x > 0 && y > 0 && x < W - 1 && y < H - 1 && rec[p - 1] === rec[p] && rec[p + 1] === rec[p] && rec[p - W] === rec[p] && rec[p + W] === rec[p]; };
+        // The moves, from the record itself: at each date, the land that changes owner, by its new owner.
+        const dates = [...new Set<number>(sc.changes.map((c: any) => c.at))].sort((x, y) => x - y);
+        interface Move { d: number; g: number; mask: Uint8Array; inner: Uint8Array; innerN: number; n: number; nextAt: Float64Array; follower: Move | null; changes: any[] }
+        const moves: Move[] = [];
+        const changedAt: Array<{ d: number; diff: Uint8Array }> = [];
+        const beforeOf = new Map<number, Uint8Array>();
+        for (const d of dates) {
+          const rb = recordAt(d - EPS), ra = recordAt(d);
+          beforeOf.set(d, rb);
+          const diff = new Uint8Array(N), by = new Map<number, Move>();
+          for (let p = 0; p < N; p++) if (ra[p] !== rb[p]) {
+            diff[p] = 1;
+            let mv = by.get(ra[p]);
+            if (!mv) by.set(ra[p], (mv = { d, g: ra[p], mask: new Uint8Array(N), inner: new Uint8Array(N), innerN: 0, n: 0, nextAt: new Float64Array(N).fill(Infinity), follower: null, changes: [] }));
+            mv.mask[p] = 1; mv.n++;
+          }
+          changedAt.push({ d, diff });
+          for (const mv of by.values()) if (mv.n >= 12) {
+            const letter = mv.g ? names[mv.g - 1] : null;
+            mv.changes = sc.changes.filter((c: any) => c.at === d && (c.divide ? c.divide.zones.some((z: any) => z.owner === letter) : c.owner === letter));
+            moves.push(mv);
+          }
+        }
+        for (const mv of moves) for (const { d, diff } of changedAt) if (d > mv.d) for (let p = 0; p < N; p++) if (mv.mask[p] && diff[p] && d < mv.nextAt[p]) mv.nextAt[p] = d;
+        const near = (mask: Uint8Array, r: number): Uint8Array => {
+          const o = new Uint8Array(N);
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (mask[y * W + x]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) o[yy * W + xx] = 1; }
+          return o;
+        };
+        for (const A of moves) {
+          const wide = near(A.mask, 2);
+          { const out = new Uint8Array(N); for (let p = 0; p < N; p++) out[p] = A.mask[p] ? 0 : 1; const o2 = near(out, 2); A.inner = new Uint8Array(N); A.innerN = 0; for (let p = 0; p < N; p++) if (A.mask[p] && !o2[p]) { A.inner[p] = 1; A.innerN++; } }
+          for (const Bm of moves) {
+            if (!(Bm.d > A.d) || (A.follower && Bm.d >= A.follower.d)) continue;
+            let hit = false;
+            if (Bm.g !== A.g) { for (let p = 0; p < N && !hit; p++) hit = !!(A.mask[p] && Bm.mask[p]); }
+            else for (let p = 0; p < N && !hit; p++) hit = !!(wide[p] && Bm.mask[p]);
+            if (hit) A.follower = Bm;
+          }
+        }
+        /** When a change is surely over by the record: its own end, or its event's. */
+        const endOf = (c: any): number => {
+          if (!c.tr) return c.at;
+          if (c.tr.until !== undefined) return c.tr.until;
+          if (c.tr.forDays) return c.at + c.tr.forDays;
+          const ev = c.ev !== undefined ? sc.events[c.ev] : null;
+          return ev && ev.end !== null ? Math.max(c.at, ev.end) : c.at;
+        };
+        const lastEnd = Math.max(...sc.changes.map(endOf), ...sc.changes.map((c: any) => c.at));
+        const first = dates[0];
+        /** The distance of every point to a set of points (two passes, city blocks with diagonals). */
+        const distTo = (set: (p: number) => boolean): Float32Array => {
+          const d = new Float32Array(N).fill(1e6);
+          for (let p = 0; p < N; p++) if (set(p)) d[p] = 0;
+          const rel = (p: number, q: number, w: number) => { if (d[q] + w < d[p]) d[p] = d[q] + w; };
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x; if (x) rel(p, p - 1, 1); if (y) { rel(p, p - W, 1); if (x) rel(p, p - W - 1, 1.41); if (x < W - 1) rel(p, p - W + 1, 1.41); } }
+          for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const p = y * W + x; if (x < W - 1) rel(p, p + 1, 1); if (y < H - 1) { rel(p, p + W, 1); if (x < W - 1) rel(p, p + W + 1, 1.41); if (x) rel(p, p + W - 1, 1.41); } }
+          return d;
+        };
+
+        sc.plays.forEach((play: any, pi: number) => {
+          const isFilm = play.clock === 'film';
+          const fresh = new B.MapRenderer(); fresh.caching = 'off';
+          // The clock: a place on it is a day (standing on dates) or a frame (a film).
+          let shot: any = null, lo: number, hi: number;
+          if (isFilm) {
+            const pad = Math.max(3, 2 * play.dps);
+            shot = filmSettings(b, play, play.from ?? first - pad, play.to ?? lastEnd + pad);
+            fresh.quality = { ...B.EXPORT_QUALITY };
+            lo = 0; hi = shot.frames - 1;
+          } else { lo = first - 10; hi = lastEnd + 10; }
+          const dayAt = (pos: number): number => (isFilm ? daysOf(B.timeAt(shot, pos)) - b.base : pos);
+          const posOf = (day: number): number | null => {
+            if (!isFilm) return day;
+            if (dayAt(lo) > day || dayAt(hi) < day) return null;
+            let a = lo, z = hi;
+            for (let i = 0; i < 40 && z - a > 1e-5; i++) { const mid = (a + z) / 2; if (dayAt(mid) < day) a = mid; else z = mid; }
+            return z;
+          };
+          const draw = (r: any, pos: number): Pic => {
+            cx.clearRect(0, 0, W, H);
+            if (isFilm) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
+            else r.render(cx, b.view, s.world, engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            return read();
+          };
+          const pics = new Map<number, Pic>();
+          const at = (pos: number): Pic => { let pic = pics.get(pos); if (!pic) pics.set(pos, (pic = draw(fresh, pos))); return pic; };
+          // The moments looked at: evenly through, and round every date and every end.
+          const set = new Set<number>([lo, hi]);
+          const even = isFilm ? Math.min(hi - lo, 110) : 100;
+          for (let k = 0; k <= even; k++) set.add(isFilm ? Math.round(lo + ((hi - lo) * k) / even) : lo + ((hi - lo) * k) / even);
+          for (const d of [...dates, ...sc.changes.map(endOf)]) {
+            const p = posOf(d);
+            if (p === null) continue;
+            if (isFilm) { for (const f of [Math.floor(p) - 1, Math.floor(p), Math.ceil(p), Math.ceil(p) + 1, Math.ceil(p) + 3]) if (f >= lo && f <= hi) set.add(f); }
+            else { set.add(p); set.add(p - EPS * 1000); }
+          }
+          const pos = [...set].sort((x, y) => x - y);
+          const days = pos.map(dayAt);
+          /** The place on the clock just before a day: where the map stands when a change of that day sets off. */
+          const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 0.01) : p - EPS * 1000; };
+          if ((window as any).__dump) { const L: string[] = []; for (let k = 0; k < pos.length; k++) { const pic = at(pos[k]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push(`${pos[k].toFixed(3).padStart(9)} d${days[k].toFixed(2).padStart(8)} ${ln}`); } const rec = recordAt(days[0]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = rec[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('record at start      ' + ln); let col = ''; for (let y = 0; y < H; y += 2) { const o = at(pos[0]).own[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 picture ' + col); col = ''; for (let y = 0; y < H; y += 2) { const o = rec[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 record  ' + col); { const pic = at(pos[0]), rec = recordAt(days[0]); for (let y = 0; y < H; y += 2) { let l1 = '', l2 = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[y * W + x], r2 = rec[y * W + x]; l1 += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; l2 += o === 255 || o === r2 ? ' ' : (inside(rec, y * W + x) ? '#' : '+'); } L.push(l1 + '   ' + l2); } } ((window as any).__dumped ??= []).push(L.join('\n')); }
+          const meant = (mv: Move): boolean => (isFilm && play.mode === 'all') || mv.changes.some((c: any) => (c.tr && (!isFilm || play.mode !== 'instant')) || (isFilm && c.ev !== undefined && sc.events[c.ev].seconds));
+          const frontOf = (mv: Move): boolean => {
+            const st = isFilm && (play.mode === 'all' || play.restyle) && !mv.changes.some((c: any) => c.tr && !play.restyle) ? play.style ?? 'border' : mv.changes.find((c: any) => c.tr)?.tr.style ?? (play.style ?? 'border');
+            return st === 'border';
+          };
+          const inPlay = (mv: Move): boolean => { const p = posOf(mv.d); return p !== null && (!isFilm || dayAt(lo) < mv.d); };
+          const label = isFilm ? `film, ${play.mode === 'all' ? 'every change animated' : 'as recorded'}${play.timing === 'event' ? ', lengths through events' : ''}` : 'standing on dates';
+
+          // Rule 1: no jump.
+          {
+            const quiet = moves.filter((mv) => !meant(mv));
+            const amount = (pa: number, pb: number): number => {
+              const A = at(pa), Bp = at(pb), da = dayAt(pa), db = dayAt(pb);
+              const skip = quiet.filter((mv) => mv.d > da - EPS && mv.d <= db + EPS);
+              let sum = 0;
+              for (let p = 0, q = 0; p < N; p++, q += 4) {
+                if (skip.length && skip.some((mv) => mv.mask[p])) continue;
+                const dr = A.raw[q] - Bp.raw[q], dg = A.raw[q + 1] - Bp.raw[q + 1], db2 = A.raw[q + 2] - Bp.raw[q + 2], dal = (A.raw[q + 3] - Bp.raw[q + 3]) * 0.5;
+                const dd = Math.sqrt(dr * dr + dg * dg + db2 * db2 + dal * dal);
+                if (dd > 30 && A.own[p] !== 255 && Bp.own[p] !== 255 && A.own[p] !== Bp.own[p]) sum++;
+              }
+              return sum;
+            };
+            if (moves.some((mv) => meant(mv) && inPlay(mv))) {
+              const stepsBy: Array<{ k: number; a: number }> = [];
+              for (let k = 0; k + 1 < pos.length; k++) { const a = amount(pos[k], pos[k + 1]); if (a >= 40) stepsBy.push({ k, a }); }
+              stepsBy.sort((x, y) => y.a - x.a);
+              let worst = 0, where: number[] = [];
+              for (const { k } of stepsBy.slice(0, 8)) {
+                let a = pos[k], z = pos[k + 1], am = 0;
+                for (let i = 0; i < 14; i++) {
+                  const mid = (a + z) / 2, left = amount(a, mid), right = amount(mid, z);
+                  if (left >= right) { z = mid; am = left; } else { a = mid; am = right; }
+                  if (am < 40) break;
+                }
+                if (am >= 40 && am > worst) { worst = am; where = [a, z]; }
+              }
+              judge(1, worst >= 40, worst / PX / PX, `${label}: ${(worst / PX / PX).toFixed(1)} square degrees change owner in no time`, pi, where);
+            }
+          }
+          for (const A of moves) {
+            if (!meant(A) || !inPlay(A)) continue;
+            const p0 = justBefore(A.d)!, k0 = pos.findIndex((x) => x >= p0), pic0 = at(p0);
+            const who = A.g ? names[A.g - 1] : 'nobody';
+            // Rule 2: it starts at the border.
+            if (A.g && frontOf(A)) {
+              const gained = (pic: Pic): number => { let n = 0; for (let p = 0; p < N; p++) if (A.mask[p] && pic.own[p] === A.g && pic0.own[p] !== A.g) n++; return n / A.n; };
+              let k = k0;
+              while (k < pos.length && gained(at(pos[k])) < 0.015) k++;
+              if (k < pos.length && k > 0) {
+                let a = pos[Math.max(k0, k - 1)], z = pos[k];
+                for (let i = 0; i < 14 && gained(at(z)) > 0.3; i++) { const mid = (a + z) / 2; if (gained(at(mid)) >= 0.015) z = mid; else a = mid; }
+                const g = gained(at(z));
+                if (g <= 0.3 && g >= 0.015) {
+                  const pic = at(z), rb = beforeOf.get(A.d)!, wide = near(A.mask, 2);
+                  let adj = false, shown = false;
+                  for (let p = 0; p < N; p++) { if (pic0.own[p] === A.g) shown = true; if (wide[p] && !A.mask[p] && rb[p] === A.g) adj = true; }
+                  if (shown) {
+                    const dist = distTo((p) => pic0.own[p] === A.g);
+                    let ds = 1e6, dm = 1e6;
+                    for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
+                    const far = adj ? ds - 1 : ds - dm;
+                    judge(2, far > 3.5, far / PX, `${label}: ${who}'s move of day ${A.d} starts ${(far / PX).toFixed(1)}° from ${adj ? 'the land it shows as its own' : 'the nearest part of its land'}`, pi, [p0, z]);
+                  }
+                }
+              }
+            }
+            // Rule 3: arrived before the next sets off.
+            if (A.follower) {
+              const pB = justBefore(A.follower.d);
+              if (pB !== null) {
+                const pic = at(pB), rb = beforeOf.get(A.follower.d)!;
+                let el = 0, un = 0;
+                for (let p = 0; p < N; p++) if (A.inner[p] && rb[p] === A.g) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
+                if (el >= 12) judge(3, un > 0.03 * el && un >= 12, un / el, `${label}: ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} not arrived when the next sets off on day ${A.follower.d}`, pi, [pB]);
+              }
+            }
+            // Rule 4: only forward.
+            {
+              const reached = new Float64Array(N).fill(-1);
+              let back = 0, when = -1, whenReached = -1;
+              const gone = new Uint8Array(N);
+              for (let k = Math.max(0, k0); k < pos.length; k++) {
+                const pic = at(pos[k]), day = days[k];
+                for (let p = 0; p < N; p++) {
+                  if (!A.inner[p] || day >= A.nextAt[p] - EPS || gone[p]) continue;
+                  const o = pic.own[p];
+                  if (o === A.g) { if (reached[p] < 0) reached[p] = pos[k]; }
+                  else if (o !== 255 && reached[p] >= 0) { gone[p] = 1; back++; if (when < 0) { when = pos[k]; whenReached = reached[p]; } }
+                }
+              }
+              judge(4, back > 0.02 * A.innerN && back >= 12, back / Math.max(1, A.innerN), `${label}: ${Math.round((100 * back) / Math.max(1, A.innerN))}% of ${who}'s move of day ${A.d} turns back after it was taken`, pi, when >= 0 ? [whenReached, when] : []);
+            }
+          }
+          // Rule 5: at rest, the record.
+          {
+            const secondsOf = (c: any) => Math.max(play.seconds ?? 0, c.ev !== undefined ? sc.events[c.ev].seconds ?? 0 : 0);
+            let worst = 0, where = -1, what = '';
+            for (let k = 0; k < pos.length; k++) {
+              const day = days[k];
+              const rest = k === pos.length - 1 || sc.changes.every((c: any) => {
+                if (day < c.at - EPS) return true;
+                if (day < endOf(c)) return false;
+                if (!isFilm) return true;
+                const p = posOf(c.at);
+                return p === null || (pos[k] - p) / 24 >= secondsOf(c) + 0.25;
+              });
+              if (!rest) continue;
+              const pic = at(pos[k]), rec = recordAt(day);
+              let bad = 0;
+              for (let p = 0; p < N; p++) if (pic.own[p] !== 255 && pic.own[p] !== rec[p] && inside(rec, p)) bad++;
+              if (bad > worst) { worst = bad; where = pos[k]; what = k === pos.length - 1 ? (isFilm ? 'on the film\'s last frame' : 'after everything') : 'with nothing under way'; }
+            }
+            judge(5, worst > 0.005 * N, worst / PX / PX, `${label}: ${(worst / PX / PX).toFixed(1)} square degrees differ from the record ${what}`, pi, where >= 0 ? [where] : []);
+          }
+          // Rule 6: one routine.
+          {
+            const differ = (a: Pic, z: Pic): number => { let n = 0; for (let p = 0; p < N; p++) if (a.own[p] !== 255 && z.own[p] !== 255 && a.own[p] !== z.own[p]) n++; return n; };
+            const kept = new B.MapRenderer();
+            if (isFilm) kept.quality = { ...B.EXPORT_QUALITY };
+            let worst = 0, where = -1, what = '';
+            for (let k = pos.length - 1; k >= 0; k -= 2) { const n = differ(at(pos[k]), draw(kept, pos[k])); if (n > worst) { worst = n; where = pos[k]; what = 'drawn after other frames (going backward)'; } }
+            if ((window as any).__dump) { const k2 = new B.MapRenderer(); if (isFilm) k2.quality = { ...B.EXPORT_QUALITY }; let fw = 0, fwAt = -1; for (let k = 0; k < pos.length; k += 2) { const n = differ(at(pos[k]), draw(k2, pos[k])); if (n > fw) { fw = n; fwAt = pos[k]; } } const k3 = new B.MapRenderer(); k3.caching = 'off'; if (isFilm) k3.quality = { ...B.EXPORT_QUALITY }; let again = 0; for (let k = pos.length - 1; k >= 0; k -= 2) again = Math.max(again, differ(at(pos[k]), draw(k3, pos[k]))); const fr = at(where), kp = draw(new B.MapRenderer(), where); const one = differ(fr, kp); ((window as any).__dumped ??= []).push(`RULE6 backward worst ${worst} at ${where} (day ${dayAt(where)}); forward worst ${fw} at ${fwAt}; uncached backward ${again}; a new keeping renderer at that place alone ${one}`); }
+            // A film as recorded, against the working view at the same instant.
+            const plain = !(sc.events ?? []).some((e: any) => e.seconds);
+            if (plain && (!isFilm || (play.mode === 'recorded' && !play.restyle))) {
+              const other = new B.MapRenderer(); other.caching = 'off';
+              const sh = isFilm ? null : filmSettings(b, { mode: 'recorded', timing: 'seconds', seconds: 1.5, dps: (hi - lo) / 10 }, lo, hi);
+              if (sh) other.quality = { ...B.EXPORT_QUALITY };
+              for (let k = 0; k < 14; k++) {
+                const f = isFilm ? pos[Math.floor(((pos.length - 1) * k) / 13)] : Math.round(((sh.frames - 1) * k) / 13);
+                cx.clearRect(0, 0, W, H);
+                let mine: Pic, theirs: Pic;
+                if (isFilm) { mine = at(f); other.render(cx, b.view, s.world, engine, spaceId, B.timeAt(shot, f), { passes, transparent: true, layerIds: [layerId] }); theirs = read(); }
+                else { const t = B.timeAt(sh, f); B.renderFrame(cx, other, s.world, engine, sh, f, fills, W, H, null); theirs = read(); mine = draw(fresh, daysOf(t) - b.base); }
+                const n = differ(mine, theirs);
+                if (n > worst) { worst = n; where = isFilm ? f : daysOf(B.timeAt(sh, f)) - b.base; what = 'between a film as recorded and the working view'; }
+              }
+            }
+            judge(6, worst > 0.005 * N, worst / PX / PX, `${label}: ${(worst / PX / PX).toFixed(1)} square degrees differ ${what}`, pi, where >= 0 ? [where] : []);
+          }
+          // Rule 7: what is clicked is what is seen.
+          if (!isFilm) {
+            let worst = 0, where = -1;
+            for (let k = 0; k < pos.length; k += 2) {
+              const pic = at(pos[k]), t = instant(b.base + pos[k]);
+              let bad = 0;
+              for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
+                const p = y * W + x, o = pic.own[p];
+                if (o === 255 || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
+                const v = engine.valueAtPoint(spaceId, layerId, vec[p], t, face[p]);
+                if ((v ? idx.get(v) ?? 255 : 0) !== o) bad += 4;
+              }
+              if (bad > worst) { worst = bad; where = pos[k]; }
+            }
+            judge(7, worst > 0.02 * N, worst / PX / PX, `${label}: a click answers another owner than the picture over ${(worst / PX / PX).toFixed(1)} square degrees`, pi, where >= 0 ? [where] : []);
+          }
+        });
+        return { marks, values, cases };
+      };
+
+      // ---- the edits of a scenario
+      const edit = async (b: Built, stack: any[]): Promise<void> => {
+        const sc = b.sc;
+        for (const e of sc.edits) {
+          if (e.op === 'undo') { await s.undo(); await s.flush(); const was = stack.pop(); sc.changes = was.changes; sc.events = was.events; b.own = was.own; continue; }
+          stack.push({ changes: sc.changes.map((c: any) => ({ ...c })), events: (sc.events ?? []).map((x: any) => ({ ...x })), own: b.own.slice() });
+          if (e.op === 'move') { exec((w) => B.commands.updateEvent(w, b.own[e.change].eventId, { start: instant(b.base + e.to) })); sc.changes[e.change].at = e.to; }
+          else if (e.op === 'delete') { for (const id of b.own[e.change].effects) exec((w) => B.commands.deleteEffect(w, id)); sc.changes.splice(e.change, 1); b.own.splice(e.change, 1); }
+          else if (e.op === 'insert') { b.own.push(record(b, e.change)); sc.changes.push(e.change); }
+          else if (e.op === 'eventEnd') { exec((w) => B.commands.updateEvent(w, b.events[e.ev], { end: e.to === null ? null : instant(b.base + e.to) })); sc.events[e.ev].end = e.to; }
+        }
+        await s.flush();
+      };
+
+      // ---- all of them
+      const built: Built[] = scenarios.map((sc: any, i: number) => build(sc, i));
+      await s.flush();
+      const rows: any[] = [], all: Array<{ b: Built; c: Case }> = [];
+      for (const b of built) {
+        const r = measure(b, '');
+        if (b.sc.edits) {
+          await edit(b, []);
+          const r2 = measure(b, 'after the edit');
+          for (let k = 0; k < RULES; k++) { r.marks[k] = Math.max(r.marks[k], r2.marks[k]); r.values[k] = Math.max(r.values[k], r2.values[k]); }
+          r.cases.push(...r2.cases);
+        }
+        rows.push({ name: b.sc.name, kind: b.sc.kind, hand: !!b.sc.hand, rules: r.marks.map((x) => (x === 2 ? 'broken' : x === 1 ? 'ok' : 'na')), values: r.values.map((v) => Math.round(v * 100) / 100), notes: r.cases.map((c) => `rule ${c.rule}: ${c.note}`) });
+        for (const c of r.cases) all.push({ b, c });
+      }
+
+      // ---- a sheet of small frames: the worst case of each rule in each named scenario, the worst first
+      const pick: Array<{ b: Built; c: Case }> = [];
+      if (sheet) {
+        const best = new Map<string, { b: Built; c: Case }>();
+        for (const x of all) { if (!x.c.at.length || x.b.sc.kind === 'By lot') continue; const k = `${x.b.i}|${x.c.rule}`; const o = best.get(k); if (!o || x.c.value > o.c.value) best.set(k, x); }
+        const byRule = new Map<number, Array<{ b: Built; c: Case }>>();
+        for (const x of best.values()) { if (!byRule.has(x.c.rule)) byRule.set(x.c.rule, []); byRule.get(x.c.rule)!.push(x); }
+        for (const l of byRule.values()) l.sort((x, y) => y.c.value - x.c.value);
+        for (let round = 0; pick.length < 36 && round < 12; round++) for (let rule = 1; rule <= RULES && pick.length < 36; rule++) { const x = byRule.get(rule)?.[round]; if (x) pick.push(x); }
+        pick.sort((x, y) => x.c.rule - y.c.rule || y.c.value - x.c.value);
+      }
+      const FW = 260, FH = 120, pad = 8, cap = 30, colsN = 3, cellW = 2 * (FW + 4) + pad * 2;
+      const rowsN = Math.ceil(pick.length / colsN);
+      const sheetCv = new OffscreenCanvas(colsN * cellW + pad, 40 + rowsN * (FH + cap + pad) + pad), o = sheetCv.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      o.fillStyle = '#ffffff'; o.fillRect(0, 0, sheetCv.width, sheetCv.height);
+      o.fillStyle = '#111'; o.font = '600 16px sans-serif'; o.textBaseline = 'middle';
+      o.fillText('Border moves: the worst case of each rule, two frames each (the software\'s own drawing; blue West, grey Middle, red East, green North)', pad, 20);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      pick.forEach(({ b, c }, n) => {
+        const play = b.sc.plays[c.play], isFilm = play.clock === 'film';
+        const x0 = pad + (n % colsN) * cellW, y0 = 40 + Math.floor(n / colsN) * (FH + cap + pad);
+        const r = new B.MapRenderer(); r.caching = 'off';
+        const view = B.makeView(b.cam, FW, FH);
+        let shot: any = null;
+        if (isFilm) { const first = Math.min(...b.sc.changes.map((q: any) => q.at)), lastEnd = Math.max(...b.sc.changes.map((q: any) => q.at), ...(b.sc.events ?? []).map((e: any) => e.end ?? 0)); const padD = Math.max(3, 2 * play.dps); shot = filmSettings(b, play, play.from ?? first - padD, play.to ?? lastEnd + padD); shot.width = FW; shot.height = FH; r.quality = { ...B.EXPORT_QUALITY }; }
+        const at = c.at.length > 1 ? [c.at[0], c.at[c.at.length - 1]] : [c.at[0]];
+        at.forEach((pos, j) => {
+          const fc = new OffscreenCanvas(FW, FH), fx = fc.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          fx.fillStyle = '#39443a'; fx.fillRect(0, 0, FW, FH);
+          const tc = new OffscreenCanvas(FW, FH), tx = tc.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          if (isFilm) B.renderFrame(tx, r, s.world, s.engine, shot, pos, { name: 'x', label: '', blend: 'Normal', passes: ['fills', 'borders'], overlays: false, background: false }, FW, FH, null);
+          else r.render(tx, view, s.world, s.engine, spaceId, instant(b.base + pos), { passes: new Set(['fills', 'borders']), transparent: true, layerIds: [layerId] });
+          fx.drawImage(tc, 0, 0);
+          const fxp = x0 + j * (FW + 4);
+          o.drawImage(fc, fxp, y0);
+          o.strokeStyle = '#888'; o.strokeRect(fxp + 0.5, y0 + 0.5, FW - 1, FH - 1);
+          const t = isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), civ = B.gregorian.toCivil(t), rel = (isFilm ? daysOf(t) - b.base : pos);
+          o.fillStyle = '#fff'; o.font = '11px sans-serif';
+          o.fillText(isFilm ? `frame ${pos.toFixed(pos % 1 ? 2 : 0)} · day ${rel.toFixed(1)}` : `day ${rel.toFixed(rel % 1 ? 2 : 0)} (${civ.day} ${months[civ.month - 1]})`, fxp + 4, y0 + 9);
+        });
+        o.fillStyle = '#111'; o.font = '600 12px sans-serif';
+        o.fillText(`Rule ${c.rule} · ${b.sc.name}`.slice(0, 84), x0, y0 + FH + 9);
+        o.font = '11px sans-serif'; o.fillStyle = '#333';
+        o.fillText(c.note.slice(0, 96), x0, y0 + FH + 22);
+      });
+      const bytes = new Uint8Array(await (await sheetCv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+      let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const seconds = (performance.now() - started) / 1000;
+
+      // ---- once, for later comparison: the time a frame takes in a Whole-history film of this history
+      let film: any = null;
+      if (timeFilm) {
+        const id = s.shotOfWholeHistory();
+        await s.flush();
+        const row = id ? s.world.get('sequence', id) : null;
+        if (row) {
+          const shot = JSON.parse(row.settings);
+          const FWd = 1920, FHd = 1080;
+          const big = new OffscreenCanvas(FWd, FHd), bx = big.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          const r = new B.MapRenderer(); r.quality = { ...B.EXPORT_QUALITY };
+          const def = B.PASS_DEFS.find((d: any) => d.name === 'all');
+          const f0 = Math.round(shot.frames * 0.3), times: number[] = [];
+          let under = 0;
+          for (let f = f0; f < f0 + 72; f++) {
+            const t0 = performance.now();
+            B.renderFrame(bx, r, s.world, s.engine, shot, f, def, FWd, FHd, s.basemap);
+            bx.getImageData(0, 0, 1, 1);
+            times.push(performance.now() - t0);
+            under += (r.lastFronts?.length ?? 0);
+          }
+          const warm = times.slice(8);
+          film = { changes: s.world.all('effect').length, frames: warm.length, meanMs: Math.round(warm.reduce((x, y) => x + y, 0) / warm.length), maxMs: Math.round(Math.max(...warm)), underWay: under };
+        }
+      }
+      return { rows, sheet: btoa(bin), seconds, film, dumped: (window as any).__dumped };
+    }, { scenarios, OWNERS, timeFilm: first && !only, sheet: first });
+    out.rows.push(...got.rows); out.seconds += got.seconds;
+    if (first) { out.sheet = got.sheet; out.film = got.film; }
+    if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
+  });
+
+  if (out.dumped) writeFileSync(join(h.out, 'dump.txt'), out.dumped.join('\n\n'));
+  // ---- the score
+  const rows = out.rows;
+  const total = (k: number, mark: Mark, of: Row[] = rows) => of.filter((r) => r.rules[k] === mark).length;
+  const md: string[] = [];
+  md.push(`${rows.length} scenarios (${rows.filter((r) => r.kind !== 'By lot').length} named, ${rows.filter((r) => r.kind === 'By lot').length} by lot), measured in ${Math.round(out.seconds)} s.`, '');
+  md.push('| Rule | Broken in | Kept in | Not judged |', '|---|---|---|---|');
+  const ruleNames = ['1 no jump', '2 starts at the border', '3 arrived before the next', '4 only forward', '5 at rest, the record', '6 one routine', '7 clicked is seen'];
+  ruleNames.forEach((n, k) => md.push(`| ${n} | ${total(k, 'broken')} | ${total(k, 'ok')} | ${total(k, 'na')} |`));
+  const noHand = rows.filter((r) => !r.hand);
+  md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
+  if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
+  md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
+  const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');
+  for (const r of rows.filter((x) => x.kind !== 'By lot')) md.push(`| ${r.kind}: ${r.name}${r.hand ? ' (by hand)' : ''} | ${r.rules.map(sign).join(' | ')} |`);
+  const lot = rows.filter((x) => x.kind === 'By lot');
+  md.push(`| By lot: ${lot.length} scenarios, broken in | ${ruleNames.map((_, k) => total(k, 'broken', lot)).join(' | ')} |`);
+  md.push('', 'X: broken · a dot: kept · empty: not judged (nothing in the scenario for the rule to judge).', '', 'What each breaks, in the named scenarios:', '');
+  for (const r of rows.filter((x) => x.kind !== 'By lot' && x.notes.length)) { md.push(`- **${r.name}**`); for (const n of [...new Set(r.notes)].slice(0, 6)) md.push(`  - ${n}`); }
+  writeFileSync(join(h.out, 'score.md'), md.join('\n') + '\n');
+  const score = Object.fromEntries(rows.map((r) => [r.name, r.rules.map((x) => (x === 'broken' ? 'X' : x === 'ok' ? '.' : '-')).join('')]));
+  writeFileSync(join(h.out, 'score.json'), JSON.stringify({ rows, film: out.film }, null, 1));
+  if (out.sheet) writeFileSync(join(h.out, 'worst.png'), Buffer.from(out.sheet, 'base64'));
+  console.log(md.slice(0, 14).join('\n'));
+
+  await h.step('No scenario breaks a rule it kept before', async () => {
+    if (keep || !existsSync(KEPT)) { if (!only) writeFileSync(KEPT, JSON.stringify(score, null, 0).replace(/","/g, '",\n"') + '\n'); return; }
+    const was = JSON.parse(readFileSync(KEPT, 'utf8')) as Record<string, string>;
+    const worse: string[] = [];
+    for (const r of rows) { const w = was[r.name]; if (!w) continue; r.rules.forEach((x, k) => { if (x === 'broken' && w[k] === '.') worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`); }); }
+    if (worse.length) throw new Error(`${worse.length} rules kept before are broken now:\n${worse.slice(0, 40).join('\n')}`);
+  });
+  await h.finish();
+} catch (e) {
+  await h.finish(e);
+}
