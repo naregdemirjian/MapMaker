@@ -12,11 +12,17 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - 22 December 2026: the streams set up. Before them this line planned, and has not built: the tidy-up (D654),
   the workflow (D656), ideas and the plan (D660; a second draft in hand). The timeline overhaul (D657 to D659) is
   area 10's to build.
+- 22 December 2026: that second draft is done: **the sketchbook** (D661, `docs/IDEAS_PLAN.md` part 2; to try:
+  `docs/research/ideas/second/try-it.html`). Designed, nothing built; 4 decisions wait for the user. It is to be built
+  before D660's Plan. When built it touches the frame (a paper in every room's corner, the key J) and the start window.
 
 ## What the user asked for
 
 - 22 December 2026: "general UI fixes and stuff like that for the overall software ... some new tools I'm doing
   like planning tools".
+- 22 December 2026, on D660: "planning starts to become more like a whole second thing ... there should also be a system
+  for me to just write stuff down, and not only write stuff down but borders as well ... almost like doodling but with
+  words and even borders and maps ... that doesn't create any friction or barrier between me and my thoughts."
 
 ## What is yours
 
