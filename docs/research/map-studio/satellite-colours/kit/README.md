@@ -140,3 +140,27 @@ SEED=11 KEEP=$W/kept11 OUT=$W/fade LOOKS=mapcolour FADE='[-79,-23,7]' node --dis
   photographs the map on the way (`fade-NN.png`, NN of 64 in). `FADE_WORLD=earth` does it on the project's Earth map
   (with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1`): very slow here, a drawing of the Earth close in takes
   the processor many seconds.
+
+## The last proofs (D4014)
+
+The app as it was before the satellite colours (42a7adbc), in a copy of the repository with this one's packages, and
+the app of now, photographed alike and compared point for point.
+
+```sh
+mkdir -p $W/old && git archive 42a7adbc | tar -x -C $W/old && ln -s $PWD/node_modules $W/old/node_modules
+cp $K/now.e2e.ts $W/old/e2e/_now.e2e.ts; cp $K/planet-close.e2e.ts $W/old/e2e/_planet-close.e2e.ts; (cd $W/old && node scripts/build.mjs)
+# The Earth: the same line in $W/old and here, NOW_OUT=$W/earth-old and $W/earth-new
+NOW_OUT=$W/earth-new NOW_LOOKS=terrain,natural,atlas,cover,photo,desert,ice,volcanic,moon,gas NOW_VIEWS='[["world",10,15,0],["himalaya",85,28.5,5],["alps-close",7.9,46.0,8]]' MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_now.e2e.ts
+# A planet made and kept by the old app (run twice there: the first run makes its land), then opened here
+(cd $W/old && SEED=11 KEEP=$W/keptold OUT=$W/planet-old WHOLE=0 LOOKS=natural,atlas,satellite,desert,ice,volcanic,moon,gas VIEWS='[["world",0,0,0],["range",-81.5,-22.5,5.3],["close",-79,-23,8.5]]' node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts)
+python3 -I $K/compare.py $W/earth-old $W/earth-new $W/diff
+# A poster (A4 across, 300 dots an inch); how long each choice takes to come to rest (one choice a run, nothing else running)
+SEED=11 KEEP=$W/kept11 OUT=$W/poster LOOKS=mapcolour VIEWS='[]' POSTER='[-81.5,-22.5,5.3]' node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts
+NOW_TIMES=1 NOW_OUT=$W/times NOW_LOOKS=mapcolour NOW_VIEWS='[["himalaya",85,28.5,5]]' MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_now.e2e.ts
+```
+
+- `now.e2e.ts` shows a map's own first choice only as the first look of a run ("terrain"); `natural` is the same one, asked for.
+- The very first picture of a run (the whole Earth) is sometimes taken before the map has quite settled: compare a
+  second run before believing a difference there.
+- Without `MAPMAKER_TILES_ONLINE=1` the app runs offline, with nothing but what it ships.
+

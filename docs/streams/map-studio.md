@@ -74,7 +74,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   satellite colours is shown in them (one line in the Globe area's `globe-planet.ts`); the Earth's "Your map"
   already was. Close in, the colours now come in over 0.45 s in place of a pop (a share for each nested grid in the
   Earth area's `terrain-gl.ts`). Pictures: `pictures/planets/globe-sheet-*.jpg`, `fade-strip-earth.jpg`.
-  **Next in this session**: two Earth faults, the last proofs.
+- 22 December 2026: **two Earth faults and the last proofs done (D4012 to D4014).** The ice's white ends along the
+  heights (the Karakoram); the woods' patches keep their shapes (Alaska's lowlands only a little better). Proven in
+  pictures: every other colour choice and a map kept by the old app show as before; a poster, no internet, times
+  (`pictures/finish-earth-3/`, `pictures/proofs/`). A planet's large posters close in, broken from before, mended.
+  **Next in this session**: a planet's snow and deserts beside the Earth's (D4015).
 
 ## What the user asked for
 

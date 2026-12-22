@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4014. Satellite colours: the last proofs; a planet's large posters close in mended (22 December 2026)
+
+**Why.** Five things photographed in the app, not reasoned, before the work is called done.
+
+**Every other colour choice.** The app as it was before the satellite colours (42a7adbc) and the app of now, the same
+settled views at the user's map size, compared point for point (`kit/compare.py`):
+
+| | Pictures | The same to the last point | The others |
+|---|---|---|---|
+| The Earth: 10 choices, the world, the Himalaya, the Alps close in | 30 | 11 | the Himalaya: 1 point of 2.1 million by 1 step of 255; the world: 13 to 28 points by at most 3 |
+| A planet made and **kept by the old app**, opened in the new: 8 choices, the world, a range, close in | 24 | 17 | the world: 14 to 18 points by at most 5 |
+
+**The few points are not this work's.** The atlas look's world picture by the old app, by D4003's and by D4009's:
+not one point differs; the difference first shows in 45929adf, where another area's work was taken in. (The
+Himalaya's one point was not looked into.) Pictures, before and now: `pictures/proofs/sheet-1-…`, `sheet-2-…`.
+
+**An export.** A poster of planet 11 in the satellite colours, A4 at 300 dots an inch (3,508 × 2,480 points):
+`pictures/proofs/full-1-poster-300-dots.jpg` (made smaller; its snow and deserts as before D4015).
+
+**A fault found on the way and mended (`src/planet/detail/closeup.ts`).** That poster first failed ("a close-up's level
+above is missing a tile"), in the old app too and in its own colours: a planet close in keeps its last 300 pieces of
+land in memory, and this poster needs 356 at once. The close-up now holds the pieces it needs until the next level is
+made of them, then lets them go; the heights are the same (`test/planet-closeup.test.ts`, one more: a store of 3
+pieces gives the same heights as one that keeps all).
+
+**No internet.** `pictures/proofs/sheet-3-offline.jpg`: the world, the Alps at 150 km and close in with the network
+off: the new choice works from what the app ships; close in it is softer, since the finest heights come from the net.
+
+**Time until the picture rests** (this slow test machine, one choice a run, two runs each; beside the
+planet's runs light work at the lowest priority):
+
+| | The first choice | Satellite colours |
+|---|---|---|
+| The Earth: the Himalaya | 19.1 and 17.9 s | 28.1 and 30.7 s |
+| The Earth: the Alps close in | 18.1 and 18.7 s | 30.2 and 30.3 s |
+| Planet 11: a range at 5 km | 101.6 and 102.7 s | 116.5 and 121.9 s |
+| Planet 11: close in | 38.8 and 39.2 s | 53.2 and 52.3 s |
+
+Some 10 to 20 s more here; the relief shows first, the colours come last and fade in (D4011). **A guess, not
+checked**: a second or two on the user's computer, where the graphics card draws what the processor draws here.
+
 ### D4013. Satellite colours on the Earth: the woods' patches keep their shapes; finer open land not kept (22 December 2026)
 
 **Why.** Alaska's lowlands at 50 km were soft green blobs on olive (D4008 left it: "needs the open kinds at 2.4 km").
