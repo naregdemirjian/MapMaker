@@ -88,6 +88,8 @@ import { jobFor, secondsLeft, leftWords, stopJob, useJobs } from '../jobs.ts';
 import { closeUpStack, closeLevelFor, closeUpMaking, closeLevelWords } from '../planet-closeups.ts';
 import { defaultWorkers } from '../planet-engine.ts';
 import { recordTransition } from '../record-length.ts';
+import { hoverBorder, clickBorder, drawBorderMoves, sawMoveNotes, bordersClickable } from '../border-move-ui.ts';
+import { BorderMoveBox, MovingStrip } from './BorderMoveBox.tsx';
 import { loadBasemapDetail, pixelsPerDegree, visibleBounds, DETAIL_PIXELS_PER_DEGREE, type Basemap } from '../../render-engine/basemap.ts';
 import { prepareSmart, smartLine, type SmartPrepared, type SmartWeights } from '../../render-engine/smart-brush.ts';
 import { smartInputFor } from '../smart-input.ts';
@@ -780,6 +782,7 @@ export function MapView() {
       const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts }) } : null, canvasRef);
+      if (!shot && !plan && !lookOnly && !side) sawMoveNotes(s.renderer.lastMoveNotes);
     } catch (e) {
       console.error(e);
     }
@@ -1263,6 +1266,8 @@ export function MapView() {
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.8; ctx.stroke(shape);
       ctx.restore();
     }
+    // (D9005) Border moves: the border under the pointer lit; with an event chosen, the land of each of its changes outlined.
+    if (!shot && !plan && !lookOnly && !side) drawBorderMoves(ctx, v, s);
     // The zones a country's land would be divided into (D223), while the dialog asks: each in a colour of its own, cut
     // to the country's land, with its edges.
     const zd = s.dialog === 'zones' ? s.zonesDraft : null;
@@ -1992,6 +1997,8 @@ export function MapView() {
     // (citybuild-10) With Select over a chosen thing of a flat map: a move pointer where a drag moves it, a cross where
     // it pulls a corner; elsewhere the hand that moves the map.
     if (!plan && !presentation && !side && d.kind === 'none' && s.tool === 'select' && flatTakes()) { const c = flatHoverCursor(view, p); e.currentTarget.style.cursor = c ?? 'grab'; }
+    // (D9005) Over a border that can be clicked (it moves, or was made on the day shown): the pointing hand, and the border lit.
+    if (!plan && !presentation && !side && !lookOnly && d.kind === 'none' && !flatTakes() && (bordersClickable() || store.borderMove.hover)) e.currentTarget.style.cursor = hoverBorder(view, p) ?? (s.tool === 'select' ? 'grab' : '');
     if (d.kind === 'swipe') { store.setLive({ compare: { ...store.compare, split: Math.max(0.02, Math.min(0.98, (p[0] - around.left) / fw)) } }); return; }
     if (d.kind === 'overlay') {
       store.setLive({ presentOverlay: { id: d.id, dx: (p[0] - d.x) / frame.w, dy: (p[1] - d.y) / frame.h, from: d.from } });
@@ -2300,6 +2307,9 @@ export function MapView() {
       // (A river drawn on the map, D220: its water under the pointer, a few pixels either side.)
       const hitRiver = s.tool === 'select' ? riverAt(d.startX, d.startY) : null;
       if (hitRiver) { store.set({ selection: { kind: 'river', id: hitRiver, spaceId: store.spaceId } }); return; }
+      // (D9005) A border that is moving, or that a change made on the day shown: its box opens at the pointer. A click
+      // anywhere else does what it did.
+      if (!lookOnly && !side && clickBorder(view, [d.startX, d.startY], e)) return;
       // (citybuild-16) Empty ground of a flat or city map in Map Studio: what was chosen is let go, and Properties shows
       // the map's own settings (not the Earth's place card, in degrees; History still shows who holds a place).
       if (s.tool === 'select' && flatTakes()) { store.set({ selection: null, multi: null }); return; }
@@ -2727,6 +2737,7 @@ export function MapView() {
         onPointerCancel={() => { if (plan) { drag.current = { kind: 'none' }; handStops(); } }}
         data-testid="map-canvas"
       />
+      {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
