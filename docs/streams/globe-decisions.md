@@ -43,8 +43,8 @@ sand, its night black; the plan's idea 8.
   (its solver stops after six rounds; the first lit step of a day ends at 27,000 K). The globe's goes to the end:
   8,760 °C there, never over the balance with the star or the star's face. The Studio is as it was.
 - **The light is a black body's**, on step 1's one scale: its brightness as the eye weighs it (3 % off at most, 800
-  to 12,000 K), its colour; none under 490 °C, whole from 560. It glows, spills and glares as all the scene's light does, dims and
-  reddens through the air over it, and lights that air from below (scattered any number of times).
+  to 12,000 K), its colour; none under 490 °C, whole from 560. It spills and glares as all the scene's light does,
+  dims and reddens through the air over it, and lights that air from below (scattered any number of times).
 - **The camera.** True brightness: the camera's gain. As the eye: glowing ground is taken as white ground under a
   star of the same light would be, and before such worlds the eye may open as far as from the Earth's night.
   Everything visible: all that glows is seen, the hottest ground as white ground, ground just red hot at a ninetieth
@@ -53,20 +53,18 @@ sand, its night black; the plan's idea 8.
   default), doublings to × 64; there only where ground glows. Off is the picture before this step. A kept look from
   before opens with it off.
 
-**A frame costs**, on glowing worlds only: no new pass; a ground dot two picture reads and four exponentials more, a
-dot of air three places of ground worked out; 12 pictures read of 16. A new place on the orbit remakes two small
-pictures (30 to 46 ms a degree of the star's height, once each: a hitch when the clock runs a year on). Speed not
-measured.
+**A frame costs**, on glowing worlds only: no new pass; a dot of ground two picture reads and four exponentials more,
+a dot of air three places of ground worked out; 12 pictures read of 16. A degree of the star's height remakes a small
+table, 30 to 46 ms, once each (a hitch when the clock runs a year on). Speed not measured.
 
 **Measured** (1,916 × 1,118, before and after). The Earth and the real planets: 58 of 60 the same dot for dot (the
 Moon's eclipse as stills; D1007's fault). An ordinary invented planet: 15 of 17 (as in D1007). Off against before:
-the same on the lava worlds and under thick air. The Studio's figures against the globe's: 1,928 °C at noon, 1,921
-and 233 by day and night on the turning one, within 10. Type check; tests.
+the same on the lava worlds and under thick air. The Studio's figures against the globe's: within 10 °C (1,928 at
+noon; turning, 1,921 by day, 233 by night). Type check; tests.
 
-**Seen.** Lava worlds and hot ground under thick air read as glowing at True. The night of the planet beside a giant
-star is dull red just after dusk and black by midnight at True; × 8 makes it read. Cooling ground beside a white-hot
-day looks tan, not red: thousands of times dimmer, it is taken for lit ground. Everything visible shows that
-planet whole: white, gold, orange, a deep red night.
+**Seen.** Lava worlds and hot ground under thick air read as glowing at True. The giant star's planet, as the eye: its
+night dull red after dusk, black by midnight (× 8 reads); cooling ground beside its white-hot day tan, not red
+(thousands of times dimmer). Everything visible shows it whole: white, gold, orange, a deep red night.
 
 **Not kept.** Glow by one exponential (the plan's: a third too dim at 1,230 °C). Step 1's three-wavelength colour (too
 pale for cool bodies: a fault of the star colours, left). The eye by a fixed glow of 0.3. Everything visible against the
