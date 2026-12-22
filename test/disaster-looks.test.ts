@@ -404,3 +404,28 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
   assert.equal(all.result, 1);
   assert.ok(disasterThings(world).get(fires.id)!.parts.every((p) => !p.source.outline));
 });
+
+test('a look taken off a strike is off in every one of its conditions, the two only a look has among them (D13006)', async () => {
+  const { world, cmd, invertDiffs, spaceId, t, shown } = await project();
+  cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, windDeg: 60, at: [5, 45], t, seed: 3, look: strikeLook(defaultLook('nuclear'), 'realistic', { fallout: true, smoke: true }) });
+  const id = [...disasterThings(world).values()].at(-1)!.id;
+  const { disasterTagOf } = await import('../src/domain/disaster-things.ts');
+  const tags = () => disasterThings(world).get(id)!.parts.map((p) => disasterTagOf(world.get('feature', p.featureId)!.style)!);
+  assert.equal(tags().length, 12);
+  assert.deepEqual(shown(id), ['fallout', 'haze']);
+  const off = cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.deepEqual(tags().map((g) => g.look?.appearance), new Array(12).fill(undefined), 'no condition still names the look');
+  assert.equal(disasterThings(world).get(id)!.look!.appearance, undefined);
+  // (The fallout and thin smoke that only a look has are not left on the map without it.)
+  assert.ok(!shown(id).includes('fallout') && !shown(id).includes('haze'));
+  // (In whatever order its conditions are read, the thing has no look.)
+  for (const p of disasterThings(world).get(id)!.parts) assert.equal(disasterTagOf(world.get('feature', p.featureId)!.style)!.look!.extras, undefined);
+  world.applyDiffs(invertDiffs(off.diffs));
+  assert.equal(disasterThings(world).get(id)!.look!.appearance, 'realistic');
+  assert.deepEqual(shown(id), ['fallout', 'haze'], 'one undo brings the look and what was shown with it back');
+  // Given a look again: the two are found again, shown as chosen.
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  cmd.setDisasterLooks(world, [id], { appearance: 'symbol', extras: { fallout: true } });
+  assert.equal(tags().length, 12, 'no condition twice');
+  assert.deepEqual(shown(id), ['fallout']);
+});
