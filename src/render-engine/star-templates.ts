@@ -22,10 +22,12 @@ import type { Written } from './star-depth.ts';
 import type { Star, StarScene } from '../world-model/stars.ts';
 import type { StarMapSettings } from '../world-model/star-map.ts';
 import type { Look, PowerLook, StarLook } from '../star-look/look.ts';
+import { fontCss } from '../star-look/fields.ts';
+import { rgba } from '../star-look/colour.ts';
 import { frameRoomOf, hasFrame } from '../star-look/frame-room.ts';
 import { StarBackdrop } from './star-backdrop.ts';
 import { place, type StarMarks, type StarPart } from './stars.ts';
-import type { Furniture, FurnitureStyle } from './star-routes.ts';
+import type { Furniture, FurnitureEnv, FurnitureStyle } from './star-routes.ts';
 import { drawPaperTooth, drawAtlasIndexGrid, drawAtlasFrame, drawStarSigns, flatBand, flatSwatch, signRows, MAP_SIGNS, type SignSet } from './star-atlas.ts';
 import { drawParchment, chartUnder, drawChartFrame, chartMap, CHART_FURNITURE, ENGRAVED_SIGNS, engravedRows, washBand, washInk, washSecondLine, washSwatch } from './star-antique.ts';
 
@@ -120,6 +122,38 @@ const frames = (): Record<string, FrameDrawing> => (FRAMES ??= {
 export function frameOf(look: Look): FrameDrawing | null {
   const kind = look.kind('frame');
   return Object.prototype.hasOwnProperty.call(frames(), kind) ? frames()[kind] : null;
+}
+
+/** How a look with a frame of this table writes a shot's date (`KeepClear.hand`, presentation/sequence.ts). */
+export interface DateHand {
+  font(size: number): string; colour: string;
+  panel(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, w: number, h: number, unit: number): void;
+}
+
+/**
+ * A shot's date in the look's own hand: the typeface and ink of the look's own date stamp (`legend.titleFont`,
+ * `legend.titleColour`) on the look's panel, drawn as the frame draws its panels (`furniture.box`) or, where it
+ * leaves them, as the classic panel with its fine line. Every frame of the table gets it; null without a frame.
+ */
+export function dateHand(look: Look): DateHand | null {
+  const frame = frameOf(look);
+  if (!frame) return null;
+  const family = fontCss(look.get('legend.titleFont'));
+  return {
+    font: (size) => `700 ${size.toFixed(1)}px ${family}`,
+    colour: look.str('legend.titleColour'),
+    panel: (ctx, x, y, w, h, u) => {
+      const c = ctx as CanvasRenderingContext2D, ink = look.str('legend.colour');
+      c.save();
+      if (!frame.furniture?.box?.({ ctx: c, look, u, ink } as FurnitureEnv, x, y, w, h)) {
+        const a = Math.round(x) + 0.5, b = Math.round(y) + 0.5, r = Math.round(x + w) + 0.5, d = Math.round(y + h) + 0.5, alpha = look.num('legend.panelOpacity'), line = look.num('legend.panelLine');
+        c.setLineDash([]);
+        if (alpha > 0) { c.fillStyle = rgba(look.str('legend.panel'), alpha); c.fillRect(a, b, r - a, d - b); }
+        if (line > 0) { c.strokeStyle = rgba(ink, line); c.lineWidth = Math.max(0.6, 0.8 * u); c.strokeRect(a, b, r - a, d - b); }
+      }
+      c.restore();
+    },
+  };
 }
 
 /** How far in from the picture's edge the furniture must keep (design pixels) so that it stands inside the look's frame. */
