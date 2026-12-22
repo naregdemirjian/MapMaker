@@ -41,6 +41,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   on the sea). Pictures: `docs/research/disasters/overhaul/step-4/`. **Next: step 5** of the plan. Nothing waits for
   the user.
 
+- 22 December 2026: **the faults known after step 4 are mended and joined** (D13006, step 5's part A): a look taken off
+  leaves nothing behind; a sign with its name says its size once; a fire keeps to its side of open water; a Symbol
+  wildfire shows where it burns now; a chosen attack is marked by one line round it; the long test's disaster steps are
+  green again, with a step for the looks. **Next: step 5's part B**, the Realistic look of every other kind. Nothing
+  waits for the user.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -205,7 +211,10 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   be changed after placing (no panel) and has no name label; 1,000 strikes with smoke and fallout still take 98 to
   158 ms in software drawing (re-measured, no plain mend). (Mended in step 4: signs of land kinds on the sea, the
   flood's round limit, brushed floods as one area, no outline in a drought's first weeks.)
-- **Faults known after step 4**: a fire can cross narrow water where the Earth's base heights are coarse (the coast
-  cut is right, the far shore burns); as a Symbol a fire shows no bright front; a new moment of 300 brushed droughts
-  takes 1.0 s to sum in software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is
-  plain, the dashed way is in the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`).
+- **Faults known after step 4**, still there after D13006: a new moment of 300 brushed droughts takes 1.0 s to sum in
+  software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is plain, the dashed way is in
+  the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`); a strait truly narrower than 1.2 km
+  still lets a fire over. (Mended in D13006: fires over wide water, no front on a Symbol's fire.)
+- **The long test's disaster steps** can be run alone from a scratch copy of `e2e/workflows.e2e.ts` whose `step` skips
+  the others by name (never committed); "Conditions: a radiation layer" needs a shot made by an earlier step. What is drawn the old way is proved there on disasters kept
+  from before (`keptDisaster`), what is placed and edited on new ones.

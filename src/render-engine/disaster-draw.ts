@@ -901,12 +901,12 @@ function ringKm(kt: number, ground: boolean): number[] {
 /** A ring's name on the map, short. */
 const RING_NAMES: Record<string, string> = { light: 'Light damage', burns: 'Burns', houses: 'Houses fall', heavy: 'Heavy damage', fireball: 'Fireball' };
 
-/** A strike's name and date as written under it: its own event's name where that was given one, else its yield, and the day it struck. */
 /** The name a disaster's own event was given (null: none but the one it was planned with). */
 function ownNameOf(world: World, th: DisasterThing): string | null {
   const ev = th.ownEvent && th.eventId ? world.get('event', th.eventId) : undefined;
   return ev && ev.name !== th.name ? ev.name : null;
 }
+/** A strike's name and date as written under it: its own event's name where that was given one, else its yield, and the day it struck. */
 function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>): string {
   const name = ownNameOf(world, th) ?? (th.kind === 'nuclear' ? yieldText(th.size) : th.name);
   return th.t ? `${name} · ${cal.format(th.t, 'day')}` : name;
