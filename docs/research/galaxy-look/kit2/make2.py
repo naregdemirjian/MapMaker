@@ -14,23 +14,27 @@ def stars2(clusters, d, rng, K):
     cx = clusters['x'].astype(np.float64); cy = clusters['y'].astype(np.float64); mass = clusters['mass'].astype(np.float64)
     age = clusters['age'].astype(np.float64); nc = cx.size
     ns = int(d['nstars'])
-    w = mass ** K.get('mass_share', 0.6) * (age + 4.0) ** -K.get('age_share', 0.5)
+    w = mass ** K.get('mass_share', 0.4) * (age + 4.0) ** -K.get('age_share', 0.6)
     cnt = rng.multinomial(ns, w / w.sum()); ci = np.repeat(np.arange(nc), cnt); a = age[ci]
     grow = np.minimum(a, 40.0) + K.get('late_spread', 0.45) * np.maximum(a - 40.0, 0)
-    spread = (K.get('assoc', 0.022) * mass[ci] ** 0.33 + 0.0045 * grow * (0.4 + 1.2 * rng.random(ns))) * np.exp(0.7 * rng.standard_normal(ns))
+    spread = (K.get('assoc', 0.045) * mass[ci] ** 0.33 + 0.0045 * grow * (0.4 + 1.2 * rng.random(ns))) * np.exp(0.7 * rng.standard_normal(ns))
     sub = rng.integers(0, 5, ns)
     subdx = rng.standard_normal((nc, 5)).astype(np.float32); subdy = rng.standard_normal((nc, 5)).astype(np.float32)
-    ox = spread * (0.9 * subdx[ci, sub] + 0.6 * rng.standard_normal(ns)); oy = spread * (0.9 * subdy[ci, sub] + 0.6 * rng.standard_normal(ns))
+    # a loose, lopsided group: five sub-groups, the whole stretched one way by lot (never a round blob)
+    el = np.exp(0.5 * rng.standard_normal(nc)); ea = np.pi * rng.random(nc)
+    ox = spread * (1.3 * subdx[ci, sub] + 0.55 * rng.standard_normal(ns)) * el[ci]; oy = spread * (1.3 * subdy[ci, sub] + 0.55 * rng.standard_normal(ns)) / el[ci]
+    ox, oy = np.cos(ea[ci]) * ox - np.sin(ea[ci]) * oy, np.sin(ea[ci]) * ox + np.cos(ea[ci]) * oy
     rr = np.hypot(cx[ci], cy[ci]) + 0.3; ux = cx[ci] / rr; uy = cy[ci] / rr
     dr = ox * ux + oy * uy; dt_ = -ox * uy + oy * ux
     dt_ = dt_ + K.get('spin', -1) * dr * (0.225 / np.maximum(rr, 1.0)) * np.minimum(a, 150.0) * 0.5      # outer stars fall behind: a streak
     sx = cx[ci] + dr * ux - dt_ * uy; sy = cy[ci] + dr * uy + dt_ * ux
     sz = clusters['z'][ci] + (0.012 + 0.0006 * a) * rng.standard_normal(ns)       # born inside their cloud, at its height
-    lum = (1 - rng.random(ns) * (1 - 1000.0 ** -1.6)) ** (-1 / 1.6) * (a + 3.0) ** -0.85 * 9.0
+    lum = (1 - rng.random(ns) * (1 - 1000.0 ** -1.6)) ** (-1 / 1.6) * (a + 3.0) ** -0.9 * 11.0
     t = np.clip(np.log10(a + 1.0) / 2.4, 0, 1)[:, None]
     col = (1 - t) * np.array([0.55, 0.74, 1.0]) + t * np.array([0.90, 0.93, 1.0])
     col[rng.random(ns) < 0.03] = np.array([1.0, 0.6, 0.35])
-    return dict(clusters=clusters, stars=dict(x=sx.astype(np.float32), y=sy.astype(np.float32), z=sz.astype(np.float32), lum=lum.astype(np.float32), col=col.astype(np.float32)))
+    ion = np.clip(mass[ci] - K.get('hii_least', 4.0), 0, 300.0) ** K.get('hii_mass', 0.5) * np.clip(1.1 - a / 8.0, 0, 1)       # each newborn star's share of its cluster's ionising light
+    return dict(clusters=clusters, ion=ion.astype(np.float32), stars=dict(x=sx.astype(np.float32), y=sy.astype(np.float32), z=sz.astype(np.float32), lum=lum.astype(np.float32), col=col.astype(np.float32)))
 
 def build(K, qual='quick', log=print):
     Q = QUAL[qual]; N = Q['N']; seed = K.get('seed', 7)
@@ -110,19 +114,18 @@ def build(K, qual='quick', log=print):
                       z=np.concatenate([st['z'], (0.12 * rng.standard_normal(nm)).astype(np.float32), (0.25 * rng.standard_normal(no)).astype(np.float32)]),
                       lum=np.concatenate([st['lum'], ml.astype(np.float32), ol.astype(np.float32)]), col=np.concatenate([st['col'], mc, oc]))
     # glowing gas: the gas itself, lit where it is dense near a newborn cluster; each cluster's reach by its power
-    cl = G['clusters']; sel = cl['age'] < 8
-    pw = np.minimum(cl['mass'][sel], 300.0) ** K.get('hii_mass', 1.1) * np.clip(1.1 - cl['age'][sel] / 8.0, 0, 1)
-    pxk = N / (2 * EXT); glow = np.zeros((N, N), np.float32)
-    for lo, hi, rad in ((0, 6, 0.05), (6, 25, 0.08), (25, 1e9, 0.12)):
-        s2 = (pw >= lo) & (pw < hi)
-        if s2.any(): glow += ndi.gaussian_filter(glx.splat2d(N, cl['x'][sel][s2], cl['y'][sel][s2], pw[s2]), rad * pxk) * (rad / 0.05) ** 0.7
+    st0 = G['stars']; ion = G.pop('ion'); sel = ion > 0
+    pxk = N / (2 * EXT)
+    sp = glx.splat2d(N, st0['x'][:ion.size][sel], st0['y'][:ion.size][sel], ion[sel])
+    glow = ndi.gaussian_filter(sp, 0.03 * pxk) + 0.6 * ndi.gaussian_filter(sp, 0.08 * pxk)
+    glow *= 1.0 / (np.percentile(glow[glow > 0], 99.5) + 1e-9)
     finegas = ndi.gaussian_filter(gas, 0.6) / (ndi.gaussian_filter(gas, 0.25 * pxk) + 0.3 * gas.mean())
     vol *= (K.get('mid_dust', 0.35) + (1 - K.get('mid_dust', 0.35)) * (1 - np.exp(-(R / K.get('mid_dust_r', 1.8)) ** 2)))[None]
     # the newborn clear the dust round them: glowing gas is seen through a hole, not through its own cloud
-    g0 = np.percentile(glow[glow > 0], 99.0) if (glow > 0).any() else 1.0
+    g0 = 0.5
     vol *= (1 / (1 + K.get('clear', 1.5) * ndi.gaussian_filter(glow, 1.0) / g0))[None]
     G['dust'] = vol.astype(np.float32)
-    hraw = K.get('hii', 1.0) * 0.5 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 2.0)
+    hraw = K.get('hii', 1.0) * 0.25 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 2.0)
     cap = K.get('hii_cap', 1.2); G['hii'] = (cap * (1 - np.exp(-hraw / cap))).astype(np.float32)
     Mz = 256
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
@@ -134,7 +137,7 @@ def build(K, qual='quick', log=print):
     return G
 
 KINDS = dict(
-    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=1.5, hii=2.5, clear=0.3, pull_fall=0.6, mid_dust=0.0, mid_dust_r=1.5, old_arm=1.8, mid=0.5, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1)),
+    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=4.0, clear=0.3, pull_fall=0.6, mid_dust=0.0, mid_dust_r=1.5, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=1.4, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'

@@ -126,3 +126,11 @@ reference). The Milky Way's arms are the app's (`export-arms.ts` writes `mw-arms
 - **R6. The bar**: its light 4 times stronger and longer; no star birth inside 3 kpc; the gas ring inside the bar
   (an "eye") taken out of the dust.
 - The app's own view of the Milky Way: camera from above, turned 180 degrees (the Sun below the middle).
+- **R7. Star birth law was far too steep** (a parcel's chance rose as density to the 1.5 on top of the parcels' own
+  crowding): all young light in a few saturated patches. Now a chance rising as density to the 0.6 above a
+  threshold. **A cloud that bore a cluster is spent for some 40 Myr**: without it dense clumps bore stars for the
+  whole history at one place (the flat white patches). Young groups are loose, lopsided, in five sub-groups;
+  glowing gas takes its shape from each cluster's own stars times the gas squared, and stands taller than the dust.
+  First pair that stands in the reference's family: `trials/R2-01-from-above-pair.jpg`, `R2-01-tilted-pair.jpg`
+  (2 million parcels, made in 176 s, a picture 30 s). Open: a clean oval rim, the middle burnt out with faint nested
+  rings, pink too much on the outer arms, the arms' pale band airbrushed.

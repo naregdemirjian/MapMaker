@@ -132,7 +132,7 @@ def kgrid(M):
 def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, spin=-1, v0=220 * KMS, rc=0.5,
             corot=11.0, arm_v=20.0, ramp=60.0, bar=None, bar_q=0.0, bar_corot=None,
             cs=8.0, stir=1.0, stir_every=20.0, visc=1.5, q0=0.004, grav=1.0, sigma0=10.0, hsoft=0.08, gmax=3.0,
-            nclusters=100000, sf_from=0.4, sfpow=1.5, feedback=1.0, fbcap=40.0, fertile=1.3, zh=0.05, zdamp=0.05, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
+            nclusters=100000, sf_from=0.4, sfpow=0.6, sf_thresh=1.0, feedback=1.0, fbcap=40.0, fertile=1.3, spent=40.0, spent_r=0.1, zh=0.05, zdamp=0.05, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
     """S: arm field (pattern frame at the end); gas0: where gas starts (map); sfmask: where stars may form (map).
     Returns the parcels and the clusters (place, speed, mass, age) at the end, in the design's frame."""
     rng = np.random.default_rng(seed * 7919 + 13)
@@ -174,7 +174,7 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
     cs2 = (cs * KMS) ** 2
     nt = nb.get_num_threads()
     area = (gas0 > gas0.max() * 0.02).sum() * (2 * EXT / Ns) ** 2
-    qx = x.copy(); qy = y.copy(); stx = fz; sty = fz; fert = np.ones((M, M), np.float32); every = max(1, int(round(stir_every / dt)))
+    qx = x.copy(); qy = y.copy(); stx = fz; sty = fz; fert = np.ones((M, M), np.float32); tsp = np.zeros(npar, np.float32); every = max(1, int(round(stir_every / dt)))
     for it in range(nsteps):
         t = it * dt
         if stir > 0 and it % every == 0:
@@ -219,13 +219,19 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
             Nm = sfmask.shape[0]
             um = np.clip(((xp + EXT) / (2 * EXT) * Nm).astype(int), 0, Nm - 1); vm = np.clip(((yp + EXT) / (2 * EXT) * Nm).astype(int), 0, Nm - 1)
             ua = np.clip(((qx[cand] + EXT) * pxk).astype(int), 0, M - 1); va = np.clip(((qy[cand] + EXT) * pxk).astype(int), 0, M - 1)
-            w = np.minimum((rho[v, u] / (3 * mean)) ** sfpow, 40.0) * sfmask[vm, um] * fert[va, ua]
+            w = (tsp[cand] <= t) * np.clip(rho[v, u] / mean - sf_thresh, 0, 40.0) ** sfpow * sfmask[vm, um] * fert[va, ua]      # a parcel's chance: with the parcels' own crowding, stars per area rise as density to the 1 + sfpow
             w = w.astype(np.float64)
             if w.sum() > 0:
                 pc = cand[rng.choice(cand.size, per, p=w / w.sum())]
                 cx = np.r_[cx, x[pc]]; cy = np.r_[cy, y[pc]]; cvx = np.r_[cvx, vx[pc]]; cvy = np.r_[cvy, vy[pc]]; cz = np.r_[cz, z[pc]]
                 cm = np.r_[cm, ((1 - rng.random(per) * (1 - 300.0 ** -1.0)) ** (-1.0)).astype(np.float32)]
                 cb = np.r_[cb, np.full(per, t, np.float32)]
+                # a cloud that has borne a cluster is spent: its gas bears no more for a while (the newborn break it up)
+                mk = np.zeros((M, M), np.float32)
+                np.add.at(mk, (np.clip(((y[pc] + EXT) * pxk).astype(int), 0, M - 1), np.clip(((x[pc] + EXT) * pxk).astype(int), 0, M - 1)), 1.0)
+                mk = ndi.gaussian_filter(mk, spent_r * pxk) * (2 * np.pi * (spent_r * pxk) ** 2) > 0.3
+                hit = mk[np.clip(((y + EXT) * pxk).astype(int), 0, M - 1), np.clip(((x + EXT) * pxk).astype(int), 0, M - 1)]
+                tsp[hit] = t + spent * (0.5 + rng.random(int(hit.sum())))
         # the push of the newborn on the gas: outward from young clusters, and up out of the plane
         if feedback > 0 and cx.size and it % 2 == 0:
             age = t - cb; sel = age < 12.0
