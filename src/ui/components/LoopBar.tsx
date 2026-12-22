@@ -8,10 +8,11 @@ import { Icon } from './Icon.tsx';
 const SPEED_NAMES: Record<number, string> = { 0.25: '¼×', 0.5: '½×', 1: '1×', 2: '2×' };
 
 export function LoopBar({ clock }: { clock: StageClock }) {
-  useSyncExternalStore(clock.subscribe, () => `${clock.at}|${clock.length}|${clock.playing}|${clock.loop}|${clock.speed}|${clock.held}`);
+  useSyncExternalStore(clock.subscribe, () => `${clock.at}|${clock.length}|${clock.playing}|${clock.loop}|${clock.speed}|${clock.held}|${clock.ready}`);
   const { length, shown, playing } = clock;
   return (
     <div className="loop-bar" data-testid="loop-bar">
+      {clock.ready < 1 && <span className="loop-ready" data-testid="loop-ready">Many changes: smooth in a moment, {Math.floor(clock.ready * 100)} %</span>}
       <button className="primary icon-only" onClick={() => clock.play(!playing)} title={playing ? 'Pause' : 'Play'} aria-label={playing ? 'Pause' : 'Play'} data-testid="loop-play"><Icon name={playing ? 'pause' : 'play'} size={14} /></button>
       <button className={`small ${clock.loop ? 'on' : ''}`} onClick={() => clock.setLoop(!clock.loop)} aria-pressed={clock.loop} title="Again and again" data-testid="loop-loop"><Icon name="again" size={12} /> Loop</button>
       <input type="range" min={0} max={length} step={length / 1000} value={shown} aria-label="Through the change" title="Drag through the change"

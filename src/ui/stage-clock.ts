@@ -17,6 +17,9 @@ export class StageClock {
   speed = 1;
   /** Held by the hand on the slider. */
   held = false;
+  /** How much of a slow example's loop is there to be played (1: all, or none needed). */
+  ready = 1;
+  setReady(n: number): void { if (n !== this.ready) { this.ready = n; this.tell(); } }
   private listeners = new Set<() => void>();
   subscribe = (f: () => void): (() => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   private tell() { for (const f of this.listeners) f(); }

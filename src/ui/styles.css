@@ -2528,6 +2528,7 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .loop-bar input[type=range] { width: 200px; }
 .loop-bar select { width: auto; margin: 0; }
 .loop-bar button { margin: 0; white-space: nowrap; }
+.loop-ready { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 8px; display: flex; justify-content: center; font-size: 12px; color: var(--muted); }
 .loop-time { min-width: 72px; font-size: 12px; white-space: nowrap; }
 .look-hover { position: absolute; left: 0; top: 0; pointer-events: none; }
 .look-hover-tag { position: absolute; left: 0; top: 0; pointer-events: none; padding: 2px 8px; border-radius: 3px; background: var(--panel); border: 1px solid var(--line-strong); color: var(--text); font-size: 12px; white-space: nowrap; }

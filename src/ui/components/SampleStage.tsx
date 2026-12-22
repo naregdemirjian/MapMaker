@@ -12,12 +12,15 @@ import { stageClock, type StageClock } from '../stage-clock.ts';
 import { eventScene, sampleScene, sceneAt, scenePace, lookNow, maskOf, worldWithLook, type Scene } from '../look-samples.ts';
 import { BACKGROUNDS, PALE_LAND, changeSubject, lookedAt, stageSettings } from '../change-stage.ts';
 import { LoopBar } from './LoopBar.tsx';
+import { KeptFrames, SLOW_MS } from '../kept-frames.ts';
 
 /** A part of an example under the pointer: its key, its words, and what a press does. */
 export interface Under { key: string; words: string; press: () => void }
 /** An example as the stage plays it. `sig`: what it looks like, but for the moment. */
 export interface Example {
   sig: string;
+  /** Which example it is, whatever its look: how long it takes to draw is remembered by it. */
+  name: string;
   length: number;
   background: string;
   draw(ctx: CanvasRenderingContext2D, W: number, H: number, at: number): void;
@@ -33,7 +36,10 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
   useEffect(() => {
     const el = box.current!, c = canvas.current!, ctx = c.getContext('2d')!, last = document.createElement('canvas');
     let raf = 0, before = performance.now(), drawn = '', lit = '', kept = false, pointer: [number, number] | null = null, under: Under | null = null;
-    const times: number[] = [];
+    const times: number[] = [], film = new KeptFrames();
+    let slow = 0, slowFor = '', met = 0, filming = false, litAgain = 0;
+    // (The first two are slower than those after them: what is worked out once.)
+    const slowed = (ms: number) => { if (ms > 0 && ++met > 2) slow = 0.7 * slow + 0.3 * ms; };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - before) / 1000);
@@ -44,15 +50,23 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
       clock.setLength(ex.length);
       clock.tick(dt);
       const dpr = window.devicePixelRatio || 1, w = Math.round(W * dpr), h = Math.round(H * dpr), at = clock.shown, back = clock.returning;
-      const sig = `${ex.sig}|${w}x${h}|${at}|${back}`;
+      const draws = (g: CanvasRenderingContext2D, t: number) => { g.setTransform(dpr, 0, 0, dpr, 0, 0); try { ex.draw(g, W, H, t); } catch (e) { console.error(e); } };
+      // (One slow to draw, by its last pictures: played from pictures kept, see kept-frames.ts; held still, drawn as it is.)
+      if (slowFor !== ex.name) { slowFor = ex.name; slow = met = 0; filming = false; film.clear(); }
+      if (!filming && slow > SLOW_MS) filming = true; else if (filming && slow < SLOW_MS / 2) { filming = false; film.clear(); }
+      const filmed = filming && (clock.playing || clock.held), share = back > 0 ? 0 : at / ex.length;
+      if (filmed) { film.use(`${ex.sig}|${w}x${h}`, ex.length, w, h); slowed(film.more(share, w, h, (into, x) => draws(into.getContext('2d')!, x * ex.length))); }
+      clock.setReady(filmed ? film.share : 1);
+      const from = filmed ? film.at(share) : null;
+      const sig = `${ex.sig}|${w}x${h}|${from ? `kept ${from.i}` : at}|${back}`;
       if (sig !== drawn) {
         const t0 = performance.now();
         // (The last picture, over which the first one comes back.)
         if (back > 0 && !kept) { last.width = c.width; last.height = c.height; last.getContext('2d')!.drawImage(c, 0, 0); kept = true; } else if (back === 0) kept = false;
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
         if (el.style.background !== ex.background) el.style.background = ex.background;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        try { ex.draw(ctx, W, H, back > 0 ? 0 : at); } catch (e) { console.error(e); }
+        if (from) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.drawImage(from.pic, 0, 0, w, h); }
+        else { draws(ctx, back > 0 ? 0 : at); slowed(performance.now() - t0); }
         if (back > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - back; ctx.drawImage(last, 0, 0, w, h); ctx.globalAlpha = 1; }
         drawn = sig;
         times.push(performance.now() - t0);
@@ -60,10 +74,12 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
         (el as HTMLDivElement & { frameTimes?: number[] }).frameTimes = times;
       }
       const wants = pointer ? `${sig}|${pointer}` : '';
-      if (wants === lit) return;
+      if (wants === lit || (pointer && now < litAgain)) return;
       lit = wants;
+      const t1 = performance.now();
       const sh = sheet.current!, t = tag.current!;
       under = pointer && ex.under && back === 0 ? ex.under(pointer[0], pointer[1], W, H, at, sh) : null;
+      litAgain = now + 3 * (performance.now() - t1);
       sh.hidden = !under;
       t.hidden = !under;
       el.style.cursor = under ? 'pointer' : 'default';
@@ -78,7 +94,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     const move = (e: PointerEvent) => { pointer = place(e); }, off = () => { pointer = null; };
     const press = (e: PointerEvent) => { if (e.button === 0) under?.press(); };
     c.addEventListener('pointermove', move); c.addEventListener('pointerleave', off); c.addEventListener('pointerdown', press);
-    return () => { cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', off); c.removeEventListener('pointerdown', press); };
+    return () => { film.clear(); clock.setReady(1); cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', off); c.removeEventListener('pointerdown', press); };
   }, [clock]);
   return (
     <div className="sample-stage" ref={box} data-testid={testId}>
@@ -205,7 +221,7 @@ function changeExample(under: ReturnType<typeof underChange>, kept: { key: strin
   // (An event's own look comes from its world; under it lies the project's.)
   const base = sc.own ? projectChangeLook(w) : look;
   return {
-    sig, length: total, background: BACKGROUNDS.find((b) => b.id === stageSettings.background)!.color,
+    sig, name: sub.event ?? stageSettings.sample, length: total, background: BACKGROUNDS.find((b) => b.id === stageSettings.background)!.color,
     draw: (ctx, W, H, at) => { const view = viewOf(sc, W, H, fill); drawScene((drawer ??= new MapRenderer()), ctx, view, sc, base, seconds, at, land); drawPeaks(ctx, view, sc); },
     under: (x, y, W, H, at, sheet) => under(sig, sc, look, seconds, total, fill, x, y, W, H, at, sheet),
   };

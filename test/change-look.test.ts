@@ -9,6 +9,7 @@ import { setEventChangeLook, setProjectChangeLook } from '../src/domain/change-l
 import { DEFAULT_TRANSITIONS, TRANSITION_LOOKS, withTransitionLook } from '../src/presentation/sequence.ts';
 import { changeSetOf, eventChangeLook, followsProject, fullLook, movedAs, projectChangeLook, shotOwnLook, withProjectLook, withSet } from '../src/presentation/change-look.ts';
 import { FADE, REST_AFTER, REST_BEFORE, StageClock } from '../src/ui/stage-clock.ts';
+import { momentsOf, orderOf } from '../src/ui/kept-frames.ts';
 import { SAMPLES, SAMPLE_COLOURS, eventChange, eventScene, lookNow, maskOf, sampleScene, sceneAt, scenePace, worldWithLook } from '../src/ui/look-samples.ts';
 import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
@@ -126,4 +127,11 @@ test('a look only pointed at: seen on the stage\'s world, the project\'s own unt
   const mask = maskOf(alone, { look: 'blitz', set: {} });
   assert.deepEqual(mask.scene.world.all('entity').filter((e) => e.color === '#ffffff').length, 1);
   assert.equal(lookNow(mask.scene.world, ev.id).look?.set.front?.show, false);
+});
+
+test('a slow example\'s moments: thirty a second, fewer when long; coarse first, each once', () => {
+  assert.deepEqual([momentsOf(1.5), momentsOf(3), momentsOf(12)], [45, 90, 120]);
+  const o = orderOf(45);
+  assert.deepEqual(o.slice(0, 4), [0, 45, 8, 16]);
+  assert.deepEqual([...o].sort((a, b) => a - b), Array.from({ length: 46 }, (_, i) => i));
 });
