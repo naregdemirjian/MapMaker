@@ -131,3 +131,102 @@ Faults against the plan's own marks, found by the area's parent at 8397f92 and s
   the routine before, to 5e-14 of a cell), 4 to 12 times faster; letting go to picture 0.3 to 0.43 s.
 - A kept map's ground is unchanged; its look follows (hills on a kept town are fainter than at D8002).
 - **Guesses**: the looks on the user's own maps and screen; the four other colour themes and city maps not looked at.
+
+## D8015: sharp close-ups, part one: the ground drawn for the screen from near (22 December 2026)
+
+The user: "Build sharp close-ups". Close in, a flat map's land was a blur with straight-sided height lines over it:
+the picture is painted a pixel a cell and enlarged, and a region's cell is 500 m (four wheel notches in a cell is
+some 12 pixels wide, eight notches in some 60).
+
+- **What it is.** Where a cell is wider than two and a half of the screen's pixels, the view is laid with pictures
+  made for the screen: one smooth surface over the cells' heights (`render-engine/flat-fine.ts`) gives the height
+  and the slope at every pixel, for the colours, the shading and the sea alike. The height lines and the coast are
+  taken from the same surface every two pixels, so they are smooth and sit where the shading bends; the numbers on
+  them are moved onto them. From afar (and for every kept thing) nothing changes: no height is touched.
+- **What it gives and what it cannot.** It sharpens the light and the lines. It adds no shape: a cell is still
+  500 m on a region, and a brush smaller than a cell still cannot make a form (part two, finer heights).
+- **How.** Pictures of 256 pixels, kept between drawings; one missing is made in the drawing if 6 ms are left, else
+  in turns of 12 ms between drawings, the middle of the view first; the far picture and the near pictures of other
+  zooms stand in meanwhile (no flicker). Nothing is made while the wheel turns. Those just outside the view are
+  made when the view rests. Nearer than four pixels a cell they are made at half the screen's fineness and enlarged
+  smoothly (the surface bends too slowly for it to show; a view is made four times sooner). Where heights change (a
+  stroke under way, kept, undone) only the pixels round the change are made again. A picture made of the map
+  (poster, parts sent out) gets them all at once: **`colours` and `shading` come out sharp too**.
+- **Besides, a stroke lands sooner**: the far picture of the stroke under way is handed on to the kept ground and
+  only the stroke's cells are painted again (the whole picture before, at both ends of every stroke); from near
+  only every fifth of the cells' lines is worked out (for the numbers). The colours by height come from a table.
+- **Measured** in the test browser at 1,916 × 1,118 (`kit/tour11.mjs`, the same land by a fixed seed; before → after):
+  moving the map 4 notches in, frames 17 ms, nine in ten under 20 → 23; 8 notches in 17 → 18; zooming in four
+  notches, nine in ten under 25 to 46 → 30 to 58; a piece of a live stroke 11 → 14 ms, nine in ten under 38 → 39;
+  **letting a stroke go 262 → 153 ms**; sharp 0.16 to 0.27 s after the wheel rests. A near picture takes 4.4 ms.
+  The whole map from afar: 99.5 in 100 pixels the same, the rest one step of 255 off (the table).
+- **Checked in the app, in pictures** (`built/sharp-near-*.jpg`): Island and Landscape at 500 × 350 km, Landscape at
+  40 × 30 and 4 × 3 km, at 4 and 8 notches in, Terrain and Light terrain; the whole maps from afar; the four other
+  colour themes, the two parts sent out and a city map with ground (`kit/tour12.mjs`). 1,730 tests pass.
+- **Tried and not kept**: a surface through every cell's height (it showed each cell-to-cell jag of a slope as a
+  row of teeth; the one kept evens them, and rounds a single cell that stands out by up to a third); near pictures
+  at the screen's full fineness everywhere (four times the work for no visible gain); making within a drawing while
+  zooming (zooming a third slower).
+- **A fault it uncovers, not mended here**: the starts' land (Island, Landscape) has straight north-south and
+  east-west edges and squares from far to near: they are in the heights (the making's noise goes by a square grid),
+  and seen sharply they show. Mended next for land made from then on (D8016).
+- **Guesses**: speeds on the user's computers (their screens draw pictures by the graphics card; the test browser
+  does not); a screen of twice the fineness makes four times the pictures (still under half a second by the numbers).
+
+## D8016: land made without the grid's squares (22 December 2026)
+
+Found while building D8015: the starts' land (Island, Landscape and the others) and what the builders and rough
+brushes add had straight north-south and east-west edges, squares and level lines, at every size. Drawn sharply
+from near they were plain to see; from afar they showed as blocky ranges.
+
+- **Cause**: the noise the land is made of drew a height by lot at each corner of a square grid and joined them: it is
+  level across every grid line, so every form lay along the grid.
+- **Mend**: the same noise now draws a slope at each corner (the usual way for made land); nothing lies along the
+  grid. One routine (`noise` in `flat-ground.ts`); its users and their settings are unchanged.
+- **What changes**: only land made from now on (a start, a builder's stroke, a rough brush, Land and Sea edges).
+  **Kept maps are untouched**: their heights are kept, not made again. The same variant number gives another land
+  than before.
+- **Checked** in the app with the same seed, before and after (`built/land-without-squares-far.jpg`, `-near.jpg`):
+  Island and Landscape at 500 × 350 km, Landscape at 40 × 30 and 4 × 3 km; whole maps as calm and as coloured as
+  before; no straight edges from near. Heights by number (1,000 × 700 cells, two seeds, five starts): highest, lowest
+  and the share of land the same to a few in 100; "Open ground" spreads a third less (52 for 78 m). 208 tests pass.
+- **Not done**: land kept before keeps its squares (to lose them a start is made anew). The cell-to-cell jags
+  along steep crests remain in the heights (the near drawing evens them).
+
+## D8017: finer heights where you work from near (22 December 2026)
+
+Step 9, part two. A flat map's ground is a million cells whatever its size (500 m a cell on a region of 500 × 350
+km). A brush smaller than a few cells could only make blobs of the cells' size, however near the view.
+
+- **Numbers first.** Finer cells for the whole map: 8 times finer is 45 million cells (180 MB of heights, some
+  540 MB while a stroke is drawn, 240 MB saved): no. 2.5 times finer is 6 times the cells, everything on the whole
+  map 6 times slower, for little gain: no. **Finer only where worked, in tiles: yes.** A tile is 22 KB kept (44 KB
+  in the project's file); tried in the app with 1,000 tiles laid in (all of 125 × 125 km of a region worked finely):
+  the project's file 52 MB for 8, memory the same, the heights made again in 25 ms as before.
+- **Built**: seen from near (a cell 6 pixels wide and more, about 4 wheel notches in on a region) with a brush
+  under 4 cells in radius, a stroke works on cells **8 times finer** over the part in view. Kept, it is shared out:
+  each cell of the map takes the mean of what was added over it (so from afar, and for waters, the 3D view and
+  what is sent out, the change is there as far as cells hold it); the finer cells keep the rest. The surface drawn
+  from near (D8015) is the cells' surface and the finer cells' laid over it, as smooth. Every brush works so.
+  A wide brush, a view from afar, or a stroke "from a year" work on the map's cells, as they always did.
+- **Kept how**: rows of the ground's own table under the map's name with an ending of their own (as the ground by
+  year is): **no change of the project's format**, older projects open as they are, a map never worked finely holds
+  nothing new and its land is the same to the metre. They are copied and deleted with the map and go into a
+  start saved of it. A fine stroke is one step of Undo.
+- **Checked in the app** (`kit/tour13.mjs`; `built/finer-near-*.jpg`): the same three strokes (a ring, a zigzag
+  cut, a row of hills) before and now, at 8 notches, on Island 500 × 350 km, Landscape 40 × 30 and 4 × 3 km and a
+  city map; from 4 notches, from afar, in Light terrain; after Undo and Redo and after the project is closed and
+  opened: the same heights to the thousandth of a metre. Speeds (Island region, test browser): drawing a fine
+  stroke 17 ms a frame (33 at most); letting go 0.12 to 0.21 s; the press that begins one about 50 ms; moving,
+  zooming, a wide live stroke and its letting go as before D8017 (`kit/tour11.mjs`: 17, 17 and 13 ms a frame,
+  0.16 s). 1,734 tests pass (`test/flat-finer.test.ts`).
+- **Limits, plainly**: one finer level (a shape under some 3 finer cells, 190 m on a region, cannot be made;
+  nearer than about 11 notches a finer cell is itself wide, drawn smooth, not sharp-edged). The picture from afar,
+  lakes and rivers, spot heights, the 3D view and game files go by the map's cells: they see a fine shape's mean,
+  not its form (a narrow cut below the sea shows as water from near only). A wide brush that levels, smooths,
+  terraces or paints land or sea takes the finer heights under it away; a new start or a height picture takes
+  all. Level from near leaves up to a quarter of a one-cell spike after one pass. A map whose ground's cell size
+  is changed keeps its finer rows untouched (as its cells are: not looked into here).
+- **Guesses**: speeds on the user's computers; a very large screen (over 6 million finer cells in view at the
+  least nearness) falls back to the map's cells without saying so.
+- **Not kept**: none tried and dropped beyond the two ways above, on paper.

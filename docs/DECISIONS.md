@@ -61,6 +61,35 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D670. Plan mode, stage 5: a plan put into the project, and as a guide while working (22 December 2026)
+
+**Files of other areas touched:** the Timeline (area 10: the planned rows may stand under the tracks in Work too; one way, `barOn`, to
+ask what lies under the mouse) and `commands.ts` (three functions opened to be used inside another change, `renameIn` beside them).
+
+**Why**: D662, sections 6 and 8: what is planned goes into the project only when the user says so, and then without drawing it again.
+
+**What it is**: "Put into the project" (right click on the map; on a note; the notes' menu): what the note's map shows becomes one
+event at its date: who holds what, the new countries, other names from that date on. The note's first line is the event's name (a long
+one cut at its first sentence or a word), the whole its text. A planned event becomes an ordinary one, its date a year where a year was
+meant. The window turns to Work with the event chosen; one Ctrl+Z takes all of it back; the note stays as it is. "Show the plan while
+working" (the notes' menu; View › Guides: the plan): the planned borders, arrows, words and events, faint, over the map and the
+timeline worked on, never in the mouse's way, never in a picture, a film or an export.
+
+**How** (`src/domain/plan-into.ts` the rules, `src/ui/plan/{into,guide}.ts`, `PlanGuide.tsx`): the note's outlines are cut into the
+project's own parcels by the same function that cut them into the plan's copy, and who holds each parcel is asked of the same rules
+(`cutLands`, `beforeOn`, `ownersOn` in `plan-map.ts`): the project then holds just what the note shows. Only what differs is written,
+one change for each country that gains. A country of the plan has the same number in the project: put in twice there is nothing to do,
+and a later note begun with the same map adds what is new in it. Of several events at one moment this one counts last. A colour has no
+date in the app: it changes at every date, and that is said. Locked countries neither gain nor lose, as everywhere. The guide's borders
+are worked out at the turn to Work, on the copy Plan has at hand; not after every change (the copy takes 0.25 s for 1,000 parcels), so
+that they stay while the real ones are drawn along them.
+
+**A fault of the whole app found and mended**: "Unlock and apply" unlocked a country but never made the change again.
+
+**Checked**: 8 tests (parcel by parcel against the note's map, also on many plans by lot; one step back gives the very same project) and
+with the mouse: from the map, from a note at another date, twice, a locked country, a map of coasts only, a planned stretch of years,
+the guide on the map, on the Timeline page and in History's low timeline.
+
 ### D669. Plan mode, stage 4: planned events on the timeline (22 December 2026)
 
 **Files of other areas touched:** the Timeline (area 10: its drawing cut off above the planned rows in Plan, its mouse there, names'

@@ -247,8 +247,9 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   const presence = new Presence();
   // (D11000) Saving online: a project open in a window is not replaced under it; what changed goes online every ten
   // minutes while Map Maker runs (and as it quits, and whenever the Projects window is looked at).
-  const online = new OnlineSaving(registry, (id) => presence.others(id, '') > 0);
-  setInterval(() => { online.saveChanged(); }, 10 * 60_000).unref();
+  // (D11002) And a project goes online by itself two minutes after it was last written to (`touched`, `tick`).
+  const online = new OnlineSaving(registry, (id, but = '') => presence.others(id, but) > 0);
+  setInterval(() => { void online.tick(); }, 15_000).unref();
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
   const stills = new Map<string, StillJob>();
 
@@ -371,17 +372,24 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
     }
     // (D11000) Saving online: what is so, the drives found on this computer, and the things to do.
     if (parts[1] === 'online') {
-      if (parts.length === 2 && method === 'GET') return send(res, 200, { ...online.status(), drives: findDrives().map(({ id, name }) => ({ id, name })) });
+      if (parts.length === 2 && method === 'GET') return send(res, 200, { ...(await online.status()), drives: findDrives().map(({ id, name }) => ({ id, name })) });
+      // (D11002) What is being carried now (answered at once, also while a large project is on its way).
+      if (parts[2] === 'doing' && method === 'GET') return send(res, 200, { doing: online.doing });
+      // (D11002) One project's state, for the window that has it open.
+      if (parts[2] === 'project' && method === 'GET') return send(res, 200, await online.project(url.searchParams.get('name') ?? ''));
       if (parts.length === 3 && method === 'POST') {
-        const body = await json<{ drive?: string; folder?: string; name?: string }>(req);
+        const body = await json<{ drive?: string; folder?: string; name?: string; window?: string; on?: boolean; force?: boolean }>(req);
         const name = String(body.name ?? '');
-        if (parts[2] === 'connect') return send(res, 200, online.connect({ drive: body.drive, folder: body.folder }));
-        if (parts[2] === 'disconnect') return send(res, 200, online.disconnect());
-        if (parts[2] === 'sync') return send(res, 200, online.sync());
-        if (parts[2] === 'save') { online.save(name); return send(res, 200, online.status()); }
-        if (parts[2] === 'get') { const got = online.get(name); return send(res, 200, { ...online.status(), got: got.name }); }
-        if (parts[2] === 'remove') { online.removeOnline(name); return send(res, 200, online.status()); }
-        if (parts[2] === 'forget') { online.forget(name); return send(res, 200, online.status()); }
+        if (parts[2] === 'connect') return send(res, 200, await online.connect({ drive: body.drive, folder: body.folder }));
+        if (parts[2] === 'disconnect') return send(res, 200, await online.disconnect());
+        if (parts[2] === 'sync') return send(res, 200, await online.sync());
+        // (`force`: over another computer's save, the user's choice when both had changed.)
+        if (parts[2] === 'save') { await online.save(name, body.force === true); return send(res, 200, await online.status()); }
+        // (`window`: the window that asks has it open, and reads it again afterwards.)
+        if (parts[2] === 'get') { const got = await online.get(name, typeof body.window === 'string' && /^[\w-]{1,40}$/.test(body.window) ? body.window : undefined); return send(res, 200, { ...(await online.status()), got: got.name }); }
+        if (parts[2] === 'remove') { await online.removeOnline(name); return send(res, 200, await online.status()); }
+        if (parts[2] === 'forget') { await online.forget(name); return send(res, 200, await online.status()); }
+        if (parts[2] === 'auto') return send(res, 200, await online.setAuto(name, body.on !== false));
       }
     }
     if (parts[1] === 'choose-folder' && method === 'POST') {
@@ -438,6 +446,8 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
 
     const id = parts[2];
     const action = parts[3];
+    // (D11002) Something is written to this project: it goes online by itself once that stops for two minutes.
+    if (method !== 'GET' && action !== 'presence') online.touched(id);
     if (action === 'recover' && method === 'POST') return send(res, 200, registry.recover(id));
     if (action === 'recover' && method === 'GET') return send(res, 200, { backup: registry.recoverPreview(id) });
     // What the projects page does to a project, without opening it for work (no backup taken on the way).

@@ -193,10 +193,17 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => {
-    online.saveChanged(); // (D11000) what changed goes online before Map Maker quits
-    registry.closeAll(true);
-    server.close();
+  // (D11000, D11002) What changed goes online before Map Maker quits: the quitting waits for it (half a minute at
+  // most: the rest goes next time), then the projects are closed as before.
+  let leaving = false;
+  app.on('will-quit', (e) => {
+    if (leaving) return;
+    leaving = true;
+    e.preventDefault();
+    const end = () => {
+      try { registry.closeAll(true); server.close(); } finally { app.exit(0); }
+    };
+    void Promise.race([online.saveChanged(), new Promise((r) => setTimeout(r, 30_000))]).then(end, end);
   });
 
   // (D610, continuity-20) No menu bar on Windows and Linux (the top bar is the app's menu); on a Mac the standard app,

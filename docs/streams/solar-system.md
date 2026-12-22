@@ -6,8 +6,8 @@ Branch `claude/solar-system` · decisions in `docs/streams/solar-system-decision
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: **the side-by-side view laid out anew (D5000): done and joined.** Nothing else started; the next
-  number is D5001.
+- 22 December 2026: **the side-by-side view laid out anew (D5000)** and **the orbits true to scale set right (D5001): done
+  and joined.** Nothing else started; the next number is D5002.
 - Waits for the user: nothing.
 
 ## What the user asked for
@@ -22,13 +22,15 @@ In the user's words, added to as they give the tasks.
   bit buggy. Check it out, like it rotates over the wrong thing. In many instances, things like mercury and other planets
   overlap each other, especially going into the sun. So the side by side view of the solar system needs a bit of an
   overhaul. Make sure it looks perfect." Done: D5000.
+- 22 December 2026, told that planets closed in on are drawn too large in the Orbits view with true sizes, and asked whether
+  to set that right too: "Correct the orbits". Done: D5001.
 
 ## What is yours
 
 `src/space/solar.ts`, `solar-row.ts`, `row-drawing.ts`, `row-names.ts`, `own-system.ts`, `planet-photos.ts`, `exoplanets.ts`,
 `sky-look.ts`;
 `src/domain/own-system.ts`; `src/ui/components/SolarRow.tsx`, `OwnSystem.tsx`, `SkyLook.tsx`; `src/ui/own-drag.ts`;
-`data/solar-textures/`; `test/solar`, `solar-row`, `own-system`, `own-drag`, `planet-photos`, `exoplanets`, `sky-look`, `space`.
+`data/solar-textures/`; `test/solar`, `solar-orbits`, `solar-row`, `own-system`, `own-drag`, `planet-photos`, `exoplanets`, `sky-look`, `space`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -60,3 +62,6 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - The row's camera is kept under `<map>#row` (`#rowpreview` on the Timeline page), beside the orbits'.
 - In a shot the row is the map's own layout; while working, a view kept on this computer (D498).
 - To look at every setting of the row and be told what overlaps: `docs/research/solar-system/kit/row.mjs` (its head says how).
+- **The orbits (D5001)**: a line of an orbit starts at its body (`orbitTurns`): draw any new one so, or it passes the body by
+  when closed in on. True to scale (`Star.radius`), how large a body is on the screen comes from `trueRadius` alone, and what is
+  drawn round or beside it from `DrawnStar.disc`. To measure it in the app: `kit/orbits.mjs`.

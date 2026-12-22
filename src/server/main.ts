@@ -38,11 +38,17 @@ function listen(p: number, attempts = 10) {
   });
 }
 
+let leaving = false;
 const shutdown = () => {
-  online.saveChanged(); // (D11000) what changed goes online before Map Maker quits
-  registry.closeAll(true);
-  server.close();
-  process.exit(0);
+  if (leaving) return;
+  leaving = true;
+  // (D11000, D11002) What changed goes online before Map Maker quits (half a minute at most: the rest goes next time).
+  const end = () => {
+    registry.closeAll(true);
+    server.close();
+    process.exit(0);
+  };
+  void Promise.race([online.saveChanged(), new Promise((r) => setTimeout(r, 30_000))]).then(end, end);
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
