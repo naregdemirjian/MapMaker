@@ -3,6 +3,47 @@
 Newest first. One line is enough for a small thing: the number, the date, what was changed and where. The first
 entry is D11000. The rules: `docs/STREAMS.md`.
 
+### D11002. Saving online goes by itself, with a switch in each project (22 December 2026)
+
+**Why.** The user: "a toggle in the actual project that just automatically online backup"; on for every project.
+D11000 saved only when the Projects window was looked at, every ten minutes, and as the app quit.
+
+**What the user sees.** A small cloud beside the open project's name (every screen's top bar): saved, not yet
+online, saving, switched off, drive not found. Its click: "Save online now", "Save online automatically" (the
+project's own switch; also on a tile's right click) and "Online saving…"; the same three lines in File. A project
+goes online two minutes after its last change (ten at the latest, in a pause of the work), when it is closed, when
+the Projects window is opened, and as Map Maker quits (the quitting waits, half a minute at most). A project opened
+from the Projects window first takes a newer online save of itself. A newer save that comes while the project is
+open: a line at the top with "Load it"; changed on both computers: a line with "Keep this computer's" and "Keep the
+online one"; still arriving: a line that says so. Nothing is ever replaced unasked; what is replaced is backed up.
+
+**How.** `online.ts` rewritten. Every request that writes to a project tells it (`touched`); a look every 15 seconds
+saves what has been quiet long enough (`tick`). Fingerprints and copies are made a piece at a time, one thing after
+another, and how far is told: the service is not held up. A stamp names the saves it was made from (`history`):
+another save not made from this computer's is "both changed", never taken silently; a save is refused where it would
+replace another computer's unasked. The marks: the newest step and the newest that counts, with their times (found at
+once; counting every step took 90 ms on a history of 400 MB), every version's row, the small files' contents; kept
+planets have a mark of their own: they send a project online but are never "changed here". A save under way leaves a
+small file in the project: its own unfinished save a computer makes again, another's half-arrived save it leaves
+alone. The database is copied on this computer first, then carried (not when it is the same); putting in place is
+tried again for ten seconds (Windows: a file another program reads). A fetch is held whole, then put in place in one
+go. The switch is a small file in the project's folder: this computer's alone.
+
+**Files.** Mine: `src/server/online.ts`, `src/ui/online-now.ts`, `src/ui/components/OnlineCloud.tsx`,
+`OnlineSaving.tsx`, `test/online-saving.test.ts`. Shared, small: `http.ts`, `server/main.ts`, `desktop/main.ts`
+(quitting waits), `store.ts` (`beforeOpen`: a field and one line in `switchProject`), `commands.ts` (three commands),
+`shell/Bars.tsx` (one line), `api.ts`, `ProjectsPage.tsx`, `styles.css`. **The Star maps area's**
+`star/StarPanels.tsx`: one line and its import (the cloud in that screen's top bar).
+
+**Checked.** `test/online-saving.test.ts` (8); type check, `npm test`, build; two copies of the app and a pretend
+Google Drive in the test browser: looking changes nothing; a change shows "not yet online" in 6 s and goes by itself
+after 126 s; closing saves at once; the other computer fetches before it opens; "Load it"; both changed, each choice;
+the switch; drive not found; the star map screen; the plain service saves as it quits (`auto-*.png` beside D11000's).
+**Not checked.** A real Mac, Windows computer and Google Drive; the desktop app's own quitting (Electron cannot run
+here). **Known.** Each save carries the whole database again. "Saved online" means in the drive's folder: the drive's
+program then sends it. Moving to the other computer before a save has arrived opens the older state there: a change
+then makes "both changed", and the user chooses.
+
 ### D11001. A copy of a project takes its pictures, kept planets and linked files (22 December 2026)
 
 "Save a copy elsewhere" (D614) and Duplicate copied the database, versions and small files, but not the project's

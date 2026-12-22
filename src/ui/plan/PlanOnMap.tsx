@@ -8,7 +8,7 @@ import { labelFont } from '../../render-engine/label-style.ts';
 import { store } from '../store.ts';
 import { mapHere, type Look } from './ground.ts';
 import { bowOn, carriedAt, frameNow, inkNow, liveLine, setOver, shut, useHand, wordAt, written, type Lit } from './map-hand.ts';
-import { arrow, INK, stroke, trace, UNDER } from './paint.ts';
+import { arrow, INK, stroke, trace, traceOn, UNDER } from './paint.ts';
 import { usePlanPart } from './plan.ts';
 import { useSides, writeOn } from './turn.ts';
 
@@ -27,16 +27,7 @@ function light(c: CanvasRenderingContext2D, view: View, lit: Lit, look: Look | n
     if (mask) { c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0, mask.width, mask.height); c.globalCompositeOperation = 'source-over'; }
   }
   if (lit.kind === 'border') {
-    c.beginPath();
-    for (const line of lit.lines) {
-      let on = false;
-      for (const [lon, lat] of line) {
-        const p = lonLatToScreen(view, lon, lat);
-        if (p) { if (on) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
-        on = !!p;
-      }
-    }
-    stroke(c, UNDER, 5.5); stroke(c, INK, 3);
+    traceOn(c, view, lit.lines); stroke(c, UNDER, 5.5); stroke(c, INK, 3);
   }
 }
 

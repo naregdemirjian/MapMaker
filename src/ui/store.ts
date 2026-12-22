@@ -2473,8 +2473,12 @@ export class AppStore {
     // (D502, continuity-6, longwork-30) Long jobs of the open project under way: asked first.
     if (!(await leaveProjectOk(this.projectId, 'Opening another project'))) return;
     if (this.projectId) this.closeProject();
+    // (D11002) A newer online save of it comes first (and may bring a new name).
+    if (this.beforeOpen) id = await this.beforeOpen(id).catch(() => id);
     await this.openOrRecover(id);
   }
+  /** (D11002) A project about to be opened from the Projects window (online-now.ts): the name it opens under. */
+  beforeOpen: ((id: string) => Promise<string>) | null = null;
   /** (dialogs-76) A version kept at once (Ctrl+S), named after the last change, as Versions and backups names one left unnamed. */
   async keepVersionNow(): Promise<void> {
     const id = this.projectId;
@@ -2875,7 +2879,8 @@ export class AppStore {
       } catch { /* no land to outline here */ }
       const again = !this.gesture && r.diffs.length ? () => {
         this.undo();
-        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+        // (D670) What unlocking gives back is nothing, as a refusal does: said here, or the change was never made again.
+        this.queue = this.queue.then(() => { if (this.execute((w) => ({ ...setLocked(w, ids, false), result: true }))) this.execute(fn); });
       } : null;
       this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }
