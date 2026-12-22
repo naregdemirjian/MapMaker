@@ -5565,6 +5565,9 @@ export class MapRenderer {
     this.lastGlobe = { picture: [pw, ph], perRad, round: reuse && last ? last.round : area.round, ms: performance.now() - started, reused: reuse || !upload };
   }
 
+  /** (D1012) The kept pictures let go (the globe's map has left the page); the next frame is drawn as the first. */
+  letKeptGo(): void { this.kept.clear(); this.keptWhere.clear(); this.keptFills = null; }
+
   /**
    * (D445) Names placed on flat pictures drawn with `textsApart` (each by a renderer of its own: `from`), drawn upright
    * over a sphere drawn elsewhere (the Globe studio), as renderGlobe draws them over its own. For each source,

@@ -361,7 +361,9 @@ export function GlobeLookPanel() {
   const { settings: s, map, invented, looks, scope, stats } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
-  const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || k === 'world' || s[k] === d[k]);
+  // (How the globe is shown is chosen over it, by map: D1013. The rest is reset here.)
+  const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || k === 'world' || k === 'mapLook' || s[k] === d[k]);
+  const reset = () => { const { time: _t, speed: _s, quality: _q, world: _w, mapLook: _l, ...look } = d; set(look); };
   const onMap = s.mapLook !== 'photo';
   const earth = s.world === 'earth', own = s.world === 'invented';
   const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
@@ -441,7 +443,7 @@ export function GlobeLookPanel() {
         <KeptLooks looks={looks} />
       </Section>}
       <div className="globe-foot">
-        <button className="small" disabled={atDefault} onClick={() => set({ ...d, time: s.time, speed: s.speed, quality: s.quality, world: s.world })} data-testid="globe-look-reset">{own ? 'Reset the look' : 'Back to the photo’s look'}</button>
+        <button className="small" disabled={atDefault} onClick={reset} data-testid="globe-look-reset">{own ? 'Reset the look' : 'Back to the photo’s look'}</button>
       </div>
     </div>
   );
