@@ -12,7 +12,7 @@ shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march7(W, H, cam, zw, old2d, dust, hii, haze, hcw, hcb, P, oldcol, bulgecol, hiia, hiib, KAP, dbox, hbox):
+def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, bulgecol, hiia, hiib, KAP, dbox, hbox):
     out = np.zeros((H, W, 3), np.float32); pink = np.zeros((H, W, 3), np.float32); hz = np.zeros((H, W, 3), np.float32); ext = 20.0
     hzo, Lb, rb, q, Ld, Lbar, bl, bax, cb, sb, scat, bz = P
     for j in nb.prange(H):
@@ -45,6 +45,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, hcw, hcb, P, oldcol, bulgecol,
                         eb += Lbar * 1.9 * math.exp(-2.1 * s2 ** 0.45) * cz * cz * 0.2 / hb
                 wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
                 j0 = e * (oldcol[0] * (1 - wo) + 0.74 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.87 * wo) + eb * bulgecol[1]; j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
+                gold = math.exp(-R2 / 9.0); j1 *= 1 + 0.03 * gold; j2 *= 1 - 0.14 * gold
                 rho = 0.0; g = 0.0
                 if abs(zl) < 0.42 and R2 < ext * ext:
                     rho = dustat(dust, x - dbox[0], y - dbox[1], zl, dbox[2]); g = dustat(hii, x - hbox[0], y - hbox[1], zl, hbox[2])
@@ -52,9 +53,9 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, hcw, hcb, P, oldcol, bulgecol,
                 w0 = T0 * ds * (0.5 + 0.5 * a0); w1 = T1 * ds * (0.5 + 0.5 * a1); w2 = T2 * ds * (0.5 + 0.5 * a2)
                 L0 += w0 * j0; L1 += w1 * j1; L2 += w2 * j2
                 if abs(zl) < 0.36 and R2 < ext * ext:                 # the haze of older stars, 90 pc thick
-                    n = bil(haze, x, y, ext) * math.exp(-0.5 * (zl / 0.09) ** 2) / 0.2256
+                    n = bil(haze, x, y, ext) * math.exp(-0.5 * (zl / 0.09) ** 2) / 0.2256; b2 = bil(stream, x, y, ext) * math.exp(-0.5 * (zl / 0.06) ** 2) / 0.1504
                     k = min(max((math.sqrt(R2) - 3.0) / 6.0, 0.0), 1.0); k = k * k * (3 - 2 * k)
-                    N0 += w0 * n * (hcw[0] * (1 - k) + hcb[0] * k); N1 += w1 * n * (hcw[1] * (1 - k) + hcb[1] * k); N2 += w2 * n * (hcw[2] * (1 - k) + hcb[2] * k)
+                    N0 += w0 * n * (hcw[0] * (1 - k) + hcb[0] * k) + w0 * b2 * 0.74; N1 += w1 * n * (hcw[1] * (1 - k) + hcb[1] * k) + w1 * b2 * 0.88; N2 += w2 * n * (hcw[2] * (1 - k) + hcb[2] * k) + w2 * b2
                 if g > 0:                      # thin glow rose, dense glow salmon
                     f = g / (g + 25.0)
                     M0 += w0 * g * (hiia[0] * (1 - f) + hiib[0] * f); M1 += w1 * g * (hiia[1] * (1 - f) + hiib[1] * f); M2 += w2 * g * (hiia[2] * (1 - f) + hiib[2] * f)
@@ -65,32 +66,34 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, hcw, hcb, P, oldcol, bulgecol,
 
 
 HIIA = np.array([1.0, 0.38, 0.56], np.float32); HIIB = np.array([1.0, 0.54, 0.56], np.float32)          # M51's, M83's and the reference's pink, measured, is this pale
-SHARP_OVER, SOFT_KPC, SOFT_LEAST = 20.0, 0.04, 0.012    # as kit4's camera; close in, the light of the many faint stars runs together over 12 pc
-GAINS = dict(old=0.45, stars=2.0, hii=1.6)
-A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118)
+SHARP_OVER, SOFT_KPC, SOFT_LEAST = 30.0, 0.045, 0.012    # as kit4's camera; close in, the light of the many faint stars runs together over 12 pc
+GAINS = dict(old=0.45, stars=2.4, hii=1.6)
+CAM7 = dict(toe=0.4, hl=0.6)                            # a faint sky, as photographs have; the brightest light goes to white
+BULGE = np.array([1.0, 0.85, 0.56], np.float32)
+A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118, sharp=1.3, clip=300.0)
 
 
-def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0)):
+def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0), sharp=1.3, clip=300.0):
     camv, W, H = glx.camera(incl=incl, az=az, width_kpc=h * W / H, W=W, H=H, target=target); d = G['d']; scale = camv[12]
     P = np.array([d['hz_old'], 2.2 * d['bulge'], d['bulge_r'], d['bulge_q'], 1.3 * 1.6, 1.6 * d['bar'], d['bar_len'], d['bar_axis'], math.cos(math.radians(d['bar_angle'])), math.sin(math.radians(d['bar_angle'])), 0.0, 0.45], np.float32)
     db = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); hb = np.array(G.get('hbox', (0, 0, 20.0)), np.float32)
     hc = G.get('haze_col', (np.ones(3, np.float32),) * 2)
-    old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, glx.BULGECOL, HIIA, HIIB, glx.KAPPA, db, hb)
-    s = G['stars']; soft = s['lum'] < SHARP_OVER; o = []
+    old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), G.get('stream', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, BULGE, HIIA, HIIB, glx.KAPPA, db, hb)
+    s = G['stars']; lum = np.minimum(s['lum'], clip); soft = lum < SHARP_OVER * min(1.0, h / 36) ** sharp; o = []          # the nearer the view, the fainter the stars it parts from the glow
     for sel in (soft, ~soft):
-        a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], s['lum'][sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, glx.KAPPA, a, db); o.append(a)
+        a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], lum[sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, glx.KAPPA, a, db); o.append(a)
     sp = max(0.5, max(SOFT_KPC * h / 36, SOFT_LEAST) / scale)                # the soft mottle follows the view's nearness
     z = np.zeros_like(old); return dict(old=old, old_p=z, hii=pink, hii_p=z, stars=hz + ndi.gaussian_filter(o[0], (sp, sp, 0)), stars_p=o[1])
 
 
 def main(name, tag, kv):
-    a = dict(A); g = {}; c = {}; gk = {}
+    a = dict(A); g = {}; c = dict(CAM7); gk = {}
     for s in kv:
         k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in GAINS else gk if k in make7.F7 else c)[k] = v
     G = pickle.load(open(look4.O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}          # a kept galaxy seen with the kit's settings of today
     if 'light' in G: make7.relight(G, G['K'])
     if a['half'] > 0: G = make7.local(G, a['tx'], a['ty'], a['half'], a['N'])
-    L = expose(G, a['incl'], a['az'], a['h'], a['W'], a['H'], (a['tx'], a['ty'], 0)); np.savez(look4.O + 'L4_%s_%s.npz' % (name, tag), **L)
+    L = expose(G, a['incl'], a['az'], a['h'], a['W'], a['H'], (a['tx'], a['ty'], 0), a['sharp'], a['clip']); np.savez(look4.O + 'L4_%s_%s.npz' % (name, tag), **L)
     im, _ = look4.dev(name, tag, {**GAINS, **g}, c, suffix='_' + tag); return im, g, c, a
 
 

@@ -8,23 +8,23 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.5, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_swirl=0.4, fl_width=0.05, fl_bend=0.3, fl_marg=0.7,
+    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=-0.25, fl_most=0.55, fl_wand=0.8, fl_z=1.0, fl_small_first=1, fl_swirl=0.8, fl_width=0.0, fl_bend=0.3, fl_marg=0.7,
     fl_life=20.0, fl_life_pow=0.2, fl_strain=0.95,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.015, fl_warm=0.5, fl_warm_L=0.18, fl_warm_cell=0.02,
+    fl_soft=0.008, fl_warm=0.5, fl_warm_L=0.18, fl_warm_cell=0.02,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
-    lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.4,
+    lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell only
-    kappa=0.12,
+    kappa=0.17,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.4, pk_steep=0.9, pk_least=2.0, pk_age=8.0, pk_hollow=0.8, pk_cap=2.0, hz_points=0.12,
-    lane_in=0.3, lane_share=0.0, floor=0.8,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.42, pk_steep=1.1, pk_least=2.0, pk_age=8.0, pk_hollow=0.8, pk_cap=3.0, hz_points=0.12, complexes=0.5, stream=0.7, bay=0.42, bar2=3.0,
+    lane_in=0.3, lane_share=0.0, floor=1.0,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
-    mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.95, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.0, vary=0.6, gap=0.5,
+    mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), lit_m=(0.95, 0.95, 0.98, 1.05, 1.3, 1.6, 1.9, 2.4, 3.2, 4.5),
-    comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.1, young_col=(0.60, 0.84, 1.0), gen_col=(0.80, 0.90, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
+    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(0.95, 1.05, 1.1, 1.05, 1.25, 1.45, 1.7, 2.0, 2.5, 2.8),
+    comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -47,7 +47,7 @@ def laneflow(K, N, seed, F):
     return DX.reshape(N, N), DY.reshape(N, N)
 
 
-_F = {}; _comp = make5.composition; _stars6 = make6.stars6
+_F = {}; _comp = make5.composition
 
 
 _n1 = found.noise1
@@ -104,7 +104,7 @@ def up(a, N):
 
 def composition7(K, N, seed):
     M = int(K['comp_n']); K2, lay = more_courses(K, seed); found.mw_strands = lambda: lay
-    F = _comp(K2, M, seed); f = np.exp(np.minimum(F['Rw'], 22) / F['hR'] * (1 / 1.8 - 1 / K['gas_scale']) - 8.0 / F['hR'] * (1 / 1.8 - 1 / K['gas_scale'])); F['sig'] = F['sig'] * (f * sm((19.0 - F['Rr']) / 7.0)).astype(np.float32)          # thins out before the map ends
+    F = _comp(K2, M, seed); f = np.exp(np.minimum(F['Rw'], 22) / F['hR'] * (1 / 1.8 - 1 / K['gas_scale']) - 8.0 / F['hR'] * (1 / 1.8 - 1 / K['gas_scale'])); F['sig'] = F['sig'] * (f * sm((18.5 - np.maximum(F['Rr'], F['Rw'])) / 7.0) * sm((19.0 - F['R']) / 3.0)).astype(np.float32)          # thins out before the map ends
     # the gas lies in complexes, not evenly: here rich, there nearly empty
     F['sig'] = F['sig'] * np.exp(K['gas_cloud'] * (0.8 * glx.grf(M, 1.8, seed * 1000 + 401) + 0.6 * glx.grf(M, 0.7, seed * 1000 + 402)) - 0.5 * K['gas_cloud'] ** 2).astype(np.float32)
     DX, DY = laneflow(K2, M, seed, F); bar_lanes(K, F, DX, DY)
@@ -145,6 +145,16 @@ def birth7(K, F, col, g, amid, N):
     return b * up(f, N)
 
 
+_clusters6 = make6.clusters6
+def clusters7(K, F, col, z0, rng):
+    """Young clusters come in complexes: half of those under 15 Myr stand round a few heavy ones, within some 100 pc."""
+    C, Sm = _clusters6(K, F, col, z0, rng); y = np.nonzero(C['age'] < 15.0)[0]; n = y.size
+    w = (1 - rng.random(n) * (1 - 400.0 ** -0.9)) ** (-1 / 0.9); k = rng.random(n) < K['complexes']; par = y[rng.choice(n, k.sum(), p=w / w.sum())]; me = y[k]
+    d = 0.05 * np.exp(0.7 * rng.standard_normal(me.size)); th = 2 * np.pi * rng.random(me.size)
+    dx = np.zeros(C['x'].size, np.float32); dy = dx.copy(); dx[me] = C['x'][par] + d * np.cos(th) - C['x'][me]; dy[me] = C['y'][par] + d * np.sin(th) - C['y'][me]
+    C['x'] = C['x'] + dx; C['y'] = C['y'] + dy; C['z'][me] = C['z'][par]; Sm['x'] = Sm['x'] + dx[Sm['ci']]; Sm['y'] = Sm['y'] + dy[Sm['ci']]; return C, Sm
+
+
 def pink7(G, sig, box, N, dust=None):
     """Glowing gas in three dimensions: the net's own gas, within the reach of each young cluster's light. The glow goes as
     the density squared, but gas past a certain density is not lit through and stays dark: so the glow lies as rims and
@@ -166,25 +176,44 @@ def pink7(G, sig, box, N, dust=None):
 
 
 def stars7(C, Sm, K, rng, F, Sb, N):
-    """make6's young light, but the haze of older stars (0.3 to 1 billion years), which no telescope parts into stars, is a
-    smooth map marched through the dust; only its few brightest are points. (As points alone it was salt.)"""
-    share = K['hz_points']; st = _stars6(C, Sm, {**K, 'gen_lum': K['gen_lum'] * share, 'gen_pts': K['gen_pts'] * 0.5}, rng, F, Sb, N); sd = K['seed'] * 1000
+    """The young light. Under some 20 Myr: points in their clusters. Older (to 300 Myr) most of it has run together, as no
+    telescope parts it: a smooth blue-white stream, marched through the dust, so the dust cuts it; the rest points. The haze
+    of 0.3 to 1 billion years: a smooth map too, its few brightest as points. (All as points it was salt.)"""
+    sd = K['seed'] * 1000; ci = Sm['ci']; age = C['age'][ci].astype(np.float32); f32 = np.float32
+    L = ((np.maximum(age, K['age_flat']) / K['age_flat']) ** -K['age_pow'] * sm((K['rim_out'] - np.hypot(Sm['x'], Sm['y'])) / K['rim_fade'])).astype(f32)
+    L *= K['star_lum'] * 4.6e6 / L.sum(dtype=np.float64); s = (K['stream'] * sm((age - 10.0) / 30.0)).astype(f32)
+    m = glx.splat2d(N, Sm['x'], Sm['y'], L * s); a = ndi.gaussian_filter(m, 0.045 * N / (2 * EXT)) * 0.6 + ndi.gaussian_filter(m, 0.12 * N / (2 * EXT)) * 0.4
+    _F['stream'] = (a * (1.8e-5 / (2 * EXT / N) ** 2)).astype(f32); L *= 1 - s
+    w = L.astype(np.float64) ** 0.7; cnt = rng.multinomial(int(K['npts']), w / w.sum()); mi = np.repeat(np.arange(ci.size, dtype=np.int32), cnt); a = age[mi]; n = mi.size; tot = L.sum(dtype=np.float64)
+    lum = L[mi] / np.maximum(cnt[mi], 1) * ((1 - rng.random(n, dtype=f32) * (1 - 3000.0 ** -1.35)) ** (-1 / 1.35)) / 3.3; lum *= tot / lum.sum(dtype=np.float64)
+    sr = 0.006 + np.minimum(0.0012 * a, 0.035); sx = Sm['x'][mi] + sr * rng.standard_normal(n, dtype=f32); sy = Sm['y'][mi] + sr * rng.standard_normal(n, dtype=f32)
+    sz = C['z'][ci][mi] * np.exp(-a / 120.0) + (0.012 + 0.0006 * a) * rng.standard_normal(n, dtype=f32)
+    t = np.clip(np.log10(a + 1.0) / 2.4, 0, 1)[:, None]; col = ((1 - t) * np.array(K['young_col'], f32) + t * np.array([0.90, 0.94, 1.0], f32)).astype(f32); col[rng.random(n) < 0.02] = np.array([1.0, 0.6, 0.35], f32)
+    # the haze
     mot = np.exp(K['haze_mottle'] * (0.7 * glx.grf(N, 1.6, sd + 301) + 0.6 * glx.grf(N, 0.5, sd + 302) + 0.4 * glx.grf(N, 0.15, sd + 303)))
-    p = np.exp(-F['Rw'] / (K['haze_hR'] * F['hR'])) * sm((23.0 - F['Rw']) / 14.0) * (1 + K['haze_arm'] * np.minimum(Sb, 1.4)) * mot
-    _F['haze'] = (p * (K['gen_lum'] * (1 - share) * 4.6e6 * 1.8e-5 / (p.sum(dtype=np.float64) * (2 * EXT / N) ** 2))).astype(np.float32); return st
+    p = np.exp(-F['Rw'] / (K['haze_hR'] * F['hR'])) * sm((23.0 - F['Rw']) / 14.0) * (1 + K['haze_arm'] * np.minimum(Sb, 1.4)) * mot; share = K['hz_points']
+    _F['haze'] = (p * (K['gen_lum'] * (1 - share) * 4.6e6 * 1.8e-5 / (p.sum(dtype=np.float64) * (2 * EXT / N) ** 2))).astype(f32)
+    n2 = int(K['gen_pts'] * 0.5); q = p.ravel().astype(np.float64); q /= q.sum(); idx = rng.choice(q.size, n2, p=q); cell = 2 * EXT / N
+    gx = F['X'].ravel()[idx] + (rng.random(n2) - 0.5) * cell; gy = F['Y'].ravel()[idx] + (rng.random(n2) - 0.5) * cell
+    gl = (1 - rng.random(n2, dtype=f32) * (1 - 3000.0 ** -K['gen_slope'])) ** (-1 / K['gen_slope']); gl *= K['gen_lum'] * share * 4.6e6 / gl.sum(dtype=np.float64)
+    tw = sm((np.hypot(gx, gy) - K['warm_r0']) / (K['warm_r1'] - K['warm_r0']))[:, None]; gc = (1 - tw) * np.array(K['gen_warm']) + tw * np.array(K['gen_col'])
+    cat = lambda *v: np.concatenate(v).astype(f32)
+    return dict(x=cat(sx, gx), y=cat(sy, gy), z=cat(sz, 0.09 * rng.standard_normal(n2)), lum=cat(lum, gl), col=cat(col, gc))
 
 
 def relight(G, K):
     """The smooth lights by rings."""
-    L = G['light']; m = (np.interp(L['Rw'], K['lit_r'], K['lit_m']) * sm((22.0 - L['Rw']) / 10.0)).astype(np.float32); G['old2d'] = L['old'] * m; G['haze'] = L['haze'] * m
+    L = G['light']; m = (np.interp(L['Rw'], K['lit_r'], K['lit_m']) * sm((22.0 - L['Rw']) / 10.0)).astype(np.float32)
+    n = m.shape[0]; ax = (np.arange(n, dtype=np.float32) + 0.5) / n * 2 * EXT - EXT; m = m * sm((19.8 - np.hypot(*np.meshgrid(ax, ax))) / 4.0).astype(np.float32)          # gone before the map ends: no round edge
+    G['old2d'] = L['old'] * m; G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
 
 
 def patch():
-    make5.composition = composition7; make5.dust5 = dust7; make6.birth_field = birth7; make5.hii5 = pink7; make6.stars6 = stars7
+    make5.composition = composition7; make5.dust5 = dust7; make6.birth_field = birth7; make5.hii5 = pink7; make6.stars6 = stars7; make6.clusters6 = clusters7
 
 
 def build(K, log=print):
-    patch(); G = make6.build({**F7, 'layout': 'b', **K}, log); G['own'] = dict(K); G['light'] = dict(old=G['old2d'], haze=_F['haze'], Rw=_F['F']['Rw'].astype(np.float32), Rr=_F['F']['Rr'].astype(np.float32)); relight(G, G['K']); G['haze_col'] = tuple(np.array(G['K'][k], np.float32) for k in ('gen_warm', 'gen_col')); return G
+    patch(); G = make6.build({**F7, 'layout': 'b', **K}, log); G['own'] = dict(K); G['stream'] = _F['stream']; G['light'] = dict(old=G['old2d'], haze=_F['haze'], Rw=_F['F']['Rw'].astype(np.float32), Rr=_F['F']['Rr'].astype(np.float32)); relight(G, G['K']); G['haze_col'] = tuple(np.array(G['K'][k], np.float32) for k in ('gen_warm', 'gen_col')); return G
 
 
 def local(G, cx, cy, half, N=2048, log=print):

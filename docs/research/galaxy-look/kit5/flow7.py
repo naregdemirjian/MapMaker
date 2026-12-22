@@ -118,7 +118,7 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
     whose life is shorter than that is drawn afresh."""
     Ls = []; L = K['fl_max']
     while L >= max(K['fl_cells'] * cell, least): Ls.append(L); L /= K['fl_ratio']
-    n = len(Ls); order = np.arange(n); Ls = np.array(Ls)
+    n = len(Ls); order = np.arange(n)[::-1] if K['fl_small_first'] else np.arange(n); Ls = np.array(Ls)
     amps = K['fl_amp'] * (Ls / 0.1) ** K['fl_slope']; amps = np.minimum(amps, K['fl_most']) / lap()
     rots = np.zeros((n, 3, 3)); offs = np.zeros((n, 3))
     for o in range(n):
@@ -129,7 +129,7 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
         stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']); tabs[o] = np.cumsum(stab[o] / r * dr)
     zsc = K['fl_z'] / np.maximum(Ls, 0.12)
-    lane_o = int((Ls[order] >= K['lane_at']).sum())
+    lane_o = int((Ls[order] < K['lane_at']).sum()) if K['fl_small_first'] else int((Ls[order] >= K['lane_at']).sum())
     # each size keeps its own number, so that a finer view changes nothing of the sizes it shares
     return [a[order] for a in (Ls, amps, rots, offs, tabs, stab, zsc)] + [dr, lane_o]
 
@@ -156,6 +156,10 @@ def add_up(out, a, share, x0, y0, d, X0, Y0, D):
                 out[l, j, i] = (1 - share) * out[l, j, i] + share * ((a[l, jj, ii] * (1 - fu) + a[l, jj, ii + 1] * fu) * (1 - fv) + (a[l, jj + 1, ii] * (1 - fu) + a[l, jj + 1, ii + 1] * fu) * fv)
 
 
+# the diffuse gas: the largest flows first and strongly, each strand as wide as its flow (gas has pressure): bold and smoky
+WARM = dict(fl_small_first=0, fl_amp=0.58, fl_slope=0.0, fl_most=0.65, fl_width=0.06, fl_swirl=0.4, lane_at=0.4)
+
+
 def dust(K, G, box, N, sub=2):
     """The gas of a square part, carried: (24 slices, N, N), solar masses a square parsec a kpc of height. Two kinds of gas:
     the cold, which every flow gathers into lines; and a share that is warm and diffuse, which only the larger flows move:
@@ -164,7 +168,7 @@ def dust(K, G, box, N, sub=2):
     out, Ls = lay(K, G, cx, cy, half, N, sub, soft=K['fl_soft'])
     if K['fl_warm'] > 0:
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
-        a, _ = lay(K, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.05)
+        a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
         add_up(out, a, K['fl_warm'], cx - half, cy - half, d, cx - h2, cy - h2, D)
     return out, Ls

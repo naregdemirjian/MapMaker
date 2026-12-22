@@ -11,7 +11,10 @@ def bands(rgb):
     for s in (1, 2, 4, 8, 16, 32):
         b = ndi.gaussian_filter(v, s) - ndi.gaussian_filter(v, 2 * s); lo, mi, hi = np.percentile(b, [5, 50, 95]); r.append((mi - lo, hi - mi))
     return r
-def show(name, rgb): print('%-26s' % name[-26:], '  '.join('%.2f/%.2f' % p for p in bands(rgb)))
+def points(a):
+    """Sharp points a thousand pixels, by how far (of 255) they stand above their surroundings: 15, 30, 60, 100."""
+    v = np.asarray(a, np.float32).mean(2); d = v - ndi.median_filter(v, 7); m = d == ndi.maximum_filter(d, 5); return ' '.join('%.2f' % (1000 * (m & (d > t)).sum() / v.size) for t in (15, 30, 60, 100))
+def show(name, rgb): print('%-26s' % name[-26:], '  '.join('%.2f/%.2f' % p for p in bands(rgb)), ' points', points(rgb))
 if __name__ == '__main__':
     print('%-26s' % 'size, pc (dark/bright)', '  '.join('%9d' % (8 * 2.4 * s) for s in (1, 2, 4, 8, 16, 32)))
     if len(sys.argv) == 1:

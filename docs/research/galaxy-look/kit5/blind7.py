@@ -23,9 +23,10 @@ def sets(items, tag, seeds):
 sets([('OURS', ours), ("today's app", today), ('THE REFERENCE', ref)] + photos, 'o', (3101, 3102, 3103))
 if len(sys.argv) > 2:
     a = np.asarray(sq(Image.open(sys.argv[2]), 1.0), np.float32) / 255
-    # a photograph's sky: the far corner of a ground telescope's picture (its stars, far galaxies and noise), laid over ours
-    p = np.asarray(Image.open(PH + 'eso0525a.jpg').convert('RGB'), np.float32) / 255; s = p[-420:, :420]; s = np.concatenate([np.concatenate([s, s[:, ::-1]], 1), np.concatenate([s[::-1], s[::-1, ::-1]], 1)], 0)[:800, :800]
-    med = np.median(s, (0, 1)); a = 1 - (1 - a * 0.94) * (1 - np.clip(s - med * 0.7, 0, 1)); g = np.random.default_rng(3).normal(0, 1, a.shape); g = ndi.gaussian_filter(g, (0.6, 0.6, 0)); a = a + 0.022 * g / g.std() * (0.5 + a)
+    # a photograph's sky: the emptiest patch of a ground telescope's picture (its stars and noise, no galaxy in it), laid over ours
+    p = np.asarray(Image.open(PH + 'eso0525a.jpg').convert('RGB'), np.float32) / 255; v = ndi.gaussian_filter(p.mean(2), 25); q = 560
+    x, y = min(((x, y) for x in range(0, p.shape[1] - q, 60) for y in range(0, p.shape[0] - q, 60)), key=lambda c: np.ptp(v[c[1]:c[1] + q, c[0]:c[0] + q])); s = np.asarray(Image.fromarray((p[y:y + q, x:x + q] * 255).astype(np.uint8)).resize((800, 800), Image.LANCZOS), np.float32) / 255
+    med = np.median(s, (0, 1)); a = 1 - (1 - a * 0.94) * (1 - np.clip(s - med * 0.8, 0, 1)); g = np.random.default_rng(3).normal(0, 1, a.shape); g = ndi.gaussian_filter(g, (0.6, 0.6, 0)); a = a + 0.022 * g / g.std() * (0.5 + a)
     fr = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); fr.save(B + 'framed.jpg', quality=90); sets([('OURS, framed as a photograph', fr)] + photos, 'f', (3201, 3202, 3203))
 for tag, other in (('pr', ref), ('pt', today)):
     for i in range(5):
