@@ -6,21 +6,22 @@ import { useStore } from '../../store.ts';
 import { seenWorld } from '../../look-itself.ts';
 import * as cmd from '../../../domain/commands.ts';
 import { worksOn } from '../../../domain/thing-looks.ts';
-import { changeStyles, kept, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
-import { groupStyle, labelWithGroup } from '../../../domain/group-looks.ts';
+import { changeStyles, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
+import { groupStyle } from '../../../domain/group-looks.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
 import { EFFECTS, countryLookOf, effectsFor, layerLookOf, type CountryLook, type EffectKind, type EffectWearer } from '../../../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf, type BorderStyle } from '../../../render-engine/border-look.ts';
 import { ownBordersOf } from '../../../render-engine/own-borders.ts';
 import { catalogue, filterItems, givenEffect } from '../../../render-engine/effects-catalogue.ts';
-import { LABEL_PLACE_KEYS, labelPlaceOf, resolveLabelStyle, type CountryLabel } from '../../../render-engine/label-style.ts';
+import { LABEL_PLACE_KEYS, labelPlaceOf, type CountryLabel } from '../../../render-engine/label-style.ts';
 import { Keyed, KeyPart, KeyThing } from '../../components/Keyed.tsx';
 import { BorderStyleEditor, neighboursOf } from '../../components/BorderEditor.tsx';
 import { FillEditor } from '../../components/CountryFill.tsx';
 import { LookEditor, MapLightField } from '../../components/LookEditor.tsx';
 import { LabelStyleEditor } from '../../components/LabelStyles.tsx';
 import { Row, Line, Head, Check, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
-import { editLook, editUsual, giveLook } from '../../look-edit.ts';
+import { editLook, editUsual, editWhole, giveLook } from '../../look-edit.ts';
+import { changeName, isWhole, nameKind, nameOwn, nameSeen, nameShown, showNames, type NameAt, type NameKind } from '../../../domain/name-looks.ts';
 import { differ, type ThingKind } from '../../look-carry.ts';
 import { useMany } from '../../components/Many.tsx';
 import { startEffectDrag } from '../../effect-drag.ts';
@@ -36,7 +37,7 @@ const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
 const isGroup = (t: Wearers) => t.table === 'entity_group';
 /** The first one's row, and its style. */
 function first(w: World, t: Wearers) {
-  const row = w.get(t.table, t.ids[0]);
+  const row = w.get(t.table as 'entity' | 'entity_group', t.ids[0]);
   return { row, style: isGroup(t) ? groupStyle(row) : cmd.entityStyle(row) };
 }
 const Keys = ({ t, path, children }: { t: Wearers; path?: string[]; children: React.ReactNode }) => <KeyThing table={t.table} id={t.ids[0]} base={path}>{children}</KeyThing>;
@@ -194,41 +195,47 @@ const LETTERS: Array<{ id: string; name: string; set: CountryLabel }> = [
 const OLD_MAP = catalogue().find((i) => i.id === 'labels:old-map');
 for (const l of LETTERS) if (l.id === 'old-map' && OLD_MAP?.folder === 'labels') l.set = OLD_MAP.patch;
 
-export function NamePart({ t }: { t: Wearers }) {
-  const s = useStore(), several = useMany(), its = staged(s);
-  const w = seenWorld(s)!, { row, style } = first(w, t), group = isGroup(t), one = !group && !several;
-  const own: CountryLabel = (style as { label?: CountryLabel }).label ?? {};
+/** What a name is without letters of its own, in words, and where those are changed. */
+const AS: Record<NameKind, [string, string, 'labels' | 'cities' | 'people' | null]> = { country: ['As all names', 'All names…', 'labels'], city: ['As all cities', 'All cities\' names…', 'cities'], person: ['As all people', 'All people\'s names…', 'people'], area: ['As its layer\'s', 'All its layer\'s names…', null], line: ['As its layer\'s', 'All its layer\'s names…', null], point: ['As its layer\'s', 'All its layer\'s names…', null] };
+
+/** The name of whatever has one (D7008): the same page for a country, a city, a person, an area, a line and a point, several of them, a group or a layer of them, all cities and all people. */
+export function NamePart({ t }: { t: NameAt }) {
+  const s = useStore(), several = useMany(), its = staged(s), w = seenWorld(s)!;
+  const all = isWhole(t), kind = nameKind(w, t), country = kind === 'country', group = t.table === 'entity_group', layer = t.table === 'layer', shape = t.table === 'feature' || layer, one = !all && !group && !layer && !several;
+  const row = isWhole(t) ? undefined : (w.get(t.table, t.ids[0]) as { id: string; name: string; group_id?: string; layer_id?: string } | undefined), own = nameOwn(w, t);
   const [text, setText] = useText(row?.id ?? '', own.text ?? '');
-  if (!row) return null;
-  const g = one ? w.get('entity', row.id)?.group_id : null, gRow = g ? w.get('entity_group', g) : undefined, fromGroup = gRow ? groupStyle(gRow).label : undefined;
-  const merged = labelWithGroup(fromGroup, own) ?? {};
-  const effective = resolveLabelStyle(cmd.generalLabelStyle(s.world!), fromGroup, own);
-  const lookKeys = Object.keys(own).filter((k) => k !== 'hidden' && k !== 'text' && k !== 'effects' && !LABEL_PLACE_KEYS.includes(k));
-  const place = labelPlaceOf(own), prefix = group ? 'group-label' : 'country-label';
-  const change = (patch: Partial<Record<keyof CountryLabel, unknown>>, what = 'Name') => (wd: World) => changeStyles(wd, t, what, (st) => { const { label, ...rest } = st; const next = kept({ ...(label ?? {}), ...patch } as CountryLabel); return next ? { ...rest, label: next } : rest; });
-  const set = (patch: Partial<Record<keyof CountryLabel, unknown>>) => editLook(change(patch));
-  const asAll = (wd: World) => changeStyles(wd, t, 'Name', (st) => { const { label, ...rest } = st, stays = kept(Object.fromEntries(Object.entries(label ?? {}).filter(([k]) => k === 'hidden' || k === 'text' || k === 'effects' || LABEL_PLACE_KEYS.includes(k))) as CountryLabel); return stays ? { ...rest, label: stays } : rest; });
+  if (!row && !all) return null;
+  const gRow = one && row!.group_id ? w.get('entity_group', row!.group_id) : undefined, fromGroup = gRow && country ? groupStyle(gRow).label : undefined, shown = nameShown(w, t);
+  const lookKeys = Object.keys(own).filter((k) => !['hidden', 'text', 'effects'].includes(k) && !LABEL_PLACE_KEYS.includes(k));
+  const place = labelPlaceOf(own), prefix = all ? `${t.table}-label` : group ? 'group-label' : shape ? 'feature-label' : country ? 'country-label' : 'name-label';
+  const change = (patch: Partial<Record<keyof CountryLabel, unknown>>) => (wd: World) => changeName(wd, t, 'Name', (l) => ({ ...l, ...patch }) as CountryLabel);
+  // (Of all cities or all people: the project's own, never one shot's.)
+  const edit = all ? editWhole : editLook, set = (patch: Partial<Record<keyof CountryLabel, unknown>>) => edit(change(patch));
+  const bare = (wd: World) => changeName(wd, t, 'Name', (l) => Object.fromEntries(Object.entries(l).filter(([k]) => k === 'hidden' || k === 'text' || k === 'effects' || LABEL_PLACE_KEYS.includes(k))) as CountryLabel, true);
   const has = (p: CountryLabel) => Object.entries(p).every(([k, v]) => (own as Record<string, unknown>)[k] === v);
+  const [as, link, to] = AS[kind], layerId = shape && !layer ? row!.layer_id : null;
+  const go = () => (s.pageNow() !== 'looks' ? s.set({ dialog: 'label-style' }) : s.set(layerId ? { selection: { kind: 'layer', id: layerId }, multi: null } : { selection: null, multi: null, designAll: to }));
+  const back = all || layer ? 'As at first' : several && several.kinds.size > 1 ? 'As all others' : as;
   return (
     <div data-testid={prefix}>
-      <Check set={['style', 'label', 'hidden']} label="On the map" words={one ? 'Shown' : 'Their names shown'} on={!merged.hidden} onChange={(on) => set({ hidden: on ? (fromGroup?.hidden ? false : undefined) : true })} testId="label-shown" />
-      {fromGroup?.hidden && <p className="muted small-text">The group "{gRow!.name}" hides its members' names; this one {merged.hidden ? 'too' : 'is shown anyway'}.</p>}
-      {!merged.hidden && <>
+      <Check set={['style', shape ? 'showName' : 'label', ...(shape ? [] : ['hidden'])]} label="On the map" words={one ? 'Shown' : 'Their names shown'} on={shown} onChange={(on) => edit((wd) => showNames(wd, t, on))} testId={shape ? 'feature-show-name' : 'label-shown'} />
+      {fromGroup?.hidden && <p className="muted small-text">The group "{gRow!.name}" hides its members' names; this one {shown ? 'is shown anyway' : 'too'}.</p>}
+      {shown && <>
         {one && !its && <Row label="Text" title="Written instead of its name, at every date. Empty: its name.">
-          <input value={text} placeholder={s.engine?.nameAt(row.id, s.time) ?? row.name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => { if (text !== (own.text ?? '')) set({ text: text || undefined }); }} data-testid="label-text" />
+          <input value={text} placeholder={(t.table === 'entity' ? s.engine?.nameAt(row!.id, s.time) : undefined) ?? row!.name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => { if (text !== (own.text ?? '')) set({ text: text || undefined }); }} data-testid="label-text" />
         </Row>}
-        <ReadyRow testId="letters" items={LETTERS.map((l) => ({ id: l.id, name: l.name, picture: <span className="lk-abc" style={letterStyle(l.set)}>Abc</span>, on: has(l.set), edit: change(has(l.set) ? Object.fromEntries(Object.keys(l.set).map((k) => [k, undefined])) : l.set) }))} />
+        <ReadyRow testId="letters" items={LETTERS.map((l) => { const next = change(has(l.set) ? Object.fromEntries(Object.keys(l.set).map((k) => [k, undefined])) : l.set); return { id: l.id, name: l.name, picture: <span className="lk-abc" style={letterStyle(l.set)}>Abc</span>, on: has(l.set), ...(all ? { run: () => { editWhole(next); } } : { edit: next }) }; })} />
         <Yours />
         <KeyPart path={['style', 'label']} label="Name" make>
-          <LabelStyleEditor value={effective} onChange={(patch) => set(patch)} idPrefix={prefix} more={one && !its ? <Row label="Turned (°)" title="0: level. On the map, drag the small round handle beside the name."><Num min={-180} max={180} step={5} def={0} value={Math.round(place.angle)} onCommit={(v) => set({ angle: v || undefined })} testId="label-angle" /></Row> : undefined} />
+          <LabelStyleEditor value={nameSeen(w, t)} onChange={(patch) => set(patch)} idPrefix={prefix} fits={country} more={one && country && !its ? <Row label="Turned (°)" title="0: level. On the map, drag the small round handle beside the name."><Num min={-180} max={180} step={5} def={0} value={Math.round(place.angle)} onCommit={(v) => set({ angle: v || undefined })} testId="label-angle" /></Row> : undefined} />
         </KeyPart>
-        <ThingEffects b={{ where: 'name', wearer: 'name', table: t.table, ids: t.ids }} prefix="name" quiet />
+        <ThingEffects b={isWhole(t) ? { where: t.table === 'cities' ? 'cityNames' : 'peopleNames', wearer: 'name', ids: [] } : { where: 'name', wearer: 'name', table: t.table, ids: t.ids }} prefix="name" quiet />
         {!its && <div className="lk-foot">
           {one && place.at && <button className="small" onClick={() => set({ at: undefined })} title="The map puts it where its land has most room" data-testid="label-unpin">Let the map place it</button>}
-          <button className="small" disabled={!lookKeys.length && !(several && differ(several.rows, ['style', 'label']))} onClick={() => giveLook('Name as all names', asAll)} title="Its own look of letters taken away" data-testid="label-reset">As all names</button>
-          <button className="small link lk-end" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">All names…</button>
+          <button className="small" disabled={!lookKeys.length && !(several && differ(several.rows, ['style', 'label']))} onClick={() => (all ? editWhole(bare) : giveLook('Name as all names', bare))} title="Its own look of letters taken away" data-testid="label-reset">{back}</button>
+          {!all && !layer && !(several && several.kinds.size > 1) && <button className="small link lk-end" onClick={go} data-testid="label-all-link">{link}</button>}
         </div>}
-        {one && !its && !place.at && <p className="muted small-text">Drag the name on the map to put it where you want.</p>}
+        {one && country && !its && !place.at && <p className="muted small-text">Drag the name on the map to put it where you want.</p>}
       </>}
     </div>
   );

@@ -52,6 +52,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   hard right rim, arms as shells, thin dust lines) **and "plainly better" than today's app**. Close in it is soft
   beside M51 and M83. The blind test was not run. **Next**: the middle (its cause is the history's gas ring round
   the bar: `LOG.md` section 8, T8 and the guesses under it), then the rim, the dust's body, the close view.
+- 22 December 2026: **round 4 (D3004): two ways of making the detail, compared**; nothing in the app changed. The
+  other way, done properly (kit `kit5/`: the design sets the composition, shaped random fields in 3D give the
+  detail; a galaxy in 77 s, no history) **does not beat the made history**: a blind judge named both and today's
+  app among photographs, the new way most easily (97, 93, 80 % sure); a fresh critic prefers the history's picture
+  from above and close in, the new way's only tilted and for the middle's shape. Pictures:
+  `docs/research/galaxy-look/r4-1-two-ways.jpg`, `r4-2-pieces.jpg`, `r4-3-close.jpg`, `blind-3.jpg`. Seen on the
+  way: the new way's dust alone has body; its star light is flat and buries it (`trials/R4-02-F-layers-apart.jpg`).
+  **Next, the parent session's choice**: carry on with the history and mend its local faults, or try the two
+  together (the history's stars and placement, the new fields for dust below the size of lanes and close in),
+  which was not tried. `LOG.md` section 9.
 
 ## What the user asked for
 
@@ -117,4 +127,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   g7`, `python3 sheets4.py g7 f7`. Lessons: weigh the layers of light apart before touching the model (the smooth
   old light was 60 % of the disc); a hole cut in the dust always shows as an outline; a long run started with
   `&` inside a command dies with it (start it as a background command).
-
+- Round 4's kit is `kit5/` (run inside it, `GLX_OUT` set; needs no history): `python3 make5.py f10` (77 s; `N=1024`
+  a draft), `python3 look5.py f10 F10`, `python3 shots5.py f10`, `python3 sheets5.py f10 F10`, `python3 blind5.py
+  <picture>`. Lessons: develop the layers of light apart before judging a way (`look4.dev` with `stars=0` or
+  `old=0`); a rule that carries stars by one pattern speed piles all ages up at one radius; a push or a field of
+  one size shows as a wave of one length; a draft at half size is another picture, not a small copy; never start a
+  rerun after an edit script without seeing it say it applied.

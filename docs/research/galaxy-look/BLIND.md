@@ -84,3 +84,16 @@ which; asked where ours is worse than the reference).
 - Verdict: "No… it cannot stand beside the reference without excuse."
 
 One mend round followed (LOG R17); the judges did not see it.
+
+## Round 4 (22 December 2026): the two ways and today's app. `blind-3.jpg`
+
+Ten pictures from above, 800 pixels square, by `kit5/blind5.py`: A (the made history, round 3's last), F (the
+design with shaped random fields, round 4), today's app, and 7 photographs (M51, M83, M101, NGC 2841 and three
+more from the earlier tests). One judge, told only that some are computer-made.
+
+**Result: all three of ours named, no photograph miscalled.** Sure: F 97 % (the easiest to tell), A 93 %, today's
+app 80 % (the hardest). Tells: F "smeared, brush-like streaks around the core and flat white painted arm bands";
+A "hard-edged pasted-looking core and a thin pencil-line dust lane ... like a drawn stroke"; today's "same-sized
+confetti dots sprinkled evenly along every arm". Shared: "perfectly centred, nearly circular face-on framing with
+empty black surround, no background galaxies, no spiked foreground stars, and pink regions all one flat colour".
+Note: the test rewards tidiness less than expected: the app's drawn picture was harder to tell than either new way.

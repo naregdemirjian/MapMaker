@@ -3,6 +3,8 @@
 // data, so that changing a look never touches history.
 
 import type { Effect } from './country-look.ts';
+import type { CountryLabel } from './label-style.ts';
+import { labelOf, lettersIn } from './own-name.ts';
 
 /** The kinds of feature layer: what each holds. */
 export type FeatureKind = 'area' | 'line' | 'point';
@@ -44,6 +46,8 @@ export interface FeatureStyle {
   showName?: boolean;
   /** (D7002) Shadows, glows, outlines and, on an area, all that a country can wear (read by `effectListOf`). */
   effects?: Effect[];
+  /** (D7008) Its name's letters: each setting its own, else its layer's; what it says, its own alone. */
+  label?: CountryLabel;
 }
 
 export const DEFAULT_FEATURE_STYLE: Record<FeatureKind, FeatureStyle> = {
@@ -61,7 +65,8 @@ export function featureStyle(kind: FeatureKind, layerStyle: string | undefined, 
     for (const k of Object.keys(DEFAULT_FEATURE_STYLE.area).concat(Object.keys(DEFAULT_FEATURE_STYLE.line), Object.keys(DEFAULT_FEATURE_STYLE.point), 'effects')) if (o[k] !== undefined && o[k] !== null) out[k] = o[k];
     return out as FeatureStyle;
   };
-  return { ...DEFAULT_FEATURE_STYLE[kind], ...pick(layerStyle), ...pick(own) };
+  const mine = labelOf(own), text = mine?.text?.trim(), letters = lettersIn(labelOf(layerStyle), mine), label = letters || text ? { ...letters, ...(text ? { text } : {}) } : undefined;
+  return { ...DEFAULT_FEATURE_STYLE[kind], ...pick(layerStyle), ...pick(own), ...(label ? { label } : {}) };
 }
 
 /**

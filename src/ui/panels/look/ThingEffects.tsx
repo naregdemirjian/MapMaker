@@ -13,11 +13,11 @@ import { useMany } from '../../components/Many.tsx';
 import { editLook, editUsual, giveLook } from '../../look-edit.ts';
 import { EffectCards } from './CountryParts.tsx';
 
-const FROM: Partial<Record<Bearer['where'], string>> = { feature: 'those of its layer', entity: 'those of all cities', name: 'those of all names' };
+const FROM: Partial<Record<Bearer['where'], string>> = { feature: 'those of its layer', entity: 'those of all cities', name: 'those of all of its kind' };
 
 export function ThingEffects({ b, prefix = 'thing', quiet }: { b: Bearer; prefix?: string; quiet?: boolean }) {
   const s = useStore(), w = seenWorld(s)!;
-  const own = wornBy(w, b), under = own ? [] : wornFrom(w, b), color = colourOf(w, b), all = b.where === 'cities' || b.where === 'names';
+  const own = wornBy(w, b), under = own ? [] : wornFrom(w, b), color = colourOf(w, b), all = b.where === 'cities' || b.where === 'names' || b.where === 'cityNames' || b.where === 'peopleNames';
   // (Of all cities or all names: the project's own, never one shot's.)
   const change = all ? editUsual : editLook;
   const cards = <EffectCards wearer={b.wearer} color={color} give={(kind) => (wd) => giveWorn(wd, (b.where === 'entity' || b.where === 'feature' ? bearerOf(wd, { kind: b.where, id: b.ids[0] }) : null) ?? b, kind, EFFECTS[kind].name)} all={all} after={b.where === 'name' || all ? undefined : <Yours />} />;

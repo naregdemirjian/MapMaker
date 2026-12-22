@@ -316,3 +316,108 @@ minutes, fine 20; a made galaxy 80 s, a picture of its three layers 2 minutes.
   great arm's light fading outward across its width; dust drawn from the gas at two sizes (threads and the bank
   round them); point sharpness chosen by the view's scale (soft from afar, sharp close in).
 
+
+## 9. Round 4 (22 December): two ways of making the detail, compared
+
+Why: four sessions of the made history ("way A") each mended named faults and met new ones; a fresh critic said no
+every time. By the user's rule (no long rounds of tuning) the parent session thought again: A composes badly (rings,
+shells, an egg, tubes), its dust is lines (a flat fluid's shocks), it cannot be sharp close in (40 pc), and every
+change of composition costs minutes. So the other way, done properly: **way F: the design sets the composition,
+shaped random fields give the detail.** Kit: `kit5/` (`make5.py` the galaxy, `look5.py`, `shots5.py`, `sheets5.py`,
+`blind5.py`); it hands kit4's camera the same things `make4` does, and the camera is kit4's, unchanged (one
+exception, T9). No history is run. Run inside `kit5/` with `GLX_OUT` (and `GLX_PHOTOS`) set: `python3 make5.py f10`
+(77 s; `N=1024` for a draft in 21 s), `python3 look5.py f10 F10`, `python3 shots5.py f10` (`nearer` for 2.7 pc a
+pixel), `python3 sheets5.py f10 F10`, `python3 blind5.py <picture>`.
+
+**What F is** (all in `make5.py`):
+
+- *Composition* from the app's own courses (`found.mw_strands`), the app's weights with the two great arms at 1.25:
+  for every arm the distance across and along; gas rises sharply on the inner edge (the lane) and falls slowly
+  behind it; gaps along the arm; places pushed about by eddies of every size (so no lane follows its course to the
+  letter); two faint lanes on the bar's leading edges; bays empty; a ragged rim. Old light: kit4's.
+- *Detail*: the dust's density is the composition times e to the power of a sum of 8 random fields (1.5 kpc down to
+  37 pc, each 1.7 times finer and weaker), in three dimensions, asked at any place (gradient noise from a hash: no
+  grid, no tile, nothing repeats); each size turned back by the disc's turning for its own short life only (35 Myr
+  at 1 kpc, 5 at 50 pc, never past a shear of 1.8); its coordinates swirled by a third of its size; three tenths of
+  each as ridges (sheets in 3D); finer sizes stronger where the coarser are dense. A heaving layer of 65 pc.
+- *Stars by process*: 1.4 million clusters born where the gas is dense (the column to the power 1.3, ten times
+  fewer for ten times heavier), over 300 Myr; a complex bears within a few Myr; each carried away from the lane
+  since its birth; its stars spread and shear (kit4's `stars3` draws them). Young clusters open holes in the dust,
+  dense gas giving way last. Pink: each young cluster lights the gas round it, shaped by the gas there.
+- *Close views*: the same fields asked finer for the part in view, more sizes added below (to 22 pc at 8 pc a
+  pixel, to 7 pc at 2.7 pc a pixel).
+
+**Times** (4 cores, no graphics card): a galaxy 77 s (the arm maps 30 s, the fields 32 s, stars 10 s); a draft at
+half size 21 s; A's history took 20 minutes and its galaxy 80 s more. A picture, as before, 2 minutes.
+
+**Trials, in order**:
+
+- **T1. First whole picture (not kept as it was).** Flat lilac-white arm bands with hard edges; the inner disc
+  buried in brown (gas as rich as round 3's, floor 0.28); round black holes in the dust (holes too strong); the
+  bar's lanes one squiggle with a loop. The gas alone: the detail (spread 1.1) hid the arms.
+- **T2. Less gas between arms, weaker holes, the arms' pattern no clockwork (kept in part).** Softer; pink in
+  ragged knots. Still flat white bands at 8 to 10 kpc.
+- **T3. A draft size (kept).** Half the cells and a quarter of the stars: 48 s for galaxy and picture. A draft is
+  not a small copy of the full picture (other fields by lot, softer): good for composition, not for texture.
+- **T4. Lanes with scalloped edges (mended).** The push on the places came from fields of one size: a wave of one
+  length along every lane. Fields of every size (a power law) cured it.
+- **T5. The layers apart (the round's most useful look; `trials/R4-02-F-layers-apart.jpg`).** The old light alone
+  through F's dust: banks, clumps and threads, **dust with body**. The young stars alone: smooth flat bands and a
+  hard ring round the bar. So F's dust is good and is buried by its star light.
+- **T6. Why the bands were flat (mended).** With one pattern speed for the arms, stars of every age stay on the
+  lane where the pattern turns with the disc (11 kpc) and drift far from it further in: a white pile at 9 to
+  10 kpc. Replaced by: stars leave the lane at one speed across the arm everywhere (12 pc a Myr), each complex a
+  little sooner or later. Kit4's weighting of older stars by the arms' wave doubled what the drift already does:
+  turned down (power 0.3). `trials/R4-01-F-first-whole.jpg` is this state.
+- **T7. The ring round the bar (mended, not gone).** All arms began to bear stars at one radius, and 300 Myr of
+  drift drew that into a clean circle. Star birth now rises slowly between 2.4 and 6.9 kpc and follows the arms'
+  gas; the bays less dim (0.35). The inner disc still ends at a plain edge where the innermost lane runs.
+- **T8. Pink (two tries).** Kit4's pink on F's clusters: round balls close in (F's young stars have not drifted
+  apart as the history's had). Own rule: a reach by mass and age, the glow shaped by the gas within 60 pc: first
+  too strong and blotted with hard edges (gain 1.5, power 1.8), then gain 0.6, power 1.
+- **T9. The close view (8 pc a pixel).** First: airbrushed stars (the camera's soft mottle of 40 pc, the fault
+  named in section 8), one blown white band, soft dust. The camera's mottle now follows the view's nearness
+  (40 pc from 36 kpc up, 10 pc from 9): stars as grains. This is the one change to the camera, and A would gain
+  from it as well; A's close picture was not made again (its history is not kept).
+- **T10. Last mends before judging.** Star birth less steep and less uneven (power 1.3), dust strength 0.2, a
+  star's streak stops growing after 60 Myr (parallel streaks close in looked like brush strokes).
+- **T11. Nearer still (2.7 pc a pixel; `trials/R4-04-F-nearer-2.7pc.jpg`).** The fields drawn down to 7 pc for a
+  part 5 kpc wide, in a minute. Made, not judged: the galaxy's 12 million star points are too few for so near a
+  view, so the test of "sharp at any nearness" is of the dust alone and is not proven by this picture.
+
+**The comparison** (A: `full/r3b-*`, as round 3 left them; F: `full/r4-F-*`; sheets `r4-1-two-ways.jpg`,
+`r4-2-pieces.jpg`, `r4-3-close.jpg`):
+
+- **Blind test** (`blind-3.jpg`, `BLIND.md`): A, F and today's app among 7 photographs, one judge. **All three
+  named, no photograph miscalled. F was the easiest to tell (97 % sure), then A (93 %), today's app the hardest
+  (80 %).** F: "smeared, brush-like streaks around the core and flat white painted arm bands", "hot-pink blobs all
+  the same hue". A: "hard-edged pasted-looking core and a thin pencil-line dust lane looping round like a drawn
+  stroke". Today's: "same-sized confetti dots sprinkled evenly". All three: centred, round, no far galaxies.
+- **A fresh critic on F beside the reference** (quality, not likeness): **no.** Worst first: "flat, blown-out
+  lilac-white slabs with cut edges, like spilt paint"; the middle "an empty, smooth cream bowl"; pink "hard-edged
+  neon discs ... like stickers"; "straight combed streaks all running one way ... motion blur or brushed metal";
+  the bar's dust "a row of short parallel dashes, like claw marks"; "a sharp-edged dark ring where the cream middle
+  meets the arms"; the outer disc "dies into pure black too soon". Good: "the fine star grain in the arms close
+  in", the tilted view "holds together". Marks: brush strokes strongly, repeating dashes, even speckle, softness
+  in the middle and between arms, hard outlines, balls; no marbling ("that is A's mark").
+- **A against F, the same critic**: from above A ("texture and colour change everywhere; F has empty zones and
+  slabs"); tilted F, narrowly; close in A; dust A ("but its thin black lines look like cracks"); stars even;
+  middle F slightly ("a real bar shape but empty"); rim A slightly. **"Work further on A: its faults are local ...
+  while F's are in its basic substance (flatness, slabs, streaks)."**
+- **My own eye**: agreed on the whole pictures. F composes as told (bar, bays, lanes where the design puts them,
+  no shells, tubes or egg) and its dust under old light has body (T5); its star light is its weak part: bands with
+  no grain of their own, streaks, a blank inner disc. Close in both are far from M51 and M83.
+
+**Result: F, as built in this round, does not beat A; by the blind judge and the critic it is the worse picture.**
+
+**What is proven and what is not**: proven: F is made in a minute and a draft in 20 s; the design's composition
+comes out as designed; fields turned by age do not marble or wind; the named faults of F's picture. Not proven
+(my reading only): that F's faults lie in its stars and pink and not in its dust (the critic judged whole
+pictures; T5 is my eye alone); that close views can be sharp (T11). Not tried, for want of room: **the two
+together** (A's stars and placement with F's dust fields below the size of lanes), which the layers-apart look
+and the critic's split (A for placement and texture, F for the middle's shape, the grain and the speed) both
+point to.
+
+**Still wrong with F, worst first**: flat star bands (stars born by a smooth rule have no grain of their own);
+streaks of sheared stars all one way; a blank inner disc; pink as flat discs; the bar's lanes as dashes; a plain
+edge round the middle; the outer disc ends too soon.
