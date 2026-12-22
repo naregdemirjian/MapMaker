@@ -16,7 +16,7 @@ function LinePicture({ s }: { s: Partial<BorderStyle> }) {
   return (
     <svg viewBox="0 0 84 40" fill="none" strokeLinecap={dash && s.dash !== 'dashed' && s.dash !== 'long-dash' ? 'round' : 'butt'}>
       {!!s.glow && <><path d={d} stroke="#ffcf5c" strokeWidth="12" opacity="0.18" /><path d={d} stroke="#ffcf5c" strokeWidth="7" opacity="0.35" /></>}
-      {!!s.casing && <path d={d} stroke="#c0564a" strokeWidth="6.5" />}
+      {!!s.casing && !s.glow && <path d={d} stroke="#c0564a" strokeWidth="6.5" />}
       {!!s.ticks && <path d={d} stroke={ink} strokeWidth="8" strokeDasharray="1.2 6" />}
       {s.double ? <><path d={d} stroke={ink} strokeWidth="5.4" /><path d={d} stroke="#1a1a1a" strokeWidth="2.6" /></>
         : s.sketch ? <><path d="M8 27C27 9 49 36 76 13" stroke={ink} strokeWidth="1.2" /><path d="M9 25.5C30 8 47 39 75 14.5" stroke={ink} strokeWidth="1" opacity="0.8" /><path d="M7 28C26 11 50 37 77 12" stroke={ink} strokeWidth="1" opacity="0.6" /></>
@@ -33,7 +33,7 @@ const READY: Array<{ id: string; name: string; set: Partial<BorderStyle> }> = [
 const keepsOf = (v: BorderStyle) => ({ color: v.color, width: v.width, opacity: v.opacity });
 /** Which ready-made one a style is (its colour, width, strength and sizes aside), if one. */
 function readyOf(v: BorderStyle): string | null {
-  const has = (x: Partial<BorderStyle>) => `${x.dash ?? 'solid'}|${(x.double ?? 0) > 0}|${(x.casing ?? 0) > 0}|${(x.ticks ?? 0) > 0}|${(x.glow ?? 0) > 0}|${(x.sketch ?? 0) > 0}|${(x.soft ?? 0) > 0}`;
+  const has = (x: Partial<BorderStyle>) => `${x.dash ?? 'solid'}|${(x.double ?? 0) > 0}|${(x.casing ?? 0) > 0 && !x.glow}|${(x.ticks ?? 0) > 0}|${(x.glow ?? 0) > 0}|${(x.sketch ?? 0) > 0}|${(x.soft ?? 0) > 0}`;
   return READY.find((r) => has(r.set) === has(v))?.id ?? null;
 }
 
