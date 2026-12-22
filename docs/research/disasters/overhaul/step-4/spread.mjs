@@ -6,7 +6,8 @@ import { open, defaultLook } from '../lib.mjs';
 const a = await open(process.argv[2]), p = a.p, want = new Set(process.argv.slice(3)), all = !want.size;
 const LOOK = process.env.LOOK ?? 'symbol', KEPT = !!process.env.KEPT, tag = KEPT ? 'kept' : LOOK;
 // (The helper's `defaultLook` is the usual look before D13005; a new one has each part where its nature puts it, by the new ways.)
-const lookOf = (kind, o = {}) => (KEPT ? (o.old ? undefined : defaultLook(kind)) : { ...defaultLook(kind), ground: 'nature', ways: 4, ...(kind === 'accident' ? { zones: false } : {}), ...(LOOK === 'symbol' ? { appearance: 'symbol' } : {}), ...(o.extras ? { extras: o.extras } : {}), ...(o.look ?? {}) });
+// (BEFORE=1 for a build before D13005, which does not know the new words.)
+const lookOf = (kind, o = {}) => (KEPT ? (o.old ? undefined : defaultLook(kind)) : { ...defaultLook(kind), ...(process.env.BEFORE ? {} : { ground: 'nature', ways: 4 }), ...(kind === 'accident' ? { zones: false } : {}), ...(LOOK === 'symbol' ? { appearance: 'symbol' } : {}), ...(o.extras ? { extras: o.extras } : {}), ...(o.look ?? {}) });
 const place = (kind, size, at, o = {}) => a.run((m, s, { kind, size, at, look, days, seed, wind }) => { s.execute((w) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: kind, size, windDeg: wind ?? 60, at, t: { day: s.t0.day + (days ?? 0), ms: s.t0.ms }, seed: seed ?? 4321, ...(look ? { look } : {}) })); }, { kind, size, at, look: lookOf(kind, o), days: o.days, seed: o.seed, wind: o.wind });
 const clear = () => a.run((m, s) => { const ids = window.__disasterLooks.things(s.world).map((t) => t.id); for (const id of ids) s.execute((w) => m.bench.commands.removeDisaster(w, id)); });
 const hold = (sec) => p.evaluate((sec) => { window.__disasterLooks.holdLooksAt(sec); window.__mapmaker.store.notify(); }, sec);
@@ -93,6 +94,19 @@ if (want.has('many')) {
     if (kind === 'drought') await strip('many-drought-grow', 14, 41, 5200, [20, 60, 120, 200, 300, 400]);
     await clear();
   }
+}
+if (want.has('same')) {
+  // The same picture whenever asked: each spreading kind at a moment, then elsewhere in time, then back (compare the pairs).
+  await place('drought', 1500, [15, 44], { seed: 41 }); await place('wildfire', 150, [-4, 40], { seed: 42, wind: 100, look: { wind: 'steady' } }); await place('flood', 10, [21, 46], { seed: 43 });
+  for (const [j, days] of [120, 9, 4].entries()) { await a.view(8, 44, 3600, days, 5000); await a.shoot(`${tag}-same-${j}a`); await a.view(8, 44, 3600, 700, 2500); await a.view(8, 44, 3600, days, 3500); await a.shoot(`${tag}-same-${j}b`); }
+  await clear();
+}
+if (want.has('globe')) {
+  // On the globe (its "Map" look lays the map's picture over the sphere): the drought on the Mediterranean, far and close.
+  await place('drought', 3000, [15, 38], { seed: 12 }); await place('wildfire', 200, [-8.2, 39.8], { seed: 21, wind: 100, look: { wind: 'steady' } });
+  await a.globe(15, 40, 5200, 300, 12000); await a.shoot(`${tag}-globe-far`);
+  await a.globe(13, 41.5, 900, 300, 12000); await a.shoot(`${tag}-globe-close`);
+  await a.globe(-8, 39.8, 420, 12, 12000); await a.shoot(`${tag}-globe-fire`);
 }
 console.log([...new Set(a.errs)].join('\n').slice(0, 1500));
 await a.b.close();
