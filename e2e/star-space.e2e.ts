@@ -4,6 +4,10 @@
 //   node --disable-warning=ExperimentalWarning e2e/star-space.e2e.ts
 import assert from 'node:assert/strict';
 import { Harness } from './harness.ts';
+import { spaceTools } from './star-space-tools.ts';
+
+// (D6006) The marks of the far-in pictures, set from pictures judged good (looks/L2b-*.jpg).
+const NEAR_DARK = 0.04, NEAR_CONTRAST = 50, FAR_DARK = 0.12, FAR_CONTRAST = 50;
 
 const h = new Harness('star-space', 4487);
 const PASSES = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
@@ -153,6 +157,20 @@ try {
     console.log(`    fine detail of the dust: home ${fineHome.toFixed(3)}, four times closer ${fineIn.toFixed(3)}; of the far sky: ${skyHome.toFixed(3)}, ${skyIn.toFixed(3)}`);
     assert.ok(fineIn > 0.3 * fineHome, 'zoomed in, the dust is finer dust and not a blur');
     assert.ok(skyIn > 0.6 * skyHome && skyIn < 1.6 * skyHome, 'the far sky does not grow with the zoom');
+    await p.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), cam);
+    await p.getByTestId('undo').click();
+    await settle();
+  });
+
+  await h.step('Far in round a star: dark space, the star and lit dust of real contrast, never a veil', async () => {
+    const { draw: drawSpace, measure, home, goTo } = spaceTools(p);
+    await set({ 'space.quality': 'medium', 'lens.grain': 0 });
+    const cam = await home();
+    await goTo(cam, 'Khasia', 3); const near = await measure(await drawSpace('near', ['background', 'nebula']));
+    await goTo(cam, 'Khasia', 6); const far = await measure(await drawSpace('far', ['background', 'nebula']));
+    console.log(`    round Khasia, 8 times closer: dark ${near.dark.toFixed(2)}, contrast ${near.contrast.toFixed(0)}; 64 times: dark ${far.dark.toFixed(2)}, contrast ${far.contrast.toFixed(0)}`);
+    assert.ok(near.dark > NEAR_DARK && near.contrast > NEAR_CONTRAST, '8 times closer');
+    assert.ok(far.dark > FAR_DARK && far.contrast > FAR_CONTRAST, '64 times closer');
     await p.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), cam);
     await p.getByTestId('undo').click();
     await settle();

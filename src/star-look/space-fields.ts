@@ -117,7 +117,7 @@ export const SPACE_VALUES: LookValues = {
   'sky.stars': 1, 'sky.gain': 1, 'sky.glow': 1, 'sky.glowColour': '#ccd8ff', 'sky.seed': 4,
   'lights.brightness': 1, 'lights.contrast': 0.42, 'lights.floor': 0.55, 'lights.colour': 1, 'lights.halo': 1, 'lights.haloSize': 2.6, 'lights.core': 0.85,
   'lights.rays': 1, 'lights.raysFrom': 9, 'lights.raysTurn': 0, 'lights.zoom': 0.6,
-  'dust.amount': 1, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
+  'dust.amount': 1.2, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
   'dust.billows': 0.55, 'dust.threads': 1, 'dust.knots': 1, 'dust.fine': 0, 'dust.opacity': 1.25, 'dust.redden': 1,
   'dust.glow': 1.5, 'dust.glowColour': '#fffaf7', 'dust.side': 135, 'dust.relief': 0.62, 'dust.thin': '#bfd9ff', 'dust.thick': '#f0e2d5',
   'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 2.5, 'rift.dark': 0.92, 'dust.clumps': 0.36, 'dust.clumpSize': 1.5,
@@ -125,7 +125,7 @@ export const SPACE_VALUES: LookValues = {
   'light.blue': 1, 'light.tint': '#ffffff', 'light.depth': 0.9, 'light.albedo': 1, 'light.most': 1.5, 'light.hollow': 0.5, 'light.rim': 0.35, 'light.hollowLeft': 0.015, 'light.floor': 0.0004, 'light.redden': 0.3, 'light.even': 1, 'light.level': 0.2, 'light.relief': 0.6,
   'lens.exposure': 1, 'lens.auto': 0.7, 'lens.autoLevel': 0.05, 'lens.bloom': 1, 'lens.bloomSize': 1, 'lens.saturation': 1.08, 'lens.corners': 0.22, 'lens.grain': 1,
   'mood.shadows': '#e6edff', 'mood.lights': '#fffcf8', 'mood.amount': 1,
-  'mix.sky': 1, 'mix.dust': 1, 'mix.dustTint': '#ffffff', 'mix.light': 1.2, 'mix.nebulae': 1, 'mix.stars': 1,
+  'mix.sky': 1, 'mix.dust': 1, 'mix.dustTint': '#ffffff', 'mix.light': 1.6, 'mix.nebulae': 1, 'mix.stars': 1,
 };
 
 /**
