@@ -33,7 +33,8 @@ shadow, glow or raised block lifts its country by one level: at the same level i
 
 **Checked** on the joined copy (with the tidy-up, D665): type check, 1,623 unit tests, build, the Looks steps of the long test.
 
-**Faults found, not mended.** A shadow or glow also tints the country's own lakes; both are faint as first given in the
+**Faults found, not mended.** Two steps of the long test broken by the tidy-up (D665), not by this: the shot's sound expects a typed ♪;
+the calendar's button in a map's Properties is covered by its name field. A shadow or glow also tints the country's own lakes; both are faint as first given in the
 terrain view (step 1b).
 
 ## D7000: the Looks page, made anew: one part at a time, pressed on the thing itself; examples that play; looks with names; the user's own folders (planned, 22 December 2026)

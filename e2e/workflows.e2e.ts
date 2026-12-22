@@ -1803,6 +1803,7 @@ try {
     assert.ok(await shown('Northern front', '1850') && !(await shown('Northern front', '1849')), 'from 1850, not before');
     // Restyled: teeth on the right, red, wider. The look is kept with the feature.
     await page.getByTestId('dock-tab-looks').click(); // (a feature's look in Looks, D537)
+    await page.getByTestId('part-ends').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-teeth').selectOption('right');
     await page.getByTestId('feature-arrow').selectOption('end');
     await page.getByTestId('dock-tab-properties').click(); 
@@ -1856,6 +1857,7 @@ try {
     await page.getByTestId('feature-panel').waitFor();
     assert.ok(await shown('Probian claim', '1000'), 'there from the beginning');
     await page.getByTestId('dock-tab-looks').click(); 
+    await page.getByTestId('part-fill').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-hatch').selectOption('diagonal');
     // Contested with the other country (D93): stripes of both colours; then back (the exports below check colours here).
     const claimStyle = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('feature').find((f: any) => f.name === 'Probian claim').style) as Promise<string>;
@@ -1994,6 +1996,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, tool: 'select' }));
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's front lines in Looks, D530)
+    await page.getByTestId('part-borders').click(); // (D7001: one part at a time)
     await page.getByTestId('looks-layer').getByTestId('layer-fronts').selectOption('second');
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
@@ -2036,6 +2039,7 @@ try {
     assert.ok((await redNear()) < 3, 'none in peace');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's front lines in Looks, D530)
+    await page.getByTestId('part-borders').click(); // (D7001: one part at a time)
     await page.getByTestId('looks-layer').getByTestId('layer-fronts').selectOption('off');
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
@@ -3856,10 +3860,14 @@ try {
     await page.getByTestId('feature-panel').waitFor();
     // Drawn as a campaign arrow 40 wide, with chevrons flowing along it.
     await page.getByTestId('dock-tab-looks').click(); // (a feature's look in Looks, D537)
+    await page.getByTestId('part-line').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-look').selectOption('arrow');
     await page.getByTestId('feature-width').fill('40');
+    await page.getByTestId('feature-width').press('Enter');
+    await page.getByTestId('part-ends').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-flow').selectOption('chevrons');
     await page.getByTestId('feature-flow-speed').fill('120');
+    await page.getByTestId('feature-flow-speed').press('Enter');
     await page.getByTestId('dock-tab-properties').click();
     await page.waitForFunction((id) => { const st = JSON.parse((window as any).__mapmaker.store.world.get('feature', id).style); return st.look === 'arrow' && st.width === 40 && st.flow === 'chevrons' && st.flowSpeed === 120; }, made.id);
     let asArrow = 0;
