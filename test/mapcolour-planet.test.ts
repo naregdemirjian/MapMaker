@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { landFromClimate, climateMapColour, mapColour, moistureOf, snowCover, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
 import { planetMapColours, climateMapColours, tableColour, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
 import { biomeColours, climateOf, BIOMES } from '../src/terrain/biomes.ts';
-import { paintedCover, coverNow } from '../src/terrain/cover.ts';
+import { paintedCover, coverNow, coverMade } from '../src/terrain/cover.ts';
 import { generatePlanet, type PlanetParams } from '../src/terrain/planet.ts';
 
 const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -44,6 +44,10 @@ test('satellite colours, planets: a quick planet is coloured by its own climate;
   // Through the cover: a kept key of its own, and painted land in this look's colours.
   const a = coverNow(grid, 'g', 6371, climateOf(params)), b = coverNow(grid, 'g', 6371, climateOf(params), true);
   assert.notEqual(a.key, b.key);
+  // (D4018: each found again where made; what is not made is not started.)
+  assert.equal(coverMade('g', 6371, climateOf(params)), a);
+  assert.equal(coverMade('g', 6371, climateOf(params), true), b);
+  assert.equal(coverMade('another', 6371, climateOf(params), true), null);
   assert.deepEqual(b.pixels, own);
   assert.ok(near(MAP_BIOMES.rainforest, [0x20, 0x4b, 0x23], 6) && !near(MAP_BIOMES.desert, BIOMES.desert, 10));
   assert.equal(paintedCover(b, [], 6371, true), b);

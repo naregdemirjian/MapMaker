@@ -5,9 +5,10 @@
 // calculation left: nothing of the planet is changed or kept.
 import { readerOf, readAt, read, WIDE, type GroundSource } from '../planet/detail/ground.ts';
 import { growingWarmth, snowLineOf, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
-import { derive, withAirAsItIs, WATER_TRIPLE_BAR } from '../planet/model/physics.ts';
+import { derive, waterState, withAirAsItIs, WATER_TRIPLE_BAR } from '../planet/model/physics.ts';
 import { SCORCHED_FROM } from '../planet/life/biomes.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
+import type { TerrainPalette } from '../terrain/look.ts';
 
 const rocks = new WeakMap<PlanetDefinition, boolean>();
 /**
@@ -21,6 +22,21 @@ export function ownRock(def: PlanetDefinition): boolean {
   const d = withAirAsItIs(def), rock = d.atmosphere.pressureBar < WATER_TRIPLE_BAR || derive(d).surfaceK - 273.15 >= SCORCHED_FROM;
   rocks.set(def, rock);
   return rock;
+}
+
+const tints = new WeakMap<PlanetDefinition, TerrainPalette | null>();
+/**
+ * (D4018) The palette a simulated planet's land is tinted by while its colours are worked out (some seconds after its
+ * map is opened), where nothing on it is green: rock baked dry, a world frozen over, dead ground with seas or without.
+ * Null: the chosen look's own tints, an Earth-like world's.
+ */
+export function tintsMeanwhile(def: PlanetDefinition): TerrainPalette | null {
+  const have = tints.get(def);
+  if (have !== undefined) return have;
+  const d = withAirAsItIs(def), warmth = derive(d).surfaceK - 273.15, fate = waterState(d, d.water.oceanFraction).fate, seas = fate === 'liquid' || fate === 'frozen';
+  const p = warmth >= SCORCHED_FROM ? 'volcanic' : seas && warmth < -25 ? 'ice' : def.life.vegetation !== 'none' ? null : seas ? 'desert' : 'moon';
+  tints.set(def, p);
+  return p;
 }
 
 /** What the picture reads of a planet's ground source. */

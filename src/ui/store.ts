@@ -34,7 +34,7 @@ import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
-import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -1780,6 +1780,25 @@ export class AppStore {
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
+  }
+
+  /**
+   * (Map Studio, D4018) What the flat map shows while the look just chosen is on its way: the other of the two looks
+   * from space (the app's own, the satellite colours), where that is made already, so that the map does not fall back
+   * to its heights' tints for a second or two. Nothing is started; null where there is none.
+   */
+  coverMeanwhile(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine: boolean, own: boolean): TerrainCover | null {
+    const source = terrainSourceOf(space);
+    if (source === 'earth') return own ? this.earthCover : this.earthMapColour;
+    if (source === 'sim') {
+      const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      if (!def) return null;
+      if (own && ground.key.includes(':relief:') && this.groundOf(def)?.groundBase) return this.coverOf(space, ground, fine);
+      const set = this.simCoverSets.get(`${own ? 'sim-cover' : 'sim-mapcolour'}:${contentKey({ def, params: simParams(def) })}`);
+      return set ? coverAt(set, age ? Number(age[1]) : 0) : null;
+    }
+    const params = source === 'planet' ? planetOf(space) : null;
+    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(params), !own) : null;
   }
 
   private quickCovers = new Map<string, TerrainCover | 'making' | 'none'>();
