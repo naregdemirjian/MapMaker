@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { Api } from '../api.ts';
 import { store } from '../store.ts';
 import { compare, instant } from '../../core-time/index.ts';
-import { timeAt } from '../../presentation/sequence.ts';
+import { dateAt } from '../../presentation/sequence.ts';
 import {
   NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mapToGoOn, mapTouched, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
   type PlanBook, type PlanLine, type PlanNote, type PlanPlace,
@@ -147,7 +147,7 @@ export const finishWriting = (): void => { for (const f of finishers) f(); };
 const GLOBE_ALT = 16500;
 /** What is seen now: where a note begun now belongs. */
 export function placeNow(): PlanPlace | undefined {
-  const s = store, shot = shotNow(), set = shot && s.openShot()?.settings, t = set ? timeAt(set, shot.frame) : s.time, space = set ? set.spaceId : s.spaceId;
+  const s = store, shot = shotNow(), set = shot && s.openShot()?.settings, t = set ? dateAt(set, shot.frame) : s.time, space = set ? set.spaceId : s.spaceId;
   if (now.key === null || !s.world?.get('map_space', space) || !Number.isFinite(t.day)) return undefined;
   const at = { space, day: t.day, ms: t.ms, branch: set?.branch ?? s.branch };
   if (shot) return { ...at, shot };

@@ -10,7 +10,9 @@ import { gregorian, add, addMs, compare, diffMs, instant, fromJSONValue, toJSONV
 import { defaultShot, timeAt, dateAt, dateShows, overlaysAt, textBoxState, screenSecondsSince, shotTransitions, DEFAULT_TEXT_BOX, DEFAULT_TRANSITIONS, type ShotSettings } from '../src/presentation/sequence.ts';
 import { standingFrames, standingNeeded, datesWithin, STAND_BEFORE, REST_AFTER, FOR_THE_DATES } from '../src/presentation/film-standing.ts';
 import { movingFilm, filmNow, filmOver, filmBack, broughtUpToDate, eventsOver, justAfter, secondsFor, standBy, wholeSeconds, changesIn } from '../src/presentation/film-moves.ts';
-import { frameSetup, layerPassDefs, transitionOptions, visibleLayers } from '../src/presentation/export-driver.ts';
+import { drawShotOverlays, frameSetup, layerPassDefs, transitionOptions, visibleLayers } from '../src/presentation/export-driver.ts';
+import { shotsAcross } from '../src/domain/event-table.ts';
+import { find } from '../src/domain/find.ts';
 import { MapRenderer } from '../src/render-engine/map-renderer.ts';
 import type { TransitionSpec } from '../src/temporal-engine/engine.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
@@ -94,6 +96,42 @@ test('the dates of a film that stands: every frame its own moment, a change on t
   const one: ShotSettings = { ...shot, time: shot.time.map((k) => ({ ...k, at: toJSONValue(on(0)) })) };
   assert.equal(compare(timeAt(one, 100), on(0)), 0);
   assert.ok(diffMs(timeAt(one, 0), on(0)) <= 1000);
+});
+
+test('whatever tells a film\'s dates tells those it was given: the box of current events, Find, the table of events', () => {
+  const { w, engine, spaceId, change } = strips([]), war = change(0, 0), later = change(30, 1);
+  cmd.updateEvent(w, war, { name: 'The war', end: on(30) }); cmd.updateEvent(w, later, { name: 'The peace' });
+  const film: ShotSettings = { ...movingFilm(w, engine, plain(spaceId, 0, 30)), overlays: [], eventsBox: { show: true, title: '', linger: 3, fade: 0.4 } }, last = film.frames - 1;
+  assert.ok(film.standing!.before >= 1 && film.standing!.after >= 1, 'it stands at both ends');
+  /** What the box says at a frame: its date, and each event with how clearly it is seen. */
+  const says = (f: number, shot = film) => {
+    const state: Record<string | symbol, unknown> = { globalAlpha: 1 }, said: Array<[string, number]> = [];
+    const ctx: unknown = new Proxy(state, { get: (o, k) => (k === 'fillText' ? (text: string) => said.push([text, Number(o['globalAlpha'])]) : k === 'measureText' ? (text: string) => ({ width: text.length * 10 }) : k in o ? o[k] : () => {}) });
+    drawShotOverlays(ctx as CanvasRenderingContext2D, 1920, 1080, w, shot, f, timeAt(shot, f), undefined, engine);
+    return { date: said[0]![0], events: new Map(said.slice(1)) };
+  };
+  const day = (d: number) => gregorian.format(on(d), 'day');
+  assert.equal(says(0).date, day(0), 'the first date from the first picture on, not the day before');
+  assert.equal(says(last).date, day(30));
+  let before = 0;
+  for (let f = 1; f <= last; f++) {
+    const now = says(f).events.get('The war') ?? 0;
+    assert.ok(now >= before, `the event of the film comes in once and stays to the last picture (frame ${f}: ${now} after ${before})`);
+    before = now;
+  }
+  assert.equal(before, 1);
+  assert.ok(says(12).events.get('The war') === 1, 'it is there while the film stands');
+  assert.equal(says(last - Math.round(film.standing!.after * film.fps) - 2).events.has('The peace'), false, 'what happens on the last date is not told early');
+  assert.ok((says(last - 24).events.get('The peace') ?? 0) > 0);
+  // A film that does not stand: as it always was.
+  const old: ShotSettings = { ...film, standing: undefined };
+  assert.deepEqual([says(0, old).date, says(0, old).events.get('The war') ?? 0, says(old.frames - 1, old).date, says(old.frames - 1, old).events.get('The war')], [day(0), 0, day(30), 1]);
+  // Find says its dates, and the table of events which films show an event: the next one begins just after this one's last date.
+  const id = cmd.createSequence(w, 'The film', film).result, next = cmd.createSequence(w, 'The next', movingFilm(w, engine, defaultShot(spaceId, cam, justAfter(on(30)), on(60)))).result;
+  const got = find({ world: w, engine, events: [], land: null }, { words: 'film' }).find((x) => x.id === id)!;
+  assert.deepEqual([got.start, got.end], [on(0), on(30)]);
+  assert.deepEqual(shotsAcross(w, w.get('event', later)!), [id]);
+  assert.deepEqual(shotsAcross(w, { ...w.get('event', later)!, end_day: on(31).day, end_ms: 0 }).sort(), [id, next].sort());
 });
 
 test('how long a film must stand, and how its dates fit in a length', () => {

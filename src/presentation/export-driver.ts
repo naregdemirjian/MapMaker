@@ -9,7 +9,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, dateAt, cameraAt, overlaysAt, drawOverlays, filmClock, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, dateAt, cameraAt, overlaysAt, drawOverlays, filmClock, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt, dateSaid } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -238,8 +238,10 @@ export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, h
   const box = eventsBoxOf(shot.eventsBox);
   if (!box.show) return rects;
   const groups = box.groups ? new Set(box.groups) : null;
-  const events = currentEvents(world, box, t, (t0) => screenSecondsSince(shot, frame, t0), (id) => eventShown(world, id, groups), engine);
-  const r = drawEventsBox(ctx, width, height, width / 1920, box, t, events, cal);
+  // (D9008) By the date the film says, as its texts: while it stands on its last date, what lasts until then is still listed.
+  const says = dateSaid(shot, t), opens = shot.standing ? { t: dateAt(shot, 0), seconds: frame / shot.fps } : null;
+  const events = currentEvents(world, box, says, (t0) => screenSecondsSince(shot, frame, t0), (id) => eventShown(world, id, groups), engine, opens);
+  const r = drawEventsBox(ctx, width, height, width / 1920, box, says, events, cal);
   if (r) rects.push({ id: EVENTS_BOX_ID, ...r });
   return rects;
 }
@@ -1064,7 +1066,7 @@ export async function runFramePicture(o: {
   const videoFills = await preloadShot(o.world, shot, o.frame);
   const credits = await creditsFor(o.world, shot, terrain, basemap);
   const t = timeAt(shot, o.frame);
-  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: 72, at: calendarOfSpace(space).format(t, 'minute'), credits });
+  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: 72, at: calendarOfSpace(space).format(dateSaid(shot, t), 'minute'), credits });
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';

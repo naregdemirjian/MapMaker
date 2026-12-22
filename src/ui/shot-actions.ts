@@ -71,6 +71,11 @@ export function momentInView(): Instant {
   const st = store.mode === 'present' ? filmOf(store.world?.get('sequence', store.shotId ?? '')) : null;
   return st ? timeAt(st, store.shotFrame) : store.time;
 }
+/** (D9008) The date in view as it is said: while a film stands at one of its ends, its first or its last date. */
+export function dateInView(): Instant {
+  const st = store.mode === 'present' ? filmOf(store.world?.get('sequence', store.shotId ?? '')) : null;
+  return st ? dateAt(st, store.shotFrame) : store.time;
+}
 /** The first frame of a shot that shows a moment, or null where its dates do not reach it. */
 export function frameAt(st: ShotSettings, t: Instant): number | null {
   const last = st.frames - 1;
@@ -268,7 +273,7 @@ export function shotIn(w: World, st: ShotSettings | null, chapter: string): bool
   if (own) return chapterWithin(w, chapter).has(own);
   // (One taken out of its chapter by hand is in none, whatever its years.)
   const span = st && st.chapter === undefined ? spanNow(chapter) : null;
-  return !!span && compare(timeAt(st!, 0), span.to) <= 0 && compare(timeAt(st!, st!.frames - 1), span.from) >= 0;
+  return !!span && compare(dateAt(st!, 0), span.to) <= 0 && compare(dateAt(st!, st!.frames - 1), span.from) >= 0;
 }
 /** Which chapter it tells, asked in a menu where the shot's own stands. */
 function chaptersFor(id: string): MenuItem[] {

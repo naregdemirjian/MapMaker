@@ -5,7 +5,7 @@
 import { compare, fromStore, NEG_INF, type Instant } from '../core-time/index.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
-import { timeAt, type ShotSettings } from '../presentation/sequence.ts';
+import { dateAt, type ShotSettings } from '../presentation/sequence.ts';
 import { isBaseEvent, type EntityRow, type EventRow, type FeatureRow } from '../world-model/schema.ts';
 import type { World } from '../world-model/world.ts';
 import { chapterFacts, chapterSettings, chapterTree, chapterWithin, homeChapter, inChapter, UNSORTED } from './chapters.ts';
@@ -277,7 +277,7 @@ export function find(on: FindOn, ask: Ask): Found[] {
   if (!ask.chapter && !who.length) for (const s of w.rows('sequence')) {
     const a = answers(readOf(s, s.name, () => shotText(s.settings)));
     if (!a.score || !wanted('shot', s.id, 'shot')) continue;
-    const st = parseJSON<ShotSettings | null>(s.settings, null), one = st && st.frames > 0 ? timeAt(st, 0) : null, two = one && timeAt(st!, st!.frames - 1), [start, end] = one && two && compare(two, one) < 0 ? [two, one] : [one, two];
+    const st = parseJSON<ShotSettings | null>(s.settings, null), one = st && st.frames > 0 ? dateAt(st, 0) : null, two = one && dateAt(st!, st!.frames - 1), [start, end] = one && two && compare(two, one) < 0 ? [two, one] : [one, two];
     if (when && !(start && meets(start, end, when))) continue;
     add({ kind: 'shot', id: s.id, as: 'shot', name: s.name, ...(start ? { start, end } : {}), ...a }, a.score * 0.9);
   }

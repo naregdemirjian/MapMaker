@@ -63,11 +63,18 @@ three and a half seconds). A film in which nothing changes is as long as before.
   keeps the dates exactly.
 
 **Mended on the way.** In a fast film the borders run up to 1.5 s behind the dates, but whoever stood on the land kept
-the dates: cities, characters, names and marks now go by the borders' clock (`shownAt`), the date, the texts and
+the dates: cities, people, names and marks now go by the borders' clock (`shownAt`), the date, the texts and
 disasters by the film's. A step of a day among steps of a year got no picture in the flow: the quickest get their time
 first. "+ Whole history" pressed again threw away a length, a pacing and a frame rate set by hand and left the camera
 and the texts behind. Land recorded twice on one day jumped (lot 23 of D9004's list). A menu at the right edge was cut
-off. Plan's small picture of a film reads it as every other part does (`plan/small.ts`, one word).
+off. Plan's small picture of a film reads it as every other part does. While a film stands its moment is a hair before
+its first date or after its last: whatever tells a date (Find, the events table, a chapter's films, the box of current
+events, the story list's line, a saved view, a Plan note, a frame's file) says the film's own dates (`dateAt`), not the
+day before; only what draws the map asks `timeAt`.
+
+**Files of other areas touched**: `domain/flat.ts` and `region-maps.ts` (area 8's: a field each), `Timeline.tsx` (two
+lines: the choice in the menu beside Play); for a film's dates a word or two each in `find.ts`, `event-table.ts`,
+`saved-views.ts`, `Story.tsx`, `plan/plan.ts` and `plan/small.ts`.
 
 **Measured** (kept: `e2e/border-films.e2e.ts`; all twelve films: `step6-films-before-and-after.md`). Seconds, before
 → now:
