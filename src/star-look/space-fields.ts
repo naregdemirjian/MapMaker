@@ -103,7 +103,7 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'light.relief', cat: 'light', group: 'Colour', label: 'Relief', hint: 'How strongly the edges that face a star are lit. At 0 the lit dust looks flat', ...n(0, 1.5, 0.02), ...deep },
 
   // ---- Lens and film
-  { key: 'lens.exposure', cat: 'lens', group: 'Lens', label: 'Exposure', hint: 'The whole picture brighter or darker', ...n(0.2, 4, 0.02), ...deep },
+  { key: 'lens.exposure', cat: 'lens', group: 'Lens', label: 'Exposure', hint: 'The whole picture brighter or darker', ...n(0.4, 4, 0.02), ...deep },
   { key: 'lens.auto', cat: 'lens', group: 'Lens', label: 'Expose bright views lower', hint: 'A view that is mostly lit dust is exposed lower, as a camera would. At 0 every view has the same exposure', ...n(0, 1, 0.05), ...deep },
   { key: 'lens.autoLevel', cat: 'lens', group: 'Lens', label: 'Brightness kept', hint: 'The mean brightness of a view above which it is exposed lower', ...n(0.005, 1, 0.005), more: true, ...deep },
   { key: 'lens.bloom', cat: 'lens', group: 'Lens', label: 'Glow', hint: 'The soft glow the lens puts round bright lights. At 0 there is none', ...n(0, 4, 0.05), ...deep },

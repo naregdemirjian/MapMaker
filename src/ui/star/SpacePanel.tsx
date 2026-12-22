@@ -29,6 +29,7 @@ export const drawsDeepSpace = (get: (key: string) => LookValue | undefined): boo
 let waiting: MapLook | null = null, frame = 0, rest: ReturnType<typeof setTimeout> | undefined;
 /** For the tests: how many looks were handed over to be tried, and how many of them were drawn. */
 export const tryCount = { asked: 0, shown: 0 };
+if (typeof window !== 'undefined') (window as unknown as { __spaceTry?: typeof tryCount }).__spaceTry = tryCount;
 
 /**
  * A look tried by hand (a slider dragged, a colour picked): the map shows it at once, coarsely; a newer value
@@ -38,18 +39,21 @@ export const tryCount = { asked: 0, shown: 0 };
 export function tryLook(next: MapLook): void {
   waiting = next; tryCount.asked++;
   setSpaceAdjusting(true);
+  clearTimeout(rest);
   if (!frame) frame = requestAnimationFrame(() => {
     frame = 0;
     const now = waiting; waiting = null;
     if (now) { tryCount.shown++; store.set({ lookPreview: now }); }
+    // The hand rests when nothing new came for a moment after the picture was shown (not after it was asked for:
+    // on a slow card the drawing itself takes longer than that moment, and the fine picture would cut in between).
+    requestAnimationFrame(() => { clearTimeout(rest); if (!waiting) rest = setTimeout(fine, 320); });
   });
-  clearTimeout(rest);
-  rest = setTimeout(() => {
-    if (!spaceAdjusting()) return;
-    setSpaceAdjusting(false);
-    // (The same look once more, as a new one: the map draws it finely.)
-    if (store.lookPreview) store.set({ lookPreview: { ...store.lookPreview } });
-  }, 320);
+}
+function fine(): void {
+  if (!spaceAdjusting() || waiting || frame) return;
+  setSpaceAdjusting(false);
+  // (The same look once more, as a new one: the map draws it finely.)
+  if (store.lookPreview) store.set({ lookPreview: { ...store.lookPreview } });
 }
 /** The trying is over (the value is saved, or given up): whatever is drawn next is drawn finely. */
 export function endTry(): void {

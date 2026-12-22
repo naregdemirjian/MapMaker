@@ -72,7 +72,7 @@ interface Program { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null>
 
 /** The settings each kept picture is made from: a change of any other setting leaves it. */
 const DUST_KEYS = ['dust.amount', 'dust.size', 'dust.seed', 'dust.dx', 'dust.dy', 'dust.from', 'dust.to', 'dust.billows', 'dust.threads', 'dust.knots', 'dust.fine', 'nebula.ragged', 'nebula.warm', 'nebula.cool', 'rift.depth', 'dust.again', 'dust.againStep', 'dust.againFloor', 'dust.againMost', 'dust.againFrom', 'dust.againTo', 'light.hollow', 'light.rim', 'light.hollowLeft', 'light.contrast'];
-const LIGHT_KEYS = ['light.floor', 'light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour'];
+const LIGHT_KEYS = ['light.floor', 'light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour', 'star.dustLight'];
 const valuesOf = (look: Look, keys: string[]): string => keys.map((k) => look.get(k)).join('|');
 
 /** The colour of a star's light in a look. */
@@ -573,7 +573,7 @@ export class StarSpace {
     // Those whose light reaches the dust map, the brightest first: these cast the shadows.
     const lit: Array<{ s: SpaceStar; L: number; reach: number }> = [];
     // (D6012) A star's own "light on the dust" multiplies what it throws.
-    const mine = (s: SpaceStar): number => Math.max(0, s.own?.dustLight ?? 1);
+    const every = look.num('star.dustLight'), mine = (s: SpaceStar): number => Math.max(0, s.own?.dustLight ?? every);
     const all = stars.map((s) => { const L = dustLight(s.absMag, strength, contrast) * mine(s); return { x: s.x, y: s.y, height: s.height, L, reach: Math.min(most, Math.sqrt(L / floor)) }; });
     const usual = usualLight(all, look.num('light.clear')), held = lightHeldBack(usual, look.num('light.level'), look.num('light.even'));
     spaceMeter.usualLight = usual;
