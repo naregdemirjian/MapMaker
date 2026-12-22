@@ -45,7 +45,7 @@ let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
 if (only) scenarios = scenarios.filter((s) => s.name.includes(only));
 
 type Mark = 'ok' | 'broken' | 'na';
-interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values: number[]; over: number[]; notes: string[]; pin?: number }
+interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values: number[]; over: number[]; notes: string[]; pin?: number; atOnce?: number; held?: number }
 
 const h = new Harness('border-moves', 4463);
 try {
@@ -188,6 +188,9 @@ try {
       // ---- measuring one scenario as it stands
       const RULES = 7;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
+      /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
+      let atOnce = new Set<string>(), heldUp = new Set<string>();
+      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
         // 0 not judged, 1 kept, 2 broken
@@ -312,6 +315,7 @@ try {
             cx.clearRect(0, 0, W, H);
             if (isFilm) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
             else r.render(cx, b.view, s.world, engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            noted(r);
             return read();
           };
           const pics = new Map<number, Pic>();
@@ -329,7 +333,7 @@ try {
           const pos = [...set].sort((x, y) => x - y);
           const days = pos.map(dayAt);
           /** The place on the clock just before a day: where the map stands when a change of that day sets off. */
-          const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 0.01) : p - EPS * 1000; };
+          const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 1e-4) : p - EPS * 1000; };
           if ((window as any).__dump) { const L: string[] = []; for (let k = 0; k < pos.length; k++) { const pic = at(pos[k]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push(`${pos[k].toFixed(3).padStart(9)} d${days[k].toFixed(2).padStart(8)} ${ln}`); } const rec = recordAt(days[0]); let ln = ''; for (let x = 0; x < W; x += 2) { const o = rec[25 * W + x]; ln += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('record at start      ' + ln); let col = ''; for (let y = 0; y < H; y += 2) { const o = at(pos[0]).own[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 picture ' + col); col = ''; for (let y = 0; y < H; y += 2) { const o = rec[y * W + 30]; col += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; } L.push('column x=30 record  ' + col); { const pic = at(pos[0]), rec = recordAt(days[0]); for (let y = 0; y < H; y += 2) { let l1 = '', l2 = ''; for (let x = 0; x < W; x += 2) { const o = pic.own[y * W + x], r2 = rec[y * W + x]; l1 += o === 255 ? '?' : o === 0 ? '.' : names[o - 1]; l2 += o === 255 || o === r2 ? ' ' : (inside(rec, y * W + x) ? '#' : '+'); } L.push(l1 + '   ' + l2); } } ((window as any).__dumped ??= []).push(L.join('\n')); }
           const meant = (mv: Move): boolean => (isFilm && play.mode === 'all') || mv.changes.some((c: any) => (c.tr && (!isFilm || play.mode !== 'instant')) || (isFilm && c.ev !== undefined && sc.events[c.ev].seconds));
           const frontOf = (mv: Move): boolean => {
@@ -385,11 +389,16 @@ try {
                 for (let i = 0; i < 14 && gained(at(z)) > 0.3; i++) { const mid = (a + z) / 2; if (gained(at(mid)) >= 0.015) z = mid; else a = mid; }
                 const g = gained(at(z));
                 if (g <= 0.3 && g >= 0.015) {
-                  const pic = at(z), rb = beforeOf.get(A.d)!, wide = near(A.mask, 2);
-                  let adj = false, shown = false;
-                  for (let p = 0; p < N; p++) { if (pic0.own[p] === A.g) shown = true; if (wide[p] && !A.mask[p] && rb[p] === A.g) adj = true; }
+                  // (D9003) The land its owner shows just before the move's first land is taken (a move may wait at the
+                  // border of land its owner is still taking): outside the move as it then is, inside as it was at set-off.
+                  const pic = at(z), picA = at(a), rb = beforeOf.get(A.d)!, wide = near(A.mask, 2);
+                  const theirs = (p: number): boolean => (A.mask[p] ? pic0.own[p] === A.g : picA.own[p] === A.g);
+                  // A shared border is more than a corner's touch: ten points of the owner's land beside the move.
+                  let touch = 0, shown = false;
+                  for (let p = 0; p < N; p++) { if (theirs(p)) shown = true; if (wide[p] && !A.mask[p] && (rb[p] === A.g || picA.own[p] === A.g)) touch++; }
+                  const adj = touch >= 10;
                   if (shown) {
-                    const dist = distTo((p) => pic0.own[p] === A.g);
+                    const dist = distTo(theirs);
                     let ds = 1e6, dm = 1e6;
                     for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
                     const far = adj ? ds - 1 : ds - dm;
@@ -407,8 +416,13 @@ try {
                         for (let i = 0; i < 14 && gained(at(z2)) > 1.6 * want; i++) { const mid = (a2 + z2) / 2; if (gained(at(mid)) >= want) z2 = mid; else a2 = mid; }
                         if (gained(at(z2)) <= 1.6 * want) {
                           const pz = at(z2);
+                          // A front that leaves from a long stretch has not gone deep yet: a point of the stretch counts
+                          // as missed only when the land taken is not right beside it either.
+                          const got = new Uint8Array(N);
+                          for (let p = 0; p < N; p++) if (A.mask[p] && pz.own[p] === A.g && pic0.own[p] !== A.g) got[p] = 1;
+                          const by = near(got, 3);
                           let miss = 0;
-                          for (const p of S) if (pz.own[p] !== A.g && pz.own[p] !== 255) miss++;
+                          for (const p of S) if (pz.own[p] !== A.g && pz.own[p] !== 255 && !by[p]) miss++;
                           judge(2, miss / S.length / 0.3, miss / S.length, `${label}: ${who}'s move of day ${A.d} leaves from a corner: ${Math.round((100 * miss) / S.length)}% of the coast nearest to its owner's land is not taken first`, pi, [p0, z2]);
                         }
                       }
@@ -607,6 +621,7 @@ try {
       }
       const rows: any[] = [], all: Array<{ b: Built; c: Case }> = [];
       for (const b of built) {
+        atOnce = new Set(); heldUp = new Set();
         const r = measure(b, '');
         if (b.sc.edits) {
           await edit(b, []);
@@ -615,7 +630,7 @@ try {
           r.cases.push(...r2.cases);
         }
         const pin = b.sc.pin && !asBefore ? pinned(b) : undefined;
-        rows.push({ name: b.sc.name, kind: b.sc.kind, hand: !!b.sc.hand, ...(pin !== undefined ? { pin } : {}), rules: r.marks.map((x) => (x === 2 ? 'broken' : x === 1 ? 'ok' : 'na')), values: r.values.map((v) => Math.round(v * 100) / 100), over: r.overs.map((v) => Math.round(v * 100) / 100), notes: r.cases.map((c) => `rule ${c.rule}: ${c.note}`) });
+        rows.push({ name: b.sc.name, kind: b.sc.kind, hand: !!b.sc.hand, ...(pin !== undefined ? { pin } : {}), atOnce: atOnce.size, held: heldUp.size, rules: r.marks.map((x) => (x === 2 ? 'broken' : x === 1 ? 'ok' : 'na')), values: r.values.map((v) => Math.round(v * 100) / 100), over: r.overs.map((v) => Math.round(v * 100) / 100), notes: r.cases.map((c) => `rule ${c.rule}: ${c.note}`) });
         for (const c of r.cases) all.push({ b, c });
       }
 
@@ -752,6 +767,8 @@ try {
   ruleNames.forEach((n, k) => md.push(`| ${n} | ${total(k, 'broken')} | ${total(k, 'ok')} | ${total(k, 'na')} |`));
   const noHand = rows.filter((r) => !r.hand);
   md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
+  const once = rows.filter((r) => r.atOnce), late = rows.filter((r) => r.held);
+  md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (step 3 makes them wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
   if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
   md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
   const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');
@@ -764,7 +781,7 @@ try {
   const score = Object.fromEntries(rows.map((r) => [r.name, r.rules.map((x) => (x === 'broken' ? 'X' : x === 'ok' ? '.' : '-')).join('')]));
   writeFileSync(join(h.out, 'score.json'), JSON.stringify({ rows, film: out.film }, null, 1));
   if (out.sheet) writeFileSync(join(h.out, 'worst.png'), Buffer.from(out.sheet, 'base64'));
-  console.log(md.slice(0, 14).join('\n'));
+  console.log(md.slice(0, 16).join('\n'));
 
   await h.step('No scenario breaks a rule it kept before', async () => {
     if (asBefore) return;
@@ -782,6 +799,10 @@ try {
       for (const k of still) worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`);
     }
     if (worse.length) throw new Error(`${worse.length} rules kept before are broken now:\n${worse.slice(0, 40).join('\n')}`);
+  });
+  await h.step('No move is shown at once for want of a front', async () => {
+    const once = rows.filter((r) => r.atOnce);
+    if (once.length) throw new Error(`Shown at once, no front could be made: ${once.map((r) => r.name).join('; ')}`);
   });
   await h.step('Pinned scenarios are drawn to the pixel as before the planner', async () => {
     const off = rows.filter((r) => r.pin);

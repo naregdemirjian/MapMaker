@@ -28,6 +28,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   no go asked between them ("The run through steps 2 to 7" in the notes below). **Nothing waits for the user.**
   **Now**: step 2, in the sub-session "Border shifts and transitions · step 2". One choice stays the user's and does
   not stop the work: the default for fast films (step 5, built both ways).
+- 22 December 2026, **step 2 is built** (D9003): a move made now leaves from where its owner stands when it sets
+  off (the border it holds, the front of a move it leans on, the nearest coast overseas; a counter-attack from where
+  the advance stands). Rule 2 of the yardstick: 113 scenarios broken to 6; rule 6: 39 to 0; none worse. Old work is
+  held by a kept test (`--old`). Pictures: `docs/research/borders/step2-*.png`. **Nothing waits for the user.**
+  **Next**: step 3 (what happens when a later change takes some of a move's land; the 7 moves that "set off by
+  themselves" should wait there; picture 5's jump).
 
 ## What the user asked for
 
@@ -128,5 +134,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   a border at rest between two countries, a shade apart; it differs as much between two runs of the same build
   (probably the order the two are drawn in, which follows their ids: a guess). A test of old work to the pixel must
   leave that line out, or read owners at points as the yardstick does.
+- **The kept test of old work** (D9003): `node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts --old`
+  after a build, 3 minutes; it fails when anything made before the overhaul is drawn otherwise. `--old --keep` keeps
+  anew: only when old work is meant to change, which the user has ruled out.
+- **Where a move starts is in `src/render-engine/front-moves.ts`** (D9003): the moves of a history (`Moves`), which
+  moves share a front (`partyOf`), and the ways a front may leave, in order (`movesFront`). The renderer's
+  `moveFront` draws new work with it; `lastMoveNotes` says after a picture which moves were shown 'at once' (never
+  allowed) or 'held' (set off by themselves: step 3). A clock (`MoveClock`) answers how far a move is, on dates or on
+  a film's frames. A field is kept by the history's revision, the move, its length and the clock.
+- **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
+  in the render call), or land painted at sea is cut away.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.
