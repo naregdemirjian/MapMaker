@@ -12,7 +12,7 @@ import {
 import { passDefsFor, runExport, runStill, shotTheme, mattePowers } from '../../presentation/export-driver.ts';
 import { isStarMap, starMapSettings } from '../../world-model/star-map.ts';
 import { themeList, themeLibrary, resolveLook, mapLook } from '../../star-look/look.ts';
-import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
+import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, fieldOffered, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
 import { isPower } from '../../star-borders/settings.ts';
 import { PROJECTIONS, tiltOf, in3D, eyeFor, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
 import type { PassName } from '../../render-engine/map-renderer.ts';
@@ -466,7 +466,7 @@ function ShotSettingsList({ shot, id }: { shot: ShotSettings; id: string }) {
   // (starmap-110) One list to search, every setting in it as "Section › Group: Setting".
   const catName = new Map(CATEGORIES.map((c) => [c.id, c.name]));
   const words = (f: (typeof THEME_FIELDS)[number]) => `${catName.get(f.cat) ?? f.cat} › ${f.group}: ${f.label}`;
-  const fields = THEME_FIELDS.filter((f) => set[f.key] === undefined);
+  const fields = THEME_FIELDS.filter((f) => set[f.key] === undefined && fieldOffered(f));
   const add = (text: string) => {
     const f = fields.find((x) => words(x) === text || x.key === text);
     if (f && base) { write(f.key, base.get(f.key)); setFind(''); } else setFind(text);

@@ -260,6 +260,14 @@ export class StarBorderPainter {
    * fades towards the middle. Neighbours meet without a seam, each at its own strength.
    */
   drawFills(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
+    // (D6004) A look chooses how territory is drawn (`territory.kind`): another drawing is one more case here and in drawLines.
+    switch (look.kind('territory')) {
+      case 'glow': default: this.fillsGlow(lc, view, scene, look, colorOf, spare);
+    }
+  }
+
+  /** The fills of the classic looks (`territory.kind`: glow), as drawFills describes them. */
+  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), hatchStrength = look.num('territory.hatch');
     const base = spare(3), mask = spare(4);
@@ -365,6 +373,13 @@ export class StarBorderPainter {
    * spheres of influence, neutral zones, the outline round each alliance and the edge of known space.
    */
   drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
+    switch (look.kind('territory')) {
+      case 'glow': default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part);
+    }
+  }
+
+  /** The lines of the classic looks (`territory.kind`: glow), as drawLines describes them. */
+  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), sphere = look.num('territory.sphere');
     // Lines are drawn lighter than the colour they edge on a dark map, and darker on a light one.

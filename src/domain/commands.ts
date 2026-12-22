@@ -72,7 +72,7 @@ import {
 } from '../star-borders/settings.ts';
 import { NEW_POWER, type ChangePlan } from '../star-borders/plan.ts';
 import {
-  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, THEMES,
+  mapLook, storedLook, withValues, withoutScope, withTheme, asTheme, findTheme, themeLibrary, prunedLook, itemCount, scopeFields, cleanTheme, newMapLook, THEMES,
   type MapLook, type LookScope, type Theme,
 } from '../star-look/look.ts';
 import { FIELD, type LookValue } from '../star-look/fields.ts';
@@ -545,6 +545,8 @@ export interface StarMapOptions {
   /** For stars from a spreadsheet: the names of the groups each star belongs to, in the same order as the stars. */
   groupsOf?: ReadonlyArray<readonly string[] | undefined>;
   settings?: Partial<Omit<StarMapSettings, 'radiusLy' | 'lanes'>>;
+  /** The theme it starts in (the one new star maps start in, when left out). */
+  theme?: string;
 }
 
 /** The most stars one map can hold. */
@@ -566,7 +568,7 @@ export function createStarMap(world: World, name: string, options: StarMapOption
     const root = w.ids.next('face');
     tx.insert('map_space', {
       id: spaceId, name, kind: 'plane', body_id: null, radius_m: null, unit: 'ly', parent_space_id: null,
-      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy } }),
+      root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'starPlane', basemap: 'none', stars: { ...DEFAULT_STAR_MAP, ...options.settings, radiusLy }, look: newMapLook(options.theme) }),
     });
     tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
     tx.insert('layer', {

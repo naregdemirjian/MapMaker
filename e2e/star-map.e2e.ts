@@ -1121,6 +1121,14 @@ try {
     assert.equal(await text('theme-current'), 'Deep Field');
     assert.equal(await page.getByTestId('style-categories').locator('.row').count(), 10);
     assert.equal(await look(), null, 'a map nobody has styled stores no look');
+    // (D6004) A part's way of being drawn is a setting, but one with a single choice is not shown.
+    // (When a part gets its second drawing, name the part here.)
+    const choosers: string[] = [];
+    for (const [cat, part, other] of [['background', 'space', 'background.colour'], ['stars', 'stars', 'stars.size'], ['territory', 'territory', 'territory.fill'], ['routes', 'routes', 'lanes.width'], ['legend', 'frame', 'legend.size']]) {
+      await page.getByTestId(`style-cat-${cat}`).click();
+      await page.getByTestId(`look-${other}`).first().waitFor();
+      assert.equal(await page.getByTestId(`look-${part}.kind`).count(), choosers.includes(part) ? 1 : 0, `${part}: its chooser shows only when there is a choice`);
+    }
     await page.getByTestId('home-view').click();
     await pointerAway();
     const all = await bright();
@@ -1199,6 +1207,8 @@ try {
     await page.getByTestId('theme-change').click();
     await page.getByTestId('theme-gallery').waitFor();
     await page.waitForFunction(() => document.querySelectorAll('canvas.theme-picture[data-drawn]').length === 10, undefined, { timeout: 60000 });
+    // (D6004) While no template is shipped the gallery is one list without headings, as it always was.
+    assert.equal(await page.locator('[data-testid^="theme-family-"]').count(), 0);
     // Each picture is this map in that theme: pale themes pale, dark themes dark, no two alike.
     const pictures = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLCanvasElement>('canvas.theme-picture')].map((c) => {
       const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
