@@ -87,6 +87,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the user's choice, put with the pictures at the end, not before.** The history's pictures stay as the yardstick;
   if the new way with mended stars still loses to them in a blind test, the next step is the two together.
 
+- 22 December 2026: **round 5 (D3005): the new way's star light and arms mended by their causes**; nothing in
+  the app changed. Kit `kit5/make6.py`. The streaks and painted bands are gone (stars of an age are born in the
+  gas of that age), and the Milky Way reads as a spiral with arms **in two layouts**: (a) the app's courses, (b)
+  a fresh one by rule (two like great arms from the bar's tips, the Sun in a gap). Pictures:
+  `docs/research/galaxy-look/r5-1-milky-way.jpg`, `r5-2-layers.jpg`, `r5-3-pieces.jpg`. **Three blind judges,
+  twice, still named all of ours: the new way 93 % sure, the history 90 %, today's app 83 %; a fresh critic: no**
+  (pink as flat round dots, a cream plate in a grey ring, fog between the arms, dust dashes in the middle).
+  **Waits for the user, put by the parent session**: which layout the default Milky Way gets. **Next** (`LOG.md`
+  section 10, "Still wrong" and "Not tried"): one cheap test of whether the judges' tells are the framing, the
+  sky and the grain; then pink (it needs the camera), the dust as a web (the walls lead, not reached), the
+  middle's edge, the disc between the arms.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -157,3 +169,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `old=0`); a rule that carries stars by one pattern speed piles all ages up at one radius; a push or a field of
   one size shows as a wave of one length; a draft at half size is another picture, not a small copy; never start a
   rerun after an edit script without seeing it say it applied.
+- Round 5's kit is `kit5/make6.py` with `look6.py`, `shots6.py`, `sheets6.py`, `blind6.py` (run inside `kit5/`,
+  `GLX_OUT` and `GLX_PHOTOS` set): `python3 make6.py b4 "layout='b'"` (2 minutes; `N=1024` a draft),
+  `python3 look6.py b4 b4` (the picture, its layers apart, the amounts), `python3 shots6.py b4`, `python3
+  sheets6.py a4 b4 b`. Lessons: a draft hides what full size shows (pink, slabs): judge those at full size;
+  measure the reference by the same measure before setting a mark; two of ours in one blind set tell on each
+  other; an empty zone is a missing cause (nothing born there), not a matter of brightness.
