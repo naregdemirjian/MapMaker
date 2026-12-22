@@ -11,20 +11,20 @@ F7 = dict(
     fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=-0.25, fl_most=0.55, fl_wand=0.8, fl_z=1.0, fl_small_first=1, fl_swirl=0.8, fl_width=0.0, fl_bend=0.3, fl_marg=0.7,
     fl_life=8.0, fl_life_pow=0.6, fl_strain=0.95,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.008, fl_warm=0.7, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.6, fl_clump_L=0.13,
+    fl_soft=0.008, fl_warm=0.65, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.5, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell only
-    kappa=0.17,
+    kappa=0.19,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.42, pk_steep=1.1, pk_least=2.0, pk_age=8.0, pk_hollow=0.8, pk_cap=3.0, hz_points=0.12, complexes=0.5, pk_rag=0.5, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
-    lane_in=0.3, lane_share=0.0, floor=1.0,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.48, pk_steep=0.9, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=3.0, hz_points=0.12, complexes=0.5, pk_rag=0.5, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
+    lane_in=0.15, lane_share=0.35, lane2=0.6, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(0.95, 1.05, 1.1, 1.05, 1.25, 1.45, 1.7, 2.0, 2.5, 2.8),
-    grain=50000, grain_far=0.003, grain_old=0.2, own_k=0.5, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=3.0, heart_wide=1.3, heart_r=0.07, bar2_k=0.5, bar2_n=1.3, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
+    lit_r=(0, 2.5, 4.5, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.3, 1.75, 1.4, 1.0, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0),
+    grain=50000, grain_far=0.003, grain_old=0.2, own_k=0.5, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=25.0, heart_wide=7.0, heart_r=0.12, bar2_k=0.35, bay2=0.4, bar2_n=1.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -232,6 +232,9 @@ def relight(G, K):
     if K['bar2_k'] != 1 or K['bar2_n'] != 1:      # the long bar's strength and narrowness, beside the bright heart
         d = G['d']; X, Y = np.meshgrid(ax, ax); a2 = K['bar2_a'] * d['bar_len'] / K['bar_reach']; t = math.radians(d['bar_angle']); xb = np.abs(math.cos(t) * X + math.sin(t) * Y) / a2; yb = np.abs(-math.sin(t) * X + math.cos(t) * Y) / (K['bar2_q'] * a2)
         shape = lambda n: np.exp(-((xb ** 2 + (yb * n) ** 2) ** K['bar2_p'])); old = np.maximum(old + K['bar2'] * (K['bar2_k'] * shape(K['bar2_n']) - shape(1.0)), 0.3 * old).astype(np.float32)
+    if K['bay2'] > 0:                            # darker bays on both sides of the bar: its stars were gathered into it
+        d = G['d']; X, Y = np.meshgrid(ax, ax); hb = d['bar_len'] / K['bar_reach']; t = math.radians(d['bar_angle']); yb = -math.sin(t) * X + math.cos(t) * Y
+        old = old * (1 - K['bay2'] * np.exp(-(np.hypot(X, Y) / (0.95 * hb)) ** 4) * (1 - np.exp(-(yb / (K['bay_w'] * hb)) ** 2))).astype(np.float32)
     G['old2d'] = old * m; G['haze'] = L['haze'] * m * np.float32(K['haze_k'])
 
 

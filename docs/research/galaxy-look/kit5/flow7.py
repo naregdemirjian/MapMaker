@@ -48,7 +48,7 @@ def bl(a, x, y, ext):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL):
+def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL, lane2):
     """Lays the parcels of every slice, carries them, and gathers them: out[slice, y, x] in solar masses a cubic unit."""
     NZ, N, _ = out.shape; no = Ls.size; M = int((N + 2 * marg)); nt = tabs.shape[1]
     for l in nb.prange(NZ):
@@ -89,6 +89,8 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                         h2 = hsh(ii + 7919 * o, jj, l, seed + 78); x += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0; h2 = hsh(jj, ii + 7919 * o, l, seed + 79); y += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0
                 if lane_o >= no:
                     ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
+                if lane2 > 0:                  # the lanes gather their gas once more after the small flows: long unbroken dark lines
+                    ax = lane2 * bl(DX, x, y, ext); ay = lane2 * bl(DY, x, y, ext); x += ax; y += ay
                 if soft > 0:
                     # gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp. Every
                     # neighbourhood of parcels shares the way out evenly among them, so the softness adds no grain
@@ -152,7 +154,7 @@ def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
     Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], least=least)
     out = np.zeros((NZ, N, N), np.float32); marg = 0 if half >= 20 else int(K['fl_marg'] / d)
     carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'])
+          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'])
     return out, Ls
 
 
@@ -192,5 +194,5 @@ def column(K, G, N, age, group):
     Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], age, group)
     out = np.zeros((1, N, N), np.float32); one = np.ones((4, 4), np.float32)
     carry(out, -20.0, -20.0, d, 0, 2, np.zeros(1), 0.0, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'], 0.0, 1.0)          # its cloudlets are long gone
+          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'], 0.0, 1.0, K['lane2'])          # its cloudlets are long gone
     return out[0] * 2.5066

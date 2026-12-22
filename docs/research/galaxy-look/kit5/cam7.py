@@ -68,7 +68,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, b
 HIIA = np.array([1.0, 0.38, 0.56], np.float32); HIIB = np.array([1.0, 0.54, 0.56], np.float32)          # M51's, M83's and the reference's pink, measured, is this pale
 SOFT_LEAST = 0.012                                      # close in, the light of the many faint stars runs together over 12 pc
 GAINS = dict(old=0.45, stars=2.4, hii=1.6)
-CAM7 = dict(toe=0.4, hl=0.6)                            # a faint sky, as photographs have; the brightest light goes to white
+CAM7 = dict(toe=0.45, hl=0.75)                            # a faint sky, as photographs have; the brightest light goes to white
 BULGE = np.array([1.0, 0.85, 0.56], np.float32)
 A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118, sharp=1.3, clip=300.0, over=8.0, soft=0.1)
 

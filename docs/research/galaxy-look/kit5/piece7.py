@@ -5,8 +5,9 @@ from PIL import Image
 import cam7, make7
 from cam7 import look4
 from bands7 import bands, points
-P = dict(tx=-6.1, ty=6.1, h=16.49, W=512, H=512, half=8.6, N=880)
-_D = {}
+COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
+P = dict(tx=-4.0, ty=4.0, h=16.49, W=512, H=512, half=8.6, N=880)
+_D = {}; _MW = make7.found.mw_strands
 def one(G, kv, P, T):
     T.append(time.time())
     a = {**cam7.A, 'over': cam7.A['over'], **P}; g = {}; c = dict(cam7.CAM7); gk = {}
@@ -14,6 +15,10 @@ def one(G, kv, P, T):
         k, v = s.split('=', 1); v = eval(v); (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 else c)[k] = v
     G = dict(G); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}; make7.relight(G, G['K']); make7.restar(G, G['K']); T.append(time.time())
     key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
+    key += str([(k, G['K'].get(k)) for k in COMP])
+    if key not in _D and any(k in gk for k in COMP):
+        K = {**G['K'], 'comp_n': 640}; make7.found.mw_strands = _MW; lay = (make7.make6.layout_b if K['layout'] == 'b' else lambda K, s: make7.make6.layout_a(K))(K, K['seed']); make7.found.mw_strands = lambda: lay
+        F = make7.composition7(K, 2048, K['seed']); make7.make6.middle(K, F, 2048, K['seed']); G['sig0'] = F['sig']; G['DX'], G['DY'] = make7._F['flow']; G['act'] = make7._F['act']
     if key not in _D: d = make7.dust7(G, box, a['N'], lambda *x: None); _D[key] = (*d, G['_rich'])
     G['dust'], sig, G['_rich'] = _D[key]; G['dbox'] = G['hbox'] = box; T.append(time.time()); G['hii'] = make7.pink7(G, sig, box, a['N']); T.append(time.time())
     f = (a['h'] / 36) ** a['sharp']          # the whole view's stars, not a closer view's
