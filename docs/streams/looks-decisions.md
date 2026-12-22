@@ -21,7 +21,7 @@ project of 1,500 things and 26 groups (`big-project.ts`) and in the Mongols exam
 
 **Mended.**
 - **What a change goes to is marked on the map** (`look-marks.ts`): dashed yellow with a dark edge while choosing, gone while its look is being set; a look in hand
-  stays cyan. The rings leave names readable, and small islands no longer turn them into spikes.
+  stays cyan. The rings leave names readable; finer from far out, so ragged coasts do not clump.
 - **The Library**: groups stand folded until opened, one just made open. **"+ Group"** beside the orders makes one of what is chosen, or an empty one (before: a
   right click only). **"Choose all"** on every heading. A thing dropped on any row of an open group goes into it; held over a folded one it opens. A group's
   page offers only what works on what is in it.
@@ -38,7 +38,8 @@ alike* and their Undo; closed and opened again the same.
 land it has lost while the change plays (area 9's). Strikes and people are not drawn in the Globe view. Very large changes and *Realistic* strikes are slow without a graphics card. The presses these
 jobs took before D7001 were not counted: nothing a user would see from it.
 
-**Tests.** `look-marks` (new), `library-rows`, `groups-all`; the long test's Looks steps pass, those on border changes each alone now, "SVG frames" with looks.
+**Tests.** `npm test`: 2,109 of 2,109. The long test, 27 steps run together: 26 pass, those on border changes each alone too, "SVG frames" with looks. "Working with many"
+stops at "1 city" in the Cast's row, as in the joined copy without this work.
 
 **Files of others touched.** `map-renderer.ts` (points on the round Earth; names apart where the parts are drawn alone), `svg-frame.ts`, `stage.ts`, `store.ts` (the marks, a jump), `MapView.tsx`,
 `Messages.tsx`, `go-there.ts`, `effects.ts`, `styles.css`.
