@@ -17,7 +17,7 @@ async function project() {
 test('a set\'s least and largest take their sizes from the same condition, though a great one has more of them (a wave round the world)', async () => {
   const { world, cmd, spaceId, t } = await project();
   const { disasterThings } = await import('../src/domain/disaster-things.ts');
-  for (const [kind, least, most] of [['volcano', 3, 6], ['volcano', 5, 8], ['meteor', 500, 2000], ['earthquake', 5.5, 8.5], ['wildfire', 5, 80], ['flood', 50, 700], ['accident', 500, 9000]] as const) for (const appearance of ['symbol', 'realistic'] as const) {
+  for (const [kind, least, most] of [['volcano', 3, 6], ['volcano', 5, 8], ['meteor', 500, 2000], ['earthquake', 5.5, 8.5], ['wildfire', 5, 80], ['flood', 2, 40], ['accident', 500, 9000]] as const) for (const appearance of ['symbol', 'realistic'] as const) {
     const id = cmd.addDisasterScatter(world, { spaceId, disaster: kind, least, most, path: [[20, 45]], widthKm: 500, count: 40, spreadDays: 0, t, seed: 3, look: { ...real(kind), appearance } }).result;
     const th = [...disasterThings(world).values()].find((x) => x.eventId === id)!, hi = planDisaster(kind, most, 90, { ...real(kind), appearance }), lo = planDisaster(kind, least, 90, { ...real(kind), appearance });
     assert.ok(th.parts.length > 0, `${kind}: its conditions are there`);

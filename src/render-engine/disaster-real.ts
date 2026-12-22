@@ -413,7 +413,7 @@ function fromFar(L: RealLayers, o: RealOne): void {
   if (o.kind === 'wildfire') {
     const runs = o.runs ?? 1, fires = partOf(o.style, 'fires');
     if (partOf(o.style, 'ground') > 0) dot(6 * small, INK, 0.8 * l);
-    if (fires > 0 && runs > 0) { const c = rgb(colourOf(o, 'fireColour')); L.light(o.x, o.y, even(o.round, 9.5 * small), c, 0.42 * runs * on * o.stays * fires, LIGHT.soft, true); L.light(o.x, o.y, even(o.round, 4 * small), c, runs * on * o.stays * fires, LIGHT.core, true); }
+    if (fires > 0 && runs > 0) { const c = rgb(colourOf(o, 'fireColour')); L.light(o.x, o.y, even(o.round, 15 * small), c, 0.5 * runs * on * o.stays * fires, LIGHT.soft, true); L.light(o.x, o.y, even(o.round, 6.5 * small), c, runs * on * o.stays * fires, LIGHT.core, true); }
   } else if (o.kind === 'flood') { if (partOf(o.style, 'water') > 0) dot(6 * small, mix(rgb(colourOf(o, 'groundColour')), [0.16, 0.32, 0.46], 0.4), 0.95 * (o.runs ?? 1)); }
   else if (partOf(o.style, 'dry') > 0) dot(7 * small, rgb(colourOf(o, 'groundColour')), 0.9 * l);
 }

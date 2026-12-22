@@ -17,8 +17,8 @@ import type { FieldDress } from '../domain/fields.ts';
 
 /** The usual colour of each dress (what `FieldSource.tint` changes); how far round a place it is drawn, screen points (a glow, a wet rim), and whether it reads the values round a place blurred for that (`far`). */
 export const DRESS: Record<FieldDress, { tint: string; margin: number; far?: true }> = {
-  dry: { tint: '#d9a95a', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0 }, mud: { tint: '#8d7557', margin: 0 },
-  water: { tint: '#4a6a78', margin: 8, far: true }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: true }, fire: { tint: '#ff8a1c', margin: 32, far: true },
+  dry: { tint: '#d9a95a', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: true }, mud: { tint: '#8d7557', margin: 20, far: true },
+  water: { tint: '#4a6a78', margin: 20, far: true }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: true }, fire: { tint: '#ff8a1c', margin: 32, far: true },
 };
 
 const VERTEX = `#version 300 es
@@ -35,11 +35,11 @@ out vec4 outColor;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
 // The pixel; its place (once round the planet: 1; as wide as it is high everywhere); how much of that a pixel is; how many km.
-ivec2 P; vec2 Q; float PX; float KM;
+ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5;
 float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
-// The values blurred over so many points of the screen.
-vec2 far(float px) { return textureLod(u_far, (vec2(P) + 0.5) / u_size, log2(max(1.0, px * u_unit))).rg * u_full; }
-vec2 val(ivec2 o) { return texelFetch(u_acc, clamp(P + o, ivec2(0), ivec2(u_size) - 1), 0).rg * u_full; }
+// The values there (read so many points aside, S, where a dress frays its edge), and blurred over so many points of the screen.
+vec2 far(float px) { return textureLod(u_far, (vec2(P + S) + 0.5) / u_size, log2(max(1.0, px * u_unit))).rg * u_full; }
+vec2 val(ivec2 o) { return texelFetch(u_acc, clamp(P + S + o, ivec2(0), ivec2(u_size) - 1), 0).rg * u_full; }
 vec3 seen(ivec2 o) { vec4 u = texelFetch(u_under, clamp(P + o, ivec2(0), ivec2(u_size) - 1), 0); return u.a > 0.004 ? u.rgb / u.a : vec3(0.6, 0.58, 0.48); }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // Unevenness: a picture of it repeated on the ground, looked up twice, the second time turned and a little larger, so that
@@ -54,6 +54,8 @@ float near(float px, vec2 s) { float l = max(0.0, -log2(px * u_unit * PX)), k = 
 // The finest of it alone (the picture's second number): specks about so many points of the screen wide (0 to 1, a half the middle).
 float speck(float n, vec2 s) { float l = 8.0 + log2(PX * n); return textureLod(u_noise, Q * n + s, max(0.0, l)).g + textureLod(u_noise, TURN * Q * n * 1.31 + s.yx, max(0.0, l + 0.39)).g - 1.0; }
 float fine(float px, vec2 s) { float l = max(0.0, -log2(46.0 * px * u_unit * PX)), k = floor(l); return clamp(0.5 + mix(speck(exp2(k), s + k * vec2(0.37, 0.71)), speck(exp2(k + 1.0), s + (k + 1.0) * vec2(0.37, 0.71)), l - k), 0.0, 1.0); }
+// The same at half the reading, where it only gives a surface some life.
+float speckle(float px, vec2 s) { float l = max(0.0, -log2(46.0 * px * u_unit * PX)), k = floor(l), w = 8.0 + log2(PX) + k; return clamp(0.5 + 1.41 * (mix(textureLod(u_noise, Q * exp2(k) + s + k * vec2(0.37, 0.71), max(0.0, w)).g, textureLod(u_noise, Q * exp2(k + 1.0) + s + (k + 1.0) * vec2(0.37, 0.71), max(0.0, w + 1.0)).g, l - k) - 0.5), 0.0, 1.0); }
 // Small points scattered by lot, about so many points of the screen apart, each lit where its lot is under 'share' (0 to 1):
 // how bright one is here.
 uint lots(uint x) { x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu; return x ^ (x >> 16u); }
@@ -72,6 +74,22 @@ float points(float px, float share, uint of) {
 // How like water a place beneath is; and whether that is a river: water with none six points off on some side.
 float wet(ivec2 o) { vec3 c = seen(o); return sm(0.015, 0.09, c.b - max(c.r, 0.98 * c.g)); }
 float river() { float w = wet(ivec2(0)); if (w <= 0.0) return 0.0; int e = int(6.0 * u_unit + 0.5); return clamp(w - min(min(wet(ivec2(e, 0)), wet(ivec2(-e, 0))), min(wet(ivec2(0, e)), wet(ivec2(0, -e)))), 0.0, 1.0); }
+// How steep the ground is there, by how the map lights it (none beside water, whose shores are no slopes).
+float wetOf(vec3 c) { return sm(0.015, 0.09, c.b - max(c.r, 0.98 * c.g)); }
+float steep() {
+  ivec2 e = ivec2(int(2.0 * u_unit + 0.5), 0); vec3 a = seen(e), b = seen(-e), c = seen(e.yx), d = seen(-e.yx);
+  return length(vec2(lum(a) - lum(b), lum(c) - lum(d))) * (1.0 - min(1.0, 2.0 * max(max(wetOf(a), wetOf(b)), max(wetOf(c), wetOf(d)))));
+}
+// How deep the water is, as the ground really takes it: a wide sheet has bays and spits along its shore (the heights it
+// was reckoned by are coarser than the map), islands stand in its shallows, and it is not on slopes.
+float flooded() {
+  float wide = far(34.0).r, thin = far(5.0).r;
+  float n1 = near(420.0, vec2(0.51, 0.27)), n2 = near(130.0, vec2(0.17, 0.71)), n3 = near(44.0, vec2(0.83, 0.09)), n = 0.45 * n1 + 0.33 * n2 + 0.22 * n3 - 0.5;
+  N1 = n1;
+  S = ivec2(u_unit * 62.0 * sm(0.2, 0.6, wide / max(thin, 0.05)) * vec2(0.62 * n2 + 0.38 * n3 - 0.5, 0.45 * n1 - 0.35 * n2 + 0.40 * n3 - 0.25));
+  float d = val(ivec2(0)).r;
+  return max(0.0, d + 5.0 * n * sm(0.0, 1.2, d) * (1.0 - 0.8 * sm(1.0, 5.0, d)) - 11.0 * max(0.0, steep() - 0.035) * (1.0 - 0.6 * sm(3.0, 12.0, d)));
+}
 `;
 // What each dress makes of a place: its colour there, how much of it (0: the map as it was), and the light it gives.
 const MAIN = `
@@ -107,14 +125,14 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float edge = 4.0 * v * (1.0 - v), d = v + 0.42 * (0.45 * n1 + 0.3 * n2 + 0.25 * n3 - 0.5) * edge;
   a = 0.84 * sm(0.11, 0.66, d);
   float L = lum(base);
-  vec3 straw = u_tint * (0.14 + 0.92 * L) / max(0.05, lum(u_tint));
-  // (Some of it browner, brush and bare earth; some bleached.)
-  float lot = 0.5 * n2 + 0.35 * n3 + 0.15 * f;
-  straw *= mix(vec3(0.90, 0.83, 0.74), vec3(1.07, 1.08, 1.10), sm(0.3, 0.7, lot));
+  vec3 straw = u_tint * (0.21 + 0.80 * L) / max(0.05, lum(u_tint));
+  // (Some of it browner, brush and bare earth; some bleached: softly, or it is spotted like a hide.)
+  float lot = 0.4 * n1 + 0.3 * n2 + 0.3 * f;
+  straw *= mix(vec3(0.95, 0.91, 0.84), vec3(1.05, 1.06, 1.08), sm(0.25, 0.75, lot));
   col = straw;
   a *= u_much.x * (1.0 - 0.85 * river());
   // Dust, a thin warm veil in drifts where it is driest.
-  float veil = 0.2 * u_much.y * sm(0.5, 1.0, v) * sm(0.52, 0.8, 0.6 * ground(700.0, vec2(0.9, 0.35)) + 0.4 * n3);
+  float veil = 0.16 * u_much.y * sm(0.5, 1.0, v) * sm(0.45, 0.85, 0.7 * ground(1700.0, vec2(0.9, 0.35)) + 0.3 * n3);
   col = mix(col, vec3(0.86, 0.75, 0.55), veil); a = a + veil * (1.0 - a);
 }`,
   // Ash lying on the land: grey over everything, thick by the volcano, in thinning wisps downwind; the hills show through.
@@ -129,30 +147,33 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   col = u_tint * (0.60 + 0.66 * L + 0.10 * (n2 - 0.5) + 0.05 * (f - 0.5));
   a *= u_much.x * (1.0 - 0.45 * river());
 }`,
-  // Burnt land: dark and mottled, pale ash where it burnt hottest, islands the fire left; browner and thinner as it
-  // greens again.
+  // Burnt land: dark, its hills still seen, pale ash where it burnt hottest, islands the fire left, a scorched and frayed
+  // rim; browner and thinner as it greens again.
   burnt: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float v = val(ivec2(0)).r / 55.0;
   if (v <= 0.01) return;
-  float n1 = near(300.0, vec2(0.17, 0.43)), g = ground(34.0, vec2(0.83, 0.21)), f = fine(3.0, vec2(0.37, 0.05)), f2 = fine(8.0, vec2(0.59, 0.87));
+  float n1 = near(300.0, vec2(0.17, 0.43)), n2 = near(80.0, vec2(0.67, 0.11)), g = ground(34.0, vec2(0.83, 0.21)), f = speckle(3.0, vec2(0.37, 0.05)), f2 = fine(8.0, vec2(0.59, 0.87));
   float lot = 0.45 * n1 + 0.25 * g + 0.3 * f2;
-  float isle = 0.75 * sm(0.62, 0.72, lot);
-  a = sm(0.04, 0.42, v * (0.8 + 0.5 * lot)) * (1.0 - isle);
-  float L = lum(base), old = 1.0 - sm(0.35, 0.95, v + 0.25 * (n1 - 0.5));
-  vec3 black = u_tint * (0.8 + 0.55 * f) + base * 0.17;
+  // (How far inside its rim a place is, a half at the rim; the smaller the whole of it, the less it frays.)
+  float large = sm(0.12, 0.42, far(22.0).r / (55.0 * v)), in_ = far(3.0 + 6.0 * large).r / (55.0 * v), fray = sm(0.34, 0.64, 0.4 * n1 + 0.35 * n2 + 0.25 * f2);
+  float cut = sm(-0.05, 0.07, in_ - 0.48 - 0.46 * large * fray), rim = (1.0 - sm(0.70, 1.04, in_ - 0.2 * fray)) * large;
+  float isle = 0.88 * sm(0.60, 0.645, 0.38 * n1 + 0.34 * n2 + 0.28 * f2) * large;
+  a = sm(0.04, 0.42, v * (0.8 + 0.5 * lot)) * (1.0 - isle) * cut;
+  float L = lum(base), old = 1.0 - sm(0.35, 0.95, v + 0.25 * (n1 - 0.5)), hill = sm(0.0, 0.85, L);
+  vec3 black = mix(u_tint * 0.7, u_tint * 1.5 + vec3(0.25, 0.225, 0.205), hill) * (0.86 + 0.28 * f + 0.2 * (n1 - 0.5));
   vec3 brown = mix(vec3(0.27, 0.20, 0.13), vec3(0.38, 0.30, 0.20), f2) * (0.6 + 0.9 * L);
-  col = mix(black, brown, old);
+  col = mix(black, brown, max(old, 0.75 * rim));
   // (Ash, pale grey, in flecks and drifts; rain takes it.)
-  col = mix(col, vec3(0.47, 0.455, 0.44) * (0.7 + 0.7 * L), 0.5 * (1.0 - old) * sm(0.52, 0.8, 0.5 * n1 + 0.5 * f) * sm(0.45, 0.6, g));
-  a *= 0.94 * u_much.x * (1.0 - 0.7 * river());
+  col = mix(col, vec3(0.47, 0.455, 0.44) * (0.7 + 0.7 * L), 0.5 * (1.0 - old) * (1.0 - rim) * sm(0.50, 0.8, 0.5 * n1 + 0.5 * f) * sm(0.45, 0.6, g));
+  a *= 0.94 * u_much.x * (1.0 - 0.7 * river()) * (1.0 - 0.25 * rim);
 }`,
   // The mud water leaves: a brown skin over everything, paler where it has dried.
   mud: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float d = val(ivec2(0)).r;
+  float d = flooded();
   if (d <= 0.01) return;
-  float n1 = near(360.0, vec2(0.77, 0.33)), f = fine(3.0, vec2(0.49, 0.93)), f2 = fine(9.0, vec2(0.21, 0.67));
+  float f = speckle(3.0, vec2(0.49, 0.93)), f2 = speckle(9.0, vec2(0.21, 0.67)), n1 = 0.75 * N1 + 0.25 * f2;
   float lot = 0.5 * n1 + 0.3 * f2 + 0.2 * f;
   a = 0.8 * sm(0.0, 0.6, d) * (0.42 + 0.7 * sm(0.28, 0.7, lot + 0.05 * min(d, 4.0)));
   col = mix(u_tint * 0.80, u_tint * 1.14 + 0.02, sm(0.3, 0.75, 0.65 * n1 + 0.35 * f)) * (0.74 + 0.62 * lum(base));
@@ -162,17 +183,17 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   // stands out of its shallows here and there, and is dark with wet at its edge.
   water: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float d = val(ivec2(0)).r;
+  float d = flooded();
   if (d <= 0.004) {
     a = 0.34 * sm(0.0, 0.35, far(3.0).r) * min(1.0, u_much.x) * (1.0 - wet(ivec2(0))); col = base * vec3(0.50, 0.46, 0.42);
     return;
   }
-  float n1 = near(420.0, vec2(0.51, 0.27)), n2 = near(230.0, vec2(0.91, 0.63)), f = fine(5.0, vec2(0.33, 0.79));
+  float n1 = N1, n2 = near(230.0, vec2(0.91, 0.63)), f = speckle(5.0, vec2(0.33, 0.79));
   // (Streaks of silt: a line drawn where a slowly bending unevenness passes its middle.)
   float l = max(0.0, -log2(620.0 * u_unit * PX)), k = floor(l), wide = 8.0 + log2(PX) + k;
   vec2 bend = 0.16 * vec2(n1 - 0.5, n2 - 0.5);
   float s0 = grain(Q * exp2(k) + bend + 0.19, wide + 1.5), s1 = grain(Q * exp2(k + 1.0) + bend + 0.61, wide + 2.5), run = mix(s0, s1, l - k), silty = 1.0 - sm(0.0, 0.10, abs(run - 0.5));
-  float deep = sm(0.3, 3.8, d + 1.4 * (n1 - 0.5));
+  float deep = sm(0.2, 2.8, d + 1.4 * (n1 - 0.5));
   vec3 silt = vec3(0.475, 0.405, 0.300), body = mix(silt, mix(silt * 0.85, u_tint, 0.8), deep);
   body = mix(body, silt * 1.08, (0.16 + 0.22 * silty) * deep * sm(0.3, 0.7, n2));
   body *= 0.95 + 0.16 * (n2 - 0.5) + 0.05 * (f - 0.5);

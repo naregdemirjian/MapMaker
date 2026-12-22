@@ -9,7 +9,7 @@
 // (`render-engine/disaster-real.ts` for what plays, `render-engine/disaster-dress.ts` for what spreads over the ground);
 // the tests check it.
 import type { DisasterId, DisasterLook, DisasterPlan } from './disasters.ts';
-import type { FieldDress, FieldSource } from './fields.ts';
+import { DEFAULT_SOURCES, type FieldDress, type FieldSource } from './fields.ts';
 
 /** The kinds that play in seconds, and those that follow the days. */
 export const SUDDEN: readonly DisasterId[] = ['earthquake', 'volcano', 'meteor', 'accident'];
@@ -258,16 +258,17 @@ export function realPlan(kind: DisasterId, plan: DisasterPlan, look: DisasterLoo
     if (p.type === 'wave' || p.type === 'airborne' || EXTRA_CONDITIONS.includes(p.name)) keep(EXTRA_CONDITIONS.includes(p.name) ? lasting(s, stays) : s);
     else if (kind === 'flood' && p.type === 'flood') keep(dressed(s, 'water', ['water'], colour('groundColour')));
     else if (kind === 'wildfire' && p.type === 'fire') { const g = s.grow ?? 1; keep(dressed(s, 'fire', ['fires', 'embers'], colour('fireColour'), { rise: 0.004 * g, hold: 0.01 * g, decay: Math.min(1.5, 0.05 * g) })); }
-    else if (kind === 'wildfire' && p.name === 'Burnt land') keep(dressed(s, 'burnt', ['ground'], colour('groundColour'), { rise: 0.012 * (s.grow ?? 1) }));
+    else if (kind === 'wildfire' && p.name === 'Burnt land') keep(dressed(s, 'burnt', ['ground'], colour('groundColour'), { rise: 0.012 * (s.grow ?? 1), noise: DEFAULT_SOURCES.fire.noise }));
     else if (kind === 'drought' && p.type === 'drought') keep(dressed(s, 'dry', ['dry', 'dust'], colour('groundColour')));
     else if (kind === 'volcano' && p.name === 'Lava') keep(dressed(s, 'lava', ['lava'], colour('fireColour'), { rise: 0.02, hold: 1.5, decay: 3 }));
     else if (kind === 'volcano' && p.name === 'Ash on the ground') keep(dressed(s, 'ash', ['ash'], colour('groundColour')));
     else keep({ ...s, hidden: true });
   }
-  // What only this look has: the mud a flood leaves where its water has been, and the rock its lava cools to.
+  // What only this look has: the mud a flood leaves where its water has been, and the rock its lava cools to (each as
+  // uneven and as fast as what it comes of, so that in a set, where they are shapes by lot, the one lies on the other).
   const of = (type: string, name?: string) => plan.sources.find((p) => p.type === type && (!name || p.name === name))?.source;
   const water = kind === 'flood' ? of('flood') : undefined, lava = kind === 'volcano' ? of('fire', 'Lava') : undefined;
-  if (water) sources.push({ type: 'damage', name: 'Mud it left', source: dressed(water, 'mud', ['mud'], undefined, { hold: 45, decay: 60 }) });
+  if (water) sources.push({ type: 'damage', name: 'Mud it left', source: dressed(water, 'mud', ['mud'], undefined, { hold: 45, decay: 60, grow: water.grow ?? DEFAULT_SOURCES.flood.grow, noise: water.noise ?? DEFAULT_SOURCES.flood.noise }) });
   if (lava) sources.push({ type: 'damage', name: 'Cooled lava', source: dressed(lava, 'crust', ['lava'], undefined, { rise: 0.05, hold: 3650, decay: 3650 }) });
   return { ...plan, sources };
 }

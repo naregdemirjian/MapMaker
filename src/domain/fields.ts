@@ -120,6 +120,8 @@ export interface FieldSource {
    * its places lives its own life from when it came there, as a spread's do. Never stored: `scatterSizes` gives it.
    */
   lives?: true;
+  /** (D13007) A circle standing for a flood that ran over the ground (one of many at once), dressed: it reaches out in arms, as water fills valleys (`armsAt`). Never stored. */
+  arms?: true;
   /** Where it lies off its place (D364: a cloud's shadow), km east and north. */
   shift?: [number, number];
   /** Carried by the wind as a whole (D364: a mushroom cloud drifting), km a day towards `windDeg`. */
@@ -351,11 +353,20 @@ export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: n
   const u2 = ux * ux + uy * uy;
   if (u2 >= 1) return { f: 0, a: 1, g: 0 };
   const v = (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
-  const f = s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
+  const f = s.arms ? armsAt(n, qx * scale, qy * scale, Math.sqrt(u2)) : s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
   const p = s.patches ?? 0;
   const n1 = p > 0 ? c01(0.5 + 1.25 * shapeNoise(qx * PATCH_SCALE * scale + 17.3, qy * PATCH_SCALE * scale + 4.1, seedHash(n, 11))) : 0;
   const n2 = c01(0.5 + 1.25 * shapeNoise(qx * 3.1 * scale + 2.9, qy * 3.1 * scale + 23.7, seedHash(n, 12)));
   return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: p > 0 && p < 0.5 ? c01(0.93 * (1 - u2) + 0.07 * n2) : c01(0.6 * (1 - u2) + 0.4 * n2) };
+}
+/**
+ * (D13007) How deep a flood of a set is at a place (0 to 1), where none runs over the ground of its own: full about its
+ * middle, farther out only along winding valleys, large and small, ever thinner. `u`: how far out, a share of its reach.
+ * (`fields-gl.ts` has the same.)
+ */
+export function armsAt(n: number, x: number, y: number, u: number): number {
+  const wind = 0.22 * shapeNoise(2.6 * x + 4.4, 2.6 * y + 8.8, seedHash(n, 16)), valley = (k: number, m: number) => 1 - Math.min(1, 3.2 * Math.abs(shapeNoise(k * (x + wind) + m, k * (y - wind) - m, seedHash(n, 14 + (k > 2 ? 1 : 0)))));
+  return smooth01((1.5 * (1 - u) + 0.85 * valley(1.5, 3.1) + 0.4 * valley(3.7, 7.7) - 1.1) / 0.55);
 }
 /** How many patches across a patchy circle's radius (about): the scale of the noise its arrival is drawn from. */
 export const PATCH_SCALE = 3;
@@ -380,7 +391,7 @@ export function waysDrawn(s: FieldSource, age: number): { radius: number; value:
   // (D13007: each place by itself: its age, the days it runs and those a place takes to come on; and how long one lasts.)
   if (s.lives) return { radius: s.radiusKm, value: s.intensity, ways: [age, s.grow, s.rise, s.dress === 'lava' || s.dress === 'crust' ? -2 : -1], life: [s.hold, s.decay] };
   const w = waysAt(s, age), plume = s.shape === 'plume' && s.windKmPerDay > 0;
-  return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.patches ?? 0] };
+  return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.arms ? -3 : s.patches ?? 0] };
 }
 /** How far a place has come on (0 to 1), its arrival `a` (see `placeAt`). */
 export const comeShare = (w: { t: number; grow: number }, a: number) => smooth01(w.t - w.grow * a);
@@ -689,7 +700,7 @@ function scatterSizes(src: FieldSource): FieldSource[] {
     // (In the shapes before D362, their wind steady: thousands at once draw fast enough only so. Each step of size still
     // has an edge of its own, and they keep where they lie.)
     // (D13005) Of `ways: 4`: in the shapes of D362, each of them its own (its seed is given it where it is drawn).
-    if (src.ways === 4) { out.push({ ...src, scatter: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach * (src.shape === 'spread' ? SET_SPREAD : 1), intensity: src.intensity * f.strength, ...(src.shape === 'spread' && src.spread !== 'flood' && dressOf(src) ? { lives: true as const } : {}) }); continue; }
+    if (src.ways === 4) { out.push({ ...src, scatter: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach * (src.shape === 'spread' ? SET_SPREAD : 1), intensity: src.intensity * f.strength, ...(src.shape === 'spread' && dressOf(src) ? (src.spread === 'flood' ? { arms: true as const } : { lives: true as const }) : {}) }); continue; }
     out.push({ ...src, scatter: undefined, form: undefined, bend: undefined, shape: src.shape === 'spread' ? 'circle' : src.shape, radiusKm: src.radiusKm * f.reach, intensity: src.intensity * f.strength, seed: src.seed + k * 7919 });
   }
   return out;

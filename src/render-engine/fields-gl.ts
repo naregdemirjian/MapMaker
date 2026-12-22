@@ -540,7 +540,7 @@ void main() {
     float g = clamp(0.75 * pow(1.0 - clamp(L > 0.0 ? a / L : 0.0, 0.0, 1.0), 0.8) + 0.25 * clamp(0.5 + 0.9 * nz, 0.0, 1.0), 0.0, 1.0);
     ext = f * stayEdge(gone, g);
     f *= stayShare(gone, g);
-  } else if (v_g.w < -1.5) {
+  } else if (v_g.w < -1.5 && v_g.w > -2.5) {
     // (D13007) Lava in a set: tongues out of the vent (domain/fields.ts tonguesAt), each place its own life.
     vec2 at = q / r; float turn = 2.0 * PI * seedNumber(n, 20u), inside = 0.1 - length(at), a1 = 0.0;
     for (int i = 0; i < 5; i++) {
@@ -569,7 +569,7 @@ void main() {
     vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
     float u2 = dot(u, u);
     if (u2 < 1.0) {
-      if (v_g.w < -0.5) {
+      if (v_g.w < -0.5 && v_g.w > -2.5) {
         // (D13007) One that stands for a fire that spread (domain/fields.ts livesAt, placeLife): each place its
         // own life from when it came there; seen from far its front still a few points of the screen wide.
         float u1 = sqrt(u2), a1 = clamp(u1 * (1.0 + 0.24 * shapeNoise(qq * 5.0 * scale + vec2(8.3, 1.9), seedHash(n, 13u))), 0.0, 1.0);
@@ -588,7 +588,13 @@ void main() {
       }
       f = (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
       if (v_p.z > 0.0) { float e = clamp((shapeNoise(6.0 * qq * scale + vec2(1.7, 0.3), seedHash(n, 8u)) - 0.05) / 0.2, 0.0, 1.0); f = min(1.0, 4.0 * f) * (1.0 - v_p.z + v_p.z * e * e * (3.0 - 2.0 * e)); }
-      float pt = v_g.w;
+      if (v_g.w < -2.5) {
+        // (D13007) One that stands for a flood that ran over the ground: arms along winding valleys (domain/fields.ts armsAt).
+        vec2 at = qq * scale; float wd = 0.22 * shapeNoise(2.6 * at + vec2(4.4, 8.8), seedHash(n, 16u)); at += vec2(wd, -wd);
+        float big = 1.0 - min(1.0, 3.2 * abs(shapeNoise(1.5 * at + vec2(3.1, -3.1), seedHash(n, 14u)))), small = 1.0 - min(1.0, 3.2 * abs(shapeNoise(3.7 * at + vec2(7.7, -7.7), seedHash(n, 15u))));
+        f = sm((1.5 * (1.0 - sqrt(u2)) + 0.85 * big + 0.4 * small - 1.1) / 0.55);
+      }
+      float pt = max(0.0, v_g.w);
       float n1 = pt > 0.0 ? clamp(0.5 + 1.25 * shapeNoise(qq * ${PATCH_SCALE.toFixed(2)} * scale + vec2(17.3, 4.1), seedHash(n, 11u)), 0.0, 1.0) : 0.0;
       float a = clamp((1.0 - pt) * u2 + pt * (0.2 * u2 + 0.8 * n1), 0.0, 1.0);
       float g = gone > 0.0 ? clamp(0.6 * (1.0 - u2) + 0.4 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0) : 1.0;

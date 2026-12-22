@@ -569,7 +569,7 @@ interface Group {
   /** (D13003) How long its look plays on the screen; a strike past its seconds (only what stays), by its settings. */
   len: number; settled: StrikeMoment;
   /** (D13007) Another kind as it is seen from above; a slow one's main condition (its life says how far it is), and the size it is planned for. */
-  real: boolean; slow: { source: FieldSource; size: number } | null;
+  real: boolean; slow: { source: FieldSource; size: number } | null; /** Of a set, only what stands on land is there. */ onLand?: boolean;
 }
 /** (D13007) A slow kind's main condition: its fire, its floodwater, its dried land. */
 const slowOf = (th: DisasterThing): Group['slow'] => {
@@ -613,7 +613,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     else if (held !== null) { const h = held; sec = typeof h === 'number' ? () => h : (_j, age) => age * h.perDay; }
     else if (f.secondsSince) { const since = f.secondsSince, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
     else { const id = th.id; sec = th.set ? (j) => liveSecondsOf(id, j, at) : () => liveSeconds(id, at); }
-    groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED, ...(th.kind !== 'nuclear' && look.appearance === 'realistic' ? { real: true, slow: slowOf(th) } : { real: false, slow: null }) });
+    groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED, ...(th.kind !== 'nuclear' && look.appearance === 'realistic' ? { real: true, slow: slowOf(th), onLand: signsOnLand(th, look) } : { real: false, slow: null }) });
     lastLooks.strikes += s.n;
   }
   if (!groups.length) return;
@@ -703,7 +703,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const playing = Number.isFinite(sec) && sec < G.len && !G.tried;
 
     if (G.real) {
-      // (D13007) Another kind as it is seen from above.
+      // (D13007) Another kind as it is seen from above; one of a set that would lie in the sea is not there, as with its sign.
+      if (G.onLand && !isLand(x, y)) { lastLooks.atSea++; continue; }
       const size = sizeOf(G.th, j), slow = G.slow ? slowNow(G.th.kind, G.slow.source, shownAge(G.th, age, at, !!f.secondsSince)) : null, seed = s.seed[j];
       // (A set's quakes each break their own way, about the way chosen.)
       const wind = G.th.kind === 'earthquake' ? G.th.windDeg * rad + (G.th.set ? 1.1 * (lots.stretch[j] - 0.5) : 0) : G.wind;
