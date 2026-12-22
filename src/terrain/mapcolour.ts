@@ -135,6 +135,13 @@ export const roughTemp = (lat: number, height: number): number => 27 - 0.0082 * 
 
 /** How moist the land is (0 dry to 1 wet) from a year's rain and snow (mm) and its mean temperature (°C): the rain against what the warmth takes back. */
 export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp((-0.75 * Math.max(0, rainMm)) / (200 + 42 * Math.max(-4, temp)));
+/**
+ * (D4015) How much of a simulated planet's cold ground lasting snow covers, by the year's fall (mm): none under
+ * LEAST_SNOW, the planet's own amount (planet/life/kind.ts, DRY_SNOW_MM: with less it goes back into the air, as in
+ * Antarctica's dry valleys and on a cold world with hardly any air), thin above it, all from WHOLE_SNOW up.
+ */
+export const LEAST_SNOW = 5, WHOLE_SNOW = 15;
+export const snowCover = (fallMm: number): number => ss(fallMm, LEAST_SNOW, WHOLE_SNOW);
 
 /** An invented planet's bare ground where it is warm and where it is cold (its tone before it is brought into the band of lightness). */
 export const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];

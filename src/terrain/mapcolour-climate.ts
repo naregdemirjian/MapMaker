@@ -5,7 +5,7 @@
 // height: what grows there (the same kinds of land as from afar: mapcolour.ts, landFromClimate), the tree line (where
 // the growing season is too cold for trees) and the snow line (above which a year's snow no longer melts).
 // Warmth falls with height at the planet's own rate. Only its heights and its climate: no grain, no made-up pattern.
-import { groundColour, landFromClimate, moistureOf, noLand, openColour, woodsColour, woodsShare, GREY_GROUND, WARM_GROUND } from './mapcolour.ts';
+import { groundColour, landFromClimate, moistureOf, noLand, openColour, woodsColour, woodsShare, GREY_GROUND, WARM_GROUND, WHOLE_SNOW } from './mapcolour.ts';
 import type { ClimateCells, LandPatch } from './mapcolour-close.ts';
 
 /** A planet's climate for the satellite colours: pictures in longitude and latitude, row by row from the north-west. */
@@ -46,7 +46,8 @@ export const TREE_WARMTH = 6.5;
  * stand in, which is all the climate's wide cells know: at least HEIGHTS_CATCH mm a year from 3,500 m up, at most
  * CATCH_MOST times the land's own (as between the Karakoram's valleys and its heights). And that loss, and the melting
  * of days above freezing in a month below it, are the sun's work, weak near the poles: there only months above
- * freezing melt, so land whose warmest month stays below it keeps its snow (the planet's own rule: life/biomes.ts).
+ * freezing melt, so land whose warmest month stays below it keeps its snow (the planet's own rule: life/biomes.ts; how
+ * much of the ground it covers where little falls: snowCover).
  * The amounts are set on the lines of the Earth's dry mountains (test): inner Tibet 6,140 m (5,900 there), Quelccaya
  * 5,550 (5,300), the Khumbu 5,820 (5,600), the Alps 2,900 (2,950).
  */
@@ -122,10 +123,11 @@ export function climateCells(pic: ClimatePicture): Float32Array {
     out[o] = g[0]; out[o + 1] = g[1]; out[o + 2] = g[2];
     groundColour(Math.min(1, GREY_GROUND[0] * r), Math.min(1, GREY_GROUND[1] * gr), Math.min(1, GREY_GROUND[2] * b), 1, g);
     out[o + 3] = g[0]; out[o + 4] = g[1]; out[o + 5] = g[2];
-    out[o + 6] = pic.mean[k]; out[o + 7] = Math.max(0, pic.rain[k]);
+    // (Under lasting ice the snow line lies at the ground, and all of it is white however little falls there, D4015.)
+    const lasting = ss(pic.ice[k], 0.3, 0.7);
+    out[o + 6] = pic.mean[k]; out[o + 7] = Math.max(0, pic.rain[k], WHOLE_SNOW * lasting);
     out[o + 8] = (pic.grow[k] - TREE_WARMTH) * perM;
-    // (Under lasting ice the snow line lies at the ground.)
-    out[o + 9] = pic.snow[k] + (SNOW_FLOOR - pic.snow[k]) * ss(pic.ice[k], 0.3, 0.7);
+    out[o + 9] = pic.snow[k] + (SNOW_FLOOR - pic.snow[k]) * lasting;
   }
   cellsOf.set(pic, out);
   return out;

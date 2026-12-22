@@ -4,7 +4,7 @@
 // model's temperature and rain. No photograph, no grain.
 import type { ElevationGrid } from './grid.ts';
 import { airMoisture, biomeColours, equatorRain, rainBelt, warmthAt, EARTH_CLIMATE, type Biome, type Climate } from './biomes.ts';
-import { climateMapColour, landFromClimate, mapColour, moistureOf, noLand, MAP_COLOURS } from './mapcolour.ts';
+import { climateMapColour, landFromClimate, mapColour, moistureOf, noLand, snowCover, MAP_COLOURS } from './mapcolour.ts';
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
@@ -66,6 +66,8 @@ export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: 
     landFromClimate(t, moistureOf(rain[k], t), l, true);
     // (D4009: a planet where nothing grows: its bare ground alone.)
     if (!plants) { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
+    // (D4015: a cold land where next to nothing falls is bare, as in the planet's own kinds of land.)
+    l.snow *= snowCover(rain[k]);
     if (ice) l.snow = Math.max(l.snow, ss(ice[k], 0.8, 0.97));
     mapColour(l, c);
     out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255);

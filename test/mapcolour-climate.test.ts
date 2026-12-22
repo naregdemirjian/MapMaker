@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { climateCells, climatePatch, growingWarmth, landTable, snowLineOf, CLIMATE_N, SNOW_FLOOR, SNOW_NONE, TREE_WARMTH, type ClimatePicture } from '../src/terrain/mapcolour-climate.ts';
 import { bandsOf, bandColours, gridColourer, gridColours } from '../src/terrain/mapcolour-close.ts';
-import { landFromClimate, moistureOf, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
+import { landFromClimate, moistureOf, LEAST_SNOW, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
 import { climateMapColours } from '../src/terrain/mapcolour-planet.ts';
+import { DRY_SNOW_MM } from '../src/planet/life/kind.ts';
 import type { DetailGrid } from '../src/terrain/detail.ts';
 
 /** Twelve months round a mean, the warmest `season` above it. */
@@ -92,6 +93,22 @@ test('(D4015) a planet\'s snow has soft shadow in its hollows, as the Earth\'s h
   const out = new Uint8Array(whole.length);
   for (const j of bandsOf(g, patch, 4)) out.set(bandColours(j), 4 * j.y0 * g.width);
   assert.deepEqual(out, whole);
+});
+
+test('(D4015) a cold world where next to nothing falls is bare, not white, as the planet\'s own kinds of land have it', () => {
+  assert.equal(LEAST_SNOW, DRY_SNOW_MM);
+  const g = slope(3000);
+  for (const [mean, season, rain] of [[-60, 25, 0], [-60, 5, 0], [-60, 5, 3], [-25, 12, 2]] as const) {
+    const out = gridColours(g, climatePatch(climate(mean, season, rain, { plants: false }), REGION));
+    for (const m of [100, 1500, 2900]) assert.ok(lum(at(out, g, m, 3000)) < 170, `${mean} °C, ${rain} mm at ${m} m: ${at(out, g, m, 3000)}`);
+  }
+  // Where some snow falls the same cold land lies under it, thinly where little does; an ice sheet is white whatever falls.
+  const cold = (rain: number, ice = 0) => { const pic = climate(-60, 5, rain, { plants: false }); pic.ice.fill(ice); return at(gridColours(g, climatePatch(pic, REGION)), g, 1500, 3000); };
+  assert.ok(isSnow(cold(40)) && isSnow(cold(0, 1)), `${cold(40)}, ice ${cold(0, 1)}`);
+  assert.ok(lum(cold(10)) > lum(cold(3)) + 25 && lum(cold(10)) < lum(cold(40)) - 25, `thin snow: ${cold(3)}, ${cold(10)}, ${cold(40)}`);
+  // From afar the same.
+  const far = (rain: number) => [...climateMapColours(new Uint8Array(4), Float32Array.of(-60), Float32Array.of(rain), null, false)].slice(0, 3);
+  assert.ok(lum(far(0)) < 170 && lum(far(3)) < 170 && isSnow(far(40)), `from afar ${far(0)}, ${far(3)}, ${far(40)}`);
 });
 
 test('(D4015) the wind bares the ridges of a dry land, seen from afar too; a wet range keeps the snow on its crests', () => {

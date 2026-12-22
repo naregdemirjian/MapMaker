@@ -5,7 +5,7 @@
 // slope: woods end at the tree line and keep to the slopes, then mountain meadow, bare rock, lasting snow above the
 // snow line. Only what the heights and the data say: no grain, no texture.
 import type { DetailGrid } from './detail.ts';
-import { edgeTone, landColour, moistureOf, warmTone, EDGE_DRAWN } from './mapcolour.ts';
+import { edgeTone, landColour, moistureOf, snowCover, warmTone, EDGE_DRAWN } from './mapcolour.ts';
 import { landTable, smoothLift, CLIMATE_N, TABLE_N } from './mapcolour-climate.ts';
 import { EXAGGERATION, RICH_RELIEF } from './look.ts';
 
@@ -210,14 +210,14 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
       let broadRead = false;
       for (let x = 0; x < W; x++) {
         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
-        let share: number, plants: number, ice = 0, sl = 0, tlc = tl0, moist = 0, atSea = 0;
+        let share: number, plants: number, ice = 0, sl = 0, tlc = tl0, rain = 0, moist = 0, atSea = 0;
         if (cl) {
           // (D4009) An invented planet. The cell's own warmth: the climate's at sea level, colder with the cell's height.
           const fall = lapse * (h > 0 ? h : 0), warmth = line[p + 6] * e + line[q + 6] * f - fall, wg = warmTone(warmth);
           open[0] = line[p + 3] * e + line[q + 3] * f; open[1] = line[p + 4] * e + line[q + 4] * f; open[2] = line[p + 5] * e + line[q + 5] * f;
           open[0] += (line[p] * e + line[q] * f - open[0]) * wg; open[1] += (line[p + 1] * e + line[q + 1] * f - open[1]) * wg; open[2] += (line[p + 2] * e + line[q + 2] * f - open[2]) * wg;
           share = 0; plants = 0;
-          moist = moistureOf(line[p + 7] * e + line[q + 7] * f, warmth + 0.5 * fall); atSea = warmth + fall;
+          rain = line[p + 7] * e + line[q + 7] * f; moist = moistureOf(rain, warmth + 0.5 * fall); atSea = warmth + fall;
           // (D4015) Bare ground pale where it is flat, darker the steeper it is, as measured on the Earth's.
           if (h >= -20) {
             const ax = (d[r0 + Math.min(W - 1, x + 1)] - d[r0 + Math.max(0, x - 1)]) / dx2, ay = (d[rn + x] - d[rs + x]) / (2 * dy);
@@ -267,7 +267,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
         if (cl) {
           // (D4015) A planet's snow ends at a line on the ground, as sharp as its cells: within the height a cell climbs.
-          // In a dry land it lies thin near that line; walls shed it. Meadow and rock by height only where plants grow
+          // In a dry land it lies thin near that line; walls shed it; and where next to nothing falls there is none. Meadow and rock by height only where plants grow
           // below them: a desert's mountains are its own ground, greyer the colder it is, up to the snow.
           const wet = ss(plants, 0.1, 0.4), dry = 1 - ss(moist, 0.15, 0.5), edge = Math.min(160 + 0.06 * dy, Math.max(12, 0.9 * tan * dy)), steep = ss(wall, 33, 46) * r;
           // Snow drifts into the hollows and is blown from the ridges, much in a dry land, little in a wet one (whose crests
@@ -281,8 +281,8 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
               hollow = (broadAt(bN, x + 0.5) + broadAt(bS, x + 0.5) + broadAt(bO, x + 0.5 - reach) + broadAt(bO, x + 0.5 + reach)) / 4 - h;
             }
             // (And smooth high ground catches no snow of its own as ranges do: in a dry land its line is that much higher.)
-            const at = sl + (1 - rangeRow[x]) * smoothLift(line[p + 7] * e + line[q + 7] * f, atSea) + 160 * sun - Math.min(drift, Math.max(-drift, (1 + 5 * dry) * hollow));
-            snow = ss(h, at - edge, at + edge) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
+            const at = sl + (1 - rangeRow[x]) * smoothLift(rain, atSea) + 160 * sun - Math.min(drift, Math.max(-drift, (1 + 5 * dry) * hollow));
+            snow = ss(h, at - edge, at + edge) * snowCover(rain) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
           }
           landColour(open, 0, woods, 0, woodsA, plants, up, thin * wet, Math.max(ss(h, (tl + sl) / 2, sl - 50) * wet, steep), snow, out, o, 255);
           // The Earth's snow has its shapes from the richer relief's soft shadow in the hollows (D359), which a planet's

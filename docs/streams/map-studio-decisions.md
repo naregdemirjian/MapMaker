@@ -16,6 +16,8 @@ Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
 - **The snow line** counts the snow that dry air takes back unmelted, and the snow high ranges catch beyond the land
   they stand in; smooth high ground catches less. Set on real mountains (a test: Tibet, Peru, the Khumbu, the Alps
   within 350 m). Polar land whose warmest month stays below freezing keeps its snow: it was bare beside a white sea.
+  Where under 15 mm fall a year it lies thin, under 5 none (the planet's own amount, D261): cold worlds with hardly any
+  snowfall were white all over, before this part too.
 - **The snow's edge** is a line on the heights, as sharp as the cells; in a dry land lower in hollows, higher on
   ridges (wind) and thin at first. No halo: rock and meadow by height only where plants grow below.
 - **Its shapes**: a soft shadow in the hollows, as the Earth's richer relief has (D359) and a planet's drawing not.
@@ -32,7 +34,8 @@ Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
 
 **Seen** in the app at the user's size (`pictures/planets-2/`: full size, then before and now, `sheet-beside-the-earth`):
 the white ovals and halos are gone; the caps that stay end raggedly along the ground and thin at the rim; wet ranges
-keep their snow; the poles are white; deserts have rocky uplands, pale basins, redder rims. As quick as before.
+keep their snow; the poles are white where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick
+as before.
 
 **Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. The wind as strong in a
 wet land: its crests lost their snow (seen in the app; a test holds it). "Redder in the hot core": the Earth's hot dry
