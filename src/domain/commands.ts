@@ -37,7 +37,7 @@ import { DEFAULT_FEATURE_STYLE, isFeatureKind, type FeatureKind, type FeatureSty
 import { relationKind, isRelationKind, type RelationKind } from './relations.ts';
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
-import { UNSORTED, chapterNode, chapterSettings, chapterTree, chapterWithin, chaptersOfEvent, homeChapter, isTheme, type ChapterSettings, type ChapterStatus } from './chapters.ts';
+import { UNSORTED, chapterNode, chapterSettings, chapterTree, chapterWithin, chaptersOfEvent, homeChapter, isTheme, type ChapterSettings } from './chapters.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
 import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
 import { disasterThings, disasterTagOf, lookJobs, looksLabel, type DisasterTag, type DisasterThing } from './disaster-things.ts';
@@ -2785,10 +2785,10 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
 
-/** A chapter's name, colour, years, summary, status, cover; or made a theme (`theme`), or a chapter again. Undefined: as it was; null: not set. */
+/** A chapter's name, colour, years, summary, cover; or made a theme (`theme`), or a chapter again. Undefined: as it was; null: not set. */
 export interface ChapterPatch {
   name?: string; color?: string; theme?: boolean;
-  from?: Instant | null; to?: Instant | null; summary?: string | null; status?: ChapterStatus | null; cover?: ChapterSettings['cover'] | null;
+  from?: Instant | null; to?: Instant | null; summary?: string | null; cover?: ChapterSettings['cover'] | null;
 }
 export function updateEventGroup(world: World, id: string, patch: ChapterPatch): CommandResult {
   const g = world.get('event_group', id);
@@ -2801,7 +2801,6 @@ export function updateEventGroup(world: World, id: string, patch: ChapterPatch):
   if (patch.to !== undefined) { if (patch.to) next.to = toStore(patch.to); else delete next.to; }
   if (next.from && next.to && compare(fromStore(...next.to), fromStore(...next.from)) < 0) throw new Error('A chapter cannot end before it starts.');
   if (patch.summary !== undefined) { if (patch.summary?.trim()) next.summary = patch.summary; else delete next.summary; }
-  if (patch.status !== undefined) { if (patch.status) next.status = patch.status; else delete next.status; }
   if (patch.cover !== undefined) { if (patch.cover) next.cover = patch.cover; else delete next.cover; }
   const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next);
   const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${word} "${g.name}"`;

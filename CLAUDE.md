@@ -16,7 +16,7 @@ change it when the user changes a wish.
   D659, `docs/TIMELINE_PLAN.md`).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D678.**
+  trying a thing again. **The next number is D680.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 

@@ -3,6 +3,64 @@ import type { Page } from 'playwright';
 
 export const PASSES = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
 
+/**
+ * (D6012) The plan's map, made in the test browser: an invented star map of 50 light-years with three powers, two
+ * routes, a nebula and a rift, put in Deep space at the finest quality and seen flat. Every id is the same in
+ * every run (a region's clouds are arranged by its id), so that two runs draw the same picture point for point.
+ */
+export async function planMap(p: Page, name = 'Plan'): Promise<void> {
+  await p.evaluate(() => { (window as any).__r = Math.random; Math.random = () => 0.4242;
+    let n = 12345; crypto.getRandomValues = ((a: Uint8Array) => { for (let i = 0; i < a.length; i++) { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; a[i] = n >>> 24; } return a; }) as any; });
+  await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill(name); await p.getByTestId('project-create').click();
+  await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+  await p.getByTestId('create-world').first().click();
+  await p.evaluate(() => { Math.random = (window as any).__r; });
+  await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(700);
+  await p.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+    const stars = s.scene.stars.filter((x: any) => x.visibility === 0);
+    const spots: Array<[string, number, number, number, string]> = [['Karaz League', -24, 14, 19, '#3f8fd2'], ['Vostra', 20, 16, 17, '#d2603f'], ['Free Suns of Emer', 4, -24, 17, '#4fb286']];
+    s.setStarMode('territory');
+    for (const [name, x, y, r, color] of spots) {
+      const id = s.execute((w: any) => c.createEntity(w, { type_id: 'polity', name, color }));
+      const ids = stars.filter((q: any) => Math.hypot(q.x - x, q.y - y) < r).map((q: any) => q.id);
+      s.execute((w: any, e: any) => c.claimStars(w, e, { spaceId: sp, layerId: s.layerId, starIds: ids, value: id, slot: 'owner', mode: { kind: 'correct', t: s.time } }));
+    }
+    const named = stars.filter((q: any) => !q.numbered).sort((a: any, b: any) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    s.execute((w: any) => c.addRoute(w, sp, { stops: named.slice(0, 5).map((q: any) => ({ star: q.id })), type: 'lane' }));
+    s.execute((w: any) => c.addRoute(w, sp, { stops: named.slice(5, 8).map((q: any) => ({ star: q.id })), type: 'trade' }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'nebula', name: 'Veil of Ash', points: [[-10, 34], [10, 40], [24, 34], [12, 28], [-6, 27]] }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'rift', name: 'The Gap', points: [[-40, -20], [-30, -14], [-22, -24], [-34, -30]] }));
+    s.execute((w: any) => c.applyTheme(w, sp, 'deep-space'));
+    s.execute((w: any) => c.setLook(w, sp, { level: 'map' }, { 'space.quality': 'fine' }));
+    s.setStarMode('stars'); s.set({ selection: null });
+  });
+  await p.getByTestId('view-map').click();
+  await p.waitForTimeout(1500);
+  for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 300 }).catch(() => undefined);
+}
+
+/** (D6012) The real stars round the Sun (50 light-years) in Deep space at the finest quality, seen flat, with a nebula and a rift drawn in. */
+export async function realMap(p: Page, name = 'Real'): Promise<void> {
+  await p.evaluate(() => { let n = 54321; crypto.getRandomValues = ((a: Uint8Array) => { for (let i = 0; i < a.length; i++) { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; a[i] = n >>> 24; } return a; }) as any; });
+  await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill(name); await p.getByTestId('project-create').click();
+  await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+  await p.getByTestId('star-source-real').click(); await p.waitForTimeout(500);
+  await p.getByTestId('create-world').first().click();
+  await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(1200);
+  await p.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'rift', name: 'Dark River', points: [[-6, -14], [6, -10], [20, -12], [30, -4], [32, -9], [20, -18], [4, -17], [-6, -19]] }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'nebula', name: 'Lantern Nebula', points: [[-34, 14], [-22, 22], [-12, 16], [-18, 6], [-30, 4]] }));
+    s.execute((w: any) => c.applyTheme(w, sp, 'deep-space'));
+    s.execute((w: any) => c.setLook(w, sp, { level: 'map' }, { 'space.quality': 'fine' }));
+    s.set({ selection: null });
+  });
+  await p.getByTestId('view-map').click();
+  await p.waitForTimeout(1500);
+  for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 300 }).catch(() => undefined);
+}
+
 export function spaceTools(p: Page) {
   /** The map (or some of its layers) drawn at the map's own size with Deep space on, kept in the page under `name`. */
   const draw = (name: string, passes: string[] | null = null) => p.evaluate(([name, passes, all]) => {
@@ -76,5 +134,33 @@ export function spaceTools(p: Page) {
     }
     return { near: near / nn, far: far / nf };
   }, [name, at] as const);
-  return { draw, measure, home, goTo, placeOf, grain, starAt, around };
+  /** (D6012) A kept picture as a PNG file. */
+  const save = async (name: string, path: string) => {
+    const b64 = await p.evaluate(async (name) => {
+      const c = (window as any).__pics[name as string] as OffscreenCanvas, blob = await c.convertToBlob({ type: 'image/png' }), buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(bin);
+    }, name);
+    (await import('node:fs')).writeFileSync(path, Buffer.from(b64, 'base64'));
+  };
+  /**
+   * (D6012) Two kept pictures compared: how many of their points differ by more than `by` (of 255) in some colour, the
+   * largest difference and the share of points that differ.
+   */
+  const changed = (a: string, b: string, by = 2) => p.evaluate(([a, b, by]) => {
+    const A = (window as any).__pics[a as string] as OffscreenCanvas, B = (window as any).__pics[b as string] as OffscreenCanvas, W = A.width, H = A.height;
+    const da = A.getContext('2d')!.getImageData(0, 0, W, H).data, db = B.getContext('2d')!.getImageData(0, 0, W, H).data;
+    let n = 0, most = 0;
+    for (let i = 0; i < da.length; i += 4) { const e = Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i + 1] - db[i + 1]), Math.abs(da[i + 2] - db[i + 2])); if (e > (by as number)) n++; if (e > most) most = e; }
+    return { points: n, most, share: n / (W * H) };
+  }, [a, b, by] as const);
+  /** (D6012) Whether a kept picture is sound: `black`, the share of its points darker than 6 of 255; `burnt`, the share lighter than 250; its mean lightness. */
+  const sound = (name: string) => p.evaluate((name) => {
+    const c = (window as any).__pics[name as string] as OffscreenCanvas, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let black = 0, burnt = 0, sum = 0; const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sum += l; if (l < 6) black++; if (l > 250) burnt++; }
+    return { black: black / n, burnt: burnt / n, mean: sum / n };
+  }, name);
+  /** (D6012) The settings of the map's look changed in one step, as the panel would. */
+  const set = (values: Record<string, unknown>, scope: Record<string, unknown> = { level: 'map' }) => p.evaluate(([values, scope]) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, scope, values)); }, [values, scope] as const);
+  return { draw, measure, home, goTo, placeOf, grain, starAt, around, save, changed, sound, set };
 }

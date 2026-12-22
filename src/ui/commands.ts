@@ -476,7 +476,7 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Ctrl+drag a panel\'s tab', 'Float the panel over the map'],
   // (shell-81) The menus from the keyboard.
   ['Alt+letter', 'Open a menu of the bar (Alt+F File, Alt+E Edit, Alt+V View…); the arrows move, Enter chooses'],
-  ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
+  ['Alt+← and Alt+→', 'Back through what you opened (things, rooms, maps, with their dates), and forward again; the mouse\'s Back and Forward buttons too'],
   // (citybuild-40) A flat or city map's own keys.
   ['I', 'Flat and city maps: pick up the kind of the thing under the pointer (its tool comes in hand)'],
   ['R, Shift+R', 'Flat and city maps: turn the stamp held'],

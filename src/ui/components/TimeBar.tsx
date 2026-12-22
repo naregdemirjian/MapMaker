@@ -26,8 +26,8 @@ import { openMenu } from './ContextMenu.tsx';
 import { planning, useSides } from '../plan/turn.ts';
 import { wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
 import { typeColor } from '../../domain/event-types.ts';
-import { eventFacts } from '../../domain/event-table.ts';
-import { toApproxYear, fromApproxYear, instant, fromStore, compare, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
+import { drawnTest } from '../../domain/status.ts';
+import { toApproxYear, fromApproxYear, instant, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { effectTime } from '../../temporal-engine/engine.ts';
 import { changeOwners, describeEffect } from './ChangePanel.tsx';
 import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
@@ -251,7 +251,7 @@ function TimeStrip() {
       const a = xOf(ys), b = Math.max(xOf(ye), a + 6);
       if (b > -4 && a < w + 4) {
         const colour = s.recordEventId === ev.id ? '#d1495b' : typeColor(world, ev.type_id) ?? '#4f9bd9';
-        const planned = !eventFacts(world).has(ev.id);
+        const planned = !drawnTest(world)(ev.id);
         ctx.beginPath(); ctx.roundRect(a, mid - 9, b - a, 18, 3);
         if (planned) {
           ctx.fillStyle = 'rgba(14,14,14,0.75)'; ctx.fill();

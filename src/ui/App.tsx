@@ -286,8 +286,8 @@ export function App() {
         // moved nothing plays or pauses, as before, as it is let go.
         spaceDown();
       }
-      // (journeys-25, D497) Alt+← goes back after a jump to another page, Alt+→ forward again (when there is such a way).
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && (e.key === 'ArrowLeft' ? store.goBack() : store.goForward())) { e.preventDefault(); return; }
+      // (journeys-25, D497, D678) Alt+← goes back through what was opened, a step at a time, Alt+→ forward again.
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !mod && !e.shiftKey && store.walk(e.key === 'ArrowLeft' ? -1 : 1)) { e.preventDefault(); return; }
       // (present-32, D527) In Presentation the arrows step the shot a frame (with Shift, a second); Home and End go to its ends.
       if (store.mode === 'present' && store.shotId && !mod && !e.altKey && !store.pending && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
         const sh = currentShot();
@@ -343,10 +343,10 @@ export function App() {
         else if (store.selection?.kind === 'chapter') { e.preventDefault(); deleteChapterNow(store.selection.id); }
       }
     };
-    // (input-34, D497) The mouse's Back and Forward side buttons: back after a jump to another page, and forward again.
+    // (input-34, D497, D678) The mouse's Back and Forward side buttons: the same.
     const side = (e: MouseEvent) => {
       if ((e.button !== 3 && e.button !== 4) || somethingOpen()) return;
-      if (e.button === 3 ? store.goBack() : store.goForward()) e.preventDefault();
+      if (store.walk(e.button === 3 ? -1 : 1)) e.preventDefault();
     };
     window.addEventListener('keydown', key);
     const keyUp = (e: KeyboardEvent) => {

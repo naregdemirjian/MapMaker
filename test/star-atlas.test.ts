@@ -74,7 +74,8 @@ test('every setting the Atlas brought is whole: a label, a hint, a value in ever
 });
 
 test('what the Atlas added to the classic drawings is off in every classic look and in Deep space', () => {
-  for (const t of THEMES.filter((x) => x.id !== 'atlas-plate')) {
+  // (The other templates may use these switches and drawings: only the classic looks and Deep space are bound.)
+  for (const t of THEMES.filter((x) => x.family === 'classic' || x.id === 'deep-space')) {
     assert.equal(t.values['names.capitalUpper'], false, t.id);
     assert.equal(t.values['names.majorWeight'], false, t.id);
     assert.equal(t.values['territory.nameUnder'], false, t.id);

@@ -35,6 +35,7 @@ import { storyNow, storyIdOf, changeStory, styleOf, withForm } from '../story-st
 import { holderOf } from '../shell/dock.ts';
 import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
+import { drawnTest } from '../../domain/status.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
 import { uiFont } from '../ui-font.ts';
 import { fitName, nameWidth } from '../label-width.ts';
@@ -336,7 +337,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const groupColor = new Map(world.all('event_group').map((g) => [g.id, g.color]));
       const byGroup = s.timelineBarsBy === 'group';
       // (Planned events, D243: nothing drawn into them yet, drawn as a dashed outline.)
-      const drawn = eventFacts(world);
+      const drawn = drawnTest(world);
       lay.tracks.forEach((t, i) => {
         if (t.y + t.height < scrolled || t.y > scrolled + tracksH) return;
         const color = lay.info.get(t.id)?.color ?? '#4f7ca8';
@@ -377,7 +378,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
           // (D499, journeys-9) The event recorded into has a red edge, not a red fill: chosen, it still turns yellow.
           // (D575, timeline-110) Or in the colour of its group's track, chosen in the bar's ☰.
           const colour = selected ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, e.type_id) ?? '#4f7ca8';
-          const planned = !drawn.has(e.id);
+          const planned = !drawn(e.id);
           if (inactive) {
             // (D503, comfort-14) An inactive alternative: a striped bar, its name at full strength.
             ctx.fillStyle = '#242424';
@@ -432,7 +433,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
             ctx.fillStyle = 'rgba(14,14,14,0.55)';
             ctx.fillRect(k.x0, y + 3, k.x1 - k.x0, BAR - 5);
             const kColour = kSel ? '#ffd166' : byGroup && t.id !== cmd.UNGROUPED ? color : typeColor(world, ke.type_id) ?? '#7aa0c8';
-            const kPlanned = !drawn.has(ke.id);
+            const kPlanned = !drawn(ke.id);
             if (kOff) {
               ctx.fillStyle = '#242424'; ctx.fillRect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7);
               ctx.save(); ctx.beginPath(); ctx.rect(k.x0 + 1, y + 4, Math.max(1, k.x1 - k.x0 - 2), BAR - 7); ctx.clip(); stripes(ctx, k.x0, y + 4, k.x1 - k.x0, BAR - 7, kColour); ctx.restore();
@@ -750,7 +751,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       const hit = barOn(x, y);
       const id = hit && hit.bar.ids.length === 1 ? hit.bar.ids[0] : null;
       // (D576, timeline-109) A dashed bar or ring explained under the pointer: nothing drawn into it yet.
-      const planned = id && !eventFacts(world).has(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
+      const planned = id && !drawnTest(world)(id) ? `${world.get('event', id)?.name ?? 'This event'}: planned, nothing drawn into it yet (a dashed bar or ring; dashed in the Outline, "to draw" in the Table)` : '';
       const side = span && y < RULER ? stretchSide(x) : null;
       const sideTip = side ? `Drag to stretch the ${chosenIds.length} events chosen from their ${side === 'start' ? 'first start (the last end stays)' : 'last end (the first start stays)'}` : '';
       const tip = near ? `${near.m.label}${near.m.count > 1 ? ` (and ${near.m.count - 1} more at this date)` : ''}` : sideTip || planned;

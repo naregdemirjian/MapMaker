@@ -6,7 +6,7 @@ import * as cmd from '../../domain/commands.ts';
 import { FIELD_TYPES, lifespan, type FieldType } from '../../domain/fields.ts';
 import { oldLook, asOffered, type DisasterLook } from '../../domain/disasters.ts';
 import { buildingsTaken, markTakenGone, takesSomething, disasterYear } from '../../domain/flat-disasters.ts';
-import { planOf, radiusOf, flatOf, formatLength, unitOf } from '../../domain/flat.ts';
+import { whereOnFlat } from '../../domain/flat.ts';
 import { useState } from 'react';
 import { disasterThings, disasterStages, disasterTemplate, spanText } from '../../domain/disaster-things.ts';
 import { setWords, setStrikes } from '../../domain/disaster-sets.ts';
@@ -54,7 +54,7 @@ export function DisasterPanel({ id }: { id: string }) {
   const t = disasterTemplate(th.kind), look = th.look ?? oldLook(th.kind);
   // (D647) Placed on a flat map: sized there, its place in the map's own lengths, what it took marked gone when asked.
   const flat = !!th.look?.flat, ts = asOffered(t, flat), sp = w.get('map_space', th.spaceId);
-  const where = flat && sp ? (() => { const [x, y] = planOf(th.at[0], th.at[1], radiusOf(sp)), u = unitOf(flatOf(sp)?.unit); return `${formatLength(Math.abs(x), u)} ${x >= 0 ? 'east' : 'west'}, ${formatLength(Math.abs(y), u)} ${y >= 0 ? 'north' : 'south'} of the middle`; })() : place(th.at);
+  const where = flat && sp ? whereOnFlat(sp, th.at[0], th.at[1]) : place(th.at);
   const ev = th.eventId ? w.get('event', th.eventId) : undefined;
   const update = (patch: Parameters<typeof cmd.updateDisaster>[2]) => s.execute((wd) => cmd.updateDisaster(wd, id, patch));
   const windy = t.wind;

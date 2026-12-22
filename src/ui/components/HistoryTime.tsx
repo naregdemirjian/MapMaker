@@ -4,10 +4,10 @@
 // dragged, it goes to another date. How it is drawn: time/paint-history.ts; how its height is shared: time/shape.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { addMs, compare, fromApproxYear, fromStore, instant, toApproxYear, type Instant } from '../../core-time/index.ts';
+import { compare, fromApproxYear, fromStore, instant, toApproxYear, type Instant } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 import { homeChapter, UNSORTED } from '../../domain/chapters.ts';
-import { eventFacts } from '../../domain/event-table.ts';
+import { drawnTest } from '../../domain/status.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import type { LandChange } from '../../domain/land-ledger.ts';
 import { landRows } from '../../domain/land-rows.ts';
@@ -39,7 +39,7 @@ import { ChangeCard, eventSays, mainOf, signSays, type CardSays } from '../time/
 import { chapterStrip, type ChapterBar } from '../time/chapter-bars.ts';
 import { layLanes, markOn, type LaidMark } from '../time/lanes.ts';
 import { datesOf, spans, type Span } from '../time/moves.ts';
-import { paintLive, paintStill, signTop, type Ev, type HistoryView, type Moving, type RowView } from '../time/paint-history.ts';
+import { paintLive, paintStill, type Ev, type HistoryView, type Moving, type RowView } from '../time/paint-history.ts';
 import { RowNames, RowsHead } from '../time/RowNames.tsx';
 import { BAND, CHAPTER, LOW, ROW, shapeOf, THIN } from '../time/shape.ts';
 import { SpanBox } from '../time/SpanBox.tsx';
@@ -120,7 +120,7 @@ export function HistoryTime() {
   }), [land, wantRows, shown, first, last, start, end, w, looks, chosen.join()]);
 
   // ---- the picture
-  const chosenEvents = s.chosen('event'), problems = [...s.problemEvents().keys()], facts = eventFacts(world), byGroup = s.timelineBarsBy === 'group', hidden = s.eventFilter;
+  const chosenEvents = s.chosen('event'), problems = [...s.problemEvents().keys()], drawn = drawnTest(world), byGroup = s.timelineBarsBy === 'group', hidden = s.eventFilter;
   const branch = s.branch === MAIN_BRANCH ? null : world.get('branch', s.branch), splits = branch ? branchStart(branch) : null;
   const colours = [world.tableRevision('event_type'), byGroup, world.tableRevision('event_group'), chosenEvents.join(), s.recordEventId, problems.join(), s.selection?.kind === 'chapter' ? s.selection.id : '', hidden?.join(), s.selection?.kind === 'change' ? s.selection.id : '', cal.name].join('|');
   const resting = useMemo((): HistoryView => {
@@ -128,14 +128,14 @@ export function HistoryTime() {
     return {
       w, h, start, end, geo, strip, events: byId, laid, shift, moving: null,
       rows: inRows.map((r, i) => ({ ...r, y: geo.rows + (first + i) * ROW - scrolled })),
-      look: (e) => { const g = byGroup ? homeChapter(world, e.id) : null; return { colour: (g ? world.get('event_group', g)?.color : byGroup ? null : typeColor(world, e.type)) ?? '#4f7ca8', drawn: facts.has(e.id), chosen: on.has(e.id), recorded: s.recordEventId === e.id, off: e.off, problem: bad.has(e.id) }; },
+      look: (e) => { const g = byGroup ? homeChapter(world, e.id) : null; return { colour: (g ? world.get('event_group', g)?.color : byGroup ? null : typeColor(world, e.type)) ?? '#4f7ca8', drawn: drawn(e.id), chosen: on.has(e.id), recorded: s.recordEventId === e.id, off: e.off, problem: bad.has(e.id) }; },
       ringed: (sg) => sg.marks.some((m) => on.has(m.change.eventId) || (!!change && m.change.effects.includes(change))),
       chapterLook: (id) => ({ chosen: s.selection?.kind === 'chapter' && s.selection.id === id, hidden: !!hidden && !hidden.includes(id) }),
       chapterSays: (id) => { const b = strip.bars.find((q) => q.id === id)!; return `${sayWhen(fromApproxYear(b.from), fromApproxYear(b.to), cal).replace(/\b\d{1,2} (?=\p{L})/gu, '')} · ${b.count} ${b.count === 1 ? 'event' : 'events'}`; },
       split: branch && splits ? { y: toApproxYear(splits), name: branch.name, colour: branch.color ?? '#9fd3ff' } : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, h, start, end, geo, strip, byId, laid, shift, inRows, first, scrolled, colours, facts, s.branch, world.tableRevision('branch')]);
+  }, [w, h, start, end, geo, strip, byId, laid, shift, inRows, first, scrolled, colours, drawn, s.branch, world.tableRevision('branch')]);
   const view = useMemo((): HistoryView => ({ ...resting, moving }), [resting, moving]), now = useRef(view);
   now.current = view;
   const ready = (c: HTMLCanvasElement | null) => {

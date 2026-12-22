@@ -6,7 +6,7 @@ import { useMany } from './Many.tsx';
 import { deletedNote, openMenu, featureMenu } from './ContextMenu.tsx';
 import { ThingMaps } from './Links.tsx';
 import { PropGroup } from '../shell/Group.tsx';
-import { GrowText } from '../panels/PropParts.tsx';
+import { NamedIn, OwnText } from '../panels/NamedParts.tsx';
 import { settled } from '../keep-typed.ts';
 import { RangeReset } from '../shell/Reset.tsx';
 import { SmartBrushControls } from './SmartBrush.tsx';
@@ -15,6 +15,8 @@ import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.
 import { nameMatches } from '../name-match.ts';
 import { showOnMap } from '../go-there.ts';
 import { DesignButton } from '../panels/Looks.tsx';
+import { StatusButton, StatusMark } from '../status.tsx';
+import { statusOf } from '../../domain/status.ts';
 import { useStore, store, type PendingEdit } from '../store.ts';
 import { holds, seenWorld, staged } from '../look-itself.ts';
 import { NotHeld, Yours } from '../panels/look/Yours.tsx';
@@ -359,8 +361,8 @@ export function FeaturePanel({ id }: { id: string }) {
   const sameKind = w.all('layer').filter((l) => l.space_id === layer.space_id && l.kind === layer.kind);
   return (
     <div className="panel" data-testid="feature-panel">
-      <h3><span className="swatch big" style={{ background: color }} /> {f.name}<DesignButton /></h3>
-      <div className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</div>
+      <h3><span className="swatch big" style={{ background: color }} /> <span className="name-in-place">{f.name}</span></h3>
+      <div className="page-kind"><span className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</span><StatusButton kind="feature" id={id} /><DesignButton /></div>
       {/* (D550, properties-81) In groups that fold, as every other panel. */}
       <PropGroup id="feature:it" title={KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)}>
       <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); else if (ev.key === 'Escape') { setName(f.name); } }} data-testid="feature-panel-name" data-keep="" /></label>
@@ -407,9 +409,10 @@ export function FeaturePanel({ id }: { id: string }) {
       </div>
       </PropGroup>
       <PropGroup id="feature:notes" title="Notes and pictures">
-      <GrowText value={notes} onChange={setNotes} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} placeholder="Add a note…" />
+      <OwnText self={id} title={f.name} value={notes} onChange={setNotes} onBlur={() => notes !== f.notes && s.execute((wd) => cmd.updateFeature(wd, id, { notes }))} placeholder="Add a note…" />
       <PicturesSection holder={{ kind: 'feature', id }} />
       </PropGroup>
+      <NamedIn key={id} id={id} />
       {/* (D550, properties-80) Delete last, as on every other thing (its map's line before it). */}
       {kind === 'area' && <ThingMaps thing={{ feature: id }} />}
       {/* (D538) Deleted at once, with a note and Undo. */}
@@ -455,7 +458,7 @@ export function FeatureRows({ filter = '', only }: { filter?: string; /** (D676)
                   // (D538, history-103) Its own right-click menu, as countries and events have.
                   onContextMenu={(ev) => { const ids = chosen.has(f.id) ? [...chosen] : [f.id]; if (!chosen.has(f.id)) s.pick('feature', f.id, {}, order); openMenu(ev, featureMenu(w, ids), ids.length === 1 ? f.name : `${ids.length} chosen`); }}
                   data-testid="feature-row" data-drop={`feature:${f.id}`} title={here.has(f.id) ? `${f.name} (double-click: show it on the map)` : `Not there on ${fmt(s.time)} (double-click: go to a date when it is)`}>
-                  <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span>
+                  <span className="swatch" style={{ background: color }} /><span className="row-name">{f.name}</span><StatusMark at={statusOf(w, 'feature', f.id)} />
                 </div>
               );
             })}

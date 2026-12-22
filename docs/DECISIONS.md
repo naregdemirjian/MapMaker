@@ -61,6 +61,59 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D679. The workflow, stage 7a: how far a thing is, and names that link (22 December 2026)
+
+**Files of other areas touched:** `Features.tsx` (the head of an area's page as every page's; its mark), the timelines' rule for "still to draw" (`Timeline.tsx`, `EventTable.tsx`, `EventOutline.tsx`).
+
+**Why.** D656, ideas 29, 31 and 39: a project left for weeks does not say where one stopped; an event with nothing on the map (a death, a journey) looked unfinished for ever; and what is
+written about Kiev in thirty places could not be reached from Kiev.
+
+**What.** *Status*, said by the user, never by the software: draft, to check, done; an event also "nothing to draw". On an event, a country, city or person, an area, a chapter, a shot, a map: a ring
+under the name on its page, or "Status…" on its right-click menu (several at once); the same click takes it back; Undo. A small mark on its row in every list; nothing said shows nothing. An
+event with "nothing to draw" is no longer hollow anywhere (Story, timelines, Table, Outline), nor among "Only events still to draw". A chapter's page and its row's tooltip say
+"6 still to draw, 2 to check". Kept in the project as settings by name (`status:<kind>:<id>`), so no new file format.
+*Names link by themselves*: a name as it is spelled, in any text or name of the project, is a link; the texts stay plain words, nothing has to be marked. Under a text stand the things it
+names; on a thing's page "Named in (12)" lists what names it, the sentence with the name lit. Longest name first, whole words, former names too; of two with one name the country or person
+takes it. Typing @ and the first letters offers the names; the plain name is put in. Not in Plan's notes ("nothing is ever offered").
+
+**The guess for Find (D681).** Which events with nothing drawn may want land: by the name first (dies, is born, crowned, travels, writes: none), then by what most events of that type have in this
+project, else by the type. On the example's 34: 9 may want land, 25 none; read by eye, all fair.
+
+**Tried and mended.** The button beside the name cut long names ("Kingdom of Hung…"): it stands on the line under it. The first way of finding "Named in" searched each text for the name alone and
+disagreed with the links ("Batu" in "Batu Khan"); now one reading serves both ways. It read every text again after any change (150 ms with 300,000 words); now only the texts a changed name
+can be in (1 to 5 ms; the first time in such a project 200 ms).
+
+**Removed.** A chapter's own unused status field of D673 (it never had a control).
+
+**Checked.** In the app: every page and menu on the example, Plan (at rest), 1,000 × 640 and 1,916 × 1,118; the project of 1,000 events timed beside the version before: the same. Two new test
+files, a new step in `e2e/workflows.e2e.ts` run alone; all 1,774 ordinary tests. **Not checked:** the rest of the long end-to-end test (by rule); its step "Event groups: make groups on the
+timeline" is out of date since D673 and D674 (the filter's place and words) and is to be brought up to date at the end of this work.
+
+### D678. The workflow, stage 6: a page for every thing, and "What happened here?" (22 December 2026)
+
+**Files of other areas touched:** `Disasters.tsx` (its words for a place on a flat map are now shared: `whereOnFlat`), `Characters.tsx`, the base rule of links in `styles.css`.
+
+**Why.** D656, ideas 19 to 22, 28, 50 and the engine of 36: "the user actually being able to remember stuff". Properties told a thing's settings, little of its history;
+where a country lost its land could only be found by looking through the dates.
+
+**What.** *Properties is the thing's page*, the same in every room, beside the map: its name, then a line of what it is and when.
+*A country*: a graph of its land (pointed at: read; dragged: the date), a small map at up to four of its key moments with the others in grey, its changes with gains and losses, its
+events by chapter, where its land came from and where it went, who else is in its events, the shots it is seen in. *A city*: who held it, what is near it. *An event*: the map before and
+after with the changed land outlined, the land gained and lost, the shots that show its time. *A chapter*: its cover (the last map of it, or a view the user chose), who is in it, what land it changed, its shots.
+*What happened here?* (right click on the map; or a click on a place): who held it, when, by which events, as a ribbon and a list; the events and cities near it.
+*The way back*: whatever is reached from a page keeps the way: a link at the page's top, Alt+Left and Alt+Right, the mouse's Back button; back at the date it was left. Pointing at a change lights it on
+the map. All of it is worked out from what is drawn; nothing is stored but a chapter's chosen cover.
+
+**Faults found and mended.** A country's list of changes only ever showed gains, never what it lost. Since the tidy-up (D664) every link in the software was drawn as a boxed button. A
+person with many places pushed all else out of sight (now the four nearest the date, the rest behind a button). A place in a town was said in degrees.
+
+**Set aside.** Map Studio keeps its short summary (a wish of the review). Status comes with stage 7, made and changed times with stage 8; in which story lines and looks a thing is used is not built.
+
+**Checked.** In the app: the seven pages on the example, two on a project of 1,000 events and 243 countries, the five rooms, Plan, the globe, a town, a star map, 1,000 × 640 to
+2,129 × 1,242. "Where did Hungary lose land?" is two clicks (the country, the change). Speeds with a page open as before it: a day 35 ms, a year 69; choosing another country 57 ms (45 before).
+A new step in `e2e/workflows.e2e.ts`, run alone with 15 older ones that touch these panels; 2 new test files; all ordinary tests.
+**Not checked:** the rest of the long end-to-end test (by rule); a simulated planet's small maps.
+
 ### D677. The workflow, stage 5: History's timeline under the map (22 December 2026)
 
 **Files of other areas touched:** the Timeline page's `Timeline.tsx` (its ruler, bars and moves now in `src/ui/time/`, used by both; it looks and works as

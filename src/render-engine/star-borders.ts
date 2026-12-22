@@ -10,7 +10,7 @@ import type { Look, PowerLook } from '../star-look/look.ts';
 import { rgba, toned, luminance } from '../star-look/colour.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { nameLine, nameSpan, pointAlong, depthAt, type NameLine } from '../star-look/name-path.ts';
-import { flatBand } from './star-atlas.ts';
+import { territoryOf, type TerritoryDrawing } from './star-templates.ts';
 
 export interface BorderLabel {
   text: string; x: number; y: number; size: number; color?: string; italic?: boolean; light?: boolean; spacing?: number; major?: boolean;
@@ -269,14 +269,15 @@ export class StarBorderPainter {
     switch (look.kind('territory')) {
       // (D6005) Lines of light: the same fills, which its look keeps to hardly anything.
       // (D6009) Flat tints: the same picture of colours and strengths, with a band along the inside of each border in place of the glow.
-      case 'flat': this.fillsGlow(lc, view, scene, look, colorOf, spare, true); break;
+      // (D6011) Those, and the washes of the Antique chart, are in the templates' table (star-templates.ts).
       case 'light':
-      case 'glow': default: this.fillsGlow(lc, view, scene, look, colorOf, spare);
+      case 'glow': this.fillsGlow(lc, view, scene, look, colorOf, spare); break;
+      default: this.fillsGlow(lc, view, scene, look, colorOf, spare, territoryOf(look));
     }
   }
 
   /** The fills of the classic looks (`territory.kind`: glow), as drawFills describes them. */
-  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, flat = false): void {
+  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, own: TerritoryDrawing | null = null): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), hatchStrength = look.num('territory.hatch');
     const base = spare(3), mask = spare(4);
@@ -311,14 +312,14 @@ export class StarBorderPainter {
       mask.fillStyle = `rgba(0,0,0,${pl.fill.toFixed(3)})`;
       mask.fill(path, 'evenodd');
       const patterned = pl.pattern !== 'none' && pl.patternStrength > 0;
-      if (!patterned && !(flat ? pl.band > 0 : pl.glow > 0)) continue;
+      if (!patterned && !(own ? own.hasInside(pl, look) : pl.glow > 0)) continue;
       mask.save();
       mask.clip(path, 'evenodd');
       if (patterned) {
         const pattern = this.fillPattern(mask, pl.pattern, pl.patternSize, pl.patternStrength, u, c.m);
         if (pattern) { mask.fillStyle = pattern; mask.fill(path, 'evenodd'); }
       }
-      if (flat) flatBand(mask, path, pl, u);
+      if (own) own.inside(mask, path, pl, u, look, c.m);
       else if (pl.glow > 0) {
         // Stacked soft strokes along the border, of which only the inner half shows: strongest at the border, gone at the set distance.
         const N = 8;
@@ -361,10 +362,10 @@ export class StarBorderPainter {
   }
 
   /** The line along one territory's edge, in the style its look gives it. Only the inner half of every stroke shows, so two neighbours show two lines side by side, each in its own colour. */
-  private edge(ctx: CanvasRenderingContext2D, c: Paths, p: ScenePower, path: Path2D, pl: PowerLook, u: number): void {
+  private edge(ctx: CanvasRenderingContext2D, c: Paths, p: ScenePower, path: Path2D, pl: PowerLook, u: number, ink: string = toned(pl.colour, pl.lineTone)): void {
     if (pl.line === 'none' || pl.line === 'double') return;
     const w = pl.lineWidth * u;
-    ctx.strokeStyle = toned(pl.colour, pl.lineTone);
+    ctx.strokeStyle = ink;
     if (pl.line === 'ink') {
       this.inkPaths(c, p).forEach((part, i) => { ctx.lineWidth = 2 * w * INK[i]; ctx.stroke(part); });
       return;
@@ -387,13 +388,15 @@ export class StarBorderPainter {
       // (D6005) Lines of light: each border a thin line with a soft light inside it and a bright hair along its very edge.
       case 'light': this.linesGlow(ctx, view, scene, look, colorOf, spare, part, look.num('territory.core')); break;
       // (D6009) Flat tints: the classic lines, which the look keeps thin and in each power's dark tone.
+      // (D6011) Colour washes: the classic lines in the chart's ink, with a second fine line inside them where the look asks.
       case 'flat':
-      case 'glow': default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part);
+      case 'glow': this.linesGlow(ctx, view, scene, look, colorOf, spare, part); break;
+      default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part, -1, territoryOf(look));
     }
   }
 
   /** The lines of the classic looks (`territory.kind`: glow), as drawLines describes them. */
-  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart, core = -1): void {
+  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart, core = -1, own: TerritoryDrawing | null = null): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), sphere = look.num('territory.sphere');
     // Lines are drawn lighter than the colour they edge on a dark map, and darker on a light one.
@@ -473,7 +476,7 @@ export class StarBorderPainter {
         ctx.strokeStyle = rgba(toned(pl.colour, pl.lineTone * 0.6), 0.5 / N);
         for (let i = 1; i <= N; i++) { ctx.lineWidth = 2 * reach * Math.pow(i / N, 1.5); ctx.stroke(path); }
       }
-      this.edge(ctx, c, p, path, pl, u);
+      this.edge(ctx, c, p, path, pl, u, own?.ink ? own.ink(look, pl) : undefined);
       if (core > 0 && pl.line !== 'none' && pl.line !== 'double') {
         // And a hair of nearly white along the very edge: the line reads as light, not as paint.
         ctx.strokeStyle = rgba(toned(pl.colour, Math.min(1, pl.lineTone + 0.42)), core);
@@ -502,6 +505,17 @@ export class StarBorderPainter {
         buf.strokeStyle = toned(pl.colour, pl.lineTone);
         buf.lineWidth = 2 * w * 1.15; buf.stroke(path);
         buf.restore();
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(buf.canvas as CanvasImageSource, 0, 0);
+      ctx.restore();
+    }
+    if (own?.second && own.hasSecond?.(look)) {
+      const buf = spare(5);
+      for (const p of scene.powers) {
+        const path = c.territory.get(p.id);
+        if (path) own.second(buf, path, look.power(p.id, p.color), u, look);
       }
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);

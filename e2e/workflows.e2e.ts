@@ -1377,7 +1377,7 @@ try {
     const ev = await eventOf('Siege of Proba');
     assert.equal(ev.type_id, siege.id);
     assert.equal(await page.getByTestId('event-panel-type').inputValue(), siege.id);
-    assert.equal(await page.getByTestId('event-row-Siege of Proba').locator('.swatch').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(170, 51, 0)');
+    assert.equal(await page.getByTestId('event-row-Siege of Proba').locator('.swatch').evaluate((e) => getComputedStyle(e).color), 'rgb(170, 51, 0)'); // (D674: hollow until something is drawn into it)
     // Drawing into it: its territory fades in, as the type says, without choosing.
     const b = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Duchy of Proba').id);
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ tool: 'lasso', paintValue: id }), b);
@@ -8335,6 +8335,125 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
+  await h.step('The pages of things (D678): what a country gained and lost, with its small maps; an event before and after; a place asked what happened here; the way back; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    const before = await steps();
+    // An island country in the open sea, and a second that takes its eastern half ten years later.
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, day = (y: number) => ({ day: m.bench.gregorian.fromCivil({ year: y }).day, ms: 0 });
+      const box = (a: number, b: number) => [[a, -50], [b, -50], [b, -40], [a, -40]].map(([lon, lat]) => m.bench.lonLatToVec(lon, lat));
+      const country = (name: string) => s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name }));
+      const event = (name: string, y: number) => s.execute((w: any) => cmd.createEvent(w, { name, type_id: 'generic', start: day(y) }));
+      const land = (ring: any, value: string, eventId: string) => s.execute((w: any) => cmd.paintTerritory(w, s.engine, { spaceId: s.spaceId, layerId: s.layerId, ring, value, snap: 0, mode: { kind: 'new', eventId } }));
+      const a = country('Westmark'), b = country('Eastmark'), first = event('Westmark founded', 2710), second = event('The east taken', 2720);
+      land(box(-150, -140), a, first); land(box(-145, -140), b, second);
+      s.setTime(day(2715)); s.setCamera({ ...s.camera, lon: -145, lat: -45, zoom: 4 });
+      s.set({ selection: { kind: 'entity', id: a }, multi: null });
+      return { a, b, first, second, y2715: day(2715).day, y2720: day(2720).day };
+    });
+    const chosen = (kind: string, id: string) => page.waitForFunction(([kind, id]) => { const x = (window as any).__mapmaker.store.selection; return x?.kind === kind && x.id === id; }, [kind, id]);
+    // Its page: when it holds land, the gain and the loss, a small map for each of its moments.
+    await page.getByTestId('entity-line').getByText('holds land from 2710').waitFor();
+    const changes = page.getByTestId('entity-change');
+    assert.equal(await changes.count(), 2);
+    assert.match(await changes.nth(0).innerText(), /Westmark founded[\s\S]*\+/);
+    assert.match(await changes.nth(1).innerText(), /The east taken[\s\S]*\u2212/);
+    assert.equal(await page.getByTestId('key-map').count(), 2);
+    await h.screenshot('page-country');
+    // A change clicked: its event's page, at its date, with the way back to the country; from there to who took it.
+    await changes.nth(1).click();
+    await chosen('event', made.second);
+    assert.equal(await store('s.time.day'), made.y2720);
+    await page.getByTestId('event-before-after').waitFor();
+    assert.deepEqual((await page.getByTestId('land-changed-who').allInnerTexts()).map((x) => x.split('\n')[0]).sort(), ['Eastmark', 'Westmark']);
+    assert.match(await page.getByTestId('prop-back').innerText(), /Westmark/);
+    await page.getByTestId('land-changed-who').filter({ hasText: 'Eastmark' }).click();
+    await chosen('entity', made.b);
+    await page.keyboard.press('Alt+ArrowLeft');
+    await chosen('event', made.second);
+    await page.keyboard.press('Alt+ArrowLeft');
+    await chosen('entity', made.a);
+    assert.equal(await store('s.time.day'), made.y2715, 'back at the date it was left');
+    await page.keyboard.press('Alt+ArrowRight');
+    await chosen('event', made.second);
+    // A place of the eastern half, from the map's menu: who held it, and by which events.
+    await page.keyboard.press('Escape');
+    const map = (await page.getByTestId('map-canvas').boundingBox())!, at = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.camera; });
+    assert.ok(Math.abs(at.lon + 145) < 1);
+    await page.mouse.click(map.x + map.width / 2 + 25, map.y + map.height / 2, { button: 'right' });
+    await page.getByTestId('map-menu-here').click();
+    await page.getByTestId('point-panel').waitFor();
+    assert.deepEqual((await page.getByTestId('held-row').allInnerTexts()).map((x) => x.split('\n')[0]).filter((x) => /mark$/.test(x)), ['Westmark', 'Eastmark']);
+    await page.getByTestId('held-row-event').filter({ hasText: 'The east taken' }).click();
+    await chosen('event', made.second);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('Status marks and names that link (D679): said on a page and for several at once, shown on the rows, nothing to draw; a name offered after an @, a link under the text, listed on the page of the thing named; undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    const before = await steps();
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, day = (y: number) => ({ day: m.bench.gregorian.fromCivil({ year: y }).day, ms: 0 });
+      const land = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Quillmark' }));
+      const event = (name: string, y: number) => s.execute((w: any) => cmd.createEvent(w, { name, type_id: 'generic', start: day(y) }));
+      const made = { land, one: event('A quorum meets', 2811), two: event('The last quorum', 2812) };
+      s.set({ selection: { kind: 'event', id: made.one }, multi: null });
+      return made;
+    });
+    const chosen = (kind: string, id: string) => page.waitForFunction(([kind, id]) => { const x = (window as any).__mapmaker.store.selection; return x?.kind === kind && x.id === id; }, [kind, id]);
+    const said = () => page.evaluate((ids) => ids.map((id) => (window as any).__mapmaker.store.world.get('meta', `status:event:${id}`)?.value ?? null), [made.one, made.two]);
+    // Said on its page, taken back with the same click.
+    await page.getByTestId('event-panel').waitFor();
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-done').click();
+    assert.match((await said())[0] ?? '', /done/);
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-done').click();
+    assert.deepEqual(await said(), [null, null]);
+    // Two at once from their menu in the Story, one step; the marks on the rows; then nothing to draw, with no mark.
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('story'));
+    await page.getByTestId('list-filter-events').fill('quorum');
+    await page.evaluate((ids) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: ids[1] }, multi: { kind: 'event', ids } }), [made.one, made.two]);
+    const at = await steps(), row = page.getByTestId('event-row-The last quorum');
+    await row.click({ button: 'right' }); await page.getByTestId('menu-status').click(); await page.getByTestId('status-say-check').click();
+    assert.equal(await steps(), at + 1);
+    await row.getByTestId('status-check').waitFor();
+    await page.getByTestId('event-row-A quorum meets').getByTestId('status-check').waitFor();
+    await h.screenshot('status-marks');
+    await row.click();
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-none').click();
+    assert.equal(await row.locator('.status-mark').count(), 0);
+    assert.equal(await row.locator('.event-mark.undrawn').count(), 0, 'nothing to draw is not unfinished');
+    // A name after an @, chosen with Enter; the text holds the plain name, the link stands under it.
+    const text = page.getByTestId('event-panel-desc');
+    await text.click(); await page.keyboard.type('Crowned at last in @quill');
+    await page.getByTestId('name-offered').filter({ hasText: 'Quillmark' }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (document.querySelector('[data-testid="event-panel-desc"]') as HTMLTextAreaElement)?.value === 'Crowned at last in Quillmark');
+    await page.keyboard.press('Tab');
+    await page.getByTestId('named-Quillmark').click();
+    await chosen('entity', made.land);
+    // There: what names it, the sentence with it; a click goes back to the event.
+    await page.getByTestId('named-in-The last quorum').getByText('Crowned at last in').waitFor();
+    await page.getByTestId('named-in-The last quorum').click();
+    await chosen('event', made.two);
+    await page.getByTestId('list-filter-events').fill('');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
@@ -10154,7 +10273,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual(await groups(), ['Territory', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name) */);
+    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' /* (D679: only where a text or a name has it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name; D678) */);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();
