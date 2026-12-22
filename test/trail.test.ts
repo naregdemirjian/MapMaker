@@ -78,3 +78,17 @@ test('no more steps are kept than are of use', () => {
   let n = 0; while (w.go(-1)) n++;
   assert.equal(n, 79); assert.equal(id(w.now()), 'history:x120');
 });
+
+test("the project's home is a step; what was opened is kept with the project's view, and read again only where it is sound (D683)", () => {
+  const w = walk();
+  w.open(at('history', 'a')); w.open(at('history', 'a', { home: 'project' })); w.open(at('history', 'a', { home: 'read', reading: 'c1' })); w.open(at('history', 'a', { home: 'read', reading: 'c2' }));
+  assert.equal(w.go(-1)?.reading, 'c1'); assert.equal(w.t.goTo((s) => s.home !== 'read')?.home, 'project');
+  w.t.stand(at('history', 'a', { home: 'project' })); w.open(at('timeline', 'b', { time: { day: 7, ms: 5 } })); w.open(at('timeline', 'c'));
+  const kept = JSON.parse(JSON.stringify(w.t.keep())), again = new Trail();
+  again.load(kept);
+  assert.deepEqual(again.recent().map(id), ['timeline:c', 'timeline:b', 'history:a']);
+  assert.deepEqual(again.go(-1, at('timeline', 'c'), all)?.time, { day: 7, ms: 5 });
+  again.load([...kept, null, 5, { ...kept[0], page: 'nowhere' }, { ...kept[0], camera: { lon: 'x' } }]);
+  assert.equal(again.recent().length, 3);
+  again.load('damaged'); assert.deepEqual(again.recent(), []);
+});

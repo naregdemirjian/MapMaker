@@ -54,8 +54,9 @@ export function StudioBar() {
   return (
     <nav className={`studio-bar${flatNow(s) ? ' has-flat' : ''}`} data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
+        <HomeTab />
         {STUDIOS.map((st, i) => (
-          <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
+          <button key={st.id} role="tab" aria-selected={st.id === studio && !s.home} className={`studio-tab ${st.id === studio ? (s.home ? 'under' : 'on') : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
             onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}<span className="alt-key" aria-hidden="true">Alt+{i + 1}</span></button>
         ))}
       </div>
@@ -88,6 +89,14 @@ export function StudioBar() {
       <ViewButton />
     </nav>
   );
+}
+
+/** (D683) The project's own page, before the rooms it is worked on in (none before its first map; not of Plan's side). */
+export function HomeTab() {
+  const s = useStore();
+  if (!s.world?.rows('map_space').length) return null;
+  return <button role="tab" aria-selected={!!s.home} className={`studio-tab home-tab plan-hide ${s.home ? 'on' : ''}`} title={keyWords('The project: where you left off, its chapters, its diary, its saved views and its maps (Alt+0)')}
+    onClick={() => s.openHome()} data-testid="studio-home"><Icon name="home" size={14} />Project<span className="alt-key" aria-hidden="true">Alt+0</span></button>;
 }
 
 /** (shell-100) While Alt is held alone, the studio tabs show their Alt+number (the page's class `alt-held`). */
@@ -236,7 +245,7 @@ export function StatusBar() {
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const seen = useToolSeen(s.tool);
   const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
-  const hint = (
+  const hint = s.home ? (s.home === 'read' ? <><b>The story so far</b> · Click an event to go to it on the map. Esc: back.</> : <><b>The project</b> · Its chapters, its diary, and what is left to do.</>) : (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
         presents(page) ? (!s.shotId ? 'Choose a shot in the clips below or the Shots strip on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
@@ -253,7 +262,7 @@ export function StatusBar() {
           // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
           : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page, s.viewNow() === 'row')).replace(/\.$/, '')} · \\: plan` : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
-  const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  const named = s.home || presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.
   const first = firstMapOnly(s);
   return (

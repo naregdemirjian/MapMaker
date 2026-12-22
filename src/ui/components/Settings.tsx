@@ -7,6 +7,7 @@ import { HelpNote } from './Help.tsx';
 import { useUiSize, setUiSize, offeredSizes, canSize, SIZES } from '../ui-size.ts';
 import { keyWords } from '../keys.ts';
 import { useTouchpad, setTouchpad } from '../gestures.ts';
+import { projectOpensOn, setProjectOpensOn, type OpensOn } from '../home/left.ts';
 
 /** One setting: its name, a line saying what it trades, and its choices. */
 function Choice<T extends string | number>({ label, about, value, options, onChange, testId }: { label: string; about: string; value: T; options: Array<{ value: T; name: string }>; onChange: (v: T) => void; testId: string }) {
@@ -53,6 +54,10 @@ export function SettingsDialog() {
         <label className="check setting-check" title="On: a two-finger swipe moves the map, the Timeline, the story line and the strip of changes, up, down and sideways, and only a pinch zooms. Off: the wheel zooms, as with a mouse.">
           <input type="checkbox" checked={touchpad} onChange={(e) => setTouchpad(e.target.checked)} data-testid="setting-touchpad" /> I use a touchpad (swipe moves, pinch zooms)
         </label>
+        <h4>Opening a project</h4>
+        <Choice<OpensOn> label="A project opens on" testId="setting-opens-on" value={projectOpensOn()} onChange={(to) => { setProjectOpensOn(to); s.set({}); }}
+          about="Its home shows where you left off, its chapters and its diary (Alt+0 at any time)"
+          options={[{ value: 'home', name: 'Its home' }, { value: 'left', name: 'Where I left off' }]} />
         <h4 data-testid="settings-speed">Drawing speed</h4>
         <HelpNote id="settings-speed"><p className="muted">
           How the map is drawn on this computer while you work. These settings never change what you can make, and never
