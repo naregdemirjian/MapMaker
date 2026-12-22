@@ -10,6 +10,7 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
+import { signSize, staysAt } from './disaster-looks.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
 /** (`own`: its event was made for it, not one being recorded when it was placed.) */
@@ -205,6 +206,14 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     // (Its danger zones, D365: anywhere within them while they stand.)
     const zones = th.look?.zones ? dangerZones(th.kind, th.size, th.look) : null;
     if (!hit && zones && age <= zones.years * 365.25 && d <= zones.nogo) hit = true;
+    // (D13001) A ready-made look, while it stays: anywhere on its sign (`nearKm` is ten screen points), within its
+    // outer ring, on its burnt ground; within its danger zone while that stands.
+    if (!hit && th.kind === 'nuclear' && th.look?.appearance) {
+      const look = th.look, a = look.appearance;
+      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, th.size)) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air'));
+      const z = look.extras?.zone ? dangerZones(th.kind, th.size, look) : null;
+      if (!hit && z && age <= z.years * 365.25 && d <= z.nogo) hit = true;
+    }
     for (const p of th.parts) {
       if (hit) break;
       if (p.source.hidden || strengthAt(p.source, age) <= 0 || d > sourceReach(p.source, age, 1e3)) continue;
@@ -215,6 +224,14 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     if (hit && d < bestD) { best = th.id; bestD = d; }
   }
   return best;
+}
+
+/** How far a strike's burnt ground reaches in the Realistic look (D13001), km: a little past where most houses fall. */
+export const burntKm = (kt: number, burst: 'air' | 'ground') => 1.3 * nuclearRings(kt, burst)[2].km;
+
+/** The nuclear strikes of a map that can take a ready-made look (D13001: those on round maps), in the order placed. */
+export function strikesOn(world: World, spaceId: string): DisasterThing[] {
+  return [...disasterThings(world).values()].filter((th) => th.kind === 'nuclear' && th.spaceId === spaceId && !th.look?.flat);
 }
 
 /** How long, in words (hours, days, months, years). */

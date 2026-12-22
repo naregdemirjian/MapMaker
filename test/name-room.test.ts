@@ -2,6 +2,7 @@
 // or is left out; names keep a gap; names keep clear of the map's corner buttons.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { rng } from './helpers.ts';
 
 test('a name larger than its country stays on it, or is left out (scale-10)', async () => {
   const { staysOnOwn } = await import('../src/render-engine/map-renderer.ts');
@@ -15,6 +16,13 @@ test('a name larger than its country stays on it, or is left out (scale-10)', as
   assert.equal(staysOnOwn([-60, 0, -5, 10], 'A', ownerAt), false);
   // A large country's name on itself: stays.
   assert.equal(staysOnOwn([20, 0, 90, 10], 'B', ownerAt), true);
+  // (D668) Told as soon as it can be, it is the same as counted over all fifteen points.
+  const r = rng(7);
+  for (let k = 0; k < 400; k++) {
+    const land = Array.from({ length: 15 }, () => r.pick(['A', 'A', 'B', null])), whose = (x: number, y: number) => land[Math.floor(x) * 3 + Math.floor(y)];
+    const own = land.filter((v) => v === 'A').length, other = land.filter((v) => v === 'B').length;
+    assert.equal(staysOnOwn([0, 0, 5, 3], 'A', whose), own > 0 && other <= 15 / 4);
+  }
 });
 
 test('two countries\' names keep a gap (scale-14)', async () => {

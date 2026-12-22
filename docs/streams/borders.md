@@ -10,6 +10,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026, **the overhaul of border transitions is planned (D9000), nothing is built**: the plan with its
   pictures is `docs/research/borders/PLAN.md`. **Waits for the user**: the go, and whether what was made before takes
   the new timing by itself. **Next**: step 0 (the yardstick) and step 1 (the planner's timing), one sub-session.
+- 22 December 2026, **the user's go: "Start building"**. Steps 0 and 1 are being built in a sub-session ("Border
+  shifts and transitions · steps 0 and 1"). **Still waits for the user**: whether films and changes made before take
+  the new timing by themselves. Until they say: what is made from now on takes it, what was made before stays as it
+  was, with a switch to turn it on (the safe side of "kept things never change by themselves").
+- 22 December 2026, **steps 0 and 1 are built** (D9001, D9002): the yardstick (376 scenarios, 3 minutes) and the
+  planner's timing. A change made now, and a film made now, arrive before the next one sets off; what was made
+  before is drawn as it was, with a checkbox in the film's Transitions. **The user decided: "Only new work"** (settled;
+  plan section 10). Nothing waits for the user. **Next**: step 2 of the plan; every step leaves old work exactly as
+  it is (ask `inTurn` in `src/domain/border-moves.ts`). An older change's own switch: step 4's panel.
 
 ## What the user asked for
 
@@ -35,6 +44,9 @@ In the user's words, added to as they give the tasks.
   - "there may be over 100 scenarios where border transitions start to malfunction and glitch and cut over each other
     all over the place. But what we get as a default should be the one where it all seems to work automatically."
   - "So yeah plan this out, truly analyse and design and think about this as this is extremely important."
+- 22 December 2026, on the plan (D9000): "Start building".
+- 22 December 2026, asked "Should films and changes you already made take the new timing by themselves?": **"Only new
+  work"**.
 
 ## What is yours
 
@@ -79,5 +91,13 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   lower one out by hand).
 - History's Play runs at 5 years of story a second on Earth maps (`playRate`; only the star maps' timeline offers a
   choice). Star maps have their own routine and a map-wide setting for how changes move (`star-borders/`, area 6).
+- **The yardstick** (D9001): `node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts` after a build, 3
+  minutes; `--before` plays everything with the old timing, `--only=<part of a name>` one scenario, `--keep` keeps
+  the score. Run it before and after every step. Dissolves are drawn by lot anew every run: a mark beside one wavers.
+- **The timing is in `src/domain/border-moves.ts`** (D9002): who follows on from whom, a film's lengths, a stage's
+  arrival. The engine's `followerOf` answers for any change; `planStages` sets the stages' ends. A stage in an event
+  without an end still happens at once.
+- **Step 1's pictures**: `docs/research/borders/photos-step1.e2e.ts` (before beside after in one run: a change or a
+  film with `inTurn: false` beside one with `true`).
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.

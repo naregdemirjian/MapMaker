@@ -7,7 +7,9 @@ Branch `claude/star-maps` · decisions in `docs/streams/star-maps-decisions.md`,
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: **the star map with borders is seen flat or in 3D** (D6000): done, joined in. Next: whatever the user asks.
-- Open, small: areas drawn by hand need the flat map; whether a new map should open in 3D is the user's to say (it opens flat).
+- 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001),
+  **nor Turn and Tilt boxes in its shots** (D6002).
+- Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
 
 ## What the user asked for
 
@@ -17,6 +19,8 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026: "Star systems need to act as 3d. It should either be a 3d view where I can wonder and rotate and move
   around it like proper 3d. Or the 2d map like style. The default map for stars around the sun does this right, but not
   generated star maps." (D6000)
+- 22 December 2026: "the default should be 3d, but it remains as how they chose it last"; "and remove the whole tilt and
+  turn thing, the camera should be hand controlled". (D6001)
 
 ## What is yours
 
@@ -50,5 +54,6 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `deepPoint` and sized by `nearerBy`. A new thing drawn on the map must be checked in both views.
 - A sheet is reused when only the view changes. While the view moves (`moving`) a sheet a little too coarse will do, and
   `StarMapView` draws a calm frame after it.
-- `src/ui/star/depth-view.ts`: into 3D, back to flat, the glide between, and which maps were last seen in 3D.
+- `src/ui/star/depth-view.ts`: into 3D, back to flat, the glide between, and how each map was last seen
+  (3D when nothing was chosen yet, D6001). A test that reads places off the screen chooses the flat map first.
 - `e2e/star-map.e2e.ts` takes some 4 minutes; `MAPMAKER_E2E_KEEP_GOING=1` runs past a failure.

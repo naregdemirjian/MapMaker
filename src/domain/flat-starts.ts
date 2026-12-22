@@ -28,7 +28,10 @@ export function startRecipe(id: StartId, seed: number): GroundRecipe {
   }
 }
 /** The relief the Ground tool offers first for a map of this size, metres (its own rule, D619). */
-export const startRelief = (width: number, height: number) => Math.max(60, Math.min(3000, Math.round(Math.max(width, height) / 1000 / 10) * 10));
+// (D8014) By the root of the map's size (30 m times the root of its km: 60 m at 4 km, 190 m at 40 km, 670 m at
+// 500 km), as real land goes: before, 60 m for every map up to 60 km and a metre a kilometre above, so that a start
+// was steep hills on a small map and nearly even ground on a middling one.
+export const startRelief = (width: number, height: number) => Math.max(20, Math.min(3000, Math.round((30 * Math.sqrt(Math.max(width, height) / 1000)) / 10) * 10));
 
 function rng(seed: number) { let a = (seed * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

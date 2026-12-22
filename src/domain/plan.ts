@@ -19,8 +19,10 @@ export interface PlanArrow { id: string; from: [number, number]; bend: [number, 
 /** What a note does to a country: one of its own (`made`), another name or colour, its land where it differs from the project's. */
 export interface PlanLand {
   id: string; made?: boolean; name?: string; colour?: string;
-  /** Its land: closed rings of longitude and latitude in ten-millionths of a degree. None: it has no land left. */
-  land?: number[][];
+  /** The countries of the project whose land, as they have it there, is this one's here. */
+  takes?: string[];
+  /** The land it has here beyond that and its own: closed rings, the land on their left (plan-map.ts, packRing). */
+  land?: string[];
 }
 /** A note's own version of a map: only what differs from the project's at its moment. */
 export interface PlanMap {
@@ -79,6 +81,8 @@ export function removeNote(b: PlanBook, id: string, now: number): PlanBook {
   const n = noteOf(b, id);
   return n ? { ...b, notes: b.notes.filter((x) => x !== n), gone: { ...b.gone, [id]: Math.max(now, n.edited + 1) } } : b;
 }
+/** The map of a note as the next one begins with it: its borders, its countries and their names, without what was written and pointed out on it (null: it has none). */
+export const mapToGoOn = (n: PlanNote | undefined): PlanMap | null => (n?.map && (n.map.coasts || n.map.lands.length) ? { ...n.map, words: [], arrows: [] } : null);
 /** The note the cursor waits in as Plan is opened: the one in hand, or a fresh line after half an hour away or on a new day. */
 export function noteToWriteIn(b: PlanBook, at: string | null, now: number): string | null {
   const n = noteOf(b, at), last = b.notes[b.notes.length - 1];
@@ -126,7 +130,7 @@ export function readBook(raw: unknown): PlanBook {
     const place: PlanPlace | undefined = p && str(p.space) && num(p.day) ? { space: p.space, day: p.day, ms: num(p.ms) ? p.ms : 0, ...(str(p.branch) ? { branch: p.branch } : {}), ...(cam && num(cam.lon) && num(cam.lat) && num(cam.zoom) ? { camera: { lon: cam.lon, lat: cam.lat, zoom: cam.zoom } } : {}) } : undefined;
     const map: PlanMap | undefined = m && str(m.space) && str(m.layer) && num(m.day) ? {
       space: m.space, branch: str(m.branch) ? m.branch : '', layer: m.layer, day: m.day, ms: num(m.ms) ? m.ms : 0, ...(m.coasts === true ? { coasts: true } : {}),
-      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.land) ? { land: (l.land as unknown[]).filter((ring): ring is number[] => Array.isArray(ring) && ring.length >= 6 && ring.every(num)) } : {}) } : null)),
+      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.takes) ? { takes: l.takes.filter(str) } : {}), ...(Array.isArray(l.land) ? { land: l.land.filter(str) } : {}) } : null)),
       words: list(m.words, (w) => (str(w.id) && pair(w.at) && str(w.text) ? { id: w.id, at: w.at, text: w.text } : null)),
       arrows: list(m.arrows, (a) => (str(a.id) && pair(a.from) && pair(a.bend) && pair(a.to) ? { id: a.id, from: a.from, bend: a.bend, to: a.to, raw: Array.isArray(a.raw) ? a.raw.filter(num) : [] } : null)),
     } : undefined;

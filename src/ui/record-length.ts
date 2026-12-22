@@ -1,6 +1,7 @@
 // How long each change recorded into an event takes (fifth feedback round, D86): the choice made in the
 // recording bar, kept on this computer, and the transition it gives a change recorded now.
 import type { TransitionSpec } from '../temporal-engine/engine.ts';
+import { recordedNow } from '../domain/border-moves.ts';
 
 export type RecordWhen = 'instant' | 'next' | 'event' | 'for';
 export type LengthUnit = 'day' | 'month' | 'year';
@@ -29,8 +30,10 @@ export function recordTransition(r: RecordLength, origin: [number, number] | nul
   if (r.when === 'instant') return null;
   const base: TransitionSpec = r.style === 'advance' && origin ? { style: 'advance', origin, easing: 'smooth' }
     : r.style === 'fade' ? { style: 'fade' } : r.style === 'dissolve' ? { style: 'dissolve', easing: 'smooth' } : { style: 'border', easing: 'smooth' };
-  if (r.when === 'next') return { ...base, next: true };
+  // (D9002) A change recorded now is timed in turn where it has no length of its own: it arrives when the change
+  // that follows on from it sets off, at the latest when its event ends.
+  if (r.when === 'next') return recordedNow({ ...base, next: true });
   if (r.when === 'for') return { ...base, for: { n: Math.max(1, Math.round(r.n)), unit: r.unit } };
-  return base;
+  return recordedNow(base);
 }
 

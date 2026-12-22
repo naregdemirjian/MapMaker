@@ -21,3 +21,14 @@ folder, ending in `/`):
 | `sheet.py out.jpg columns "title" a.png "caption" …` | a sheet of several photographs |
 
 `lib.mjs` opens the app at the user's size and holds the helpers.
+
+## Step 1 (D13001): `step-1/`
+
+Photographs of the app after the step (`1-before-after.jpg` to `8-editing.jpg`), and its scripts:
+
+| Script | Makes |
+|---|---|
+| `step-1/kept.mjs 4317` | 13 photographs of disasters kept from before; `--compare <before> <after>` says whether two runs are the same to the pixel |
+| `step-1/looks.mjs 4317` | one strike and 42 in each look, at three sizes, the seconds of the Realistic look, the extras, a coast town; prints frame times |
+| `step-1/film.mjs 4317` | five frames of a film made twice by two fresh drawings and compared; a strip of its frames |
+

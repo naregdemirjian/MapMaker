@@ -259,15 +259,15 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 **For the user to decide**
 
 1. The usual look of a new disaster: **decided, 22 December: "Symbol as usual look"**, for every kind.
-2. The split with the Looks page (§7): yes, or leave the strike's looks to the Looks plan's step 3.
-3. A strike on a coast town: its burnt ground kept to the land (recommended, rule 6), or over land and sea as today.
+2. The split with the Looks page (§7): taken as recommended (the user's go of 22 December; `docs/streams/disasters.md`).
+3. A strike on a coast town: its burnt ground kept to the land, taken as recommended likewise.
 
 ## 10. Progress
 
 | Step | Done | Entry |
 |---|---|---|
 | Plan and design | 22 December 2026 | D13000 |
-| 1 | – | |
+| 1 | 22 December 2026 | D13001 |
 | 2 | – | |
 | 3 | – | |
 | 4 | – | |

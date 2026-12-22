@@ -46,6 +46,9 @@ const OWN_THUMB = 'thumbnail-own.jpg';
 /** (D667) The project's plan: its notes (domain/plan.ts), beside the database. */
 export const PLAN_FILE = 'plan.json';
 
+/** (D11001) A project's folders of its own work beside the database: pictures put in, kept planets (D269), linked files (D640). */
+export const OWN_DIRS = ['assets', 'foundations', 'reliefs', 'linked'];
+
 const notFound = () => Object.assign(new Error('That project does not exist.'), { status: 404 });
 
 /** The bytes of every file under a folder. */
@@ -182,6 +185,9 @@ export class ProjectRegistry {
     if (db) { db.close(); this.open.delete(id); }
   }
 
+  /** (D11000) A project closed if it is open, so that its file can be replaced (it opens again when next asked for). */
+  close(id: string): void { this.release(id); }
+
   private existing(id: string): string {
     const dir = this.dirOf(id);
     if (safeFolderName(id) !== id || !existsSync(join(dir, 'project.db'))) throw notFound();
@@ -211,7 +217,8 @@ export class ProjectRegistry {
     // A copy of the database as it is now, whether or not it is open (its own connection; the open one keeps working).
     const db = new DatabaseSync(join(from, 'project.db'));
     try { db.prepare('VACUUM INTO ?').run(join(dir, 'project.db')); } finally { db.close(); }
-    if (existsSync(join(from, 'versions'))) cpSync(join(from, 'versions'), join(dir, 'versions'), { recursive: true });
+    // (D11001) Its own pictures, kept planets and linked files too: a copy without them is not the project.
+    for (const d of ['versions', ...OWN_DIRS]) if (existsSync(join(from, d))) cpSync(join(from, d), join(dir, d), { recursive: true, preserveTimestamps: true });
     for (const f of [THUMB, OWN_THUMB, PLAN_FILE]) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(dir, f));
     return { id: copy, name: copy, dir, modified: statSync(join(dir, 'project.db')).mtime.toISOString() };
   }
@@ -236,7 +243,7 @@ export class ProjectRegistry {
       const db = new DatabaseSync(join(from, 'project.db'));
       try { db.prepare('VACUUM INTO ?').run(join(part, 'project.db')); } finally { db.close(); }
       // (The backups keep their times: their dates are read from them.)
-      for (const d of ['versions', 'backups']) if (existsSync(join(from, d))) cpSync(join(from, d), join(part, d), { recursive: true, preserveTimestamps: true });
+      for (const d of ['versions', 'backups', ...OWN_DIRS]) if (existsSync(join(from, d))) cpSync(join(from, d), join(part, d), { recursive: true, preserveTimestamps: true });
       for (const f of [THUMB, OWN_THUMB, 'drafts.json', PLAN_FILE]) if (existsSync(join(from, f))) copyFileSync(join(from, f), join(part, f));
     } catch (e) {
       rmSync(part, { recursive: true, force: true });

@@ -1,23 +1,20 @@
 // The parts of everything that is not a country or a group (D7001): a city's dot, name and symbol; a person's marker
-// and route; a layer's fill, borders, coasts and effects; the looks shared by a layer's areas, lines or points; an
-// event's changes; and the drawings of a country or a layer.
+// and route; a layer's fill, borders, coasts and effects; the looks shared by a layer's areas, lines or points; and
+// the drawings of a country or a layer.
 import { Icon } from '../../components/Icon.tsx';
 import { useStore, store } from '../../store.ts';
 import * as cmd from '../../../domain/commands.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
-import { fromStore } from '../../../core-time/index.ts';
 import { groupStyle } from '../../../domain/group-looks.ts';
 import { fieldLayerStyleOf } from '../../../domain/fields.ts';
 import { layerLookOf, EFFECTS, type LayerLook } from '../../../render-engine/country-look.ts';
 import { withEffect } from '../../../render-engine/effects-catalogue.ts';
-import { eventTransitionLook, shotTransitions, withTransitionLook, TRANSITION_LOOKS, type ShotSettings } from '../../../presentation/sequence.ts';
 import { ownSystemOn, changeOwnBody } from '../../../domain/own-system.ts';
 import { Keyed, KeyThing } from '../../components/Keyed.tsx';
 import { LayerBorder } from '../../components/BorderEditor.tsx';
 import { LookEditor, MapLightField } from '../../components/LookEditor.tsx';
 import { CharacterIconSection } from '../../components/CharacterIcons.tsx';
 import { CityAlwaysShown } from '../../components/Characters.tsx';
-import { TransitionPreview } from '../../components/TransitionLook.tsx';
 import { Row, Line, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
 import { DrawingLooks, drawingNow } from '../DrawingLooks.tsx';
 import { EffectCards } from './CountryParts.tsx';
@@ -178,50 +175,6 @@ export function FeatureLayerPart({ id, part }: { id: string; part: string }) {
       {part === 'line' && <Row label="Line"><select value={typeof st.dash === 'string' ? st.dash : 'solid'} onChange={(ev) => set({ dash: ev.target.value })} data-testid="feature-layer-dash"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select></Row>}
       {part === 'fill' && kind === 'area' && <Row label="Strength (%)" title="0: the outline only"><Percent value={typeof st.fillOpacity === 'number' ? st.fillOpacity : 0.25} def={0.25} onCommit={(v) => set({ fillOpacity: v })} testId="feature-layer-fill" /></Row>}
       <p className="muted small-text">For all its {kind === 'area' ? 'areas' : kind === 'line' ? 'lines' : 'points'}; one given a look of its own keeps it.</p>
-    </div>
-  );
-}
-
-// ---- An event
-
-/** (D533, looks-53) The event's changes played on the map, from its start to its end in a few seconds, then back to the date viewed. */
-function playEvent(id: string) {
-  const s = store, e = s.world?.get('event', id);
-  if (!e) return;
-  const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
-  const back = s.time, ms = 3500, t0 = performance.now();
-  const span = (end.day - start.day) + (end.ms - start.ms) / 86_400_000;
-  const tick = () => {
-    const f = Math.min(1, (performance.now() - t0) / ms);
-    const days = span * f;
-    s.setTime({ day: start.day + Math.floor(days), ms: Math.round((days - Math.floor(days)) * 86_400_000) + start.ms }, true);
-    if (f < 1) requestAnimationFrame(tick);
-    else setTimeout(() => s.setTime(back), 900);
-  };
-  s.setTime(start);
-  requestAnimationFrame(tick);
-}
-
-export function EventPart({ id }: { id: string }) {
-  const s = useStore();
-  const e = s.world!.get('event', id);
-  if (!e) return null;
-  const own = eventTransitionLook(e.presentation);
-  const base = shotTransitions({ transitions: undefined } as unknown as ShotSettings);
-  const note = own ? TRANSITION_LOOKS.find((l) => l.id === own)?.note : 'As each shot animates changes (its Transitions).';
-  return (
-    <div className="lk-fields">
-      {s.mode === 'present' && s.looksScope === 'shot' && <p className="muted small-text">Same in all shots; for one shot, use its Transitions.</p>}
-      {/* (D536, looks-126) Plain words; (D533, looks-7) a moving preview and a note of the look. */}
-      <Row label="Its changes" title="How its changes look when they animate, here and in every shot: like the rest of the shot, or a look of their own (a blitz in a film otherwise clean)">
-        <select value={own ?? ''} onChange={(ev) => editAll((wd) => cmd.setEventLook(wd, id, ev.target.value || null))} data-testid="event-look">
-          <option value="">Like the rest of the shot</option>
-          {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      </Row>
-      <TransitionPreview tr={own ? withTransitionLook(base, own) : base} />
-      <p className="muted small-text" data-testid="event-look-note">{note}</p>
-      <div className="lk-foot"><button className="small" onClick={() => playEvent(id)} title="Its changes played on the map, then back to the date viewed" data-testid="event-play"><Icon name="play" size={12} /> Play it on the map</button></div>
     </div>
   );
 }

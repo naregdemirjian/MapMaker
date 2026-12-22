@@ -16,6 +16,7 @@ import { FOUNDATION_LIMIT, readFoundation, saveFoundation, RELIEF_LIMIT, readRel
 import { CloseupStore, CLOSE_TILE_LIMIT } from './closeups.ts';
 import { readKept, changeKept } from './kept-settings.ts';
 import { Presence } from './presence.ts';
+import { OnlineSaving, findDrives } from './online.ts';
 import { TerrainPreparer, OWN_MIN_ZOOM, type PrepareRequest } from './terrain-prepare.ts';
 import { EXAMPLES } from '../examples/index.ts';
 import { startStill, writeStillRows, finishStill, abortStill, type StillJob, type StillSettings } from '../export/still.ts';
@@ -181,7 +182,7 @@ export const PHOTO_TILES = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless/def
 /** The finest level of picture tiles worth having (about 10 m a pixel, the photographs' own detail). */
 const PHOTO_MAX_LEVEL = 13;
 
-export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry } {
+export function createAppServer(opts: ServerOptions): { server: Server; registry: ProjectRegistry; online: OnlineSaving } {
   const registry = new ProjectRegistry(opts.projectsDir, join(opts.staticDir, 'data'));
   const jobs = new Map<string, ExportJob>();
   // (D360) Posters being made, one for each project at most: a new one stops the one before.
@@ -244,6 +245,10 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
   };
 
   const presence = new Presence();
+  // (D11000) Saving online: a project open in a window is not replaced under it; what changed goes online every ten
+  // minutes while Map Maker runs (and as it quits, and whenever the Projects window is looked at).
+  const online = new OnlineSaving(registry, (id) => presence.others(id, '') > 0);
+  setInterval(() => { online.saveChanged(); }, 10 * 60_000).unref();
   const closeups = new CloseupStore(opts.closeupDir ?? join(opts.projectsDir, '.planet-closeups'), opts.closeupCap);
   const stills = new Map<string, StillJob>();
 
@@ -363,6 +368,21 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
         return send(res, 200, { chosen: path ? programs.list().find((p) => p.path === path)?.id ?? null : null, programs: programs.list().map(({ id, name }) => ({ id, name })) });
       }
       if (parts.length === 3 && method === 'DELETE') { programs.remove(parts[2]); return send(res, 200, programs.list().map(({ id, name }) => ({ id, name }))); }
+    }
+    // (D11000) Saving online: what is so, the drives found on this computer, and the things to do.
+    if (parts[1] === 'online') {
+      if (parts.length === 2 && method === 'GET') return send(res, 200, { ...online.status(), drives: findDrives().map(({ id, name }) => ({ id, name })) });
+      if (parts.length === 3 && method === 'POST') {
+        const body = await json<{ drive?: string; folder?: string; name?: string }>(req);
+        const name = String(body.name ?? '');
+        if (parts[2] === 'connect') return send(res, 200, online.connect({ drive: body.drive, folder: body.folder }));
+        if (parts[2] === 'disconnect') return send(res, 200, online.disconnect());
+        if (parts[2] === 'sync') return send(res, 200, online.sync());
+        if (parts[2] === 'save') { online.save(name); return send(res, 200, online.status()); }
+        if (parts[2] === 'get') { const got = online.get(name); return send(res, 200, { ...online.status(), got: got.name }); }
+        if (parts[2] === 'remove') { online.removeOnline(name); return send(res, 200, online.status()); }
+        if (parts[2] === 'forget') { online.forget(name); return send(res, 200, online.status()); }
+      }
     }
     if (parts[1] === 'choose-folder' && method === 'POST') {
       const body = await json<{ start?: string }>(req);
@@ -797,5 +817,5 @@ export function createAppServer(opts: ServerOptions): { server: Server; registry
       else res.end();
     });
   });
-  return { server, registry };
+  return { server, registry, online };
 }

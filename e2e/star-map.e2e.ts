@@ -129,6 +129,10 @@ try {
   await h.page.evaluate(unfold);
   const { page } = h;
 
+  // (D6001) A new star map opens in 3D; the steps that read places off the screen choose the flat map.
+  const opensDeep = () => until('s.camera.projection === "starPlane" && s.camera.eye > 0 && s.camera.tilt === 55');
+  const seeFlat = async () => { await page.getByTestId('view-map').click(); await until('!s.camera.tilt && !s.camera.eye'); };
+
   await h.step('An invented star field: choices, preview, re-roll, create', async () => {
     await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Star Map Test');
@@ -152,6 +156,9 @@ try {
     await h.screenshot('new-star-map');
     await page.getByTestId('create-world').click();
     await page.getByTestId('tool-rail').waitFor();
+    await opensDeep();
+    await h.screenshot('opens-in-3d');
+    await seeFlat();
     assert.equal(await text('star-count'), '60 stars');
     assert.match((await page.locator('.scalebar').textContent()) ?? '', /light-years/);
     const list = await stars();
@@ -630,6 +637,8 @@ try {
     await page.getByTestId('new-world-name').fill('Local space');
     await page.getByTestId('create-world').click();
     await until('s.scene.stars.length > 900 && s.world.get("map_space", s.spaceId).name === "Local space"');
+    await opensDeep();
+    await seeFlat();
     const list = await stars();
     assert.equal(await text('star-count'), `${list.length.toLocaleString()} stars`);
     assert.ok(list.every((x) => x.locked && x.source.startsWith('hyg:')), 'real stars start locked');
@@ -1343,7 +1352,6 @@ try {
     const flat = await h.toPage([vega.lon, vega.lat]);
     const seenFromAbove = await starAt('Vega');
     assert.ok(Math.hypot(seenFromAbove[0] - flat[0], seenFromAbove[1] - flat[1]) < 0.01);
-    assert.equal(await page.getByTestId('tilt-slider').count(), 0, 'the top view shows no tilt sliders');
     assert.equal(await page.getByTestId('side-strip').count(), 0, 'the side strip is off to begin with');
     assert.match((await page.getByTestId('view-map').getAttribute('class')) ?? '', /on/);
     const o0 = await h.toPage(at(0, 0)), e0 = await h.toPage(at(10, 0)), n0 = await h.toPage(at(0, 10));
@@ -1417,22 +1425,32 @@ try {
     assert.match(await text('star-tip'), /Vega/);
     await pointerAway();
     await h.screenshot('turned-3d');
-    await page.getByTestId('turn-reset').click();
-    await until('s.camera.rotation === 0');
-    await page.getByTestId('tilt-slider').fill('60');
-    await until('s.camera.tilt === 60');
-    // Areas are drawn by hand on the flat map only.
+    // (D6001) The camera is moved by hand alone: no Tilt and Turn sliders by the map.
+    assert.equal(await page.getByTestId('hud-depth').locator('input, select').count(), 0);
+    // An area is drawn by hand in 3D as on the flat map, from above and from below.
     await page.getByTestId('mode-territory').click();
     await page.keyboard.press('b');
     await until('s.tool === "lasso"');
-    const events = await read<number>('s.world.all("event").length');
-    await page.mouse.move(cx - 60, cy - 40);
-    await page.mouse.down();
-    await page.mouse.move(cx + 40, cy + 30, { steps: 4 });
-    await page.mouse.up();
-    await page.locator('.toast', { hasText: 'drawn by hand on the flat map' }).last().waitFor();
-    assert.equal(await read<boolean>('s.pending === null'), true, 'nothing was drawn in 3D');
-    assert.equal(await read<number>('s.world.all("event").length'), events);
+    const day = await page.getByTestId('current-date').inputValue();
+    const who = await read<string>('s.world.get("entity", s.paintValue).name');
+    for (const under of [false, true]) {
+      if (under) {
+        await page.keyboard.down('Alt'); await drag(0, -230, 'right'); await page.keyboard.up('Alt');
+        assert.ok((await cam()).tilt > 100, 'Alt and the right button turn the map with any tool in hand');
+      }
+      const inside = await h.toLL([cx + 30, cy + 20]);
+      const beside = await Promise.all([[-90, 20], [150, 20], [30, -80], [30, 120]].map(([x, y]) => h.toLL([cx + x, cy + y])));
+      const had = await Promise.all(beside.map((q) => h.ownerAt(q, day))), before = await h.ownerAt(inside, day);
+      assert.notEqual(before, who, 'nobody drew there yet');
+      await h.drawLasso(blob(cx + 30, cy + 20, 60, 40));
+      await page.getByTestId('choice-correct').click();
+      await page.getByTestId('confirm-edit').click();
+      await h.waitOwner(inside, day, who);
+      assert.deepEqual(await Promise.all(beside.map((q) => h.ownerAt(q, day))), had, `only what is inside the line is drawn (${under ? 'from below' : 'from above'})`);
+      await h.screenshot(under ? 'drawn-3d-below' : 'drawn-3d');
+      await page.keyboard.press('Control+z');
+      await h.waitOwner(inside, day, before);
+    }
     await page.keyboard.press('v');
     await page.getByTestId('mode-stars').click();
     await page.getByTestId('home-view').click();
@@ -1539,7 +1557,6 @@ try {
     await page.getByTestId('side-strip').waitFor({ state: 'detached' });
     await page.getByTestId('view-map').click();
     await until('!s.camera.tilt && !s.camera.eye');
-    assert.equal(await page.getByTestId('tilt-slider').count(), 0);
     // Dragged with the middle button the flat map leans back into 3D; stood up again it is flat.
     await drag(0, -100, 'middle');
     await until('Math.abs(s.camera.tilt - 35) < 0.01 && s.camera.eye > 0');
@@ -1649,11 +1666,21 @@ try {
     await h.saved();
     // A shot can end laid back, as before D6000 (no perspective), or in 3D: the camera goes there as the shot plays, and the export follows.
     for (const deep of [false, true]) {
-      if (deep) { await page.getByTestId('shot-3d').click(); await until('s.presentCamera && s.presentCamera.eye > 0'); }
-      await page.getByTestId('shot-tilt').fill('50');
-      await until('s.presentCamera && s.presentCamera.tilt === 50');
+      // (D6002) The camera is set by hand: no Turn and Tilt boxes. (The old laid-back view is only in shots kept from before.)
+      assert.equal(await page.getByTestId('shot-tilt').count() + await page.getByTestId('shot-rotation').count(), 0);
+      const angle = deep ? 48 : 50;
+      if (deep) {
+        await page.getByTestId('shot-3d').click();
+        await until('s.presentCamera && s.presentCamera.eye > 0 && s.presentCamera.tilt === 55');
+        const { cx, cy } = await h.centre();
+        await page.mouse.move(cx + 60, cy + 40); await page.mouse.down(); await page.mouse.move(cx + 60, cy + 60, { steps: 4 }); await page.mouse.up();
+      } else {
+        await page.getByTestId('frame-slider').fill('5');
+        await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ presentCamera: { ...JSON.parse(s.world.all('sequence')[0].settings).camera[0].camera, tilt: 50 } }); });
+      }
+      await until(`s.presentCamera && Math.abs(s.presentCamera.tilt - ${angle}) < 1e-9`);
       await page.getByTestId('set-end-view').click();
-      await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"tilt":50'));
+      await until(`JSON.parse(s.world.all("sequence")[0].settings).camera.some((k) => Math.abs((k.camera.tilt ?? 0) - ${angle}) < 1e-9)`);
       if (deep) await until('s.world.all("sequence")[0].settings.includes(\'"eye"\')');
       await h.saved();
       await page.getByTestId('shot-passes-all').click();
@@ -1663,7 +1690,7 @@ try {
       const dir2 = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
       const frames2 = (pass: string) => readdirSync(join(dir2, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir2, pass, f));
       const first = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 0, 0.25), last = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 5, 0.25);
-      assert.ok(first.tilt === 0 && Math.abs(last.tilt - 50) < 1e-9, 'the shot starts straight above and ends laid back 50°');
+      assert.ok(first.tilt === 0 && Math.abs(last.tilt - angle) < 1e-9, `the shot starts straight above and ends laid back ${angle}°`);
       const [fx, fy] = await page.evaluate(([lon, lat]) => (window as any).__mapmaker.exportPixel(lon, lat, 5, 0.25), [vega.lon, vega.lat]);
       assert.ok((deep || Math.abs(last.x - fx) < 0.01) && fy - last.y > 3, 'in the last frame Vega stands over its place on the map');
       const starsLast = readPNG(frames2('stars')[5]);
@@ -1895,6 +1922,7 @@ try {
     await page.getByTestId('real-summary').filter({ hasText: '271 stars' }).waitFor();
     await page.getByTestId('create-world').click();
     await until('s.world.get("map_space", s.spaceId).name === "Stars around Vega" && s.scene.stars.length === 271');
+    await opensDeep();
     const vega = await star('Vega'), sun = await star('Sun');
     assert.deepEqual([vega.x, vega.y, vega.height, vega.distance], [0, 0, 0, 0], 'Vega is at the middle');
     assert.ok(Math.abs(sun.distance - 25.04) < 0.01, 'the Sun is 25 light-years from Vega');
@@ -1969,7 +1997,8 @@ try {
     await until('s.scene.centre?.name === "Vega"');
     assert.equal((await settings()).radiusLy, 30, 'Undo puts the map back as it was');
     assert.deepEqual((await star('Waypoint Two')), w2);
-    // Laid flat through three chosen stars: their heights all but vanish.
+    // Laid flat through three chosen stars: their heights all but vanish. (Picked on the flat map.)
+    await seeFlat();
     await page.getByTestId('home-view').click();
     await pointerAway();
     await page.getByTestId('star-tool-select').click();
@@ -1988,6 +2017,9 @@ try {
     await until('Math.abs(s.scene.stars.find((x) => x.name === "Waypoint Two").height) < 0.5');
     for (const n of ['Wolf 1061', 'χ Dra', 'Waypoint Two']) assert.ok(Math.abs((await star(n)).height) <= 0.37, `${n} now lies close to the map's plane`);
     assert.equal((await star('Vega')).distance, 0, 'the centre stays where it was');
+    // Left in 3D, with its fellows left flat: each opens again as it was last seen (D6001).
+    await page.getByTestId('view-3d').click();
+    await until('s.camera.eye > 0');
     await h.saved();
   });
 
@@ -1996,8 +2028,11 @@ try {
     await page.reload();
     await page.getByTestId('project-Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
     await page.getByTestId('map-canvas').waitFor();
+    await page.getByTestId('world-select').selectOption({ label: 'Stars around Vega' });
+    await opensDeep();
     await page.getByTestId('world-select').selectOption({ label: 'Local space' });
     await page.getByTestId('tool-rail').waitFor();
+    await until('s.world.get("map_space", s.spaceId).name === "Local space" && !s.camera.tilt && !s.camera.eye');
     assert.equal((await claim('Vega', '2300'))?.owner, null);
     assert.equal((await claim('Vega', '2360'))?.owner, LEAGUE);
     assert.equal((await claim('Vega', '2400'))?.owner, UNION);
