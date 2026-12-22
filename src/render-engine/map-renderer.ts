@@ -298,7 +298,7 @@ export interface RenderOptions {
    * sphere from where they were placed on its flat picture.
    */
   textsApart?: boolean;
-  /** (D7002) People left out as well: drawn upright over the sphere (the round Earth of a flat view). */
+  /** (D7002; points: D7010) People and points left out as well: drawn upright over the sphere (the round Earth of a flat view). */
   peopleApart?: boolean;
   /**
    * (D6005) A star map in "Deep space" is drawn so (the live view asks for it; `moving`: the view is on the move, a
@@ -2762,7 +2762,8 @@ export class MapRenderer {
     // What the full picture shows (an export pass drawn on its own still places its texts as the full
     // picture does, so stacked passes match it).
     const layout = opts.layout ?? { labels: opts.passes.has('labels'), cities: opts.passes.has('cities') };
-    const placesText = opts.passes.has('labels') || opts.passes.has('cities');
+    // (D7010: the areas, lines and points alone too, whose names keep off those of the countries and cities.)
+    const placesText = opts.passes.has('labels') || opts.passes.has('cities') || (opts.passes.has('features') && !!opts.layout && (layout.labels || layout.cities));
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || (placesText && layout.labels);
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; look?: unknown; borders?: unknown; coastBorder?: unknown };
     // How fronts look (D137): the shot's look (the plain one in the working view), or an event's own.
@@ -3417,7 +3418,7 @@ export class MapRenderer {
         ctx.restore();
       }
     }
-    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
+    if (opts.passes.has('features')) this.drawFeatures(ctx, view, sheet, world, engine, spaceId, t, opts.peopleApart ? opts.layerIds.filter((id) => world.get('layer', id)?.kind !== 'point') : opts.layerIds, u, clipSphere ? sphere : null, (name, content, draw) => this.layered(name, ctx, partKey(content), at, (c) => { c.save(); clipPlanet(c); draw(c); c.restore(); }));
     else this.lastFeatures = [];
     // (D381) A flat map's roads, buildings, symbols, names, pictures on the screen and its sheet.
     if (flatHere) {
@@ -3858,14 +3859,15 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null, keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void): void {
+  /** The areas, lines and points of some layers. (D7010) `seen`: points alone, over the round Earth, those it says are in sight (no sheet is needed). */
+  private drawFeatures(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet | null, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], u: number, clip: Path2D | null, keep: (name: string, content: string, draw: (c: CanvasRenderingContext2D) => void) => void, seen: ((lon: number, lat: number) => boolean) | null = null): void {
     this.featureWorld = world; this.featureSpace = spaceId;
     this.lastFeatures = [];
     this.pointNames = [];
     const [k, e, g] = this.place;
     const toScreen = (l: Float32Array) => { const o = new Float32Array(l.length); for (let i = 0; i < l.length; i += 2) { o[i] = l[i] * k + e; o[i + 1] = l[i + 1] * k + g; } return o; };
-    let cache = sheet.cache.get('features') as WeakMap<number[][], { path: Path2D | null; lines: Float32Array[] }> | undefined;
-    if (!cache) sheet.cache.set('features', (cache = new WeakMap()));
+    let cache = sheet?.cache.get('features') as WeakMap<number[][], { path: Path2D | null; lines: Float32Array[] }> | undefined;
+    if (!cache) { cache = new WeakMap(); sheet?.cache.set('features', cache); }
     const shapeOf = (kind: FeatureKind, parts: number[][]) => {
       let c = cache!.get(parts);
       if (c) return c;
@@ -3876,11 +3878,11 @@ export class MapRenderer {
         const lon = new Float64Array(n), lat = new Float64Array(n);
         for (let i = 0; i < n; i++) { lon[i] = p[2 * i]; lat[i] = p[2 * i + 1]; }
         if (kind === 'area') {
-          sheet.ring(c.path!, makeRing(lon, lat, true, true));
+          sheet!.ring(c.path!, makeRing(lon, lat, true, true));
           // The outline: the ring followed back to its first place.
           const closedLon = Float64Array.from([...lon, lon[0]]), closedLat = Float64Array.from([...lat, lat[0]]);
-          c.lines.push(...sheet.lines(makeRing(closedLon, closedLat, false, true)));
-        } else c.lines.push(...sheet.lines(makeRing(lon, lat, false, true)));
+          c.lines.push(...sheet!.lines(makeRing(closedLon, closedLat, false, true)));
+        } else c.lines.push(...sheet!.lines(makeRing(lon, lat, false, true)));
       }
       cache!.set(parts, c);
       return c;
@@ -3909,8 +3911,9 @@ export class MapRenderer {
         // While a new shape appears (D79): the shape before fades out, the new one comes in as its event goes on.
         const p = fa.progress;
         const appearing = p !== undefined && fa.style ? fa.style : null;
-        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
-        const hit = this.drawFeatureShape(ctx, view, kind, fa.parts, row, st, color, width, dash,
+        const there = (parts: number[][]) => !seen || seen(parts[0][0], parts[0][1]);
+        if (appearing && fa.before && there(fa.before)) this.drawFeatureShape(ctx, view, kind, fa.before, row, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
+        const hit = !there(fa.parts) ? [] : this.drawFeatureShape(ctx, view, kind, fa.parts, row, st, color, width, dash,
           appearing === 'fade' || (appearing && kind === 'point') || (appearing === 'draw' && kind === 'area') ? p! : 1,
           appearing === 'draw' || (appearing === 'grow' && kind === 'line') ? p! : null,
           appearing === 'grow' && kind === 'area' ? p! : null,
@@ -5353,7 +5356,9 @@ export class MapRenderer {
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
     // same view of it the whole frame, names included, is the one drawn last.
-    const still = !reuse && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
+    // (D7010) Points stand upright over the sphere, their names readable, and can be pressed there.
+    const points = opts.passes.has('features') ? opts.layerIds.filter((id) => { const l = world.get('layer', id); return l?.kind === 'point' && l.space_id === spaceId && engine.featuresAt(id, t).length > 0; }) : [];
+    const still = !reuse && !points.length && inner.lastTransitions.length === 0 && !(opts.passes.has('characters') && engine.charactersAt(spaceId, t).some((c) => c.moving)) && inner.lastFeatures.length === 0
       && Object.values(inner.lastParts).every((v) => v === 'kept') && !this.timeMoves(world, spaceId);
     const pictureKey = `${steady}|${engine.stretchOf(t)}|${pw}x${ph}|${lonMid}|${latMid}|${perRad}`;
     const frameKey = `${pictureKey}|${W}x${H}|${cx}|${cy}|${R}|${lon0}|${lat0}|${roll}`;
@@ -5389,9 +5394,9 @@ export class MapRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(out as unknown as CanvasImageSource, 0, 0);
     ctx.restore();
-    // Names and people over the sphere, upright: from their places on the flat picture, where those face the viewer.
+    // Names, points and people over the sphere, upright: from their places on the flat picture, where those face the viewer.
     this.fxDay = t.day + t.ms / 864e5; this.fxLight = mapLightOf(world.get('map_space', spaceId)); this.mediaSeconds = opts.mediaSeconds ?? 0;
-    if (textsWanted || opts.passes.has('characters')) {
+    if (textsWanted || opts.passes.has('characters') || points.length) {
       const toLonLat = (x: number, y: number): [number, number] => [(lonMid + (x - pw / 2) / perRad) / RAD, (latMid - (y - ph / 2) / perRad) / RAD];
       const c0 = Math.cos(lat0), s0 = Math.sin(lat0);
       const facing = (lon: number, lat: number) => { const la = lat * RAD; return s0 * Math.sin(la) + c0 * Math.cos(la) * Math.cos(lon * RAD - lon0); };
@@ -5426,6 +5431,7 @@ export class MapRenderer {
       const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
       this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.peopleLetters = inner.peopleLetters; this.placedTexts = null; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
       this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, t, entities, onFace) : []);
+      if (points.length) this.drawFeatures(ctx, view, null, world, engine, spaceId, t, points, view.unit, null, () => {}, onFace);
       if (opts.passes.has('cities')) this.drawCities(ctx, cities, view.unit);
       if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, view.unit);
       if (entities) this.drawCharacters(ctx, view, engine, spaceId, t, entities, !!opts.trails, opts.trailsSince ?? null, onFace);

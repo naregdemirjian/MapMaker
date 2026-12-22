@@ -2,7 +2,6 @@
 // and under it the part that is open, and nothing else. Which part is open is kept from one thing to the next.
 import { useStore, store } from '../../store.ts';
 import { seenWorld } from '../../look-itself.ts';
-import { groupMembers } from '../../../domain/group-looks.ts';
 import { flatOf } from '../../../domain/flat.ts';
 import { ownSystemOn } from '../../../domain/own-system.ts';
 import { isSpaceMap, spaceSettingsOf, terrainSourceOf } from '../../../world-model/world-settings.ts';
@@ -217,9 +216,9 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
   }
   const ids = many ? many.ids : [id], sub = subjectOf(w, kind, ids);
   if (!sub) return null;
-  // (A group of cities or of people has a colour only.)
-  const colourOnly = kind === 'group' && !sub.table && groupMembers(w, id).length > 0;
-  // (D7009) One with neither has no looks to lay over anything: what is in it, chosen, is changed itself.
+  // (A group of people without countries has a colour only: its people drawn in it.)
+  const colourOnly = kind === 'group' && !sub.table && sub.laid === true;
+  // (D7009) One with neither (D7010: cities have no colour of a group's) has no looks to lay over anything: what is in it, chosen, is changed itself.
   if (kind === 'group' && !sub.table && !colourOnly) return <LookHead sub={sub} tabs={[]} open="" pick={pick} />;
   const tabs = colourOnly ? partTabs('thing') : kind === 'mixed' ? sharedTabs([...kinds].filter((k) => !!k)) : partTabs(kind);
   const part = drawingNow(s) && !many ? 'drawings' : colourOnly ? 'fill' : partOpen(kind, s.lookPart, tabs);
@@ -228,6 +227,6 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
   const paths = !many || its ? [] : kind === 'mixed' ? sharedPaths(many.table, part) : part === 'border' && s.lookBorder === 'layer' ? [] : partPaths(thingKind(w, many.table, id)!, part, s.lookBorder === 'coast' ? 'coast' : 'border');
   return <>
     <LookHead sub={sub} tabs={tabs} open={part} pick={pick} d={d} />
-    <Body kind={`${kind}:${id}`} part={part} testId={ROOT[kind]}><ManyThings many={its ? null : many}><DesignedHere value={d}>{partBody(kind, [id], part)}</DesignedHere>{d && <WornFoot d={d} />}<AlikeFoot paths={paths} name={tabs.find((t) => t.id === part)?.name ?? 'Look'} /></ManyThings></Body>
+    <Body kind={`${kind}:${id}`} part={part} testId={ROOT[kind]}><ManyThings many={its ? null : many}><DesignedHere value={d}>{colourOnly ? <FillPart t={{ table: 'entity_group', ids: [id] }} colour /> : partBody(kind, [id], part)}</DesignedHere>{d && <WornFoot d={d} />}<AlikeFoot paths={paths} name={tabs.find((t) => t.id === part)?.name ?? 'Look'} /></ManyThings></Body>
   </>;
 }

@@ -30,6 +30,18 @@ async function exportShot(button: 'export-preview' | 'export-full') {
   return { dir, manifest, frames };
 }
 
+/** Border changes of a step's own: as many years, one after another, in each of which a new country takes a piece of land; and an event that changes nothing. */
+async function borderChanges(name: string, count: number): Promise<{ ev: string[]; none: string }> {
+  return h.page.evaluate(([name, count]) => {
+    const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, vec = (lon: number, lat: number) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
+    const ring = (x: number, y: number) => [[x, y], [x + 3, y], [x + 3, y + 3], [x, y + 3]].map(([a, b]) => vec(a, b));
+    const layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition'); s.set({ layerId: layer.id, selection: null, multi: null, designAll: null });
+    const one = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: `${name} One`, color: '#aa3333' })), at = (year: number) => ({ day: Math.round((year - 1970) * 365.2425), ms: 0 });
+    const ev = Array.from({ length: count as number }, (_, i) => { const id = s.execute((w: any) => cmd.createEvent(w, { name: `${name} change ${i}`, start: at(1800 + i) })); s.execute((w: any, e: any) => cmd.paintTerritory(w, e, { spaceId: s.spaceId, layerId: layer.id, snap: 1e-7, ring: ring(-140 + 4 * i, -40), value: one, mode: { kind: 'new', eventId: id } })); return id as string; });
+    return { ev, none: s.execute((w: any) => cmd.createEvent(w, { name: `${name} nothing`, start: at(1802) })) as string };
+  }, [name, count] as const);
+}
+
 /**
  * (D527, D528) A shot's settings are in tabs (Camera first; in All only Timing and Camera open), its file's in the
  * Export page: the group named brought into view and opened.
@@ -4532,7 +4544,7 @@ try {
     assert.ok(territories.some((n) => written.includes(n)), `names as text (${[...new Set(written)].slice(0, 6).join(', ')})`);
     assert.match(svg.slice(svg.indexOf('<g id="texts"')), />A frame for print<\/text>/);
     // The browser draws the file as the frame is exported.
-    const cmp = await page.evaluate(async ([text, id]) => {
+    const apart = (text: string) => page.evaluate(async ([text, id]) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const shot = JSON.parse(s.world.get('sequence', id).settings);
       const c = document.createElement('canvas'); c.width = 960; c.height = 540;
@@ -4547,8 +4559,20 @@ try {
       let off = 0;
       for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) off++;
       return off / (a.length / 4);
-    }, [svg, shotId] as const);
+    }, [text, shotId] as const);
+    const cmp = await apart(svg);
     assert.ok(cmp < 0.02, `the SVG drawn is the frame (${(cmp * 100).toFixed(2)}% of pixels apart)`);
+    // (D7010) Looks no shape says, a glow on a country and a border of its own, as a picture; the plain shapes stay, hidden.
+    const looked = await page.evaluate(async (id) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, shot = JSON.parse(s.world.get('sequence', id).settings), layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && s.engine.partitionState(s.spaceId, l.id, s.time).size);
+      const own = [...s.engine.partitionState(s.spaceId, layer.id, s.time).values()].find((x: any) => x.value).value, st = JSON.parse(s.world.get('entity', own).style || '{}');
+      s.execute((w: any) => B.commands.updateEntity(w, own, { style: JSON.stringify({ ...st, look: { elevation: 0, opacity: 0.5, effects: [{ kind: 'outer-glow', on: true, color: '#33ff66', opacity: 1, blur: 24, spread: 30 }] }, border: { color: '#ff2266', opacity: 1, width: 7, dash: 'solid', set: 9 } }) }));
+      return (await B.svgFrame({ world: s.world, engine: s.engine, shot, shotName: 'Vector frame', frame: 3 })).svg as string;
+    }, shotId);
+    for (const id of ['territories', 'borders']) assert.ok(looked.includes(`<g id="${id}-looks"`) && looked.includes(`<g style="display:none" id="${id}-1"`), `${id} with looks`);
+    const cmpLooks = await apart(looked);
+    assert.ok(cmpLooks < 0.02, `with looks too (${(cmpLooks * 100).toFixed(2)}% of pixels apart)`);
+    await page.getByTestId('undo').click(); await h.saved();
     // Undone: the shot.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'world', shotId: null }));
     for (let i = 0; i < 5 && (await page.evaluate((id) => !!(window as any).__mapmaker.store.world.get('sequence', id), shotId)); i++) { await page.getByTestId('undo').click(); await h.saved(); }
@@ -9073,7 +9097,8 @@ try {
     await page.getByTestId('change-back').click();
     assert.deepEqual(JSON.parse(await store(`s.world.get('meta', 'change_look').value`) as string), { look: 'campaign', set: {} });
     // One event: as the whole project's, then in a look of its own; on the map; Escape leaves the stage.
-    const ev = await store(`(() => { const e = s.world.all('event').find((x) => x.type_id !== 'base' && x.id !== 'base' && s.world.all('effect').some((f) => f.event_id === x.id && f.space_id === s.spaceId && f.layer_id === s.layerId && s.engine.assignmentsOf(f.id).some((a) => (s.engine.latest(s.spaceId, f.layer_id, a.face, a.t, a)?.value ?? null) !== a.value))); s.set({ selection: { kind: 'event', id: e.id } }); return e.id; })()`) as string;
+    const ev = (await borderChanges('Stage', 1)).ev[0];
+    await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id } }), ev);
     assert.equal(await page.getByTestId('event-look').inputValue(), '');
     await page.getByTestId('change-look-ink').click();
     assert.equal(await store(`JSON.parse(s.world.get('event', ${JSON.stringify(ev)}).presentation).look`), 'ink');
@@ -9371,16 +9396,7 @@ try {
     await h.chooseMap('Earth');
     const before = await steps();
     // Two countries, and five years in which one takes land of the other; a sixth event that changes nothing.
-    const made = await page.evaluate(() => {
-      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, vec = (lon: number, lat: number) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
-      const ring = (x: number, y: number) => [[x, y], [x + 3, y], [x + 3, y + 3], [x, y + 3]].map(([a, b]) => vec(a, b)), base = { spaceId: s.spaceId, layerId: s.layerId, snap: 1e-7 };
-      const layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition'); base.layerId = layer.id; s.set({ layerId: layer.id, selection: null, multi: null, designAll: null });
-      const one = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Looks One', color: '#aa3333' }));
-      const at = (year: number) => ({ day: Math.round((year - 1970) * 365.2425), ms: 0 });
-      const ev = [0, 1, 2, 3, 4].map((i) => { const id = s.execute((w: any) => cmd.createEvent(w, { name: `Looks change ${i}`, start: at(1800 + i) })); s.execute((w: any, e: any) => cmd.paintTerritory(w, e, { ...base, ring: ring(-140 + 4 * i, -40), value: one, mode: { kind: 'new', eventId: id } })); return id as string; });
-      const none = s.execute((w: any) => cmd.createEvent(w, { name: 'Looks nothing', start: at(1802) }));
-      return { ev, none: none as string };
-    });
+    const made = await borderChanges('Looks', 5);
     const { ev } = made, choose = async (id: string) => { await page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: x }, multi: null }), id); await page.getByTestId('event-look').waitFor(); };
     const of = async (id: string) => JSON.parse(await store(`s.world.get('event', ${JSON.stringify(id)}).presentation`) as string);
     const part = (id: string) => page.getByTestId('look-strip').getByTestId(`part-${id}`).click();
