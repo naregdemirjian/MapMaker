@@ -14,7 +14,9 @@ import { DateBar } from './Bars.tsx';
 import { MapGallery } from '../components/MapGallery.tsx';
 import { LooksPanel } from '../panels/Looks.tsx';
 import { EffectsPanel } from '../panels/Effects.tsx';
-import { GroupsPanel, TypesPanel, BranchesPanel, StatisticsPanel } from '../panels/TimelinePanels.tsx';
+import { StoryPanel } from '../panels/Story.tsx';
+import { NotesList } from '../panels/NotesList.tsx';
+import { TypesPanel, BranchesPanel, StatisticsPanel } from '../panels/TimelinePanels.tsx';
 import { EventTablePanel } from '../panels/EventTable.tsx';
 import { CalendarPanel } from '../components/CalendarDialog.tsx';
 import { EventOutlinePanel } from '../panels/EventOutline.tsx';
@@ -52,7 +54,7 @@ function NoMap() {
   );
 }
 
-const LISTS: ListKind[] = ['maps', 'layers', 'countries', 'places', 'areas', 'events'];
+const LISTS: ListKind[] = ['cast', 'maps', 'layers', 'countries', 'places', 'areas'];
 
 /** A panel's contents. */
 export function PanelContent({ id }: { id: PanelId }) {
@@ -71,7 +73,8 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'shot': return <ShotEditor />;
     case 'export': return <ShotEditor only="export" />;
     case 'shot-timeline': return <ShotTimeline />;
-    case 'groups': return <GroupsPanel />;
+    case 'story': return <StoryPanel />;
+    case 'notes': return <NotesList />;
     case 'types': return <TypesPanel />;
     case 'branches': return <BranchesPanel />;
     case 'statistics': return <StatisticsPanel />;

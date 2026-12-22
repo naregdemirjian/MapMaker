@@ -62,6 +62,7 @@ import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
+import { deleteChapterNow } from './chapter-acts.ts';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
@@ -257,7 +258,7 @@ export function App() {
         // (D551, views-102) Alt+←: back down the link last gone up.
         if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
         // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
-        if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group'].includes(store.selection.kind)) {
+        if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group', 'chapter'].includes(store.selection.kind)) {
           e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return;
         }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
@@ -337,6 +338,7 @@ export function App() {
         if (story && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
         // (No question asked, D376: undo brings it back.)
         if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
+        else if (store.selection?.kind === 'chapter') { e.preventDefault(); deleteChapterNow(store.selection.id); }
       }
     };
     // (input-34, D497) The mouse's Back and Forward side buttons: back after a jump to another page, and forward again.

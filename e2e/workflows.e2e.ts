@@ -299,7 +299,7 @@ try {
     await page.getByTestId('group-show-ungrouped').uncheck();
     let rows = await listed();
     assert.ok(has(rows, 'Border treaty') && !has(rows, 'Occupation of the west') && !has(rows, 'Union'), `only the Treaties group is listed: ${rows}`);
-    assert.match(await page.getByTestId('events-hidden').innerText(), /hidden by the group filter/);
+    assert.match(await page.getByTestId('events-hidden').innerText(), /hidden by the choice of chapters/);
     assert.match(await groupsOn.innerText(), /1 of 2 groups/);
     // A new event made while filtering joins the shown group, so it stays visible.
     await page.locator('.group-popover .close').click();
@@ -326,10 +326,11 @@ try {
     await page.getByTestId('group-filter-button').click();
     // (D520, timeline-53) Deleted at once, with an Undo note (no question).
     await page.getByTestId('group-all').click();
-    // (D575, timeline-51) Deleting is the Groups tab's ("Edit groups…").
+    // (D575, timeline-51; D674) Deleting is the Story list's ("Edit chapters…"), in the chapter's menu.
     const back = await page.evaluate(() => (window as any).__mapmaker.store.pageNow());
     await page.getByTestId('group-edit').click();
-    await page.getByTestId('gp-delete-West').click();
+    await page.getByTestId('gp-row-West').click({ button: 'right' });
+    await page.getByTestId('track-delete').click();
     await page.evaluate((p) => (window as any).__mapmaker.store.setPage(p), back);
     rows = await listed();
     for (const e of ['Occupation of the west', 'Border treaty', 'Union', 'Second treaty']) assert.ok(has(rows, e), `${e} is listed again`);
@@ -7247,24 +7248,23 @@ try {
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties-looks"]')).width), 310);
     // One list at a time, by its tab.
     assert.equal(await page.locator('.list-panel').count(), 1, 'only the list in front is drawn');
-    await page.getByTestId('dock-tab-events').click();
-    await page.locator('.list-panel[data-list="events"]').waitFor();
+    await page.getByTestId('dock-tab-story').click();
+    await page.locator('.list-panel[data-list="story"]').waitFor();
     assert.equal(await page.locator('.list-panel').count(), 1);
-    await page.getByTestId('dock-tab-countries').click();
-    await page.locator('.list-panel[data-list="countries"]').waitFor();
+    await page.getByTestId('dock-tab-cast').click();
+    await page.locator('.list-panel[data-list="cast"]').waitFor();
     await h.screenshot('studio-history');
-    // Timeline: the timeline in the middle, all its height; a small map over the studio's own panels, Groups in front
-    // (D241); no tools to draw with (the map only chooses).
+    // Timeline: the timeline in the middle, all its height; a small map in the corner over the five lists, the Story in
+    // front (D674); no tools to draw with (the map only chooses).
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
-    { const v = (await box('[data-testid="dock-stack-viewer"]')).height, g = (await box('[data-testid^="dock-stack-groups"]')).height;
-      assert.ok(Math.abs(v - g) < 40, `the small map half its column (D553: ${v} and ${g})`); }
+    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 196, 'the map very small, in the corner (D656)');
     assert.ok((await box('[data-testid="dock-stack-timeline-story-line-event-table-event-outline"]')).height > 1.6 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the story line, D607, and the table, D242) takes the room');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
     assert.equal(await store('s.tool'), 'select');
-    await page.getByTestId('groups-panel').waitFor();
+    await page.getByTestId('story-panel').waitFor();
     // Map Studio: the maps in front; the map's own settings in Properties.
     await page.getByTestId('studio-map').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
@@ -7332,7 +7332,7 @@ try {
     await page.mouse.up();
     const f2 = await box('[data-testid="dock-float-properties"]');
     assert.deepEqual([Math.round(f2.width - f1.width), Math.round(f2.height - f1.height)], [60, 40]);
-    await page.getByTestId('dock-tab-countries').click();
+    await page.getByTestId('dock-tab-cast').click();
     await page.getByTestId(`entity-row-${A}`).click();
     await page.getByTestId('dock-float-properties').getByTestId('entity-panel').waitFor();
     await h.screenshot('dock-floating');
@@ -7981,39 +7981,42 @@ try {
     await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('event-types-dialog').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
-    // The Timeline studio: its own panels under a small map.
+    // The Timeline studio: the Story list under a small map.
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
-    await page.getByTestId('groups-panel').waitFor();
-    // A group made, renamed, hidden from the timeline and shown again, then deleted (its events stay).
+    await page.getByTestId('story-panel').waitFor();
+    // A chapter made (chosen: its page in Properties), renamed there, hidden from the timeline and shown again, then deleted (its events stay).
     await page.getByTestId('gp-new-create').click();
     await page.getByTestId('ask-input').fill('Campaigns');
     await page.getByTestId('ask-input').press('Enter');
     await h.saved();
     await page.getByTestId('gp-row-Campaigns').waitFor();
-    await page.getByTestId('gp-rename-Campaigns').click();
-    await page.getByTestId('gp-rename').fill('Wars');
-    await page.getByTestId('gp-rename').press('Enter');
+    await page.getByTestId('chapter-panel').getByTestId('chapter-name').click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Wars');
+    await page.keyboard.press('Enter');
     await h.saved();
     await page.getByTestId('gp-row-Wars').waitFor();
     const gid = await store(`s.world.all('event_group').find((g) => g.name === 'Wars').id`) as string;
-    await page.getByTestId('gp-show-Wars').uncheck();
+    await page.getByTestId('gp-row-Wars').hover();
+    await page.getByTestId('gp-show-Wars').click();
     assert.ok(!((await store('s.eventFilter')) as string[]).includes(gid), 'hidden from the timeline and the lists');
-    await page.getByTestId('gp-show-Wars').check();
+    await page.getByTestId('gp-show-Wars').click();
     assert.equal(await store('s.eventFilter'), null);
-    await page.getByTestId('gp-delete-Wars').click();
+    await page.getByTestId('chapter-panel').getByTestId('chapter-delete').click();
     await h.saved();
     assert.equal(await page.getByTestId('gp-row-Wars').count(), 0);
     await h.screenshot('timeline-studio-groups');
-    // A type, in the Types panel.
-    await page.getByTestId('dock-tab-types').click();
+    // A type, in the Types panel (opened beside the five lists from the Window menu).
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-panel-types').click();
     await page.getByTestId('types-panel').waitFor();
     await page.getByTestId('types-panel').getByTestId('new-type-name').fill('Siege');
     await page.getByTestId('types-panel').getByTestId('new-type-create').click();
     await h.saved();
     await page.getByTestId('type-row-Siege').waitFor();
     // Event types… here brings the panel to the front, no dialog.
-    await page.getByTestId('dock-tab-groups').click();
+    await page.getByTestId('dock-tab-story').click();
     await page.evaluate(() => (window as any).__mapmaker.store.panelOrDialog('types', 'event-types'));
     await page.getByTestId('types-panel').waitFor();
     assert.equal(await page.getByTestId('event-types-dialog').count(), 0);
@@ -8042,7 +8045,7 @@ try {
     for (let i = 0; i < 20 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.equal(await store(`s.world.all('branch').filter((b) => b.name === 'What if').length`), 0);
-    await page.getByTestId('dock-tab-groups').click();
+    await page.getByTestId('dock-tab-story').click();
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
@@ -9657,23 +9660,28 @@ try {
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     // Every list open at once, each in a group of its own (as the steps before this one had them).
-    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries', 'Characters', 'Cities and others', 'Areas, lines and points', 'Events']);
-    // As at first: the lists tabs of one group, one at a time.
+    assert.deepEqual(await heads(), ['Maps', 'Layers', 'Countries', 'Characters', 'Cities and others', 'Areas, lines and points']);
+    // As at first (D674): five lists, tabs of one group, one at a time; the Cast is who and what is in the story, in parts that fold.
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
-    await page.getByTestId('dock-tab-countries').click();
-    assert.deepEqual(await heads(), ['Countries']);
+    assert.deepEqual(await page.locator('[data-testid^="dock-stack-story"] .dock-tab-name').allTextContents(), ['Story', 'Cast', 'Maps', 'Shots', 'Notes']);
+    await page.getByTestId('dock-tab-cast').click();
+    assert.deepEqual(await page.locator('[data-testid^="list-fold-cast:"] .cut').allTextContents(), ['Countries', 'Characters', 'Cities and others', 'Areas, lines and points']);
     await page.getByTestId(`entity-row-${A}`).waitFor();
-    assert.equal(await page.getByTestId('layer-row').count(), 0);
-    await page.getByTestId('dock-tab-places').click();
-    assert.deepEqual(await heads(), ['Characters', 'Cities and others']);
-    // (D501) Layers is not among the four tabs at first: one click in the group's ≡ menu opens it there, in front.
-    await page.getByTestId('dock-menu-places').click();
-    await page.getByTestId('dock-menu-open-layers').click();
-    assert.deepEqual(await heads(), ['Layers']);
+    await page.getByTestId('list-fold-cast:countries').click();
+    assert.equal(await page.getByTestId(`entity-row-${A}`).count(), 0, 'folded');
+    await page.getByTestId('list-fold-cast:countries').click();
+    // The Maps list has the layers of the map viewed under it. (D501) A part can be a panel of its own: one click in the group's ≡ menu.
+    await page.getByTestId('dock-tab-maps').click();
     assert.ok(await page.getByTestId('layer-row').count() >= 1);
     assert.equal(await page.locator('[data-testid^="list-filter-"]').count(), 0, 'no filter where there is no list of names');
     await h.screenshot('list-layers');
+    await page.getByTestId('dock-menu-maps').click();
+    await page.getByTestId('dock-menu-open-places').click();
+    assert.deepEqual(await heads(), ['Characters', 'Cities and others']);
+    await page.getByTestId('dock-menu-places').click();
+    await page.getByTestId('dock-menu-open-countries').click();
+    assert.deepEqual(await heads(), ['Countries']);
     // The filter: the names that hold every word typed, whatever the case; Esc clears it.
     await page.getByTestId('dock-tab-countries').click();
     const all = await rows('entity').count();
@@ -9683,7 +9691,8 @@ try {
     await page.getByTestId('list-filter-countries').press('Escape');
     assert.equal(await rows('entity').count(), all);
     // Each list its own filter, kept while the list is behind another tab.
-    await page.getByTestId('dock-tab-events').click();
+    await page.getByTestId('dock-tab-story').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ storyBy: 'date' }));
     const events = await rows('event').count();
     assert.ok(events >= 2, `events listed (${events})`);
     const first = (await rows('event').first().getAttribute('data-testid'))!.replace('event-row-', '');
@@ -9692,19 +9701,19 @@ try {
     await page.getByTestId(`event-row-${first}`).waitFor();
     await page.getByTestId('dock-tab-countries').click();
     assert.equal(await page.getByTestId('list-filter-countries').inputValue(), '', 'the countries\' own filter');
-    await page.getByTestId('dock-tab-events').click();
+    await page.getByTestId('dock-tab-story').click();
     assert.equal(await page.getByTestId('list-filter-events').inputValue(), first);
     await page.getByTestId('list-filter-events').fill('');
-    // Two lists side by side: the events' tab dropped at the foot of the group, a group of its own under the others.
+    // Two lists side by side: the Story's tab dropped at the foot of the group, a group of its own under the others.
     const group = await page.locator('.list-panel').boundingBox();
-    const tab = (await page.getByTestId('dock-tab-events').boundingBox())!;
+    const tab = (await page.getByTestId('dock-tab-story').boundingBox())!;
     await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
     await page.mouse.down();
     await page.mouse.move(tab.x + 30, tab.y + 40, { steps: 3 });
     await page.mouse.move(group!.x + group!.width / 2, group!.y + group!.height - 12, { steps: 8 });
     await page.mouse.up();
     await page.getByTestId('dock-tab-countries').click();
-    assert.deepEqual(await heads(), ['Countries', 'Events']);
+    assert.deepEqual(await page.locator('.list-panel').evaluateAll((els) => els.map((e) => e.getAttribute('data-list'))), ['countries', 'story']);
     await h.screenshot('lists-side-by-side');
     // (All lists again for the steps after this one.)
     await page.evaluate(() => (window as any).__mapmaker.allLists());
@@ -9875,7 +9884,7 @@ try {
     assert.ok(names.length >= 4, `events to lay out (${names.length})`);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
     const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
-    // (D575, timeline-51) On the Timeline page the Groups tab is in front: the bar's Groups button waits hidden.
+    // (D575, timeline-51) On the Timeline page the Story list is in front: the bar's Chapters button waits hidden.
     await page.getByTestId('gp-new-create').click();
     await page.getByTestId('ask-input').fill('Track test');
     await page.getByTestId('ask-input').press('Enter');

@@ -76,7 +76,7 @@ import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
-import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
+import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage } from './shell/studios.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -175,6 +175,8 @@ export type Selection =
   | { kind: 'stroke'; id: string; spaceId: string }
   /** A group of countries (D237): what it holds in Properties, its looks (over its members') in the Looks panel. */
   | { kind: 'group'; id: string }
+  /** A chapter or a theme (D674): its page in Properties. */
+  | { kind: 'chapter'; id: string }
   | { kind: 'stars'; ids: string[] }
   | { kind: 'starGroup'; id: string }
   /** Star maps: a route, a place (free text and range rings included) or a region. */
@@ -450,6 +452,8 @@ export class AppStore {
     const h = holderOf(this.dockNow(), id);
     if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
   }
+  /** (D674) A list opened: its own panel where that is open, else the one of the five lists that holds it. */
+  openList(id: PanelId) { this.openPanel(listHome(id, (p) => this.panelOpen(p))); }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
   foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
   /**
@@ -492,6 +496,9 @@ export class AppStore {
   panelOpen(id: PanelId): boolean { return !!holderOf(this.dockNow(), id); }
   /** What is typed in each list's filter (by panel). */
   listFilters: Record<string, string> = {};
+  /** (D674) The Story list: by chapter or by date (kept with the project on this computer), and only the events with nothing drawn. */
+  storyBy: 'chapter' | 'date' = 'chapter';
+  storyUndrawn = false;
   /** The timeline (D201): whether dragging snaps, and what is looked for among its events. */
   timelineSnap = true;
   /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
@@ -1362,7 +1369,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1383,12 +1390,14 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
+    this.storyBy = 'chapter';
+    this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
     this.multi = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1402,6 +1411,7 @@ export class AppStore {
       }
       if (Array.isArray(v.galaxyModes)) for (const e of v.galaxyModes) if (Array.isArray(e) && typeof e[0] === 'string' && (e[1] === 'picture' || e[1] === '3d') && w.get('map_space', e[0])) this.galaxyModes.set(e[0], e[1]);
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
+      if (v.storyBy === 'date') this.storyBy = 'date';
       if (typeof v.chapter === 'string' && (v.chapter === '__ungrouped' || w.get('event_group', v.chapter))) this.chapter = v.chapter;
       if (v.chapterPlaces && typeof v.chapterPlaces === 'object') for (const [k, p] of Object.entries(v.chapterPlaces as Record<string, Partial<import('./chapter.ts').ChapterPlace>>))
         if (p && (k === '' || k === '__ungrouped' || w.get('event_group', k)) && typeof p.space === 'string' && w.get('map_space', p.space) && p.time && p.camera && Number.isFinite(p.years?.start) && Number.isFinite(p.years?.end)) this.chapterPlaces[k] = p as import('./chapter.ts').ChapterPlace;
@@ -3283,6 +3293,7 @@ export class AppStore {
     }
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
+    if (s.kind === 'chapter' && !this.world.get('event_group', s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
     if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
     if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;

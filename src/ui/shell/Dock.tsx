@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem, type AppStore } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, canFoldGroup, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
-import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, type Page } from './studios.ts';
+import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, ORGANISER, type Page } from './studios.ts';
 import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
@@ -281,10 +281,12 @@ function useWindowHeight(): number {
 
 // ---- (D666) what stays in Plan
 /** The panels that show the project and stay in Plan; every other one is for changing it and goes out of sight. */
-const IN_PLAN = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'event-table', 'event-outline', 'groups', 'types', 'statistics', 'calendar']);
+const STAYS = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'event-table', 'event-outline', 'types', 'statistics', 'calendar']);
+/** (D674) Beside the timeline the five lists stay too, the Story as its table of contents; in the other rooms the map takes their room. */
+const inSight = (id: PanelId): boolean => STAYS.has(id) || (ORGANISER.includes(id) && store.pageNow() === 'timeline');
 /** At rest in Plan (plan/rest.ts): a panel that stays, but for the map and the time bar, which know Plan themselves. */
-const rests = (id: PanelId): string => (IN_PLAN.has(id) && id !== VIEWER && id !== 'timebar' ? ' at-rest' : '');
-const stays = (n: DockNode): boolean => (n.kind === 'stack' ? IN_PLAN.has(n.active) : n.children.some(stays));
+const rests = (id: PanelId): string => (inSight(id) && id !== VIEWER && id !== 'timebar' ? ' at-rest' : '');
+const stays = (n: DockNode): boolean => (n.kind === 'stack' ? inSight(n.active) : n.children.some(stays));
 /**
  * What each part of a row or a column is in Plan, said by a class alone (styles.css, "Plan"), so that the turn lays the
  * window out anew and draws nothing again. The parts that stay fill what the others leave: where each of them has a size
@@ -402,11 +404,15 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
     else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth;
   }, [holder.active, holder.panels.length]);
   // (D665) One row always: the tabs that do not fit whole are not shown, and the group's menu becomes a ».
-  const [cut, setCut] = useState<PanelId[]>([]);
+  // (D674) Before that they stand closer (five or more always, so that the five lists stand alike in every room): no × on
+  // each then, the menu closes them.
+  const [cut, setCut] = useState<PanelId[]>([]), [tight, setTight] = useState(false);
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
     const look = () => {
+      const row = el.parentElement!, others = [...row.children].reduce((sum, c) => (c === el ? sum : sum + (c as HTMLElement).offsetWidth), 0);
+      setTight(holder.panels.length > 4 || [...el.querySelectorAll<HTMLElement>('.dock-tab-name')].reduce((sum, c) => sum + c.offsetWidth + 24, 0) > row.clientWidth - others - 2);
       const l = el.scrollLeft - 1, r = el.scrollLeft + el.clientWidth + 1;
       const now = holder.panels.filter((_, i) => { const t = el.children[i] as HTMLElement | undefined; return !!t && (t.offsetLeft < l || t.offsetLeft + t.offsetWidth > r); });
       setCut((c) => (c.join() === now.join() ? c : now));
@@ -451,7 +457,7 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
   const dbl = (e: React.MouseEvent<HTMLDivElement>) => { if (floating && (e.target === e.currentTarget || e.target === strip.current)) store.putBack(holder.active); };
   const empty = (e: React.PointerEvent<HTMLDivElement>) => { if (e.target === e.currentTarget || e.target === strip.current) onEmptyPress?.(e); };
   return (
-    <div className={`dock-tabs ${lone ? 'lone' : ''}`} onPointerDown={empty} onDoubleClick={dbl}>
+    <div className={`dock-tabs ${lone ? 'lone' : ''}${tight && !lone ? ' tight' : ''}`} onPointerDown={empty} onDoubleClick={dbl}>
       <div className="dock-tab-strip" role="tablist" ref={strip} onWheel={(e) => { if (strip.current) strip.current.scrollLeft += e.deltaY || e.deltaX; }}>
         {holder.panels.map((p) => {
           const title = panelTitle(p, page), on = p === holder.active;
@@ -462,7 +468,7 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
               onPointerDown={(e) => pressTab(e, p, holder.id)} onDoubleClick={() => store.toggleBigPanel(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') store.setDock(activate(store.dockNow(), holder.id, p)); }}>
               <span className="dock-tab-name">{lone || inBar ? <Icon name="grip" size={12} /> : title}</span>
               {/* (shell-59) The × of any tab under the pointer, not only the one in front. */}
-              {!lone && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
+              {!lone && !tight && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
                 onPointerDown={(e) => e.stopPropagation()} onClick={() => closeWithNote([p])}><Icon name="close" size={12} /></button>}
             </div>
           );
@@ -518,7 +524,7 @@ function FloatView({ f, page }: { f: DockFloat; page: Page }) {
   };
   return (
     // (Kept within the area, should it have become smaller since.)
-    <div className={`dock-float${IN_PLAN.has(f.active) ? '' : ' plan-away'}`} ref={ref} style={{ left: `clamp(0px, ${f.x}px, calc(100% - 80px))`, top: `clamp(0px, ${f.y}px, calc(100% - 30px))`, width: f.w, height: f.h }} data-dock-holder={f.id} data-float="1" data-testid={`dock-float-${f.panels.join('-')}`}>
+    <div className={`dock-float${inSight(f.active) ? '' : ' plan-away'}`} ref={ref} style={{ left: `clamp(0px, ${f.x}px, calc(100% - 80px))`, top: `clamp(0px, ${f.y}px, calc(100% - 30px))`, width: f.w, height: f.h }} data-dock-holder={f.id} data-float="1" data-testid={`dock-float-${f.panels.join('-')}`}>
       <Tabs holder={f} page={page} onEmptyPress={(e) => press(e, 'move')} />
       <PanelSlot id={f.active} rests={rests(f.active)} />
       <div className="dock-float-corner" onPointerDown={(e) => press(e, 'size')} title="Drag to resize" />

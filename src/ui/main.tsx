@@ -58,18 +58,16 @@ import * as dock from './shell/dock.ts';
 import { defaultDock, type Page } from './shell/studios.ts';
 
 /** The lists, in the order the one column of all of them had before they were panels of their own (D199, D234). */
-const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'events'];
+const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'story'];
 const withAllLists = (n: dock.DockNode): dock.DockNode => n.kind === 'stack'
   ? (n.panels.some((p) => LISTS.includes(p)) ? dock.split('col', LISTS.map((p) => dock.stack([p])), n.size)
-    // (In the Timeline studio, the lists under its own panels, D241.)
-    : n.panels.includes('groups') ? dock.split('col', [n, ...LISTS.map((p) => dock.stack([p]))], n.size)
     // (In History, the timeline in place of the time bar, D244, as the steps written before it expect.)
     : n.panels.includes('timebar') ? dock.stack(['timeline'], 190) : n)
   // (A column of lists alone, as Map Studio's Maps over Layers (D530), becomes the one column of them all.)
   : n.children.every((c) => c.kind === 'stack' && c.panels.every((p) => LISTS.includes(p))) ? dock.split('col', LISTS.map((p) => dock.stack([p])), n.size)
   // (In the Timeline studio, the small map its fixed height of before D553 over its panels and all the lists, which
   // would not fit under half the column.)
-  : n.dir === 'col' && n.children.some((c) => c.kind === 'stack' && c.panels.includes('groups'))
+  : n.dir === 'col' && n.children.some((c) => c.kind === 'stack' && c.panels.includes(dock.VIEWER)) && n.children.some((c) => c.kind === 'stack' && c.panels.includes('story'))
     ? { ...n, children: n.children.map((c) => (c.kind === 'stack' && c.panels.includes(dock.VIEWER) ? { ...c, size: 260 } : withAllLists(c))) }
   : { ...n, children: n.children.map(withAllLists) };
 
