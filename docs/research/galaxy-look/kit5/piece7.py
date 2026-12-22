@@ -5,8 +5,9 @@ from PIL import Image
 import cam7, make7
 from cam7 import look4
 from bands7 import bands, points
-COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
+COMP = ('floor', 'lane_share', 'lane_in', 'arm_gain', 'lane_c', 'lane_w', 'gap', 'gas_cloud', 'gas_scale', 'spurs', 'pieces', 'vary', 'bar_gas', 'bar_lane', 'bar_sweep', 'bar_even', 'in_dust', 'bay_gas', 'gas_hole')      # these change the composition: made anew
 P = dict(tx=-5.0, ty=5.0, h=16.49, W=512, H=512, half=8.6, N=880)
+if os.environ.get('PIECE'): P['tx'], P['ty'] = map(float, os.environ['PIECE'].split(','))          # another place: PIECE=0,0
 _D = {}; _MW = make7.found.mw_strands
 def one(G, kv, P, T):
     T.append(time.time())

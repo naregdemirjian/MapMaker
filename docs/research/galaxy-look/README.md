@@ -1,4 +1,4 @@
-# The galaxy's new look: study and plan (22 and 23 December 2026, two rounds)
+# The galaxy's new look: study and plan (22 and 23 December 2026, six rounds)
 
 Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed.
 
@@ -6,6 +6,7 @@ Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed
 
 | File | What |
 |---|---|
+| `r6-1-milky-way.jpg`, `r6-2-close.jpg`, `r6-3-layers.jpg` | **Round 6, the newest** (`LOG.md` section 11, D3006): the Milky Way in both layouts beside today's app and the reference, below at 55°; close beside M51 and M83 at the same scale; its layers of light apart. Whole pictures: `full/r6-*.jpg`; the blind set: `blind-6.jpg` |
 | `r2-1-milky-way.jpg`, `r2-2-close.jpg`, `r2-3-edge-on.jpg`, `r2-4-kinds.jpg` | **Round 2's proof sheets** (the plan's pictures): the Milky Way whole and tilted beside today's and the reference; close beside M51 and M83; from the side; five kinds over their twins |
 | `today-why-it-fails.jpg` | Today's app (its own code) beside the reference and photographs; faults named |
 | `study-1-from-above.jpg`, `study-2-tilted-edge-kinds.jpg` | What real galaxies look like: pieces of 28 photographs, each with the fact it shows |
@@ -56,6 +57,17 @@ The same tools; scratch folder by `GLX_OUT` (galaxies and shots) and `GLX_PHOTOS
 
 `dyn.py` the history by forces · `found.py` the arms' ridge field · `make2.py` dust, stars, glowing gas, the kinds ·
 `glx2.py` the march · `shot2.py` one view · `pair.py`, `layer.py`, `relight.py`, `sharp.py`, `g1.py` single trials.
+
+## Rounds 4 to 6's kit (`kit5/`): the new way
+
+No history is run: the design sets the composition, and the detail is made on it. Each round's `make` takes the one before
+and replaces only what changes. **Round 6** (`LOG.md` section 11, with the commands): `make7.py` the galaxy (2 to 3 minutes
+on 4 cores) · `flow7.py` the dust carried by flows · `cam7.py` the photograph, from any side and nearness, with the glowing
+gas marched in three dimensions · `piece7.py` one piece in many variants side by side, half a minute each (the way to try a
+thing) · `measure7.py`, `bands7.py` ours beside the reference and photographs by numbers · `spot7.py` finds a place worth a
+close look · `blind7.py` the judges' sets and pairs · `sheets7.py` the sheets. Round 5: `make6.py`, `look6.py`, `shots6.py`,
+`sheets6.py`, `blind6.py` (section 10). Round 4: `make5.py`, `look5.py`, `shots5.py`, `sheets5.py`, `blind5.py` (section 9).
+Two leads, tried once each: `lead_walls.py`, `lead_flow.py`.
 
 ## Round 3's second kit (`kit4/`)
 

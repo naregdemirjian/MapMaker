@@ -148,7 +148,7 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
     dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size))
     for o in range(n):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
-        stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 0.8) / 2.4); tabs[o] = np.cumsum(stab[o] / r * dr)
+        stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 1.0) / K['fl_wind']); tabs[o] = np.cumsum(stab[o] / r * dr)
     zsc = K['fl_z'] / np.maximum(Ls, 0.12)
     lane_o = int((Ls[order] < K['lane_at']).sum()) if K['fl_small_first'] else int((Ls[order] >= K['lane_at']).sum())
     # each size keeps its own number, so that a finer view changes nothing of the sizes it shares
