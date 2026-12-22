@@ -8,22 +8,22 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.3, fl_marg=0.7,
+    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
     fl_life=10.0, fl_life_pow=1.0, fl_strain=2.5, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.008, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_warm=0.45, fl_warm_in=0.35, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
+    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.35, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell (and the long shades between them: swirl)
     kappa=0.24,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
     pk_reach=0.009, pk_ref=60.0, pk_gain=0.18, pk_steep=1.0, pk_least=0.4, pk_age=8.0, pk_hollow=0.8, pk_cap=2.5, hz_points=0.12, complexes=0.65, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, burst=0.4, burst_L=1.3, burst_grain=0.7, stream=0.7, bay=0.42, bar2=3.0,
-    lane_in=0.15, lane_share=0.35, lane2=0.9, floor=0.85,
+    lane_in=0.15, lane_share=0.35, lane2=0.9, lane2_at=0.1, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
-    lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.9, 1.55, 1.35, 1.0, 1.64, 1.72, 1.86, 2.2, 7.0, 16.0), rim_round=0.9, rim_rag=0.35, act_bar=0.0, bay_gas=0.45, bar_clear=0.7, bar_clear_w=0.22,
+    lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.9, 1.55, 1.35, 1.0, 1.64, 1.72, 1.86, 2.2, 7.0, 16.0), rim_round=0.9, rim_rag=0.35, act_bar=0.0, bay_gas=0.45, bar_clear=0.7, bar_clear_w=0.22, near_deep=0.7, near_dim=0.4,
     grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=400.0, heart_wide=25.0, heart_r=0.14, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.75, mid_a=0.8, mid_b=0.13, mid_p=2.0, mid_glow=0.7, mid_glow_r=0.5, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=6.0, swirl_n=24, bar_gas=2.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
 
 
@@ -244,14 +244,15 @@ def grain7(G, K, h=36.0, box=None):
     brightness; so a nearer view (h, kpc high) must go down to fainter ones, by the square of its nearness, and then shows as
     many again, few bright and many faint, as Hubble's M83 does at every scale. Laid only within the box (kpc) looked at.
     Most drift from the young clusters, some belong to the old disc."""
-    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; L0 = 1.2 * min(1.0, h / 36.0) ** 2; n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
+    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; near = min(1.0, h / 36.0); L0 = 1.2 * near ** (2 + K['near_deep']);          # close in, most stars are faint grain, few stand out
+    n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
     w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']) * burst(K, C['x'], C['y']) ** K['burst_grain']; W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
     if box is not None:
         cx, cy, b = box[0], box[1], box[2] + 0.3; I = np.nonzero((np.abs(C['x'] - cx) < b) & (np.abs(C['y'] - cy) < b))[0]; g = (np.arange(m) + 0.5) * cell - EXT; J = np.nonzero(((np.abs(g - cy) < b)[:, None] & (np.abs(g - cx) < b)[None]).ravel())[0]
     n1 = int(n * (1 - K['grain_old']) * w[I].sum() / W); n2 = int(n * K['grain_old'] * q[J].sum() / Q); i = I[rng.choice(I.size, n1, p=w[I] / w[I].sum())]; a = C['age'][i]
     d = 0.015 + K['grain_far'] * a; x = C['x'][i] + d * rng.standard_normal(n1); y = C['y'][i] + d * rng.standard_normal(n1); z = 0.5 * C['z'][i] + 0.03 * rng.standard_normal(n1)
     j = J[rng.choice(J.size, n2, p=q[J] / q[J].sum())]; x2 = ((j % m) + rng.random(n2)) * cell - EXT; y2 = ((j // m) + rng.random(n2)) * cell - EXT
-    lum = L0 / (1 - rng.random(n1 + n2) * (1 - L0 / 60.0)); lum = lum * np.exp(-lum / 60.0)
+    lum = L0 / (1 - rng.random(n1 + n2) * (1 - L0 / 60.0)); lum = lum * np.exp(-lum / 60.0) * near ** K['near_dim']
     c1 = np.array([0.66, 0.84, 1.0]) * np.exp(0.10 * rng.standard_normal((n1, 1)) * np.array([1.0, 0.2, -0.8])); c1[rng.random(n1) < 0.13] = (1.0, 0.62, 0.42); c2 = np.array([1.0, 0.92, 0.80]) * np.exp(0.12 * rng.standard_normal((n2, 1)) * np.array([0.4, -0.2, -1.0]))
     return dict(x=np.r_[x, x2].astype(f), y=np.r_[y, y2].astype(f), z=np.r_[z, 0.08 * rng.standard_normal(n2)].astype(f), lum=lum.astype(f), col=np.concatenate([c1, c2]).astype(f))
 

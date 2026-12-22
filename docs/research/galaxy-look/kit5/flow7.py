@@ -55,7 +55,7 @@ def bl(a, x, y, ext):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, bend, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL, lane2):
+def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, BX, BY, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL, lane2, lane2_o):
     """Lays the parcels of every slice, carries them, and gathers them: out[slice, y, x] in solar masses a cubic unit."""
     NZ, N, _ = out.shape; no = Ls.size; M = int((N + 2 * marg)); nt = tabs.shape[1]
     for l in nb.prange(NZ):
@@ -71,11 +71,17 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                 w = bl(sig0, x, y, ext) * math.exp(-e) / (hh * 2.5066) * inv
                 if w < 1e-4: continue
                 st = bl(act, x, y, ext)
-                # where the nets are looked up is bent by a slow field: they never lie combed one way
-                q1 = pnd(x / 1.7 + 3.1, y / 1.7 + 9.7, 0.5, seed + 910); q2 = pnd(x / 1.7 + 8.3, y / 1.7 + 1.9, 0.5, seed + 911); bx = bend * q1[0]; by = bend * q2[0]
-                for o in range(no):
+                for o in range(no + 1):
+                    if o == lane2_o and lane2 > 0:      # the lanes gather their gas once more, before the smallest flows net them: long dark lines with threads in them
+                        # but not everywhere alike: here a crisp lane, there a feathered one (gathered whole it was one pen line)
+                        q1 = pnd(x / 1.3 + 13.7, y / 1.3 + 4.9, 0.5, seed + 905); lw = lane2 * min(max(0.55 + 0.7 * q1[0], 0.1), 1.0)
+                        ax = lw * bl(DX, x, y, ext); ay = lw * bl(DY, x, y, ext); x += ax; y += ay
+                    if o == no: break
                     if o == lane_o:
                         ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
+                    # where the nets are looked up is bent by a slow field: they never lie combed one way. The field is asked where the
+                    # parcel IS, not where it came from: parcels at one place must be carried alike, or every thread is smeared and combed
+                    bx = bl(BX, x, y, ext); by = bl(BY, x, y, ext)
                     L = Ls[o]; r = math.sqrt(x * x + y * y) + 1e-6; t = r / dr; it = min(int(t), nt - 2); ft = t - it
                     ph = tabs[o, it] * (1 - ft) + tabs[o, it + 1] * ft; s = stab[o, it]
                     c = math.cos(ph); sn = math.sin(ph); xs = c * (x + bx) + sn * (y + by); ys = -sn * (x + bx) + c * (y + by); pz = zj * zsc[o]
@@ -96,10 +102,6 @@ def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs,
                         h2 = hsh(ii + 7919 * o, jj, l, seed + 78); x += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0; h2 = hsh(jj, ii + 7919 * o, l, seed + 79); y += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0
                 if lane_o >= no:
                     ax = bl(DX, x, y, ext); ay = bl(DY, x, y, ext); x += ax; y += ay
-                if lane2 > 0:                  # the lanes gather their gas once more after the small flows: long unbroken dark lines
-                    # but not everywhere alike: here a crisp lane, there a feathered one (gathered whole it was one pen line)
-                    q1 = pnd(x / 1.3 + 13.7, y / 1.3 + 4.9, 0.5, seed + 905); lw = lane2 * min(max(0.55 + 0.7 * q1[0], 0.1), 1.0)
-                    ax = lw * bl(DX, x, y, ext); ay = lw * bl(DY, x, y, ext); x += ax; y += ay
                 if soft > 0:
                     # gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp. Every
                     # neighbourhood of parcels shares the way out evenly among them, so the softness adds no grain
@@ -123,6 +125,11 @@ def sheet(X, Y, L, seed):
     for j in nb.prange(X.shape[0]):
         for i in range(X.shape[1]): o[j, i] = pnd(X[j, i] / L + 3.3, Y[j, i] / L + 6.1, 0.5, seed)[0]
     return o
+
+
+def bends(K, n=1024):
+    """The slow field that bends where the nets are looked up (kpc)."""
+    g = ((np.arange(n) + 0.5) / n * 40.0 - 20.0); X, Y = np.meshgrid(g, g); return [np.float32(K['fl_bend']) * sheet(X + a, Y + b, 1.7, K['seed'] + s) for a, b, s in ((0.0, 0.0, 910), (8.8, -13.3, 911))]
 
 
 _LAP = None
@@ -150,23 +157,24 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
     dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size)); inner = 1 - sm((r - K['fl_in_r'][0]) / K['fl_in_r'][1]); heart = 1 - sm((r - 2.2) / 2.0)
     # in the old inner disc little stirs the gas: the middle sizes are weak there (each left a short stroke of its own, like
     # fur): broad long shades from the largest, with the finest threads on them, strongest across the bar
-    amps = np.stack([a * (1 - K['fl_in'] * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) * (1 + K['fl_fine'] * heart * (1 - sm((L - 0.09) / 0.12))) for a, L in zip(amps, Ls)])
+    amps = np.stack([a * (1 - K['fl_in'] * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) * (1 + K['fl_fine'] * heart * (1 - sm((L - 0.09) / 0.12))) * (1 + (K['fl_crisp'] if L < K['fl_crisp_L'] else 0.0)) for a, L in zip(amps, Ls)])          # the smallest, which only a closer view asks for, squeeze harder: crisp threads there, the whole picture unchanged
     for o in range(n):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
         stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 1.0) / K['fl_wind']); tabs[o] = np.cumsum(stab[o] / r * dr)
-    zsc = K['fl_z'] / np.maximum(Ls, 0.12)
+    zsc = K['fl_z'] / np.maximum(Ls, K['fl_z_L'])          # the smaller flows are nearly the same at every height: a leaning thread is a smear from above
     lane_o = int((Ls[order] < K['lane_at']).sum()) if K['fl_small_first'] else int((Ls[order] >= K['lane_at']).sum())
+    lane2_o = n if K['fl_small_first'] else int((Ls[order] >= K['lane2_at']).sum())
     # each size keeps its own number, so that a finer view changes nothing of the sizes it shares
-    return [a[order] for a in (Ls, amps, rots, offs, tabs, stab, zsc)] + [dr, lane_o]
+    return [a[order] for a in (Ls, amps, rots, offs, tabs, stab, zsc)] + [dr, lane_o, lane2_o]
 
 
 def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
     import glx3 as glx
     NZ = K['nz']; dz = 2 * glx.ZH / NZ; zc = (np.arange(NZ) + 0.5) * dz - glx.ZH; d = 2 * half / N; f = np.float32
-    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], least=least)
+    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o, lane2_o = flows(K, d, K['seed'], least=least)
     out = np.zeros((NZ, N, N), np.float32); marg = 0 if half >= 20 else int(K['fl_marg'] / d)
-    carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'])
+    carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], *bends(K), K['seed'],
+          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'], lane2_o)
     return out, Ls
 
 
@@ -205,8 +213,8 @@ def dust(K, G, box, N, sub=2):
 def column(K, G, N, age, group):
     """Where the gas lay at an earlier time: one thin sheet through the layer's middle, the same composition and arms' flow."""
     d = 40.0 / N; f = np.float32
-    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o = flows(K, d, K['seed'], age, group)
+    Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o, lane2_o = flows(K, d, K['seed'], age, group)
     out = np.zeros((1, N, N), np.float32); one = np.ones((4, 4), np.float32)
-    carry(out, -20.0, -20.0, d, 0, 2, np.zeros(1), 0.0, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], K['fl_bend'], K['seed'],
-          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'], 0.0, 1.0, K['lane2'])          # its cloudlets are long gone
+    carry(out, -20.0, -20.0, d, 0, 2, np.zeros(1), 0.0, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], *bends(K), K['seed'],
+          G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, K['fl_soft'], 0.0, 1.0, K['lane2'], lane2_o)          # its cloudlets are long gone
     return out[0] * 2.5066
