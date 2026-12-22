@@ -1,5 +1,6 @@
 // The effects of what is not a country (D7002): the same cards and the same settings as a country's, for a city, a
 // person, an area, a line, a point, a layer of them, a name, all cities and all names.
+import { differ } from '../../look-carry.ts';
 import { useStore } from '../../store.ts';
 import { EFFECTS } from '../../../render-engine/country-look.ts';
 import { bearerOf, giveWorn, setWorn, wornBy, wornFrom, colourOf, type Bearer } from '../../../domain/thing-looks.ts';
@@ -24,7 +25,7 @@ export function ThingEffects({ b, prefix = 'thing', quiet }: { b: Bearer; prefix
     keyPath={(own || several) && !all ? at : undefined} ready={cards} color={color} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} />;
   return (
     <div data-testid={`${prefix}-effects`}>
-      {(!quiet || own || several) && <Line label="On it" name="Effects" set={[...at, 'effects']}><span className="muted">{own ? (own.length ? (all || b.where === 'layer' ? 'on every one without its own' : several ? `as on ${several.name}` : 'its own') : 'none') : under.length ? FROM[b.where] : 'none yet'}</span>
+      {(!quiet || own || several) && <Line label="On it" name="Effects" set={[...at, 'effects']}><span className="muted">{own ? (own.length ? (all || b.where === 'layer' ? 'on every one without its own' : several ? (differ(several.rows, [...at, 'effects']) ? '' : 'the same on all') : 'its own') : 'none') : under.length ? FROM[b.where] : 'none yet'}</span>
         {own && <button className="small link lk-end" onClick={() => (all ? editAll : (fn: Parameters<typeof editAll>[0]) => giveLook('Effects taken away', fn))((wd) => setWorn(wd, b, 'Effects taken away', () => null))} data-testid={`${prefix}-look-reset`}>{wornFrom(w, b).length ? `Use ${FROM[b.where]}` : 'Take them away'}</button>}
       </Line>}
       {b.ids.length === 1 ? <KeyThing table={b.where === 'name' ? b.table : b.where as 'entity' | 'feature' | 'layer'} id={b.ids[0]}>{list}</KeyThing> : list}

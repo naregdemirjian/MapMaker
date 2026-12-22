@@ -29,6 +29,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: step 2b checked in the app by the parent session: it holds. Step 3 waits for area 12, which builds how a
   strike plays (the first part of its own step 3) and says when that has joined. **Step 4 is being built** (many at once;
   its looks with names are step 4b).
+- 22 December 2026: **step 4 built** (D7005; pictures: `docs/research/looks/step-4/`): cities, people, countries, areas, lines, points and
+  events chosen together and changed at once; the sets in *Change*, *they differ*, *Make all alike*. Next: step 4b (looks with
+  names for everything), and step 3 once area 12 says so.
 
 ## What the user asked for
 

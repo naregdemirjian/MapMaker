@@ -107,8 +107,10 @@ function ScopeSwitch() {
   if (!row || !settings) return null;
   const restyle = restyleOf(settings.restyle), tracks = tracksOf(settings.keys);
   const target = restyleTarget(s.selection);
-  const keyed = target ? tracks.filter((t) => t.table === target.table && t.id === target.id).length : 0;
-  const own = !!target && (restyled(restyle, target.table, target.id) || keysRow(tracks, target.table, target.id));
+  // (D7005) Several chosen together: said, and taken back, for all of them.
+  const ids = target ? manyChosen()?.ids ?? [target.id] : [];
+  const keyed = target ? tracks.filter((t) => t.table === target.table && ids.includes(t.id)).length : 0;
+  const own = !!target && ids.some((id) => restyled(restyle, target.table, id) || keysRow(tracks, target.table, id));
   return (
     // (present-28, D527) Tinted while changes go everywhere, so a change meant for one shot is not made to all by mistake.
     <div className={`looks-scope ${s.looksScope === 'everywhere' ? 'everywhere' : ''}`} data-testid="looks-scope">
@@ -119,8 +121,8 @@ function ScopeSwitch() {
       </span>
       {own && target && (
         <p className="muted small-text" data-testid="looks-shot-own">
-          This shot has looks of its own for it{keyed ? ` (${keyed === 1 ? 'one setting animated: its keys' : `${keyed} settings animated: their keys`} in the shot's timeline)` : ''}{s.looksScope === 'everywhere' ? ', drawn in it over these' : ''}.{' '}
-          <button className="small link" onClick={() => s.execute((w) => ({ ...cmd.updateSequence(w, row.id, { settings: { ...settings, restyle: withoutRestyle(restyle, target.table, [target.id]), keys: withoutRowKeys(tracks, target.table, [target.id]) } }), label: 'Back to the looks of everywhere' }))} data-testid="looks-shot-clear">Back to everywhere's</button>
+          This shot has looks of its own for {ids.length > 1 ? 'them' : 'it'}{keyed ? ` (${keyed === 1 ? 'one setting animated: its keys' : `${keyed} settings animated: their keys`} in the shot's timeline)` : ''}{s.looksScope === 'everywhere' ? ', drawn in it over these' : ''}.{' '}
+          <button className="small link" onClick={() => s.execute((w) => ({ ...cmd.updateSequence(w, row.id, { settings: { ...settings, restyle: withoutRestyle(restyle, target.table, ids), keys: withoutRowKeys(tracks, target.table, ids) } }), label: 'Back to the looks of everywhere' }))} data-testid="looks-shot-clear">Back to everywhere's</button>
         </p>
       )}
     </div>

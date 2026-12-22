@@ -2614,6 +2614,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-num > :last-child { flex: none; }
 .lk-num input[type=number], .lk-num input[type=text], .lk-num input:not([type]) { width: 64px; margin: 0; }
 .lk-end { margin-left: auto; }
+.list-panel .row { user-select: none; } /* (D7005: a run chosen with Shift, not its words) */
+.lk-differ { flex: none; white-space: nowrap; } /* (D7005) */
 .lk-dots { flex: none; min-width: 28px; }
 .lk-note { font-size: 12px; margin: 4px 0; }
 .lk-head { font-weight: 600; font-size: 12px; margin: 12px 0 4px; }

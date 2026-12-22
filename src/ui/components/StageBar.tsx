@@ -13,7 +13,7 @@ import { stepChange } from './Timeline.tsx';
 import { fromApproxYear, fromStore, toApproxYear } from '../../core-time/index.ts';
 import { frameThing as frameAny, frameProject, framable, noteDesigned } from '../looks-stage.ts';
 import type { Framing } from '../stage.ts';
-import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
+import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, eventsChosen, setStage, stageSettings, stepPlayed, type ChangeSubject } from '../change-stage.ts';
 import { SAMPLES } from '../look-samples.ts';
 import { lookNamed } from '../../domain/looks-store.ts';
 import { Icon } from './Icon.tsx';
@@ -31,7 +31,8 @@ function chosenName(s: ReturnType<typeof useStore>): string | null {
   const w = s.world!, sel = s.selection;
   const many = manyChosen(w);
   if (many) return manyWords(kindsOf(w, many));
-  if (s.multi?.kind === 'event' && s.multi.ids.length > 1) return `${s.multi.ids.length} events, the first: ${w.get('event', sel?.kind === 'event' ? sel.id : '')?.name}`;
+  const evs = s.multi?.kind === 'event' ? eventsChosen(s) : [];
+  if (evs.length > 1) return `${evs.length} events, shown: ${w.get('event', evs[0])?.name}`;
   if (sel?.kind === 'entity') return w.get('entity', sel.id)?.name ?? null;
   if (sel?.kind === 'group') return w.get('entity_group', sel.id)?.name ?? null;
   if (sel?.kind === 'layer') { const l = w.get('layer', sel.id); return l ? `Layer: ${l.name}` : null; }

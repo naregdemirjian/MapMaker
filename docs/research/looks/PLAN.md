@@ -379,7 +379,7 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
 | 2b | done, 22 December (D7004), checked in the app | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
 | 3 | waits for area 12 | it builds the settings of how a strike plays (first part of its step 3) and says when they have joined (22 December) |
-| 4 | being built, 22 December | many at once; before step 3, which waits |
+| 4 | done, 22 December (D7005) | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
 | 4b | – | |
 | 5 | – | |
 | 6 | – | |

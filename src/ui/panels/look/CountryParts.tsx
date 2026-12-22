@@ -170,7 +170,7 @@ export function EffectsPart({ t }: { t: Wearers }) {
   const lit = own?.effects.some((x) => 'light' in x && x.light === 'map'), layerHas = !!layerLookOf(parseJSON<{ look?: unknown }>(w.get('layer', s.layerId)?.style ?? '{}', {}).look)?.effects.length;
   return (
     <Keys t={t}>
-      <Line label="On it" name="Effects" set={['style', 'look', 'effects']}><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : several && own?.effects.length ? `as on ${several.name}` : own ? 'its own' : layerHas ? 'those of its whole layer' : 'none yet'}</span>
+      <Line label="On it" name="Effects" set={['style', 'look', 'effects']}><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : several && own?.effects.length ? (same ? 'the same on all' : '') : own ? 'its own' : layerHas ? 'those of its whole layer' : 'none yet'}</span>
         {(own || !same) && <button className="small link lk-end" onClick={() => put(null)} data-testid={`${prefix}-look-reset`}>{isGroup(t) || !layerHas ? 'Take them away' : 'Use its layer\'s'}</button>}
       </Line>
       <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own || several ? ['style', 'look'] : undefined} ready={cards} color={color} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} />

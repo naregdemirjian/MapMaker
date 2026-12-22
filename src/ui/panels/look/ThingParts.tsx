@@ -1,6 +1,7 @@
 // The parts of everything that is not a country or a group (D7001): a city's dot, name and symbol; a person's marker
 // and route; a layer's fill, borders, coasts and effects; the looks shared by a layer's areas, lines or points; and
 // the drawings of a country or a layer.
+import { useMany } from '../../components/Many.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { useStore, store } from '../../store.ts';
 import * as cmd from '../../../domain/commands.ts';
@@ -27,7 +28,7 @@ import { editAll, editLook, giveLook } from '../../look-edit.ts';
  * until one is chosen for it here; then its own, with the way back to the group's.
  */
 export function EntityColour({ id }: { id: string }) {
-  const s = useStore();
+  const s = useStore(), mixed = (useMany()?.kinds.size ?? 1) > 1;
   const w = s.lookWorld!, e = w.get('entity', id);
   if (!e) return null;
   const g = e.group_id ? w.get('entity_group', e.group_id) : undefined;
@@ -40,7 +41,7 @@ export function EntityColour({ id }: { id: string }) {
       <Keyed path={['color']} value={groups && !own ? g!.color : e.color} label="Colour" testId="entity-color"><input type="color" value={groups && !own ? g!.color : e.color} onChange={(ev) => set(ev.target.value)} data-testid="entity-color" /></Keyed>
       {groups && (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setEntityColor(wd, id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again (its own is kept for when it leaves)`} data-testid="entity-group-color">The group's colour</button>
         : <span className="muted" title={`The group "${g!.name}" draws its members in its colour; choosing one here gives it a colour of its own`}>the group's</span>)}
-      {city && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
+      {city && !mixed && !!st.cityLook?.colored && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); giveLook('Colour', (wd) => cmd.setCityLook(wd, id, { colored: false })); }} title="Its dot drawn as all cities' again (its colour kept for the lists)" data-testid="city-color-off">As all cities</button>}
     </Row>
   );
 }

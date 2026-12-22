@@ -18,6 +18,7 @@ import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-l
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
 import { manyChosen } from './look-edit.ts';
+import { kindsOf, manyWords } from './look-carry.ts';
 import { deleteEntitiesAsked, deleteFeaturesAsked } from './components/ContextMenu.tsx';
 
 type Sel = typeof store.selection;
@@ -273,7 +274,7 @@ export function pasteMany(): boolean {
   for (const id of m.ids) { const b = bearerOf(w, { kind: m.table, id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
   const onLand = lands.length && (c.wearer === 'country' || c.effects.length) ? lands : [], n = whole.length + some.length + onLand.length;
   if (!n) { store.toast(`Nothing in the look of ${c.from} works on what is chosen.`, 'refusal'); return false; }
-  const label = `${n} things: Paste the look of ${c.from}`;
+  const label = `${n === m.ids.length ? manyWords(kindsOf(w, m)) : `${n} things`}: Paste the look of ${c.from}`;
   const r = store.executeLooks((wd) => {
     const done = cmd.run(wd, label, (tx) => { for (const id of whole) tx.patch(m.table, id, wholeOnto(wd.get(m.table, id)!, m.table, c)); for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
     return { ...done, diffs: [...done.diffs, ...some.flatMap((b) => setWorn(wd, b, label, () => wornable(c.effects, b.wearer)).diffs)] };
