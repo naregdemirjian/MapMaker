@@ -99,6 +99,14 @@ export function cameraToStar(cam: Camera, p: Vec3, closeness = 0.12): Camera {
   return { ...cam, target: [p[0], p[1], p[2]], zoom: Math.max(cam.zoom, Math.log2(1 / closeness)) };
 }
 
+/** Where the view looks for a star or body: at its place; at the rim of a Sun of which only the edge is in the picture (D208). */
+export const placeOf = (st: { x: number; y: number; z: number; radius?: number; limb?: boolean }): Vec3 => [st.x + (st.limb ? st.radius ?? 0 : 0), st.y, st.z];
+/** The camera brought to a star or body (as cameraToStar), no nearer than it says the view may come (D5000). */
+export function cameraToBody(cam: Camera, st: Parameters<typeof placeOf>[0] & { close?: number }): Camera {
+  const c = cameraToStar(cam, placeOf(st));
+  return st.close ? { ...c, zoom: Math.min(c.zoom, Math.log2(1 / st.close)) } : c;
+}
+
 /** The camera turned by a drag of (dx, dy) pixels: around the pole sideways, up and down over the plane. */
 export function orbitCamera(cam: Camera, dx: number, dy: number): Camera {
   const lon = ((((cam.lon - dx * 0.35) % 360) + 540) % 360) - 180;

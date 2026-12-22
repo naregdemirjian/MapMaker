@@ -12,15 +12,8 @@
 .star-screen .right { grid-area: right; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); }
 .star-screen .center { grid-area: center; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .star-screen .bottom { grid-area: bottom; border-top: 1px solid var(--line); min-height: 0; }
-.star-screen .hud-depth { pointer-events: auto; display: flex; flex-direction: column-reverse; gap: 4px; font-size: 11px; }
+.star-screen .hud-depth { pointer-events: auto; font-size: 11px; }
 .star-screen .hud-depth .row { display: flex; gap: 4px; }
-.star-screen .hud-depth .sliders { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; }
-.star-screen .hud-depth .sliders label { display: grid; grid-template-columns: 30px 130px 34px; align-items: center; gap: 8px; color: var(--text); margin: 0; }
-.star-screen .hud-depth .sliders input[type=range] { width: 130px; margin: 0; }
-.star-screen .hud-depth .sliders span { text-align: right; font-variant-numeric: tabular-nums; }
-.star-screen .hud-depth .sliders select { grid-column: 2 / span 2; min-width: 0; }
-.star-screen .hud-depth .sliders label.wide { display: block; }
-.star-screen .hud-depth .sliders label.wide select { width: 100%; margin: 2px 0 0; }
 .star-screen .side-strip { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line-strong); background: var(--input-bg); }
 .star-screen .side-strip canvas { display: block; cursor: crosshair; }
 .star-screen .timeline { height: 100%; background: var(--input-bg); position: relative; }

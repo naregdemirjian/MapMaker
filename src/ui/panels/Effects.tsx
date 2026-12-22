@@ -12,6 +12,8 @@ import { chosenTargets, giveToChosen, takesEffect, targetsText, type Target } fr
 import { bearerOf } from '../../domain/thing-looks.ts';
 import { effectsFor, type EffectWearer } from '../../render-engine/country-look.ts';
 import { EffectPicture } from '../components/EffectPicture.tsx';
+import { ChangePicture } from '../components/ChangePicture.tsx';
+import { eventChange } from '../look-samples.ts';
 import { LinePicture } from '../components/BorderEditor.tsx';
 import { ReadyRow } from '../components/LookFields.tsx';
 import { startEffectDrag } from '../effect-drag.ts';
@@ -27,7 +29,8 @@ function picture(i: EffectItem, wearer: EffectWearer): ReactNode {
   if (i.folder === 'borders') return <LinePicture s={i.patch} />;
   if (i.folder === 'labels') { const st = resolveLabelStyle(i.patch); return <span className="lk-abc" style={{ font: labelFont(st, 15), letterSpacing: `${st.letterSpacing}em`, color: st.color, opacity: i.patch.hidden ? 0.25 : 1, textTransform: st.uppercase ? 'uppercase' : undefined, WebkitTextStroke: st.haloWidth ? `${st.haloWidth * 15}px ${st.haloColor}` : undefined, paintOrder: 'stroke fill' }}>Abc</span>; }
   if (i.folder === 'saved') return <EffectPicture kind={i.look.effects[i.look.effects.length - 1]?.kind ?? 'gradient'} wearer={wearer} />;
-  return <span className="fx-sign"><Icon name={i.folder === 'graphics' ? 'frame' : 'shift'} /></span>;
+  if (i.folder === 'transitions') return <ChangePicture look={i.look} />;
+  return <span className="fx-sign"><Icon name="frame" /></span>;
 }
 
 /** A saved look's own menu: renamed or forgotten. */
@@ -96,6 +99,9 @@ export function EffectsPanel() {
     const kinds = effectsFor('drawing').flatMap((f) => f.kinds as string[]);
     line = <>Press one to give it to <b>{targetsText(targets)}</b>.</>;
     body = <Group id="countries" name="Shadow and glow" items={of('countries').filter((i) => i.folder === 'countries' && kinds.includes(i.kind))} />;
+  } else if (first?.kind === 'event' && !eventChange(w, s.engine!, s.spaceId, first.id)) {
+    // (D7003)
+    finds = false; line = 'This event changes no border of this map.';
   } else if (first?.kind === 'event') {
     line = <>Press one: how the changes of <b>{targetsText(targets)}</b> play.</>;
     body = <Group id="transitions" items={of('transitions')} />;

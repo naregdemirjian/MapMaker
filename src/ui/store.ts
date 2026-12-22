@@ -28,7 +28,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
-import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -70,7 +70,7 @@ import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
 import { ensureFonts } from '../render-engine/fonts.ts';
 import { mapLook, findTheme, themeLibrary, type MapLook } from '../star-look/look.ts';
-import { DEPTH_ANGLE, to3D, toFlat, seenIn3D, keepSeen, glide } from './star/depth-view.ts';
+import { DEPTH_ANGLE, to3D, toFlat, opensIn3D, keepSeen, glide } from './star/depth-view.ts';
 import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
@@ -142,7 +142,7 @@ export type DialogName =
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
 // (shell-70, shell-116) `indent`: a line under the one before it; `note`: a few quiet words at its right (what a click does).
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | 'divider';
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | { colours: readonly string[]; now?: string; run: (colour: string) => void; testId?: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -574,7 +574,9 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | null = null;
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | null = null;
+  /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
+  changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
   lookPart = 'fill';
   lookBorder: WhichBorder = 'all';
@@ -766,10 +768,10 @@ export class AppStore {
    * Map Studio's: the Map view at first, the plainest and quickest.
    */
   private previewing(): boolean { return this.pageNow() === 'timeline' && this.mode !== 'present'; }
-  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}${this.previewing() ? '|preview' : ''}`; }
-  /** A planet map's flat view while working. */
-  flatView(spaceId = this.spaceId): FlatView {
-    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+  private viewKey(spaceId: string, preview = this.previewing()): string { return `${this.projectId ?? ''}|${spaceId}${preview ? '|preview' : ''}`; }
+  /** A planet map's flat view while working (`preview`: the Timeline's small map, which has its own; false: where the map is worked on). */
+  flatView(spaceId = this.spaceId, preview = this.previewing()): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId, preview), kept = this.keptViews[key];
     // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
     if (kept && space && kept.was !== storedTerrain(space)) {
       const { [key]: _gone, ...rest } = this.keptViews;
@@ -778,7 +780,7 @@ export class AppStore {
       return flatViewOf(space, undefined);
     }
     // (D575, timeline-32) The small map at first in the Map view.
-    if (!kept && this.previewing() && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
+    if (!kept && preview && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
     return flatViewOf(space, kept);
   }
   /** A planet map's flat view chosen (kept on this computer). */
@@ -953,7 +955,21 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string { return this.galaxyPicture() ? `${this.spaceId}#picture` : this.pageNow() === 'timeline' ? `${this.spaceId}#preview` : this.spaceId; }
+  private cameraKey(): string {
+    if (this.galaxyPicture()) return `${this.spaceId}#picture`;
+    // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
+    const row = this.seesRow() ? 'row' : '';
+    return this.pageNow() === 'timeline' ? `${this.spaceId}#${row}preview` : row ? `${this.spaceId}#${row}` : this.spaceId;
+  }
+  private rowSeen: { settings: string; kept: KeptSpaceView | undefined; present: boolean; row: boolean } = { settings: '', kept: undefined, present: false, row: false };
+  /** Whether the map open is seen as the solar system side by side (asked many times a frame: worked out once). */
+  private seesRow(): boolean {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (space?.kind !== 'space') return false;
+    const kept = this.keptSpaceViews[this.viewKey(space.id)], present = this.mode === 'present', was = this.rowSeen;
+    if (was.settings !== space.settings || was.kept !== kept || was.present !== present) this.rowSeen = { settings: space.settings, kept, present, row: this.seenSpace(space)?.layout === 'side-by-side' };
+    return this.rowSeen.row;
+  }
   /** Whether the map viewed has a place and zoom yet on this page (the Timeline's small map frames its story first, D518). */
   hasCamera(): boolean { return this.cameras.has(this.cameraKey()); }
   stroke: StrokeSettings = { ...DEFAULT_STROKE };
@@ -1162,6 +1178,9 @@ export class AppStore {
   private terrainLoading = false;
   /** Earth's land cover (D100), loaded the first time a map shows the satellite look. */
   earthCover: TerrainCover | null = null;
+  /** (Map Studio, D4003) The Earth's land in the software's own colours, once loaded. */
+  earthMapColour: TerrainCover | null = null;
+  private mapColourLoading = false;
   private coverLoading = false;
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
@@ -1367,7 +1386,7 @@ export class AppStore {
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview)$/, '')) : undefined;
+        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview|row|rowpreview)$/, '')) : undefined;
         // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
           && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));
@@ -1576,8 +1595,16 @@ export class AppStore {
    * The land cover of a map with the satellite look (D100), if it is ready: Earth's (loaded on first
    * use), or a planet's worked out from its heights `ground` (sculpted or not), a moment after them.
    */
-  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true): TerrainCover | null {
+  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true, own = false): TerrainCover | null {
     const source = terrainSourceOf(space);
+    // (Map Studio, D4003) The satellite colours: the software's own picture of the Earth's land, never the photographs.
+    if (source === 'earth' && own) {
+      if (!this.earthMapColour && !this.mapColourLoading) {
+        this.mapColourLoading = true;
+        loadEarthMapColour().then((c) => { this.mapColourLoading = false; this.set({ earthMapColour: c }); }, (e: Error) => { this.mapColourLoading = false; this.toast(e.message, 'error'); });
+      }
+      return this.earthMapColour;
+    }
     if (source === 'earth') {
       if (!this.earthCover && !this.coverLoading) {
         this.coverLoading = true;
@@ -1963,7 +1990,7 @@ export class AppStore {
       const flat = this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
       // (D6000) Seen in 3D, the whole of it in 3D.
       const now = this.cameras.get(this.cameraKey());
-      return (now?.projection === 'starPlane' ? in3D(now) : seenIn3D(this.spaceId)) ? to3D(flat, cfg.radiusLy, this.starAngle()) : flat;
+      return (now?.projection === 'starPlane' ? in3D(now) : opensIn3D(this.spaceId)) ? to3D(flat, cfg.radiusLy, this.starAngle()) : flat;
     }
     return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
   }

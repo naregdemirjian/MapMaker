@@ -13,7 +13,7 @@ import { skylineOf, skylineOnMap, heightStep, type SkylineMade } from '../domain
 import { spreadOf, spreadOnMap, type SpreadMade } from '../domain/flat-spread.ts';
 import { builtIn, goneFrom, stoodIn } from '../domain/flat-years.ts';
 import { flatOf, flatIn, useYear, thingsOf, thingsIn, packedNear, thingById, shownThing, radiusOf, addThings, updateThing, removeThings, type Thing, type NewThing, type FlatSettings } from '../domain/flat.ts';
-import { heightsOf, heightAt, sculptGround, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits } from '../domain/flat-ground.ts';
+import { heightsOf, heightAt, beginStroke, strokeTo, commitStroke, showStroke, type GroundStroke, downhill, lakeOutline, carveAlong, writeTiles, spillLevel, waterMisfits } from '../domain/flat-ground.ts';
 import { paintOf, denseAt, builtAt, painted, paintDense } from '../domain/flat-paint.ts';
 import { lotsOf, divideOnMap, cutOnMap, type Divided } from '../domain/flat-divide.ts';
 import { likeThere } from '../domain/flat-like.ts';
@@ -442,7 +442,13 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
   switch (step) {
     case 'ground':
       if (!here.f.ground) { tell('No ground: press Give it ground.', 'info'); return true; }
-      if (tool.ground.mode === 'brush') { drag = { kind: 'stroke', points: [q] }; redraw(); }
+      if (tool.ground.mode === 'brush') {
+        // (D8013) The stroke is applied as it is drawn, like paint; kept as one step when the button is let go.
+        const g = tool.ground, gb = groundBrushNow(g, here.f);
+        liveStroke = beginStroke(store.world!, store.spaceId, { brush: g.brush, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: here.f.ground?.interval || undefined, seed: g.seed, from: workYear() });
+        if (liveStroke) showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q));
+        drag = { kind: 'stroke', points: [q] }; redraw();
+      }
       return true;
     case 'water':
       if (tool.water.mode === 'lake') { makeLake(q); return true; }
@@ -606,7 +612,7 @@ export function flatMove(view: View, p: Pt): boolean {
   if (!q) return false;
   switch (drag.kind) {
     case 'guide': drag.to = q; redraw(); return true;
-    case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) drag.points.push(q); redraw(); return true; }
+    case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) { drag.points.push(q); if (liveStroke && store.flatTool.step === 'ground') showStroke(store.world!, store.spaceId, liveStroke, strokeTo(liveStroke, q)); } redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
     case 'free': {
       const last = drag.points[drag.points.length - 1], mpp = metresPerPx(view);
@@ -726,8 +732,10 @@ export function flatUp(view: View, p: Pt): boolean {
   if (d.kind === 'stroke' && tool.step === 'fill') {
     store.execute((w) => paintDense(w, store.spaceId, d.points, tool.fill.brush, tool.fill.dense));
   } else if (d.kind === 'stroke') {
-    const g = tool.ground, gb = groundBrushNow(g, flatHere()!.f);
-    store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed, from: workYear() }));
+    const st = liveStroke;
+    liveStroke = null;
+    showStroke(store.world!, store.spaceId, null);
+    if (st) store.execute((w) => commitStroke(w, store.spaceId, st));
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -953,6 +961,8 @@ export const STEP_KEYS: Partial<Record<BuildStep, string>> = Object.fromEntries(
 
 function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
+/** (D8013) The ground brush's stroke under way. */
+let liveStroke: GroundStroke | null = null;
 /** (D8006) The draft being finished was drawn free hand (already rounded). */
 let freeHand = false;
 /** A line thinned to the points that carry its shape (Douglas and Peucker's way; `tol` metres). */
@@ -2031,7 +2041,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
     const s = toScreen(view, cursor[0], cursor[1]), r = groundBrushNow(store.flatTool.ground, flatHere()!.f).radius / mpp;
     ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
   }
-  if (drag.kind === 'stroke') line(drag.points.flat(), false, 'rgba(255,255,255,0.8)', 1.5, [3, 3]);
+  if (drag.kind === 'stroke' && !liveStroke) line(drag.points.flat(), false, 'rgba(255,255,255,0.8)', 1.5, [3, 3]);
   if (drag.kind === 'box') {
     const a = drag.from, b = drag.to;
     if (store.flatTool.step === 'roads') {

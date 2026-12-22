@@ -8,7 +8,10 @@ small fault, a question about the software.
 
 ## Where things stand
 
-- 22 December 2026: set up, nothing asked yet.
+- 22 December 2026: **saving online built (D11000)**: the Projects window's "Save online…", through the user's
+  cloud drive's folder. Checked with two copies of the app and a pretend drive; **not yet tried on the user's real
+  Mac, Windows computer and Google Drive**.
+  "Save a copy elsewhere" and Duplicate now take pictures, kept planets and linked files too (D11001).
 
 ## How to work here
 

@@ -9,6 +9,10 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D668** (22 December): Plan mode's stage 3, drawing on the map: words, arrows, borders, countries, names and colours on a note's
+  own map, on a copy of the project's parcels (`src/domain/plan-map.ts`: `PlanGround`, `PlanView`; `plan-line.ts` what a drawn line
+  is; `plan-land.ts` land of no one; the hand and the picture: `src/ui/plan/{map-hand,PlanOnMap,ground,small}`). Names on maps with
+  many countries are placed some ten times quicker, in Work too.
 - **D667** (22 December): Plan mode's stage 2, the notes: `src/domain/plan.ts` (the rules), `src/ui/plan/{plan.ts,PlanNotes.tsx}`,
   `/api/plan` and `/api/projects/:id/plan` (a file beside the project's, `plan.json`; never in the project, its undo or an export).
 - **D666** (22 December): Plan mode's stage 1: every room has a Work and a Plan side, turned over by `\` or the switch at the top

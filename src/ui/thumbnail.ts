@@ -3,6 +3,8 @@
 // never part of its history. None is taken while the user's own picture is the project's (D373).
 import { store } from './store.ts';
 import { shownMapView } from './components/MapView.tsx';
+import { shownSpace } from './components/SpaceView.tsx';
+import { ownFrame } from '../space/space-view.ts';
 import { drawThumbnail } from '../presentation/poster.ts';
 import { Api } from './api.ts';
 import { coverCrop } from './cover-crop.ts';
@@ -12,11 +14,13 @@ const W = 640, H = 360;
 /** The open project's picture (a view that is not a map, or a fault, leaves the one kept before). */
 export async function takeThumbnail(): Promise<void> {
   const s = store, id = s.projectId, world = s.world, engine = s.engine;
-  const shown = shownMapView()?.view;
+  // (D5000) A solar system as it is seen here: its orbits or side by side, with that view's own place and zoom.
+  const seen = s.seenSpace(world?.get('map_space', s.spaceId)), solar = seen?.catalogue === 'solar' ? shownSpace()?.view : undefined, own = solar && ownFrame(solar);
+  const shown = own ? { width: own.w, height: own.h } : shownMapView()?.view;
   if (!id || !world || !engine || !shown || !world.get('map_space', s.spaceId)) return;
   if (s.projects.find((p) => p.id === id)?.ownThumb) return;
   const dpr = window.devicePixelRatio || 1;
-  const req = { spaceId: s.spaceId, camera: s.camera, time: s.time, branch: s.branch, screen: [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] as [number, number] };
+  const req = { spaceId: s.spaceId, camera: s.camera, time: s.time, branch: s.branch, screen: [Math.round(shown.width * dpr), Math.round(shown.height * dpr)] as [number, number], ...(own ? { seen: seen! } : {}) };
   try {
     const canvas = document.createElement('canvas');
     await drawThumbnail(canvas, world, engine, req, W, H);
