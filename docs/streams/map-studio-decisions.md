@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4007. Satellite colours: the Earth's finishing round (22 December 2026)
+
+**Why.** The parent's review of steps 3 to 7: close in on mountains very good; the middle distance bland (central
+Europe nearly one green), India and northern China one flat green, Everest's neighbourhood all white, New Zealand's
+snow too high, a band along the Po in the poster.
+
+**What.**
+- **Woods at 2.4 km** (`data/terrain/mapcolour/woods-<x>-<y>.webp`, 32 grey tiles of 2,048 × 2,048, **2.6 MB more**;
+  `kit/pack_woods.py`): the woods' share from the land cover's 2 km cells (the other parts stay at 4.9 km), smoothed
+  1.3 cells so that single cells do not speckle, its edges a little firmer. The close-in rule takes it in place of
+  the coarse share (`LandPatch.fine`). Wooded hills and the plains' forests now read at 100 and 200 km to the bar.
+- **Farmland by the year's greenness** (`kit/year_green.py`; `LandAt.year`): fields green most of the year stay
+  green; fields bare for much of it take a dry field's tone leaning to the ground's own. India gets a quiet gradient
+  to its dry west, the North China Plain is a shade lighter; Europe and the Midwest hardly change.
+- **Snow**: the line from the data's ice lies 220 m higher, and 300 m more on the highest ranges (Everest 5,130 →
+  5,650 m); walls steeper than about 30 to 44° are rock; the southern middle latitudes' line 750 m lower (Mount
+  Cook 3,180 → 2,430 m); dry ranges raised less (Aconcagua 5,070 → 4,880 m).
+- The far picture is made again with the farmland rule (same size).
+
+**Checked.** `pictures/finish-earth/`: Europe at 200 and 100 km before and after; a strip of six zooms over
+southern Germany (no jump where the far picture hands over); India, China, Alaska, the Amazon; Everest before and
+after, the Himalaya, the Karakoram, the Andes, New Zealand, Mont Blanc.
+**The first choice is unchanged**: six settled places photographed now against pictures taken before any of this
+was built: of 2.1 million pixels at most 192 differ, by 2 levels at most (6 at the whole world), the same few
+pixels' noise the second build saw (it found 13 of 15 places identical). The other colour choices and kept maps:
+reasoned, not photographed: every new line runs only where the choice is this one (`own`), and nothing is written
+to a map. **Credits**: the sources are in `data/datasets.json`, which the app's own "Data sources" list reads.
+**The installer grew by 9.9 MB in all** (far picture 1.5, tiles 5.8, woods 2.6). Type check, build, `npm test` 1,777 of 1,777.
+
+**The poster's two faults are the terrain view's own**: the band along the Po and the upright line are in the first
+colour choice at the same place (`po-first-choice-and-new.jpg`: the first choice on top), fainter under its darker
+green. Not this area's to mend; said to the parent.
+
+**Not done.** A fade as the colours arrive (it needs the terrain view's shader, which this choice has not touched).
+Alaska's lowlands at 50 km and the Amazon at 10 km are still soft blotches (the data's 4.9 km fields). The Karakoram
+is nearly all white (it is the most glaciated range outside the poles; walls and valley floors show).
+
 ### D4006. Satellite colours: three mends to the far picture tried, not kept (22 December 2026)
 
 **Why.** The parent's eye and a second build's notes on step 2's pictures: the north's thin needle woods olive (the
