@@ -186,6 +186,12 @@ export function groundCellFor(widthM: number, heightM: number): number {
   return Math.max(1, nice(raw));
 }
 
+/** (D8005) A ground brush that fits a map of this size: about a twenty-fifth of it wide; as strong as a fifteenth of the heights its colours run to. */
+export function brushFor(widthM: number, heightM: number): { radius: number; strength: number } {
+  const size = Math.sqrt(widthM * heightM);
+  return { radius: nice(size / 25), strength: nice(Math.max(150, Math.min(3000, (size / 1000) * 12)) / 15) };
+}
+
 // ------------------------------------------------------------------------------------------------ a flat map's settings
 
 export type FlatLookId = 'plain' | 'topographic' | 'old' | 'blueprint' | 'film';
@@ -209,6 +215,8 @@ export interface FlatSettings {
   close: number;
   /** Heights seen (D419): buildings coloured by how high they stand, with their shadows at an hour of the day (5 to 19). */
   heights: boolean; hour: number;
+  /** (D8003) The view: Flat (no heights), Light terrain (pale, gentle relief) or Terrain (heights in colour and light). */
+  view: FlatViewId;
   /** The map tilted (D421): buildings of a known height stand up from the plan (the plan itself stays true). */
   tilt: boolean;
   /** The drawn parts of the look (D631): water lining, compass rose, grid, measured lines, a glow on bright roads; hachures (D639). Missing: all off (maps made before). */
@@ -226,12 +234,14 @@ export interface FlatSettings {
   /** The symmetry that is on: round which guide, and the beginning of the mark its parts carry. */
   symmetry: { guide: string; run: string } | null;
 }
+export type FlatViewId = 'flat' | 'light' | 'terrain';
 /** A level the user named: where it lies against the ground in metres (below: negative), for 3D later. */
 export interface FlatLevel { id: string; name: string; z: number }
 export const GROUND_LEVEL = 'ground';
 /** The drawn parts a look can carry (D631): ticks in the look's window; each look turns on its own for a map newly set to it. */
-export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean; hachures: boolean }
-export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false, hachures: false };
+export interface FlatMarks { lining: boolean; rose: boolean; grid: boolean; measures: boolean; glow: boolean; hachures: boolean; /** (D8010) A mild paper grain over the ground: on unless turned off. */ grain: boolean }
+/** (The grain is no drawn part of a look: it stays on through a change of look.) */
+export const NO_MARKS: FlatMarks = { lining: false, rose: false, grid: false, measures: false, glow: false, hachures: false, grain: true };
 export const MARK_NAMES: Array<{ id: keyof FlatMarks; name: string; hint: string }> = [
   { id: 'lining', name: 'Lines along the shore', hint: 'Fine lines in the sea, following the coast, as on old charts' },
   { id: 'hachures', name: 'Hachures', hint: 'Hills drawn as short strokes down the slope, heavier where steeper, as on old engraved maps' },
@@ -239,12 +249,13 @@ export const MARK_NAMES: Array<{ id: keyof FlatMarks; name: string; hint: string
   { id: 'grid', name: 'Drawing grid', hint: 'A grid in round lengths over the map' },
   { id: 'measures', name: 'Measured lines', hint: 'The map\'s width and height as measuring lines with ticks' },
   { id: 'glow', name: 'Glow on bright roads', hint: 'A soft light round roads that are light in colour' },
+  { id: 'grain', name: 'Paper grain', hint: 'A mild grain over the ground, a few parts in a hundred lighter and darker' },
 ];
 /** The ticks a look turns on for a map newly set to it (a map already in it keeps what it had). */
 export interface FlatSheet { on: boolean; title: string; subtitle: string; frame: boolean; legend: boolean; scale: boolean; north: boolean; grid: boolean; /** (D637) A street and place index in a column at the right of the sheet (the grid is drawn with it). */ index: boolean; /** (D643) A small map of the wider map with this one's place on it (a linked map only). */ locator: boolean }
 export const DEFAULT_SHEET: FlatSheet = { on: false, title: '', subtitle: '', frame: true, legend: true, scale: true, north: true, grid: false, index: false, locator: false };
 export const LOOK_MARKS: Partial<Record<FlatLookId, Partial<FlatMarks>>> = { old: { lining: true, rose: true, hachures: true }, blueprint: { grid: true, measures: true }, film: { glow: true } };
-export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true, hachures: m.hachures === true }; };
+export const marksOf = (v: unknown): FlatMarks => { const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return { lining: m.lining === true, rose: m.rose === true, grid: m.grid === true, measures: m.measures === true, glow: m.glow === true, hachures: m.hachures === true, grain: m.grain !== false }; };
 
 const isGroup = (g: unknown): g is FlatGroup => GROUPS.some((x) => x.id === g);
 const isStep = (g: unknown): g is BuildStep => BUILD_STEPS.some((x) => x.id === g);
@@ -275,7 +286,7 @@ export function flatOf(space: Pick<MapSpaceRow, 'settings' | 'kind' | 'name'> | 
   const levels: FlatLevel[] = Array.isArray(f.levels) ? f.levels.filter((l) => l && typeof l.id === 'string' && l.id !== GROUND_LEVEL).map((l) => ({ id: l.id, name: String(l.name ?? '').slice(0, 80) || 'Level', z: num(l.z, 0, -1e6, 1e6) })) : [];
   return {
     width, height, unit: unitOf(f.unit), layers, hidden: Array.isArray(f.hidden) ? f.hidden.filter(isGroup) : [], ground,
-    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
+    look: looks.includes(f.look as FlatLookId) ? f.look as FlatLookId : 'plain', own: typeof f.own === 'string' && /^[\w-]{1,40}$/.test(f.own) ? f.own : '', close: Number.isInteger(f.close) && (f.close as number) > 0 ? Math.min(99, f.close as number) : 0, marks: marksOf(f.marks), view: f.view === 'flat' || f.view === 'light' ? f.view : 'terrain', heights: f.heights === true, hour: num(f.hour, 13, 5, 19), tilt: f.tilt === true, step: isStep(f.step) ? f.step : 'ground',
     levels, front: levels.some((l) => l.id === f.front) ? String(f.front) : GROUND_LEVEL, others: f.others === 'full' || f.others === 'hidden' ? f.others : 'faint',
     guides, guidesShown: f.guidesShown !== false, snap: f.snap !== false, symmetry: symGuide && (symGuide.kind === 'line' || symGuide.kind === 'ways') ? { guide: sy!.guide, run: sy!.run } : null,
     sheet: { on: !!sh.on, title: typeof sh.title === 'string' ? sh.title.slice(0, 200) : '', subtitle: typeof sh.subtitle === 'string' ? sh.subtitle.slice(0, 300) : '', frame: sh.frame !== false, legend: sh.legend !== false, scale: sh.scale !== false, north: sh.north !== false, grid: !!sh.grid, index: !!sh.index, locator: !!sh.locator },
@@ -418,7 +429,7 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
     if (Math.max(w, h) > side * 1.0001) throw new Error(`This map can be at most ${Math.round(side).toLocaleString('en')} m across.`);
   }
   // A map newly set to a look takes the drawn parts that look carries (D631); one already in it keeps its own.
-  const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}) } : now.marks;
+  const marks = patch.marks ? { ...now.marks, ...patch.marks } : patch.look && patch.look !== now.look ? { ...NO_MARKS, ...(LOOK_MARKS[patch.look] ?? {}), grain: now.marks.grain } : now.marks;
   const ground = patch.ground === null ? null : patch.ground ? { ...(now.ground ?? { ...DEFAULT_GROUND, cell: groundCellFor(now.width, now.height) }), ...patch.ground } : now.ground;
   const next: FlatSettings = { ...now, ...patch, marks, ground, sheet: { ...now.sheet, ...(patch.sheet ?? {}) } } as FlatSettings;
   return run(world, label, (tx) => { tx.update('map_space', { ...sp, settings: JSON.stringify({ ...worldSettings(sp), flat: next }) }); });
@@ -428,7 +439,7 @@ export function setFlat(world: World, spaceId: string, patch: Partial<Omit<FlatS
  * How a flat map is seen (D498): its close-up, heights (and their hour) or tilt set, and nothing else of its settings
  * touched or tidied, so that the change is of the view alone: kept with the map, no step of Undo (view-fields.ts).
  */
-export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt'>>, label = 'Change how the map is seen'): CommandResult<void> {
+export function setFlatView(world: World, spaceId: string, patch: Partial<Pick<FlatSettings, 'close' | 'heights' | 'hour' | 'tilt' | 'view'>>, label = 'Change how the map is seen'): CommandResult<void> {
   const sp = world.get('map_space', spaceId);
   if (!sp || !flatOf(sp)) throw new Error('That is not a flat map.');
   const st = worldSettings(sp) as { flat?: object };

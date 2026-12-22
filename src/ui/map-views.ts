@@ -7,9 +7,10 @@
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { terrainSourceOf, terrainLook, shown, spaceSettingsOf, type SpaceSettings } from '../world-model/world-settings.ts';
 import { DEFAULT_TERRAIN_LOOK, terrainLookOf, type TerrainLook } from '../terrain/look.ts';
+import { flatOf } from '../domain/flat.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 
-export type ViewId = 'map' | 'terrain' | 'globe' | 'orbits' | 'row' | '3d' | 'chart' | 'picture';
+export type ViewId = 'map' | 'flat' | 'light' | 'terrain' | 'globe' | 'orbits' | 'row' | '3d' | 'chart' | 'picture';
 /** The flat views of a planet map. */
 export type FlatView = 'map' | 'terrain';
 
@@ -69,6 +70,11 @@ export function globeProblem(space: MapSpaceRow | null | undefined): string | nu
 
 const MAP: ViewChoice = { id: 'map', name: 'Plain map', hint: 'Land, sea and what you drew.' };
 const TERRAIN: ViewChoice = { id: 'terrain', name: 'Terrain', hint: 'With heights of the land and depths of the sea.' };
+const FLAT_VIEWS: ViewChoice[] = [
+  { id: 'flat', name: 'Flat', hint: 'Calm and plain: land, water and what you drew. No heights.' },
+  { id: 'light', name: 'Light terrain', hint: 'The plain map with gentle relief.' },
+  { id: 'terrain', name: 'Terrain', hint: 'Heights in colour and light, with height lines.' },
+];
 const GLOBE: ViewChoice = { id: 'globe', name: 'Globe', hint: 'The same map on a globe in space.' };
 
 /**
@@ -103,7 +109,8 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
       { id: 'chart', name: 'Chart', hint: 'A flat chart, seen straight from above.' },
     ];
   }
-  if (space.kind !== 'sphere') return [MAP];
+  // (D8003) A flat or city map: three looks of the same map, kept with it.
+  if (space.kind !== 'sphere') return flatOf(space) ? FLAT_VIEWS : [MAP];
   const out: ViewChoice[] = [MAP];
   // (D548, planets-51) A planet without land of its own shows Terrain greyed too, with the reason.
   if (terrainSourceOf(space)) out.push(TERRAIN);

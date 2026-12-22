@@ -1535,6 +1535,17 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; }
 .pp-folder { margin-top: auto; align-self: flex-start; padding: 4px 12px; border: none; background: none; color: var(--muted); font-size: 12px; }
 .pp-folder:hover:not(:disabled) { background: none; color: var(--text); }
+.pp-online { margin-top: auto; display: flex; align-items: center; gap: 8px; text-align: left; }
+.pp-online svg { flex: none; }
+.pp-online + .pp-folder { margin-top: 2px; }
+.pp-online.warn { color: var(--text); }
+.pp-cloud { display: flex; align-items: center; color: var(--muted); flex: none; }
+.pp-cloud.same { opacity: .55; }
+.pp-cloud.both, .pp-cloud.gone-online, .pp-cloud.newer-app { color: var(--danger-text); }
+.pp-online-note { display: flex; align-items: center; gap: 16px; padding: 12px; margin: 0 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; line-height: 1.45; }
+.pp-online-note > div { flex: 1; min-width: 0; }
+.pp-online-drives { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pp-online-drives button { display: flex; align-items: center; gap: 8px; }
 .pp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pp-bar { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px 24px; flex: none; }
 .pp-bar h1 { margin: 0; font-size: 20px; font-weight: 600; }
