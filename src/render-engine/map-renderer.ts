@@ -42,7 +42,8 @@ import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as D
 import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
-import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
+import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
+import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -350,35 +351,38 @@ export interface ShotTransitionOptions {
   easing: TransitionEase;
   restyleRecorded: boolean;
   /** The line along moving fronts; its colour 'auto': the new owner's, lightened (D137). */
-  front: { show: boolean; color: string; width: number; glow: number };
+  front: FrontLookOptions['front'];
   /** How fronts look (D137), each 0 to 1: ragged; the new colour running softly ahead; a glow over the land just taken. */
-  roughness?: number; soft?: number; wake?: number;
+  roughness?: number; soft?: number; wake?: number; wakeColor?: string; wakeLong?: number;
+  /** The look's name, and whether it is the shot's own (change-look.ts). */
+  look?: string; lookOwn?: boolean;
   /** How much fronts mind the land (D142), 0 to 1: slowed by mountains and by water to cross. */
   terrain?: number;
   /** Screen seconds since the frame that showed instant t (Infinity if before the shot). */
   secondsSince: (t: Instant) => number;
 }
 
-/** The events with a transition look of their own (D137), by id: the look's id. Worked out once per state of the events. */
-const ownLooksOf = new WeakMap<World, { revision: number; map: Map<string, string>; land: boolean }>();
-function ownLooks(world: World): { map: Map<string, string>; land: boolean } {
+type OwnLook = ChangeLook & { whole: boolean };
+/** The events with a transition look of their own (D137, D7003), by id. Worked out once per state of the events. */
+const ownLooksOf = new WeakMap<World, { revision: number; map: Map<string, OwnLook>; land: boolean }>();
+function ownLooks(world: World): { map: Map<string, OwnLook>; land: boolean } {
   const revision = world.tableRevision('event');
   let kept = ownLooksOf.get(world);
   if (!kept || kept.revision !== revision) {
-    const map = new Map<string, string>();
+    const map = new Map<string, OwnLook>();
     let land = false;
     for (const e of world.all('event')) {
       if (!e.presentation?.includes('"look"')) continue;
-      const l = eventTransitionLook(e.presentation);
+      const l = eventChangeLook(e.presentation);
       if (!l) continue;
       map.set(e.id, l);
-      land ||= (TRANSITION_LOOKS.find((x) => x.id === l)?.set.terrain ?? 0) > 0;
+      land ||= fullLook(l).terrain > 0;
     }
     ownLooksOf.set(world, (kept = { revision, map, land }));
   }
   return kept;
 }
-const eventLooksOf = (world: World): Map<string, string> => ownLooks(world).map;
+const eventLooksOf = (world: World): Map<string, OwnLook> => ownLooks(world).map;
 
 /**
  * Whether a front of this map may mind the land (D142): the look of the shot shown does (`tr`; none in the
@@ -386,7 +390,8 @@ const eventLooksOf = (world: World): Map<string, string> => ownLooks(world).map;
  */
 export function frontsMindLand(world: World, tr?: { mode?: string; terrain?: number } | null): boolean {
   if (tr?.mode === 'instant') return false;
-  return (tr?.terrain ?? 0) > 0 || ownLooks(world).land;
+  const project = projectChangeLook(world);
+  return (project ? (tr ? withProjectLook(world, tr as ShotTransitionOptions) : fullLook(project)).terrain ?? 0 : tr?.terrain ?? 0) > 0 || ownLooks(world).land;
 }
 
 /** The events with a time of their own on screen (D92), by id: seconds. Worked out once per state of the events. */
@@ -1157,6 +1162,8 @@ export class MapRenderer {
       ctx.rotate((view.rotation * Math.PI) / 180);
       ctx.translate(-view.cx, -view.cy);
     }
+    // (D7003) Not beside the planet, where prepared geometry runs on: a map seen from far away.
+    if (outlineInView(view)) { const edge = new Path2D(); geoPath(view.projection, edge as unknown as CanvasRenderingContext2D)({ type: 'Sphere' }); ctx.clip(edge); }
     ctx.transform(k, 0, 0, k, e, f);
     draw(solid(shape.path), 1 / k);
     ctx.restore();
@@ -2611,24 +2618,25 @@ export class MapRenderer {
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borders') || (placesText && layout.labels);
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; look?: unknown; borders?: unknown; coastBorder?: unknown };
     // How fronts look (D137): the shot's look (the plain one in the working view), or an event's own.
-    const tr = opts.transitions;
+    // (D7003) The project's where the shot has none of its own, and in the working view.
+    const project = projectChangeLook(world), tr = opts.transitions && withProjectLook(world, opts.transitions), trl = tr ?? (project ? fullLook(project) : undefined);
     const baseLook: FrontLookOptions = {
-      roughness: tr?.roughness ?? 0, soft: tr?.soft ?? 0, wake: tr?.wake ?? 0, terrain: tr?.terrain ?? 0,
-      front: tr?.front ?? { show: true, color: style.frontGlow, width: 2.2, glow: 10 },
+      roughness: trl?.roughness ?? 0, soft: trl?.soft ?? 0, wake: trl?.wake ?? 0, terrain: trl?.terrain ?? 0, wakeColor: trl?.wakeColor, wakeLong: trl?.wakeLong,
+      front: trl?.front ?? { show: true, color: style.frontGlow, width: 2.2, glow: 10 },
     };
     // The heights fronts mind (D142), and what names them in pictures kept: other heights, another picture.
     const fg = frontsMindLand(world, tr) ? opts.frontGround ?? opts.terrain ?? null : null;
     this.frontGround = fg ? { grid: fg.grid, key: fg.key, seaLevel: Math.round((fg.seaLevel ?? 0) / 10) * 10 } : null;
-    const groundSig = this.frontGround ? `|${tr?.terrain ?? 0}|${this.frontGround.key}|${this.frontGround.seaLevel}` : '';
+    const groundSig = this.frontGround ? `|${trl?.terrain ?? 0}|${this.frontGround.key}|${this.frontGround.seaLevel}` : '';
     const eventLooks = eventLooksOf(world);
     // (How the shot's changes look: a picture of the same moment in another look is another picture.)
-    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}${groundSig}` : groundSig;
+    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}|${tr.front.dash ?? ''}|${tr.front.glowColor ?? ''}|${tr.wakeColor ?? ''}|${tr.wakeLong ?? ''}${groundSig}` : groundSig;
     const looks = new Map<string, FrontLookOptions>();
     const lookOf = (a: Assignment): FrontLookOptions => {
       const id = eventLooks.get(a.eventId);
       if (!id) return baseLook;
-      let l = looks.get(id);
-      if (!l) looks.set(id, (l = lookById(id, baseLook) ?? baseLook));
+      let l = looks.get(a.eventId);
+      if (!l) looks.set(a.eventId, (l = fullLook(id)));
       return l;
     };
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
@@ -2641,7 +2649,9 @@ export class MapRenderer {
       let states = engine.partitionState(spaceId, layerId, t);
       let changing = engine.partitionChanging(spaceId, layerId, t);
       let sig = '';
-      if (opts.transitions) ({ states, changing, sig } = this.shotStates(engine, spaceId, layerId, t, states, changing, opts.transitions, eventSecondsOf(world), eventLooks));
+      if (tr) ({ states, changing, sig } = this.shotStates(engine, spaceId, layerId, t, states, changing, tr, eventSecondsOf(world), eventLooks));
+      // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
+      if ((project || eventLooks.size) && changing.length) ({ states, sig } = movedStates(states, changing, sig, eventLooks, tr && tr === opts.transitions ? null : project));
       const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(t)}|${sig}`, arr, states, changing, engine);
       const ls = parseJSON<LayerStyle>(layer.style, {});
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
@@ -3041,7 +3051,7 @@ export class MapRenderer {
             const color = fr.color === 'auto' ? lighten(colorOf(g.a.value) ?? colorOf(g.from) ?? style.frontGlow, 0.45) : fr.color;
             hc.save();
             this.clip(hc, g.changing);
-            if (wake) this.drawWake(hc, g, fxOf(g), color);
+            if (wake) this.drawWake(hc, g, fxOf(g), g.look.wakeColor ?? color);
             if (!fr.show) { hc.restore(); continue; }
             if (g.field) {
               // The front itself, within the change (D137): never along its edges.
@@ -3050,7 +3060,9 @@ export class MapRenderer {
                 hc.lineWidth = fr.width * view.unit;
                 hc.lineJoin = 'round';
                 hc.lineCap = 'round';
-                hc.shadowColor = color;
+                if (fr.dash === 'dashed') hc.setLineDash([Math.max(3, 3.5 * fr.width) * view.unit, Math.max(4, 3 * fr.width) * view.unit]);
+                else if (fr.dash === 'dotted') hc.setLineDash([0.01, Math.max(2, 2.2 * fr.width) * view.unit]);
+                hc.shadowColor = fr.glowColor ?? color;
                 hc.shadowBlur = fr.glow * view.unit;
                 hc.stroke(g.line);
               }
@@ -4222,7 +4234,7 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, string> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
     if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '' };
@@ -4232,10 +4244,10 @@ export class MapRenderer {
     const specOf = (a: Assignment): CompiledTransition => {
       const id = eventLooks.get(a.eventId);
       if (!id) return spec;
-      let sp = specs.get(id);
+      let sp = specs.get(a.eventId);
       if (!sp) {
-        const l = TRANSITION_LOOKS.find((x) => x.id === id)?.set;
-        specs.set(id, (sp = l ? { ...spec, style: l.style ?? spec.style, easing: l.easing ?? spec.easing } : spec));
+        const l = fullLook(id);
+        specs.set(a.eventId, (sp = { ...spec, style: l.style, easing: l.easing }));
       }
       return sp;
     };
@@ -4646,7 +4658,7 @@ export class MapRenderer {
    * clipped to the change.
    */
   private drawWake(c: CanvasRenderingContext2D, g: TransitionGroup, fx: FrontFx, color: string): void {
-    const f = g.field!, p = g.progress, span = g.look.wake * 0.35, K = 5;
+    const f = g.field!, p = g.progress, span = wakeSpan(g.look), K = 5;
     const disc = g.disc;
     if (!disc) return;
     const sigma = Math.min(48, Math.max(0.6, (span / K) * this.levelPixels(f, fx) * 0.6));
@@ -5620,7 +5632,8 @@ export class MapRenderer {
       if (g.advance) {
         if (ins) this.strokeWhere(ctx, ins, width, [g], [], 1, [g], boxOf);
         if (outs) this.strokeWhere(ctx, outs, width, [], [g], 1, [g], boxOf);
-        this.frontLine(ctx, g, width, boxOf);
+        // (D7003) A front of dashes or dots is its own line: no whole one under it.
+        if (!g.look.front.show || !g.look.front.dash || g.look.front.dash === 'solid') this.frontLine(ctx, g, width, boxOf);
       } else {
         if (ins) { ctx.globalAlpha = g.progress; stroke(ins); }
         if (outs) { ctx.globalAlpha = 1 - g.progress; stroke(outs); }
@@ -5922,7 +5935,7 @@ export class MapRenderer {
         continue;
       }
       if (was.progress === g.progress) continue;
-      const soft = g.look.soft > 0.01 ? g.look.soft * 0.25 : 0, wake = g.look.wake > 0.01 ? g.look.wake * 0.35 : 0;
+      const soft = g.look.soft > 0.01 ? g.look.soft * 0.25 : 0, wake = g.look.wake > 0.01 ? wakeSpan(g.look) : 0;
       // (The soft edge and the glow are blurred: three widths of their blur, in view pixels; and a cell, for the lines' rounding.)
       const across = f.travel * perDegree * k;
       const blur = (3 * Math.min(48, Math.max(0.6, Math.max((soft / 6) * across * 0.6, (wake / 5) * across * 0.6)))) / k;
@@ -7217,17 +7230,28 @@ export interface FrontLookOptions {
   wake: number;
   /** How much the front minds the land (D142; 0: not at all). */
   terrain: number;
-  front: { show: boolean; color: string; width: number; glow: number };
+  wakeColor?: string;
+  wakeLong?: number;
+  front: { show: boolean; color: string; width: number; glow: number; dash?: 'solid' | 'dashed' | 'dotted'; glowColor?: string };
 }
+/** How far back the glow behind a front reaches, as a share of the way. */
+const wakeSpan = (l: FrontLookOptions): number => l.wake * 0.35 * (l.wakeLong ?? 1);
 
 /** How many cells across a change's longer side its front's field may have (D136): the coarsest that suits its size on screen. */
 const FIELD_CELLS = [32, 48, 72, 108, 160];
 
-/** A look by its id (presentation/sequence.ts TRANSITION_LOOKS), its front line's width and glow as in `base` unless set. */
-function lookById(id: string, base: FrontLookOptions): FrontLookOptions | null {
-  const l = TRANSITION_LOOKS.find((x) => x.id === id);
-  if (!l) return null;
-  return { roughness: l.set.roughness ?? 0, soft: l.set.soft ?? 0, wake: l.set.wake ?? 0, terrain: l.set.terrain ?? 0, front: { ...base.front, ...(l.set.front ?? {}) } };
+/** (D7003) The changes under way moved as the look of their event, or the project's, says (change-look.ts `movedAs`). */
+function movedStates(states: Map<number, FaceState>, changing: number[], sig: string, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null): { states: Map<number, FaceState>; sig: string } {
+  let out: Map<number, FaceState> | null = null;
+  const as = new Map<string, CompiledTransition | null>();
+  for (const f of changing) {
+    const st = states.get(f), a = st?.assignment, was = st?.transition;
+    if (!a || !was || was.spec.shot) continue;
+    let sp = as.get(a.effectId);
+    if (sp === undefined) as.set(a.effectId, (sp = movedAs(own.get(a.eventId), project, was.spec)));
+    if (sp) (out ??= new Map(states)).set(f, { ...st, transition: { ...was, spec: sp } });
+  }
+  return out ? { states: out, sig: `${sig}|as:${[...as].map(([id, sp]) => `${id}:${sp?.style ?? ''}`).join(',')}` } : { states, sig };
 }
 
 /** A colour mixed toward white (`k` 0 to 1), as #rrggbb; the colour unchanged when it cannot be read. */

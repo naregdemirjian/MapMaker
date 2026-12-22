@@ -2748,7 +2748,9 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   const l = look === null ? null : TRANSITION_LOOKS.find((x) => x.id === look);
   if (look !== null && !l) throw new Error('There is no look of that name.');
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
-  if (!l) delete p.look; else p.look = l.id;
+  // (D7003: `lookSet`, what is set by hand over it; none of it left by a look given whole.)
+  delete p.lookSet;
+  if (!l) delete p.look; else { p.look = l.id; p.lookSet = {}; }
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
 

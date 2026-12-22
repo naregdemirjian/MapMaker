@@ -3,6 +3,42 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4003. Satellite colours, step 2: in the app, from afar (22 December 2026)
+
+**Why.** The user on round two's pictures: "Only problem I have right now is that the highest mountain ranges don't
+seem like they have the snow that they should have. Other than that, it looks all good. Continue with the next steps
+and keep continuing until you are done." The look built is D, "Clear colours", the Earth as it is today.
+
+**What.** A new entry in the terrain view's Colours list, **"Satellite colours (the land as a clear world map)"**,
+beside the others; nothing else changes and no map takes it by itself.
+- **The rule is the app's own** (`src/terrain/mapcolour.ts`, round two's rule in the app's language): a colour for each
+  kind of land, the plants' density, the bare ground's tone in a band of lightness, lasting ice white.
+- **The Earth's picture is made once and ships** (`data/terrain/earth-mapcolour-8192.webp`, 8,192 × 4,096, 4.9 km a
+  pixel, 1.5 MB): `kit/build_world_layer1.py` brings the Earth's data to one grid,
+  `scripts/build-mapcolour-earth.ts` colours it by the rule, `kit/to_webp.py` saves it. Nothing is downloaded while
+  the app runs. The sources are named in `data/datasets.json` (`mapcolour-earth`).
+- **Snow on the high ranges**: lasting ice shows from a share of 6 % of a cell on (round two: from about 35 %), and
+  Natural Earth's glaciers are added to the land cover's ice; not where it is warm (salt pans).
+- **The sea and the relief are the terrain view's own**: the choice has the first choice's sea colours; the land's
+  colours go the way the present satellite choice's do (the cover), so relief, rivers, lakes and coasts are untouched.
+- "Photographs from space" is not offered with this choice: it never shows a photograph.
+
+**Files of other areas touched, as little as needed.** `src/terrain/look.ts` (the Earth area's: one name in the
+list of choices, one entry, one mark `own`); `src/terrain/cover.ts` (one loader); the shared `src/ui/store.ts` (one
+loader's state, one branch in `coverOf`), `MapView.tsx` (two lines), `ShowDialog.tsx` (one), `export-driver.ts`
+(two). The renderer and the shader are not touched.
+
+**Checked.** In the test browser at 1,916 × 1,118, the 18 fixed places, the terrain view before and the new choice
+(`pictures/step2/`: two sheets, two full pictures). From afar the picture is round two's, with snow on the Himalaya,
+Karakoram, Tian Shan, Andes, Alps, Alaska. The first choice: its pictures against those taken before the change
+differ by at most 2 to 6 levels in a few pixels at three of four places, and more at one (Asia) where finer heights
+were still arriving; the change does not reach its path (it reads no cover). Type check, build, `npm test` 1,643 of
+1,643; `test/mapcolour.test.ts` new (5).
+
+**Not yet (the next steps).** At middle distance and close in the far picture is only stretched: snow in soft blobs
+over the Alps, everything white at Everest. Steps 3 and 4 colour there from the fine heights. An invented planet with
+this choice shows its present satellite land until steps 6 and 7. The globe shows the present satellite land.
+
 ### D4002. Satellite colours, step 1, round two: an improved look (22 December 2026)
 
 **Why.** The user on round one's sheets: "I feel like it could be a little bit better"; then "Make better samples".
