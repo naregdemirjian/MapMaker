@@ -269,7 +269,7 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 | Plan and design | 22 December 2026 | D13000 |
 | 1 | 22 December 2026 | D13001 |
 | 2 | 22 December 2026 | D13002 |
-| 3 | – | |
+| 3 | 22 December 2026 | D13003 (how a strike plays), D13004 |
 | 4 | – | |
 | 5 | – | |
 | 6 | – | |

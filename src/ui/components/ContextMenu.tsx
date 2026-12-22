@@ -209,10 +209,12 @@ export function groupItems(w: World, ids: string[], all = false): MenuItem[] {
     } });
   }
   // (It opens where this one is.)
-  if (few) items.push({ label: 'Another chapter…', testId: 'menu-other-chapter', run: () => { const at = lastMenu; setTimeout(() => store.set({ menu: { ...at, items: groupItems(store.world!, ids, true), title: 'Chapters' } }), 0); } });
+  if (few) items.push({ label: 'Another chapter…', testId: 'menu-other-chapter', run: () => openHere(() => groupItems(store.world!, ids, true), 'Chapters') });
   return items;
 }
 let lastMenu = { x: 0, y: 0 };
+/** (D676) Another menu where the one just used stood (what one of its lines asks). */
+export function openHere(items: () => MenuItem[], title: string): void { const at = lastMenu; setTimeout(() => store.set({ menu: { ...at, items: items(), title } }), 0); }
 
 export function eventMenu(w: World, ids: string[]): MenuItem[] {
   const evs = ids.map((id) => w.get('event', id)).filter((e): e is NonNullable<typeof e> => !!e);

@@ -23,9 +23,28 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **round 2 is done (D3001)**; nothing in the app changed. The gas now moves by real forces
   (`kit2/`). Pictures: `docs/research/galaxy-look/r2-1-milky-way.jpg` to `r2-4-kinds.jpg`. **Plainly better than
   today's, by a fresh critic; not beside the reference, and a blind judge named 7 of 7** (`BLIND.md`). `PLAN.md` is
-  rewritten whole. **Waits for the user** (its section 10): the Milky Way's arms (strengths or courses), build the
-  engine now or study a third round, whether a wait of up to three minutes is acceptable. Nothing is to be built
-  before the user answers.
+  rewritten whole. Its section 10 put three things to the user (the Milky Way's arms, build now or a third round,
+  the wait); the next line settles them.
+- **The parent session's verdict on round 2** (the same places at the same size beside the reference:
+  `docs/research/galaxy-look/trials/R2-06-pieces-beside-the-reference.jpg`, made by `kit2/pieces.py`): agreed,
+  better than today's and not beside the reference. In the reference the picture is carried by **light** (broad
+  mottled arm bands of fine wisps, small sharp pink knots of very unequal size) and the dust is a brown see-through
+  mottling; in ours it is carried by chains of black lumps on airbrushed bands. The reference is drawn from the
+  same tight measured arms, so the rings are not the courses' fault. The lumps and the softness have one cause
+  (read in `kit2/dyn.py`): the forces live on cells of 39 pc, smoothed, in steps during which the gas crosses 3 to
+  6 cells, so nothing under some 150 pc can form, and the gas's own gravity gathers it at the smallest size it can.
+  **The plan's three decisions are settled from the user's own words, not asked**: the wait is accepted ("taking
+  as long as it needs"); the Milky Way follows the reference, so two arms get far more strength and the courses
+  stay (no star system moves); **nothing is built yet**. **Round 3** (a sub-session, "Galaxy · the new look:
+  round 3") works on the Milky Way from above alone: a finer history, the arms' light from points, pink of very
+  unequal size, the bar, the colour, the rim, with a fresh critic after every kept change.
+- 22 December 2026: **round 3, first part (D3002)**; nothing in the app changed. Kit `kit3/`. The beads are gone
+  (a torn cloud's life; gas colder where denser: a web of threads), the dust is brown and see-through, the arms'
+  light comes from points the history itself moved, pink is unequal, no white pixel, colours in the reference's
+  family. Pictures: `docs/research/galaxy-look/r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`. **A fresh
+  critic still says no** (the middle, pink strung like beads, arms as rings; `LOG.md` S9). The sub-session stopped
+  for want of room. **Next, a fresh sub-session**: the list under "Still wrong" in `LOG.md` section 7, worst first;
+  then a critic, the 20 pc level, the blind test, the close view beside M51 and M83.
 
 ## What the user asked for
 
@@ -79,3 +98,10 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   judging edge on; one kit trial costs four minutes, so tune the look only once the photograph runs on a graphics
   card. Round 2's kit is `kit2/` (`dyn.py` the history, `make2.py` the rest).
 - The kit's times are on a processor; nothing of the new look has run on a graphics card.
+- Round 3's kit is `kit3/` (set `GLX_OUT` to a scratch folder; run inside `kit3/`):
+  `python3 found3.py g 0.04 8e6 h.gamma=0.6 h.stir_fine=0.3` (the history, 18 minutes; `c 0.08 2e6` for a coarse
+  one in 2), `python3 make3.py g g [key=value]` (dust, stars, pink from the kept history, 1 minute),
+  `python3 look.py g <tag>` (the whole picture and its values, 40 s), `python3 ../kit2/pieces.py`, `python3
+  sheets3.py`. Lessons: light and dust settings need no new history; a law that marks gas (torn, spent) must be
+  checked for how much gas it marks; one-temperature gas makes sheets, colder-when-denser gas makes threads.
+

@@ -208,6 +208,9 @@ function see(at: Projector, W: number, H: number, far: FarCamera): void {
 }
 const hearSeen = (f: () => void) => { seeing.add(f); return () => { seeing.delete(f); }; }, deaf = () => () => undefined;
 const seenHere = () => seenNow, unseen = () => null;
+/** (D676) The same without drawing anything again for it: how it is seen now, and a word whenever that changes. */
+export const globeSeenNow = (): GlobeSeen | null => { if (view && state.ready) see(...view.projectorNow(), view.farCamera()); return seenNow; };
+export const hearGlobe = hearSeen;
 export function useGlobeSeen(on: boolean): GlobeSeen | null {
   const ready = state.ready;
   useLayoutEffect(() => { if (on && ready && view) see(...view.projectorNow(), view.farCamera()); }, [on, ready]);

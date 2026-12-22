@@ -15,6 +15,12 @@ this folder and can be drawn again (`README.md`).
 5. Whole pictures at the map's size (1,916 × 1,118): `full/r2-*.jpg`.
 6. `today-why-it-fails.jpg` (round 1): today's faults named.
 
+**Round 3 (22 December, `r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`; `LOG.md` section 7)**: the
+Milky Way from above alone. The beads are gone (a cloud is now torn after it bears stars; the gas is colder where
+denser, so it is a web of threads), the dust is brown and see-through, the arms' light comes from points that the
+history itself moved, the pink is unequal, no pixel is white, the colours lie in the reference's family. **A fresh
+critic still says no**: the middle, pink strung like beads, arms as rings. The round is not finished (section 8).
+
 **The result, plainly**
 
 - **Better than today's app: yes, plainly**, whole, tilted, from the side and close. A fresh critic said so in
@@ -47,7 +53,7 @@ this folder and can be drawn again (`README.md`).
 - About eleven working sessions to build. Today's look stays whole and working until you say the new one is
   better.
 
-**What I need from you**: three decisions, at the end.
+**What I need from you**: nothing now (the three decisions at the end are settled).
 
 ---
 
@@ -219,6 +225,14 @@ Each is one session and ends in something seen. Today's look keeps working throu
 
 ## 8. Risks, and what is not solved
 
+**After round 3** (what changed; the list below is round 2's): *dust as beads* is solved (torn clouds, colder dense
+gas; `kit3/dyn3.py`); *quality levels differ* is solved for the history (laws in solar masses and parsecs: a coarse
+run is a blurred copy of a fine one); *pink on every lump* is half solved (unequal now, but strung along the
+lanes). New or still open, worst first: the middle (a pale oval, no long bar with arms from its tips); arms as
+rings; pink only on the lanes; dust as hairlines without body; bright tubes at the rim where the pattern turns
+with the stars; the making takes 18 minutes at the fine level in the kit (2 at the coarse). Not tried: the level
+of 20 pc; the blind test; the other kinds with the new laws.
+
 - **Arms as rings (the Milky Way).** Cause: the tight measured courses, not the method (the two-armed galaxy has
   bold open arms). Ways: decision 1.
 - **Dust as beads.** The gas's own gravity gathers lanes into lumps about 0.3 kpc apart. Less gravity gave
@@ -249,17 +263,22 @@ Details: `LOG.md`.
 
 ## 10. Decisions for you
 
-1. **The Milky Way's arms.** Your reference has two bold open arms; the app's measured courses are five tight
+**Settled on 22 December from the user's own words, not asked** (the three below are struck): 1. the Milky Way
+follows the reference: the courses stay, two arms far stronger (b); 2. nothing is built until the picture stands
+beside the reference: a third round in the kit (done in part, `LOG.md` section 7); 3. the wait is accepted
+("taking as long as it needs").
+
+1. ~~The Milky Way's arms.~~ Your reference has two bold open arms; the app's measured courses are five tight
    ones, and star systems ride them. (a) Keep the courses and accept a Milky Way that reads as tight rings;
    (b) keep the courses for the star systems but let the *look* give two of them (Scutum–Centaurus and Perseus)
    much more strength and the others little: tried only mildly here, I recommend trying it fully first;
    (c) open the courses to the reference's shape: star systems on arms would move. **I recommend (b).**
-2. **Build the engine now, or study a third round?** The look is plainly better than today's but does not pass
+2. ~~Build the engine now, or study a third round?~~ The look is plainly better than today's but does not pass
    your test. Every trial in this kit costs four minutes; on the graphics card it would cost seconds. **I
    recommend building steps 1 to 3 now** (they are needed whatever the look's last settings are, and change
    nothing you see until switched on), then tuning the look in the app (step 4) and showing you before it
    replaces anything. The other way: a third round in the kit, slower, with no certainty.
-3. **Waiting.** A new galaxy takes from half a minute to three minutes to make the first time, with the soft
+3. ~~Waiting.~~ A new galaxy takes from half a minute to three minutes to make the first time, with the soft
    picture shown meanwhile. Is that acceptable in the studio? If not, the plan needs the quick draft proved first.
 
 ## Appendix: for the builder
