@@ -39,6 +39,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   pictures, drags and presses, changed for all at once; their pages and the Library. Next: step 4c (names of cities, people,
   areas, lines, points: `label` in the thing's style, through `TAKES` and `partPaths`; the looks take it in by themselves), then
   step 5 (the Library whole). A new part or kind: `src/domain/part-looks.ts` and its table in the test.
+- 22 December 2026: step 4b checked in the app by the parent session: it holds (three small things mended: D7006). Area 12 has
+  joined the settings of how a strike plays (D13003): **step 3 is being built** (the detonation on the stage), then 4c, 5, 6.
 
 ## What the user asked for
 

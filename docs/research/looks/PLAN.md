@@ -291,23 +291,40 @@ Line numbers as of `e14fafbd`; they move.
 - The shot's list of looks (`TransitionLook.tsx`, area 9's) offers one's own looks too: the smallest change, from one function
   of ours, named in the entry.
 
-**Step 3: the detonation on the stage** (written anew on 22 December: the Disasters area, 12, builds how a strike looks and
-draws it, for every kind; the user gave that area its go. `docs/research/disasters/OVERHAUL_PLAN.md` §4, §7, §9)
-- **Begins when area 12 has built how a strike plays** (its step 1 has joined, D13001; it wrote on 22 December that these
-  settings come first in its step 3, joined on their own, and that it will say so): Symbol (how it comes, in how many
-  seconds, shake, waves, flash, glow, disc), Realistic (length, each part on or off with its strength, colours), Rings
-  (which, colours, width, running out), and a mark `wears` let through. Until then the other steps go on. None of its files
-  is changed here.
-- **No second drawing**: the stage gives the map's own `MapRenderer` a small world with one strike (as `look-samples.ts` does
-  for border changes): `passes: fields`, `transitions.secondsSince`, a changing `mediaSeconds`; `drawDisasterLooks` does the rest.
-- **The stage**: one strike alone on the plain backgrounds, again and again: an `Example` for `SampleStage`; `LoopBar` its clock. Examples: *One strike*, *Several, one after another*. Its size in the bar.
-- **At the right**: the look's parts on the strip (*Symbol · Realistic · Rings · What stays*), one at a time, their pictures and
-  settings in our panel. A setting they have not built and the user named (the symbol's own animation: how it comes, waves
-  going out) is asked of that area or built with it, not drawn here a second time.
-- **Whose**: a strike pressed on the map or in a list on this page: *Only this one* · *All 12 with this look* · *All*; nothing
-  chosen: *Nuclear detonations* in the Library's *The whole map*, the usual look of every new one. Looks with names by 2b's
-  store (`look:<id>`, kind `strike`). The other disasters come with it where it costs nothing more.
-- A strike's facts (yield, height, wind) stay in Properties.
+**Step 3: the detonation on the stage** (written anew on 22 December, when the Disasters area, 12, had joined the settings of how
+a strike plays: D13003. What a strike's look is, what can be set and how it is drawn are theirs, `src/domain/disaster-looks.ts`,
+`src/render-engine/disaster-draw.ts`; none of their files is changed here. This step builds the place where it is seen and set,
+and its looks with names. Tried first: `step-3/trial.jpg`)
+- **Where it is found**: *Nuclear strikes* in the Library under *The whole map*, with how many there are (also where there is none yet:
+  its look can be made first); a strike or a brushed attack pressed on the map on this page; one chosen in History, Ctrl+D. Flat
+  maps have no such looks: not offered there.
+- **The stage**: one detonation alone on a plain ground, again and again, in the look as it is set, with the bar of the border
+  changes (play, loop, a slider through its seconds, the speed) and their backgrounds. *One strike* · *Several, one after another* · *Many*;
+  *Its size*, 15 kt to 10 Mt, a strike's own where one is chosen; *Large* (first) or *As on the map* (a sign is 28 points wide there).
+  *Alone* · *On the map*: there it plays at its own place, again and again, an attack over its span.
+- **No second drawing**: a small world of its own with a strike placed by the app's own command (`addDisaster`; `look-samples.ts` does it
+  so for border changes), drawn by the map's own `MapRenderer` (`passes: fields`, whole `transitions` with `secondsSince`, a `mediaSeconds` that
+  changes, no ground under it), its `view` with a larger `unit` where the sign is shown large. So the stage, the map and a film show
+  the same. The trial: 5 ms a picture without a graphics card. Burnt ground is black: dark grey is Realistic's first background,
+  near-black the others'. Smoke and fallout go far downwind: with them the strike stands at the side and farther off.
+- **At the right**, laid out as the border changes are: the strip; on top of every part the three ready-made looks as pictures (*Symbol ·
+  Realistic · Rings*; pointed at, played on the stage; pressed, given), *Yours* and *+ New look*; under them the part that is open.
+  *Symbol*: Sign (which one, own picture, size, colour, disc, larger for a larger yield, the yield under it) · Coming (how, in how many
+  seconds, shake, flash) · Waves (how many, how far, colour) · What stays.
+  *Realistic*: Play (its length, larger than life) · Fireball (flash and fireball, colour) · Shock wave · Cloud (colour) · Ground (burnt
+  ground, fires) · What stays.
+  *Rings*: Rings (each shown or not, its colour, the names) · Line and tint · Coming (in how long they run out) · What stays.
+  *What stays*: for how long, glow, fainter; smoke, fallout, danger zone, name and date. While it is open the stage runs through the
+  days after ("3 days later") instead of the seconds.
+- **Pressed on the stage**: the sign, a wave, the fireball, the cloud, the ground, a ring lights up under the pointer and opens its part.
+- **Change**: *Only this one* · *All 1,000 of this attack* · *All 5 with this look* · *All 12 on this map* · the look itself. *Nuclear strikes* (the whole
+  map): what every new strike gets, kept in the project and handed to their tool (`setPlaceLook`); *Give it to all 12 on this map* beside it.
+- **Looks with names**: the kind `strike` of the store, worn whole as a border change's (their `wears`, D13003, holds the mark: one id,
+  not one a part): *Yours*, the list in the head, *Give it to…*, a drag onto a strike, *As the look again*, *Change the look to this*, the look's own
+  page, *Where it is used*, its heading in the Library.
+- A strike kept from before any look: shown so, with one press to give it a look; never changed by itself.
+- Its facts (yield, in the air or on the ground, wind, date) stay in Properties. The other disasters get looks from that area
+  later: write the parts and the stage by the kind of disaster, so that each comes with a line or two.
 
 **Step 4: many at once** (written anew after step 2b, 22 December)
 - **Today** (seen in the app): several countries chosen: every part goes to all of them. Several cities, people or events
@@ -384,6 +401,10 @@ draws it, for every kind; the user gave that area its go. `docs/research/disaste
   style), over what all cities' names or the layer's have. One drawing for all kinds (`featureName`, the cities' and the
   people's names in `map-renderer.ts`), on the map, the globe and in films. A map without them: the same pixels.
 - Many at once, sets and looks with names take them in through `TAKES` and `partPaths` (steps 4, 4b).
+- The whole map's *Cities* page is longer than the panel: the same strip as one city's (Dot · Effects · Name), and a setting of one city
+  under the same name as that of all.
+- **A size of one city's own counts beside that of all cities**: a look of 200 % worn by all cities and by one of them makes that one
+  four times as large (seen when step 4b was tried). In a look with a name a size is what the thing shows, whoever wears it.
 
 **Step 5: the Library** (`src/ui/panels/LooksLibrary.tsx`, `src/domain/thing-folders.ts`)
 - Folders (one `meta` row): name, colour, note, place in one another; a look or a thing is in one folder at most, moved by
@@ -412,9 +433,9 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
 | 2b | done, 22 December (D7004), checked in the app | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
-| 3 | waits for area 12 | it builds the settings of how a strike plays (first part of its step 3) and says when they have joined (22 December) |
+| 3 | being built | begun on 22 December, when area 12 had joined the settings of how a strike plays (D13003); tried first: `step-3/trial.jpg` |
 | 4 | done, 22 December (D7005), checked in the app | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
-| 4b | built, 22 December (D7006) | `step-4b/`; looks by parts: `src/domain/part-looks.ts`; the look itself or this one: `look-itself.ts` behind `look-edit.ts`; the look in hand: `look-hand.ts`; the row *Yours*: `look/Yours.tsx`; pictures: `LookPicture.tsx`. A look worn by 300 changed: under 0.3 s |
+| 4b | done, 22 December (D7006), checked in the app | `step-4b/`; looks by parts: `src/domain/part-looks.ts`; the look itself or this one: `look-itself.ts` behind `look-edit.ts`; the look in hand: `look-hand.ts`; the row *Yours*: `look/Yours.tsx`; pictures: `LookPicture.tsx`. A look worn by 300 changed: under 0.3 s |
 | 4c | – | |
 | 5 | – | |
 | 6 | – | |
