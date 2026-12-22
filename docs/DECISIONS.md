@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D660. Ideas and the plan: a place for loose thoughts, noted from any room and set out on a Plan page; planned, nothing built (22 December 2026)
+
+**Why.** The user: "now if I get ideas and stuff while working j don't have anywhere quick to put them other than just
+locking them into place and needing to fill out all the details in the timeline. Design first don't implement … think
+of every use case, every scenario".
+
+**Today** (checked in the code): an event always has a name and a date (which can already be rough: circa, decade,
+century) and joins the story at once (the timeline, "to draw", presentations); only things, drawn features and
+relations have notes. Nowhere for a thought with no date, a loose time ("after the war") or only a place.
+
+**Designed** (`docs/IDEAS_PLAN.md`; five drawings `docs/research/ideas/ideas-*.jpg` from its `make.py`): an idea is
+pencil, an event ink: only the words are needed and nothing changes by itself. Kinds: idea, to-do, question. Optional
+and loose: when (around, a stretch, after, before, between or during events and periods, moving with them), where (a
+pin, a thing, a sketch), chapter, about (@), tags, a star, for a room. States: new, in the plan, in the story, done, set
+aside. Noting: Ctrl+I or an Idea button in every room; a box with chips from where the user is (the date, the place
+under the pointer, the chapter; a time read from the words is shown, never applied silently), a pencil sketch, a hint
+when something close exists; Enter keeps it and the work goes on, Esc keeps the words for later, a pasted list makes
+many. The Plan: a third arrangement of the Timeline room (Story · List · Plan), a column per chapter plus Unsorted,
+events in ink and ideas in pencil in time order (dropped between two events: "after X, before Y"), the story's About
+line, a write line, filters, events all, key or none for big stories, the idea's page with Make it an event. Where the
+user works: pencil lanes under the chapters of the Story view (in pencil, as dots, hidden), pins and sketches on the
+History map in their time, the Organiser's Ideas tab, "Ideas about this" on pages, counts on the home, Find. Made real:
+an event typed in place and filled from the idea (a rough time kept as the app's rough dates), several events, a
+chapter, a period, Draw it in History with the sketch as a guide; the idea stays linked and returns if the event is
+deleted. Never exported; all undoable. It replaces D656's notes pinned to things.
+
+**Uses thought through**: 68, in eight groups (catching a thought, a loose time and place, thinking it through, making
+it real, seeing ideas while working, the whole story, big stories, edge cases).
+
+**Order and decisions**: seven stages (a guess: 15 to 25 steps), not waiting for the timeline overhaul. Five decisions:
+a page of the Timeline room plus noting everywhere, not a sixth room; one kind of thing, the idea, replacing D656's
+notes; ideas in pencil on the timeline and the map with a switch, never exported; sketches, later; build this first.
+
+**Tried in the drawings and not kept**: an inbox column beside a "no chapter" column (two places for one thing: one
+Unsorted column, "New" a filter); the capture box over the sketch it was made with (moved up, chips on one line).
+
+**A guess**: the steps; how well times are read from words; how many ideas big projects gather. **Nothing built.**
+
 ### D659. The timeline page, second design: it fits the story, events show what their room allows; planned, nothing built (21 December 2026)
 
 **Why.** The user: "Do a second attempt at redesigning the timeline page … there's gotta be a better way at how it all
