@@ -35,9 +35,9 @@ export interface InventedPictures {
   key: string; spec: InventedSpec; colour: ImageData; water: ImageData;
   heights: { width: number; height: number; km: Float32Array };
 }
-/** (D447) The invented planet shown while its pictures are being made: the Earth's size, day and year, grey. */
 /** (D447) Rings given to the invented planet: Saturn's picture of its own, coloured as the look says. */
 const RING_PICTURE = worldOf('saturn').ring!.picture;
+/** (D447) An invented planet nothing is known of yet: the Earth's size, day and year (awaits: as soon as something is). */
 const PENDING: World = inventedWorld({ name: 'Your planet', R: A.R_EARTH, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
 
 /** A preset's view for a moment: placed against where the Sun is, so it is always well lit. */
@@ -147,6 +147,8 @@ export class GlobeView {
   private maps: Record<'base' | 'detail', MapSlot> = { base: { key: '', kind: '', box: null, pending: null }, detail: { key: '', kind: '', box: null, pending: null } };
   /** (D447) The project's invented planet, once its pictures are on the card, and what they show. */
   private invented: World | null = null;
+  /** (D1014) The invented planet whose pictures are being made, plain grey (awaits). */
+  private coming: World = PENDING;
   private inventedKey = '';
   /**
    * (D1008) The invented planet's heat, as the app worked it out (null: none; 'waiting': being worked out), and what
@@ -247,14 +249,24 @@ export class GlobeView {
   }
 
   /**
-   * (D447) The world shown (the invented planet grey, as large as the Earth, while its pictures are being made; with
-   * the rings its look gives it).
+   * (D447) The world shown (the invented planet plain grey while its pictures are being made; with the rings its look
+   * gives it).
    */
   world(): World {
     const s = this.settings;
     if (s.world !== 'invented') return worldOf(s.world);
-    const w = this.invented ?? PENDING;
+    const w = this.invented ?? this.coming;
     return s.rings ? { ...w, ring: { inner: s.ringInner, outer: s.ringOuter, opacity: s.ringOpacity, picture: RING_PICTURE, color: hexLinear(s.ringColour) } } : w;
+  }
+
+  /**
+   * (D1014) The invented planet whose pictures are being made: as large as it is, lit by its own star, in its own air,
+   * its ground plain grey. So nothing else stands in for it, and nothing jumps when its ground comes.
+   */
+  awaits(spec: InventedSpec): void {
+    this.coming = inventedWorld(spec);
+    if (!this.renderer.tex['world:coming']) this.renderer.imageTexture('world:coming', new ImageData(new Uint8ClampedArray([112, 112, 112, 255]), 1, 1), true);
+    this.touch();
   }
 
   /**
@@ -355,7 +367,7 @@ export class GlobeView {
   }
   /**
    * (D1007) Whether the card has prepared the drawing of the kind of world shown: a kind shown for the first time is
-   * prepared then, and nothing is drawn meanwhile (the picture before stays). A card that cannot is said, once.
+   * prepared then, and it is not drawn meanwhile (a plain ball, D1014). A card that cannot is said, once.
    */
   private prepared(): boolean {
     if (this.failed) return false;
@@ -368,6 +380,9 @@ export class GlobeView {
   }
   private failed = false;
   private preparing = false;
+  /** (D1014) The world whose picture is on the canvas ('' none yet), and whether a plain ball stands there for the one shown now. */
+  private pictured = '';
+  private ball = false;
 
   /** (D447) The camera for a view (on the world's own axes, in the Earth's units) at a moment: the world's axes and size. */
   /**
@@ -548,6 +563,7 @@ export class GlobeView {
     // (D447) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
     const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
     if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
+    else if (own && t['world:coming']) out.u_day = t['world:coming'];
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
     // (D1008) Its heat's pictures, where made for the moment (heatFor).
     if (own && t['heat:place']) { out.u_heat = t['heat:place']; if (t['heat:day']) out.u_heatDay = t['heat:day']; }
@@ -747,9 +763,20 @@ export class GlobeView {
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
     if (!this.loaded) { this.lastFrameAt = now; if (changed) this.invalidate(); return; }
     // (D1007) A kind of world shown for the first time: asked again each frame until the card has prepared it. No
-    // frame of it is drawn yet, and the stats say so.
-    if (!this.prepared()) { this.lastFrameAt = now; this.kind = 'none'; this.preparing = true; if (!this.failed) this.invalidate(); return; }
-    this.preparing = false;
+    // frame of it is drawn yet, and the stats say so. (D1014) The world seen before never stands there for it: a plain
+    // ball does; where the processor draws, for its first frame's seconds too.
+    const w = this.world(), another = this.pictured !== w.id;
+    if ((another && this.renderer.software && !this.ball) || !this.prepared()) {
+      if (another) {
+        const seen = this.seen();
+        this.renderer.ball(this.frame(W, H, seen), this.far(this.cameraFor(seen, new Date(this.settings.time), w)).hidden);
+        this.ball = true;
+      }
+      this.lastFrameAt = now; this.kind = 'none'; this.preparing = true;
+      if (!this.failed) this.invalidate();
+      return;
+    }
+    this.preparing = this.ball = false;
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
@@ -766,6 +793,7 @@ export class GlobeView {
     const seen = this.seen();
     const frame = this.frame(W, H, seen);
     this.renderer.render(frame, quality, this.renderer.software && sharp ? 8 : 1);
+    this.pictured = w.id;
     this.kind = sharp ? 'sharp' : 'quick';
     this.drawn++;
     // (D1001) What the eye's meter will be asked about; a frame without one (a lamp's light, far out) leaves the eye at the day's setting.

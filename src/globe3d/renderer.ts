@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
+  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 
@@ -155,7 +155,7 @@ export class GlobeRenderer {
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
   private vao: WebGLVertexArrayObject;
-  private progs: Record<'trans' | 'ms' | 'normals' | 'down' | 'up' | 'final' | 'stars' | 'meter', Program>;
+  private progs: Record<'trans' | 'ms' | 'normals' | 'down' | 'up' | 'final' | 'stars' | 'meter' | 'ball', Program>;
   /**
    * (D1007) The scene's programs by kind of world, each made when first asked for (`ready`); the kind asked for last;
    * and whether every frame is drawn by the one that holds everything (the made-up worlds' option).
@@ -215,7 +215,7 @@ export class GlobeRenderer {
     this.progs = {
       trans: this.program('trans', TRANSMITTANCE_FS), ms: this.program('ms', MULTISCAT_FS), normals: this.program('normals', NORMALS_FS),
       down: this.program('down', DOWN_FS), up: this.program('up', UP_FS), final: this.program('final', FINAL_FS),
-      stars: this.program('stars', STARS_FS, STARS_VS), meter: this.program('meter', METER_FS),
+      stars: this.program('stars', STARS_FS, STARS_VS), meter: this.program('meter', METER_FS), ball: this.program('ball', BALL_FS),
     };
     this.everything = !!options.madeUp;
     this.asked = this.everything ? 'all' : 'earth';
@@ -819,6 +819,27 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.endTiming(query);
+  }
+
+  /**
+   * (D1014) A plain grey ball on the canvas where a frame's world stands, lit from the same side (`hidden`: too far out to
+   * be seen, the sky alone): what is seen of a world shown for the first time while the card prepares its drawing. False
+   * where the programs every world shares are not prepared yet: nothing was drawn, then or before.
+   */
+  ball(f: Frame, hidden = false): boolean {
+    if (!this.linked) return false;
+    const gl = this.gl, u = this.progs.ball.u, c = f.camera, o = f.planet.c, to = f.sun.c.map((v, i) => v - o[i]), far = Math.hypot(to[0], to[1], to[2]) || 1;
+    if (this.canvas.width !== f.width || this.canvas.height !== f.height) { this.canvas.width = f.width; this.canvas.height = f.height; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, f.width, f.height);
+    gl.useProgram(this.progs.ball.p);
+    gl.bindVertexArray(this.vao);
+    gl.uniform2f(u('u_res'), f.width, f.height); gl.uniform1f(u('u_tanHalf'), Math.tan((c.fov * Math.PI) / 360));
+    gl.uniform3fv(u('u_right'), c.right); gl.uniform3fv(u('u_up'), c.up); gl.uniform3fv(u('u_fwd'), c.fwd);
+    gl.uniform3fv(u('u_centre'), o); gl.uniform1f(u('u_radius'), hidden ? 0 : f.atmosphere.Rg);
+    gl.uniform3f(u('u_light'), to[0] / far, to[1] / far, to[2] / far);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
   }
 
   // ---------------------------------------------------------------- the eye's meter (D1001)

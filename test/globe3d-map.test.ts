@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/globe3d/camera.ts';
 import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
-import { cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, paleNames } from '../src/globe3d/settings.ts';
-import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.ts';
+import { cleanChosen, cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, openingLook, paleNames } from '../src/globe3d/settings.ts';
+import { flatToLonLat, pictureSize, holds, inBox, mapNext } from '../src/ui/globe-boxes.ts';
 
 const RAD = Math.PI / 180;
 
@@ -81,6 +81,33 @@ test('what a view shows of the Earth: its box, all the way round when a pole is 
   // Further away, fewer pixels a radian; looking away from the Earth, none of it.
   assert.ok(C.footprint(C.overPlace(10, 35, 40000, 0, -90, 58), W, H)!.perRad < whole.perRad);
   assert.equal(C.footprint(C.overPlace(10, 35, 9000, 0, 90, 40), W, H), null);
+});
+
+test('how a map\'s globe is shown as it opens (D1013)', () => {
+  assert.equal(openingLook({ last: 'map', own: true, bare: true }), 'photo', 'an own planet nothing is drawn on yet: as photographed');
+  assert.equal(openingLook({ last: 'map', own: true, bare: false }), 'map', 'with countries on it: your map');
+  assert.equal(openingLook({ last: 'map', own: false, bare: true }), 'map', 'the Earth: your map');
+  assert.equal(openingLook({ last: 'atlas', own: false, bare: false }), 'atlas', 'as last chosen on another map');
+  for (const bare of [true, false]) assert.equal(openingLook({ chosen: 'glass', last: 'map', own: true, bare }), 'glass', 'what was chosen on this map comes back');
+  assert.deepEqual(cleanChosen({ a: 'photo', b: 'sepia', c: 3, d: 'map' }), { a: 'photo', d: 'map' }, 'kept choices made valid');
+  for (const odd of [null, 7, 'x', ['photo']]) assert.deepEqual(cleanChosen(odd), {});
+  const many = cleanChosen(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`m${i}`, 'photo'])));
+  assert.equal(Object.keys(many).length, 300);
+  assert.ok(many.m499 && !many.m0, 'the newest are kept');
+});
+
+test('the map on the globe follows the project (D1012): what is drawn next', () => {
+  const at = { now: 'b', world: 'b', view: '', moves: false, close: false, held: false };
+  assert.equal(mapNext(at), 'done', 'the map as it stands is on the globe');
+  assert.equal(mapNext({ ...at, moves: true }), 'wait', 'while the date moves the next one is awaited');
+  assert.equal(mapNext({ ...at, now: 'c' }), 'world', 'another date, or the map changed: drawn again');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true }), 'world', 'the date played, seen from afar: the whole world, date after date');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true }), 'view', 'played, seen from near: what is in view alone');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true, view: 'c' }), 'wait', '... and then the next date');
+  assert.equal(mapNext({ ...at, now: 'c', close: true, view: 'c' }), 'world', 'stopped: the whole world catches up');
+  for (const moves of [false, true]) for (const close of [false, true]) {
+    assert.equal(mapNext({ ...at, now: 'c', moves, close, held: true }), 'wait', 'nothing is drawn while the globe is turned');
+  }
 });
 
 test('the flat pictures: their places, their sizes within what the card takes, and what they hold', () => {

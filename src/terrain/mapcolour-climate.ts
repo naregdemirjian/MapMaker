@@ -5,7 +5,7 @@
 // height: what grows there (the same kinds of land as from afar: mapcolour.ts, landFromClimate), the tree line (where
 // the growing season is too cold for trees) and the snow line (above which a year's snow no longer melts).
 // Warmth falls with height at the planet's own rate. Only its heights and its climate: no grain, no made-up pattern.
-import { groundColour, landFromClimate, moistureOf, noLand, openColour, woodsColour, woodsShare, GREY_GROUND, WARM_GROUND, WHOLE_SNOW } from './mapcolour.ts';
+import { groundColour, landFromClimate, moistureOf, noLand, openColour, woodsColour, woodsShare, wetAir, GREY_GROUND, WARM_GROUND, WHOLE_SNOW } from './mapcolour.ts';
 import type { ClimateCells, LandPatch } from './mapcolour-close.ts';
 
 /** A planet's climate for the satellite colours: pictures in longitude and latitude, row by row from the north-west. */
@@ -107,7 +107,7 @@ const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1
 
 /** The numbers the rule keeps of each cell of a planet's climate (ClimateCells.data). */
 export const CLIMATE_N = 10;
-const cellsOf = new WeakMap<ClimatePicture, Float32Array>();
+const cellsOf = new WeakMap<ClimatePicture, Float32Array>(), wetOf = new WeakMap<ClimatePicture, number>();
 /**
  * A climate's picture as the rule's cells, ten numbers each: the bare ground as drawn where it is warm and where it
  * is cold (red, green, blue, 0 to 1, each), the year's mean temperature at sea level (°C), the year's rain (mm), the
@@ -147,7 +147,9 @@ export function climatePatch(pic: ClimatePicture, r: { west: number; south: numb
     data.set(cells.subarray(from, from + CLIMATE_N), CLIMATE_N * (y * w + x));
   }
   const none = () => new Uint8Array(0);
-  const climate: ClimateCells = { data, lapse: pic.lapse / 1000, metresPerDegree: (Math.PI * pic.radiusKm * 1000) / 180, plants: pic.plants, frozen: pic.frozen };
+  let wet = wetOf.get(pic);
+  if (wet === undefined) wetOf.set(pic, (wet = wetAir(pic.rain, W, H)));
+  const climate: ClimateCells = { data, wet, lapse: pic.lapse / 1000, metresPerDegree: (Math.PI * pic.radiusKm * 1000) / 180, plants: pic.plants, frozen: pic.frozen };
   return { west: x0 * d - 180, north: 90 - y0 * d, d, width: w, height: h, open: none(), woods: none(), share: none(), ice: none(), plants: none(), snowLine: none(), climate };
 }
 

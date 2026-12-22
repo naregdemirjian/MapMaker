@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { climateCells, climatePatch, growingWarmth, landTable, snowLineOf, CLIMATE_N, SNOW_FLOOR, SNOW_NONE, TREE_WARMTH, type ClimatePicture } from '../src/terrain/mapcolour-climate.ts';
 import { bandsOf, bandColours, gridColourer, gridColours } from '../src/terrain/mapcolour-close.ts';
-import { landFromClimate, moistureOf, LEAST_SNOW, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
+import { landFromClimate, moistureOf, wetAir, LEAST_SNOW, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
 import { climateMapColours } from '../src/terrain/mapcolour-planet.ts';
 import { DRY_SNOW_MM } from '../src/planet/life/kind.ts';
 import type { DetailGrid } from '../src/terrain/detail.ts';
@@ -109,6 +109,31 @@ test('(D4015) a cold world where next to nothing falls is bare, not white, as th
   // From afar the same.
   const far = (rain: number) => [...climateMapColours(new Uint8Array(4), Float32Array.of(-60), Float32Array.of(rain), null, false)].slice(0, 3);
   assert.ok(lum(far(0)) < 170 && lum(far(3)) < 170 && isSnow(far(40)), `from afar ${far(0)}, ${far(3)}, ${far(40)}`);
+});
+
+test('(D4017) a pole that never thaws is white on a world with open sea, however little falls there; bare on a world without', () => {
+  // The whole planets' falls as the engine has them: all sea frozen 7 mm, a world lit on one side alone 45, the driest other 760.
+  const even1 = (mm: number) => new Float32Array(64 * 32).fill(mm);
+  assert.deepEqual([0, 7, 45, 760].map((mm) => wetAir(even1(mm), 64, 32)), [0, 0, 1, 1]);
+  // (By area: the same fall on the rows by the poles alone counts for little, on the equator's for much.)
+  const rows = (from: number, to: number) => even1(0).map((_, k) => (Math.floor(k / 64) >= from && Math.floor(k / 64) < to ? 200 : 0));
+  assert.ok(wetAir(rows(0, 4), 64, 32) < 0.05 && wetAir(rows(14, 18), 64, 32) > 0.5);
+  // Planet 11's pole: 28 °C below freezing in the year's mean, 5 below in its warmest month, 3 to 9 mm a year.
+  const g = slope(600), pole = (mean: number, season: number, rain: number, elsewhere: number) => {
+    const pic = climate(mean, season, rain, { plants: true });
+    // (The rows of the region keep their own fall; the rest of the planet has `elsewhere`.)
+    for (let k = 0; k < pic.rain.length; k++) if (Math.abs(Math.floor(k / 64) - 12) > 4) pic.rain[k] = elsewhere;
+    return at(gridColours(g, climatePatch(pic, REGION)), g, 300, 600);
+  };
+  for (const rain of [0.5, 3, 6, 9]) {
+    assert.ok(isSnow(pole(-28, 23, rain, 1000)), `${rain} mm on a world with open sea: ${pole(-28, 23, rain, 1000)}`);
+    if (rain < 5) assert.ok(lum(pole(-28, 23, rain, 0)) < 170, `${rain} mm on a world without: ${pole(-28, 23, rain, 0)}`);
+    // Land that thaws in summer stays bare there.
+    assert.ok(lum(pole(-12, 20, rain, 1000)) < 170, `${rain} mm where it thaws: ${pole(-12, 20, rain, 1000)}`);
+  }
+  // From afar the same.
+  const far = (t: number, rain: number, wet: number) => [...climateMapColours(new Uint8Array(4), Float32Array.of(t), Float32Array.of(rain), null, true, wet)].slice(0, 3);
+  assert.ok(isSnow(far(-28, 3, 1)) && lum(far(-28, 3, 0)) < 170 && lum(far(-8, 3, 1)) < 170, `from afar ${far(-28, 3, 1)}, ${far(-28, 3, 0)}, ${far(-8, 3, 1)}`);
 });
 
 test('(D4015) the wind bares the ridges of a dry land, seen from afar too; a wet range keeps the snow on its crests', () => {

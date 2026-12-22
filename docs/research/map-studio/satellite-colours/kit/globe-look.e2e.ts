@@ -60,7 +60,8 @@ try {
     await sharp();
     await page.waitForTimeout(60_000);
     await page.evaluate(() => (window as any).__mapmaker.store.chooseView('terrain'));
-    await page.getByTestId('map-canvas').waitFor();
+    // (Drawn by the processor, the globe's own drawing of the map can hold the page for half a minute.)
+    await page.getByTestId('map-canvas').waitFor({ timeout: 600_000 });
     for (const look of LOOKS) for (const [name, lon, lat, zoom] of PLACES[world]) {
       // The colour choice and the place on the flat map: the globe opens over the place the map showed.
       await page.evaluate(([look, lon, lat, zoom]) => {
@@ -82,7 +83,7 @@ try {
         console.log(`  ${world}-${name}-${look}-${shown} after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       }
       await page.evaluate(() => (window as any).__mapmaker.store.chooseView('terrain'));
-      await page.getByTestId('map-canvas').waitFor();
+      await page.getByTestId('map-canvas').waitFor({ timeout: 600_000 });
     }
   });
   await h.finish();

@@ -1,7 +1,8 @@
 // Satellite colours on a simulated planet close in (Map Studio, D4009): its climate as the rule's picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { climatePictureOf, climatePictureMaker, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { climatePictureOf, climatePictureMaker, ownRock, tintsMeanwhile, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { definitionFromPreset, PRESETS, type PresetId } from '../src/planet/model/definition.ts';
 import { climateCells, growingWarmth, snowLineOf, SNOW_FLOOR } from '../src/terrain/mapcolour-climate.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 
@@ -50,4 +51,22 @@ test('a planet\'s climate picture: nothing grows without life or with thin air; 
   for (let c = 0; c < n; c++) bare.set([0.6, 0.3, 0.2], 3 * c);
   const pic = climatePictureOf(source({ bare, bareMean: [0.5, 0.4, 0.3] } as Partial<ClimateSource>), null, 32, 16);
   assert.ok(pic.rock && pic.rock[0] > 1.05 && pic.rock[1] < 0.9 && pic.rock[2] < 0.85, `redder than the mean: ${pic.rock?.slice(0, 3)}`);
+});
+
+test('satellite colours, planets: (D4015) a world of bare rock no climate has coloured keeps its own rock\'s colours', () => {
+  const rock = (Object.keys(PRESETS) as PresetId[]).filter((id) => ownRock(definitionFromPreset(id, 11)));
+  assert.deepEqual(rock.sort(), ['airless', 'hothouse', 'lava', 'scorched']);
+  // By what the planet is, not by its name: the Earth-like one without its air.
+  const def = definitionFromPreset('earthlike', 11);
+  def.atmosphere.pressureBar = 0.001;
+  assert.equal(ownRock(def), true);
+});
+
+test('(D4018) while a planet\'s colours are worked out, a dead or frozen world is not tinted in an Earth\'s greens', () => {
+  const by = Object.fromEntries((Object.keys(PRESETS) as PresetId[]).map((id) => [id, tintsMeanwhile(definitionFromPreset(id, 11))]).filter(([, p]) => p));
+  assert.deepEqual(by, { inactive: 'moon', airless: 'moon', frozen: 'ice', hothouse: 'volcanic', scorched: 'volcanic', lava: 'volcanic' });
+  // An Earth-like world with its seas and nothing growing: sand, and its seas blue.
+  const def = definitionFromPreset('earthlike', 11);
+  def.life.vegetation = 'none';
+  assert.equal(tintsMeanwhile(def), 'desert');
 });

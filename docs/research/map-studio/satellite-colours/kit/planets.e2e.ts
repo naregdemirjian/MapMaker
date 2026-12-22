@@ -88,6 +88,16 @@ try {
     console.log(`history ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     await shoot('sim', [['world', 10, 15, 0], ['mid', 20, 30, 2.5]]);
   });
+  // (D4016) Other kinds of worlds, by their presets' names: PRESETS=lava,airless,scorched,hothouse
+  for (const preset of (process.env.PRESETS ?? '').split(',').filter(Boolean)) await h.step(`A simulated planet: ${preset}`, async () => {
+    await page.evaluate((preset) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, preset, m.bench.planet.newDefinition(preset, 11)));
+      s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
+    }, preset);
+    await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });
+    await shoot(preset, [['world', 10, 15, 0]]);
+  });
   await h.finish();
 } catch (e) {
   await h.finish(e);
