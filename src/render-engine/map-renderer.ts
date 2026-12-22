@@ -43,6 +43,7 @@ import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../presentation/sequence.ts';
+import { inTurn, filmProgress } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -357,6 +358,10 @@ export interface ShotTransitionOptions {
   terrain?: number;
   /** Screen seconds since the frame that showed instant t (Infinity if before the shot). */
   secondsSince: (t: Instant) => number;
+  /** Timed by the planner of border moves (D9002): each change has arrived when the change that follows on from it sets off. */
+  inTurn?: boolean;
+  /** Screen seconds from this frame to the film's last frame (the planner: a move has arrived by then); absent: no end to mind. */
+  secondsToEnd?: number;
 }
 
 /** The events with a transition look of their own (D137), by id: the look's id. Worked out once per state of the events. */
@@ -4239,7 +4244,25 @@ export class MapRenderer {
       }
       return sp;
     };
-    const progressOf = (a: Assignment): number => shotProgress(a, t, o, own(a));
+    // (D9002, border moves) A film timed in turn: the planner says how far each change has come, so that it has
+    // arrived when the change that follows on from it sets off, and by the film's last frame.
+    const turn = inTurn(o.inTurn);
+    const planned = (a: Assignment, seconds: number): number => {
+      const next = engine.followerOf(spaceId, layerId, a);
+      return filmProgress(seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+    };
+    const progressOf = (a: Assignment): number => {
+      if (!turn) return shotProgress(a, t, o, own(a));
+      const ownS = own(a);
+      if (ownS && ownS > 0) return planned(a, ownS);
+      if (o.timing === 'event' && compare(a.end, a.t) > 0) {
+        // Through its event: a stage until the next step of its advance; a length set by hand as it is.
+        let end = a.end;
+        if (!a.transition?.byHand) { const next = engine.followerOf(spaceId, layerId, a); if (next && compare(next, a.t) > 0 && compare(next, end) < 0) end = next; }
+        return diffMs(a.t, t) / Math.max(1, diffMs(a.t, end));
+      }
+      return planned(a, Math.max(1e-3, o.seconds));
+    };
     /** How far a change has come when it must be over by `next` (its progress `p` otherwise). */
     const endingBy = (a: Assignment, next: Instant, p: number): number => {
       const ownS = own(a);
@@ -4296,9 +4319,12 @@ export class MapRenderer {
         // Its land changing hands again before this animation would end (maps of years close together, a
         // shot's whole history at a few years a second): it ends then, so that the next change starts from
         // all of it instead of what it had not reached jumping to its end.
-        if (e.next === undefined) e.next = engine.nextHandover(spaceId, layerId, e.faces, e.a.t, e.a.value);
-        if (e.next) p = endingBy(e.a, e.next, p);
-        if (!(p >= 0 && p < 1)) continue;
+        // (In turn, D9002: the planner has minded what follows already.)
+        if (!turn) {
+          if (e.next === undefined) e.next = engine.nextHandover(spaceId, layerId, e.faces, e.a.t, e.a.value);
+          if (e.next) p = endingBy(e.a, e.next, p);
+          if (!(p >= 0 && p < 1)) continue;
+        }
         // (A change recorded with an animation of its own keeps it when its event takes its own time.)
         const tspec = own(e.a) && e.a.transition ? e.a.transition : specOf(e.a);
         for (let i = 0; i < e.faces.length; i++) {

@@ -1,24 +1,24 @@
-376 scenarios (76 named, 300 by lot), measured in 158 s.
+376 scenarios (76 named, 300 by lot), measured in 148 s.
 
 | Rule | Broken in | Kept in | Not judged |
 |---|---|---|---|
-| 1 no jump | 138 | 229 | 9 |
-| 2 starts at the border | 111 | 208 | 57 |
-| 3 arrived before the next | 205 | 95 | 76 |
-| 4 only forward | 53 | 314 | 9 |
+| 1 no jump | 137 | 230 | 9 |
+| 2 starts at the border | 113 | 210 | 53 |
+| 3 arrived before the next | 182 | 89 | 105 |
+| 4 only forward | 52 | 315 | 9 |
 | 5 at rest, the record | 2 | 374 | 0 |
 | 6 one routine | 104 | 272 | 0 |
-| 7 clicked is seen | 179 | 22 | 175 |
+| 7 clicked is seen | 178 | 23 | 175 |
 
-Scenarios that break at least one rule: 301 of 376. Rule 3 where no length is set by hand: broken in 161 of 225 judged.
+Scenarios that break at least one rule: 299 of 376. Rule 3 where no length is set by hand: broken in 139 of 199 judged.
 
-A frame of the Whole-history film of the named scenarios together (219 changes, 1920 × 1080, in the test browser without a graphics card): 39 ms on average, 101 ms at most, over 64 frames.
+A frame of the Whole-history film of the named scenarios together (219 changes, 1920 × 1080, in the test browser without a graphics card): 34 ms on average, 92 ms at most, over 64 frames.
 
 | Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
 | Fault: Four steps of one advance, stages of one event (picture 1) | · | **X** | **X** | · | · | · | **X** |
 | Fault: Four plain steps, every change animated, a slow film (picture 3) | · | **X** | **X** | · | · | **X** |  |
-| Fault: Four plain steps, every change animated, a fast film (picture 2) | · | **X** | **X** | · | · | **X** |  |
+| Fault: Four plain steps, every change animated, a fast film (picture 2) | · | **X** |  | · | · | **X** |  |
 | Fault: A slow change cut into by a later one (picture 4) (by hand) | **X** | · | **X** | **X** | · | **X** | **X** |
 | Fault: The next step drawn overlapping the one before (picture 5) (by hand) | **X** | **X** | **X** | **X** | · | · | **X** |
 | Fault: The user's example: two changes on one day, one longer (by hand) | · | · |  | · | · | **X** | **X** |
@@ -80,7 +80,7 @@ A frame of the Whole-history film of the named scenarios together (219 changes, 
 | How it moves: A film that dissolves every change | · |  | **X** | · | · | · |  |
 | Clock: A film that eases in and out | · | **X** | **X** | · | · | **X** |  |
 | Clock: A film that holds on its first frame, then jumps | · | **X** | **X** | · | · | **X** |  |
-| Clock: Centuries a second | · | **X** | **X** | · | · | · |  |
+| Clock: Centuries a second | · | **X** |  | · | · | · |  |
 | Clock: A film whose frames fall exactly on the changes' dates | **X** | **X** | **X** | · | · | **X** |  |
 | Clock: A day a second | · | · | · | · | · | · |  |
 | Clock: A day a second, stages of one event | · | **X** | **X** | · | · | · |  |
@@ -92,7 +92,7 @@ A frame of the Whole-history film of the named scenarios together (219 changes, 
 | Editing: The event's end moved before its last stage is done | · | **X** | **X** | · | · | · | **X** |
 | Editing: A step put in, then undone | · | **X** | **X** | · | · | · | **X** |
 | Editing: The next step moved before a set arrival (by hand) | · | · | **X** | · | · | **X** | **X** |
-| By lot: 300 scenarios, broken in | 121 | 80 | 158 | 43 | 0 | 78 | 147 |
+| By lot: 300 scenarios, broken in | 120 | 82 | 137 | 42 | 0 | 78 | 146 |
 
 X: broken · a dot: kept · empty: not judged (nothing in the scenario for the rule to judge).
 
@@ -111,12 +111,10 @@ What each breaks, in the named scenarios:
   - rule 3: film, every change animated: 45% of W's move of day 60 not arrived when the next sets off on day 90
   - rule 6: film, every change animated: 4.7 square degrees differ drawn after other frames (going backward)
 - **Four plain steps, every change animated, a fast film (picture 2)**
-  - rule 3: film, every change animated: 100% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 2: film, every change animated: W's move of day 30 starts 2.0° from the land it shows as its own
-  - rule 3: film, every change animated: 100% of W's move of day 30 not arrived when the next sets off on day 60
   - rule 2: film, every change animated: W's move of day 60 starts 4.0° from the land it shows as its own
-  - rule 3: film, every change animated: 100% of W's move of day 60 not arrived when the next sets off on day 90
   - rule 2: film, every change animated: W's move of day 90 starts 6.0° from the land it shows as its own
+  - rule 6: film, every change animated: 4.8 square degrees differ drawn after other frames (going backward)
 - **A slow change cut into by a later one (picture 4)**
   - rule 1: standing on dates: 14.8 square degrees change owner in no time
   - rule 3: standing on dates: 49% of E's move of day 0 not arrived when the next sets off on day 60
@@ -134,8 +132,8 @@ What each breaks, in the named scenarios:
   - rule 7: standing on dates: a click answers another owner than the picture over 11.6 square degrees
 - **The user's example, the longer one overruled by a change that comes sooner**
   - rule 1: standing on dates: 13.9 square degrees change owner in no time
-  - rule 3: standing on dates: 25% of W's move of day 0 not arrived when the next sets off on day 45
-  - rule 4: standing on dates: 11% of W's move of day 0 turns back after it was taken
+  - rule 3: standing on dates: 49% of W's move of day 0 not arrived when the next sets off on day 45
+  - rule 4: standing on dates: 23% of W's move of day 0 turns back after it was taken
   - rule 6: standing on dates: 7.2 square degrees differ drawn after other frames (going backward)
   - rule 7: standing on dates: a click answers another owner than the picture over 11.6 square degrees
 - **One change, three gainers (found by reading: one front for all)**
@@ -224,14 +222,16 @@ What each breaks, in the named scenarios:
   - rule 3: standing on dates: 58% of W's move of day 30 not arrived when the next sets off on day 60
   - rule 7: standing on dates: a click answers another owner than the picture over 10.0 square degrees
 - **A pincer: from both sides, the middle last**
-  - rule 3: film, every change animated: 36% of W's move of day 0 not arrived when the next sets off on day 30
+  - rule 3: film, every change animated: 37% of W's move of day 0 not arrived when the next sets off on day 30
+  - rule 3: film, every change animated: 35% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 2: film, every change animated: W's move of day 30 starts 0.7° from the land it shows as its own
   - rule 6: film, every change animated: 10.0 square degrees differ drawn after other frames (going backward)
 - **A pocket that falls last**
   - rule 3: film, every change animated: 44% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 6: film, every change animated: 4.4 square degrees differ drawn after other frames (going backward)
 - **Several pieces in one change, then the land between**
-  - rule 3: film, every change animated: 36% of W's move of day 0 not arrived when the next sets off on day 30
+  - rule 3: film, every change animated: 38% of W's move of day 0 not arrived when the next sets off on day 30
+  - rule 3: film, every change animated: 34% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 6: film, every change animated: 3.8 square degrees differ drawn after other frames (going backward)
 - **Land with a hole**
   - rule 3: standing on dates: 46% of W's move of day 0 not arrived when the next sets off on day 45
@@ -260,11 +260,11 @@ What each breaks, in the named scenarios:
   - rule 2: film, every change animated: W's move of day 20 starts 2.7° from the land it shows as its own
 - **Strips two rows deep, the lower row a step behind**
   - rule 3: film, every change animated: 94% of W's move of day 0 not arrived when the next sets off on day 15
-  - rule 3: film, every change animated: 94% of W's move of day 15 not arrived when the next sets off on day 30
+  - rule 3: film, every change animated: 44% of W's move of day 15 not arrived when the next sets off on day 45
   - rule 2: film, every change animated: W's move of day 30 starts 0.9° from the land it shows as its own
   - rule 3: film, every change animated: 99% of W's move of day 30 not arrived when the next sets off on day 45
   - rule 2: film, every change animated: W's move of day 45 starts 0.9° from the land it shows as its own
-  - rule 3: film, every change animated: 97% of W's move of day 45 not arrived when the next sets off on day 60
+  - rule 3: film, every change animated: 45% of W's move of day 45 not arrived when the next sets off on day 75
 - **The loser takes it back**
   - rule 1: film, every change animated: 2.7 square degrees change owner in no time
   - rule 4: film, every change animated: 23% of W's move of day 0 turns back after it was taken
@@ -300,8 +300,8 @@ What each breaks, in the named scenarios:
 - **An expansion from a place, then the next step**
   - rule 3: standing on dates: 56% of W's move of day 0 not arrived when the next sets off on day 45
 - **Two dissolves in turn**
-  - rule 3: standing on dates: 51% of W's move of day 0 not arrived when the next sets off on day 45
-  - rule 7: standing on dates: a click answers another owner than the picture over 7.8 square degrees
+  - rule 3: standing on dates: 55% of W's move of day 0 not arrived when the next sets off on day 45
+  - rule 7: standing on dates: a click answers another owner than the picture over 8.4 square degrees
 - **Two fades in turn**
   - rule 7: standing on dates: a click answers another owner than the picture over 19.2 square degrees
 - **A fade overlapped by a front**
@@ -310,8 +310,8 @@ What each breaks, in the named scenarios:
   - rule 7: standing on dates: a click answers another owner than the picture over 14.2 square degrees
 - **A film that dissolves every change**
   - rule 3: film, every change animated: 44% of W's move of day 0 not arrived when the next sets off on day 30
-  - rule 3: film, every change animated: 38% of W's move of day 30 not arrived when the next sets off on day 60
-  - rule 3: film, every change animated: 33% of W's move of day 60 not arrived when the next sets off on day 90
+  - rule 3: film, every change animated: 45% of W's move of day 30 not arrived when the next sets off on day 60
+  - rule 3: film, every change animated: 49% of W's move of day 60 not arrived when the next sets off on day 90
 - **A film that eases in and out**
   - rule 3: film, every change animated: 73% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 2: film, every change animated: W's move of day 30 starts 1.3° from the land it shows as its own
@@ -325,11 +325,8 @@ What each breaks, in the named scenarios:
   - rule 2: film, every change animated: W's move of day 90 starts 1.1° from the land it shows as its own
   - rule 6: film, every change animated: 4.7 square degrees differ drawn after other frames (going backward)
 - **Centuries a second**
-  - rule 3: film, every change animated: 100% of W's move of day 0 not arrived when the next sets off on day 30
   - rule 2: film, every change animated: W's move of day 30 starts 2.0° from the land it shows as its own
-  - rule 3: film, every change animated: 100% of W's move of day 30 not arrived when the next sets off on day 60
   - rule 2: film, every change animated: W's move of day 60 starts 4.0° from the land it shows as its own
-  - rule 3: film, every change animated: 100% of W's move of day 60 not arrived when the next sets off on day 90
   - rule 2: film, every change animated: W's move of day 90 starts 6.0° from the land it shows as its own
 - **A film whose frames fall exactly on the changes' dates**
   - rule 1: film, every change animated: 10.0 square degrees change owner in no time

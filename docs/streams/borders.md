@@ -14,6 +14,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   shifts and transitions · steps 0 and 1"). **Still waits for the user**: whether films and changes made before take
   the new timing by themselves. Until they say: what is made from now on takes it, what was made before stays as it
   was, with a switch to turn it on (the safe side of "kept things never change by themselves").
+- 22 December 2026, **steps 0 and 1 are built** (D9001, D9002): the yardstick (376 scenarios, 3 minutes) and the
+  planner's timing. A change made now, and a film made now, arrive before the next one sets off; what was made
+  before is drawn as it was, with a checkbox in the film's Transitions. **Still waits for the user**: whether what was
+  made before takes the new timing by itself (one line: `KEPT_TAKE_THE_NEW_TIMING`). **Next**: step 2 of the plan.
 
 ## What the user asked for
 
@@ -84,5 +88,13 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   lower one out by hand).
 - History's Play runs at 5 years of story a second on Earth maps (`playRate`; only the star maps' timeline offers a
   choice). Star maps have their own routine and a map-wide setting for how changes move (`star-borders/`, area 6).
+- **The yardstick** (D9001): `node --disable-warning=ExperimentalWarning e2e/border-moves.e2e.ts` after a build, 3
+  minutes; `--before` plays everything with the old timing, `--only=<part of a name>` one scenario, `--keep` keeps
+  the score. Run it before and after every step. Dissolves are drawn by lot anew every run: a mark beside one wavers.
+- **The timing is in `src/domain/border-moves.ts`** (D9002): who follows on from whom, a film's lengths, a stage's
+  arrival. The engine's `followerOf` answers for any change; `planStages` sets the stages' ends. A stage in an event
+  without an end still happens at once.
+- **Step 1's pictures**: `docs/research/borders/photos-step1.e2e.ts` (before beside after in one run: a change or a
+  film with `inTurn: false` beside one with `true`).
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.

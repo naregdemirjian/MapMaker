@@ -9,6 +9,7 @@ import { eventsHere } from '../events-here.ts';
 import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
+import { inTurn } from '../../domain/border-moves.ts';
 import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
 import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
@@ -446,6 +447,8 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           {tr.mode !== 'instant' && <>
             <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: t })} />
             <label className="check"><input type="checkbox" checked={tr.restyleRecorded} onChange={(e) => setTr({ restyleRecorded: e.target.checked })} data-testid="transition-restyle" /> Also restyle changes that have their own animation</label>
+            {/* (D9002, border moves) */}
+            <label className="check" title="A change this shot animates is done when the change that follows on from it starts, and by the shot's last frame."><input type="checkbox" checked={inTurn(tr.inTurn)} onChange={(e) => setTr({ inTurn: e.target.checked })} data-testid="transition-in-turn" /> Each change arrives before the next one sets off</label>
             {(tr.mode === 'all' || tr.restyleRecorded) && <>
               <label>Style<select value={tr.style} onChange={(e) => setTr({ style: e.target.value as ShotTransitions['style'], look: 'custom' })} data-testid="transition-style-shot">
                 <option value="border">Advancing front</option>
