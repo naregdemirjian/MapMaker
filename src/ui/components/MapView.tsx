@@ -33,6 +33,7 @@ import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { mapPicture, shotPicture } from '../plan/picture.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -2748,6 +2749,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
+      {!lookOnly && !presentation && !side && <ChangeOnMap pic={planPic} view={view} w={size.w} h={size.h} clip={planEdge} />}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}

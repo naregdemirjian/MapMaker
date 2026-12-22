@@ -164,7 +164,7 @@ test('put in order; the groups along the top; two layouts of the same shape', ()
 });
 
 // (D501) Room for the work: a side column folds to a thin strip, kept with the layout; a panel asked for unfolds it.
-import { foldNode, unfoldFor } from '../src/ui/shell/dock.ts';
+import { foldNode, heightOf, unfoldFor, withHeight } from '../src/ui/shell/dock.ts';
 import { cleanDocks, defaultDock, homeDock } from '../src/ui/shell/studios.ts';
 
 test('a side column folds and opens again; the map\'s column never folds; a panel asked for opens its column', () => {
@@ -181,6 +181,15 @@ test('a side column folds and opens again; the map\'s column never folds; a pane
   assert.deepEqual(visiblePanels(kept), ['tools', 'viewer', 'timeline']);
   assert.deepEqual(visiblePanels(unfoldFor(kept, 'areas')), ['tools', 'layers', 'viewer', 'timeline'], 'a panel asked for: its column opens');
   assert.deepEqual(visiblePanels(activate(kept, idOf(kept, 'areas'), 'areas')), ['tools', 'areas', 'viewer', 'timeline'], 'brought to the front: open');
+});
+
+test('a panel\'s own height, read and set (D677): History\'s timeline folded to a line and back, or floating', () => {
+  const first = defaultDock('history'), low = withHeight(first, 'timebar', 84);
+  assert.deepEqual([heightOf(first, 'timebar'), heightOf(low, 'timebar'), heightOf(withHeight(low, 'timebar', 300), 'timebar')], [334, 84, 300]);
+  assert.ok(sameShape(low, first), 'nothing else changes');
+  assert.equal(heightOf(first, 'properties'), 0, 'a column over the whole height has none of its own');
+  const floating = floatPanel(first, 'timebar', { x: 100, y: 100, w: 700, h: 260 });
+  assert.deepEqual([heightOf(floating, 'timebar'), heightOf(withHeight(floating, 'timebar', 84), 'timebar')], [260, 84]);
 });
 
 test('the five lists at first (D674); the others open into the same group; an untouched old layout becomes the new', () => {
