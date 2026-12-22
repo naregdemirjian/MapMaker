@@ -6,9 +6,8 @@ what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS
 ## D13002: Many at once: a brushed attack as one thing with a look; thousands drawn on the graphics card (22 December 2026)
 
 **Why.** The user: "See how it would look if there were thousands going off at the same time ... Do this with all the
-different views"; "if multiple happen at the same time, for anything, it looks extremely repetitive"; their
-appearance "when a lot of them is happening, is a top priority". The plan's step 2. Step 1's 300 were weak: Realistic
-too quiet far out, Rings 300 like circles, Symbol's signs piled up.
+different views"; many at once "looks extremely repetitive"; their appearance then "is a top priority". The plan's
+step 2. Step 1's 300 were weak: Realistic too quiet far out, Rings 300 like circles, Symbol's signs piled up.
 
 **What.**
 - **A brushed attack is one thing** (`src/domain/disaster-sets.ts`): the brush's three conditions carry one tag with
@@ -29,22 +28,20 @@ too quiet far out, Rings 300 like circles, Symbol's signs piled up.
 
 **Measured and seen** (test browser, Earth, 1,916 × 1,118; 300, 1,000 and 5,000 strikes on 130 cities and bases over
 six hours; pictures in `docs/research/disasters/overhaul/step-2/`).
-- Kept maps: `step-1/kept.mjs`, 13 photographs before and after the step the same to the pixel, a kept brushed
-  thousand among them. A film (`step-2/film.mjs`): five frames of 1,000 strikes made three times, the same to the
-  point (a fault found by it and mended: the first frame after a change of size read the wrong picture).
+- Kept maps (`step-1/kept.mjs`): 13 photographs before and after the same to the pixel, a kept brushed thousand
+  among them. A film (`step-2/film.mjs`): five frames of 1,000 strikes made three times, the same to the point.
 - Our drawing a frame, software graphics (marks 60 and 120 ms): **1,000**: Symbol 20 to 34 ms, Realistic 22 to 45,
   Rings 19 to 42, close in with the screen covered 74 (misses by 14). **5,000**: Symbol 24 to 50, Realistic 25 to 83,
-  Rings 18 to 89. Of it our own counting 1 to 3 ms; the rest is the software card filling and handing over the
-  picture. On the user's computer (marks 4 and 8 ms): a guess that it passes, not measurable here.
-- A look given to 5,000: 10 to 13 ms. In the interface: brushed, chosen, a look pressed, one undo
-  (`step-2/ui.mjs`). `npm test` 1,738 pass; type check; build.
+  Rings 18 to 89. Our own counting is 1 to 3 ms of it, the rest the software card's filling. On the user's
+  computer (marks 4 and 8 ms): a guess that it passes, not measurable here.
+- A look given to 5,000: 10 to 13 ms; brushed, chosen, a look, one undo in the interface (`step-2/ui.mjs`).
+  `npm test` 1,804 pass (the joined copy taken in); type check; build.
 
 **Tried and not kept.** Canvas 2D for thousands (20 to 44 ms at 300). Rings far out as a mark each. The summed
-layers laid over the whole screen (85 to 107 ms: now only where stamps reach).
+layers over the whole screen (85 to 107 ms: now only where stamps reach).
 
-**Not done, known.** A strike cannot be taken out of an attack; its strikes are air bursts and get no names; a
-picture wider than 4,096 points is drawn softer; with smoke and fallout at 1,000 a frame was 100 to 137 ms from
-country size inwards. The globe keeps its picture after a look is changed while it is open (the globe's own).
+**Not done, known.** A strike cannot be taken out of an attack; its strikes are air bursts, unnamed; with smoke
+and fallout 1,000 took 100 to 137 ms close in; the globe keeps its picture after a look is changed while open.
 
 ## D13001: The nuclear strike's ready-made looks: Symbol, Realistic, Rings; their settings; the editing place (22 December 2026)
 
