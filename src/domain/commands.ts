@@ -164,7 +164,8 @@ export function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: B
   tx.insert('map_space', {
     id: spaceId, name, kind: flat ? 'plane' : 'sphere', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null,
     root_face: root, sort_order: w.all('map_space').length,
-    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm } : { projection: 'equirectangular', basemap }),
+    // (D9006, border moves) A map made from now on: History's Play moves its plain changes (ui/border-play.ts).
+    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm } : { projection: 'equirectangular', basemap, borderMoves: { play: true } }),
   });
   tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
   tx.insert('layer', {
@@ -2349,6 +2350,19 @@ export function retimeEvents(world: World, list: Retimed[], label: string): Comm
       tx.update('effect', { ...ef, at_day: d, at_ms: ms });
     }
   });
+}
+
+/** (D677) Whether changes can be given other dates apart from their event: each has one of its own, and is no step of a border's shifts. */
+export const datedApart = (world: World, ids: string[]): boolean => ids.length > 0 && ids.every((id) => {
+  const f = world.get('effect', id), i = parseJSON<{ op?: string; shifts?: unknown }>(f?.intent ?? '', {});
+  return !!f && f.at_day !== null && i.op !== 'shift' && !i.shifts;
+});
+/** (D677) Changes with dates of their own (made without an event, or at a moment within a long one) moved in time as `by` says, their events left where they are. One undo step. */
+export function redateChanges(world: World, ids: string[], by: (t: Instant) => Instant, label: string): CommandResult {
+  if (!datedApart(world, ids)) throw new Error('These changes have no date of their own: move their event.');
+  const rows = ids.map((id) => world.get('effect', id)!).map((f) => ({ f, at: toStore(by(fromStore(f.at_day!, f.at_ms ?? 0))) }));
+  for (const { f, at } of rows) recordable(world, f.event_id, at);
+  return run(world, label, (tx) => { for (const { f, at } of rows) tx.patch('effect', f.id, { at_day: at[0], at_ms: at[1] }); });
 }
 
 /** Dates moved by the time from `a` to `b`, exactly (D245). */

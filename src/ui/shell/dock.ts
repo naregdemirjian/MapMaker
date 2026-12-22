@@ -276,6 +276,22 @@ export function resetSizesAt(l: DockLayout, splitId: string, index: number, ...o
   return withRoot(l, normalize(root));
 }
 
+/** (D677) How high the part of a column with a panel in it is (0: it has no height of its own), and that part made as high as said (a floating window: as high). */
+export function heightOf(l: DockLayout, panel: PanelId): number {
+  let size = l.floats.find((f) => f.panels.includes(panel))?.h ?? 0;
+  mapNode(l.root, (n) => { const c = n.kind === 'split' && n.dir === 'col' ? n.children.find((x) => contains(x, panel)) : null; if (c && c.size > 0 && !size) size = c.size; return n; });
+  return size;
+}
+export function withHeight(l: DockLayout, panel: PanelId, size: number): DockLayout {
+  let done = false;
+  const root = mapNode(l.root, (n) => {
+    if (done || n.kind !== 'split' || n.dir !== 'col' || !n.children.some((c) => c.size > 0 && contains(c, panel))) return n;
+    done = true;
+    return { ...n, children: n.children.map((c) => (contains(c, panel) ? { ...c, size } : c)) };
+  });
+  return { root, floats: l.floats.map((f) => (f.panels.includes(panel) ? { ...f, h: Math.max(MIN_H, size) } : f)) };
+}
+
 /** Every panel in a node. */
 const panelsIn = (n: DockNode): PanelId[] => [...stacks(n)].flatMap((st) => st.panels);
 

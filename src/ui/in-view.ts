@@ -24,6 +24,8 @@ export interface InView {
   features: Set<string>;
   /** Whether an event changes something in view. */
   event(id: string): boolean;
+  /** (D677) Whether a parcel of the ground is in view; the same one while the map stays where it is, whatever the date. */
+  parcel(face: number): boolean;
 }
 
 /** Whether the map viewed is one that is looked at in parts (not the stars, nor the small map of the Timeline). */
@@ -63,8 +65,12 @@ function outlineOf(arr: Arrangement, face: number): Outline {
   return out;
 }
 
-function lookAt(world: World, spaceId: string, t: Instant, pic: Picture, key: string): InView {
-  const engine = store.engine!, arr = world.arrangement(spaceId), layers = world.rows('layer').filter((l) => l.space_id === spaceId && !!l.visible), { width: w, height: h } = pic;
+/** The ground in view: which places and which parcels of it. */
+interface Ground { key: string; seen(p: At): boolean; places: At[]; parcel(f: number): boolean }
+let ground: Ground | null = null;
+function groundIn(world: World, spaceId: string, pic: Picture): Ground {
+  const arr = world.arrangement(spaceId), { width: w, height: h } = pic, key = `${world.serial}|${spaceId}|${arr.revision}|${w}x${h}|${pic.key}`;
+  if (ground?.key === key) return ground;
   const seen = (p: At): boolean => { const q = pic.on(p); return !!q && q[0] >= 0 && q[1] >= 0 && q[0] <= w && q[1] <= h; };
   // Some places all over the view, and a cap of the sphere round them all: what lies outside it need not be looked at.
   const places: At[] = [];
@@ -93,6 +99,11 @@ function lookAt(world: World, spaceId: string, t: Instant, pic: Picture, key: st
   // (No outline is in view where a single parcel fills it.)
   const middle = pic.at(w / 2, h / 2);
   if (middle && Math.abs(middle[1]) <= 90) parcels.set(arr.locate(lonLatToVec(middle[0], middle[1])), true);
+  return (ground = { key, seen, places, parcel });
+}
+
+function lookAt(world: World, spaceId: string, t: Instant, pic: Picture, key: string): InView {
+  const engine = store.engine!, layers = world.rows('layer').filter((l) => l.space_id === spaceId && !!l.visible), { seen, places, parcel } = groundIn(world, spaceId, pic);
   const countries = new Set<string>(), entities = new Set<string>(), features = new Set<string>();
   for (const l of layers) {
     if (l.kind === 'partition') { for (const [f, st] of engine.partitionState(spaceId, l.id, t)) if (st.value && !countries.has(st.value) && parcel(f)) countries.add(st.value); }
@@ -100,7 +111,7 @@ function lookAt(world: World, spaceId: string, t: Instant, pic: Picture, key: st
   }
   for (const c of engine.charactersAt(spaceId, t)) if (seen([c.lon, c.lat])) entities.add(c.entity);
   const events = new Map<string, boolean>();
-  return { key, countries, entities, features, event: (id) => { let is = events.get(id); if (is === undefined) events.set(id, (is = changes(world, spaceId, id, parcel, seen, places))); return is; } };
+  return { key, countries, entities, features, parcel, event: (id) => { let is = events.get(id); if (is === undefined) events.set(id, (is = changes(world, spaceId, id, parcel, seen, places))); return is; } };
 }
 /** Whether a line from one point to another goes through a picture `w` by `h`, neither end being on it. */
 function cuts(a: readonly [number, number], b: readonly [number, number], w: number, h: number): boolean {

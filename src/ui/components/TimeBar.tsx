@@ -1,5 +1,5 @@
-// History's compact time bar (S6, D244): one line of time under the map, as agreed in the drawing of the History
-// studio. Its row: the event what is drawn goes into (chosen here, or none), a new event, the date viewed with the steps
+// History's time bar (S6, D244; D677): high, it is History's timeline (HistoryTime.tsx); folded, and in Map Studio, one
+// line of time under the map. Its row: the event what is drawn goes into (chosen here, or none), a new event, the date viewed with the steps
 // to the changes before and after it and comparing two dates, playing history and its speed, and "Open Timeline".
 // Under it a strip: the changes near the date (ticks), the event recorded into (else the one chosen) as a bar with its
 // name, the date as a line. A click or a drag along it moves the date (drawn to the changes and the event's ends
@@ -7,6 +7,12 @@
 // about the pointer (Shift moves along), a double-click shows the whole history. Organising events is the Timeline
 // studio's work; this bar is for drawing at the right moment.
 import { chapterNow, fitChapter, fitWords, fitYears } from '../chapter.ts';
+import { newChapterAsked } from '../chapter-acts.ts';
+import { HistoryTime } from './HistoryTime.tsx';
+import { TIME_TALL } from '../shell/studios.ts';
+import { visiblePanels } from '../shell/dock.ts';
+import * as cmd from '../../domain/commands.ts';
+import { chapterTree, homeChapter } from '../../domain/chapters.ts';
 import { WorkYear } from './FlatBuild.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, useLive, store } from '../store.ts';
@@ -54,10 +60,31 @@ function RecordChooser() {
         <option value="">{rec ? 'Stop recording' : 'Record into…'}</option>
         {near.length ? <><optgroup label="Around the date viewed">{near.map(opt)}</optgroup><optgroup label="All, in order">{all.map(opt)}</optgroup></> : all.map(opt)}
       </select>
+      {rec && <RecordChapter event={rec.id} />}
       {rec && <FoldOut label="" up title="How long each change you record takes" testId="timebar-record-length"><RecordLengthControls /></FoldOut>}
       {rec && <button className="small tb-rec-stop" onClick={() => s.set({ recordEventId: null })} title={keyWords('Stop recording into this event (Ctrl+Shift+E)')} data-testid="record-stop">Stop</button>}
     </span>
   );
+}
+
+/** (D677) The chapter the event recorded into is in, and another chosen: where the project has chapters. */
+function RecordChapter({ event }: { event: string }) {
+  const w = useStore().world!, tree = chapterTree(w).filter((n) => !n.theme), home = homeChapter(w, event);
+  if (!tree.length) return null;
+  const choose = async (v: string) => {
+    const id = v === '+new' ? await newChapterAsked('') : v || null;
+    if (v !== '+new' || id) store.execute((wd) => cmd.moveToChapter(wd, [event], id));
+  };
+  return <>
+    <span className="tb-rec-label">in</span>
+    <span className="tb-rec-chapter"><i style={{ background: home ? w.get('event_group', home)?.color ?? 'var(--muted)' : 'var(--muted)' }} />
+      <select value={home ?? ''} onChange={(e) => void choose(e.target.value)} onKeyDown={(e) => findByAnyWord(e, (v) => void choose(v))} aria-label="The chapter of the event recorded into" title="The chapter this event is in" data-testid="timebar-record-chapter">
+        <option value="">Unsorted</option>
+        {tree.map((n) => <option key={n.id} value={n.id}>{'\u00a0\u00a0'.repeat(n.depth)}{n.row.name}</option>)}
+        <option disabled>──────────</option>
+        <option value="+new">New chapter…</option>
+      </select></span>
+  </>;
 }
 
 /** (D537, history-24) What changes at each date of the strip, in a few words, worked out once per state of the history. */
@@ -320,18 +347,28 @@ function TimeStrip() {
   );
 }
 
+/** (D677) How much room its row has (while recording it holds more), as a class of its own: `mid` and `slim` leave words out, `tiny` what has another way too (styles.css). */
+const roomOf = (w: number, recording: boolean): string => { const i = (recording ? [890, 1235, 1375] : [775, 900, 1040]).filter((least) => w >= least).length; return `${recording ? 'rec ' : ''}${['slim tiny', 'slim', 'mid', 'wide'][i]}`; };
+
 export function TimeBar() {
-  const s = useStore();
+  const s = useStore(), box = useRef<HTMLDivElement>(null), [wide, setWide] = useState(1600), [high, setHigh] = useState(false);
+  // (D677) As high as a timeline it is one, lower a line of time.
+  useLayoutEffect(() => {
+    const el = box.current!, look = () => { setHigh(el.clientHeight >= TIME_TALL - 2); setWide(Math.floor(el.clientWidth / 20) * 20); }, ro = new ResizeObserver(look);
+    look(); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // (D518, journeys-16) With the full Timeline open above it, the bar keeps only its recording list and + Event: the
   // date, Play, speed and Compare are the Timeline's (it comes back whole when that panel is closed).
-  const full = s.pageNow() === 'history' && s.panelOpen('timeline');
+  const history = s.pageNow() === 'history', full = history && visiblePanels(s.dockNow()).includes('timeline'), tall = history && high && !full;
   // (D530, mapstudio-1) On Map Studio the date only: no recording into events (they are History's), and a small ▴ that
   // unfolds the full Timeline over the line.
   const studio = s.pageNow() === 'map';
+  const nearer = (f: number) => { const { start, end } = store.timeline, now = toApproxYear(store.time), at = now >= start && now <= end ? now : (start + end) / 2, a = at - (at - start) * f, b = at + (end - at) * f; if (b - a >= 1e-12 && b - a <= 5e13) store.set({ timeline: { start: a, end: b } }); };
   // (D539, history-121) Play first, then the date, as in the Timeline panel; (D537, history-27) the speed and the loop
   // in a ▾ beside Play; (history-122) the Timeline page reached without '↗' (it is a page, not a new window).
   return (
-    <div className="timebar" data-testid="timebar">
+    <div className={`timebar ${roomOf(wide, history && !!s.recordEventId)}`} ref={box} data-testid="timebar">
       <div className="tb-row">
         {!studio && <>
           <RecordChooser />
@@ -344,10 +381,16 @@ export function TimeBar() {
         {studio && <WorkYear />}
         <span className="spacer" />
         {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline"><Icon name="up" size={12} /> Timeline</button>}
-        <button className="small" onClick={() => s.jumpTo('timeline')} title="Events in order, their chapters and types, the table: the Timeline page" data-testid="open-timeline">Go to Timeline <Icon name="open" size={12} /></button>
+        {tall && <span className="tb-zoom">
+          <button className="small icon-only" onClick={() => nearer(1.4)} title="More years (the wheel over the timeline too)" aria-label="More years" data-testid="ht-out"><Icon name="minus" /></button>
+          <button className="small icon-only" onClick={() => nearer(1 / 1.4)} title="Fewer years, closer in" aria-label="Closer in" data-testid="ht-in"><Icon name="plus" /></button>
+        </span>}
+        <button className="small tb-go" onClick={() => s.jumpTo('timeline')} title="Go to Timeline: the events in order, their chapters and types, the table" data-testid="open-timeline"><span>Go to Timeline</span> <Icon name="open" size={12} /></button>
+        {history && <button className="small icon-only" onClick={() => s.foldTime(tall)} title={tall ? 'Fold the timeline to one line' : 'Open the timeline: the chapters, the events and the countries’ land'} aria-label={tall ? 'Fold the timeline' : 'Open the timeline'} aria-expanded={tall} data-testid="ht-fold"><Icon name={tall ? 'down' : 'up'} /></button>}
         </>}
       </div>
-      {!full && <div className="tb-strip-box">
+      {tall && <HistoryTime />}
+      {!full && !tall && <div className="tb-strip-box">
         <TimeStrip />
         {/* (D539, history-64) The whole history, said on the strip itself (a double-click does the same). */}
         <button className="tb-whole" onClick={fitYears} title={`${fitWords()} (or double-click the strip)`} data-testid="timebar-whole">{chapterNow() ? 'whole chapter' : 'whole history'}</button>

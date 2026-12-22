@@ -19,7 +19,7 @@ import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { type Engine, type Assignment, type CompiledTransition, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, add, addMs } from '../core-time/index.ts';
 import { E7, type Vec3 } from '../geo-kernel/vec.ts';
-import { inTurn } from '../domain/border-moves.ts';
+import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive } from '../domain/border-moves.ts';
 import { levelAt, insideAt, type FrontField, type FrontSource, type Rings } from './front-field.ts';
 import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 
@@ -35,6 +35,8 @@ export interface MoveClock {
   lengthKey(a: Assignment): string;
   /** The instant at which a change has come so far (0 to 1); absent: found by trying. */
   whenAt?(a: Assignment, raw: number): Instant | null;
+  /** (D9006) Whether a change arrives just as another sets off (the next step of its advance): the run goes straight on. */
+  flows?(p: Assignment, n: Assignment): boolean;
 }
 
 /** One move: the parcels one change gives one owner in one piece (`piece` −1: all of that owner's, pieces together). */
@@ -174,6 +176,8 @@ export function easeOf(kind: string | undefined, p: number): number {
   if (kind === 'smooth') return x * x * (3 - 2 * x);
   if (kind === 'in') return x * x;
   if (kind === 'out') return 1 - (1 - x) * (1 - x);
+  if (kind === 'setOff') return easeSetOff(x);
+  if (kind === 'arrive') return easeArrive(x);
   return x;
 }
 
@@ -181,6 +185,8 @@ function unease(kind: string | undefined, y: number): number {
   const v = Math.min(1, Math.max(0, y));
   if (kind === 'in') return Math.sqrt(v);
   if (kind === 'out') return 1 - Math.sqrt(1 - v);
+  if (kind === 'setOff') return uneaseSetOff(v);
+  if (kind === 'arrive') return uneaseArrive(v);
   if (kind !== 'smooth') return v;
   let lo = 0, hi = 1;
   for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (mid * mid * (3 - 2 * mid) < v) lo = mid; else hi = mid; }

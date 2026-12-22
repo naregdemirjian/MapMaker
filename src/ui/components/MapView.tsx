@@ -33,6 +33,7 @@ import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { mapPicture, shotPicture } from '../plan/picture.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { ChangeOnMap } from './ChangeOnMap.tsx';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
@@ -60,6 +61,7 @@ import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, mo
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
+import { borderPlay } from '../border-play.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { transitionOptions, drawShotOverlays, lookStyles, overlayKeepOut } from '../../presentation/export-driver.ts';
 import { finishLook } from '../../presentation/looks.ts';
@@ -603,6 +605,8 @@ export function MapView() {
   // (D7003) On the Looks page an event's change played on the map, in its look; or alone on the stage, the map not drawn.
   // (In Plan the map itself, at the date viewed.)
   const played = presentation || plan ? null : playedOnMap(s), covered = !presentation && !plan && stageShown(s);
+  // (D9006) While History plays, and for a moment after it stops, border moves are shown by Play's clock.
+  const bplay = shot || presentation || plan || played || lookOnly || side ? null : borderPlay(s);
   const time = shot ? timeAt(shot, s.shotFrame) : played?.t ?? s.time;
   /** (D668) With two dates side by side only the one viewed is drawn on: where the other begins. */
   const planEdge = s.compare.on && s.mode === 'world' ? (side ? frame.w : splitX) : null;
@@ -795,7 +799,7 @@ export function MapView() {
     // (scale-16) Off a shot, names keep clear of + − ⌂ in the map's corner (they half hid the names under them).
     const keepOut = overlaid && (namesOn || citiesOn) ? overlayKeepOut(looked, overlaid, s.shotFrame, time, frame.w, frame.h, view, s.engineFor(overlaid.branch)) : !shot && (namesOn || citiesOn) ? cornerKeepOut(wrapRef.current, canvasRef.current) : undefined;
     try {
-      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
+      const opts: RenderOptions = { passes, transparent: !!shot?.transparent, layerIds: layers, basemap, referenceBorders: !shot && s.referenceBorders, transitions: shot ? transitionOptions(shot, s.shotFrame) : played?.transitions ?? bplay?.transitions, mediaSeconds: shot ? s.shotFrame / shot.fps : played?.seconds ?? bplay?.seconds ?? 0, trails: !!shot?.trails, trailsSince: shot ? trailsStart(shot) : null, layout: { labels: namesOn && !namesHidden, cities: citiesOn }, moving: moving && vs.whileMoving === 'carry', holdNames: moving && vs.names === 'hold', fillAround, alsoAround: shot || side ? null : box.other, hurried, show, terrain, style: shotLook?.style, basemapStyle: shotLook?.basemap, keepOut, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? naming : null };
       s.renderer.render(ctx, view, planned?.world ?? looked, planned?.engine ?? (shot ? s.engineFor(shot.branch) : s.engine), s.spaceId, time, opts);
       planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts }) } : null, canvasRef);
       if (!shot && !plan && !lookOnly && !side) sawMoveNotes(s.renderer.lastMoveNotes);
@@ -2755,6 +2759,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!lookOnly && !presentation && !plan && !side && <><BorderMoveBox /><MovingStrip /></>}
+      {!lookOnly && !presentation && !side && <ChangeOnMap pic={planPic} view={view} w={size.w} h={size.h} clip={planEdge} />}
       {!lookOnly && <PlanOnMap pic={planPic} view={shot ? undefined : view} w={size.w} h={size.h} clip={planEdge} />}
       {(presentation || (!lookOnly && calm.adds)) && <PlanGuide pic={planPic} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}

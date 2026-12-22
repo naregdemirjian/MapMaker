@@ -346,7 +346,7 @@ function NodeView({ node, page, top, notes = null, inCol = false }: { node: Dock
   const share = pair && shrunk < 0 && hasLooks ? [3, 2] : [1, 1];
   const row = node.dir === 'row';
   // (shell-20, D553) A group of a column folded down to its row of tabs: the others take its room.
-  const shut = (c: DockNode) => !row && c.kind === 'stack' && canFoldGroup(c.panels, page) && store.groupShut(c.panels[0]);
+  const shut = (c: DockNode) => !row && c.kind === 'stack' && canFoldGroup(c.panels, page) && store.groupShut(c.panels[0]) && !(c.panels.length === 1 && c.panels[0] === 'timebar');
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
   const viewer = node.children.findIndex((c) => holds(c, VIEWER));
@@ -374,7 +374,8 @@ function NodeView({ node, page, top, notes = null, inCol = false }: { node: Dock
               <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
             </div>
             : <div className={`dock-cell${plan.cell(i)}`} data-least={least(c)}
-              style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c) }}>
+              // (D677) The timeline under the map: in a low window no more than half, however high it was made.
+              style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c), ...(!row && viewer >= 0 && viewer !== i && holds(c, 'timebar') ? { maxHeight: 'max(50%, 100% - 320px)' } : {}) }}>
               <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
             </div>}
         </Fragment>
@@ -483,7 +484,8 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
 function StackView({ s, page, top, inCol = false }: { s: DockStack; page: Page; top: boolean; inCol?: boolean }) {
   // (shell-20) Groups of a column fold down to their tabs; (shell-30, history-62) a panel alone in its group shows its
   // row (name, ≡, ×) only while the pointer is over it, laid over its top, unless folded.
-  const canShut = inCol && canFoldGroup(s.panels, page);
+  // ((D677) The time bar alone folds itself, to a line of time.)
+  const canShut = inCol && canFoldGroup(s.panels, page) && !(s.panels.length === 1 && s.panels[0] === 'timebar');
   const shut = canShut ? store.groupShut(s.panels[0]) : null;
   // (shell-30, D553) Only the map alone in its group shows its tab row under the pointer: over a list or Properties the
   // row would cover their own buttons at the top right (+ Map, + Layer, ☰), so they keep their row.
