@@ -8,13 +8,13 @@ import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
 import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
-import { surfaceField, surfaceAt, gridLines, type SurfaceField } from './flat-fine.ts';
+import { surfaceField, surfaceAt, gridLines, type SurfaceField } from '../domain/flat-surface.ts';
 import { gridStep } from '../domain/flat-marks.ts';
 import { indexOf, colLetter, type IndexEntry } from '../domain/flat-index.ts';
 import { slopeField, hachuresIn, hachureSpacing, hachureBlur, type SlopeField } from '../domain/flat-hachures.ts';
@@ -194,7 +194,7 @@ interface FineLine { level: number; path: Path2D; index: boolean }
 /** A part of the ground for the screen's pixels: `L` its fineness (2^(L/2) pixels a cell), `I`, `J` its place from the map's north-west corner. */
 interface FineTile { L: number; I: number; J: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; made: boolean; /** Pixels of it to draw again. */ dirty: CellBox | null; nodes: Float32Array | null; nodesOld: boolean; lines: Map<number, FineLine[]>; used: number }
 /** The near pictures of one map's ground in one look, kept while the look stays: where the heights change they are drawn again in part. */
-interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017) The finer heights it was drawn from. */ finer: Map<string, Float32Array> | null; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
 const boxJoin = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a || a[0] > a[2] || a[1] > a[3] ? b : !b || b[0] > b[2] || b[1] > b[3] ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
 /** The cells in which two grounds of the same size differ (null: none). */
 function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | null {
@@ -725,7 +725,7 @@ export class FlatPainter {
       pix(d, i * 4, v, sx, sy, sky ? sky[i] : 0, off ? off[i] : 0);
     } };
     // (D8015) Seen from near: a part of the picture for the screen's pixels, from the smooth surface through the heights
-    // (`flat-fine.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
+    // (`flat-surface.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
     // these pixels of it. Outside the map nothing.
     const xE = hs.x0 + cols * hs.cell, yS = hs.y0 - rows * hs.cell;
     gp.fine = (dd, n, X0, Y0, res, sub) => {
@@ -914,7 +914,7 @@ export class FlatPainter {
     const Ls = Math.max(3, Math.ceil(2 * Math.log2(ppc) - 1e-6)), L = Ls <= 4 ? Ls : Math.max(4, Ls - 2);
     if (!fs || fs.rest !== gp.rest) {
       if (fs?.timer) clearTimeout(fs.timer);
-      fs = { rest: gp.rest, gp, h: hs.h, liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
+      fs = { rest: gp.rest, gp, h: hs.h, finer: hs.fine?.tiles ?? null, liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
       this.fineSets.set(slot, fs);
     } else if (fs.gp !== gp) {
       // Other heights in the same look (a stroke begun or kept, Undo, another year): only where they differ, and where
@@ -922,7 +922,18 @@ export class FlatPainter {
       const d = differing(fs.h, hs.h, hs.cols);
       if (d && (d[2] - d[0] + 1) * (d[3] - d[1] + 1) > 0.6 * hs.cols * hs.rows) fs.tiles.clear();
       else { const kept = strokeKept(); this.fineDirty(fs, hs, d, hs.live ? 2 : gp.reach); if (fs.wasLive && !hs.live && kept && kept.h === fs.h) this.fineDirty(fs, hs, kept.box, gp.reach); }
-      fs.gp = gp; fs.h = hs.h; fs.wasLive = !!hs.live; fs.liveN = -1;
+      // (D8017) And where the finer heights differ: within each of their tiles, the part that changed.
+      const fa = fs.finer, fb = hs.fine?.tiles ?? null;
+      if (fa !== fb && fs.tiles.size) {
+        const F = hs.fine?.f ?? 8, T = FLAT_TILE, none = new Float32Array(T * T);
+        for (const k of new Set([...(fa?.keys() ?? []), ...(fb?.keys() ?? [])])) {
+          const a = fa?.get(k) ?? none, b = fb?.get(k) ?? none, df = differing(a, b, T);
+          if (!df) continue;
+          const [i, j] = k.split(':').map(Number);
+          this.fineDirty(fs, hs, [(i * T + df[0]) / F, (j * T + df[1]) / F, (i * T + df[2] + 1) / F - 1, (j * T + df[3] + 1) / F - 1], 0.5);
+        }
+      }
+      fs.gp = gp; fs.h = hs.h; fs.finer = fb; fs.wasLive = !!hs.live; fs.liveN = -1;
     }
     if (hs.live && fs.liveN !== hs.live.n) {
       this.fineDirty(fs, hs, fs.liveN === hs.live.n - 1 ? hs.live.box : hs.live.all, 2);

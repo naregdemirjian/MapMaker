@@ -1,7 +1,7 @@
-// (D8015) The smooth surface over a flat map's heights, for the view from near (`render-engine/flat-fine.ts`).
+// (D8015) The smooth surface over a flat map's heights, for the view from near (`domain/flat-surface.ts`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { surfaceField, surfaceAt, gridLines } from '../src/render-engine/flat-fine.ts';
+import { surfaceField, surfaceAt, gridLines } from '../src/domain/flat-surface.ts';
 import type { Heights } from '../src/domain/flat-ground.ts';
 
 function ground(cols: number, rows: number, cell: number, f: (x: number, y: number) => number): Heights {

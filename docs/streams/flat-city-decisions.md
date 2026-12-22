@@ -192,3 +192,41 @@ from near they were plain to see; from afar they showed as blocky ranges.
   and the share of land the same to a few in 100; "Open ground" spreads a third less (52 for 78 m). 208 tests pass.
 - **Not done**: land kept before keeps its squares (to lose them a start is made anew). The cell-to-cell jags
   along steep crests remain in the heights (the near drawing evens them).
+
+## D8017: finer heights where you work from near (22 December 2026)
+
+Step 9, part two. A flat map's ground is a million cells whatever its size (500 m a cell on a region of 500 × 350
+km). A brush smaller than a few cells could only make blobs of the cells' size, however near the view.
+
+- **Numbers first.** Finer cells for the whole map: 8 times finer is 45 million cells (180 MB of heights, some
+  540 MB while a stroke is drawn, 240 MB saved): no. 2.5 times finer is 6 times the cells, everything on the whole
+  map 6 times slower, for little gain: no. **Finer only where worked, in tiles: yes.** A tile is 22 KB kept (44 KB
+  in the project's file); tried in the app with 1,000 tiles laid in (all of 125 × 125 km of a region worked finely):
+  the project's file 52 MB for 8, memory the same, the heights made again in 25 ms as before.
+- **Built**: seen from near (a cell 6 pixels wide and more, about 4 wheel notches in on a region) with a brush
+  under 4 cells in radius, a stroke works on cells **8 times finer** over the part in view. Kept, it is shared out:
+  each cell of the map takes the mean of what was added over it (so from afar, and for waters, the 3D view and
+  what is sent out, the change is there as far as cells hold it); the finer cells keep the rest. The surface drawn
+  from near (D8015) is the cells' surface and the finer cells' laid over it, as smooth. Every brush works so.
+  A wide brush, a view from afar, or a stroke "from a year" work on the map's cells, as they always did.
+- **Kept how**: rows of the ground's own table under the map's name with an ending of their own (as the ground by
+  year is): **no change of the project's format**, older projects open as they are, a map never worked finely holds
+  nothing new and its land is the same to the metre. They are copied and deleted with the map and go into a
+  start saved of it. A fine stroke is one step of Undo.
+- **Checked in the app** (`kit/tour13.mjs`; `built/finer-near-*.jpg`): the same three strokes (a ring, a zigzag
+  cut, a row of hills) before and now, at 8 notches, on Island 500 × 350 km, Landscape 40 × 30 and 4 × 3 km and a
+  city map; from 4 notches, from afar, in Light terrain; after Undo and Redo and after the project is closed and
+  opened: the same heights to the thousandth of a metre. Speeds (Island region, test browser): drawing a fine
+  stroke 17 ms a frame (33 at most); letting go 0.12 to 0.21 s; the press that begins one about 50 ms; moving,
+  zooming, a wide live stroke and its letting go as before D8017 (`kit/tour11.mjs`: 17, 17 and 13 ms a frame,
+  0.16 s). 1,734 tests pass (`test/flat-finer.test.ts`).
+- **Limits, plainly**: one finer level (a shape under some 3 finer cells, 190 m on a region, cannot be made;
+  nearer than about 11 notches a finer cell is itself wide, drawn smooth, not sharp-edged). The picture from afar,
+  lakes and rivers, spot heights, the 3D view and game files go by the map's cells: they see a fine shape's mean,
+  not its form (a narrow cut below the sea shows as water from near only). A wide brush that levels, smooths,
+  terraces or paints land or sea takes the finer heights under it away; a new start or a height picture takes
+  all. Level from near leaves up to a quarter of a one-cell spike after one pass. A map whose ground's cell size
+  is changed keeps its finer rows untouched (as its cells are: not looked into here).
+- **Guesses**: speeds on the user's computers; a very large screen (over 6 million finer cells in view at the
+  least nearness) falls back to the map's cells without saying so.
+- **Not kept**: none tried and dropped beyond the two ways above, on paper.

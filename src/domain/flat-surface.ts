@@ -6,7 +6,8 @@
 // alike. It adds no shape: only what the cells hold, joined smoothly. It follows the heights without passing exactly
 // through each (a single cell standing above its neighbours is rounded off by up to a third of what it stands out):
 // tried first was a surface through every cell's height, which showed each cell-to-cell jag of a slope as a tooth.
-import type { Heights } from '../domain/flat-ground.ts';
+import type { Heights, FineLayer } from './flat-ground.ts';
+import { FLAT_TILE } from './flat.ts';
 
 /** The surface's four weights at `t` (0 to 1) between the second and third of four cells, and their slopes. */
 function weights(t: number, w: Float32Array, dw: Float32Array, o: number): void {
@@ -25,6 +26,11 @@ let scratch: { ci: Int32Array; wx: Float32Array; dwx: Float32Array; A: Float32Ar
  * towards the east and towards the north. Beyond the outermost cells' middles the surface carries on level.
  */
 export function surfaceField(hs: Heights, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
+  coarseField(hs, x0, y0, step, w, h, out);
+  if (hs.fine) addFine(hs, hs.fine, x0, y0, step, w, h, out);
+}
+/** The same of the cells' heights alone (without the finer heights laid over them). */
+export function coarseField(hs: Pick<Heights, 'cols' | 'rows' | 'cell' | 'x0' | 'y0' | 'h'>, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
   const { cols, rows, cell } = hs, H = hs.h, slopes = !!out.sx && !!out.sy;
   const fy0 = (hs.y0 - y0) / cell - 0.5, df = step / cell;
   const ra = Math.max(0, Math.min(rows - 1, Math.floor(fy0) - 1)), rb = Math.max(0, Math.min(rows - 1, Math.floor(fy0 + (h - 1) * df) + 2)), nr = rb - ra + 1;
@@ -63,6 +69,47 @@ export function surfaceField(hs: Heights, x0: number, y0: number, step: number, 
       }
     }
   }
+}
+
+// (D8017) The finer heights where the user worked from near: what they add to the surface, joined as smoothly over
+// their own cells (an eighth of the map's). Only the finer cells in reach of the places asked are laid out.
+let fineOut: { v: Float32Array; sx: Float32Array; sy: Float32Array } | null = null, fineGrid = new Float32Array(0);
+function addFine(hs: Heights, fine: FineLayer, x0: number, y0: number, step: number, w: number, h: number, out: SurfaceField): void {
+  const F = fine.f, fc = hs.cell / F, fcols = hs.cols * F, frows = hs.rows * F, live = fine.live;
+  const ca = Math.max(0, Math.floor((x0 - hs.x0) / fc - 0.5) - 1), cb = Math.min(fcols - 1, Math.floor((x0 + (w - 1) * step - hs.x0) / fc - 0.5) + 2);
+  const ra = Math.max(0, Math.floor((hs.y0 - y0) / fc - 0.5) - 1), rb = Math.min(frows - 1, Math.floor((hs.y0 - y0 + (h - 1) * step) / fc - 0.5) + 2);
+  if (ca > cb || ra > rb) return;
+  const lw = cb - ca + 1, lh = rb - ra + 1;
+  let any = false, laid = false;
+  const grid = () => { if (!laid) { if (fineGrid.length < lw * lh) fineGrid = new Float32Array(lw * lh); else fineGrid.fill(0, 0, lw * lh); laid = true; } return fineGrid; };
+  if (fine.tiles.size) for (let j = Math.floor(ra / FLAT_TILE); j <= Math.floor(rb / FLAT_TILE); j++) for (let i = Math.floor(ca / FLAT_TILE); i <= Math.floor(cb / FLAT_TILE); i++) {
+    const d = fine.tiles.get(`${i}:${j}`);
+    if (!d) continue;
+    const g = grid(), a = Math.max(ca, i * FLAT_TILE), b = Math.min(cb, i * FLAT_TILE + FLAT_TILE - 1);
+    for (let r = Math.max(ra, j * FLAT_TILE); r <= Math.min(rb, j * FLAT_TILE + FLAT_TILE - 1); r++) {
+      const o = (r - ra) * lw - ca, q = (r - j * FLAT_TILE) * FLAT_TILE - i * FLAT_TILE;
+      for (let c = a; c <= b; c++) g[o + c] = d[q + c];
+    }
+    any = true;
+  }
+  if (live) {
+    const a = Math.max(ca, live.c0), b = Math.min(cb, live.c0 + live.cols - 1), r0 = Math.max(ra, live.r0), r1 = Math.min(rb, live.r0 + live.rows - 1);
+    if (a <= b && r0 <= r1) {
+      const g = grid(), S = live.start, N = live.now;
+      for (let r = r0; r <= r1; r++) {
+        const o = (r - ra) * lw - ca, q = (r - live.r0) * live.cols - live.c0;
+        for (let c = a; c <= b; c++) g[o + c] += N[q + c] - S[q + c];
+      }
+      any = true;
+    }
+  }
+  if (!any) return;
+  const n = w * h, slopes = !!out.sx && !!out.sy;
+  if (!fineOut || fineOut.v.length < n) fineOut = { v: new Float32Array(n), sx: new Float32Array(n), sy: new Float32Array(n) };
+  coarseField({ cols: lw, rows: lh, cell: fc, x0: hs.x0 + ca * fc, y0: hs.y0 - ra * fc, h: fineGrid }, x0, y0, step, w, h, slopes ? fineOut : { v: fineOut.v, sx: null, sy: null });
+  const V = out.v, A = fineOut.v;
+  for (let i = 0; i < n; i++) V[i] += A[i];
+  if (slopes) { const SX = out.sx!, SY = out.sy!, B = fineOut.sx, C = fineOut.sy; for (let i = 0; i < n; i++) { SX[i] += B[i]; SY[i] += C[i]; } }
 }
 
 const one: SurfaceField = { v: new Float32Array(1), sx: new Float32Array(1), sy: new Float32Array(1) };
