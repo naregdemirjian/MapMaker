@@ -19,9 +19,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **step 1 (light) built and joined** (D1001 to D1005): an invented planet shows its own star
   (size, colour, a face by rule), every world is lit by what its star gives, the camera three ways (As the eye, the
   default; True brightness; Everything visible, which is the picture as before), glare from true brightness. The
-  Windows check `globe` passed (3.7 s to be ready, no drawing lost). Pictures: `docs/research/globe/overhaul/step1/`.
-  **Next: step 2 (heat).** Not good enough yet, said in D1005: a giant star's face under the eye is a pale textured
-  wall, not blinding; two suns light as one (step 5).
+  Windows check `globe` passed twice (3.7 s and 6.3 s to be ready against 2.2 s in D437; no drawing lost). Pictures:
+  `docs/research/globe/overhaul/step1/`. The light shows under the Sun-lit looks ("Shown as: Photo"); the map's own
+  looks are lit by a lamp as before. **Next: step 2 (heat).** Not good enough yet, said in D1005: a giant star's
+  face is a pale textured wall, not blinding; two suns light as one (step 5).
 
 ## What the user asked for
 
@@ -111,7 +112,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Trying the Windows check here**: `node node_modules/electron/install.js` once, then
   `GLOBE_ANGLE=swiftshader GLOBE_READY_LIMIT=600 xvfb-run -a node e2e/globe-direct3d.e2e.ts` runs its steps in the
   desktop app drawing in software (two minutes; it says nothing of Direct3D itself, and there the globe loses its
-  drawing once at the first sharp frame, which Windows does not).
+  drawing once at the first sharp frame, which Windows does not; if the app's start times out, run it again).
 - **The kit's scripts for a step's pictures**: `kit/earth-views.mjs`, `kit/solar-views.mjs`, `kit/planet-views.mjs`
   (each `<out> <port> … [camera]`), `kit/step1-sheets.py <before> <now> <out>`; the three trial planets of step 1:
   `reddwarf tidally-locked '{}'`, `giantfar - '{"starMass":1000,"distance":1000}'`,
