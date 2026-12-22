@@ -282,7 +282,7 @@ layout(location = 1) in vec4 aTone;   // its colour; how strong
 layout(location = 2) in vec2 aUv;     // where it is on the map (light-years)
 layout(location = 3) in vec4 aOwn;    // its own look (as VS_STAR); the last: its height (light-years)
 uniform vec2 uSize; uniform float uUnit, uDustOn;
-uniform vec3 uCam, uToward; uniform float uNear, uStar3, uStarDim, uPx;
+uniform vec3 uCam, uToward; uniform float uNear, uStar3, uStarDim, uStarMost, uPx;
 out vec2 vD; out vec2 vC; flat out vec4 vStar; flat out vec3 vCol; flat out vec3 vOwn;
 void main(){
   vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
@@ -311,7 +311,8 @@ void main(){
         }
       }
     }
-    att = exp(-uKappa * mix(flat_, deep * uStarDim, uStar3));
+    // (Thick dust counts no more than so much: a bright star behind it is a faint red ember, not gone.)
+    att = exp(-uKappa * mix(flat_, uStarMost * (1.0 - exp(-deep / uStarMost)) * uStarDim, uStar3));
   }
   vCol = aTone.rgb * att * aTone.a;
   vec2 at = aStar.xy + vD * uUnit * aOwn.x;

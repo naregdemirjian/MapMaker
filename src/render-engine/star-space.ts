@@ -388,6 +388,8 @@ export class StarSpace {
     this.kept = { key: n.layers.unfinished ? '' : n.key, layers: n.layers, map: n.frame.map, scale: [n.frame.w / n.W, n.frame.h / n.H] };
     // (A frame drawn while a setting is tried remakes what the setting touches: it says nothing of how fast the view can move.)
     if (n.setting === 'auto' && !n.tried) {
+      // (D6013) Nor does a moving frame in 3D that also made ground: the next ones use it. It counts only when it was slow enough to be felt.
+      if (n.moving && n.frame.deep && spaceMeter.squaresMade && ms < 160) return;
       const next = autoStep(this.auto, n.moving ? { moving: ms } : spaceMeter.dustMade ? {} : { rest: ms });
       // (A resting frame that also made the dust map says little about the next: only a slow one counts.)
       this.auto = !n.moving && spaceMeter.dustMade ? (ms > 1500 ? autoStep(this.auto, { rest: ms }) : this.auto) : next;

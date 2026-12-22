@@ -13,7 +13,7 @@
 // Design and trial: docs/research/star-maps/looks/BUILD.md part 4, trial/deep2.py. The sums: star-look/space-3d-math.ts.
 import type { Look } from '../star-look/look.ts';
 import { latticeAt, pcg, generationWeight, hexLinear } from '../star-look/space-math.ts';
-import { levelsWanted, levelDoes, levelHolds, levelServes, seenOf, waveAt, endScale, starBlend, END_MOST, NEAR_FADE, SKY_LENS, type DeepCam, type GroundLevel } from '../star-look/space-3d-math.ts';
+import { levelsWanted, levelDoes, levelHolds, levelServes, seenOf, waveAt, endScale, starBlend, END_MOST, NEAR_FADE, SKY_LENS, STAR_DUST_MOST, type DeepCam, type GroundLevel } from '../star-look/space-3d-math.ts';
 import type { StarSpace, SpaceFrame, SpaceStar, SpaceRegion, Card } from './star-space.ts';
 import { DUST_KEYS, LIGHT_KEYS, kappaOf, spaceMeter } from './star-space.ts';
 import * as SH from './star-space-shaders.ts';
@@ -222,6 +222,6 @@ export class Ground3D {
     const e = cam.near > 0 ? 1 / cam.near : 0;
     gl.uniform3f(u('uCam'), cam.target[0] + cam.toward[0] * e, cam.target[1] + cam.toward[1] * e, cam.target[2] + cam.toward[2] * e);
     gl.uniform3f(u('uToward'), ...cam.toward); gl.uniform1f(u('uNear'), cam.near);
-    gl.uniform1f(u('uStar3'), starBlend(tiltOf3(cam))); gl.uniform1f(u('uStarDim'), Math.max(0, look.num('deep3d.starDim')));
+    gl.uniform1f(u('uStar3'), starBlend(tiltOf3(cam))); gl.uniform1f(u('uStarDim'), Math.max(0, look.num('deep3d.starDim'))); gl.uniform1f(u('uStarMost'), STAR_DUST_MOST);
   }
 }

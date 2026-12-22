@@ -102,6 +102,13 @@ export function starBlend(tiltDeg: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * How much dust counts against a star that lies behind `dust` of it: all of thin dust, and never more than so much of
+ * thick. A bright star behind the thickest cloud is a faint red ember, not gone.
+ */
+export const STAR_DUST_MOST = 2.6;
+export const dustBefore = (dust: number): number => STAR_DUST_MOST * (1 - Math.exp(-dust / STAR_DUST_MOST));
+
 /** Dust nearer the camera than so many times its distance to what it circles thins out, and is gone at the first: the camera flies through the layer as through mist, with no edge where it cuts it. */
 export const NEAR_FADE: [number, number] = [0.06, 0.22];
 

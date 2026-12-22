@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { Harness } from './harness.ts';
 import { spaceTools, planMap, PASSES } from './star-space-tools.ts';
 import { SPACE_FIELDS, SPACE_VALUES } from '../src/star-look/space-fields.ts';
+import { waveAt } from '../src/star-look/space-3d-math.ts';
 
 const PART = process.env.PART ?? '', STRIP = process.env.STRIP;
 if (STRIP) (await import('node:fs')).mkdirSync(STRIP, { recursive: true });
@@ -64,6 +65,20 @@ try {
       assert.ok(Math.max(...change) > 0.5, 'the glide is really drawn');
       assert.ok(change[0] < 1.8, `the first step changes ${change[0]}`);
       for (let i = 1; i < light.length; i++) assert.ok(Math.abs(light[i] - light[i - 1]) < 3.5, `lightness from ${light[i - 1]} to ${light[i]}`);
+    });
+    await h.step('the layer stands as high on the graphics card as in the sums that look for it', async () => {
+      await draw('open', deep);
+      const got = await p.evaluate(() => {
+        const g = (window as any).__mapmaker.store.renderer.stars.deepSpace, gl = g.card.gl as WebGL2RenderingContext, tex = g.card.targets.get('g3wave').tex[0], cover = g.ground.wave.cover as number, N = 1024;
+        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const all = new Float32Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, all); const err = gl.getError(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+        const out: number[][] = []; for (let j = 7; j < N; j += 61) for (let i = 11; i < N; i += 59) out.push([-cover + ((i + 0.5) * 2 * cover) / N, -cover + ((j + 0.5) * 2 * cover) / N, all[(j * N + i) * 4]]);
+        return { err, out };
+      });
+      const size = 50 * (Number(SPACE_VALUES['dust.size']) / 24), seed = Math.round(Number(SPACE_VALUES['dust.seed']));
+      let most = 0, high = 0; for (const [x, y, z] of got.out) { most = Math.max(most, Math.abs(z - waveAt(x, y, size, seed))); high = Math.max(high, Math.abs(z)); }
+      console.log(`  ${got.out.length} places: the highest wave ${r2(high)} light-years, the largest difference ${most.toFixed(4)}`);
+      assert.equal(got.err, 0); assert.ok(high > 2 && most < 0.02, `${most}`);
     });
     await h.step('the layers stack to the full picture in 3D', async () => {
       await draw('full', deep, { all: true });
@@ -141,7 +156,8 @@ try {
       const change: number[] = [];
       for (let i = 0; i < 9; i++) { await draw(`through${i}`, fly(122 + 3 * i, 60), { moving: true }); await keep(`through${i}`); if (i) change.push(r2((await differ(`through${i - 1}`, `through${i}`)).mean)); }
       console.log('  through the layer:', change.join(' '));
-      for (let i = 1; i < change.length; i++) assert.ok(Math.abs(change[i] - change[i - 1]) < 4.5, `a jump at frame ${i + 1}: ${change.join(' ')}`);
+      // (A jump is a frame that changes much more than those on either side of it. Once the dust is behind the camera, only the far sky is left: calmer and calmer.)
+      for (let i = 1; i < change.length - 1; i++) assert.ok(change[i] - (change[i - 1] + change[i + 1]) / 2 < 3, `a jump at frame ${i + 1}: ${change.join(' ')}`);
     });
   }
 
@@ -173,13 +189,19 @@ try {
     await h.step('the qualities work in 3D; a lost card is survived; without one the stand-in is drawn', async () => {
       for (const q of ['coarse', 'medium', 'fine']) { await t.set({ 'space.quality': q }); const m = await draw(q, { ...deep, rotation: 3 }); assert.ok(m.drawn && m.step === q, q); console.log(`  ${q}: ${m.w} by ${m.h}`); }
       const d = await differ('coarse', 'fine'); console.log('  coarse against fine', d); assert.ok(d.mean < 6);
+      // "Automatic" on a slow computer (this one draws in software): it steps down, and a moving view in 3D is still drawn anew, never the last picture slid along.
+      await t.set({ 'space.quality': 'auto' });
+      let m: any; for (let i = 0; i < 4; i++) m = await draw('auto', { ...deep, rotation: 5 + i }, { moving: true });
+      const still = await draw('still', { ...deep, rotation: 8 });
+      console.log(`  automatic, here: ${m.step}, moving ${m.w} by ${m.h}, at rest ${still.w} by ${still.h}`);
+      assert.ok(m.drawn && !m.carried && still.drawn && still.w > m.w, JSON.stringify([m, still])); assert.ok((await differ('auto', 'still')).mean < 8);
       await t.set({ 'space.quality': 'off' }); assert.equal((await draw('off', deep)).drawn, false, 'off: plain 3D');
       await t.set({ 'space.quality': 'fine' });
       await draw('before', deep);
       assert.ok(await p.evaluate(() => (window as any).__mapmaker.loseStarSpaceCard()), 'there was a card to lose');
       await p.waitForTimeout(300);
-      await draw('gone', deep); const m = await draw('after', deep);
-      assert.ok(m.drawn, 'drawn again after the card was lost');
+      await draw('gone', deep); const back = await draw('after', deep);
+      assert.ok(back.drawn, 'drawn again after the card was lost');
       assert.ok((await differ('before', 'after')).mean < 0.01, 'the same picture as before');
       await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(false)); assert.equal((await draw('none', deep)).drawn, false); assert.ok((await t.sound('none')).mean > 2);
       await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(true));
