@@ -46,7 +46,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     timeline: '(([viewer] / [groups*,types])@320 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
     looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
-    shots: '(([shots]@250 | [viewer] | ([shot] / [looks] / [effects]@220)@330) / [shot-timeline]@96)',
+    shots: '(([shots]@250 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
     export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {
@@ -95,7 +95,8 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   // (D7001) The Looks page as it was at first before (Parts over Looks over Effects), never arranged by hand: the new one; one arranged by hand stays.
   const oldLooks = (parts: number, folded: boolean) => ({ root: split('row', [stack(['tools'], 44), { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(folded ? { folded: true } : {}) }, stack([VIEWER]), split('col', [stack(['parts'], parts), stack(['looks']), stack(['effects'])], 380)]), floats: [] });
   for (const folded of [false, true]) assert.ok(sameShape(cleanDocks({ looks: { live: oldLooks(210, folded), saved: null } }).looks.live, defaultDock('looks')));
-  assert.ok(!sameShape(cleanDocks({ looks: { live: oldLooks(300, false), saved: null } }).looks.live, defaultDock('looks')));
+  const byHand = { root: split('row', [stack([VIEWER]), stack(['looks', 'effects'], 380)]), floats: [] };
+  assert.ok(sameShape(cleanDocks({ looks: { live: byHand, saved: null } }).looks.live, byHand));
   // (D439) A layout kept from the Globe studio, and its panels kept in another page, are let go.
   const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } });
   assert.ok(!('globe' in g));

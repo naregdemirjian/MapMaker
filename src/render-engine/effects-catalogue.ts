@@ -116,6 +116,15 @@ export function withEffect<L extends CountryLook>(look: L | null, kind: EffectKi
   return { ...base, effects: [...base.effects, e].slice(-16) };
 }
 
+/**
+ * (D7001) An effect given to a country or a group: what falls outside it (a shadow, a glow, a slab's walls) lies on its
+ * neighbours only when it is above them, so a look still level with them is raised by one.
+ */
+export function givenEffect(look: CountryLook | null, kind: EffectKind): CountryLook {
+  const next = withEffect(look, kind);
+  return next.elevation === 0 && (kind === 'shadow' || kind === 'outer-glow' || kind === 'extrude') ? { ...next, elevation: 1 } : next;
+}
+
 /** A border style with an effect laid on it (from the plain line where there was none). */
 export function borderWith(style: BorderStyle | null, patch: Partial<BorderStyle>): BorderStyle {
   return { ...(style ?? DEFAULT_BORDER), ...patch };

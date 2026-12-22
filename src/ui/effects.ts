@@ -7,7 +7,7 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 import { groupStyle } from '../domain/group-looks.ts';
 import { countryLookOf, layerLookOf, type CountryLook, type LayerLook } from '../render-engine/country-look.ts';
 import { layerBordersOf } from '../render-engine/border-look.ts';
-import { givesTo, receiversText, withEffect, borderWith, labelWith, type EffectItem, type Receiver } from '../render-engine/effects-catalogue.ts';
+import { givesTo, receiversText, givenEffect, withEffect, borderWith, labelWith, type EffectItem, type Receiver } from '../render-engine/effects-catalogue.ts';
 import { GRAPHIC_TEMPLATES } from '../presentation/graphic-style.ts';
 import { shotTransitions, withTransitionLook, type ShotSettings } from '../presentation/sequence.ts';
 import { eventsBoxOf } from '../presentation/events-box.ts';
@@ -104,12 +104,12 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
   switch (item.folder) {
     case 'countries': {
       if (recv === 'country') {
-        s.executeLooks((wd) => cmd.setCountriesOwnLooks(wd, countries.map((id) => [id, withEffect(countryLookOf(cmd.entityStyle(wd.get('entity', id)).look), item.kind)] as [string, CountryLook]), `a ${lc(item.name)}`));
+        s.executeLooks((wd) => cmd.setCountriesOwnLooks(wd, countries.map((id) => [id, givenEffect(countryLookOf(cmd.entityStyle(wd.get('entity', id)).look), item.kind)] as [string, CountryLook]), `a ${lc(item.name)}`));
         return done(`${item.name} given to ${where}.`);
       }
       if (first.kind === 'group') {
         const g = w.get('entity_group', first.id)!;
-        s.executeLooks((wd) => cmd.setGroupStyle(wd, first.id, { look: withEffect(groupStyle(g).look ?? null, item.kind) }));
+        s.executeLooks((wd) => cmd.setGroupStyle(wd, first.id, { look: givenEffect(groupStyle(g).look ?? null, item.kind) }));
         return done(`${item.name} given to ${where}: all of its members.`);
       }
       if (first.kind === 'layer') {

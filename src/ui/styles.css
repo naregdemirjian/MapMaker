@@ -2477,7 +2477,7 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .stage-date input[type=range] { width: 120px; margin: 0; }
 .stage-date button { padding: 2px 8px; }
 .stage-frames { display: inline-flex; gap: 4px; }
-.fx-pic { flex: none; width: 22px; height: 14px; border-radius: 3px; border: 1px solid var(--line); }
+.fx-pic { flex: none; width: 28px; height: 16px; }
 .effect-item .fx-name { white-space: nowrap; }
 .effect-item .fx-note { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .effect-item.cannot { opacity: 0.45; cursor: not-allowed; }
@@ -2579,6 +2579,10 @@ button.part-eye, button.part-eye.on, button.part-eye:hover { background: none; b
 .lk-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-ready { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
 .lk-ready.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lk-family { color: var(--muted); font-size: 11px; margin: 4px 0; }
+.lk-families .lk-ready { margin: 0 0 8px; }
+.fx-land { display: block; }
+.lk-body .fx-land.small { width: 28px; height: 16px; flex: none; }
 .lk-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; margin: 0; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
 .lk-card:hover { border-color: var(--line-strong); background: var(--panel2); }
 .lk-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--panel2); color: var(--text); }

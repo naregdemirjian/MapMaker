@@ -10,7 +10,7 @@ import { eventsBox } from './event-places.ts';
 import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { countryLookOf } from '../render-engine/country-look.ts';
-import { withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
+import { givenEffect, withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
@@ -267,7 +267,7 @@ export function previewWorld(world: World, p: { item?: EffectItem; ids: string[]
     const e = world.get('entity', id);
     if (!e || !political(e.type_id)) continue;
     const st = cmd.entityStyle(e);
-    const next = item.folder === 'countries' ? { ...st, look: withEffect(countryLookOf(st.look), item.kind) }
+    const next = item.folder === 'countries' ? { ...st, look: givenEffect(countryLookOf(st.look), item.kind) }
       : item.folder === 'labels' ? { ...st, label: { ...(st.label ?? {}), ...item.patch } }
       : { ...st, look: item.look };
     entity[id] = { style: JSON.stringify(next) };

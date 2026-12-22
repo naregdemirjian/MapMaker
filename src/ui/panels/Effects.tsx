@@ -5,41 +5,19 @@
 // (D533) Each row shows a small picture of what it does and says it plainly; resting on a row shows the effect on the
 // countries chosen; the folder that suits what is chosen opens first and the effects it cannot take are dimmed; the
 // Graphics folder (a shot's events box) is in Presentation only; the foot says plainly what takes no effects.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { catalogue, filterItems, givesTo, FOLDERS, type EffectItem, type FolderId, type Receiver } from '../../render-engine/effects-catalogue.ts';
 import { chosenTargets, giveToChosen, targetsText, effectUsed, type Target } from '../effects.ts';
+import { effectsFor } from '../../render-engine/country-look.ts';
+import { EffectPicture } from '../components/EffectPicture.tsx';
 import { startEffectDrag } from '../effect-drag.ts';
 import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
 
 /** A small sign for each folder's effects. */
 const SIGN: Record<FolderId, string> = { countries: '◧', borders: '┅', labels: 'Aa', graphics: '▭', transitions: '⇢', saved: '★' };
-
-/** (looks-44) A small picture of what an effect does: a tile of land drawn with it, in CSS. */
-export function picture(item: EffectItem): CSSProperties {
-  const base: CSSProperties = { background: '#5b7fb0' };
-  if (item.folder === 'countries') {
-    switch (item.kind) {
-      case 'shadow': return { ...base, boxShadow: '2px 2px 2px rgba(0,0,0,0.85)' };
-      case 'stroke': return { ...base, outline: '2px solid #f4d35e', outlineOffset: -2 };
-      case 'inner-shadow': return { ...base, boxShadow: 'inset 2px 2px 3px rgba(0,0,0,0.8)' };
-      case 'outer-glow': return { ...base, boxShadow: '0 0 4px 1px #ffe08a' };
-      case 'inner-glow': return { ...base, boxShadow: 'inset 0 0 4px 1px #ffe08a' };
-      case 'bevel': return { ...base, boxShadow: 'inset 1.5px 1.5px 0 rgba(255,255,255,0.6), inset -1.5px -1.5px 0 rgba(0,0,0,0.55)' };
-      case 'gradient': return { background: 'linear-gradient(135deg, #f4d35e, #5b7fb0)' };
-      case 'pattern': return { background: 'repeating-linear-gradient(45deg, #5b7fb0 0 2px, #2c4466 2px 4px)' };
-      case 'shine': return { background: 'linear-gradient(110deg, #5b7fb0 30%, #e8f1ff 50%, #5b7fb0 70%)' };
-      case 'extrude': return { ...base, boxShadow: '2px 2px 0 #2c4466' };
-      case 'texture': return { background: 'radial-gradient(circle at 30% 30%, #7b9bc8 1px, transparent 1.5px) 0 0 / 4px 4px, #5b7fb0' };
-      default: return base;
-    }
-  }
-  if (item.folder === 'borders') return { background: 'transparent', borderTop: `2px ${item.patch.dash && item.patch.dash !== 'solid' ? 'dashed' : 'solid'} #d8dee6`, height: 0, marginTop: 6 };
-  if (item.folder === 'saved') return { ...base, boxShadow: 'inset 0 0 0 1.5px #ffd166' };
-  return {};
-}
 
 function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids: string[] }) {
   const timer = useRef(0);
@@ -47,7 +25,6 @@ function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids
   const rest = () => { window.clearTimeout(timer.current); if (!ids.length || !takes) return; timer.current = window.setTimeout(() => store.set({ fxPreview: { item, ids } }), 220); };
   const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const pic = picture(item);
   const label = item.folder === 'labels' ? 'Aa' : item.folder === 'transitions' ? '⇢' : item.folder === 'graphics' ? '▭' : '';
   return (
     <div className={`effect-item fx-${item.folder} ${takes ? '' : 'cannot'}`} tabIndex={0} role="button" data-testid={`effect-${item.id}`}
@@ -64,9 +41,8 @@ function EffectRow({ item, takes, ids }: { item: EffectItem; takes: boolean; ids
         ], item.name);
       } : undefined}
       onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); giveToChosen(item); } }}>
-      {label || !Object.keys(pic).length
-        ? <span className="fx-sign" aria-hidden="true">{label || SIGN[item.folder]}</span>
-        : <span className="fx-pic" style={pic} aria-hidden="true" data-testid="fx-pic" />}
+      {item.folder === 'countries' ? <span className="fx-pic" data-testid="fx-pic"><EffectPicture kind={item.kind} /></span>
+        : <span className="fx-sign" aria-hidden="true">{label || SIGN[item.folder]}</span>}
       <span className="fx-name">{item.name}</span><span className="fx-note">{item.note}</span>
     </div>
   );
@@ -80,28 +56,28 @@ function receiverOf(targets: Target[]): Receiver | null {
   return t.kind === 'drawing' ? null : t.kind;
 }
 
+/**
+ * (D7001) What is shown for the thing chosen: only what works on it and belongs to its effects (borders and names have
+ * their own parts in the Looks panel). With nothing chosen everything is here, to drag onto something.
+ */
+const OF: Record<Receiver, FolderId[]> = { country: ['countries', 'saved'], group: ['countries', 'saved'], layer: ['countries', 'saved'], event: ['transitions'], shot: ['graphics', 'transitions'] };
+
 /** (looks-42) The folder that suits what is chosen. */
 function suiting(recv: Receiver | null, drawing: boolean, present: boolean): FolderId[] {
   if (drawing) return ['countries'];
   if (recv === 'event') return ['transitions'];
-  if (recv === 'layer') return ['borders'];
-  if (recv === 'shot' || (present && !recv)) return ['graphics', 'transitions'];
-  if (recv === 'country' || recv === 'group') return ['countries'];
+    if (recv === 'shot' || (present && !recv)) return ['graphics', 'transitions'];
+  if (recv === 'country' || recv === 'group' || recv === 'layer') return ['countries'];
   return [];
 }
 
 /** (looks-22, -23) The foot: what a double-click does, plainly, and when what is chosen takes no effects. */
 function footText(targets: Target[], recv: Receiver | null): React.ReactNode {
   const s = store, sel = s.selection, w = s.world!;
-  if (targets[0]?.kind === 'drawing') return <>Double-click a drop shadow or an outer glow to give it to <b>{targetsText(targets)}</b>; the other effects are for countries.</>;
-  if (sel?.kind === 'entity' && !recv) {
-    const e = w.get('entity', sel.id);
-    return <>{e?.type_id === 'settlement' ? 'A city' : e?.type_id === 'character' ? 'A character' : 'This'} takes no effects: its looks (colour, marker) are in the Looks panel.</>;
-  }
-  if (sel?.kind === 'feature') return 'An area, a line or a point takes no effects: its line, fill and marker are in the Looks panel.';
+  if (targets[0]?.kind === 'drawing') return <>Double-click a drop shadow or an outer glow to give it to <b>{targetsText(targets)}</b>.</>;
+  if ((sel?.kind === 'entity' && !recv) || sel?.kind === 'feature') return 'Choose a country, a group or a layer: its effects are here.';
   if (targets.length) {
-    const layer = w.get('layer', s.layerId);
-    return <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.{(recv === 'country' || recv === 'group') && layer ? <> A border effect restyles <b>all borders of {layer.name}</b>.</> : null}</>;
+    return <>Double-click an effect to give it to <b>{targetsText(targets)}</b>, or drag it onto something.</>;
   }
   // (words-100) Until the first effect has been given; after, each effect's hover says the same.
   if (effectUsed()) return null;
@@ -146,7 +122,9 @@ export function EffectsPanel() {
     // (looks-43) A shot's events box is designed in Presentation only.
     .filter((i) => present || i.folder !== 'graphics');
   const countries = targets.filter((t): t is { kind: 'entity'; id: string } => t.kind === 'entity').map((t) => t.id);
-  const takes = (i: EffectItem) => (drawing ? i.folder === 'countries' && (i.kind === 'shadow' || i.kind === 'outer-glow') : recv ? givesTo(i, recv) : true);
+  const none = !targets.length && !!s.selection && ['entity', 'feature'].includes(s.selection.kind);
+  const takes = (i: EffectItem) => none ? false : (drawing ? i.folder === 'countries' && effectsFor('drawing')[0].kinds.includes(i.kind) : recv ? givesTo(i, recv) && OF[recv].includes(i.folder) : true);
+  const works = items.filter(takes);
   // (present-67, D529) On the Shots page the folders made for shots first and open, the others folded below (one click away).
   const shots = s.pageNow() === 'shots';
   const SHOT_FOLDERS: string[] = ['graphics', 'transitions'];
@@ -163,8 +141,8 @@ export function EffectsPanel() {
       </div>
       <div className="effects-folders">
         {folders.map((f) => {
-          const list = items.filter((i) => i.folder === f.id);
-          if (!list.length && filter.trim()) return null;
+          const list = works.filter((i) => i.folder === f.id);
+          if (!list.length && (filter.trim() || none || drawing || (recv && !OF[recv].includes(f.id)))) return null;
           const flipped = s.collapsed.includes(foldKey(f.id));
           const folded = !filter.trim() && (shots && !SHOT_FOLDERS.includes(f.id) ? !flipped : flipped);
           return (
@@ -178,7 +156,7 @@ export function EffectsPanel() {
             </div>
           );
         })}
-        {!items.length && <p className="muted">No effect is called that.</p>}
+        {!works.length && !none && <p className="muted">No effect is called that.</p>}
       </div>
       {(() => { const t = footText(targets, recv); return t ? <p className="effects-foot muted" data-testid="effects-foot">{t}</p> : null; })()}
     </div>

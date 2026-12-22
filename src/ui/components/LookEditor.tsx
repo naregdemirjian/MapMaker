@@ -9,9 +9,10 @@ import { mapLightOf, statisticsOf } from '../../world-model/world-settings.ts';
 import { NumberField, DateField } from '../inputs.tsx';
 import { Keyed, KeyPart } from './Keyed.tsx';
 import { Row, Line, Num, Percent, More } from './LookFields.tsx';
+import { EffectPicture } from './EffectPicture.tsx';
 import type { PathStep } from '../../presentation/shot-looks.ts';
 import {
-  BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, EFFECT_KINDS, EFFECT_NAMES, PRESET_FILE_KIND, countryLookOf, layerLookOf, lookPresetsOf, takesMapLight,
+  BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, EFFECT_NAMES, PRESET_FILE_KIND, countryLookOf, layerLookOf, lookPresetsOf, takesMapLight,
   type BlendMode, type CountryLook, type Effect, type EffectKind, type LayerLook, type Motion, type Pulse, type Ease,
 } from '../../render-engine/country-look.ts';
 
@@ -74,10 +75,9 @@ const REACH: Record<string, number> = { distance: 40, blur: 60, spread: 30, dept
 
 /**
  * An editor of a look: `blend` for a layer's. `keyPath`: where the look is in its row's style, when it has it (its
- * numbers and colours can then be keyed in a shot, D240). `ready`: the ready-made effects over the list (else a list to
- * choose from); `strength`: whether the fill's strength is here; `extra`: more under More.
+ * numbers and colours can then be keyed in a shot, D240). `ready`: the effects to add, under those on it; `strength`: whether the fill's strength is here; `extra`: more under More.
  */
-export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, strength = true, extra }: { value: CountryLook | LayerLook; onChange: (next: CountryLook | LayerLook) => void; blend?: boolean; idPrefix: string; keyPath?: PathStep[]; ready?: ReactNode; strength?: boolean; extra?: ReactNode }) {
+export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, color, strength = true, extra }: { value: CountryLook | LayerLook; onChange: (next: CountryLook | LayerLook) => void; blend?: boolean; idPrefix: string; keyPath?: PathStep[]; ready?: ReactNode; color?: string; strength?: boolean; extra?: ReactNode }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const statNames = statisticsOf(space).map((x) => x.name);
@@ -109,7 +109,6 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, s
   const nth = (i: number) => value.effects.slice(0, i).filter((x) => x.kind === value.effects[i].kind).length;
   const editor = (
     <div className="look-editor" data-testid={`${idPrefix}-look`}>
-      {ready}
       {/* (D534, looks-41) The effect drawn on top first: ↑ brings one forward. */}
       {count > 0 && <ul className="effects">
         {value.effects.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => (
@@ -118,6 +117,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, s
             onDragOver={(ev) => { if (dragged !== null) ev.preventDefault(); }} onDrop={(ev) => { ev.preventDefault(); if (dragged !== null) moveTo(dragged, i); setDragged(null); }} onDragEnd={() => setDragged(null)}>
             <div className="effect-head">
               <span className="effect-grip" title="Drag to put it over or under the others" aria-hidden="true">⋮⋮</span>
+              <EffectPicture kind={e.kind} color={color} className="small" />
               <input type="checkbox" checked={e.on} onChange={(ev) => setEffect(i, { on: ev.target.checked })} title="Turn this effect on or off" aria-label={`${EFFECT_NAMES[e.kind]} on`} />
               <button className="effect-open" onClick={() => setOpen(isOpen(i) ? null : i)} aria-expanded={isOpen(i)} title={isOpen(i) ? 'Fold its settings' : 'Show its settings'} data-testid={`${idPrefix}-effect-open`}><span className="twisty">{isOpen(i) ? '▾' : '▸'}</span>{EFFECT_NAMES[e.kind]}</button>
               {'opacity' in e && <span className="muted effect-strength" title="Its strength">{Math.round((e.opacity as number) * 100)}%</span>}
@@ -159,12 +159,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, s
           </li>
         ))}
       </ul>}
-      {!ready && <label className="inline">Add an effect
-        <select value="" onChange={(ev) => { const k = ev.target.value as EffectKind; if (k) set({ effects: [...value.effects, { ...EFFECT_DEFAULTS[k], ...(takesMapLight(k) ? { light: 'map' } : {}) } as Effect] }); }} data-testid={`${idPrefix}-add-effect`}>
-          <option value="">Choose…</option>
-          {EFFECT_KINDS.map((k) => <option key={k} value={k}>{EFFECT_NAMES[k]}</option>)}
-        </select>
-      </label>}
+      {ready}
       {/* (D536, looks-66, -67, -68) Elevation, and the fill's strength where the panel has no Fill beside it. */}
       <More id={`${idPrefix}-effects`} words={`${blend ? 'blend, ' : ''}height over its neighbours${strength ? ', strength of the fill' : ''}${extra ? ', the light' : ''}`}>
         {blend && (

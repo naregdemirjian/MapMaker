@@ -6,19 +6,19 @@ import * as cmd from '../../../domain/commands.ts';
 import { changeStyles, kept, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
 import { groupStyle, labelWithGroup } from '../../../domain/group-looks.ts';
 import { parseJSON } from '../../../temporal-engine/engine.ts';
-import { EFFECTS, countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
+import { EFFECTS, countryLookOf, effectsFor, layerLookOf, type CountryLook, type EffectKind, type EffectWearer } from '../../../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf, type BorderStyle } from '../../../render-engine/border-look.ts';
-import { catalogue, withEffect, type EffectItem } from '../../../render-engine/effects-catalogue.ts';
+import { catalogue, givenEffect } from '../../../render-engine/effects-catalogue.ts';
 import { LABEL_PLACE_KEYS, labelPlaceOf, resolveLabelStyle, type CountryLabel } from '../../../render-engine/label-style.ts';
 import { Keyed, KeyPart, KeyThing } from '../../components/Keyed.tsx';
 import { BorderStyleEditor, neighboursOf } from '../../components/BorderEditor.tsx';
 import { FillEditor } from '../../components/CountryFill.tsx';
 import { LookEditor, MapLightField } from '../../components/LookEditor.tsx';
 import { LabelStyleEditor } from '../../components/LabelStyles.tsx';
-import { Row, Line, Check, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
+import { Row, Line, Head, Check, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
 import { editLook } from '../../look-edit.ts';
 import { whichBorder, type WhichBorder } from '../../looks-parts.ts';
-import { picture } from '../Effects.tsx';
+import { EffectPicture } from '../../components/EffectPicture.tsx';
 import type { World } from '../../../world-model/world.ts';
 
 const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
@@ -131,11 +131,19 @@ function pairWhere(all: ReturnType<typeof layerBordersOf>, a: string, b: string)
 
 // ---- Effects
 
-const FX = catalogue().filter((i): i is EffectItem & { folder: 'countries' } => i.folder === 'countries');
-const SHORT: Record<string, string> = { shadow: 'Shadow', stroke: 'Stroke', 'inner-shadow': 'Sunken', 'outer-glow': 'Glow', 'inner-glow': 'Inner glow', bevel: 'Bevel', gradient: 'Gradient', pattern: 'Pattern', shine: 'Sweep', extrude: 'Slab', texture: 'Texture' };
-/** The ready-made effects, each added on top of those there. */
-export function EffectCards({ give }: { give: (kind: (typeof FX)[number]['kind']) => (w: World) => cmd.CommandResult }) {
-  return <ReadyRow testId="add-effect" across={5} items={FX.map((i) => ({ id: i.kind, name: SHORT[i.kind] ?? i.name, title: `${EFFECTS[i.kind].name}: ${i.note.charAt(0).toLowerCase()}${i.note.slice(1)}`, picture: <span className="lk-tile" style={picture(i)} />, edit: give(i.kind) }))} />;
+const NOTES = new Map(catalogue().flatMap((i) => (i.folder === 'countries' ? [[i.kind, i.note] as const] : [])));
+/** The effects that can be given to it, by family, each shown in the thing's own colour; one pressed goes on top of those there. */
+export function EffectCards({ wearer, color, give }: { wearer: EffectWearer; color?: string; give: (kind: EffectKind) => (w: World) => cmd.CommandResult }) {
+  return (
+    <div className="lk-families" data-testid="add-effect">
+      <Head>Add an effect</Head>
+      {effectsFor(wearer).map((f) => (
+        <div key={f.name}><div className="lk-family">{f.name}</div>
+          <ReadyRow testId="add-effect" items={f.kinds.map((k) => ({ id: k, name: EFFECTS[k].name, title: NOTES.get(k), picture: <EffectPicture kind={k} color={color} />, edit: give(k) }))} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function EffectsPart({ t }: { t: Wearers }) {
@@ -145,14 +153,15 @@ export function EffectsPart({ t }: { t: Wearers }) {
   const own = countryLookOf((style as { look?: unknown }).look), prefix = isGroup(t) ? 'group' : 'country';
   const same = alike(w, t, (r) => countryLookOf(parseJSON<{ look?: unknown }>(r.style ?? '{}', {}).look));
   const put = (look: CountryLook | null) => editLook((wd) => changeStyles(wd, t, 'Effects', (st) => { const { look: _l, ...rest } = st; return look ? { ...rest, look } : rest; }));
-  const cards = <EffectCards give={(kind) => (wd) => changeStyles(wd, t, EFFECTS[kind].name, (st) => ({ ...st, look: withEffect(countryLookOf(st.look), kind) }))} />;
+  const color = 'color' in row && typeof row.color === 'string' ? row.color : undefined;
+  const cards = <EffectCards wearer={isGroup(t) ? 'group' : 'country'} color={color} give={(kind) => (wd) => changeStyles(wd, t, EFFECTS[kind].name, (st) => ({ ...st, look: givenEffect(countryLookOf(st.look), kind) }))} />;
   const lit = own?.effects.some((x) => 'light' in x && x.light === 'map');
   return (
     <Keys t={t}>
-      <Line label="Effects"><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : !same ? 'they differ: one added goes to each' : own ? 'its own' : 'as its layer\'s'}</span>
+      <Line label="On it"><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : !same ? 'they differ: one added goes to each' : own ? 'its own' : 'as its layer\'s'}</span>
         {(own || !same) && <button className="small link lk-end" onClick={() => put(null)} data-testid={`${prefix}-look-reset`}>{isGroup(t) ? 'None' : 'As the layer\'s'}</button>}
       </Line>
-      {same ? <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own ? ['style', 'look'] : undefined} ready={cards} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} /> : cards}
+      {same ? <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own ? ['style', 'look'] : undefined} ready={cards} color={color} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} /> : cards}
     </Keys>
   );
 }

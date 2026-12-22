@@ -142,8 +142,8 @@ function firstDock(page: DockKey): DockLayout {
       // (The Looks and Effects panels beside the shot, under its settings, D239.) (D528, present-26, -27, -76) The Shots
       // list folded to a strip (the clips under the preview choose shots, "+ Shot" first among them); the Shot panel the
       // whole column, Looks and Effects folded at its foot until a country is clicked; the timeline only as tall as it needs.
-      // (D536, looks-137) Looks over Effects, one above the other, so an effect can be dragged into the Looks panel.
-      return { root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks']), folded: true }, { ...stack(['effects'], 220), folded: true }], 330)]), stack(['shot-timeline'], 96)]), floats: [] };
+      // (D7001) The effects are in the Looks panel, for what is chosen; the Effects panel opens from the Window menu.
+      return shotsDock();
     case 'export':
       // (present-108) The Shots list as wide as on the Shots page.
       return { root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 96)]), floats: [] };
@@ -174,6 +174,8 @@ function looksDock(right: ReturnType<typeof stack> | ReturnType<typeof split> = 
   return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), right]), floats: [] };
 }
 /** (D7001) Its right column before: the thing's Parts over its Looks, over the Effects panel. */
+const shotsDock = (effects = false): DockLayout => ({ root: split('col', [split('row', [{ ...stack(['shots'], 250), folded: true }, stack([VIEWER]), split('col', [stack(['shot']), { ...stack(['looks']), folded: true }, ...(effects ? [{ ...stack(['effects'], 220), folded: true }] : [])], 330)]), stack(['shot-timeline'], 96)]), floats: [] });
+/** The right side of the Looks page before D7001. */
 const looksRightD533 = () => split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380);
 
 function timelineDock(own: PanelId[]): DockLayout {
@@ -227,7 +229,7 @@ const BEFORE_D501: Partial<Record<DockKey, () => DockLayout[]>> = {
   // (D530) Map Studio's first layout before: Maps and Layers as two tabs, the gallery beside the map, the full Timeline.
   map: () => [({ root: split('col', [split('row', [stack(['tools'], 44), stack(['maps', 'layers'], 230, 'maps'), stack([VIEWER, 'gallery']), stack(['properties'], 350)]), stack(['timeline'], 130)]), floats: [] })],
   // (D528) Presentation's first layouts before stage 3e: replaced only where they are still exactly as they were at first.
-  shots: () => [({ root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] })],
+  shots: () => [shotsDock(true), ({ root: split('col', [split('row', [stack(['shots'], 250), stack([VIEWER]), split('col', [stack(['shot']), stack(['looks', 'effects'])], 330)]), stack(['shot-timeline'], 150)]), floats: [] })],
   export: () => [({ root: split('col', [split('row', [stack(['shots'], 230), stack([VIEWER]), stack(['export'], 380)]), stack(['shot-timeline'], 110)]), floats: [] })],
   // (D537) And History's of D501, Properties over Looks: the new one, Looks a tab behind Properties.
   history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }), historyD501()],

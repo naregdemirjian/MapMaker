@@ -124,9 +124,9 @@ export function LayerPart({ id, part }: { id: string; part: string }) {
   if (part === 'coast') return <LayerBorder layerId={id} which="coast" />;
   if (part === 'effects') return (
     <KeyThing table="layer" id={id}>
-      <Line label="Effects"><span className="muted">for every country without its own</span>{look && <button className="small link lk-end" onClick={() => editLook((wd) => cmd.setLayerEffects(wd, id, null))} data-testid="layer-look-reset">None</button>}</Line>
+      <Line label="On it"><span className="muted">for every country without its own</span>{look && <button className="small link lk-end" onClick={() => editLook((wd) => cmd.setLayerEffects(wd, id, null))} data-testid="layer-look-reset">None</button>}</Line>
       <LookEditor value={look ?? EMPTY} blend onChange={(next) => editLook((wd) => cmd.setLayerEffects(wd, id, next as LayerLook))} idPrefix="layer" keyPath={look ? ['style', 'look'] : undefined}
-        ready={<EffectCards give={(kind) => (wd) => { const now = layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', id)?.style ?? '{}', {}).look) ?? EMPTY; return { ...cmd.setLayerEffects(wd, id, { ...now, ...withEffect(now, kind) }), label: EFFECTS[kind].name }; }} />} extra={<MapLightField idPrefix="layer" />} />
+        ready={<EffectCards wearer="layer" give={(kind) => (wd) => { const now = layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', id)?.style ?? '{}', {}).look) ?? EMPTY; return { ...cmd.setLayerEffects(wd, id, { ...now, ...withEffect(now, kind) }), label: EFFECTS[kind].name }; }} />} extra={<MapLightField idPrefix="layer" />} />
     </KeyThing>
   );
   return (
