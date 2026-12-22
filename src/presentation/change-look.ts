@@ -1,6 +1,7 @@
 // How border changes look, for the whole project and for one event (D7003): a ready-made look (sequence.ts
 // TRANSITION_LOOKS) and what was set by hand over it. The project's lies in the `meta` table ('change_look'), an
-// event's in its presentation settings (`look`, `lookSet`). Pure. The map's renderer asks here for every map, film
+// event's in its presentation settings (`look`, `lookSet`). Beside either may stand whose look it is (`wears`, D7004;
+// domain/change-look-commands.ts). Pure. The map's renderer asks here for every map, film
 // and stage alike; a project with neither is drawn as before.
 import type { World } from '../world-model/world.ts';
 import type { CompiledTransition } from '../temporal-engine/engine.ts';
@@ -24,7 +25,7 @@ export function changeSetOf(v: unknown): ChangeSet {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, f = (o.front && typeof o.front === 'object' ? o.front : null) as Record<string, unknown> | null;
   const front = f && bare<Partial<Front>>({
     show: typeof f.show === 'boolean' ? f.show : undefined, color: f.color === 'auto' || isColour(f.color) ? f.color : undefined, width: within(f.width, 0, 40), glow: within(f.glow, 0, 80),
-    dash: one(f.dash, ['solid', 'dashed', 'dotted']), glowColor: isColour(f.glowColor) ? f.glowColor : undefined,
+    dash: one(f.dash, ['solid', 'dashed', 'dotted']), glowColor: isColour(f.glowColor) ? f.glowColor : undefined, border: f.border === false ? false : undefined,
   });
   return bare<ChangeSet>({
     style: one(o.style, ['border', 'advance', 'dissolve', 'fade']), easing: one(o.easing, ['linear', 'smooth', 'in', 'out']), seconds: within(o.seconds, 0.05, 120),
@@ -45,6 +46,7 @@ export function withSet(l: ChangeLook, patch: ChangeSet): ChangeLook {
   const front = { ...l.set.front, ...patch.front }, set: ChangeSet = { ...l.set, ...patch, front };
   for (const k of Object.keys(front) as Array<keyof Front>) if (front[k] === undefined || front[k] === plain.front[k]) delete front[k];
   if (front.dash === 'solid') delete front.dash;
+  if (front.border) delete front.border;
   if (!Object.keys(front).length) delete set.front;
   for (const k of Object.keys(set) as Array<keyof ChangeSet>) if (k !== 'front' && (set[k] === undefined || set[k] === plain[k])) delete set[k];
   return { look: l.look, set };
@@ -78,7 +80,7 @@ export const followsProject = (tr: Pick<ShotTransitions, 'look' | 'lookOwn'>): b
 /** A look chosen for one shot, where it was not the whole project's: marked its own; a ready-made one brings nothing over of what was set before. */
 export function shotOwnLook(tr: ShotTransitions): ShotTransitions {
   if (tr.look === 'custom') return { ...tr, lookOwn: true };
-  const { dash: _d, glowColor: _g, ...front } = tr.front, { wakeColor: _w, wakeLong: _l, ...rest } = tr;
+  const { dash: _d, glowColor: _g, border: _b, ...front } = tr.front, { wakeColor: _w, wakeLong: _l, wears: _n, ...rest } = tr;
   return { ...rest, front, lookOwn: true };
 }
 

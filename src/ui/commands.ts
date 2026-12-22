@@ -29,6 +29,7 @@ import { copyLook, pasteLook, lookCopied, copyThing, pasteThing, lookThing, fram
 import { changeSubject } from './change-stage.ts';
 import { arrangementsOf, applyArrangement, keepArrangementAsked } from './shell/arrangements.ts';
 import { sideColumn } from './shell/Dock.tsx';
+import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
 import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
@@ -227,6 +228,8 @@ export const COMMANDS: Command[] = [
   // (D549, shell-107) The same name as in Properties.
   { id: 'guide-countries', name: 'Guides: present-day borders', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.referenceBorders, run: (s) => s.set({ referenceBorders: !s.referenceBorders }) },
   { id: 'guide-states', name: 'Guides: today\'s states and provinces', visible: (s) => earth(s), enabled: (s) => world(s) && earth(s), checked: (s) => s.guideStates, run: (s) => s.set({ guideStates: !s.guideStates }) },
+  // (D670) The same as "Show the plan while working" in the notes' own menu.
+  { id: 'guide-plan', name: 'Guides: the plan', enabled: world, checked: () => guiding(), run: () => guide() },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
   // Map
   { id: 'new-map', name: 'New map…', shortcut: 'Ctrl+Alt+M', run: (s) => s.openGallery() },
@@ -330,7 +333,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
   { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
   { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
@@ -355,7 +358,7 @@ export const STAR_MENUS: typeof MENUS = [
  * (D666) What the menus and the keys do in Plan: all that looks, goes somewhere or sets the window; nothing that changes
  * the project. (In Presentation a view is what the shots show, kept with the map.)
  */
-const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states',
+const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
   'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
 // (A window left open in Work keeps its place: none is opened over it.)
 const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);

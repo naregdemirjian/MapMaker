@@ -18,7 +18,8 @@ import { territoryField, paintTerritory, territoryBorders, realmLabels, type Ter
 import { atlasGrid, armTitle, placeMark, ATLAS_COLOURS } from './galaxy-marks.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE, sphereImage, ringImage, photoSize, type Pixels } from './planet-photos.ts';
 import { imageNow } from '../render-engine/assets.ts';
-import { drawRow, rowLanes } from './row-drawing.ts';
+import { ballOf, drawRow, rings, rowLanes } from './row-drawing.ts';
+import { RINGS } from './solar-row.ts';
 
 /**
  * Who holds a star at the moment shown (D111); `fresh` below 1 while it grows into the realm (shots), and
@@ -86,11 +87,14 @@ export interface SpaceDrawOptions {
   wars?: Array<[string, string]>;
   /** Side by side (the solar system, D133): names in their places over and beside the bodies, each held body's holder over it, lanes curving over the row. */
   row?: boolean;
-  /** Side by side in the view being worked in (D5000): a planet's sharper picture is made a little at a time as it is come close to, never holding up a frame. */
+  /** In the view being worked in (D5000): a planet's sharper picture is made a little at a time as it is come close to, never holding up a frame. */
   live?: boolean;
 }
 
-export interface DrawnStar { id: number; x: number; y: number; r: number }
+/** A star or body as drawn: its middle, its radius, and how far its picture reaches where that is known apart (a photographed body; any, true to scale). */
+export interface DrawnStar { id: number; x: number; y: number; r: number; disc?: number }
+/** How much larger than its dot a photographed body is drawn, where sizes are drawn to read well. */
+const PHOTO_MORE = 1.25;
 
 export const SPACE_BACKGROUND = '#04070d';
 /** A front between realms at war (D132). */
@@ -233,20 +237,24 @@ export class SpaceRenderer {
       ctx.restore();
       return;
     }
-    const placed: Array<{ s: Star; x: number; y: number; k: number }> = [];
+    const placed: Array<{ s: Star; x: number; y: number; k: number; truly: number }> = [];
     // (A galaxy map's star systems, D434: all of them, only those held, or none; the one chosen always.)
     const systems = o.atlas ? look.galaxySystems : 'all';
     for (const s of cat.stars) {
       if (systems !== 'all' && s.minor && s.id !== o.selected && (systems === 'none' || !heldBy(o.holdings, s.id))) continue;
       const p = view.project([s.x, s.y, s.z]);
-      if (p && p[0] > -60 && p[0] < W + 60 && p[1] > -60 && p[1] < H + 60) placed.push({ s, x: p[0], y: p[1], k: p[2] });
+      if (!p) continue;
+      // (True to scale, D5001: a body stays while any of it, or of Saturn's rings, is in the picture, not only while its middle is.)
+      const truly = s.radius ? trueRadius(view, s, s.radius, p) : 0, out = 60 + truly * RINGS.out;
+      if (p[0] > -out && p[0] < W + out && p[1] > -out && p[1] < H + out) placed.push({ s, x: p[0], y: p[1], k: p[2], truly });
     }
-    // Moons (D117) only where the view sets them apart from their planet.
+    // Moons (D117) only where the view sets them apart from their planet (or, true to scale, the planet is a globe they stand before or behind, D5001).
     if (placed.some((p) => p.s.around !== undefined)) {
       const at = new Map(placed.map((p) => [p.s.id, p]));
       for (let i = placed.length - 1; i >= 0; i--) {
         const m = placed[i], body = m.s.around !== undefined ? at.get(m.s.around) : undefined;
-        if (body && Math.hypot(m.x - body.x, m.y - body.y) < ((body.s.size ?? 4) + 9) * u * Math.sqrt(body.k)) placed.splice(i, 1);
+        const apart = body ? ((body.s.size ?? 4) + 9) * u * Math.sqrt(body.k) : 0;
+        if (body && body.truly < apart && Math.hypot(m.x - body.x, m.y - body.y) < apart) placed.splice(i, 1);
       }
     }
     this.realmNames = [];
@@ -269,21 +277,21 @@ export class SpaceRenderer {
         ctx.fillRect(foot[0] - 1.2 * u, foot[1] - 0.6 * u, 2.4 * u, 1.2 * u);
       }
     }
-    // (As photographed, D191: the light comes from the Sun as drawn.)
-    const sunAt = placed.find((p) => p.s.id === 0);
-    for (const { s, x, y, k } of placed) {
+    // (As photographed, D191: the light comes from the Sun as drawn, out of the picture too, D5001: once it had left it, every planet was lit from the left.)
+    const sun = look.photo ? cat.byId.get(0) : undefined, sunAt = sun?.size ? view.project([sun.x, sun.y, sun.z]) : null;
+    for (const { s, x, y, k, truly } of placed) {
       // (Planets and moons keep their sizes; a star's size follows its brightness as much as the look says.)
       const natural = s.size ?? starSize(s.absmag);
       const base = s.size ? s.size : MEAN_STAR + (natural - MEAN_STAR) * look.sizeByBrightness;
       let r = base * look.size * u * Math.sqrt(k) * grow * (s.id === 0 && !s.size ? 1.3 : 1);
-      // True to scale (D208): as big as it truly is on screen now (growing as it is closed in on), and never smaller
-      // than a dot that can be found.
-      if (s.radius) {
-        const edge = view.project([s.x + s.radius, s.y, s.z]);
-        const truly = edge ? Math.hypot(edge[0] - x, edge[1] - y) : 0;
-        r = Math.max(truly, (s.id === 0 ? 3 : s.kind === 'moon' ? 1.1 : 1.8) * u);
-      }
-      if (o.only === 'names') { this.lastStars.push({ id: s.id, x, y, r }); continue; }
+      // (As photographed, a body is drawn a quarter larger, to read well.)
+      const photo = look.photo && !!s.size && !!PHOTO_TEXTURES[s.id] && !(s.id === 0 && look.sunAsStar);
+      let pictured = r * PHOTO_MORE;
+      // True to scale (D208): as big as it truly is on screen now (growing as it is closed in on), and never smaller than
+      // a dot that can be found. (D5001: its photograph no larger either, once it is larger than its dot.)
+      if (s.radius) { const dot = (s.id === 0 ? 3 : s.kind === 'moon' ? 1.1 : 1.8) * u; r = Math.max(truly, dot); pictured = Math.max(truly, dot * PHOTO_MORE); }
+      const disc = photo ? { disc: pictured } : s.radius ? { disc: r } : {};
+      if (o.only === 'names') { this.lastStars.push({ id: s.id, x, y, r, ...disc }); continue; }
       const held = heldBy(o.holdings, s.id);
       const nat = s.color ?? (s.id === 0 ? '#fff1c9' : starColour(s.spect));
       // (Planets and a galaxy's places keep their own colours by temperature: they have no spectrum.)
@@ -295,11 +303,11 @@ export class SpaceRenderer {
       // (A galaxy map as an atlas, D434: each place by its kind's symbol, star systems as small points.)
       if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u); }
       else if (s.id === 0 && s.size && look.sunAsStar) { r = this.sunStar(ctx, x, y, look, u, flicker); }
-      else if (!(look.photo && s.size && PHOTO_TEXTURES[s.id] && this.photoBody(ctx, s.id, x, y, r * 1.25, sunAt ? [sunAt.x, sunAt.y] : null, look, u))) this.star(ctx, x, y, r, colour, look, weight, flicker, u);
+      else if (!(photo && this.photoBody(ctx, s.id, x, y, pictured, sunAt && [sunAt[0], sunAt[1]], look, !!o.live))) this.star(ctx, x, y, r, colour, look, weight, flicker, u);
       if (o.planets?.has(s.id)) { ctx.strokeStyle = 'rgba(120,220,200,0.7)'; ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.setLineDash([2 * u, 2 * u]); ctx.beginPath(); ctx.arc(x, y, r + 4.5 * u, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       if (held && look.colours !== 'owner') { ctx.strokeStyle = held.color; ctx.lineWidth = Math.max(1, 1.6 * u); ctx.beginPath(); ctx.arc(x, y, r + 3 * u, 0, Math.PI * 2); ctx.stroke(); }
       if (o.selected === s.id) { ctx.strokeStyle = '#ffe9a6'; ctx.lineWidth = Math.max(1, 2 * u); ctx.beginPath(); ctx.arc(x, y, r + 7 * u, 0, Math.PI * 2); ctx.stroke(); }
-      this.lastStars.push({ id: s.id, x, y, r });
+      this.lastStars.push({ id: s.id, x, y, r, ...disc });
     }
     if (o.names !== 'none') this.names(ctx, view, placed, o);
     if (this.realmNames.length && (!o.only || o.only === 'names')) this.drawRealmNames(ctx, look);
@@ -310,29 +318,32 @@ export class SpaceRenderer {
   /**
    * A body as photographed (D191): its sphere picture (made once for each size), lit from the Sun's side (the Sun
    * itself glows), Saturn inside its rings. False while its picture is still loading (drawn as a disc meanwhile).
+   * One large on the screen (D5001) has the side-by-side view's picture and rings, smooth at any size and made once:
+   * before, closed in on, every step of the zoom made a new one, in blocks, for the Sun in up to four seconds.
    */
-  private photoBody(ctx: CanvasRenderingContext2D, id: number, x: number, y: number, r: number, sun: [number, number] | null, look: SkyLook, u: number): boolean {
-    const tex = this.texture(PHOTO_TEXTURES[id]);
-    if (!tex) return false;
-    const d = photoSize(2 * r), key = `${id}|${d}`;
-    let pic = this.spheres.get(key);
-    if (!pic) {
+  private photoBody(ctx: CanvasRenderingContext2D, id: number, x: number, y: number, r: number, sun: [number, number] | null, look: SkyLook, live: boolean): boolean {
+    const across = 2 * r * Math.max(1, ctx.getTransform().a), large = across > 128, tex = large ? null : this.texture(PHOTO_TEXTURES[id]);
+    const d = photoSize(across), key = `${id}|${d}`;
+    let pic = large ? ballOf(id, across, 0, false, live) : tex && this.spheres.get(key);
+    if (tex && !pic) {
       if (this.spheres.size > 160) this.spheres.clear();
       pic = new OffscreenCanvas(d, d);
       (pic.getContext('2d') as unknown as CanvasRenderingContext2D).putImageData(new ImageData(sphereImage(tex, d) as unknown as Uint8ClampedArray<ArrayBuffer>, d, d), 0, 0);
       this.spheres.set(key, pic);
     }
+    if (!pic) return false;
     // Saturn's rings: tipped toward us, the far half behind the planet, the near half in front.
-    const strip = id === 6 ? this.texture(RING_TEXTURE) : null;
-    const ringD = photoSize(2 * r * 2.3), ringKey = `ring|${ringD}`;
+    const strip = id === 6 && !large ? this.texture(RING_TEXTURE) : null;
+    const ringD = photoSize(across * RINGS.out), ringKey = `ring|${ringD}`;
     let ring = strip ? this.spheres.get(ringKey) : undefined;
     if (strip && !ring) {
       ring = new OffscreenCanvas(ringD, ringD);
       (ring.getContext('2d') as unknown as CanvasRenderingContext2D).putImageData(new ImageData(ringImage(strip, ringD) as unknown as Uint8ClampedArray<ArrayBuffer>, ringD, ringD), 0, 0);
       this.spheres.set(ringKey, ring);
     }
-    const R = r * 2.3, tilt = 0.32;
+    const R = r * RINGS.out, tilt = RINGS.tilt;
     const drawRing = (front: boolean) => {
+      if (large && id === 6) rings(ctx, x, y, r, 0, front);
       if (!ring) return;
       ctx.save();
       ctx.beginPath();
@@ -349,7 +360,10 @@ export class SpaceRenderer {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, G, 0, Math.PI * 2); ctx.fill();
     }
     drawRing(false);
+    ctx.save();
+    if (large) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip(); ctx.imageSmoothingQuality = 'high'; }
     ctx.drawImage(pic as unknown as CanvasImageSource, x - r, y - r, 2 * r, 2 * r);
+    ctx.restore();
     if (id !== 0) {
       // Light from the Sun's side, the far side in shadow; a planet straight in line with the Sun lit from the left.
       let lx = -1, ly = 0;
@@ -362,11 +376,10 @@ export class SpaceRenderer {
     }
     ctx.restore();
     drawRing(true);
-    void u;
     return true;
   }
 
-  /** A picture's pixels for wrapping spheres (half size: enough for any disc on screen), once loaded. */
+  /** A picture's pixels for wrapping small spheres (half size: enough for them), once loaded. */
   private texture(file: string): Pixels | null {
     const have = this.textures.get(file);
     if (have) return have;
@@ -1184,10 +1197,15 @@ export class SpaceRenderer {
     // (Only bodies with sizes of their own, the Sun, planets and moons: a star map's stars keep their names as before.)
     const sized = new Set(placed.filter((p) => p.s.size).map((p) => p.s.id));
     const discs = bodyDiscs(this.lastStars.filter((d) => sized.has(d.id)), 2.5 * u);
+    // (D5001) A body closed in on, itself a disc, keeps its name before one three times as large behind it: Io before Jupiter.
+    const reach = new Map(this.lastStars.filter((d) => d.disc !== undefined).map((d) => [d.id, d.r]));
+    const nearness = new Map(discs.length > 1 ? placed.map((p) => [p.s.id, p.k]) : []), wide = (d: typeof discs[number]) => d.box[2] - d.box[0];
     for (const { s, x, y } of order) {
       const z = heights && !s.minor && s.around === undefined && Math.abs(s.z) >= 0.05 ? s.z : null;
-      // (words-62) Beside its own disc when it is drawn large (before, a name started over the Sun's disc).
-      const own = discs.find((d) => d.id === s.id), ownR = own ? (own.box[2] - own.box[0]) / 2 : 0;
+      // (words-62) Beside its own disc when it is drawn large (before, a name started over the Sun's disc); D5001: past the ring too, round a planet chosen, held or with a map of its own.
+      const own = discs.find((d) => d.id === s.id), ringed = reach.get(s.id);
+      const past = ringed === undefined ? 0 : s.id === o.selected ? 8 : o.planets?.has(s.id) ? 5.5 : heldBy(o.holdings, s.id) ? 4 : 0;
+      const ownR = Math.max(own ? (own.box[2] - own.box[0]) / 2 : 0, past && ringed! + past * u);
       const w0 = ctx.measureText(s.name).width, gap = Math.max((atlas ? (s.minor ? 5 : 9.5) : 6) * u, ownR + 2 * u);
       const w = w0 + (z === null ? 0 : 3 * u + this.heightWidth(ctx, z, size, look));
       // Right of the star, else left, above or below: the first place no name has taken.
@@ -1200,7 +1218,7 @@ export class SpaceRenderer {
         // (start-92, D916: on a galaxy map the home's name is written first even where places crowd on it, as the
         // Milky Way's first view has them round the Sun; their symbols are seen through its halo, the other names keep
         // clear of it. Before, every place beside the Sun shut its name out.)
-        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && (atlas && s.id === 0 || !discs.some((d) => d.id !== s.id && overlaps(box, d.box))));
+        .find((box) => !boxes.some((b) => !(box[2] + px < b[0] || box[0] - px > b[2] || box[3] + py < b[1] || box[1] - py > b[3])) && (atlas && s.id === 0 || !discs.some((d) => d.id !== s.id && overlaps(box, d.box) && !(own && wide(d) > 3 * wide(own) && nearness.get(d.id)! < nearness.get(s.id)!))));
       if (!free) continue;
       if (o.names !== 'all' && ++written > most) break;
       boxes.push(free);
@@ -1218,10 +1236,21 @@ export class SpaceRenderer {
 
 /**
  * (words-62) The discs drawn at least `least` pixels across (the Sun and planets close enough to show as discs), as
- * boxes with a little room round them (a photographed body is drawn a quarter larger), for names to keep off.
+ * boxes with a little room round them (a photographed body is drawn a quarter larger, but true to scale: its `disc`),
+ * for names to keep off.
  */
-export function bodyDiscs(stars: Array<{ id: number; x: number; y: number; r: number }>, least: number): Array<{ id: number; box: [number, number, number, number] }> {
-  return stars.filter((d) => d.r >= least).map((d) => { const r = d.r * 1.25 + 1.5; return { id: d.id, box: [d.x - r, d.y - r, d.x + r, d.y + r] as [number, number, number, number] }; });
+export function bodyDiscs(stars: DrawnStar[], least: number): Array<{ id: number; box: [number, number, number, number] }> {
+  return stars.filter((d) => d.r >= least).map((d) => { const r = (d.disc ?? d.r * PHOTO_MORE) + 1.5; return { id: d.id, box: [d.x - r, d.y - r, d.x + r, d.y + r] as [number, number, number, number] }; });
+}
+
+/**
+ * How large (its radius, pixels) a body with a true size is on the picture, seen at `at`: its edge taken to the right as
+ * it is looked at (D5001: along the map's own axis before, so that it shrank as the view was turned, to a dot from some
+ * sides).
+ */
+export function trueRadius(view: SpaceView, s: { x: number; y: number; z: number }, radius: number, at: [number, number, number]): number {
+  const [x, y, z] = view.right, edge = view.project([s.x + x * radius, s.y + y * radius, s.z + z * radius]);
+  return edge ? Math.hypot(edge[0] - at[0], edge[1] - at[1]) : 0;
 }
 
 /** Whether two boxes (left, top, right, bottom) overlap. */

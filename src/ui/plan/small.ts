@@ -32,7 +32,8 @@ function viewThrough(cam: Camera): View {
 }
 // A note gone to: the map moves only where something planned is not in view (of the note in hand already: nothing of it is).
 leadingTo((n, same) => {
-  const places = plannedAt(n.map!), cam = store.camera, back = n.place?.camera;
+  if (!n.map) return;
+  const places = plannedAt(n.map), cam = store.camera, back = n.place?.camera;
   const seen = (c: Camera): number => { const v = viewThrough(c); return places.filter(([lon, lat]) => { const p = lonLatToScreen(v, lon, lat); return !!p && p[0] >= 0 && p[0] <= v.width && p[1] >= 0 && p[1] <= v.height; }).length; };
   const now = seen(cam);
   if (same ? now > 0 || !places.length : now === places.length) return;

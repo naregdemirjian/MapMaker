@@ -11,7 +11,7 @@ import { angle, arcDirectionAtEnd, cross, e7ToVec, normalize, slerp, vecToLonLat
 import { Engine, leafDescendants, type EngineKept, type FaceState, type StateDelta } from '../temporal-engine/engine.ts';
 import { MAIN_BRANCH, type EntityRow } from '../world-model/schema.ts';
 import type { World } from '../world-model/world.ts';
-import { facesInside, ownerReader, PALETTE } from './commands.ts';
+import { entityStyle, facesInside, ownerReader, PALETTE } from './commands.ts';
 import { planId, type PlanLand, type PlanMap } from './plan.ts';
 
 /** Is there land at a place (none: the map has no sea, or it is not known)? */
@@ -45,6 +45,10 @@ export function unpackRing(s: string): number[] {
   }
   return unit === 1 && out.length % 2 === 0 ? out : [];
 }
+
+/** How finely a kept outline is cut in again (radians): as finely as the map can hold it. */
+const FINEST = 5e-9;
+const ringsOf = (land: readonly string[]): Vec3[][] => land.map(unpackRing).filter((r) => r.length >= 6).map((r) => Array.from({ length: r.length / 2 }, (_, i) => e7ToVec(r[2 * i], r[2 * i + 1])));
 
 /** The outline of some parcels taken together: closed rings, the parcels on their left. */
 function outlineOf(arr: Arrangement, faces: ReadonlySet<number>): string[] {
@@ -146,6 +150,36 @@ export function colourBeside(neighbours: readonly string[], others: readonly str
 /** A planned border: its line, in degrees. */
 export type PlanBorder = Array<[number, number]>;
 
+/** A country in a colour of its own, whatever its group's is. */
+export const ownColour = (e: EntityRow, color: string): { color: string; style?: string } => ({ color, ...(e.group_id ? { style: JSON.stringify({ ...entityStyle(e), ownColor: true }) } : {}) });
+/** Who holds each parcel before the land each country has beyond its own is given: as in the project (`base`), whole countries taken; none on a map of coasts only. */
+export function beforeOn(map: PlanMap, base: (face: number) => string | null): (face: number) => string | null {
+  const taken = new Map(map.lands.flatMap((l) => (l.takes ?? []).map((id): [string, string] => [id, l.id])));
+  return (f) => { const b = map.coasts ? null : base(f); return b === null ? null : taken.get(b) ?? b; };
+}
+/** Who holds each parcel on a note's map: as `before` says, then the land beyond, in the order of its countries (`within`: the parcels in some outlines, cut in already). */
+export function ownersOn(map: PlanMap, faces: Iterable<number>, before: (face: number) => string | null, within: (land: readonly string[]) => Iterable<number>): Map<number, string | null> {
+  const of = new Map<number, string | null>();
+  for (const f of faces) of.set(f, before(f));
+  for (const l of map.lands) if (l.land) for (const f of within(l.land)) of.set(f, l.id);
+  return of;
+}
+/**
+ * The outlines of some lands cut into a map by `insert` (null: they could not be), and the parcels in each: all of them at
+ * once, much quicker than one by one. Where they do not go in together, or one was too small to be there, each by itself.
+ */
+export function cutLands(arr: Arrangement, lands: ReadonlyArray<readonly string[]>, insert: (rings: Vec3[][], snap: number) => PathStep[][] | null): Array<Iterable<number>> {
+  const rings = lands.map(ringsOf), all = lands.length > 1 ? insert(rings.flat(), FINEST) : null, inside = (paths: PathStep[][] | null) => (paths && facesInside(arr, paths.flat())) ?? [];
+  let at = 0;
+  if (all?.length === rings.reduce((n, r) => n + r.length, 0)) return rings.map((r) => inside(all.slice(at, (at += r.length))));
+  return rings.map((r) => {
+    // (As finely as the map allows; a little less so where the project's borders came to lie in its way since.)
+    let paths: PathStep[][] | null = null;
+    for (let snap = FINEST; r.length && !paths && snap < 1e-5; snap *= 10) paths = insert(r, snap);
+    return inside(paths);
+  });
+}
+
 /** The map as a note has it: the world and the engine to draw it with, and who holds what. */
 export class PlanView {
   readonly ground: PlanGround;
@@ -155,6 +189,8 @@ export class PlanView {
   readonly world: World;
   readonly engine: Engine;
   private readonly base: (face: number) => string | null;
+  /** Who holds a parcel before the land each country has beyond its own is given. */
+  readonly before: (face: number) => string | null;
   private readonly taken = new Map<string, string>();
   private own: { at: number; of: Map<number, string | null> } | null = null;
   private shown: { of: Map<number, string | null>; states: Map<number, FaceState> } | null = null;
@@ -163,30 +199,27 @@ export class PlanView {
   constructor(ground: PlanGround, map: PlanMap, below: Engine) {
     this.ground = ground; this.map = map; this.below = below;
     this.base = map.coasts ? () => null : ownerReader(ground.arr, below.partitionState(ground.space, map.layer, instant(map.day, map.ms)));
+    this.before = beforeOn(map, this.base);
     for (const l of map.lands) for (const id of l.takes ?? []) this.taken.set(id, l.id);
     const w = ground.world, rows = new Map(w.rows('entity').map((r) => [r.id, r])), names = new Map<string, string>();
     for (const l of map.lands) {
       const was = rows.get(l.id);
       if (!was && !l.made) continue;
       const row: EntityRow = was ?? { id: l.id, type_id: 'polity', branch_id: MAIN_BRANCH, name: '', color: PALETTE[0], notes: '', created_seq: 1e9, style: '{}', group_id: '' };
-      rows.set(l.id, { ...row, name: l.name ?? row.name, color: l.colour ?? row.color });
+      rows.set(l.id, { ...row, name: l.name ?? row.name, ...(l.colour !== undefined ? ownColour(row, l.colour) : {}) });
       if (l.name !== undefined || l.made) names.set(l.id, l.name ?? '');
     }
     this.world = w.withRows('entity', rows.values(), Engine.newStamp());
     this.engine = below.through({ world: this.world, spaceId: ground.space, layer: map.layer, states: () => this.states(), delta: (s) => ground.deltaOf(s), nameAt: (id) => names.get(id), kept: ground.keptFor(below) });
   }
 
-  /** Who holds a parcel before the land each country has beyond its own is given: as in the project, whole countries taken. */
-  before(face: number): string | null { const b = this.base(face); return b === null ? null : this.taken.get(b) ?? b; }
   /** Who holds each parcel here. */
   owners(): Map<number, string | null> {
     const { arr } = this.ground;
     // (Every outline is cut out first: one may split the parcels of another.)
     this.ground.cutOut(this.map.lands.flatMap((l) => (l.land ? [l.land] : [])));
     if (this.own?.at === arr.revision) return this.own.of;
-    const of = new Map<number, string | null>();
-    for (const f of arr.leafFaces()) of.set(f, this.before(f));
-    for (const l of this.map.lands) if (l.land) for (const f of this.ground.within(l.land)) of.set(f, l.id);
+    const of = ownersOn(this.map, arr.leafFaces(), this.before, (land) => this.ground.within(land));
     this.own = { at: arr.revision, of };
     return of;
   }
@@ -475,10 +508,6 @@ export class PlanView {
   }
 }
 
-/** How finely a kept outline is cut in again (radians): as finely as the map can hold it. */
-const FINEST = 5e-9;
-const ringsOf = (land: readonly string[]): Vec3[][] => land.map(unpackRing).filter((r) => r.length >= 6).map((r) => Array.from({ length: r.length / 2 }, (_, i) => e7ToVec(r[2 * i], r[2 * i + 1])));
-
 /** A map's parcels, copied from the project for its plans, and what is worked out on them. */
 export class PlanGround {
   readonly space: string;
@@ -520,26 +549,15 @@ export class PlanGround {
     // (On a map of fine borders a firm attempt that does not work out is given up soon: the line is to be there at once.)
     try { const paths = this.arr.insertPaths(lines, { closed, snap, dropTooSmall: true, budget: 500 }); this.arr.commit(); return paths; } catch { this.arr.rollback(); return null; }
   }
-  /** The outlines of some lands cut into the map, where they are not yet: all of them at once, much quicker than one by one. */
+  /** The outlines of some lands cut into the map, where they are not yet. */
   cutOut(lands: ReadonlyArray<readonly string[]>): void {
-    const all = lands.filter((l) => !this.cuts.has(l)).map((land) => ({ land, rings: ringsOf(land) })), paths = all.length > 1 ? this.insert(all.flatMap((l) => l.rings), true, FINEST) : null;
-    let at = 0;
-    if (paths?.length === all.reduce((n, l) => n + l.rings.length, 0)) for (const { land, rings } of all) this.cuts.set(land, facesInside(this.arr, paths.slice(at, (at += rings.length)).flat()) ?? []);
-    // (Fewer came back: one was too small to be there. Then, or where they could not go in together, each is cut by itself.)
-    for (const { land } of all) this.within(land);
+    const all = lands.filter((l) => !this.cuts.has(l));
+    cutLands(this.arr, all, (rings, snap) => this.insert(rings, true, snap)).forEach((f, i) => this.cuts.set(all[i], f));
   }
   /** The parcels within a land's outlines. */
   within(land: readonly string[]): Set<number> {
-    let f = this.cuts.get(land);
-    if (!f) {
-      const rings = ringsOf(land);
-      // (As finely as the map allows; a little less so where the project's borders came to lie in its way since.)
-      let paths: PathStep[][] | null = null;
-      for (let snap = FINEST; rings.length && !paths && snap < 1e-5; snap *= 10) paths = this.insert(rings, true, snap);
-      f = (paths && facesInside(this.arr, paths.flat())) ?? [];
-      this.cuts.set(land, f);
-    }
-    return leafDescendants(this.arr, f);
+    this.cutOut([land]);
+    return leafDescendants(this.arr, this.cuts.get(land)!);
   }
   /** Outlines just made: their parcels are known. */
   known(land: readonly string[], faces: Iterable<number>): void { this.cuts.set(land, faces); }

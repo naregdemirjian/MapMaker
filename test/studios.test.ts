@@ -44,7 +44,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     history: '(([tools]@44 | [countries*,places,events,areas]@270 | [viewer] | [properties*,looks]@310) / [timebar]@84)',
     // (shell-10, D553) the small map a share of the column's height.
     timeline: '(([viewer] / [groups*,types])@320 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
-    looks: '([tools]@44 | [countries*,layers,places,areas,events]@230 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
+    looks: '([tools]@44 | [library,countries*,layers,places,areas,events]@230 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([shots]@250 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
     export: '(([shots]@250 | [viewer] | [export]@380) / [shot-timeline]@96)',
@@ -97,6 +97,12 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   for (const folded of [false, true]) assert.ok(sameShape(cleanDocks({ looks: { live: oldLooks(210, folded), saved: null } }).looks.live, defaultDock('looks')));
   const byHand = { root: split('row', [stack([VIEWER]), stack(['looks', 'effects'], 380)]), floats: [] };
   assert.ok(sameShape(cleanDocks({ looks: { live: byHand, saved: null } }).looks.live, byHand));
+  // (D7004) The Library: D7001's first layout becomes the new one; one arranged by hand gets the tab once, first of its lists, the one in front staying; closed since, it stays closed.
+  const before = (folded: boolean) => ({ root: split('row', [stack(['tools'], 44), { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(folded ? { folded: true } : {}) }, stack([VIEWER]), stack(['looks'], 380)]), floats: [] });
+  for (const folded of [false, true]) assert.ok(sameShape(cleanDocks({ looks: { live: before(folded), saved: null } }).looks.live, defaultDock('looks')));
+  const moved = { root: split('row', [stack([VIEWER]), stack(['events', 'countries', 'looks'], 380, 'looks')]), floats: [] };
+  assert.equal(sig(cleanDocks({ looks: { live: moved, saved: null } }).looks.live.root), '([viewer] | [library,events,countries,looks*]@380)');
+  assert.ok(sameShape(cleanDocks({ looks: { live: moved, saved: null }, library: 1 }).looks.live, moved));
   // (D439) A layout kept from the Globe studio, and its panels kept in another page, are let go.
   const g = cleanDocks({ globe: { live: { root: stack(['globe']), floats: [] }, saved: null }, history: { live: { root: split('row', [stack(['globe-look', 'countries']), stack([VIEWER])]), floats: [] }, saved: null } });
   assert.ok(!('globe' in g));

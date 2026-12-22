@@ -574,7 +574,7 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | null = null;
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | `look:${string}` | null = null; // (D7004: a look with a name, by its id)
   /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
   changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
@@ -2875,7 +2875,8 @@ export class AppStore {
       } catch { /* no land to outline here */ }
       const again = !this.gesture && r.diffs.length ? () => {
         this.undo();
-        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+        // (D670) What unlocking gives back is nothing, as a refusal does: said here, or the change was never made again.
+        this.queue = this.queue.then(() => { if (this.execute((w) => ({ ...setLocked(w, ids, false), result: true }))) this.execute(fn); });
       } : null;
       this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }
