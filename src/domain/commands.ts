@@ -95,13 +95,15 @@ export function run<T>(world: World, label: string, fn: (tx: Tx) => T): CommandR
 export const BUILTIN_ENTITY_TYPES = [
   { id: 'polity', name: 'Country or territory', category: 'political' },
   { id: 'faction', name: 'Faction or organisation', category: 'political' },
-  { id: 'character', name: 'Character', category: 'people' },
+  { id: 'character', name: 'Person', category: 'people' },
   { id: 'settlement', name: 'City or settlement', category: 'places' },
   { id: 'unit', name: 'Military unit', category: 'military' },
   { id: 'body', name: 'Planet, moon or habitat', category: 'astronomy' },
   // An area nobody may hold (star maps): drawn by hand, it keeps every generated border out.
   { id: ZONE_ENTITY_TYPE.id, name: ZONE_ENTITY_TYPE.name, category: ZONE_ENTITY_TYPE.category },
 ];
+/** (D684) A kind's name as the app says it now (a project keeps the words of the day it was made). */
+export const entityTypeName = (w: World, id: string): string => BUILTIN_ENTITY_TYPES.find((t) => t.id === id)?.name ?? w.get('entity_type', id)?.name ?? '';
 
 export const BUILTIN_EVENT_TYPES = [
   { id: 'base', name: 'Base world' },
@@ -2033,7 +2035,7 @@ export function pointStyle(world: World): PointStyle {
 
 export function setPointStyle(world: World, patch: Partial<PointStyle>): CommandResult {
   const value = JSON.stringify({ ...pointStyle(world), ...patch });
-  return run(world, 'Change the size of cities and characters', (tx) => {
+  return run(world, 'Change the size of cities and people', (tx) => {
     if (world.get('meta', 'point_style')) tx.update('meta', { key: 'point_style', value }); else tx.insert('meta', { key: 'point_style', value });
   });
 }
@@ -4094,7 +4096,7 @@ export function reapplyIntent(world: World, engine: Engine, effectId: string): C
  */
 export function placeCharacter(world: World, o: { spaceId: string; entity: string; lon: number; lat: number; mode: EditMode; arrive?: 'travel' | 'jump' }): CommandResult<string> {
   const e = world.get('entity', o.entity);
-  if (!e) throw new Error('That character no longer exists.');
+  if (!e) throw new Error('That person no longer exists.');
   if (!world.get('map_space', o.spaceId)) throw new Error('That map no longer exists.');
   if (!Number.isFinite(o.lon) || !Number.isFinite(o.lat) || Math.abs(o.lat) > 90) throw new Error('That place is not on the map.');
   const lon = ((((o.lon + 180) % 360) + 360) % 360) - 180;
@@ -4245,7 +4247,7 @@ export function setLane(world: World, o: { spaceId: string; a: number; b: number
 /** A character leaves the map from a date on (until placed again). */
 export function characterLeaves(world: World, o: { spaceId: string; entity: string; mode: EditMode }): CommandResult<string> {
   const e = world.get('entity', o.entity);
-  if (!e) throw new Error('That character no longer exists.');
+  if (!e) throw new Error('That person no longer exists.');
   return run(world, `${e.name} leaves the map`, (tx) => writePlacement(tx, o.spaceId, o.entity, o.mode, { off: true }));
 }
 
@@ -4562,6 +4564,9 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       const f = tx.world.get('feature', p.featureId);
       const k = plan.sources.findIndex((x, i) => !done.has(i) && named(x.name) === named(p.name));
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
+      // (D13006) A condition the plan no longer has (the fallout and thin smoke only a look has, once the look is taken
+      // off): kept, not shown, and told what its disaster is now, as its others are.
+      if (f && at < 0) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, tag) });
       if (!f || at < 0) continue;
       done.add(at);
       const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;

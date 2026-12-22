@@ -2037,6 +2037,7 @@ try {
     await page.getByTestId('mode-stars').click();
     await page.reload();
     await page.getByTestId('project-Star Map Test').dblclick(); // (D482: the projects window opens a project on a double click)
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     await page.getByTestId('world-select').selectOption({ label: 'Stars around Vega' });
     await opensDeep();

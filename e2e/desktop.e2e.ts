@@ -206,6 +206,7 @@ try {
     const row = page.locator('.project-row', { hasText: 'Desktop Test' });
     await row.waitFor();
     await row.dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     await openTab(page, 'cast');
     await page.locator('.list-panel .row', { hasText: 'Desktop Country' }).waitFor();

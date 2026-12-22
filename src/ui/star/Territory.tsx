@@ -99,7 +99,7 @@ export function TerritoryLists() {
       </Section>
       {layers.length > 1 && <LayersSection />}
       {others.length > 0 && (
-        <Section title="Characters, cities and others">
+        <Section title="People, cities and others">
           {others.map((e) => (
             <div key={e.id} className={`row ${selected('entity', e.id) ? 'sel' : ''}`} onClick={() => s.set({ selection: { kind: 'entity', id: e.id } })}><span className="swatch" style={{ background: e.color }} />{e.name}</div>
           ))}

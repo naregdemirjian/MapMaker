@@ -61,7 +61,7 @@ export const PANELS: PanelInfo[] = [
   // (One kind alone, for those who want it beside the five.)
   { id: 'layers', title: 'Layers', pages: WORLD, hint: 'The layers of the map being viewed: which are shown, which is drawn on' },
   { id: 'countries', title: 'Countries', pages: WORLD, hint: 'Countries and factions, and the groups they are kept in' },
-  { id: 'places', title: 'Characters and cities', pages: WORLD, hint: 'Characters, cities and other points on the map' },
+  { id: 'places', title: 'People and cities', pages: WORLD, hint: 'People, cities and other points on the map' },
   { id: 'areas', title: 'Areas', pages: WORLD, hint: 'Areas, lines and points drawn on the map: claims, fronts, roads, battles' },
   { id: 'properties', title: 'Properties', pages: EVERY, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },

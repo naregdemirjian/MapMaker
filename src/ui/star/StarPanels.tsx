@@ -1,7 +1,7 @@
 import { keyWords } from '../keys.ts';
 import { useState, useEffect } from 'react';
 import { settled } from '../keep-typed.ts';
-import { useStore, store, type Tool, type StarMode } from '../store.ts';
+import { useStore, store, type StarMode } from '../store.ts';
 import type { World } from '../../world-model/world.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from '../../core-time/index.ts';
@@ -19,6 +19,7 @@ import { UndoButtons } from '../components/UndoButtons.tsx';
 import { Help } from '../components/Help.tsx';
 import { WhenSwitch } from './Territory.tsx';
 import { MenuBar } from '../shell/MenuBar.tsx';
+import { HomeTab } from '../shell/Shell.tsx';
 import { STAR_MENUS } from '../commands.ts';
 import { Icon } from '../components/Icon.tsx';
 import { SideSwitch } from '../plan/PlanNotes.tsx';
@@ -83,10 +84,11 @@ export function TopBar() {
       {star ? (
         // A star map has four modes; each shows only the tools for that kind of work.
         <nav className="studios" data-testid="star-modes">
+          <HomeTab />
           {STAR_MODES.map((m, i) => (
-            <button key={m.id} className={`studio-tab ${s.mode === 'world' && s.starMode === m.id ? 'on' : ''}`} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
+            <button key={m.id} className={`studio-tab ${s.mode === 'world' && s.starMode === m.id ? (s.home ? 'under' : 'on') : ''}`} title={keyWords(`${m.hint} (Alt+${i + 1})`)} onClick={() => s.setStarMode(m.id)} data-testid={`mode-${m.id}`}>{m.name}</button>
           ))}
-          <button className={`studio-tab ${s.mode === 'present' ? 'on' : ''}`} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
+          <button className={`studio-tab ${s.mode === 'present' ? (s.home ? 'under' : 'on') : ''}`} title={keyWords('Shots: camera moves, animation and export (Alt+4)')} onClick={() => s.set({ mode: 'present', contextMenu: null })} data-testid="mode-shots">Shots</button>
         </nav>
       ) : (
         <div className="seg">
@@ -130,14 +132,6 @@ export const STAR_MODES: Array<{ id: StarMode; name: string; hint: string }> = [
   { id: 'style', name: 'Looks', hint: 'How the map is drawn' },
 ];
 
-/** The territory tools (the same on a planet and on a star map), with their one-letter keys on a star map. */
-export const TOOLS: Array<{ id: Tool; name: string; hint: string; key: string }> = [
-  { id: 'select', name: 'Select', key: 'V', hint: 'Click to inspect a place; drag to move the map; wheel to zoom; Alt+wheel to rotate.' },
-  { id: 'lasso', name: 'Territory brush', key: 'B', hint: 'Draw round an area; it goes to the one chosen in “Give to”.' },
-  { id: 'polygon', name: 'Precise shape', key: 'P', hint: 'Click points; double-click or Enter to finish; Esc to cancel.' },
-  { id: 'vertex', name: 'Border points', key: 'E', hint: 'Drag a point to reshape a border (all dates); double-click adds, Delete removes.' },
-];
-
 /** The countries and factions that can hold territory, in the order they are listed (and numbered) everywhere. */
 export function powersOf(w: World) {
   return w.all('entity').filter((e) => e.type_id === 'polity' || e.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
@@ -145,42 +139,6 @@ export function powersOf(w: World) {
 /** (D507, starmap-11) The powers the keys 1 to 9 choose: the first nine made, so a new power never renumbers them. */
 export function powerKeys(w: World): Array<ReturnType<typeof powersOf>[number]> {
   return powersOf(w).sort((a, b) => a.created_seq - b.created_seq).slice(0, 9);
-}
-
-export function ToolBar() {
-  const s = useStore();
-  return (
-    <>
-    <div className="toolbar">
-      {TOOLS.map((t) => (
-        <button key={t.id} className={s.tool === t.id ? 'on' : ''} title={keyWords(t.hint)} onClick={() => s.set({ tool: t.id })} data-testid={`tool-${t.id}`}>{t.name}</button>
-      ))}
-      <PaintOptions />
-    </div>
-    <RecordBanner />
-    </>
-  );
-}
-
-/** Who the territory tools give land to, and how freehand outlines are cleaned up. */
-export function PaintOptions() {
-  const s = useStore();
-  const owners = powersOf(s.world!);
-  return (
-    <>
-      {(s.tool === 'lasso' || s.tool === 'polygon') && (
-        <>
-          <label className="inline">Give to
-            <select value={s.paintValue ?? ''} onChange={(e) => s.set({ paintValue: e.target.value || null })} data-testid="paint-owner">
-              <option value="" title="The land is held by no one">Nobody</option>
-              {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-          </label>
-          {s.tool === 'lasso' && <BrushSettings />}
-        </>
-      )}
-    </>
-  );
 }
 
 /** How freehand outlines are cleaned up. */
@@ -197,6 +155,7 @@ export function BrushSettings() {
     </details>
   );
 }
+
 
 export function RecordBanner() {
   const s = useStore();
@@ -273,7 +232,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
           <div className="new-entity">
             <input autoFocus placeholder="Name" value={newEntity.name} onChange={(e) => setNewEntity({ ...newEntity, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && createEntity()} data-testid="new-entity-name" />
             <select value={newEntity.type} onChange={(e) => setNewEntity({ ...newEntity, type: e.target.value })}>
-              {types.filter((t) => t.id !== 'body').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {types.filter((t) => t.id !== 'body').map((t) => <option key={t.id} value={t.id}>{cmd.entityTypeName(w, t.id)}</option>)}
             </select>
             <button onClick={createEntity} data-testid="new-entity-create">Create</button>
             <button onClick={() => setNewEntity(null)}>Cancel</button>
@@ -282,7 +241,7 @@ export function Outliner({ compact }: { compact?: boolean } = {}) {
         {political.map((e, i) => entityRow(e, i))}
         {!political.length && !newEntity && <div className="muted pad">No powers yet: + Power makes one.</div>}
       </Section>
-      {others.length > 0 && <Section title="Characters, cities and others">{others.map((e) => entityRow(e))}</Section>}
+      {others.length > 0 && <Section title="People, cities and others">{others.map((e) => entityRow(e))}</Section>}
       <EventsSection />
     </aside>
   );
@@ -389,7 +348,7 @@ export function EntityPanel({ id }: { id: string }) {
       <h3><span className="swatch big" style={{ background: e.color }} /> {e.name}</h3>
       <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEntity(wd, id, { name: name.trim() }))} data-keep="" /></label>
       <label>Colour<input type="color" value={e.color} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { color: ev.target.value }))} /></label>
-      <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEntity(wd, id, { type_id: ev.target.value }))}>{w.all('entity_type').map((t) => <option key={t.id} value={t.id}>{cmd.entityTypeName(w, t.id)}</option>)}</select></label>
       <label>Notes<textarea rows={5} value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={() => notes !== e.notes && s.execute((wd) => cmd.updateEntity(wd, id, { notes }))} data-keep="" /></label>
       <div className="stat">On {fmt(s.time)}: {parcels ? areaText(areaSr) : 'no territory'} </div>
       {(e.type_id === 'polity' || e.type_id === 'faction') && <button onClick={() => s.set({ paintValue: id, tool: 'lasso' })}>Draw territory for {e.name}</button>}

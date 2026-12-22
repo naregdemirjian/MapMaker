@@ -221,6 +221,8 @@ export function useStudioKeys(keys: StudioKeys): void {
 export interface PageKeys {
   /** A key with nothing open, before the map hears it: true when used (the globe's flying keys, D497). */
   first?: (e: KeyboardEvent) => boolean;
+  /** (D683) What lies over the whole page (the project's home), while it does: a key that is not a control's own is its own, never the map's under it ('used', or 'mine': the browser's only). */
+  cover?: (e: KeyboardEvent) => 'used' | 'mine' | null;
   /** Escape's first rung: history or a shot playing is stopped (true), before anything is given up. */
   stop?: () => boolean;
   /** Escape's last rungs, when nothing half-drawn was given up: what is chosen is let go, then Select is in hand. */
@@ -386,6 +388,8 @@ function toPage(e: KeyboardEvent): void {
   if (h === 'text') return;
   if (ownKey(h, e)) { e.stopPropagation(); return; }
   if (walkList(e) || menuKey(e)) { e.stopPropagation(); return; }
+  const over = page.cover?.(e);
+  if (over) { if (over === 'used') e.preventDefault(); e.stopPropagation(); return; }
   if (page.first?.(e)) { e.preventDefault(); e.stopPropagation(); return; }
   if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     // Escape backs out one step a press: what plays stops; then (the map's own listeners) what is half-drawn is given

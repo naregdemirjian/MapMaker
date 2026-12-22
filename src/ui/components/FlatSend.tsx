@@ -2,6 +2,8 @@
 // layer groups and names as the Layers panel; written into a folder of the project's exports.
 import { useState, useRef, useEffect } from 'react';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { InOutTabs } from './InOut.tsx';
+import { wayTitle } from '../in-out.ts';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { flatOf, fieldUnit, toField } from '../../domain/flat.ts';
@@ -77,7 +79,8 @@ export function FlatSendDialog() {
     runSend({ spaceId: s.spaceId, to: target, across, heights, ...(keep ? { keep: { sync } } : {}) });
   };
   return (
-    <DialogFrame title="Send to…" testId="flat-send-dialog" onClose={close} wide>
+    <DialogFrame title={wayTitle('export', 'Export for drawing programs')} label="Export for drawing programs" testId="flat-send-dialog" onClose={close} wide side>
+      <InOutTabs kind="export" on="flat-send" />
       <div className="flat-send">
         <div className="send-targets" role="radiogroup">
           {SEND_TARGETS.map((x) => (
@@ -121,7 +124,7 @@ export function FlatSendDialog() {
       <div className="modal-actions">
           <button className="link" onClick={() => s.set({ dialog: 'flat-linked' })} data-testid="send-linked">Linked files…</button>
           <button onClick={close}>Close</button>
-          <button className="primary" disabled={!!job} onClick={go} data-testid="send-go">Send to {t.name}</button>
+          <button className="primary" disabled={!!job} onClick={go} data-testid="send-go">Export for {t.name}</button>
       </div>
     </DialogFrame>
   );

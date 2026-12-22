@@ -38,7 +38,8 @@ import { ShortcutsDialog } from './shell/MenuBar.tsx';
 import { DetailTestDialog } from './components/DetailTest.tsx';
 import { PrepareHeightsDialog } from './components/PrepareHeights.tsx';
 import { PosterDialog } from './components/PosterDialog.tsx';
-import { commandForKey, penHasPoints, STAR_MENUS } from './commands.ts';
+import { atHome, commandForKey, penHasPoints, runCommand, STAR_MENUS } from './commands.ts';
+import { Home } from './home/Home.tsx';
 import { menuKeys, openBarMenu } from './shell/MenuBar.tsx';
 import { toolForKey, toolsFor } from './tools.ts';
 import { ShowDialog } from './components/ShowDialog.tsx';
@@ -47,6 +48,7 @@ import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
 import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { DiaryDialog } from './panels/Diary.tsx';
+import { FindWindow } from './find/Find.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
 import { PlanetStudio } from './components/PlanetStudio.tsx';
 import { GalaxyStudio } from './components/GalaxyStudio.tsx';
@@ -56,7 +58,7 @@ import { AddCitiesDialog } from './components/Cities.tsx';
 import { ImportBordersDialog } from './components/ImportBorders.tsx';
 import { SettingsDialog } from './components/Settings.tsx';
 import { NewLayerDialog } from './components/Features.tsx';
-import { DataExportDialog } from './components/Search.tsx';
+import { DataExportDialog } from './components/DataExport.tsx';
 import { EventTypesDialog } from './components/EventTypes.tsx';
 import { MergeDialog } from './components/SplitMerge.tsx';
 import { GiveRegionsDialog } from './components/Regions.tsx';
@@ -107,6 +109,36 @@ function chooseAll(): void {
   if (ids.length) store.set({ multi: { kind: 'entity', ids }, selection: { kind: 'entity', id: ids[ids.length - 1] } });
 }
 
+/** The star map's four rooms: Alt+1 to Alt+4. */
+function starRoomKey(e: KeyboardEvent): boolean {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Digit[1-4]$/.test(e.code)) return false;
+  const n = Number(e.code.slice(5));
+  if (n === 4) store.set({ mode: 'present', contextMenu: null }); else store.setStarMode((['stars', 'territory', 'style'] as const)[n - 1]);
+  return true;
+}
+/** Alt and a menu's letter opens that menu of the bar (shell-81; D620: of the star map's own bar too, D609). */
+function barKey(e: KeyboardEvent, menus?: typeof STAR_MENUS): boolean {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Key[A-Z]$/.test(e.code)) return false;
+  const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), id = menus ? menus.find((m) => keys[m.id] === letter)?.id : Object.keys(keys).find((k) => keys[k] === letter);
+  return !!id && openBarMenu(id);
+}
+/** (D683) The keys on the project's home: the window's own (its menus, its rooms, the way back). None of the map's or the lists' under it. */
+function homeKey(e: KeyboardEvent): 'used' | 'mine' {
+  const star = store.onStarMap;
+  if (e.key === 'Escape' && store.home === 'read') { store.leaveReading(); return 'used'; }
+  if (star && starRoomKey(e)) return 'used';
+  if (barKey(e, star ? STAR_MENUS : undefined)) return 'used';
+  const c = star && e.altKey && /^Digit[1-9]$/.test(e.code) ? null : commandForKey(e);
+  if (c) { runCommand(c); return 'used'; }
+  // (Never the browser's own save, print or search in its place, nor the whole window's words turned blue.)
+  if ((e.ctrlKey || e.metaKey) && /^[aspf]$/i.test(e.key)) {
+    const page = e.key.toLowerCase() === 'a' ? document.querySelector('.story-page') : null;
+    if (page) getSelection()?.selectAllChildren(page);
+    return 'used';
+  }
+  return (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && store.walk(e.key === 'ArrowLeft' ? -1 : 1) ? 'used' : 'mine';
+}
+
 /**
  * (starmap-4, -20, -70, -99) The star screen's keys, as in the studios: Space plays and stops the history (in Shots, the
  * shot); the left and right arrows step the date; ',' and '.' go to the previous and next change; Alt+1 to Alt+4 the
@@ -115,17 +147,9 @@ function chooseAll(): void {
 function starKeys(e: KeyboardEvent, mod: boolean): void {
   if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); store.set({ palette: !store.palette }); return; }
   if (mod) return;
-  if (e.altKey && !e.shiftKey && /^Digit[1-4]$/.test(e.code)) {
-    e.preventDefault();
-    const n = Number(e.code.slice(5));
-    if (n === 4) store.set({ mode: 'present', contextMenu: null }); else store.setStarMode((['stars', 'territory', 'style'] as const)[n - 1]);
-    return;
-  }
-  // (D620) Alt and a menu's letter opens that menu of the star map's own bar (D609), as on the main screen.
-  if (e.altKey && !e.shiftKey && /^Key[A-Z]$/.test(e.code)) {
-    const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), m = STAR_MENUS.find((x) => keys[x.id] === letter);
-    if (m && openBarMenu(m.id)) { e.preventDefault(); return; }
-  }
+  if (starRoomKey(e) || barKey(e, STAR_MENUS)) { e.preventDefault(); return; }
+  // (D683) The project's home.
+  if (e.altKey && !e.shiftKey && e.code === 'Digit0') { e.preventDefault(); store.openHome(); return; }
   if (e.altKey) return;
   if (e.key === ' ' && !e.shiftKey) {
     e.preventDefault();
@@ -170,6 +194,7 @@ export function App() {
     // The app's say in the shared routing of keys (keys.ts, D497), which decides whose each key is: with a window, a
     // studio or a menu open no key comes to the listeners here at all.
     setPageKeys({
+      cover: (e) => (store.world && atHome() ? homeKey(e) : null),
       // (input-28) The globe's flying keys and its Space work as soon as the Globe view is shown, not only after a
       // click on it: the globe is given the keyboard and the key.
       first: (e) => {
@@ -222,11 +247,8 @@ export function App() {
       }
       // (flatcity-25, -28) A flat map's copy, paste and nudge keys, before the commands' and the date's.
       if (!store.pending && store.mode === 'world' && flatEditKey(e)) { e.preventDefault(); return; }
-      // (shell-81) Alt and a menu's letter opens that menu of the bar (the arrows and Enter go on from there).
-      if (e.altKey && !mod && !e.shiftKey && /^Key[A-Z]$/.test(e.code)) {
-        const letter = e.code.slice(3).toLowerCase(), keys = menuKeys(), id = Object.keys(keys).find((k) => keys[k] === letter);
-        if (id && openBarMenu(id)) { e.preventDefault(); return; }
-      }
+      // (The arrows and Enter go on from there.)
+      if (barKey(e)) { e.preventDefault(); return; }
       // The commands' shortcuts (with the border pen, undo and redo act on the draft being drawn only, never on the project).
       if (!store.pending) {
         const c = commandForKey(e);
@@ -372,7 +394,7 @@ export function App() {
   const star = s.onStarMap;
   const sharedLook = (el: React.ReactElement) => (star ? createPortal(el, document.body) : el);
   return (
-    <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${star ? starFoldClass(s.starFold) : ''}`} style={star && !s.bare ? starSizeVars(s) : undefined}>
+    <div className={`${star ? (s.mode === 'world' ? `app star-screen star-ws star-${s.starMode}` : 'app star-screen mode-present') : `app mode-${s.mode} page-${page}`}${s.bare ? ' bare' : ''}${s.home ? ' at-home' : ''}${star ? starFoldClass(s.starFold) : ''}`} style={star && !s.bare ? starSizeVars(s) : undefined}>
       {star ? (s.mode === 'world' ? <StarWorkspace /> : <StarShotsScreen />) : <>
         <TopBar />
         {/* (D501) The map alone: the menu bar stays, the studios' bar, the tools' bars and the status line go. */}
@@ -388,6 +410,7 @@ export function App() {
         <HistoryPlayer />
         <ShotPlayer />
       </>}
+      {s.home && sharedLook(<Home />)}
       <PlanPortal />
       <EditPrompt />
       <ColourSwatches />
@@ -420,6 +443,7 @@ export function App() {
       {s.dialog === 'zones' && <ZonesDialog />}
       {s.dialog === 'versions' && sharedLook(<VersionsDialog />)}
       {s.dialog === 'diary' && sharedLook(<DiaryDialog />)}
+      <FindWindow />
       {s.dialog === 'health' && sharedLook(<HealthDialog />)}
       {s.dialog === 'data-sources' && <DataSourcesDialog />}
       {s.dialog === 'settings' && <SettingsDialog />}

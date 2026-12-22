@@ -217,13 +217,13 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
           const done = evs.map((id) => setEventChangeLook(wd, id, { look: item.look, set: {} }));
           return done.length === 1 ? done[0] : { label: `${done.length} events: ${item.name}`, diffs: done.flatMap((r) => r.diffs), result: undefined };
         });
-        return done(`${item.name}: the changes of ${where} as they animate.`);
+        return done(`The changes of ${where} now play as ${item.name}.`);
       }
-      if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`${item.name}: the changes in ${where} as they animate.`); }
+      if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`The changes in ${where} now play as ${item.name}.`); }
       const shot = first.kind === 'shot' ? parseJSON<ShotSettings | null>(w.get('sequence', first.id)?.settings ?? '', null) : null;
       if (shot && first.kind === 'shot') {
         s.execute((wd) => cmd.updateSequence(wd, first.id, { settings: { ...shot, transitions: shotOwnLook(withTransitionLook(shotTransitions(shot), item.look)) } }));
-        return done(`${item.name}: the changes in ${where} as they animate.`);
+        return done(`The changes in ${where} now play as ${item.name}.`);
       }
       break;
     }

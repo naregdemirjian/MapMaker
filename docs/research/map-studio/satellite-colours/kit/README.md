@@ -84,6 +84,12 @@ python3 -I $K/to_webp.py ...                                # the far picture: d
 python3 -I $K/pack_tiles.py $W $W/parts data/terrain/mapcolour   # the 32 tiles for close in, with the snow line
 ```
 
+- **Made again on 22 December (D4012's round) by these commands, the 64 tiles came out the same to the last point,
+  in 19 minutes**: the downloads 7 (`fetch-refs.sh`, `step1-fetch.sh`), `heights.mts` and `step1_layer1.py` 2,
+  `year_green.py` and `build_world_layer1.py` 8, the colouring 1, the two packers 1.5. Needed and not said before:
+  Python's `pyshp` beside numpy, Pillow and scipy (`pip install pyshp scipy`); `mkdir -p $W/parts $W/work` first.
+- **The build copies `data/` into `dist/ui/data`** (D4013): after changing a data file build again before
+  photographing, or the test browser shows the old data (or copy the file into `dist/ui/data` as well).
 - `pack_tiles.py`: each tile holds six parts one under the other (the open land's colour, the woods' colour, the woods'
   share, the ice's share, the plants' density, the snow line in steps of 25 m). **The snow line** is a table by
   latitude, pulled to the height of the data's ice where there is ice near, raised where the land is dry; it prints the
@@ -134,3 +140,54 @@ SEED=11 KEEP=$W/kept11 OUT=$W/fade LOOKS=mapcolour FADE='[-79,-23,7]' node --dis
   photographs the map on the way (`fade-NN.png`, NN of 64 in). `FADE_WORLD=earth` does it on the project's Earth map
   (with `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1`): very slow here, a drawing of the Earth close in takes
   the processor many seconds.
+
+## The last proofs (D4014)
+
+The app as it was before the satellite colours (42a7adbc), in a copy of the repository with this one's packages, and
+the app of now, photographed alike and compared point for point.
+
+```sh
+mkdir -p $W/old && git archive 42a7adbc | tar -x -C $W/old && ln -s $PWD/node_modules $W/old/node_modules
+cp $K/now.e2e.ts $W/old/e2e/_now.e2e.ts; cp $K/planet-close.e2e.ts $W/old/e2e/_planet-close.e2e.ts; (cd $W/old && node scripts/build.mjs)
+# The Earth: the same line in $W/old and here, NOW_OUT=$W/earth-old and $W/earth-new
+NOW_OUT=$W/earth-new NOW_LOOKS=terrain,natural,atlas,cover,photo,desert,ice,volcanic,moon,gas NOW_VIEWS='[["world",10,15,0],["himalaya",85,28.5,5],["alps-close",7.9,46.0,8]]' MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_now.e2e.ts
+# A planet made and kept by the old app (run twice there: the first run makes its land), then opened here
+(cd $W/old && SEED=11 KEEP=$W/keptold OUT=$W/planet-old WHOLE=0 LOOKS=natural,atlas,satellite,desert,ice,volcanic,moon,gas VIEWS='[["world",0,0,0],["range",-81.5,-22.5,5.3],["close",-79,-23,8.5]]' node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts)
+python3 -I $K/compare.py $W/earth-old $W/earth-new $W/diff
+# A poster (A4 across, 300 dots an inch); how long each choice takes to come to rest (one choice a run, nothing else running)
+SEED=11 KEEP=$W/kept11 OUT=$W/poster LOOKS=mapcolour VIEWS='[]' POSTER='[-81.5,-22.5,5.3]' node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts
+NOW_TIMES=1 NOW_OUT=$W/times NOW_LOOKS=mapcolour NOW_VIEWS='[["himalaya",85,28.5,5]]' MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1 node --disable-warning=ExperimentalWarning e2e/_now.e2e.ts
+```
+
+- `now.e2e.ts` shows a map's own first choice only as the first look of a run ("terrain"); `natural` is the same one, asked for.
+- The very first picture of a run (the whole Earth) is sometimes taken before the map has quite settled: compare a
+  second run before believing a difference there.
+- Without `MAPMAKER_TILES_ONLINE=1` the app runs offline, with nothing but what it ships.
+
+## The rule tried outside the app (D4015)
+
+`planet-bench.ts` colours a planet kept by `planet-close.e2e.ts` (`KEEP`) with the app's own rule and shades it about
+as the map does: four seconds for a few views, where the app takes minutes. For trying a rule; the app judges the look.
+
+```sh
+V='[["world",0,0,0],["continent",8,22,3],["range",-81.5,-22.5,5.3]]'
+node --disable-warning=ExperimentalWarning $K/planet-bench.ts $W/kept11 $W/bench "$V" stats
+# The real Earth's land as if it were a planet's (the engine's own climate over it): beside the Earth's own picture
+node --disable-warning=ExperimentalWarning $K/planet-bench.ts earth $W/bench-earth '[["world",0,0,0],["himalaya",86.5,28,4]]' stats dump
+```
+
+- Views closer than the planet's cells (`crest`, `close`) need its close-ups: made once in some minutes, or copied from
+  a run of the app (`cp -r .tmp/planetclose11-projects/.planet-closeups $W/kept11/`); a run of the app then uses them
+  too (not when timing: `TIMES=1` with a kept folder without them).
+- `dump` writes what the rule reads (heights, warmth, rain, snow line) as raw numbers, 2,048 × 1,024.
+
+The pictures of D4015 (`pictures/planets-2/`): the views of both planets as above, by the app before (`$W/before11`,
+`$W/before23`) and now, then
+
+```sh
+python3 -I $K/planet_sheets.py $W/now11 $W/before11 docs/research/map-studio/satellite-colours/pictures/planets-2 pair
+python3 -I $K/planet_sheets.py $W/now23 $W/before23 docs/research/map-studio/satellite-colours/pictures/planets-2 pair second
+```
+
+- Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
+  browsers open the one app, and one planet is photographed under the other's name.

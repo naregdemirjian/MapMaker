@@ -798,7 +798,7 @@ async function main(): Promise<void> {
     assert.ok(zs / zn <= 2, 'the zoomable picture\'s tiles are the render\'s, as compressed');
     // The poster window on the galaxy map: the quality, the light-years a pixel, the sheet's small picture, made.
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 1, smallSamples: 2, map: 1024 }));
-    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click();
     await page.getByTestId('poster-dialog').waitFor();
     await page.getByTestId('poster-quality').waitFor();
     await page.getByTestId('poster-by-pixels').check();
@@ -1100,7 +1100,7 @@ async function main(): Promise<void> {
     // A poster made at once, then the same held and resumed, with "Also give the map this photograph".
     await page.evaluate(() => (window as any).__mapmaker.store.setGalaxyMode((window as any).__mapmaker.store.spaceId, '3d'));
     await page.evaluate((cam) => (window as any).__mapmaker.store.setCamera(cam), camera);
-    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export-poster').click();
+    await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click();
     await page.getByTestId('poster-dialog').waitFor();
     await page.getByTestId('poster-by-pixels').check();
     await page.getByTestId('poster-width').fill('1100');

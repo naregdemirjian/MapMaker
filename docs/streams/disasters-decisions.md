@@ -3,6 +3,41 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13006: Faults mended before step 5: the long test, fires at water, a look taken off (22 December 2026)
+
+**Why.** Faults known after steps 1 to 4, asked to be mended first and joined on their own.
+- **A look taken off is off everywhere.** `setDisasterLooks(..., { appearance: null })` left the old look in the tags
+  of the two conditions only a look has (fallout on the ground, thin smoke). A condition the plan no longer has is now
+  kept, hidden and told what its disaster is (`replanDisaster` in `commands.ts`, 3 lines).
+- **A Symbol with its name shown says its size once** (`signWords`): "1 Mt · 14 March 2031", not "1 Mt" twice.
+- **A fire keeps to its side of open water.** The Earth's base heights are coarse: a strait often stands above the
+  sea in them. Fire and lava of the new ways now read the coast and lakes the map itself draws, round their source
+  (`src/render-engine/spread-land.ts`, 1,024 points), and cross no water wider than a river (`RIVER_KM` = 1.2). A fire
+  before a strong wind also dies out by lot before its grid ends (it had a straight edge there). Fires placed since
+  D13005 change so; older ones are drawn as before.
+- **A Symbol wildfire shows where it burns now**: a soft bright band in the sign's colour inside its outline, a
+  hundredth or two of its spreading time at each place (`FieldSource.dress: 'front'`). "Its area outlined" off
+  takes both away. One placed before today shows it once its look is changed.
+- **A chosen attack is marked by one line round it** (`setMark`), a ring only where a strike stands alone: the
+  rings hid what had been brushed (found while running the long test).
+- **The long test** (`e2e/workflows.e2e.ts`): six steps failed on the joined copy since D13001 to D13005 (the sixth:
+  "Earthquakes and waves"). Each proves what it did: on a new one with its look where it is about placing and
+  editing, on one kept from before (planned with the look of then) where it is about the old drawing. New step:
+  "Looks of disasters": a look for one, for all, one undo each; 200 brushed as one thing; a kept one's button; a
+  drought coloured on the land and not on the sea.
+- The photographs' window gives the map its 1,916 × 1,118 again (`lib.mjs`: 2,582 × 1,558).
+
+**Checked.** Type check, build, all 2,094 tests. In the test browser: the nine disaster steps of the long test
+pass, run by name (not the whole test, 45 minutes); its two "Conditions" steps too (the first needs a shot made by an
+earlier step, so it fails when run alone, as before). Kept ones and strikes on the build before and after: 41 of
+41 pictures the same to the pixel (`kept.mjs` 13, `same.mjs` 20, `same-kinds.mjs` 8). By eye: a
+30 km fire by the Gulf of Corinth at days 1, 2 and 5; the front and the line round 200 strikes.
+
+**Guesses, faults left.** The width of a river (1.2 km) and of the front were chosen by eye. A strait truly narrower
+than that still lets a fire over (Chalkis). A 4K frame of 70,000 strikes' conditions takes 32 s in software drawing
+(as then); the same by the new ways takes minutes: no strike can come to be drawn so, but thousands of another
+kind brushed and shown as "Conditions" would.
+
 ## D13005: Land and sea by each part's nature; things come and go place by place (22 December 2026)
 
 **Why.** Step 4 of the plan (D13000). The user: "placing a massive drought, the effects actually spreads over the
@@ -42,6 +77,10 @@ still frame: Symbol 40 to 200 ms, colours 27 to 70, as before; a new moment's su
 Symbol a fire has no bright front (outline and tint). Close in on the globe the outline is coarse (the globe's
 picture; step 6). A map with neither coast nor heights has no land to keep to. 300 Symbol fires or floods take 100
 to 200 ms a still frame, as before. Smoothness was judged from strips of frames, not from a film watched.
+
+**After it, the same day.** A look taken off a strike that stayed in its own fallout's and thin smoke's tags, a sign's
+size said twice and the long test's steps were mended twice over, here and in the next step; the next step's are kept
+(D13006).
 
 ## D13004: The Symbol look for every other kind: a sign each, an area's outline kept to the land (22 December 2026)
 
