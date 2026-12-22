@@ -3,6 +3,46 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13005: Land and sea by each part's nature; things come and go place by place (22 December 2026)
+
+**Why.** Step 4 of the plan (D13000). The user: "placing a massive drought, the effects actually spreads over the
+coast and into the sea ... And the animation of stuff like that looks really horrible." Only four kinds were "land
+only", a spread's cells were not cut by the coast, and everything grew as a balloon from its middle.
+- **Each part lies where its nature puts it** (`natureOf`): what lies on the ground (damage, fire, burnt land,
+  drought, flood, fallout, contamination, ash on the ground, shaking) on land, by the coast the map draws; waves at
+  sea; what is in the air over both. A new look word `ground: 'nature'`, the usual for new ones ("each part where
+  it belongs"; land and sea, land only, sea only still to choose).
+- **Place by place** (`ways: 4` on the look and each source; `placeAt`, `waysAt` in `fields.ts`; a third program in
+  `fields-gl.ts`): a circle or line lies at its full size; each place has its moment to come (a front, or patches
+  all over that join: the drought) and its staying power when the whole leaves (edges and thin places first). A
+  plume leaves from its far end.
+- **Fire, lava, flood** (`spread-ways.ts`, 256 cells; D103's ways stay for kept ones): read smoothly, cut by the
+  map's coast. A fire is a thin bright front with embers, burnt land behind that greens again in patches. A flood
+  runs along the lowest ground from its source, loses height on the way by lot, and drains back: no round limit.
+- **A Symbol's outline** lies where the thing lies at all (a second number beside the sum): a drought's patches
+  from its first weeks. No line along the coast (it drew every shore and island). **Plain, not dashed**: with
+  patches and fronts a dashed line read as clutter (by eye; the dashed way stays in the program, off).
+- **Many**: each of a brushed set has its own lot; a brushed flood or fire is its own patch (0.45 of its reach), no
+  longer one very large area; a brushed sign of a land kind is not shown in the sea. Many large circles are summed
+  at half size, the coast cut at full size (a new moment of 300 droughts: 3 s to 1 s in software drawing).
+- **Kept ones** (no `ways`) are planned and drawn as before. "Give them the new look", and any change of a look,
+  moves one to the new ways, every part planned anew: a kept drought on the sea is mended so. Flat maps: none of it.
+  Shared files: `map-renderer.ts` (16 lines where conditions are drawn), `commands.ts` (1). Heights are only read.
+
+**Checked** (test browser, Earth, 1,916 × 1,118, software drawing; pictures and scripts in
+`docs/research/disasters/overhaul/step-4/`). By eye in the terrain view, map view and globe, Symbol and colours:
+drought 500, 3,000 and 5,000 km (Mediterranean, Aegean islands, Messina, Africa), fire 30, 200, 800 km, flood 5,
+12, 40 m, lava, a strike's plumes, through their whole lives. Kept ones the same to the pixel on the build before
+and after: 13 of 13 (`kept.mjs`), 19 of 19 (`same-kinds.mjs`), 19 of 20 (`same.mjs`; the 20th has its look changed,
+so it moves to the new ways). The same moment asked twice: 6 of 6 the same to the pixel. 300 by the brush, a whole
+still frame: Symbol 40 to 200 ms, colours 27 to 70, as before; a new moment's sums: droughts 1.0 s (before 0.5 to
+0.7), fires 0.1 s (as before), floods 0.3 s. Tests: `test/disaster-ways.test.ts` (9); all 1,955 pass.
+
+**Faults, guesses, not done.** A fire can cross narrow water where the Earth's base heights are coarse. As a
+Symbol a fire has no bright front (outline and tint). Close in on the globe the outline is coarse (the globe's
+picture; step 6). A map with neither coast nor heights has no land to keep to. 300 Symbol fires or floods take 100
+to 200 ms a still frame, as before. Smoothness was judged from strips of frames, not from a film watched.
+
 ## D13004: The Symbol look for every other kind: a sign each, an area's outline kept to the land (22 December 2026)
 
 **Why.** Step 3 of the plan (D13000): every disaster says plainly what it is, in one family with the strike's sign.

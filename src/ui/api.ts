@@ -148,6 +148,8 @@ export const Api = {
   commit: (id: string, label: string, diffs: RowDiff[], baseHead: number) => call<{ journal: JournalState }>('POST', `${p(id)}/commit`, { label, diffs, baseHead }),
   undo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/undo`),
   redo: (id: string) => call<{ diffs: RowDiff[]; label?: string; journal: JournalState }>('POST', `${p(id)}/redo`),
+  /** (D680) The steps with what each touched, the newest first, a part at a time (`before`: this step). */
+  diary: (id: string, before?: number) => call<{ steps: Array<[seq: number, at: number, state: string, label: string, what: string]>; more: boolean }>('GET', `${p(id)}/diary${before ? `?before=${before}` : ''}`),
   history: (id: string) => call<Array<{ seq: number; label: string; created_at: string; state: string }>>('GET', `${p(id)}/history`),
   versions: (id: string) => call<VersionInfo[]>('GET', `${p(id)}/versions`),
   createVersion: (id: string, label: string) => call<VersionInfo>('POST', `${p(id)}/versions`, { label }),

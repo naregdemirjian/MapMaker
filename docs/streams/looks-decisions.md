@@ -3,6 +3,40 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7009: groups for everything, and the Library whole (step 5, built, 22 December 2026)
+
+**Why.** The user's wish: "allow for the user themselves to organise it all", "an efficient and organised system especially with a project with hundreds
+of different things", and changing the looks of a lot at once with ease. Step 5 of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-5/`.
+
+**What.**
+- **Anything chosen with anything**: a sea, a road or a base with Ctrl beside a city, a country or a person (`choose-things.ts`, `store.also`), on the Looks
+  page alone; one change goes to all in one undo step; leaving the page or choosing anew drops those beside.
+- **The Cast's groups are the folders**, for countries, cities, people, areas, lines, points, strikes and looks, and a group can be in a group. Put in
+  by a drag, or by a right click on the map and in the lists. File format 18 (`feature.group_id`, `entity_group.parent_id` and `notes`; a strike's and a look's in what they keep).
+- **The Library** in three orders: *Groups* (offered once there is one, then first), *Kinds*, *Looks* (who wears each, *Set by hand*, *As the whole map*). Each
+  thing with a small picture, its name, the look it wears or a dot. A search over names, former names and notes, the same in every order; *Choose all*.
+- **A group's page**: name, colour, note, what is in it (a press chooses it), everything lit on the map; the look laid over its countries stays (D237) and goes down
+  to the groups in it, the nearer winning. **A look dropped on a group** asks: *Put it in here* or *Give it to the 5 countries in it*. **Looks have notes.**
+- A group taken away leaves what was in it, the groups in it one up. The Library stands in front in the first layout; one arranged by hand stays.
+
+**Measured** (no graphics card; 801 countries, cities and people, 1,020 shapes, 200 looks, 60 groups). The Library opens in 0.02 s, another order 0.09 to 0.13 s, scrolls at 60
+frames a second, is not drawn anew while the map moves. The lists' own work for 300 chosen: 0.14 s; 300 moved: 0.06 s. The map's painting comes on top: 9 s without a graphics
+card where the view flies to them. Framing 1,037 things took 8 s more, each one's land worked out anew: once for all now. Two kept projects of format 17, two views each: the same to the pixel.
+
+**Chosen, the plainer way.** Shift and a box take one kind, as before. Strikes are no part of a choice of several kinds, so *All* leaves them out and its tip says so. A thing is in one
+group. A group stands in the Cast under the headings of what it holds; an empty one under Countries. More than 30 things or looks in a group stand under headings, folded.
+The one pressed last is the one whose settings show. A group's colour is in its head and, where it holds countries, cities or people, in *Fill* as before.
+
+**Left out.** The Library opened wide over the stage (point 11 of the task), as the task allows where the rest takes long. Strikes chosen together with other things.
+A group of cities alone still offers a flag, a picture and a video, which do nothing for cities (so before this).
+
+**Tests.** `groups-all`, `choose-things`, `library-rows`, `studios`; the long test's new step "Groups for everything" and the Looks steps before it pass. "Working with many", "The Looks panel (D236)" and "The
+lists, each a panel" stop at the same places as in the build before this.
+
+**Files of others touched.** `schema.ts`, `db.ts` (format 18); `commands.ts`, `groups.ts` (groups hold more; one taken away); `map-renderer.ts` (a group's look through the groups over it); `store.ts`
+(the choice, the Library's order); `MapView.tsx`, `ContextMenu.tsx`, `Features.tsx`, `list-drag.ts` (choosing, menus, drags); `CastRows.tsx` (a group in another under it, moved in); `Properties.tsx` (a
+group's list: those just in it); `App.tsx`, `ui/commands.ts` (deleting a mixed choice); `studios.ts` (the first layout); `styles.css`.
+
 ## D7008: names in a style of their own (step 4c, built, 22 December 2026)
 
 **Why.** The user's wish: press the thing itself on the map and customise it, one or many at once. A country's name had a whole page; a city's only a

@@ -45,7 +45,7 @@ import type { World } from '../../../world-model/world.ts';
 import type { Wearers } from '../../../domain/look-commands.ts';
 import { AlikeFoot, ManyThings } from '../../components/Many.tsx';
 import { bearerOf } from '../../../domain/thing-looks.ts';
-import { LookHead, subjectOf, type Subject } from './Head.tsx';
+import { LookHead, lookNoteBox, subjectOf, type Subject } from './Head.tsx';
 import type { ReactNode } from 'react';
 
 const ROOT: Partial<Record<LookKind, string>> = {
@@ -108,7 +108,7 @@ function LookPage({ look }: { look: NamedLook<PartLook> }) {
   const tabs = held.map((id): PartTab => ({ id, name: has[id].name, testId: `part-${id}` })), other = Object.keys(has).filter((p) => !held.includes(p));
   const add = (e: React.MouseEvent) => openMenu(e, other.map((p) => ({ label: has[p].name, testId: `look-add-${p}`, run: () => { setHeld(look, p, true); s.set({ lookPart: p }); } })), 'It holds this too');
   return <>
-    <LookHead sub={{ kind: kind === 'person' ? 'character' : kind, name: look.name, word: '', ids: [st.at.id], title: <LookTitle id={look.id} />, note: n > 1 ? `A change here goes to all ${n} that wear it.` : n ? 'A change here goes to the one that wears it.' : 'Worn by nothing yet.', back: { name: 'The Library', go: () => s.openPanel('library') } }} tabs={tabs} open={part} pick={pick}
+    <LookHead sub={{ kind: kind === 'person' ? 'character' : kind, name: look.name, word: '', ids: [st.at.id], title: <LookTitle id={look.id} />, below: lookNoteBox(look), note: n > 1 ? `A change here goes to all ${n} that wear it.` : n ? 'A change here goes to the one that wears it.' : 'Worn by nothing yet.', back: { name: 'The Library', go: () => s.openPanel('library') } }} tabs={tabs} open={part} pick={pick}
       more={other.length > 0 && <button type="button" className="lk-strip-more" onClick={add} title="One more part for it to hold" aria-label="One more part for it to hold" data-testid="look-add-part"><Icon name="plus" size={16} /><span>Part</span></button>} />
     <Body kind={`look:${look.id}`} part={part} testId="looks-own-look">
       <ManyThings many={null}>{partBody(kind === 'person' ? 'character' : kind, [st.at.id], part)}</ManyThings>
@@ -121,7 +121,7 @@ function LookPage({ look }: { look: NamedLook<PartLook> }) {
 function Strikes({ sub }: { sub: StrikeSubject }) {
   const s = useStore(), w = s.world!, l = strikeShown(w, sub).look, kind = strikeKind(l), part = strikePart(s, l), mine = sub.look ? lookNamed(w, sub.look) : undefined, whole = { name: 'The whole map', go: () => s.set({ designAll: null, lookPart: 'name' }) };
   const th = sub.strike ? strikeOf(w, sub.strike) : null, chosen = th ? strikesChosen(th.id) : [], n = strikeCount(chosen);
-  const head: Subject = mine ? { kind, ids: [], name: mine.name, word: '', title: <LookTitle id={mine.id} />, note: strikesNote(w, mine.id), back: { name: 'Nuclear strikes', go: () => s.set({ designAll: 'strikes' }) } }
+  const head: Subject = mine ? { kind, ids: [], name: mine.name, word: '', title: <LookTitle id={mine.id} />, below: lookNoteBox(mine), note: strikesNote(w, mine.id), back: { name: 'Nuclear strikes', go: () => s.set({ designAll: 'strikes' }) } }
     : th ? { kind, ids: [th.id], name: chosen.length > 1 ? `${n.toLocaleString('en')} strikes` : th.name, word: chosen.length > 1 ? '' : th.set ? `${n.toLocaleString('en')} strikes` : th.t ? fmt(th.t, 'day') : '' }
     : { kind, ids: [], name: 'Nuclear strikes', word: '', note: 'What every new strike gets. Those that are there stay as they are.', back: whole };
   return <><LookHead sub={head} open={part} pick={pick} />
@@ -154,7 +154,7 @@ function WholeMap() {
   if (strikeSubject(s)) return <Strikes sub={strikeSubject(s)!} />;
   if (mine) {
     const part = partOpen('changes', s.lookPart), n = wearersOf(w, mine.id).length;
-    return <><LookHead sub={{ kind: 'changes', name: mine.name, word: '', ids: [space.id], title: <LookTitle id={mine.id} />, note: n > 1 ? `A change here goes to all ${n} that wear it.` : n ? 'A change here goes to the one that wears it.' : 'Worn by nothing yet.', back: { name: 'Border changes', go: () => s.set({ designAll: 'changes' }) } }} open={part} pick={pick} />
+    return <><LookHead sub={{ kind: 'changes', name: mine.name, word: '', ids: [space.id], title: <LookTitle id={mine.id} />, below: lookNoteBox(mine), note: n > 1 ? `A change here goes to all ${n} that wear it.` : n ? 'A change here goes to the one that wears it.' : 'Worn by nothing yet.', back: { name: 'Border changes', go: () => s.set({ designAll: 'changes' }) } }} open={part} pick={pick} />
       <Body kind={`look:${mine.id}`} part={part} testId="looks-own-look"><ChangePart sub={{ event: null, look: mine.id }} part={part} /><WhereUsed id={mine.id} /></Body></>;
   }
   // (D7003) Its border changes: a thing of their own, designed on the stage.
@@ -219,6 +219,8 @@ export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
   if (!sub) return null;
   // (A group of cities or of people has a colour only.)
   const colourOnly = kind === 'group' && !sub.table && groupMembers(w, id).length > 0;
+  // (D7009) One with neither has no looks to lay over anything: what is in it, chosen, is changed itself.
+  if (kind === 'group' && !sub.table && !colourOnly) return <LookHead sub={sub} tabs={[]} open="" pick={pick} />;
   const tabs = colourOnly ? partTabs('thing') : kind === 'mixed' ? sharedTabs([...kinds].filter((k) => !!k)) : partTabs(kind);
   const part = drawingNow(s) && !many ? 'drawings' : colourOnly ? 'fill' : partOpen(kind, s.lookPart, tabs);
   // (D7006) Where the look worn there is changed itself, its settings are shown, not those of the several chosen.

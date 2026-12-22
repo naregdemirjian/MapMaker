@@ -21,6 +21,7 @@ import { settingsOf, shotIn, shotsInOrder } from '../shot-actions.ts';
 import { ChapterCover, LandChanged, ShotLines, WhoIsIn } from './PageParts.tsx';
 import { ColourSquare, NameInPlace } from './PropParts.tsx';
 import { NamedIn, OwnText } from './NamedParts.tsx';
+import { ItsDiary } from './Diary.tsx';
 import { compare, instant } from '../../core-time/index.ts';
 
 export function ChapterPage({ id }: { id: string }) {
@@ -63,6 +64,7 @@ export function ChapterPage({ id }: { id: string }) {
         <label className="check" title="On the timeline a short event stands inside the longer one that holds it (off: each in a row of its own)"><input type="checkbox" checked={!cmd.groupsApart(w).has(id)} onChange={(e) => { const apart = !e.target.checked; store.execute((wd) => cmd.setGroupApart(wd, id, apart)); }} data-testid="chapter-nesting" /> Events inside longer ones</label>
         <label className="check" title="A theme runs through the chapters: an event can be under it and stay in its own chapter"><input type="checkbox" checked={n.theme} onChange={(e) => change({ theme: e.target.checked })} data-testid="chapter-is-theme" /> A theme, through every chapter</label>
       </PropGroup>
+      <ItsDiary kind="chapter" id={id} />
       {/* (D547, properties-49) Deleting looks the same everywhere: a red button at the foot. */}
       <button className="danger" onClick={() => deleteChapterNow(id)} title={n.parent && !n.theme ? `Its events go into “${w.get('event_group', n.parent)?.name}”` : 'Its events stay, unsorted'} data-testid="chapter-delete">Delete {what} only</button>
     </div>

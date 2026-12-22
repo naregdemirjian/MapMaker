@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D680** (22 December): the diary. `src/domain/diary.ts`: `touchedBy(diffs, get)` says what a step touched (**a new table or a new kind of change: say there what it is a change of**; a change
+  of the rule itself: raise `WORK_RULE`, and it is worked out again), `WorkLog`, `diaryDays`, the words for days and times. The file keeps it in `touched` (`db.ts` `diary()`), the app reads it after
+  opening (`src/ui/diary.ts`: `timesOf(kind, id)`, `workLog()`); `src/ui/panels/Diary.tsx`: **a new kind of page ends with `ItsDiary`**, a menu has `diaryItem`.
 - **D679** (22 December): status and names. `src/domain/status.ts`: `statusOf`, `setStatus`, **`drawnTest(w)` is the one test for "drawn, or nothing to draw"** (never `eventFacts(...).has` for that),
   `chapterProgress`, `landLikely`; `src/ui/status.tsx`: `StatusMark` on a row, `StatusButton` on a page's kind line, `statusItem(kind, ids)` in a menu. `src/domain/mentions.ts`: what a text names
   (`namedIn`), where a thing is named (`mentionsOf`), names for an @ (`namesLike`); `src/ui/panels/NamedParts.tsx`: **a new text of a thing uses `OwnText`** (not `GrowText`), its page `NamedIn`.

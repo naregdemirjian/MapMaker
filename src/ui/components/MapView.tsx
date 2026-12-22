@@ -101,9 +101,10 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
-import { previewWorld, litWorld, looksMenu, chosenLookMenu, hereMenu } from '../looks-stage.ts';
+import { previewWorld, litWorld, looksMenu, chosenLookMenu, groupHere, hereMenu } from '../looks-stage.ts';
+import { chosenThings } from '../choose-things.ts';
 import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
-import { boxInHand, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
+import { boxInHand, lightGroup, lightWearers, lookInHand, lookOpen, pressInHand, wearerIds } from '../look-hand.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -123,6 +124,7 @@ import { cornerKeepOut } from '../corner-keep-out.ts';
 import { bringInFiles } from '../flat-bring-files.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from './Icon.tsx';
+import { heldWithin } from '../../domain/groups.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -792,7 +794,7 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi, s.also) ?? (lookOpen(s) && wearerIds(s.world, lookOpen(s)!.id)) : null;
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
@@ -989,7 +991,7 @@ export function MapView() {
       }
     }
     // The chosen area, line or point is outlined (where the last frame drew it).
-    if (s.selection?.kind === 'feature') {
+    if (s.selection?.kind === 'feature' || s.also?.kind === 'feature') {
       const ids = new Set(s.chosen('feature'));
       const drawn = s.renderer.lastFeatures.filter((f) => ids.has(f.id));
       if (drawn.length) {
@@ -1026,11 +1028,11 @@ export function MapView() {
     // Selected owner: outline its territory at the current date (every one of several chosen, D189; every member of a
     // group chosen, D237).
     // (D7001: none over the very border, or the edge effects, being designed.)
-    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
+    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group' || s.also?.kind === 'entity') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
-      const sel = s.selection;
-      const ids = new Set(sel.kind === 'group' ? w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)
-        : s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id]);
+      const sel = s.selection!;
+      const ids = new Set(sel.kind === 'group' ? heldWithin(w, sel.id).entities
+        : s.chosen('entity'));
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
       // On the Looks page the outline is faint, so the look itself is seen (looks-5).
@@ -1047,6 +1049,7 @@ export function MapView() {
     }
     ringChosen(ctx, v);
     lightWearers(ctx, v);
+    lightGroup(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);
@@ -1937,12 +1940,12 @@ export function MapView() {
     // (D7001) On the Looks page, what lies there too, to open it.
     const here = pressesNow() && !presentation && !side && !lookOnly && !flatTakes() ? thingsUnder(view, p as Pt, riverAt(p[0], p[1])) : [];
     // (D7005) On one of several places or shapes chosen: what goes to them all, first.
-    const at = here.find((u) => { const o = u.opens.selection; return (o?.kind === 'entity' || o?.kind === 'feature') && o.id !== who && store.chosen(o.kind).length > 1 && store.chosen(o.kind).includes(o.id); });
-    if (at) { openMenu(e, [...chosenLookMenu(), 'divider', { heading: 'What is here' }, ...hereMenu(here)], `${store.multi!.ids.length} chosen`); return; }
+    const at = here.find((u) => { const o = u.opens.selection; return (o?.kind === 'entity' || o?.kind === 'feature') && (o.id !== who || !!store.also) && chosenThings(store).length > 1 && store.chosen(o.kind).includes(o.id); });
+    if (at) { openMenu(e, [...chosenLookMenu(), 'divider', { heading: 'What is here' }, ...hereMenu(here)], `${chosenThings(store).length} chosen`); return; }
     if (here.length && !(who && here.length === 1)) {
       const ids = who && store.chosen('entity').includes(who) ? store.chosen('entity') : who ? [who] : [];
       if (who && !store.chosen('entity').includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
-      openMenu(e, [...hereMenu(here), ...(who ? ['divider' as const, ...looksMenu(who, ids)] : [])], 'What is here');
+      openMenu(e, [...hereMenu(here), ...(who ? ['divider' as const, ...looksMenu(who, ids, false)] : []), 'divider', ...groupHere(here)], 'What is here');
       return;
     }
     // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).

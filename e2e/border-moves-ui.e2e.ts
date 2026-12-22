@@ -335,13 +335,30 @@ try {
     assert.deepEqual(await underWay(), []);
   });
 
-  await h.step('Play in History: the plain changes move while it plays, one run through both steps', async () => {
-    await day(1950, 3, 1);
-    await page.waitForTimeout(300);
-    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(true));
+  // History's real player: the Play button of the time bar and the Space key (`historyPlay`), nothing else.
+  const playButton = page.getByTestId('history-play');
+  const playing = () => page.evaluate(() => (window as any).__mapmaker.store.historyPlay.on as boolean);
+  /** The speed, as the menu beside Play sets it (years of story a second). */
+  const speed = (yps: number) => page.evaluate((v) => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: v }, speedChosen: true }); }, yps);
+  const stand = async (y: number, mo: number, d: number) => { if (await playing()) await playButton.click(); await day(y, mo, d); await page.waitForTimeout(400); };
+  const mid = (seen: Array<{ moves: Array<{ id: string; p: number }> }>, id: string) => seen.filter((f) => f.moves.some((x) => x.id === id && x.p > 0.02 && x.p < 0.98)).length;
+  const dayNow = () => page.evaluate(() => { const t = (window as any).__mapmaker.store.time; return t.day + t.ms / 86400000; });
+  /** Forward only, and never a jump, for one change through the pictures. */
+  const steady = (seen: Array<{ moves: Array<{ id: string; p: number }> }>, id: string, what: string) => {
+    const ps = seen.map((f) => f.moves.find((x) => x.id === id)?.p).filter((q): q is number => q !== undefined);
+    for (let i = 1; i < ps.length; i++) { assert.ok(ps[i] >= ps[i - 1] - 1e-9, `${what}: only forward`); assert.ok(ps[i] - ps[i - 1] < 0.35, `${what}: no jump (${ps[i - 1].toFixed(2)} to ${ps[i].toFixed(2)})`); }
+    return ps;
+  };
+  await speed(1);
+
+  await h.step('Play in History, the real Play button: the plain changes move while it plays, one run through both steps', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    assert.ok(await playing(), 'History plays');
     const seen = await watch(2600);
-    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(false));
-    const first = seen.filter((f) => f.moves.some((x) => x.id === plain[0] && x.p > 0.02 && x.p < 0.98)).length, second = seen.filter((f) => f.moves.some((x) => x.id === plain[1] && x.p > 0.02 && x.p < 0.98)).length;
+    // (The history ends with the second step: Play may have stopped by itself by now.)
+    if (await playing()) await playButton.click();
+    const first = mid(seen, plain[0]), second = mid(seen, plain[1]);
     assert.ok(first >= 3, `the first step is seen under way (${first} pictures)`);
     assert.ok(second >= 3, `and the second (${second} pictures)`);
     // Only forward, and no picture with the second under way before the first has arrived.
@@ -353,22 +370,108 @@ try {
     }
   });
 
-  await h.step('Play stopped inside a move: the date stands, the move finishes in its own time, no jump', async () => {
-    await day(1950, 3, 1);
-    await page.waitForTimeout(600);
-    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(true));
+  await h.step('The real Space key, stopped inside a move: the date stands, the move finishes in its own time, no jump', async () => {
+    await stand(1950, 3, 1);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Space');
+    assert.ok(await playing(), 'Space plays History');
     await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
-    await page.evaluate(() => (window as any).__mapmaker.store.togglePlay(false));
-    const stopped = await page.evaluate(() => { const t = (window as any).__mapmaker.store.time; return t.day + t.ms / 86400000; });
+    await page.keyboard.press('Space');
+    assert.ok(!(await playing()), 'Space pauses');
+    const stopped = await dayNow();
     await shot('11-play-stopped-inside-a-move');
     const seen = await watch(3200);
     assert.ok(seen.every((f) => Math.abs(f.day - stopped) < 1e-6), 'the date stands where Play stopped');
-    const ps = seen.map((f) => f.moves.find((x) => x.id === plain[0])?.p).filter((p): p is number => p !== undefined);
+    const ps = steady(seen, plain[0], 'after the stop');
     assert.ok(ps.length >= 5, `the move goes on after the stop (${ps.length} pictures)`);
-    for (let i = 1; i < ps.length; i++) { assert.ok(ps[i] >= ps[i - 1] - 1e-9, 'only forward'); assert.ok(ps[i] - ps[i - 1] < 0.35, `no jump (${ps[i - 1].toFixed(2)} to ${ps[i].toFixed(2)})`); }
     assert.deepEqual(seen[seen.length - 1].moves, [], 'then it has arrived and nothing moves');
     await page.waitForTimeout(300);
     assert.deepEqual(await underWay(), [], 'and standing on the date nothing changes');
+  });
+
+  await h.step('Paused inside a move and played again at once: the move carries on, no jump', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    const going = watch(1500);
+    await playButton.click();
+    await page.waitForTimeout(250);
+    await playButton.click();
+    const seen = await going;
+    await playButton.click();
+    assert.ok(steady(seen, plain[0], 'pause and play').length >= 5);
+  });
+
+  await h.step('Esc stops Play: the move under way finishes, then rest', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    await page.keyboard.press('Escape');
+    assert.ok(!(await playing()), 'Esc stops History playing');
+    const seen = await watch(3200);
+    assert.ok(steady(seen, plain[0], 'after Esc').length >= 5, 'the move goes on');
+    assert.deepEqual(seen[seen.length - 1].moves, []);
+  });
+
+  await h.step('The speed changed while a move is under way: it carries on without a jump', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    const going = watch(1200);
+    await speed(1 / 12);
+    const seen = await going;
+    assert.ok(await playing(), 'it plays on');
+    const ps = steady(seen, plain[0], 'the speed changed');
+    assert.ok(ps.length >= 5 && ps[ps.length - 1] > ps[0], 'and the move goes on');
+    await playButton.click();
+    await speed(1);
+  });
+
+  await h.step('A date chosen by hand while it plays: Play stops, the map shows that date as recorded', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    // (As a click on the time bar does: Play off, then the date.)
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime(m.bench.gregorian.fromCivil({ year: 1951, month: 3, day: 1 }), true); });
+    await page.waitForTimeout(400);
+    assert.deepEqual(await underWay(), [], 'nothing is under way on a date chosen by hand');
+  });
+
+  await h.step('The end of the history: Play stops by itself, the last change is still seen moving, then rest', async () => {
+    await stand(1951, 3, 1);
+    await playButton.click();
+    await page.waitForFunction(() => !(window as any).__mapmaker.store.historyPlay.on, null, { timeout: 30_000 });
+    const end = await dayNow();
+    const seen = await watch(4000);
+    assert.ok(seen.every((f) => Math.abs(f.day - end) < 1e-6), 'the date stands on the last event');
+    const ps = steady(seen, plain[1], 'at the end');
+    assert.ok(ps.length >= 5, `the last change goes on moving after Play stopped by itself (${ps.length} pictures)`);
+    assert.deepEqual(seen[seen.length - 1].moves, [], 'then rest');
+  });
+
+  await h.step('Play in a loop: back at the beginning it plays on, and nothing of the end is left under way', async () => {
+    await stand(1951, 3, 1);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: true } }); });
+    const before = await dayNow();
+    await playButton.click();
+    await page.waitForFunction((d) => { const t = (window as any).__mapmaker.store.time; return t.day + t.ms / 86400000 < d - 30; }, before, { timeout: 30_000 });
+    assert.ok(await playing(), 'it plays on from the beginning');
+    await page.waitForTimeout(200);
+    assert.ok((await underWay()).every((x: { id: string }) => !plain.includes(x.id)), 'the last change is not shown moving at the beginning');
+    await playButton.click();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: false } }); });
+  });
+
+  await h.step('The speed that fits the story (none chosen by hand): Play runs, nothing goes back, it ends at rest', async () => {
+    await stand(1950, 3, 1);
+    await page.evaluate(() => { (window as any).__mapmaker.store.set({ speedChosen: false }); });
+    await playButton.click();
+    const seen = await watch(2500);
+    if (await playing()) await playButton.click();
+    steady(seen, plain[0], 'the fitting speed');
+    await page.waitForTimeout(6500);
+    assert.deepEqual(await underWay(), [], 'at rest');
+    await speed(1);
   });
 
   await h.step('"Play this move" plays a change that arrives on its date, the date standing', async () => {
@@ -391,6 +494,37 @@ try {
     assert.ok(seen.every((f) => f.moves.every((m2) => m2.id === plain[0])), 'it alone');
     assert.deepEqual(seen[seen.length - 1].moves, []);
     await page.keyboard.press('Escape');
+  });
+
+  await h.step('Leaving History while it plays, and coming back: Play is off, the map at rest', async () => {
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'present' }));
+    await page.waitForTimeout(500);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'world' }));
+    await page.waitForTimeout(800);
+    assert.ok(!(await playing()), 'Play is off');
+    await day(1950, 12, 1);
+    await page.waitForTimeout(400);
+    assert.deepEqual(await underWay(), []);
+  });
+
+  await h.step('An older map (no marker), the real Play button: plain changes happen on their dates, as before', async () => {
+    const settings = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId).settings as string; });
+    assert.ok(/"borderMoves":\{"play":true\}/.test(settings), 'the map made by the test carries the marker');
+    const write = (text: string) => page.evaluate((v) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.run(w, 'The map as made before', (tx: any) => tx.update('map_space', { ...tx.world.get('map_space', s.spaceId), settings: v }))); }, text);
+    const old = JSON.parse(settings); delete old.borderMoves;
+    await write(JSON.stringify(old));
+    await stand(1950, 3, 1);
+    await playButton.click();
+    const seen = await watch(2600);
+    await playButton.click();
+    assert.ok(seen.length > 20 && seen[seen.length - 1].day - seen[0].day > 400, 'History played through both dates');
+    assert.ok(seen.every((f) => f.moves.every((x) => !plain.includes(x.id))), 'no plain change is ever under way');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await underWay(), []);
+    await write(settings);
   });
 
   assert.deepEqual(h.pageErrors, [], 'no errors in the page');

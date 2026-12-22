@@ -82,7 +82,7 @@ export function MovingStrip() {
   const s = useStore();
   const [drag, setDrag] = useState<{ id: string; t: Instant; from: Instant; to: Instant } | null>(null);
   const axis = useRef<HTMLDivElement>(null);
-  if (s.pageNow() !== 'history' || s.mode !== 'world' || s.timePlaying || !s.engine) return null;
+  if (s.pageNow() !== 'history' || s.mode !== 'world' || s.timePlaying || s.historyPlay.on || !s.engine) return null;
   const all = movesNow(s).filter((m) => m.under || m.id === drag?.id);
   if (!all.length) return null;
   const rows = all.slice(0, 8);

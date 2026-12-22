@@ -27,7 +27,7 @@ export interface EntityRow {
  * `style`: its looks (JSON, see domain/group-looks.ts GroupStyle), laid over its members' as an adjustment layer is
  * over the clips under it (D237). Added in file format 8.
  */
-export interface EntityGroupRow { id: string; name: string; color: string; sort_order: number; created_seq: number; style: Json }
+export interface EntityGroupRow { id: string; name: string; color: string; sort_order: number; created_seq: number; style: Json; /** (D7009) The group it is in ('' none), and the user's words on it. */ parent_id: string; notes: string }
 export interface LayerRow { id: string; space_id: string; kind: LayerKind; name: string; sort_order: number; visible: number; style: Json; export_pass: string }
 export interface EventTypeRow { id: string; name: string; builtin: number; fields: Json }
 export interface EventRow {
@@ -59,7 +59,7 @@ export interface SequenceRow { id: string; name: string; created_seq: number; se
  * 'shape' (see temporal-engine ShapeIntent). `entity_id`: what it belongs to or stands for ('' for
  * nothing); `style`: its own look (JSON, see FeatureStyle). Added in file format 5.
  */
-export interface FeatureRow { id: string; layer_id: string; name: string; entity_id: string; style: Json; notes: string; created_seq: number }
+export interface FeatureRow { id: string; layer_id: string; name: string; entity_id: string; style: Json; notes: string; created_seq: number; /** (D7009) The group it is in ('' none), as an entity's. */ group_id: string }
 /**
  * A relationship between two entities: at war, allied, part of, vassal of, member of, leads,
  * successor of, travels with (see domain/relations.ts). When it holds is given by changes of kind
@@ -175,8 +175,8 @@ export const TABLES: { [K in TableName]: TableDef } = {
   sequence: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
   event_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', parent_id: 'text', kind: 'text', settings: 'text' }, defaults: { parent_id: '', kind: '', settings: '{}' } },
   event_group_member: { key: 'id', columns: { id: 'text', group_id: 'text', event_id: 'text', home: 'int' }, defaults: { home: 0 } },
-  entity_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', style: 'text' }, defaults: { style: '{}' } },
-  feature: { key: 'id', columns: { id: 'text', layer_id: 'text', name: 'text', entity_id: 'text', style: 'text', notes: 'text', created_seq: 'int' } },
+  entity_group: { key: 'id', columns: { id: 'text', name: 'text', color: 'text', sort_order: 'int', created_seq: 'int', style: 'text', parent_id: 'text', notes: 'text' }, defaults: { style: '{}', parent_id: '', notes: '' } },
+  feature: { key: 'id', columns: { id: 'text', layer_id: 'text', name: 'text', entity_id: 'text', style: 'text', notes: 'text', created_seq: 'int', group_id: 'text' }, defaults: { group_id: '' } },
   relation: { key: 'id', columns: { id: 'text', kind: 'text', a: 'text', b: 'text', notes: 'text', created_seq: 'int' } },
   branch: { key: 'id', columns: { id: 'text', name: 'text', parent_id: 'text', from_day: 'int', from_ms: 'int', color: 'text', notes: 'text', created_seq: 'int' } },
   story: { key: 'id', columns: { id: 'text', name: 'text', created_seq: 'int', settings: 'text' } },
@@ -251,11 +251,13 @@ export function composeDiffs(diffs: RowDiff[]): RowDiff[] {
  * routes of the type "Lane", and its lane settings become part of its look (see world-model/routes.ts).
  * 17: chapters (D656, D673). A group of events is read as a chapter: it can be inside another (parent_id) or be a
  * theme (kind), and keeps its years, summary, status and cover (settings); an event in several has a home (home).
+ * 18: groups for everything (D7009). An area, a line, a point or a strike can be in a group (feature.group_id), a group
+ * in another (entity_group.parent_id), and a group has a note (entity_group.notes).
  * A file saved by the star maps' own builds before the join says 3 to 6. It is told apart by its entity table,
  * which never had the column `style` (format 3 here), and upgraded as 13 to 16 (see ProjectDb.migrate).
  * Older files are upgraded when opened (see ProjectDb.migrate), after an automatic backup.
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 /** How far a file saved by the star maps' own builds (3 to 6 there) moves in the joined numbering (D482). */
 export const STAR_BUILD_FORMAT_OFFSET = 10;
 

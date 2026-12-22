@@ -441,3 +441,110 @@ widths by the room, dark gaps, the disc out to 18 kpc.
   small knots, the stars' own mottle) agree with the critic's and are not mended.
 - **What this shows**: the cast, not the way of making the detail, decides "rings or arms", and F tries a cast in
   half a minute. The rule holds for A as well, where a cast costs 20 minutes.
+
+## 10. Round 5 (22 December): the new way's star light and arms mended by their causes
+
+Why: round 4's three causes (section 9's end; `docs/streams/galaxy.md`). Kit: `kit5/make6.py` (takes `make5`,
+replaces only what changes), `look6.py` (the picture, its layers apart, the amounts), `shots6.py`, `sheets6.py`,
+`blind6.py`. The camera is kit4's, unchanged. Run inside `kit5/` with `GLX_OUT` and `GLX_PHOTOS` set:
+`python3 make6.py b4 "layout='b'"` (2 minutes; `N=1024` a draft in 30 s), `python3 look6.py b4 b4`,
+`python3 shots6.py b4`, `python3 sheets6.py a4 b4 b`, `python3 blind6.py <a's picture> <b's picture>`.
+
+**What changed in the making** (all in `make6.py`):
+
+- *Stars of an age are born in the gas of that age.* Ten groups by age (0–4, 4–8, 8–14, 14–22, 22–35, 35–55,
+  55–85, 85–130, 130–200, 200–300 Myr), births by the group's length. A group's birth field is the same
+  composition with the detail drawn afresh for every size whose life is shorter than the group's age (a thin
+  sheet through the layer, sizes thinner than the layer evened out), and its own unevenness field; the youngest
+  group is born in today's dust column. Then carried as before. A cluster's stars are a round patch that grows
+  with age; no streak past 20 Myr (the stars' own circling mixes it away).
+- *The stars of 0.3 to 1 billion years* are an even blue-cream haze over the whole disc, faintly mottled, a little
+  stronger on the arms; no longer groups strung on the oldest clusters.
+- *Amounts*: the old light's arm wave 0.45 (was 1.1); the old disc reaches further out (`mid_disc` 0.35, `outer`
+  0.4); young light 0.33 (was 0.4), the haze 0.22 (was 0.6).
+- *Arms*: stars leave the lane at 8 pc a Myr (layout a) or 14 (layout b, bold bands), so the bright part of a band
+  (stars under 60 Myr) is 0.5 to 0.8 kpc. **Layout (a)**: the app's courses, cast as T12, the ring at 6 to 7 kpc
+  undone (Sagittarius, all but a circle there, faint; Perseus bright only from 7 kpc; Norma–Outer lesser).
+  **Layout (b)**, by rule, traced from nothing: the app's bar; two like great arms from just beyond its tips
+  (5 kpc), pitch 11.2°, one turn and a little, to 19 kpc, fading; two lesser thin arms between them from 3.8 kpc;
+  a short spur 0.4 kpc outside the Sun's place. At the Sun's direction the arms cross at 5.5 (great), 6.6
+  (lesser), 8.6 (spur) and 10.2 kpc (great): the Sun at 8.2 lies in the gap. Every course wanders by lot.
+- *The middle*: star birth begins at the bar's ends (a ragged ramp from 2.3 to 4.8 kpc, was 2.4 to 6.9); seven
+  thin ragged dust courses by lot spiral into the heart; the bar's two drawn lanes left out; gas and star birth
+  between the inner arms (floor 0.18, was 0.07).
+- *Pink*: a knot's width by its cluster's mass and age (4 to 80 pc), its brightness by a steep law of the mass,
+  overlapping knots lit once, the shape taken from the gas within 60 pc.
+
+**Trials, in order**:
+
+- **T1. Births by age groups (kept; `trials/R5-01-F-young-light-alone-and-whole.jpg`).** The young light alone:
+  knots and patches strung along the arms on a grainy haze; the combed streaks gone, two or three white patches
+  left. A helper on GALEX's ultraviolet M51 and M83: "strings of beads on a faint, thin ribbon", haze a tenth to a
+  quarter of the arms (M83 a third to a half), arms a third to a half of the gaps. Ours agrees in kind; our haze
+  was too strong (turned down after).
+- **T2. Amounts measured (kept).** By one measure (`look6.amounts`) on ours and on the reference: ring means
+  230/198/187, 127/109/113, 73/65/80 against 222/195/176, 138/121/125, 90/88/105; gaps to arms 0.65 against 0.67.
+  The parent's first marks (under 0.5 % near white, gaps at most half the arms) are stricter than the reference
+  itself; the reference by this measure is the mark.
+- **T3. Star birth from the bar's ends, dust into the heart, two layouts (kept; `trials/R5-02-F-two-layouts-draft.jpg`).**
+  With birth ramped up only by 6.9 kpc the inner 7.5 kpc had no arms. Both layouts read as spirals in draft.
+- **T4. Pink, first try (not kept; `trials/R5-03-F-pink-as-like-discs-not-kept.jpg`).** A smaller reach and a
+  steeper law of brightness: rows of like magenta discs. The cause: brightness unequal by a thousand, so every
+  knot blew out to the same disc.
+- **T5. Pink, second try (kept).** Equal glow a square parsec, width by mass: small ragged knots on the lanes.
+- **T6. First judging (a3, b3; `blind-4.jpg`, `BLIND.md`).** Three blind judges named all four of ours. A fresh
+  critic on (b): no (below).
+  Critic, worst first: "pale flat plate with a cut-out edge" (the whole inner disc to 10 kpc), "a ring, not a
+  spiral", "hot-pink confetti", "white paint smear" (one patch in the left arm), "no bar", "dust only at the
+  centre"; even speckle strong; tilted "a flat printed dish", pink "smears into short vertical rain streaks".
+  The parent's eye on T1, the same day: pink rules the picture (wants a steep law, fewer, a white heart); no
+  dust along the arms outside 7 kpc (the old glow must reach further out); three like arcs on the left; blue
+  leaning lavender; no edge where the young haze begins.
+- **T7. One round of mends for those, by their causes (kept; drafts, then a4 and b4).** Pink's brightness by a
+  steep law of the cluster's mass (the many all but unseen); the old disc's glow further out and the dust a half
+  stronger (lanes now show along the arms out to 12 kpc); the old arm wave 0.45; the haze weaker, wider, of
+  fainter points (less salt); a longer bar in old light; star birth less steep; Norma–Outer lesser in (a); young
+  blue a little whiter. **The plate**: its cause was that nothing was born inside the first winding of the arms
+  (gas between arms 7 % of the arms'): gas between the inner arms raised to 18 %, lesser arms from 3.8 kpc. In
+  the full pictures arms and dust wind into the middle in both layouts.
+- **T8. Second judging (a4, b4; `blind-5.jpg`).** Three fresh judges: all four named again; the new way 93 %
+  sure in both layouts, A 90 %, today's app 83 %. A fresh critic on (b): **no**, "a neat computer rendering ...
+  closest in the close view". Worst first: "pink sweets scattered on top" (one flat colour, round dots), "a
+  cream plate set in a grey ring" (the warm middle ends at the inner arm), "grey fog between the arms" (the outer
+  disc smooth where the reference is mottled with broken arm pieces), "smeared charcoal dashes" (the middle's
+  dust: short soft strokes of one length and direction), "a white paint patch" (lower left arm), "small and
+  lonely" (fades to black too soon). Good: the colours and the middle's glow, "the fine star dust along the arms
+  in the close view", the lanes on the arms' inner edges. Tilted: "a flat printed disc tipped over", pink "smears
+  into little vertical drips". Close: "the best view: the star grain and the blue arm are nearly believable";
+  pink "cut-out blobs with hard rims", dust "out-of-focus smears beside sharp stars".
+
+**Amounts at the end** (`look6.amounts`; ring means from the middle outward, then gaps to arms): layout (b)
+234/198/184, 141/119/123, 76/67/80, 0.63; layout (a) 237/203/190, 131/110/111, 81/72/86, 0.62; the reference
+222/195/176, 138/121/125, 90/88/105, 0.67. No pixel of the disc white in all three colours.
+
+**Times** (4 cores): a galaxy 1.5 to 2 minutes (ten birth fields add 20 s), a draft 30 s, a picture with its layers
+2 minutes, tilted and close 4.
+
+**Result**: the two causes this round was for are mended, and the pictures did not become harder to tell.
+*Mended, by the layers apart and by every critic since*: the combed streaks and the painted bands are gone (the
+young light is knots and patches on a haze); both layouts read as spirals with arms, not rings. *Not gained*: a
+stranger's eye (93 % against today's 83 %), and the critic's no.
+
+**What is proven and what is a guess**. Proven: births by age remove the smear (T1); the cast and the band's width
+decide arms or rings (both layouts); the plate's cause (T7); three judges agree within a few points; a second
+layout costs two minutes. Guesses, mine: that half of the judges' tells lie outside the galaxy (centred, whole in
+the frame, an empty sky, no sensor grain: named by every judge for every picture of ours, today's app too), so
+that no mend of the galaxy alone reaches today's 80 %; that the pink's roundness and its "drips" when tilted
+come from the camera, which takes the glowing gas as a flat map and blurs it (the camera was not to be changed
+this round); that the middle's "dashes" are the seven dust courses of T3, cut by the detail field into pieces
+of one length.
+
+**Still wrong, worst first**: pink as flat round dots of one colour (camera and rule); dust in the middle as
+soft dashes, dust nowhere a branching web (step 5, the walls lead, **not reached**); the warm middle still ends
+at the first arm; the disc between and beyond the arms is fog (no broken arm pieces, no outer arms past 14 kpc);
+a white patch where much young light piles up; tilted, no thickness and no bulge standing above the disc; the
+framing, the sky and the grain.
+
+**Not tried, for want of room**: step 5 (the dust close in, `lead_walls.py` multiplied into F's dust); a test of
+the framing guess (ours cropped off-centre with a photograph's sky and grain, in the same blind set), which is
+cheap and would say how much of 93 % is not the galaxy; the two together (A's placement, F's fields).

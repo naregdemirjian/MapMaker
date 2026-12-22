@@ -48,6 +48,7 @@ import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { globeScope } from '../map-views.ts';
 import { NameInPlace, ColourSquare, MoreSettings } from './PropParts.tsx';
 import { NamedIn, OwnText } from './NamedParts.tsx';
+import { ItsDiary } from './Diary.tsx';
 import { renameMap } from '../../domain/links.ts';
 import { HelpNote, Help } from '../components/Help.tsx';
 import { showOnMap } from '../go-there.ts';
@@ -236,7 +237,8 @@ function GroupPanel({ id }: { id: string }) {
   const g = w.get('entity_group', id);
   const focusKey = useFocusRequest(s.focusName);
   if (!g) return null;
-  const members = groupMembers(w, id);
+  // (D7009: those just in it; what else it holds, and the groups in it, are in the Library's groups on the Looks page.)
+  const members = groupMembers(w, id).filter((e) => e.group_id === id);
   const political = members.filter((e) => e.type_id === 'polity' || e.type_id === 'faction').map((e) => e.id);
   const chosenNow = s.chosen('entity'), allChosen = members.length > 1 && members.every((m) => chosenNow.includes(m.id));
   return (
@@ -483,7 +485,7 @@ function MapPanel() {
         {page === 'timeline' && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}
         {page !== 'timeline' && <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>}
       </> : about}
-      {!(brief && page === 'timeline') && <StartGroup />}
+      {!(brief && page === 'timeline') && <><ItsDiary kind="map" id={sp.id} /><StartGroup /></>}
       {studio && <button className="link faint-credits" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources" title="Where the map's data comes from (also Help › Data sources and credits…)">Credits</button>}
     </div>
   );
@@ -787,6 +789,7 @@ function EntityPanel({ id }: { id: string }) {
       {/* (D441) A country's or a city's own maps: a new one, or one that exists linked to it. (D547, properties-30,
           views-105) At the end, and one short line while it has none. */}
       <ThingMaps thing={{ entity: id }} />
+      {e.type_id !== 'body' && <ItsDiary kind="entity" id={id} />}
     </div>
   );
 }
@@ -1041,6 +1044,7 @@ function EventPanel({ id }: { id: string }) {
         ))}
         <button onClick={async () => { const n = await s.askText('New variant', 'Name of the variant', `${e.name} (variant)`, 'Create'); if (n) { const nid = s.execute((wd) => cmd.createVariant(wd, id, n)); if (nid) s.set({ selection: { kind: 'event', id: nid } }); } }}>+ Variant</button>
         </PropGroup>
+        <ItsDiary kind="event" id={id} />
       </>}
     </div>
   );
