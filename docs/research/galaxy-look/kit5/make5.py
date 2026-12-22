@@ -152,6 +152,7 @@ def composition(K, N, seed):
         m = max(8, int(L / 0.05)); u = np.linspace(0, L, m)
         q = np.stack([np.interp(u, seg, p[:, 0]), np.interp(u, seg, p[:, 1])], 1); f = u / L; r = np.hypot(q[:, 0], q[:, 1])
         w = sm(f / s['fade'][0]) * sm((1 - f) / s['fade'][1])
+        if K.get('arm_end') and K['arm_end'][i]: w = w * sm((K['arm_end'][i] - r) / 1.5)          # a cast of arms: this one fades before it nears the next bright one
         w = w * np.exp(K['vary'] * (0.8 * found.noise1(m, 5.0 / 0.05, rng) + 0.5 * found.noise1(m, 1.6 / 0.05, rng)))
         if K['patch'] > 0 and wt < 1: w = w * (1 - K['patch'] * sm((f - 0.55) / 0.4) * sm(0.5 + 1.5 * found.noise1(m, 1.2 / 0.05, rng)))
         # the old stars' wave, as kit4 draws it
