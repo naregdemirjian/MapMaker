@@ -102,3 +102,22 @@ test('a look worn by 300 strikes changed on all: well under half a second', () =
   assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
   assert.deepEqual(has(world, ids[29]).style, { cloudColour: '#ffeecc', playSeconds: 34 });
 });
+
+test('its look taken off (D13004), a strike is one from before again and wears none; another kind of disaster is no strike', () => {
+  const { world, spaceId, ids } = project(2), id = makeLook(world, STRIKE_LOOK, 'First strike', first, strikeWearer(ids[0])).result;
+  // (As it is kept once taken off: every condition's tag without the look.)
+  const bare = structuredClone(world.rows('feature').filter((f) => (f.style ?? '').includes(ids[0])));
+  world.applyDiffs(bare.map((f) => { const st = JSON.parse(f.style!); const { appearance: _a, extras: _e, style: _s, wears: _w, ...rest } = st.disaster.look; return { table: 'feature' as const, before: f, after: { ...f, style: JSON.stringify({ ...st, disaster: { ...st.disaster, look: rest } }) } }; }));
+  assert.equal(strikeLookOf(strikeOf(world, ids[0])!.look), null);
+  assert.equal(wornStrikeLook(world, ids[0]), null);
+  assert.equal(wearersOf(world, id).length, 0);
+  wearLook(world, id, [strikeWearer(ids[0])]);
+  assert.deepEqual(has(world, ids[0]), first, 'given one again');
+  cmd.addDisaster(world, { spaceId, disaster: 'flood', size: 5, at: [8, 40], t: t0, seed: 9, look: strikeLook(defaultLook('flood'), 'symbol', {}, {}, undefined, 'flood') });
+  const flood = [...disasterThings(world).values()].find((x) => x.kind === 'flood')!.id;
+  assert.equal(strikeOf(world, flood), null);
+  const styles = () => JSON.stringify(world.all('feature').map((f) => [f.id, f.style]).sort()), was = styles();
+  assert.deepEqual(strikesWearing(world, wearersOf(world, id)), { n: 1, every: false });
+  try { wearLook(world, id, [strikeWearer(flood)]); } catch { /* refused */ }
+  assert.ok(styles() === was, 'a flood takes no look of a strike');
+});

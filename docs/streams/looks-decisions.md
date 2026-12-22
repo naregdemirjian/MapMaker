@@ -19,6 +19,7 @@ what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.
 - **Looks with names**: one more kind of the store of D7004 (`src/domain/strike-look-commands.ts`), given in all the ways of D7006.
 - **What new strikes get** is kept in the project; the Disasters tool places with it. *Give it to all 12 on this map* beside it.
 - A strike from before the looks says so; one press gives it one. Nothing changes by itself.
+- Another kind of disaster pressed on this page has its look there, the same rows as in its Properties.
 - **No second drawing**: the stage is a small world with real strikes, drawn by the map's own renderer. Area 12's files untouched.
 
 **Measured** (no graphics card). Symbol 23 to 25 pictures/s, Rings 24, Realistic 30 to 32, Many 21 to 30; the drawing takes 10 to 18 ms, the rest is
@@ -41,7 +42,9 @@ shot's own look for a strike.
 **Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
 
 **For area 12.** A Symbol with its name switched on says the yield twice ("1 Mt", under it "1 Mt · 1 January 2000"). Realistic on the full map without a
-graphics card is slow: the card's picture is read back. Five steps of the long test expect what was before D13001 to D13004 and fail without
+graphics card is slow: the card's picture is read back. *Its look taken off* (D13004) leaves the old look on two
+conditions of a strike placed since D13001 (thin smoke, fallout on the ground: not in the plan without a look), so it still counts as having one, here and
+in Properties. Five steps of the long test expect what was before D13001 to D13004 and fail without
 this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
 many*, *Event types*, *A shot framed*, *Current events*; and this area's *The Effects panel (D238)*, which looks for folders not shown now.
 
