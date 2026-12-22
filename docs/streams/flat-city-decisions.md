@@ -276,3 +276,18 @@ The parent's look after D8016: in land made now a crest could run dead straight 
 - **Met besides**: the 3D file's test asks that no face of the ground turns more than 60° from its corner's
   direction on a town of 1 m cells; it holds for the test's land and for 6 of 7 other variants tried (all 5 before):
   crests fold a little sharper in places now that they no longer lie along the grid. Shading of a 3D file only.
+
+## D8020: the Island start fits the map (22 December 2026)
+
+Met by the parent: the Island start ("Land in the middle, sea all round") measured its island by the map's width
+alone, so on a map wider than about 4 to 3 (the app's own Region of 500 × 350 km, 6 × 4, 20 × 14 km) the land ran
+off the top and bottom edges: land on 11.6 in 100 of the border cells.
+
+- **Mend** (the island's rule in `recipeHeights`): the island goes by the map's own shape (an oval on a map that is
+  not square, also on a tall one), a little larger (four tenths of the way across, for 0.36 of the width), and the
+  ground is drawn down towards the map's very edge, so the sea is all round whatever the coast's wandering does.
+- **Checked**: land on the border cells 0 in 100 on seven shapes (from 1,400 × 500 to 600 × 1,000 cells), three
+  seeds each; land half the map on all. In the app, whole maps (`built/island-fits-the-map.jpg`): 500 × 350 km,
+  6 × 4 km and a tall 300 × 450 km, the app's own seed and seed 7: sea all round, the coast wanders, the island
+  fills the map. Tests pass.
+- **What changes**: only an Island made from now on; kept maps are untouched.
