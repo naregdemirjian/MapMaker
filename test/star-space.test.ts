@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { FIELDS, FIELD, CATEGORIES, categoryShown } from '../src/star-look/fields.ts';
 import { THEMES, THEME_BY_ID, DEFAULT_THEME, NEW_MAP_THEME, themeProblem } from '../src/star-look/themes.ts';
 import { galleryGroups, newMapLook, parseLook } from '../src/star-look/look.ts';
-import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, deepStandIn } from '../src/star-look/space-fields.ts';
+import { SPACE_FIELDS, SPACE_BACKGROUND_FIELDS, SPACE_STAR_FIELDS, SPACE_VALUES, SPACE_ITEM_DEFAULTS, SPACE_SHORT, REGION_CLOUD, regionFieldFor, cloudSizeFor, nextArrangement, deepStandIn } from '../src/star-look/space-fields.ts';
 import {
   srgbToLinear, linearToSrgb, luminosity, dustLight, lightAt, hollowSize, usualLight, lightHeldBack, starFlux, starReach, asLayer, layOver, pcg, hash2, seedOf, digest,
   latticeAt, regionMask, autoStep, QUALITY_SCALE, generationWeight, generationsAt, type RGB,
@@ -35,6 +35,8 @@ test('every number of Deep space is a setting with a value, a range and plain wo
   assert.ok(all.length >= 60);
   for (const f of all) {
     assert.equal(FIELD.get(f.key), f, `${f.key} is in the list of settings`);
+    // (D6012) A region's own settings are no part of a theme: they have a value of their own until the region sets one.
+    if (f.itemOnly) { assert.ok(f.key in SPACE_ITEM_DEFAULTS && !(f.key in SPACE_VALUES), `${f.key} has a value of its own`); continue; }
     assert.ok(f.key in SPACE_VALUES, `${f.key} has a value`);
     assert.ok(f.label && f.hint && !/[a-z][A-Z]|_/.test(f.label), `${f.key} is named in plain words`);
     assert.ok(f.when, `${f.key} shows only where Deep space is chosen`);
