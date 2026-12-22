@@ -2001,8 +2001,8 @@ export interface EntityStyle {
   markerSize?: number;
 }
 
-/** A city's own marker (D534): the dot's kind, the dot's and the name's sizes (1: as all cities), its colour drawn. */
-export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotSize?: number; nameSize?: number; colored?: boolean }
+/** A city's own marker (D534): the dot's kind, its size whatever all cities' is (`dotScale`, D7008), its colour drawn. Set before D7008: the dot's and the name's size beside all cities' (`dotSize`, `nameSize`). */
+export interface CityLook { dot?: 'map' | 'filled' | 'ring' | 'square'; dotScale?: number; dotSize?: number; nameSize?: number; colored?: boolean }
 
 /** A city's own marker set (D534): unset parts are as all cities'. One undo step. */
 export function setCityLook(world: World, id: string, patch: Partial<CityLook>): CommandResult {

@@ -6,8 +6,8 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, ownBorderOf, pairKey, type BorderStyle, type OwnBorder, type LayerBorders } from '../render-engine/border-look.ts';
 import type { World } from '../world-model/world.ts';
 
-/** Whose looks are changed: one or several countries (cities, characters), or a group. */
-export interface Wearers { table: 'entity' | 'entity_group'; ids: string[] }
+/** Whose looks are changed: one or several countries (cities, characters), a group, areas, lines or points, or a layer. */
+export interface Wearers { table: 'entity' | 'entity_group' | 'feature' | 'layer'; ids: string[] }
 
 const nameOf = (world: World, t: Wearers) => (t.ids.length === 1 ? `"${world.get(t.table, t.ids[0])?.name ?? ''}"` : `${t.ids.length} things`);
 
@@ -15,7 +15,7 @@ const nameOf = (world: World, t: Wearers) => (t.ids.length === 1 ? `"${world.get
 export function changeStyles(world: World, t: Wearers, label: string, fn: (style: EntityStyle & GroupStyle) => EntityStyle & GroupStyle): CommandResult {
   return run(world, `${label} of ${nameOf(world, t)}`, (tx) => {
     for (const id of t.ids) {
-      const row = world.get(t.table, id);
+      const row = world.get(t.table, id) as { style: string } | undefined;
       if (!row) continue;
       const next = JSON.stringify(fn({ ...(entityStyle(row) as EntityStyle & GroupStyle) }));
       if (next !== row.style) tx.patch(t.table, id, { style: next });
