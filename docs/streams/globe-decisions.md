@@ -3,6 +3,51 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
+
+**Why.** Map Studio (D4010) saw the Earth on a planet's globe for a while; the control room asked for it to be looked at.
+Three causes, each seen in the app:
+- a kind of world shown for the first time waits for the card (D1007), and the picture before stayed on the page: **the
+  Earth, on the user's own planet**, for as long as the card took (a card of 6 s pretended; on Windows some seconds);
+- from one own planet to another, the first stayed until the second was made (5 s in the test browser), then its map's
+  picture lay on the second's ground (5 s more);
+- a planet left while its pictures were being laid was laid on the next one's globe all the same (8 s).
+
+**What.**
+- As a globe opens for another map, what is on it of another goes at once, and what was in the making for it is not laid
+  (`letOthersGo`, `globe-state.ts`).
+- Meanwhile a plain grey ball stands there, as large as the planet, by its own star's light and in its own air (`awaits`),
+  with the line that says what is being made; the camera is placed once, at the start, so nothing jumps.
+- Until the card has the drawing of that kind of world, a ball of a small program of its own (`BALL_FS`, prepared with the
+  shared ones, no pictures): same place, size and side of light. A solar system's planets alike. Where the processor
+  draws, also for the seconds of the first frame.
+
+**Checked** in the test browser: the Earth, a lava world, an Earth-like planet and the Earth again, in "Photo" and "Your
+map"; the second opened at the very moment the first was laid; the pretended slow card with own planets, Mars and Saturn;
+where a globe opens (D1011: over the flat map's place by day and at night, from far, at a saved view). Pictures:
+`docs/research/globe/overhaul/mends/D1014-wait.jpg`. **Not checked:** a real card, Direct3D.
+
+### D1013. An own planet nothing is drawn on opens as photographed (22 December 2026)
+
+**Why.** Every globe opened in "Your map": the map under a lamp. For an own planet with nothing on it that is its bare
+ground, and a lava world was bright paint that did not glow until "Photo" was chosen (left open in D1010). The control
+room proposed "Photo" for planets that glow; done for every own planet, hot or not: one rule, and "Photo" is where any
+planet has its star, its night, its air and its glow.
+
+**What** (`openingLook`, `globe-state.ts`; tested).
+- An own planet's globe opens in "Photo" while nothing is drawn on its map (no change of its history, nothing on its
+  layers); with a country or a name on it in "Your map", as before. The Earth's: as before.
+- "Shown as" is kept by map, on this computer, the last 300 (one choice for all maps before). A map without a choice of
+  its own opens as last chosen on any, but for the rule above. Kept the moment it is chosen: before, a page closed within
+  a third of a second lost it.
+- "Reset the look" leaves "Shown as" alone: it is chosen over the globe, not in that panel.
+
+**Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
+there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011).
+
+**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn. Pictures:
+`docs/research/globe/overhaul/mends/D1013-look.jpg`.
+
 ### D1012. The map on the globe follows the date and every change (22 December 2026)
 
 **Why.** Found by the Borders area: the globe drew the Earth's map as it opened and never again. "Play history", under

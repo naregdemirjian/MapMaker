@@ -3,19 +3,19 @@
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
+import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
 import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
+import { bareMap, drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
-import { inventedNow } from './globe-planet.ts';
+import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
@@ -65,7 +65,7 @@ export interface GlobeUi {
 
 const KEY = 'mapmaker.globe';
 
-function kept(): { settings: unknown; view: unknown; meter: unknown; frameMeter?: unknown; looks: unknown } {
+function kept(): { settings: unknown; view: unknown; meter: unknown; frameMeter?: unknown; looks: unknown; chosen?: unknown } {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {}; } catch { return { settings: null, view: null, meter: null, looks: null }; }
 }
 
@@ -86,6 +86,8 @@ let state: GlobeUi = {
   scope: null, far: false, reach: 'moon',
 };
 let keptView: unknown = first.view;
+/** (D1013) How the globe is shown ("Shown as"), as chosen by map, on this computer; and as last chosen on any (openingLook). */
+let chosen = cleanChosen(first.chosen), lastLook = state.settings.mapLook;
 const subs = new Set<() => void>();
 
 function set(patch: Partial<GlobeUi>): void {
@@ -102,13 +104,12 @@ export function useGlobe(): GlobeUi {
 const drawn = (): GlobeSettings => (state.scope === 'solar' && state.settings.mapLook !== 'photo' ? { ...state.settings, mapLook: 'photo' } : state.settings);
 
 let saveTimer = 0;
-function save(): void {
+function save(): void { window.clearTimeout(saveTimer); saveTimer = window.setTimeout(saveNow, 300); }
+function saveNow(): void {
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    // (The time is not kept: each visit starts at the moment it is opened.)
-    const { time: _t, speed: _s, ...settings } = state.settings;
-    try { localStorage.setItem(KEY, JSON.stringify({ settings, view: keptView, frameMeter: state.meter, looks: state.looks })); } catch { /* storage may be unavailable */ }
-  }, 300);
+  // (The time is not kept: each visit starts at the moment it is opened.)
+  const { time: _t, speed: _s, ...settings } = state.settings;
+  try { localStorage.setItem(KEY, JSON.stringify({ settings: { ...settings, mapLook: lastLook }, view: keptView, frameMeter: state.meter, looks: state.looks, chosen })); } catch { /* storage may be unavailable */ }
 }
 
 // ---------------------------------------------------------------- the globe itself
@@ -160,11 +161,43 @@ export function globeForMap(): void {
   const changed = scope !== state.scope;
   if (changed || reach !== state.reach) set({ scope, far, reach });
   view?.setReach(reach);
+  if (sp && scope !== 'solar') {
+    const own = scope === 'invented', mapLook = openingLook({ chosen: chosen[sp.id], last: lastLook, own, bare: own && bareMap(store.world!, sp.id) });
+    if (mapLook !== state.settings.mapLook) { set({ settings: { ...state.settings, mapLook } }); view?.set({ mapLook }); }
+    if (view) letOthersGo(view, own);
+  }
   const world = scope === 'earth' ? 'earth' : scope === 'invented' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
   if (world !== state.settings.world) setGlobe({ world });
   else if (view && state.ready) void refreshInvented().then(() => refreshMap());
 }
+
+/**
+ * (D1014) What another map left on the globe goes as this one opens, and what was in the making for it is not laid: never
+ * another planet, or another's map. A planet of the user's (`own`; its pictures wait while the Earth's globe is seen) is a
+ * plain ball of its own size until its ground is there, seen whole and by day from the start; the drawing of hot ground is
+ * asked for at once where it may glow (D1010).
+ */
+function letOthersGo(v: GlobeView, own: boolean): void {
+  const here = `${store.projectId}|${store.spaceId}|`;
+  if (openedFor !== here) {
+    openedFor = here;
+    ++mapJob;
+    if (flat.base && !ofMapOpen(flat.base.key)) noMapOn(v);
+    if (own && !v.inventedShown().startsWith(here)) {
+      ++inventedJob;
+      v.setInvented(null);
+      setInvented({ name: '', hot: false });
+      const spec = openSpec();
+      if (spec) v.awaits(spec);
+      broughtTo = null;
+      v.goToPreset('photo', true);
+    }
+  }
+  if (own && openMayGlow()) v.expectHeat();
+}
+/** The map the globe was last opened for. */
+let openedFor = '';
 
 /**
  * (D439) The globe opens over the place the flat map was looking at, about as close (the same map, on a globe), in
@@ -215,6 +248,8 @@ async function goOver(): Promise<void> {
   const alt = Math.max(600, Math.min(16500, 16500 / Math.pow(2, Math.max(0, o.zoom - 0.5))));
   broughtTo = alt < 16500 ? 'map' : null;
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
+  // (D447, D1011) An own planet opened the first time, or in a look its star lights: whole and by day, where it does not stay.
+  if (state.settings.world === 'invented' && !(v.inventedShown() && lampLit(state.settings.mapLook)) && !staysThere(v)) v.goToPreset('photo', true);
 }
 
 // (D671) Where places are on the globe as it stands, for what the page lays over it (the plan's words and arrows): only
@@ -291,6 +326,8 @@ async function start(): Promise<void> {
     });
     view.setOwnFrame(ownFrame);
     view.hand = hand;
+    openedFor = '';
+    letOthersGo(view, state.scope === 'invented');
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
@@ -351,6 +388,13 @@ export function retryGlobe(): void {
 export function setGlobe(patch: Partial<GlobeSettings>): void {
   const look = state.settings.mapLook, speed = Math.abs(state.settings.speed), world = state.settings.world;
   set({ settings: { ...state.settings, ...patch } });
+  // (D1013) A way to be shown chosen on this map is kept for it, the newest last; and is where the other maps start.
+  if (patch.mapLook !== undefined && state.scope !== 'solar') {
+    const { [store.spaceId]: _before, ...others } = chosen;
+    chosen = cleanChosen({ ...others, [store.spaceId]: patch.mapLook });
+    lastLook = patch.mapLook;
+    saveNow();
+  }
   // (A solar system's planet is shown as photographed whatever look the planet maps have.)
   const { mapLook: _look, ...rest } = patch;
   view?.set(state.scope === 'solar' ? rest : patch);
@@ -437,14 +481,14 @@ async function refreshInvented(): Promise<boolean> {
     return false;
   }
   if (v.inventedShown() === now.key) { setInvented({ name: now.name, problem: null, waiting: null }); return false; }
-  const job = ++inventedJob, first = !v.inventedShown();
+  const job = ++inventedJob;
   setInvented({ name: now.name, problem: null, waiting: 'Laying its pictures on the globe…' });
   await new Promise((r) => setTimeout(r, 30));
   if (job !== inventedJob) return false;
   // (D1008) Its heat with its pictures, so that hot ground does not show as bright paint first: waited for a
   // moment (its model's results are there already, as a rule); what takes longer is put on the globe when it comes.
   const heat = now.heat().catch((e) => { console.error(e); return null; });
-  if (now.mayGlow()) v.expectHeat();
+  if (openMayGlow()) v.expectHeat();
   const p = await now.make();
   if (job !== inventedJob || view !== v || state.settings.world !== 'invented') return false;
   const soon = await Promise.race([heat, new Promise<'late'>((r) => setTimeout(() => r('late'), 1500))]);
@@ -454,9 +498,6 @@ async function refreshInvented(): Promise<boolean> {
   // (A still or a film asked for meanwhile waits for it: the same picture every time.)
   heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
-  // (The first time, the whole planet seen as its own Sun lights it: the view was placed by the Earth's meanwhile. Not
-  // where the globe was brought to a place as it opened, D1011.)
-  if (first && !staysThere(v)) v.goToPreset('photo', true);
   return true;
 }
 
@@ -480,23 +521,10 @@ async function refreshMap(quick = false): Promise<void> {
   if (!mapOnWorld()) { ++mapJob; clearNames(); setMap({ drawing: false }); return; }
   const kind = mapPictureOf(drawn().mapLook);
   const job = ++mapJob;
-  if (!kind) {
-    flat.base = flat.detail = flat.turned = viewDrawer = null;
-    void v.setMapPicture('base', null, '', '');
-    void v.setMapPicture('detail', null, '', '');
-    clearNames();
-    setMap({ drawing: false });
-    return;
-  }
+  if (!kind) { noMapOn(v); viewDrawer = null; setMap({ drawing: false }); return; }
   const problem = globeMapProblem(state.settings.world === 'invented' ? 'invented' : 'earth');
   setMap({ problem, date: problem ? '' : mapDate() });
-  if (problem) {
-    flat.base = flat.detail = flat.turned = null;
-    void v.setMapPicture('base', null, '', '');
-    void v.setMapPicture('detail', null, '', '');
-    clearNames();
-    return;
-  }
+  if (problem) { noMapOn(v); return; }
   const key = `${mapContentKey()}|${kind}`;
   if (flat.base && flat.base.key !== key && flat.base.kind === kind && closeIn(v)) {
     await refreshDetail(job, quick);
@@ -626,6 +654,13 @@ async function follow(): Promise<void> {
   } finally { following = false; }
 }
 
+/** The map's pictures and names taken off the globe. */
+function noMapOn(v: GlobeView): void {
+  flat.base = flat.detail = flat.turned = null;
+  void v.setMapPicture('base', null, '', '');
+  void v.setMapPicture('detail', null, '', '');
+  clearNames();
+}
 function clearNames(): void {
   const c = names;
   if (c) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);

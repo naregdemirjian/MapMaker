@@ -48,6 +48,13 @@ export function mapContentKey(): string {
   const e = store.engine;
   return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}`;
 }
+/** (D1014) Whether a picture's key is of the map open now (whatever its date and its changes). */
+export const ofMapOpen = (key: string): boolean => { const k = key.split('|'); return k[0] === String(store.projectId) && k[4] === store.spaceId; };
+/** (D1013) Whether nothing is drawn on a map yet: no change of its history, nothing on its layers. */
+export function bareMap(w: World, spaceId: string): boolean {
+  const layers = new Set(w.all('layer').filter((l) => l.space_id === spaceId).map((l) => l.id));
+  return !w.all('effect').some((e) => e.space_id === spaceId || (!!e.layer_id && layers.has(e.layer_id))) && !w.all('feature').some((f) => layers.has(f.layer_id));
+}
 /** The key of the same map in Work, without the note in hand. */
 export const unplanned = (key: string): string => key.replace(/\|plan-[^|]*/, '');
 

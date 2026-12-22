@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   airShader, compositeShader, scenePictures, switched, SCENE_PARTS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS,
-  METER_FS, FULLSCREEN_VS, type SceneKind,
+  METER_FS, BALL_FS, FULLSCREEN_VS, type SceneKind,
 } from '../src/globe3d/shaders.ts';
 import { sceneOf } from '../src/globe3d/renderer.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
@@ -23,7 +23,7 @@ const KINDS = Object.keys(SCENE_PARTS) as SceneKind[];
 test('no program of the globe reads more than 16 pictures, the most Direct3D allows (D437): every kind of world\'s', () => {
   const programs: Record<string, string[]> = {
     trans: [FULLSCREEN_VS, TRANSMITTANCE_FS], ms: [FULLSCREEN_VS, MULTISCAT_FS], normals: [FULLSCREEN_VS, NORMALS_FS],
-    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS],
+    down: [FULLSCREEN_VS, DOWN_FS], up: [FULLSCREEN_VS, UP_FS], final: [FULLSCREEN_VS, FINAL_FS], stars: [STARS_VS, STARS_FS], meter: [FULLSCREEN_VS, METER_FS], ball: [FULLSCREEN_VS, BALL_FS],
   };
   for (const k of KINDS) { programs[`air (${k})`] = [FULLSCREEN_VS, airShader(k)]; programs[`scene (${k})`] = [FULLSCREEN_VS, compositeShader(k)]; }
   for (const [name, [vs, fs]] of Object.entries(programs)) {
