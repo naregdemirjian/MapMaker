@@ -1,0 +1,145 @@
+// The pace of border moves (docs/research/borders/PLAN.md, section 4, points 3 and 7; D9006): which change is the
+// next step of an advance, how a step of a run eases, how long a run's last step takes, and how far behind the dates
+// a fast film's steady flow is. The planner is pure: a made-up record first, then small histories through the engine.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, lastStepSeconds, flowLag, lagAt, inFlow, AT_SPEED, BEHIND_AT_MOST, type MoveRecord, type LaterChange } from '../src/domain/border-moves.ts';
+import { World } from '../src/world-model/world.ts';
+import { Engine } from '../src/temporal-engine/engine.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { gregorian, compare, instant, type Instant } from '../src/core-time/index.ts';
+import { ring } from './helpers.ts';
+import { mapPlaysMoves, playTransitions } from '../src/ui/border-play.ts';
+
+const day = (n: number): Instant => instant(n, 0);
+interface Ch extends LaterChange { face: number }
+function row(changes: Array<[at: number, value: string | null, faces: number[]]>): { step: (k: number) => number | null } {
+  const all: Ch[] = changes.flatMap(([at, value, faces]) => faces.map((face) => ({ t: day(at), value, face })));
+  const rec: MoveRecord<Ch> = {
+    laterOn: (face, after) => all.filter((c) => c.face === face && compare(c.t, after) > 0).sort((a, b) => compare(a.t, b.t)),
+    beside: (face) => [face - 1, face + 1].filter((f) => f >= 0 && f <= 9),
+    heldBefore: (face, c) => { const before = all.filter((x) => x.face === face && compare(x.t, c.t) < 0).sort((a, b) => compare(a.t, b.t)).pop(); return before ? before.value : 'M'; },
+  };
+  return { step: (k) => nextStep(rec, changes[k][2], day(changes[k][0]), changes[k][1])?.t.day ?? null };
+}
+
+test('the next step of an advance', () => {
+  assert.equal(row([[0, 'W', [1, 2]]]).step(0), null, 'alone: none');
+  assert.equal(row([[0, 'W', [1, 2]], [10, 'W', [3]]]).step(0), 10, 'the same owner goes on beside it');
+  assert.equal(row([[0, 'W', [1, 2]], [10, 'W', [5]]]).step(0), null, 'land elsewhere is no step');
+  assert.equal(row([[0, 'W', [1, 2]], [5, 'E', [2]], [10, 'W', [3]]]).step(0), null, 'another owner takes some of it first: the run is broken');
+  assert.equal(row([[0, 'W', [1, 2]], [10, 'E', [2]], [10, 'W', [3]]]).step(0), null, 'at the same moment too');
+  assert.equal(row([[0, 'W', [1, 2]], [10, 'W', [3]], [20, 'E', [2]]]).step(0), 10, 'another owner after the next step: still a step');
+  assert.equal(row([[0, 'W', [1, 2]], [0, 'W', [3]]]).step(0), null, 'the same day is no next step');
+});
+
+test('a step of a run eases only at the run\'s ends', () => {
+  assert.equal(pacedEase('smooth', false, false), 'smooth', 'alone: as set');
+  assert.equal(pacedEase('smooth', false, true), 'setOff');
+  assert.equal(pacedEase('smooth', true, true), 'linear');
+  assert.equal(pacedEase('smooth', true, false), 'arrive');
+  assert.equal(pacedEase('linear', true, true), 'linear', 'only a move that eases by itself is evened');
+  for (const [f, g] of [[easeSetOff, uneaseSetOff], [easeArrive, uneaseArrive]] as const) {
+    assert.ok(Math.abs(f(0)) < 1e-12 && Math.abs(f(1) - 1) < 1e-12);
+    let last = -1;
+    for (let i = 0; i <= 100; i++) { const y = f(i / 100); assert.ok(y > last - 1e-12, 'never backward'); last = y; assert.ok(Math.abs(g(y) - i / 100) < 1e-9, 'and its way back'); }
+  }
+  // Where a step that sets off hands on to the next, it goes at its full speed: no stop at the join.
+  assert.ok(Math.abs((easeSetOff(1) - easeSetOff(0.99)) / 0.01 - AT_SPEED) < 1e-9);
+  assert.ok(Math.abs((easeArrive(0.01) - easeArrive(0)) / 0.01 - AT_SPEED) < 1e-9);
+  assert.ok((easeArrive(1) - easeArrive(0.99)) / 0.01 < 0.1, 'it comes to rest');
+});
+
+test('the last step keeps the run\'s pace', () => {
+  // The step before took 100 of land in 2 seconds: the same land takes the last step 2 seconds, and a little for coming to rest.
+  assert.ok(Math.abs(lastStepSeconds(1.5, 100, 50) - 2 * AT_SPEED) < 1e-9);
+  assert.equal(lastStepSeconds(1.5, 1000, 50), 3, 'never longer than twice the seconds');
+  assert.equal(lastStepSeconds(1.5, 1, 50), 0.5, 'never shorter than a third');
+  assert.equal(lastStepSeconds(1.5, 100, 0), 1.5, 'no pace to keep: the seconds');
+});
+
+test('a fast film\'s steady flow', () => {
+  assert.equal(inFlow(undefined), true, 'the default');
+  assert.equal(inFlow('dates'), false);
+  assert.deepEqual(flowLag([], 1.5), [], 'no quick steps: on the dates');
+  // Three steps within a hundredth of a second, at 10 seconds; the film ends at 60.
+  const lag = flowLag([{ at: 10, len: 0.005 }, { at: 10.005, len: 0.005 }, { at: 10.01, len: 0.005 }], 1.5, 60);
+  assert.equal(lagAt(lag, 9), 0, 'before them: on the dates');
+  const end = 10.015 + BEHIND_AT_MOST;
+  assert.ok(Math.abs(lagAt(lag, end) - BEHIND_AT_MOST) < 1e-9, 'through them it falls a second and a half behind, no more');
+  // Evenly: half way through, half as far behind.
+  assert.ok(Math.abs(lagAt(lag, (10 + end) / 2) - BEHIND_AT_MOST / 2) < 0.01);
+  let last = -Infinity;
+  for (let x = 9; x < 20; x += 0.01) { const shown = x - lagAt(lag, x); assert.ok(shown >= last - 1e-9, 'the clock shown never runs backward'); assert.ok(lagAt(lag, x) <= BEHIND_AT_MOST + 1e-9 && lagAt(lag, x) >= 0); last = shown; }
+  assert.equal(lagAt(lag, 20), 0, 'it catches up');
+  // By the film's last frame it has caught up, whatever comes late.
+  const late = flowLag([{ at: 59.6, len: 0.01 }, { at: 59.61, len: 0.01 }], 1.5, 60);
+  assert.ok(lagAt(late, 60) < 1e-9, 'caught up by the last frame');
+  for (let x = 59; x <= 60; x += 0.01) assert.ok(lagAt(late, x) <= 0.5 * (60 - (x - lagAt(late, x))) + 1e-6);
+  // Two crowds close together: never more than the most, between them it catches up some.
+  const two = flowLag([{ at: 10, len: 0.1 }, { at: 10.1, len: 0.1 }, { at: 11, len: 0.1 }, { at: 11.1, len: 0.1 }], 1.5);
+  for (let x = 9; x < 20; x += 0.01) assert.ok(lagAt(two, x) <= BEHIND_AT_MOST + 1e-9);
+});
+
+// ---- through the engine: West takes Middle's strips one after another
+function strips(days: number[], other?: { day: number; strip: number }) {
+  const w = new World();
+  const spaceId = cmd.seedProject(w, 'Pace').result.spaceId;
+  const layerId = w.all('layer')[0].id;
+  const engine = new Engine(w);
+  const ent = (name: string) => cmd.createEntity(w, { type_id: 'polity', name }).result;
+  const W = ent('West'), M = ent('Middle'), E = ent('East');
+  const START = instant(-Infinity, 0);
+  const base = gregorian.fromCivil({ year: 1900, month: 1, day: 1 });
+  const paint = (x0: number, x1: number, value: string, mode: cmd.EditMode) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, 0], [x1, 0], [x1, 5], [x0, 5]]), value, snap: 1e-7, mode, transition: null });
+  paint(0, 2, W, { kind: 'correct', t: START });
+  paint(2, 12, M, { kind: 'correct', t: START });
+  const eff: string[] = [];
+  const record = (d: number, x0: number, x1: number, v: string) => {
+    const before = new Set(w.all('effect').map((e) => e.id));
+    const ev = cmd.createEvent(w, { name: `d${d}`, start: { ...base, day: base.day + d }, end: null }).result;
+    paint(x0, x1, v, { kind: 'new', eventId: ev });
+    eff.push(w.all('effect').find((e) => !before.has(e.id))!.id);
+  };
+  days.forEach((d, k) => record(d, 2 + 2 * k, 4 + 2 * k, W));
+  if (other) record(other.day, 2 + 2 * other.strip, 4 + 2 * other.strip, E);
+  const a = (k: number) => engine.assignmentsOf(eff[k])[0];
+  return { w, engine, spaceId, layerId, a, eff, base };
+}
+
+test('the engine tells a run\'s steps', () => {
+  const { engine, spaceId, layerId, a, eff } = strips([0, 30, 60]);
+  assert.equal(engine.stepAfter(spaceId, layerId, a(0))?.effectId, eff[1]);
+  assert.equal(engine.stepAfter(spaceId, layerId, a(1))?.effectId, eff[2]);
+  assert.equal(engine.stepAfter(spaceId, layerId, a(2)), null, 'the last has none');
+  assert.equal(engine.stepBefore(spaceId, layerId, a(0)), null, 'the first has none before (the starting map is no step)');
+  assert.equal(engine.stepBefore(spaceId, layerId, a(1))?.effectId, eff[0]);
+  assert.equal(engine.stepBefore(spaceId, layerId, a(2))?.effectId, eff[1]);
+  assert.deepEqual(engine.changesOf(layerId).map((x) => x.effectId), eff, 'the changes of a layer, in order, the starting map left out');
+});
+
+test('another owner cutting in breaks the run there', () => {
+  // East takes the first strip on day 10, before West's next step on day 30.
+  const { engine, spaceId, layerId, a, eff } = strips([0, 30], { day: 10, strip: 0 });
+  assert.equal(engine.stepAfter(spaceId, layerId, a(0)), null);
+  assert.equal(engine.stepBefore(spaceId, layerId, a(1)), null);
+  assert.equal(eff.length, 3);
+});
+
+test('History\'s Play: only a map made from now on, and its clock', () => {
+  const { w, spaceId, base } = strips([0, 30]);
+  assert.equal(mapPlaysMoves(w, spaceId), true, 'a map made now carries the marker');
+  const row = w.get('map_space', spaceId)!;
+  // (A map made before: its settings have no word on it.)
+  const st = JSON.parse(row.settings); delete st.borderMoves;
+  const old = { get: () => ({ ...row, settings: JSON.stringify(st) }) } as unknown as World, oldSpace = spaceId;
+  assert.equal(mapPlaysMoves(old, oldSpace), false, 'a map made before plays as it did');
+  assert.ok(row.settings.includes('"play":true'));
+  // The clock: 5 years a second; what changed before Play began is finished; what is to come counts down.
+  const at = { ...base, day: base.day + 3652 }, tr = playTransitions(w, spaceId, at, 5, base);
+  assert.equal(tr.secondsSince({ ...base, day: base.day - 1 }), Infinity);
+  assert.ok(Math.abs(tr.secondsSince(base) - 3652 / 365.2425 / 5) < 1e-6);
+  assert.ok(tr.secondsSince({ ...base, day: base.day + 5000 }) < 0);
+  assert.equal(tr.mode, 'all');
+  assert.equal(tr.inTurn, true);
+});

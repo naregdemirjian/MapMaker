@@ -61,6 +61,86 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D678. The workflow, stage 6: a page for every thing, and "What happened here?" (22 December 2026)
+
+**Files of other areas touched:** `Disasters.tsx` (its words for a place on a flat map are now shared: `whereOnFlat`), `Characters.tsx`, the base rule of links in `styles.css`.
+
+**Why.** D656, ideas 19 to 22, 28, 50 and the engine of 36: "the user actually being able to remember stuff". Properties told a thing's settings, little of its history;
+where a country lost its land could only be found by looking through the dates.
+
+**What.** *Properties is the thing's page*, the same in every room, beside the map: its name, then a line of what it is and when.
+*A country*: a graph of its land (pointed at: read; dragged: the date), a small map at up to four of its key moments with the others in grey, its changes with gains and losses, its
+events by chapter, where its land came from and where it went, who else is in its events, the shots it is seen in. *A city*: who held it, what is near it. *An event*: the map before and
+after with the changed land outlined, the land gained and lost, the shots that show its time. *A chapter*: its cover (the last map of it, or a view the user chose), who is in it, what land it changed, its shots.
+*What happened here?* (right click on the map; or a click on a place): who held it, when, by which events, as a ribbon and a list; the events and cities near it.
+*The way back*: whatever is reached from a page keeps the way: a link at the page's top, Alt+Left and Alt+Right, the mouse's Back button; back at the date it was left. Pointing at a change lights it on
+the map. All of it is worked out from what is drawn; nothing is stored but a chapter's chosen cover.
+
+**Faults found and mended.** A country's list of changes only ever showed gains, never what it lost. Since the tidy-up (D664) every link in the software was drawn as a boxed button. A
+person with many places pushed all else out of sight (now the four nearest the date, the rest behind a button). A place in a town was said in degrees.
+
+**Set aside.** Map Studio keeps its short summary (a wish of the review). Status comes with stage 7, made and changed times with stage 8; in which story lines and looks a thing is used is not built.
+
+**Checked.** In the app: the seven pages on the example, two on a project of 1,000 events and 243 countries, the five rooms, Plan, the globe, a town, a star map, 1,000 × 640 to
+2,129 × 1,242. "Where did Hungary lose land?" is two clicks (the country, the change). Speeds with a page open as before it: a day 35 ms, a year 69; choosing another country 57 ms (45 before).
+A new step in `e2e/workflows.e2e.ts`, run alone with 15 older ones that touch these panels; 2 new test files; all ordinary tests.
+**Not checked:** the rest of the long end-to-end test (by rule); a simulated planet's small maps.
+
+### D677. The workflow, stage 5: History's timeline under the map (22 December 2026)
+
+**Files of other areas touched:** the Timeline page's `Timeline.tsx` (its ruler, bars and moves now in `src/ui/time/`, used by both; it looks and works as
+before), the Borders area's strip "Moving on …" (`styles.css`: narrower columns, never over half the map, above the comparison's bar), the dock.
+
+**Why.** D656, ideas 40 to 49. The user: "a split in 2, but 70% priority towards the actual map. However the timeline is just as important". Under the map
+stood one line with ticks: no event could be told from another, and what became of a country's land was nowhere to be seen.
+
+**What.** *The place*: under the map alone (the lists and Properties go to the foot), 30 % of the window's height, 150 to 334; dragged lower, or folded, it is the
+old strip; its height is kept. A layout the user made stays; one never touched becomes the new one. The full Timeline opened in History is a tab beside it.
+*From the top*: the bar (record into, + Event, play, date, compare); the years shown, typed or chosen; the chapters; the events in lanes, crowds as
+"+7", which a click opens; a row per country with the band of its land and a sign where an event gave it land (▲) or took it (▽). Rows: the pinned,
+then the countries in view whose land changes in the years shown, the most changed first; the others behind "and 6 more in view" (or: every, the chosen, the
+changing, none).
+*The hand*: a click or drag on empty time moves the date (caught by the changes nearby); right drag slides; the wheel zooms; a double-click
+names a new event there; a double-click on a chapter fits it. A sign or event pointed at: a card with its numbers, the change lit on the map; clicked: the date
+goes there and it is chosen; dragged: it moves in time and the map follows (several chosen together; one Undo). The recording bar says into which chapter.
+*Onion skin* (the tools' options): the borders of a moment before, dashed.
+*Plan*: the planned events in the place of the countries' rows; as a guide in Work between the two.
+
+**Set aside.** Recording is said once, in this bar (D539), not in the bottom bar too as the plan had it; notes as marks on the map: Plan does that (D662). The
+page of what is chosen (idea 50) comes with the pages.
+
+**Checked.** In the app: every act above, with Undo; 1,916 × 1,118 to 1,000 × 640 and the sizes of 90 and 150 %; an empty project, a town, a star map, the globe, another
+timeline, Plan. Two mends found so: the comparison's bar lay hidden under the Borders area's strip; the time bar's × stood under the lists. With 1,000 events and 243
+countries: a day 41 ms (54 before), a year 98 (79 at stage 2, 99 at stage 3), dragging the date 26 pictures a second, sliding 45, the wheel 58. 3 new test files; a new
+step in `e2e/workflows.e2e.ts`, run alone with the two steps that name the old layout; the Borders area's own test (14 of 14); all ordinary ones.
+**Not checked:** the rest of the long end-to-end test (by rule); a calendar of one's own.
+
+### D676. The workflow, stage 4: pictures in the lists, only what is in view, rows dragged onto the map (22 December 2026)
+
+**Files of other areas touched:** Presentation's Shots panel (now `src/ui/panels/Shots.tsx`) and its clips, the shots' own small pictures (gone), the
+map's right-click menu (one line), the event's "Who takes part", the Regions tool's loading.
+
+**Why.** D656, ideas 12, 14, 15, 62, 64: maps and shots were names alone (the shots' pictures empty or black until each was opened), the lists
+said nothing of what is on the map in front of you, and a row could not be used where it is wanted.
+
+**What.** *Small pictures* (`src/ui/map-pictures.tsx`, `<MapPicture of={…}>`): any map at any date and view, 80 by 45, drawn one at a time while nothing
+moves, without names or marks (nobody can read them that small), kept on this computer between visits, drawn again when what they show has
+changed. A planet, or land that must first be worked out, only once its map has been open. The pages and the timeline's cards are to use them too.
+**Shots**: picture, name on two lines, its years and length; under the chapter it tells (that of the event it was made from, or chosen on its
+menu; kept in the shot, no new format). In a chapter: its shots, the rest under "Other shots"; "+ Whole chapter". **Maps**: each as last seen, with dots for the
+chapters whose events change something on it, where there are several maps; linked maps under theirs.
+*Only what is in view* (`src/ui/in-view.ts`; the ▾ of the Cast and of the Story, for this visit): countries with land in the window, cities, people,
+areas, and the events that change something there. From the parcels' outlines against the view: flat maps, sheets, the globe.
+*Rows dragged out* (`src/ui/list-drag.ts`): a city or person onto the map stands there from the date viewed (or in the event being recorded); a country asks what
+it takes there: this piece of its neighbour, all of it, today's state or country, or a drawn land. The same by a right click with another country in hand ("Give land here to …").
+Onto an event's "Who takes part": they do. Into a text: their names. Nothing of it in Plan.
+
+**Tried and not kept.** Pictures with names: 160 to 580 ms each, against some 110. In view by asking 700 places who holds them: 2 s.
+
+**Checked.** In the app: nine shots' pictures in 1.0 s, pauses of 150 ms at most, there again 250 ms after a reload; a town, a star map, linked maps, the
+globe, 1,000 events with 243 countries (in view: some 15 ms), Plan, Presentation, a window of 1,000 × 640; every drop and its Undo. 1 new test; all ordinary ones.
+**Not checked:** a simulated planet's picture (the slow way), maps of space in the list.
+
 ### D675. The workflow, stage 3: every country's land over time, and the Cast by the date viewed (22 December 2026)
 
 **Files of other areas touched:** the right-click menus of countries, people, cities, areas (one line: Pin); a country's ☰ (a tick: pinned).

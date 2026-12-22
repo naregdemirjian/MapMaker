@@ -23,6 +23,7 @@ import { installKeepTyped } from './keep-typed.ts';
 import { applyUiSize } from './ui-size.ts';
 import { windowClosing, WINDOW_ID } from './api.ts';
 import { store } from './store.ts';
+import { playTransitions } from './border-play.ts';
 import { guardWindow, jobsNow, resetJobs } from './jobs.ts';
 import { watchHeights } from './components/PrepareHeights.tsx';
 import { watchThumbnails, takeThumbnail } from './thumbnail.ts';
@@ -37,7 +38,7 @@ import * as commands from '../domain/commands.ts';
 import * as flatCmd from '../domain/flat.ts';
 import * as flatGround from '../domain/flat-ground.ts';
 import * as flatThings from '../domain/flat-things.ts';
-import { runExport, renderFrame, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
+import { runExport, renderFrame, transitionOptions, terrainFor, detailForFrame, PASS_DEFS } from '../presentation/export-driver.ts';
 import { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf } from '../presentation/poster.ts';
 import { setTinyFilms } from '../presentation/galaxy-film.ts';
 import { watchGalaxyFilm, galaxyFilmWatched, galaxyFilmState } from './galaxy-film-job.ts';
@@ -55,7 +56,7 @@ import { planetBench } from './planet-engine.ts';
 import { setReliefQuick, keptRelief, lastReliefDetail, reliefKeysKept } from './planet-relief.ts';
 import { lastCloseUp } from './planet-closeups.ts';
 import * as dock from './shell/dock.ts';
-import { defaultDock, type Page } from './shell/studios.ts';
+import { defaultDock, historyD674, type Page } from './shell/studios.ts';
 
 /** The lists, in the order the one column of all of them had before they were panels of their own (D199, D234). */
 const LISTS = ['maps', 'layers', 'countries', 'places', 'areas', 'story'];
@@ -367,9 +368,9 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
    * list open at once, each in a group of its own down the left, where the one column of all the lists was.
    */
   allLists() {
-    for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists(defaultDock(page).root), floats: [] }, page);
+    for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists((page === 'history' ? historyD674() : defaultDock(page)).root), floats: [] }, page);
   },
-  bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, links: { linkMap, linkMapToNew, placeMap, placeOf }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, timeAt, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
+  bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, links: { linkMap, linkMapToNew, placeMap, placeOf }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, timeAt, borderPlay: playTransitions, transitionOptions, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */
   viewOf(camera: Parameters<typeof makeView>[0], width: number, height: number) { return makeView(camera, width, height); },
   /** Who owns the place at (lon, lat) on the date written in `date`, on the layer being drawn on. */

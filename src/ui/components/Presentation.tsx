@@ -10,7 +10,7 @@ import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { sortedGroups } from './EventGroups.tsx';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
-import { inTurn } from '../../domain/border-moves.ts';
+import { inTurn, inFlow } from '../../domain/border-moves.ts';
 import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
 import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
@@ -41,8 +41,9 @@ import { startShotExport, startSeveralExport, SEVERAL, ShotExportPlace, exportUn
 import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
 import { PAGES, presents } from '../shell/studios.ts';
-import { shotsInOrder, settingsOf, chooseShot, goToShot, openShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, askMp4, exportedAt, noteExported, useShotPictures, shotToOpen } from '../shot-actions.ts';
+import { shotsInOrder, settingsOf, chooseShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, noteExported, shotToOpen } from '../shot-actions.ts';
 import { Icon } from './Icon.tsx';
+import { ShotPicture } from '../map-pictures.tsx';
 import { asRow } from '../rows.ts';
 
 /**
@@ -67,92 +68,11 @@ function saveShot(id: string, next: ShotSettings) {
   store.execute((w) => cmd.updateSequence(w, id, { settings: next }));
 }
 
-/** (present-80) "Exported 16 Dec, 12.43", or not yet. */
-function exportedWords(at: number | null): string {
-  if (!at) return 'Not exported yet';
-  const d = new Date(at);
-  return `Exported ${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })}, ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
 /** (present-109) What "+ Shot" makes. */
 export const NEW_SHOT_HINT = 'A new shot: the dates of the event chosen in History, else a year from where the last shot ends (or from the date viewed); its size and file as the shot chosen';
 
-/** (words-35) What a new shot can be made of: the date viewed, or an event by name (those near the date first). */
-function shotFromMenu(): MenuItem[] {
-  const near = eventsHere().map((x) => ({ x, d: Math.abs(x.start_day - store.time.day) })).sort((a, b) => a.d - b.d).slice(0, 20).map((o) => o.x).sort((a, b) => a.start_day - b.start_day);
-  return [
-    { label: `From the date viewed (${fmt(store.time)})`, testId: 'new-shot-date', run: () => { createShot('date'); } },
-    ...(near.length ? ['divider' as const, { heading: 'An event' }] : []),
-    ...near.map((x) => ({ label: x.name, testId: `new-shot-event-${x.id}`, run: () => { createShot(x.id); } })),
-  ] as MenuItem[];
-}
-
-export function ShotsPanel() {
-  const s = useStore();
-  const w = s.world!;
-  const shots = shotsInOrder(w);
-  const exportPage = s.pageNow() === 'export';
-  // (D674) In the other rooms the same list: a click goes to where and when the shot begins, a double-click opens it in Presentation.
-  const here = s.mode === 'present';
-  const pictures = useShotPictures();
-  // (There a new shot is of what is in view: the event chosen, else the date viewed; it is said, with the way to it.)
-  const make = (whole: boolean) => {
-    const id = whole ? wholeHistoryShot() : createShot(here || s.selection?.kind === 'event' ? undefined : 'date');
-    if (id && !here) s.result(`The shot “${s.world!.get('sequence', id)?.name ?? ''}” is ready.`, { label: 'Open in Presentation', run: () => openShot(id) });
-  };
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [dragged, setDragged] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
-  useEffect(() => askMp4(), []);
-  // (D499, session-18) With no dated change "+ Whole history" is grey, its reason on hover, so "+ Shot" is the clear choice.
-  const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
-  // (present-21) Which map each shot is on, where the shots are on more than one.
-  const mapOf = (sh: { settings: string }) => settingsOf(sh)?.spaceId ?? '';
-  const many = new Set(shots.map(mapOf)).size > 1;
-  return (
-    <div className="shots-panel" data-testid="shots-panel">
-      <section className="section">
-        {/* (present-65) The tab says "Shots": only the two buttons here. (present-80) On the Export page, none: what each was exported. */}
-        {!exportPage && <div className="section-head shots-head plan-hide"><span /><span>
-          <button className="small" onClick={() => make(true)} disabled={!hasHistory} title={hasHistory ? 'One shot of the whole history, first change to last, every change animated.' : 'No history yet: draw or import some.'} data-testid="list-new-shot-history">+ Whole history</button>{' '}
-          <button className="small" onClick={() => make(false)} title={here ? NEW_SHOT_HINT : 'A shot of the event chosen; with none, a year from the date viewed, framed as the map is now'} data-testid="list-new-shot">+ Shot</button>
-          {/* (words-35) A shot of the date viewed or of an event chosen by name, without choosing it elsewhere first. */}
-          <button className="small list-more icon-only" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 2, preventDefault: () => {} }, shotFromMenu(), 'A new shot of'); }} aria-haspopup="menu" title="A new shot of the date viewed, or of an event by name" data-testid="new-shot-from"><Icon name="down" size={12} /></button>
-        </span></div>}
-        <div className="section-body" onDragOver={(e) => { if (dragged) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragged && !over) moveShotTo(dragged, null); setDragged(null); setOver(null); }}>
-          {/* (D522, scale-27) Numbered by their place, apart from their names. */}
-          {shots.map((sh, i) => (
-            <div {...asRow} data-looks="" key={sh.id} className={`row shot-row ${s.shotId === sh.id ? 'sel' : ''} ${over === sh.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={sh.id}
-              draggable={renaming !== sh.id}
-              onDragStart={(e) => { setDragged(sh.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sh.name); }}
-              onDragOver={(e) => { if (!dragged || dragged === sh.id) return; e.preventDefault(); e.stopPropagation(); setOver(sh.id); }}
-              onDragLeave={() => setOver((o) => (o === sh.id ? null : o))}
-              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (dragged) moveShotTo(dragged, sh.id); setDragged(null); setOver(null); }}
-              onDragEnd={() => { setDragged(null); setOver(null); }}
-              onClick={() => (here ? chooseShot(sh.id) : goToShot(sh.id))}
-              onDoubleClick={() => (here ? setRenaming(sh.id) : openShot(sh.id))}
-              onContextMenu={(e) => { if (here) chooseShot(sh.id); openMenu(e, [...(here ? [] : [{ label: 'Open in Presentation ↗', testId: 'shot-open', run: () => openShot(sh.id) } satisfies MenuItem]), ...shotMenu(sh.id)], sh.name); }}
-              title={here ? 'Click to choose; double-click to rename; drag to put it elsewhere in the order; right-click for more' : 'Click: the map where and when it begins; double-click: open it in Presentation; right-click for more'}>
-              {pictures[sh.id] ? <img className="shot-pic" src={pictures[sh.id]} alt="" /> : <span className="shot-pic none" />}
-              <span className="shot-no">{i + 1}</span>
-              <span className="shot-row-text">
-                {renaming === sh.id
-                  ? <InlineName value={sh.name} onDone={(n) => { setRenaming(null); if (n !== null) renameShot(sh.id, n); }} />
-                  : <span className="shot-row-name">{sh.name}</span>}
-                {many && <span className="muted shot-row-map" data-testid="shot-row-map">{w.get('map_space', mapOf(sh))?.name ?? ''}</span>}
-                {exportPage && <span className="muted shot-row-exported" data-testid="shot-row-exported">{exportedWords(exportedAt(sh.id))}</span>}
-              </span>
-            </div>
-          ))}
-          {!shots.length && <div className="muted pad">A shot shows a stretch of history as a film. + Shot makes one.</div>}
-        </div>
-      </section>
-    </div>
-  );
-}
-
 /** (present-64) A name typed in place: Enter keeps it, Esc gives up. Null: given up. */
-function InlineName({ value, onDone }: { value: string; onDone: (name: string | null) => void }) {
+export function InlineName({ value, onDone }: { value: string; onDone: (name: string | null) => void }) {
   const [v, setV] = useState(value);
   const done = useRef(false);
   const end = (n: string | null) => { if (done.current) return; done.current = true; onDone(n); };
@@ -464,6 +384,11 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <label className="check"><input type="checkbox" checked={tr.restyleRecorded} onChange={(e) => setTr({ restyleRecorded: e.target.checked })} data-testid="transition-restyle" /> Also restyle changes that have their own animation</label>
             {/* (D9002, border moves) */}
             <label className="check" title="A change this shot animates is done when the change that follows on from it starts, and by the shot's last frame."><input type="checkbox" checked={inTurn(tr.inTurn)} onChange={(e) => setTr({ inTurn: e.target.checked })} data-testid="transition-in-turn" /> Each change arrives before the next one sets off</label>
+            {/* (D9006) */}
+            {inTurn(tr.inTurn) && <label title="When changes come faster than the eye can follow (several within a third of a second): one steady flow, at most a second and a half behind the dates and caught up by the last frame; or every change exactly on its date.">Changes too quick to see<select value={inFlow(tr.fast) ? 'flow' : 'dates'} onChange={(e) => setTr({ fast: e.target.value as 'flow' | 'dates' })} data-testid="transition-fast">
+              <option value="flow">In one steady flow, a little behind the dates</option>
+              <option value="dates">Each exactly on its date</option>
+            </select></label>}
             {(tr.mode === 'all' || tr.restyleRecorded) && <>
               <label>Style<select value={tr.style} onChange={(e) => setTr({ style: e.target.value as ShotTransitions['style'], look: 'custom' })} data-testid="transition-style-shot">
                 <option value="border">Advancing front</option>
@@ -1124,7 +1049,6 @@ export function ShotTimeline() {
 function ShotClips() {
   const s = useLive();
   const drag = useRef(false);
-  const pictures = useShotPictures();
   const [renaming, setRenaming] = useState<string | null>(null);
   const hasHistory = s.changeTimes().some((t) => Number.isFinite(t.day));
   const [dragged, setDragged] = useState<string | null>(null);
@@ -1164,7 +1088,7 @@ function ShotClips() {
             onPointerMove={(e) => { if (drag.current && on && st) store.setLive({ shotFrame: frameAt(e.currentTarget, e.clientX, st.frames), presentCamera: null }); }}
             onPointerUp={() => { drag.current = false; }}
             onPointerCancel={() => { drag.current = false; }}>
-            {pictures[sh.id] && <img className="shot-clip-pic" src={pictures[sh.id]} alt="" draggable={false} />}
+            <ShotPicture id={sh.id} className="shot-clip-pic" />
             {renaming === sh.id
               ? <InlineName value={sh.name} onDone={(n) => { setRenaming(null); if (n !== null) renameShot(sh.id, n); }} />
               : <span className="shot-clip-name">{!sh.name.startsWith(`${i + 1} `) && <><span className="shot-clip-number">{i + 1}</span> </>}<span className="shot-clip-title">{sh.name}</span></span>}

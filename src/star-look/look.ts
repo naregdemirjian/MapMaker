@@ -314,6 +314,8 @@ export interface PowerLook {
   fill: number; glow: number; glowWidth: number; pattern: string; patternStrength: number; patternSize: number;
   line: string; lineWidth: number; lineTone: number; outer: number; outerWidth: number; nameSize: number;
   colour: string; second: boolean; name: string;
+  /** (D6009) Flat tints: the deeper band along the inside of the border. */
+  band: number; bandWidth: number; bandSoft: number;
 }
 
 /** What is drawn for one route, with everything above it settled. */
@@ -433,6 +435,7 @@ export class Look {
       line: get('territory.line') as string, lineWidth: get('territory.lineWidth') as number, lineTone: get('territory.lineTone') as number,
       outer: get('territory.outer') as number, outerWidth: get('territory.outerWidth') as number, nameSize: get('territory.nameSize') as number,
       colour, second, name: get('power.name') as string,
+      band: get('territory.band') as number, bandWidth: get('territory.bandWidth') as number, bandSoft: get('territory.bandSoft') as number,
     };
     this.powerCache.set(ck, hit);
     return hit;

@@ -45,6 +45,41 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   or the project (no interface yet: steps 4 and 6). Jumps: 40 scenarios to 9; turning back: 8 to 1. Old work and
   new work without overlaps are held by kept tests (`--old`, `--new`). Pictures: `docs/research/borders/step3-*.png`.
   **Nothing waits for the user. Next**: step 4.
+- 22 December 2026, **step 3 checked by the parent session** on the joined result (`d9c88e83`): type check, build,
+  all 1,884 tests, the yardstick (rule 1: 9, rule 2: 1, rule 3: 5, rule 4: 1, rules 5 and 6: 0, rule 7: 182; any
+  rule: 185 of 385), `--old` and `--new`. All six picture sheets looked at: plainly better, the user's own example
+  among them. **Now**: step 4, in the sub-session "Border shifts and transitions · step 4". **Left for step 7**
+  (the last rough edges), gathered from D9003 and D9004: the stepped or dented front of a landing across water; the
+  hairline and kink of a counter-attack; the slanted front of a step that waited (`step3-4`); the small notch
+  (`step3-3`, 29 April); the two moves that still set off by themselves (lots 127, 295); a change recorded twice for
+  one owner at one instant shown at once (lot 23); a fade beneath another move (lot 135); the small slivers where
+  fronts meet.
+- 22 December 2026, **step 4 is built** (D9005): in History a click on a border that moves, or that a change made
+  on the day shown, opens a box at the pointer: Automatic · Later by · After · On a date · At once; the tick "A later
+  change may not cut it short"; Play this move; the way to the change's panel. "Later by" is kept as said. The same
+  choices in the change's panel and the recording bar; notes in place of glitches (panel, box, History health); the
+  strip "Moving on <date>"; one arrival for several changes; an older change's switch "Moves the new way". The kept
+  test: `e2e/border-moves-ui.e2e.ts`. Pictures: `docs/research/borders/step4-*.png`. **Nothing waits for the user.
+  Next**: step 5. **Left open**, for step 6 or 7: the project's switch for the keeping has no interface yet (step 6);
+  "Play this move" for a change with no length in the history (it should play as a film does: step 5's clock);
+  border clicks on the globe and in the terrain view are not looked at.
+- 22 December 2026, **step 4 checked by the parent session** on the joined result (`25f86e47`): type check, build,
+  all 1,956 tests, the interface test (14 of 14), the yardstick (the recorded numbers), `--old`, `--new`. Looked at
+  by the parent in the real window: the user's example with a move under way shows the same picture in the plain
+  map, the terrain view and on the globe (one moment, one look; no test holds it). Clicks on a border in the terrain
+  view and on the globe: still not looked at. **Now**: step 5, in the sub-session "Border shifts and transitions ·
+  step 5". **Added to the list for step 7**: the line of words above a lit border can cover a country's name; border
+  clicks in the terrain view and on the globe; a test that holds the three views to one picture.
+
+- 22 December 2026, **step 5 is built** (D9006): a run of steps keeps one pace (no stop at each step); fast films
+  both ways behind a setting in the film's Transitions ("Changes too quick to see": one steady flow at most 1.5 s
+  behind the dates, the default, or each exactly on its date); History's Play moves plain changes on maps made from
+  now on, and they finish by themselves when Play stops; "Play this move" plays any change. Stands still in a run:
+  2.1 s to 0; fast film, moves never seen: 3 of 4 to 0. The kept measure: `e2e/border-pace.e2e.ts`. Moving
+  pictures: `docs/research/borders/step5-*.gif`. **Waits for the user** (stops nothing): which way fast films go by
+  default, seen in `step5-b`. **Next**: step 6 (the switches: Play for an older map, the project's keeping).
+  **Left open**: in the flow labels and wars keep the film's date while borders run behind; globe and terrain view
+  not looked at while playing; the play-rate chooser with Play's clock not tested.
 
 ## What the user asked for
 
@@ -84,6 +119,10 @@ In the user's words, added to as they give the tasks.
 `record-lengths`.
 
 New files of the area are yours too: name them so that it shows.
+Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/render-engine/front-moves.ts`,
+`front-layers.ts`; `src/ui/border-move-ui.ts`; `src/ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`;
+`src/ui/border-play.ts`; `test/border-moves`, `border-layers`, `border-arrival`, `border-pace`;
+`e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`, `border-pace.e2e.ts` (with `border-pace.score.json`).
 
 ## Neighbours
 
@@ -160,6 +199,25 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The switch "A length I set is never cut short"** (D9004): `TransitionSpec.keep` on a change, the map settings'
   `borderMoves.keepLengths` for the project, `keepsLength` decides. Step 6: flipping the project's switch must make
   the history compile anew (the engine reads it at compile).
+- **Working with moves by hand is in `src/ui/border-move-ui.ts`** (D9005): `moveAt` finds the change whose border
+  is under the pointer (the renderer's `lastMoves` for a front; the land's outline; with an event chosen the land),
+  `setArrival`, `setKeep`, `setRoutine` write the change (pure rules: `domain/border-arrival.ts`), `notesOf` gives a
+  change's notes. The engine tells a change's setting off, arrival and Automatic arrival (`arrivalOf`). MapView calls
+  in with one line each; the box's state is the store's `borderMove`. The kept test: `e2e/border-moves-ui.e2e.ts`
+  (after a build, half a minute; its pictures are step 4's: copy them from `e2e/output/border-moves-ui/`).
+- **"Later by" (`later`) and "never" are read by the engine only**: a film timed "through their events" follows the
+  engine's end for `later` as for any length by hand. A new kind of arrival goes into `border-arrival.ts` first.
+- **Pace is in `src/domain/border-moves.ts`** (D9006): `nextStep` (a run), `pacedEase`, `lastStepSeconds`, the
+  fast film's `flowLag`/`lagAt`. The renderer's `pacedStates` evens stages in History; `shotStates` a film's and
+  Play's. The flag `pacing` (off) draws as step 4 did. A film's or Play's options may carry `earlier(seconds)`: the
+  flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
+- **The pace measure** (D9006): `node --disable-warning=ExperimentalWarning e2e/border-pace.e2e.ts` after a build,
+  2 minutes; it fails when a mark gets worse than `border-pace.score.json` (`--keep` keeps anew); `--pictures`
+  makes the moving pictures and stills (needs ffmpeg) in `e2e/output/border-pace/`. The yardstick's `--no-pace`
+  measures with pacing off.
+- **History's Play** (D9006) is `src/ui/border-play.ts`: a clock of its own at the play rate, given to the renderer
+  as a film's options; only on a map whose settings hold `borderMoves.play` (written when a map is made;
+  `mapPlaysMoves`). Step 6's switch for an older map sets that field.
 - **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.

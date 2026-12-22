@@ -66,6 +66,8 @@ button.danger { color: var(--danger-text); border-color: var(--danger-line); mar
 /* (D579, history-108) In a row of buttons the red one sits level with the others. */
 .buttons > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
+button.link { color: var(--accent-text); background: none; border-color: transparent; }
+button.link:where(:not(.icon-only)) { padding: 2px 4px; }
 button.link:hover:not(:disabled) { background: var(--hover-bg); border-color: transparent; }
 button.link.danger { color: var(--danger-text); margin-top: 0; }
 /* In a line of reading text the quiet button is a word of it. */
@@ -165,6 +167,8 @@ summary:hover { color: var(--text); }
 .tool-options .tool-name, .tool-options > .tool-hint { flex: none; line-height: 35px; white-space: nowrap; }
 .tool-options .tool-name { padding: 0 4px 0 12px; font-weight: 600; }
 .tool-options > .tool-hint { flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+/* (D677) A small window: the tool's own options before the words on how to use it (they are at the window's foot too). */
+@media (max-width: 1120px) { .tool-options:has(.toolbar.sub) > .tool-hint { display: none; } }
 .options-bar .toolbar.sub { flex: 1 1 0; min-width: 0; min-height: 35px; border-bottom: none; padding: 4px 8px; }
 .options-bar .record-banner { flex: 0 1 auto; min-width: 0; border-bottom: none; border-radius: 3px; margin: 4px 8px 4px auto; padding: 2px 12px; }
 /* A panel's top: its tabs in one row, the one in front as one piece with the panel under it. Tabs that do not fit wait
@@ -197,6 +201,8 @@ summary:hover { color: var(--text); }
 .dock-stack.in-bar { position: relative; }
 .dock-stack.in-bar > .dock-tabs { position: absolute; inset: 6px 4px auto 0; z-index: 3; height: 24px; padding: 0; background: none; pointer-events: none; }
 .dock-stack.in-bar > .dock-tabs > *, .dock-stack.in-bar > .dock-tabs .dock-tab, .dock-stack.in-bar > .dock-tabs .dock-tab-close { pointer-events: auto; }
+/* (The × stands beside the ≡, at the row's right end: not in the strip of the tabs.) */
+.dock-stack.in-bar > .dock-tabs .dock-tab-strip { position: static; overflow: visible; }
 .dock-stack.in-bar > .dock-tabs .dock-tab { position: static; height: 24px; padding: 0 4px; background: none; color: var(--muted); opacity: 0.6; cursor: grab; }
 .dock-stack.in-bar > .dock-tabs .dock-tab:hover { color: var(--text); opacity: 1; }
 .dock-stack.in-bar > .dock-tabs .dock-tab-close { top: 0; right: 24px; width: 24px; height: 24px; background: none; opacity: 0; }
@@ -250,7 +256,7 @@ h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 400; line-height: 16px; c
 .panel { padding: 8px 12px 16px var(--edge); }
 .panel > h3 { min-height: 32px; margin: 0 0 8px; }
 h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
-.name-in-place { flex: 1 1 8em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
+.name-in-place { flex: 1 1 6em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
 .name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
 .prop-group { border-top: 1px solid var(--line); }
 .prop-head { position: relative; display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-height: 36px; margin-left: -16px; padding: 8px 0 8px 16px; border: none; background: none; font-size: 13px; font-weight: 600; text-align: left; }
@@ -455,9 +461,6 @@ a { color: var(--accent-text); cursor: pointer; }
 .link-own-size { display: flex; gap: 12px; }
 .link-own-size label { flex: 1; }
 .row.map-under .map-under-mark { color: var(--muted); }
-/* (D450) A map's row stays one line: its name whole, its note cut short where the list is narrow. */
-.row[data-depth] { flex-wrap: nowrap; white-space: nowrap; }
-.row[data-depth] > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The timeline: its head, the tracks' heads, the tracks (D201). */
 .timeline { display: flex; flex-direction: column; }
 /* (In a narrow column, as the Timeline studio's middle one, D241: its controls go on two lines.) */
@@ -484,6 +487,16 @@ a { color: var(--accent-text); cursor: pointer; }
 .tb-rec-dot { font-size: 11px; color: var(--muted); }
 .tb-record.on .tb-rec-dot { color: var(--now); }
 .tb-rec-label { white-space: nowrap; }
+.tb-rec-chapter { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.tb-rec-chapter i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.tb-rec-chapter select { width: 150px; margin: 0; border: none; background: transparent; height: 20px; color: var(--text); }
+/* (D677) Less room: words go before what they are said of. */
+.timebar:is(.mid, .slim) .tb-go > span, .timebar.slim .tb-rec-label, .timebar.slim .tb-play-more { display: none; }
+.timebar.mid .tb-row .datebar .date-field { width: 160px; }
+.timebar.slim .tb-row .datebar .date-field { width: 140px; }
+.timebar.slim .tb-record > select, .timebar.slim .tb-rec-chapter select { width: 110px; }
+.timebar:is(.tiny, .slim.rec) [data-testid='compare-toggle']:not(.on), .timebar.tiny :is(.tb-rec-chapter, .tb-zoom) { display: none; }
+.tb-zoom { display: inline-flex; flex: none; gap: 2px; }
 /* (input-17, D497) A plain arrow: a click or a drag here moves the date; nothing on the strip is stretched. */
 .tb-strip { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 .tl-body { flex: 1; min-height: 0; display: flex; }
@@ -1224,6 +1237,37 @@ img.icon-own { width: 30px; height: 30px; object-fit: contain; }
 .record-length select, .change-length select { padding: 2px 4px; }
 input.count { width: 56px; padding: 2px 4px; }
 .change-length { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+/* (D9005) Border moves: the box at a border clicked, the notes, the strip "Moving on this date". */
+.border-move-box { min-width: 300px; max-width: 380px; }
+.border-move-box .move-row { display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 3px; cursor: pointer; min-height: 26px; }
+.border-move-box .move-row:hover { background: var(--sel-over); }
+.border-move-box .move-row.on { background: var(--sel); }
+.border-move-box .move-row.tick { cursor: default; color: var(--text); }
+.border-move-box .move-row.tick input { margin: 0 4px 0 0; }
+.border-move-box .move-what { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.border-move-box .move-row input.count { width: 52px; padding: 2px 4px; }
+.border-move-box .move-row select { padding: 2px 4px; }
+.border-move-box .move-row .date-field, .border-move-box .move-row input[type=text] { width: 150px; }
+.border-move-box .menu-title { white-space: normal; }
+.move-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
+.move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
+.move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 4px 8px; white-space: normal; }
+.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; max-height: 55%; overflow: hidden auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
+.moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moving-rows { display: grid; grid-template-columns: minmax(120px, 210px) minmax(160px, 1fr) minmax(0, 300px); column-gap: 12px; row-gap: 4px; align-items: center; }
+.moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
+.moving-axis { container-type: inline-size; }
+@container (max-width: 240px) { .moving-tick:not(.end) { display: none; } }
+.moving-tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.moving-tick.end { transform: translateX(-100%); }
+.moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.moving-name.on { color: var(--accent-text); }
+.moving-track { position: relative; height: 14px; }
+.moving-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.moving-bar.on { background: var(--accent-text); }
+.moving-now { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--now); pointer-events: none; }
+.moving-end { position: absolute; top: 0; width: 9px; height: 14px; transform: translateX(-50%); border-radius: 3px; background: var(--text); border: 1px solid var(--black); cursor: ew-resize; touch-action: none; }
+.moving-says { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .effect-tools label.inline > select { max-width: 160px; }
 .change-length .date-field, .change-length input[type=text] { width: 150px; }
 /* Locked countries (D87) */
@@ -1296,6 +1340,8 @@ p.small { font-size: 11px; }
 .branch-editor { margin: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
 .branch-new { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: start; } .branch-new > label { display: flex; flex-direction: column; gap: 2px; margin: 0; } /* (dialogs-104, D556) the three labels on one line */
 .compare-branch { max-width: 170px; }
+/* (D677) What is moving stands over the comparison's own bar. */
+:has(> .compare-bar) > .moving-strip { bottom: 56px; }
 .compare-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; white-space: nowrap;
   background: var(--over); border: 1px solid var(--line, var(--line)); border-radius: 3px; padding: 4px 8px; box-shadow: var(--shadow); }
 .calendar-months { border-collapse: collapse; }
@@ -2452,7 +2498,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
-.shot-no { display: inline-block; min-width: 1.6em; margin-right: 8px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shot-no { margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* (D527 to D529) Presentation: Shots and Export */
 .two.aligned { align-items: end; }
@@ -2462,12 +2508,20 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D570) Several shots exported at once: the list scrolls when long. */
 .several-shots { display: flex; flex-direction: column; gap: 8px; }
 .several-shots .several-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
-.shot-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+/* (D676) A row with a picture of what it is: the shots', the maps'. Its name on two lines at most, and below it what more there is
+   to say, each on one. (The room of a picture not drawn yet is there already, so that nothing moves when it comes.) */
+.map-picture { display: block; object-fit: contain; }
+.row-pic { flex: none; width: 80px; height: 45px; border-radius: 3px; background: var(--input-bg); }
+.shot-row, .map-row { flex-wrap: nowrap; min-height: 53px; padding: 4px 8px; }
+.row-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
+.row-more-of { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-more-of > .cut, .shots-chapter > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.shots-chapter { flex-wrap: nowrap; white-space: nowrap; margin-top: 8px; cursor: default; }
+.row.shots-chapter .swatch.round, .chapter-dots .swatch.round { flex: none; width: 8px; height: 8px; }
+.shots-chapter > .row-count { flex: none; margin-left: auto; font-size: 11px; }
+.chapter-dots { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .shot-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-.shot-pic { flex: none; width: 48px; height: 27px; object-fit: cover; border-radius: 3px; background: var(--panel2); }
-.shot-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.shot-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot-row-map, .shot-row-exported { font-size: 11px; }
 .shot-clip { container-type: inline-size; }
 @container (max-width: 100px) { .shot-clip-number ~ .shot-clip-title { display: none; } }
 .shot-clip { min-width: 72px; height: 38px; }
@@ -2491,8 +2545,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px; overflow: hidden; }
 /* (D530) Map Studio's Maps and Layers rows: one line each, cut with … (mapstudio-46); a ⋯ on the row under the pointer
    and the chosen one (mapstudio-37); renamed in place; a map dragged above, below or onto another (mapstudio-41, -42). */
-.map-row, .layer-row { flex-wrap: nowrap; }
-.map-row-name, .layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-row { flex-wrap: nowrap; }
+.layer-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .row-more { visibility: hidden; border: none; background: none; padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; color: var(--muted); }
 .row:hover .row-more, .row.sel .row-more, .row .row-more:focus-visible { visibility: visible; }
 .row-rename { flex: 1 1 auto; min-width: 0; padding: 2px 4px; }
@@ -2594,7 +2648,9 @@ body.effect-dragging .drop-while-dragging { display: block; }
 html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-corner) { visibility: hidden; }
 .sample-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .sample-stage > .sample-lit { pointer-events: none; filter: blur(1px); }
-.stage-bar select { width: auto; margin: 0; }
+/* (In a narrower window the lists give way first, and "Background" goes: nothing of the bar is cut off.) */
+.stage-bar select { width: auto; margin: 0; min-width: 80px; flex: 0 1 auto; }
+@media (max-width: 1700px) { .stage-grounds > .muted { display: none; } }
 .stage-colours, .stage-grounds { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .stage-colours input[type=color] { width: 32px; height: 24px; padding: 2px; margin: 0; }
 .stage-grounds { font-size: 12px; }
@@ -2614,6 +2670,12 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-maker { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; outline: none; }
 .lk-yours .lk-maker .lk-name-here { flex: none; width: 100%; }
 .lk-yours:has(.lk-maker) { align-items: flex-start; margin-bottom: 12px; }
+.lk-ready.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.strike-signs { display: flex; gap: 4px; }
+.strike-signs button { width: 32px; height: 32px; min-height: 32px; padding: 2px; margin: 0; }
+.strike-signs button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.strike-sign { display: block; width: 100%; height: 100%; }
+.strike-own { width: 24px; height: 24px; object-fit: contain; }
 .look-alone { position: absolute; inset: 34px 0 0; display: grid; place-items: center; background: var(--bg); z-index: 3; }
 .look-alone .part-pic { width: 58px; height: 34px; display: grid; place-items: center; transform: scale(8); }
 .hand-bar { gap: 8px; }
@@ -2676,6 +2738,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-strip button:hover { color: var(--text); background: var(--tint); }
 .lk-strip button.on { color: var(--text); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
 .lk-strip svg { width: 20px; height: 20px; }
+.lk-strip:has(> :nth-child(7)) { flex-wrap: wrap; }
+.lk-strip:has(> :nth-child(7)) button { flex-basis: 25%; }
 .lk-strip button.on svg { color: var(--accent-text); }
 .lk-strip span { max-width: 100%; overflow: hidden; line-height: 1.2; text-align: center; }
 .lk-ready { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
@@ -2727,6 +2791,37 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .tb-whole { position: absolute; right: 4px; bottom: 0; min-height: 20px; padding: 0 8px; font-size: 11px; line-height: 16px; border-color: transparent; background: none; color: var(--muted); }
 .tb-whole:hover { color: var(--text); background: var(--panel2); }
 .tb-play-more { min-width: 0; padding: 0 4px !important; }
+/* (D677) History's timeline under the map: names at the left, the time drawn beside them; the countries' rows scroll over both. */
+.ht { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+.ht-names { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
+.ht-time { position: absolute; right: 0; top: 0; bottom: 0; }
+.ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
+.ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
+.ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.ht-span input { flex: 1; min-width: 0; width: 100%; height: 20px; padding: 0 4px; border-color: transparent; background: none; }
+.ht-span input:hover { border-color: var(--line); }
+.ht-span input:focus { background: var(--input-bg); }
+.ht-span button { height: 20px; border-color: transparent; background: none; }
+.ht-head { border-top: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; height: 19px; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ht-head button:hover { color: var(--text); }
+.ht-rows { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden auto; }
+.ht-rows > div { position: relative; }
+.ht-row { position: absolute; left: 0; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 var(--edge); box-sizing: border-box; border-right: 1px solid var(--line); background: var(--panel); font-size: 12px; cursor: pointer; }
+.ht-row:hover { background: var(--hover-bg); }
+.ht-row.sel { background: var(--sel); }
+.ht-row .row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ht-row .icon { color: var(--muted); }
+.ht-row .land-size { font-size: 11px; font-variant-numeric: tabular-nums; }
+.ht-row.no-land .row-name { color: var(--muted); }
+.ht-more { position: absolute; left: 0; height: 26px; padding: 0 8px 0 var(--edge); border: none; border-radius: 0; background: var(--panel); color: var(--muted); font-size: 12px; text-align: left; }
+.ht-more:hover { color: var(--text); }
+.ht-card { position: fixed; z-index: 400; left: 0; top: 0; max-width: 360px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-shadow: var(--shadow); font-size: 12px; line-height: 18px; pointer-events: none; }
+.ht-card-head { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.ht-card-head .muted { white-space: nowrap; }
+.lit-over { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.lit-over canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.lit-note { position: absolute; left: 0; top: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--over); font-size: 12px; line-height: 16px; white-space: nowrap; }
 .choice-body.room-only { display: none; }
 .keep-answer { margin: 4px 0 2px; font-size: 12px; }
 .dock-panel-host.flash { animation: looks-flash 0.9s ease-out; }
@@ -3170,3 +3265,48 @@ html:not(.plan-alone) .notes-back { display: none; }
 .planning .pp-back:not(.over) { grid-template-columns: minmax(0, 1fr) minmax(0, 1180px) minmax(auto, 1fr); }
 .planning .pp-back:not(.over) > .pp { grid-column: 2; width: 100%; }
 .start-notes { grid-column: 3; place-self: end; height: calc(100% - 40px); display: flex; background: var(--bg); }
+
+/* ---- (D678) The pages of things, in Properties: what they are and what became of them, then their settings. ---- */
+.page-back { display: flex; align-items: center; gap: 4px; margin: 8px 12px 0 var(--edge); }
+.page-kind { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
+.page-kind > .muted { flex: 1; min-width: 0; padding: 4px 0; font-size: 12px; line-height: 16px; }
+p.page-kind { display: block; font-size: 12px; line-height: 16px; }
+.who-here { display: inline-flex; align-items: center; gap: 4px; }
+.page-line .page-words { flex: none; font-size: 11px; }
+.page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-line > .date { min-width: 56px; }
+.page-line.inside { padding-left: 24px; }
+.page-line .swatch, .holding .swatch { width: 12px; height: 12px; }
+.page-line .swatch.round { width: 8px; height: 8px; border: none; }
+.swatch.empty { background: none; }
+.page-line .cut, .holding .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-more { margin: 4px 0 0; }
+.page-top { margin-bottom: 12px; }
+.page-top > .page-list { margin-top: 8px; }
+/* A country's land over the story: the date viewed a line in it, the moment pointed at another. */
+.page-graph { margin: 8px 0; }
+.land-graph, .held-ribbon { position: relative; overflow: hidden; cursor: pointer; background: var(--input-bg); }
+.land-graph { height: 48px; }
+.land-graph svg { display: block; width: 100%; height: 100%; }
+.land-graph path { fill: none; stroke: color-mix(in srgb, currentColor 80%, var(--text)); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.land-graph path.held { fill: currentColor; fill-opacity: 0.35; stroke: none; }
+.graph-now, .graph-at { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: 0; pointer-events: none; background: var(--now); }
+.graph-at { background: var(--muted); }
+.graph-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.graph-says { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+/* Small maps of a few moments, all of one place. */
+.small-maps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+.small-map { display: block; width: 100%; min-width: 0; height: auto; padding: 0; border: none; background: none; text-align: left; font-weight: 400; }
+.small-map:hover:not(:disabled), .small-map.on, .small-map.on:hover:not(:disabled) { background: none; }
+.small-map .map-picture { width: 100%; height: auto; outline: 1px solid var(--line); outline-offset: -1px; }
+.small-map:hover .map-picture { outline-color: var(--muted); }
+.small-map.on .map-picture { outline: 2px solid var(--accent); outline-offset: -2px; }
+.small-map-says { display: flex; justify-content: space-between; gap: 4px; padding-top: 2px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.chapter-cover { margin: 8px 0 12px; }
+/* Who has held a place. */
+.held-ribbon { height: 16px; }
+.held-ribbon > span { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--input-bg); }
+.held-ribbon > span.nobody { background: none; }
+.row.holding { gap: 0 8px; }
+.holding .page-words { font-size: 11px; }
+.row.holding > .holding-with { flex: 0 1 auto; max-width: calc(100% - 16px); margin: 0 0 0 16px; font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -3,6 +3,95 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7008: names in a style of their own (step 4c, built, 22 December 2026)
+
+**Why.** The user's wish: press the thing itself on the map and customise it, one or many at once. A country's name had a whole page; a city's only a
+size, an area's, a line's and a point's only whether it shows, a person's nothing. Step 4c of `docs/research/looks/PLAN.md`; pictures:
+`docs/research/looks/step-4c/`.
+
+**What.**
+- **Any name pressed** opens *Name*, its dot, marker or shape its own part. One page for every kind (`NamePart`, `look/CountryParts.tsx`): shown or
+  not, its text, the eight ready-made letters, *Yours*, font, size, colour, capitals, italic, spacing, *More*, effects.
+- **For many**: several chosen, also of different kinds (they share *Name*); a layer's areas, lines or points; **all cities** (*Dot, Effects, Name*) and
+  **all people** (new: *Marker, Name*) in the Library. A row of more than six parts (the whole map's, now eight)
+  stands in two lines of four, each word whole at 380 px and at 290.
+- **Looks with names** take names in for every kind; neither the text nor the place is part of a look.
+- **Sizes say what is seen**: 200 % is the same for all cities and for one, for the name and the dot. A size set before this stays as it was seen
+  until it is moved (`nameSize`, `dotSize` are still read; new ones are `label.sizeScale`, `dotScale`).
+- **Kept** in `label` of the thing's or layer's style, all cities' in the city style, all people's in the row `people_style`. No new file format.
+- **Drawn** by `writeLabel` (`src/render-engine/own-name.ts` says from which letters each kind starts) and placed by the size it is written in: on the
+  map, the round Earth, the Globe view, shots, films, SVG.
+
+**Measured** (no graphics card). Nine views of the Mongols example without such names: the same to the pixel before and after. 500 cities, 234 names in
+view, a picture: dragged 40 ms before, 39 after; zoomed 56 and 45; all 500 in letters of their own 51 and 61. 300 names changed at once: 0.15 to 0.2 s.
+Names crowded at three zooms (189, 172 and 42 names): none in letters of its own over another, none over its own dot.
+
+**Found on the way and mended.** A city's dot pressed on the Looks page chose the city without opening *Dot*: what is marked under the pointer opens now.
+
+**Chosen, the plainer way.** A look belongs to its kind, as D7006 has it: an area's look dropped on a city is refused in words. A city's old size that a
+look held is read as it was seen.
+
+**Left out.** A road or a sea chosen together with a city: the app's choice holds things of one kind of table, and changing that touches some forty files,
+other areas' among them (countries, cities and people do go together). Dragging and turning other names than countries' by hand; smallest and largest size
+for them. People's, areas', lines' and points' names are part of the picture in the Globe view, so they lie on the ground there (people are not drawn in it at all), as before.
+
+**Tried in the app by the parent session** on a large project (200 countries, 500 cities, 300 roads, seas and bases, 40 looks: `docs/research/looks/big-project.ts`
+makes it in half a minute): it holds. The North Sea's name blue, spaced and larger in five settings; kept as a look, given to all 30 seas in 0.34 s; a country, a
+city and a person pressed by their names and coloured together; a whole layer's names. What is missing shows there: a sea pressed with Ctrl beside a city does
+nothing and says nothing (step 5 takes it). Moving the map is smooth; zooming takes 1.5 to 2 s a picture without a graphics card, in the version before this
+page too (D660): nine tenths of it is the relief's picture read back.
+
+**Not mended, as before**: the plain name of a point and of a person can lie over one another ("Iron Gate", "Genghis Khan", zoomed out).
+
+**Tests.** `test/own-name.test.ts`, `test/name-looks.test.ts`, more in `test/part-looks.test.ts` and `test/look-carry.test.ts`, one step of the long test.
+Seventeen steps of the long test run one by one: fourteen pass. *Groups' looks*, *The Effects panel* and *What is shown* do not, and stop at the same place
+without this work (the first two wait for a group that a step before them makes). A group's name was tried in the app by hand instead.
+
+## D7007: a nuclear detonation on the stage (step 3, built, 22 December 2026)
+
+**Why.** The user's wish: customise what a detonation looks like, seen all the while, looped, "or even just the symbol animation". Step 3 of
+`docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-3/`.
+
+**What.**
+- **Nuclear strikes** in the Library, under *The whole map*, also where a map has none: one detonation alone on dark ground, again and again.
+  *Symbol*, *Realistic*, *Rings* as pictures (pointed at: tried on), then one part at a time: sign, coming, waves; play, fireball, shock wave, cloud,
+  ground; rings, line, coming; *What stays* runs through the days after, the day written on the bar.
+- **Examples**: one, several one after another, many; 15 kt to 10 Mt; large or as on the map; dark grey for Realistic.
+- **Pressed on the stage**, a sign, wave, cloud, ground or ring lights up and opens its part (`src/ui/strike-under.ts`).
+- **A strike pressed on the map** plays alone in its look and size, or at its place; a brushed attack over its span. *Change*: this one, its attack,
+  all with the look, all on the map, the look itself. Several by Ctrl or a box.
+- **Looks with names**: one more kind of the store of D7004 (`src/domain/strike-look-commands.ts`), given in all the ways of D7006.
+- **What new strikes get** is kept in the project; the Disasters tool places with it. *Give it to all 12 on this map* beside it.
+- A strike from before the looks says so; one press gives it one. Nothing changes by itself.
+- Another kind of disaster pressed on this page has its look there, the same rows as in its Properties.
+- **No second drawing**: the stage is a small world with real strikes, drawn by the map's own renderer. Area 12's files untouched.
+
+**Measured** (no graphics card). Symbol 23 to 25 pictures/s, Rings 24, Realistic 30 to 32, Many 21 to 30; the drawing takes 10 to 18 ms, the rest is
+the test browser's own. So **30/s is not reached here for Symbol and Rings**; not measured on a graphics card. A look worn by 300 strikes changed on
+all: 135 ms. The film's frame 7 s after the strike and the map held at 7 s show the same cloud (looked at side by side).
+
+**Chosen, the plainer way.** A look chosen in the Disasters tool becomes the project's look for new strikes: one place, not two. The loop holds still
+1.2 s at the end of Symbol and Rings. Slow soft pictures are drawn in fewer points while playing, whole when held. On this page a strike is
+not dragged: a press plays it. The yield and size of a strike stay in Properties.
+
+**Tried in the app by the parent session** (the Mongols example, terrain and globe view): it holds. Mended: the strikes of an attack could not be
+pressed while it plays (the date viewed was asked, not the moment played); from the globe view neither stage appeared (the globe now gives way to a
+stage and is back after it); an earthquake's, a flood's or any other disaster's sign pressed on this page opens its look (Properties' own rows; before,
+nothing); "Realistic, changed" was said of what another look had kept; the sign stands larger; the cards' pictures fill them; the bar fits narrower
+windows. One look worn by 1,001 strikes dragged larger: no hold over 60 ms. Strikes are not drawn on the globe view (area 12's or the globe's to say).
+
+**Left out.** A stage and looks with names for the other kinds of disaster: a `LookKind` beside this one when wanted. Looks of flat maps' strikes. A
+shot's own look for a strike.
+
+**Tests.** `test/strike-looks.test.ts`, `test/strike-stage.test.ts`, one step of the long test.
+
+**For area 12.** A Symbol with its name switched on says the yield twice ("1 Mt", under it "1 Mt · 1 January 2000"). Realistic on the full map without a
+graphics card is slow: the card's picture is read back. *Its look taken off* (D13004) leaves the old look on two
+conditions of a strike placed since D13001 (thin smoke, fallout on the ground: not in the plan without a look), so it still counts as having one, here and
+in Properties. Five steps of the long test expect what was before D13001 to D13004 and fail without
+this work too: the meteor, *A disaster as one thing*, the strike in stages, Radiation, *Many disasters*. So do, elsewhere: *Event groups*, *Working with
+many*, *Event types*, *A shot framed*, *Current events*. (This area's *The Effects panel (D238)* passes when the steps it builds on are named with it.)
+
 ## D7006: looks with names for everything (step 4b, built, 22 December 2026)
 
 **Why.** The user keeps a look once and changes it in one place. Until now only border changes had looks that stay linked (D7004); a

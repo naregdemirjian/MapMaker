@@ -38,16 +38,16 @@ export class KeptFrames {
     for (let d = 0; d <= this.n; d++) for (const i of [want - d, want + d]) { const pic = this.frames.get(i); if (pic) return { i, pic }; }
     return null;
   }
-  /** Draws one more (the one wanted when there is none at all), leaving the page time between two; how long it took (0: none drawn). */
-  more(share: number, w: number, h: number, draw: (c: HTMLCanvasElement, share: number) => void): number {
+  /** Draws one more (the one wanted when there is none at all), leaving the page time between two; how long it took (0: none drawn). `soft` (D7007): drawn at once as small as it is kept, at most so much of its size (the third thing `draw` is told). */
+  more(share: number, w: number, h: number, draw: (c: HTMLCanvasElement, share: number, size: number) => void, soft = 1): number {
     if (this.frames.size > this.n || performance.now() < this.free) return 0;
     let i = this.frames.size ? -1 : Math.round(share * this.n);
     while (i < 0 || this.frames.has(i)) { const next = this.order.shift(); if (next === undefined) return 0; i = next; }
-    const t0 = performance.now(), full = document.createElement('canvas');
-    full.width = w; full.height = h;
-    draw(full, i / this.n);
+    const t0 = performance.now(), full = document.createElement('canvas'), size = soft < 1 ? Math.min(soft, this.scale) : 1;
+    full.width = Math.round(w * size); full.height = Math.round(h * size);
+    draw(full, i / this.n, size);
     let pic = full;
-    if (this.scale < 1) {
+    if (size === 1 && this.scale < 1) {
       pic = document.createElement('canvas'); pic.width = Math.round(w * this.scale); pic.height = Math.round(h * this.scale);
       pic.getContext('2d')!.drawImage(full, 0, 0, pic.width, pic.height); full.width = full.height = 0;
     }

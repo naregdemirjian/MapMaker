@@ -1377,7 +1377,7 @@ try {
     const ev = await eventOf('Siege of Proba');
     assert.equal(ev.type_id, siege.id);
     assert.equal(await page.getByTestId('event-panel-type').inputValue(), siege.id);
-    assert.equal(await page.getByTestId('event-row-Siege of Proba').locator('.swatch').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(170, 51, 0)');
+    assert.equal(await page.getByTestId('event-row-Siege of Proba').locator('.swatch').evaluate((e) => getComputedStyle(e).color), 'rgb(170, 51, 0)'); // (D674: hollow until something is drawn into it)
     // Drawing into it: its territory fades in, as the type says, without choosing.
     const b = await page.evaluate(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Duchy of Proba').id);
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ tool: 'lasso', paintValue: id }), b);
@@ -7221,9 +7221,9 @@ try {
       const l = (window as any).__mapmaker.store.dockNow();
       return r(l.root) + l.floats.map((f: any) => ` + {${f.panels.join(',')}}`).join('');
     });
-    // (D501) The four lists of drawing history; Layers, Maps and Effects open into the same group from its ≡ menu.
-    const LISTS = '[countries,places,events,areas]';
-    const FIRST = `(([tools] | ${LISTS} | [viewer] | [properties,looks]) / [timebar])`; // (D537: Looks a tab beside Properties)
+    // (D674) The five lists; the others open into the same group from its ≡ menu. (D677) History's timeline under the map alone.
+    const LISTS = '[story,cast,maps,shots,notes]';
+    const FIRST = `([tools] | ${LISTS} | ([viewer] / [timebar]) | [properties,looks])`; // (D537: Looks a tab beside Properties)
     /** A tab carried by the pointer to a point (the drop mark shown on the way), let go there. */
     const carry = async (panel: string, to: { x: number; y: number }, ctrl = false) => {
       const t = await box(`[data-testid="dock-tab-${panel}"]`);
@@ -7237,14 +7237,16 @@ try {
       if (ctrl) await page.keyboard.up('Control');
       return marked;
     };
-    // History, as it is at first: the tool strip, the lists as tabs of one group, the map, Properties; under them one line
-    // of time, the time bar (D244).
+    // History, as it is at first: the tool strip, the lists as tabs of one group, the map, Properties; under the map its
+    // timeline, the time bar (D244) made tall (D677): 30 % of the window's height, 334 at most.
     await page.getByTestId('studio-history').click();
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     assert.equal(await store('s.pageNow()'), 'history');
     assert.equal(await sig(), FIRST);
-    assert.equal(Math.round((await box('[data-testid="dock-stack-timebar"]')).height), 84);
+    const under = Math.round((await box('[data-testid="dock-stack-timebar"]')).height);
+    assert.equal(under, await page.evaluate(() => Math.max(150, Math.min(334, Math.round(window.innerHeight * 0.3)))));
+    await page.getByTestId('history-time').waitFor();
     assert.equal(await page.locator('.timeline').count(), 0, 'no timeline: organising events is the Timeline studio\'s work');
     assert.equal(Math.round((await box('[data-testid="dock-stack-properties-looks"]')).width), 310);
     // One list at a time, by its tab.
@@ -7302,9 +7304,9 @@ try {
     assert.equal(await store('s.mode'), 'world');
     // Docking. A tab dropped on another group's tabs joins them, in front.
     const canvas0 = await box('[data-testid="map-canvas"]');
-    const lists = await box(`[data-testid="dock-stack-countries-places-events-areas"] .dock-tabs`);
+    const lists = await box(`[data-testid="dock-stack-story-cast-maps-shots-notes"] .dock-tabs`);
     assert.equal(await carry('properties', { x: lists.x + lists.width - 30, y: lists.y + lists.height / 2 }), 1, 'the drop is marked on the way');
-    assert.equal(await sig(), `(([tools] | [countries,places,events,areas,properties] | [viewer] | [looks]) / [timebar])`);
+    assert.equal(await sig(), `([tools] | [story,cast,maps,shots,notes,properties] | ([viewer] / [timebar]) | [looks])`);
     await page.locator('.properties-panel').waitFor();
     assert.equal(await page.getByTestId('dock-tab-properties').getAttribute('aria-selected'), 'true');
     // (Waited for, not read at once: the layout settles when the browser next lays it out.)
@@ -7314,11 +7316,11 @@ try {
     // Dropped at the bottom edge of the map: a group of its own under the map.
     const map = await box('.viewer-panel');
     await carry('properties', { x: map.x + map.width / 2, y: map.y + map.height - 15 });
-    assert.equal(await sig(), `(([tools] | ${LISTS} | ([viewer] / [properties]) | [looks]) / [timebar])`);
+    assert.equal(await sig(), `([tools] | ${LISTS} | ([viewer] / [properties] / [timebar]) | [looks])`);
     await h.screenshot('dock-under-map');
     // Held with Ctrl, it floats where it is let go; a floating window is moved by its title row and resized by its corner.
     await carry('properties', { x: map.x + 300, y: map.y + 120 }, true);
-    assert.equal(await sig(), `(([tools] | ${LISTS} | [viewer] | [looks]) / [timebar]) + {properties}`);
+    assert.equal(await sig(), `([tools] | ${LISTS} | ([viewer] / [timebar]) | [looks]) + {properties}`);
     const f0 = await box('[data-testid="dock-float-properties"]');
     await page.mouse.move(f0.x + f0.width - 40, f0.y + 10);
     await page.mouse.down();
@@ -7342,20 +7344,20 @@ try {
     assert.equal(await page.locator('.properties-panel').count(), 0);
     await page.getByTestId('menu-window').click();
     assert.equal(await page.getByTestId('command-panel-properties').getAttribute('aria-checked'), 'false');
-    assert.equal(await page.getByTestId('command-panel-shots').count(), 0, 'only the panels this page can hold');
+    assert.equal(await page.getByTestId('command-panel-shot').count(), 0, 'only the panels this page can hold');
     await page.getByTestId('command-panel-properties').click();
     await page.locator('.properties-panel').waitFor();
     assert.equal(await sig(), FIRST);
     // Chosen in the Window menu, a panel behind another tab comes to the front; in front, it closes.
     await page.getByTestId('menu-window').click();
-    assert.equal(await page.getByTestId('command-panel-places').getAttribute('aria-checked'), 'true');
-    await page.getByTestId('command-panel-places').click();
-    await page.locator('.list-panel[data-list="places"]').waitFor();
+    assert.equal(await page.getByTestId('command-panel-shots').getAttribute('aria-checked'), 'true');
+    await page.getByTestId('command-panel-shots').click();
+    await page.getByTestId('dock-tab-shots').and(page.locator('[aria-selected="true"]')).waitFor();
     await page.getByTestId('menu-window').click();
-    await page.getByTestId('command-panel-places').click();
-    assert.equal(await sig(), `(([tools] | [countries,events,areas] | [viewer] | [properties,looks]) / [timebar])`, 'the four list tabs of D501, Places closed');
+    await page.getByTestId('command-panel-shots').click();
+    assert.equal(await sig(), `([tools] | [story,cast,maps,notes] | ([viewer] / [timebar]) | [properties,looks])`, 'Shots closed');
     await page.getByTestId('menu-window').click();
-    await page.getByTestId('command-panel-places').click();
+    await page.getByTestId('command-panel-shots').click();
     assert.equal(await sig(), FIRST, 'back with the lists it was with');
     // The map cannot be closed: it has no ×.
     assert.equal(await page.getByTestId('dock-close-viewer').count(), 0);
@@ -8162,19 +8164,22 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('History\'s time bar (D244): one line of time under the map; the event drawn into chosen there; the date moved along its strip, zoomed and fitted; history played without the timeline; Open Timeline; the timeline opened from the Window menu over it; undone', async () => {
+  await h.step('History\'s time bar (D244), folded to one line (D677): one line of time under the map; the event drawn into chosen there; the date moved along its strip, zoomed and fitted; history played without the timeline; Open Timeline; the timeline opened from the Window menu over it; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     const before = await steps();
-    // As at first: under the map and the panels beside it, the time bar, the width of the window; no timeline.
+    // As at first: under the map, as wide as it; folded to its one line and strip here (the timeline it is at first: the
+    // step of D677); no Timeline panel.
     await page.getByTestId('menu-window').click();
     await page.getByTestId('command-original-layout').click();
     await page.getByTestId('timebar').waitFor();
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('timebar-strip').waitFor();
     assert.equal(await page.locator('.timeline').count(), 0);
     const bar = (await page.getByTestId('dock-stack-timebar').boundingBox())!, map = (await page.locator('.viewer-panel').boundingBox())!;
-    assert.ok(bar.y >= map.y + map.height - 1 && bar.width > map.width + 300, 'under the map, as wide as the window');
+    assert.ok(bar.y >= map.y + map.height - 1 && Math.abs(bar.width - map.width) < 2 && Math.round(bar.height) === 84, 'under the map, as wide as it');
     await h.screenshot('history-time-bar');
     // A new event from the bar: recorded into at once (History draws), the bar saying so.
     await page.getByTestId('timebar-new-event').click();
@@ -8253,13 +8258,13 @@ try {
     await page.getByTestId('open-timeline').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
     await page.getByTestId('studio-history').click();
-    // The full timeline opened from the Window menu: under the map, over the time bar.
+    // The full timeline opened from the Window menu: under the map, a tab beside the time bar, made tall for it (D677).
     await page.getByTestId('menu-window').click();
     assert.equal(await page.getByTestId('command-panel-timeline').getAttribute('aria-checked'), 'false');
     await page.getByTestId('command-panel-timeline').click();
     await page.locator('.timeline').waitFor();
-    const tl = (await page.getByTestId('dock-stack-timeline').boundingBox())!, bar2 = (await page.getByTestId('dock-stack-timebar').boundingBox())!;
-    assert.ok(tl.y + tl.height <= bar2.y + 1 && Math.round(tl.height) === 190, 'over the time bar');
+    const tl = (await page.getByTestId('dock-stack-timebar-timeline').boundingBox())!;
+    assert.ok(tl.y >= map.y && tl.height >= 150, 'in the time bar\'s place');
     assert.equal(await page.locator('.dock-float').count(), 0, 'not floating');
     await h.screenshot('history-time-bar-and-timeline');
     await page.getByTestId('dock-close-timeline').click();
@@ -8269,6 +8274,126 @@ try {
     assert.equal(await steps(), before);
     assert.equal(await store(`s.world.all('event').filter((e) => e.name === 'Treaty of Sel').length`), 0);
     await page.evaluate((v) => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: v } }); }, speed);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('History\'s timeline under the map (D677): a new event named where it is wanted; a country\'s land gained as a sign, pointed at, chosen and dragged to another date; folded and opened; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    await page.getByTestId('history-time').waitFor();
+    const before = await steps();
+    // Two years far from everything else, typed; a double-click in the lanes of events names one there.
+    await page.getByTestId('ht-span').fill('2700 \u2013 2701');
+    await page.keyboard.press('Enter');
+    const time = (await page.locator('.ht-time').boundingBox())!, lanes = (await page.getByTestId('ht-events').boundingBox())!;
+    await page.mouse.dblclick(time.x + time.width / 4, lanes.y + 8);
+    await page.keyboard.type('The islands taken');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('event').some((e: any) => e.name === 'The islands taken'));
+    const id = await store(`s.world.all('event').find((e) => e.name === 'The islands taken').id`) as string, start = await store(`s.world.get('event', '${id}').start_day`) as number;
+    // Land a country of its own takes in it: a row with a sign at that date.
+    await page.evaluate((ev) => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands;
+      const c = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Isle of Ten' }));
+      s.execute((w: any) => cmd.paintTerritory(w, s.engine, { spaceId: s.spaceId, layerId: s.layerId, ring: [[-150, -50], [-140, -50], [-140, -40], [-150, -40]].map(([lon, lat]) => m.bench.lonLatToVec(lon, lat)), value: c, snap: 0, mode: { kind: 'new', eventId: ev } }));
+      s.set({ timeRows: 'all', selection: null, multi: null });
+    }, id);
+    const row = page.getByTestId('ht-row-Isle of Ten');
+    await row.scrollIntoViewIfNeeded();
+    const at = async () => { const b = (await row.boundingBox())!; return { x: time.x + time.width / 4, y: b.y + 14 }; };
+    let p = await at();
+    await page.mouse.move(p.x, p.y);
+    await page.getByTestId('ht-card').waitFor();
+    assert.match(await page.getByTestId('ht-card').innerText(), /The islands taken[\s\S]*km²/);
+    await page.getByTestId('lit-over').waitFor();
+    await page.mouse.click(p.x, p.y);
+    await page.waitForFunction((ev) => (window as any).__mapmaker.store.selection?.id === ev, id);
+    assert.equal(await store('s.time.day'), start, 'the date goes there');
+    await h.screenshot('history-timeline');
+    p = await at();
+    await page.keyboard.down('Alt');
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + time.width / 4, p.y, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await h.saved();
+    const moved = (await store(`s.world.get('event', '${id}').start_day`) as number) - start;
+    assert.ok(Math.abs(moved - 182) < 4, `its event moved half a year on: ${moved} days`);
+    // Folded to one line and strip, and opened again.
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('timebar-strip').waitFor();
+    await page.getByTestId('ht-fold').click();
+    await page.getByTestId('history-time').waitFor();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ timeRows: 'view', selection: null, recordEventId: null }));
+    for (let i = 0; i < 10 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('The pages of things (D678): what a country gained and lost, with its small maps; an event before and after; a place asked what happened here; the way back; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    const before = await steps();
+    // An island country in the open sea, and a second that takes its eastern half ten years later.
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, day = (y: number) => ({ day: m.bench.gregorian.fromCivil({ year: y }).day, ms: 0 });
+      const box = (a: number, b: number) => [[a, -50], [b, -50], [b, -40], [a, -40]].map(([lon, lat]) => m.bench.lonLatToVec(lon, lat));
+      const country = (name: string) => s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name }));
+      const event = (name: string, y: number) => s.execute((w: any) => cmd.createEvent(w, { name, type_id: 'generic', start: day(y) }));
+      const land = (ring: any, value: string, eventId: string) => s.execute((w: any) => cmd.paintTerritory(w, s.engine, { spaceId: s.spaceId, layerId: s.layerId, ring, value, snap: 0, mode: { kind: 'new', eventId } }));
+      const a = country('Westmark'), b = country('Eastmark'), first = event('Westmark founded', 2710), second = event('The east taken', 2720);
+      land(box(-150, -140), a, first); land(box(-145, -140), b, second);
+      s.setTime(day(2715)); s.setCamera({ ...s.camera, lon: -145, lat: -45, zoom: 4 });
+      s.set({ selection: { kind: 'entity', id: a }, multi: null });
+      return { a, b, first, second, y2715: day(2715).day, y2720: day(2720).day };
+    });
+    const chosen = (kind: string, id: string) => page.waitForFunction(([kind, id]) => { const x = (window as any).__mapmaker.store.selection; return x?.kind === kind && x.id === id; }, [kind, id]);
+    // Its page: when it holds land, the gain and the loss, a small map for each of its moments.
+    await page.getByTestId('entity-line').getByText('holds land from 2710').waitFor();
+    const changes = page.getByTestId('entity-change');
+    assert.equal(await changes.count(), 2);
+    assert.match(await changes.nth(0).innerText(), /Westmark founded[\s\S]*\+/);
+    assert.match(await changes.nth(1).innerText(), /The east taken[\s\S]*\u2212/);
+    assert.equal(await page.getByTestId('key-map').count(), 2);
+    await h.screenshot('page-country');
+    // A change clicked: its event's page, at its date, with the way back to the country; from there to who took it.
+    await changes.nth(1).click();
+    await chosen('event', made.second);
+    assert.equal(await store('s.time.day'), made.y2720);
+    await page.getByTestId('event-before-after').waitFor();
+    assert.deepEqual((await page.getByTestId('land-changed-who').allInnerTexts()).map((x) => x.split('\n')[0]).sort(), ['Eastmark', 'Westmark']);
+    assert.match(await page.getByTestId('prop-back').innerText(), /Westmark/);
+    await page.getByTestId('land-changed-who').filter({ hasText: 'Eastmark' }).click();
+    await chosen('entity', made.b);
+    await page.keyboard.press('Alt+ArrowLeft');
+    await chosen('event', made.second);
+    await page.keyboard.press('Alt+ArrowLeft');
+    await chosen('entity', made.a);
+    assert.equal(await store('s.time.day'), made.y2715, 'back at the date it was left');
+    await page.keyboard.press('Alt+ArrowRight');
+    await chosen('event', made.second);
+    // A place of the eastern half, from the map's menu: who held it, and by which events.
+    await page.keyboard.press('Escape');
+    const map = (await page.getByTestId('map-canvas').boundingBox())!, at = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return s.camera; });
+    assert.ok(Math.abs(at.lon + 145) < 1);
+    await page.mouse.click(map.x + map.width / 2 + 25, map.y + map.height / 2, { button: 'right' });
+    await page.getByTestId('map-menu-here').click();
+    await page.getByTestId('point-panel').waitFor();
+    assert.deepEqual((await page.getByTestId('held-row').allInnerTexts()).map((x) => x.split('\n')[0]).filter((x) => /mark$/.test(x)), ['Westmark', 'Eastmark']);
+    await page.getByTestId('held-row-event').filter({ hasText: 'The east taken' }).click();
+    await chosen('event', made.second);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
@@ -8711,7 +8836,7 @@ try {
     // (The slider's change is taken on the next frame.)
     for (let i = 0; i < 40 && (await label()) !== `${n} cities: Dot size`; i++) await page.waitForTimeout(50);
     assert.equal(await label(), `${n} cities: Dot size`);
-    for (const id of ids.towns) assert.ok((await style(id)).cityLook.dotSize > 1, 'each of them larger');
+    for (const id of ids.towns) assert.ok((await style(id)).cityLook.dotScale > 1, 'each of them larger');
     await page.keyboard.press('Control+z');
     for (let i = 0; i < 60 && (await looks()) !== was; i++) await page.waitForTimeout(50);
     assert.equal(await looks(), was, 'as it was before');
@@ -8734,7 +8859,7 @@ try {
     assert.equal((await style(ids.towns[2])).cityLook.dotSize, 2, 'its own size kept');
     assert.equal(await store(`s.world.get('entity', '${ids.towns[3]}').color`), '#12ab34');
     await page.getByTestId('they-differ').click();
-    const sizes = await Promise.all(ids.towns.slice(1).map(async (id) => (await style(id)).cityLook?.dotSize ?? 1));
+    const sizes = await Promise.all(ids.towns.slice(1).map(async (id) => ((await style(id)).cityLook?.dotScale ?? (await style(id)).cityLook?.dotSize ?? 1)));
     assert.equal(new Set(sizes).size, 1, `one size (${sizes})`);
     await h.screenshot('looks-many-cities');
     // Countries by the filter and Ctrl+A; a border for both, then found again as a set.
@@ -8751,7 +8876,7 @@ try {
     // A city with them: the parts they share, and one kind of them taken.
     await page.evaluate(([a, b, c]) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: a }, multi: { kind: 'entity', ids: [a, b, c] } }), [ids.lands[0], ids.lands[1], ids.towns[0]]);
     assert.equal(await page.getByTestId('looks-multi-count').innerText(), '2 countries, 1 city');
-    assert.equal(await page.getByTestId('look-strip').locator('button').count(), 2);
+    assert.equal(await page.getByTestId('look-strip').locator('button').count(), 3); // (D7008: their names too)
     await page.getByTestId('look-change').selectOption({ label: 'Only the 2 countries' });
     assert.deepEqual(await chosen(), [...ids.lands].sort());
     // Deleted together, one step; brought back.
@@ -8859,6 +8984,88 @@ try {
     assert.deepEqual(await style(ids.towns[2]), { cityLook: { dot: 'ring' } }, 'the same, and no look');
     for (let i = 0; i < 100 && (await steps()) > before; i++) { await page.evaluate(() => (window as any).__mapmaker.store.undo()); await page.waitForTimeout(40); }
     assert.equal(await steps(), before, 'all undone');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    await page.getByTestId('studio-history').click();
+  });
+
+  await h.step('Names in a style of their own (D7008): a city\'s, a person\'s, an area\'s and a line\'s pressed on the map and changed; a country and a city together; a look given to a layer\'s names; all cities and all people from the Library; sizes that say what they are; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await store('s.journal.head') as number;
+    const ids = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, mode = { kind: 'correct', t: { day: -Infinity, ms: 0 } };
+      const place = (type_id: string, name: string, lon: number, lat: number) => { const id = s.execute((w: any) => cmd.createEntity(w, { type_id, name })) as string; s.execute((w: any) => cmd.placeCharacter(w, { spaceId: s.spaceId, entity: id, lon, lat, mode })); if (type_id === 'settlement') s.execute((w: any) => cmd.setCityAlwaysShown(w, id, true)); return id; };
+      const towns = [0, 1].map((i) => place('settlement', `Nametown ${i}`, -150 + i * 5, -40)), person = place('character', 'Namely', -140, -40);
+      const layer = (kind: string, name: string) => s.execute((w: any) => cmd.createLayer(w, s.spaceId, name, kind)) as string;
+      const draw = (layerId: string, name: string, part: Array<[number, number]>) => s.execute((w: any) => cmd.createFeature(w, { layerId, name, parts: [part], mode, style: { showName: true } })) as string;
+      const areas = layer('area', 'Name seas'), lines = layer('line', 'Name roads'), box = (x: number, y: number): Array<[number, number]> => [[x, y], [x + 4, y], [x + 4, y + 3], [x, y + 3]];
+      const seas = [0, 1].map((i) => draw(areas, `Namesea ${i}`, box(-152 + i * 8, -47))), road = draw(lines, 'Nameroad', [[-152, -36], [-138, -36]]);
+      s.set({ selection: null, multi: null, designAll: null });
+      return { towns, person, areas, seas, road };
+    });
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ stageAlone: false, lookPart: 'fill' }); s.setCamera({ ...s.camera, lon: -145, lat: -41, zoom: 4.6, rotation: 0, projection: 'equirectangular' }); });
+    const style = (id: string, table = 'entity') => store(`JSON.parse(s.world.get('${table}', '${id}').style || '{}')`) as Promise<any>;
+    const nameOf = async (id: string) => { await page.waitForFunction((x) => (window as any).__mapmaker.store.renderer.lastNames.some((n: any) => n.id === x), id); return store(`s.renderer.lastNames.find((n) => n.id === '${id}')`) as Promise<{ x: number; y: number; w: number; h: number }>; };
+    const press = async (id: string, key?: 'Control') => { const n = await nameOf(id), r = (await page.getByTestId('map-canvas').boundingBox())!; await page.mouse.move(r.x + n.x - 6, r.y + n.y); if (key) await page.keyboard.down(key); await page.mouse.click(r.x + n.x, r.y + n.y); if (key) await page.keyboard.up(key); };
+    const opened = () => store('[s.selection?.id, s.lookPart]');
+    // A city's name: pressed, its page; three settings, and the map has them.
+    const plain = await nameOf(ids.towns[0]);
+    await press(ids.towns[0]);
+    assert.deepEqual(await opened(), [ids.towns[0], 'name']);
+    await page.getByTestId('letters-spaced').click(); await page.getByTestId('letters-italic').click();
+    await page.getByTestId('name-label-color').fill('#3355aa');
+    assert.deepEqual((await style(ids.towns[0])).label, { letterSpacing: 0.35, italic: true, color: '#3355aa' });
+    await page.waitForFunction(([id, w]) => (window as any).__mapmaker.store.renderer.lastNames.find((n: any) => n.id === id)?.w > (w as number) * 1.2, [ids.towns[0], plain.w] as const);
+    // Its dot pressed: Dot.
+    const dot = await page.evaluate(() => (window as any).__mapmaker.lonLatToPage(-150, -40) as [number, number]);
+    await page.mouse.click(dot[0], dot[1]);
+    assert.deepEqual([await opened(), await page.locator('.lk-body').getAttribute('data-part')], [[ids.towns[0], 'dot'], 'dot']);
+    // A person's, a line's; a text of its own; hidden and shown.
+    await press(ids.person); assert.deepEqual(await opened(), [ids.person, 'name']);
+    await page.getByTestId('label-text').fill('The Traveller'); await page.getByTestId('label-text').press('Enter');
+    assert.equal((await style(ids.person)).label.text, 'The Traveller');
+    await press(ids.road); assert.deepEqual(await opened(), [ids.road, 'name']);
+    await page.getByTestId('feature-show-name').uncheck(); assert.equal((await style(ids.road, 'feature')).showName, false);
+    await page.getByTestId('feature-show-name').check();
+    // Two names together, of two kinds: one setting goes to both.
+    await press(ids.person); await press(ids.towns[1], 'Control');
+    assert.equal(await page.getByTestId('looks-multi-count').innerText(), '1 city, 1 person');
+    await page.getByTestId('letters-bold').click();
+    assert.deepEqual([(await style(ids.person)).label, (await style(ids.towns[1])).label], [{ text: 'The Traveller', weight: 800 }, { weight: 800 }]);
+    // A look made of a sea's name, given to its layer: the other sea has it, and one drawn later.
+    await press(ids.seas[0]);
+    await page.getByTestId('letters-no-outline').click(); await page.getByTestId('feature-label-color').fill('#2a5fa8');
+    await page.getByTestId('look-new').click(); await page.getByTestId('look-new-name').fill('Seas'); await page.getByTestId('look-new-name').press('Enter');
+    await page.getByTestId('look-yours-Seas').waitFor();
+    await page.getByTestId('label-all-link').click();
+    assert.equal(await store('s.selection.id'), ids.areas);
+    await page.getByTestId('look-yours-Seas').click();
+    assert.equal((await style(ids.areas, 'layer')).label.color, '#2a5fa8');
+    await press(ids.seas[1]);
+    assert.equal(await page.getByTestId('feature-label-color').inputValue(), '#2a5fa8', 'its layer\'s');
+    assert.equal((await style(ids.seas[1], 'feature')).label, undefined, 'nothing of its own');
+    await h.screenshot('looks-names');
+    // All cities, all people: a strip of their own.
+    await page.getByTestId('dock-tab-library').click();
+    await page.locator('.library-row', { hasText: /^People/ }).first().click();
+    assert.deepEqual([await store('s.designAll'), await page.getByTestId('look-strip').locator('button').allInnerTexts()], ['people', ['Marker', 'Name']]);
+    await page.locator('.library-row', { hasText: /^Cities/ }).first().click();
+    assert.deepEqual(await page.getByTestId('look-strip').locator('button').allInnerTexts(), ['Dot', 'Effects', 'Name']);
+    assert.equal(await store(`(() => { const b = document.querySelector('.lk-body').parentElement; return b.scrollHeight <= b.clientHeight + 1; })()`), true, 'nothing to scroll');
+    // A size is what it says, for all cities and for one.
+    const size = async (n: string) => { await page.getByTestId(n).fill('200'); await page.getByTestId(n).press('Enter'); };
+    await size('cities-label-size');
+    await page.waitForFunction(([id, h0]) => (window as any).__mapmaker.store.renderer.lastNames.find((n: any) => n.id === id)?.h > (h0 as number) * 1.6, [ids.towns[1], plain.h] as const);
+    const all = (await nameOf(ids.towns[0])).h;
+    await press(ids.towns[0]);
+    assert.equal(await page.getByTestId('name-label-size').inputValue(), '200', 'as all cities');
+    await size('name-label-size'); await page.waitForTimeout(200);
+    assert.equal((await nameOf(ids.towns[0])).h, all, 'the same size');
+    for (let i = 0; i < 100 && (await store('s.journal.head') as number) > before; i++) { await page.evaluate(() => (window as any).__mapmaker.store.undo()); await page.waitForTimeout(40); }
+    assert.equal(await store('s.journal.head'), before, 'all undone');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
     await page.getByTestId('studio-history').click();
   });
@@ -8977,6 +9184,112 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, designAll: null }));
     while ((await steps()) > before) { const k = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === k; i++) await page.waitForTimeout(50); await h.saved(); }
     assert.equal(await store(`s.world.all('meta').filter((r) => r.key.startsWith('look:') || r.key === 'change_look').length`), 0);
+    await page.getByTestId('studio-history').click();
+  });
+
+  await h.step('Nuclear strikes on the stage (D7007): one press in the Library, an example played again and again; its three looks and their parts, pressed on the stage; what every new strike gets, placed with the tool; one alone and on the map; a look with a name, changed for all; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await store('s.journal.head')) as number;
+    /** The look of each strike of the map, by its place from west to east. */
+    const looks = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, seen = new Map<string, string>(); const find = (o: any, id: string) => { if (!o || typeof o !== 'object') return; if (o.appearance) { seen.set(id, `${o.appearance} ${o.style?.sign ?? ''}${o.style?.disc === false ? ' bare' : ''}${o.wears ? ' worn' : ''}`); return; } for (const v of Object.values(o)) find(v, (o as any).id ?? id); }; for (const f of s.world.all('feature')) if (f.id > '') find(typeof f.style === 'string' ? JSON.parse(f.style) : f.style, f.id); return [...seen.values()]; });
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    const before = await steps(), others = (await looks()).length;
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('dock-tab-library').first().click();
+    await page.getByTestId('library-strikes').click();
+    const stage = page.getByTestId('strike-stage'), pic = () => stage.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await stage.waitFor();
+    const a = await pic();
+    let b = a;
+    for (let i = 0; i < 40 && b === a; i++) { await page.waitForTimeout(100); b = await pic(); }
+    assert.notEqual(a, b, 'the example plays');
+    // Held where it is: the cloud pressed on the stage opens its part.
+    await page.getByTestId('loop-play').click();
+    await page.getByTestId('strike-look-realistic').click();
+    await page.getByTestId('loop-slider').fill('8');
+    const r = (await stage.boundingBox())!;
+    await page.mouse.move(r.x + r.width / 2 + 4, r.y + r.height / 2);
+    await page.waitForFunction(() => document.querySelector('[data-testid=stage-tag]')?.textContent === 'Cloud');
+    await page.mouse.down(); await page.mouse.up();
+    assert.equal(await store('s.lookPart'), 'cloud');
+    await page.getByTestId('strike-look-rings').click();
+    await page.getByTestId('part-rings').waitFor();
+    // What every new strike gets: a symbol with another sign, kept under a name.
+    await page.getByTestId('strike-look-symbol').click();
+    await page.getByTestId('part-sign').click();
+    await page.getByTestId('strike-sign-burst').click();
+    await page.getByTestId('strike-new').click();
+    await page.getByTestId('strike-new-name').fill('First strike');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('library-look-First strike').waitFor();
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 60, lat: 52, zoom: 5, rotation: 0, projection: 'equirectangular' }));
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    const sites: LL[] = [[58, 52], [62, 52]];
+    for (const site of sites) { const at = await h.toPage(site); await page.mouse.click(at[0], at[1]); await h.saved(); }
+    assert.deepEqual((await looks()).filter((l) => l.endsWith('worn')), ['symbol burst worn', 'symbol burst worn']);
+    // One pressed on the map: alone, then on the map; its look changed for both that wear it.
+    await page.getByTestId('tool-select').click();
+    await page.getByTestId('studio-looks').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    await stage.waitFor({ state: 'detached' });
+    const at = await h.toPage(sites[1]!);
+    await page.mouse.click(at[0], at[1]);
+    await stage.waitFor();
+    assert.equal(await page.getByTestId('strike-look').locator('option:checked').textContent(), 'First strike');
+    await h.screenshot('strike-stage');
+    await page.getByTestId('look-change').selectOption('all');
+    await page.getByTestId('part-sign').click();
+    await page.getByTestId('strike-disc').click();
+    assert.deepEqual((await looks()).filter((l) => l.endsWith('worn')), ['symbol burst bare worn', 'symbol burst bare worn']);
+    await page.getByTestId('stage-on-map').click();
+    await stage.waitFor({ state: 'detached' });
+    await page.getByTestId('loop-bar').waitFor();
+    // An attack brushed, played on the map and held at its end: a strike of it is pressed where it has fallen, though the date viewed is its first moment.
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-place').selectOption('many');
+    for (const [id, v] of [['disaster-count', '12'], ['disaster-brush-km', '100'], ['disaster-least', '1000'], ['disaster-most', '1000'], ['disaster-over', '6']] as const) await page.getByTestId(id).fill(v);
+    await page.getByTestId('disaster-over-unit').selectOption('hours');
+    const [p0, p1] = [await h.toPage([57, 50]), await h.toPage([63, 50])], was = await steps();
+    await page.mouse.move(p0[0], p0[1]); await page.mouse.down(); await page.mouse.move(p1[0], p1[1], { steps: 12 }); await page.mouse.up(); await h.saved();
+    assert.equal(await steps(), was + 1, 'the attack brushed');
+    const attack = await store('s.selection.id') as string;
+    await page.getByTestId('disaster-place').selectOption('one');
+    // And an earthquake: its sign pressed on the Looks page opens its look.
+    await page.getByTestId('disaster-kind').selectOption('earthquake');
+    const quake = await h.toPage([60, 55]); await page.mouse.click(quake[0], quake[1]); await h.saved();
+    const shake = await store('s.selection.id') as string;
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    await page.getByTestId('tool-select').click();
+    await page.getByTestId('studio-looks').click();
+    await page.evaluate((id) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'disaster', id }, multi: null, designAll: null, changeOnMap: true }); }, attack);
+    await page.getByTestId('loop-bar').waitFor();
+    await page.getByTestId('loop-play').click();
+    const slider = page.getByTestId('loop-slider'), step = Number(await slider.getAttribute('step')), most = Number(await slider.getAttribute('max'));
+    await slider.fill(String(Number((Math.floor(most / step) * step).toFixed(6))));
+    const tag = () => page.evaluate(() => document.querySelector('.look-hover-tag')?.textContent ?? '');
+    let met = false;
+    for (let y = p0[1] - 110; y < p0[1] + 110 && !met; y += 12) for (let x = p0[0] - 60; x < p1[0] + 60 && !met; x += 12) { await page.mouse.move(x, y); met = /12 × nuclear/.test(await tag()); }
+    assert.ok(met, 'a strike of the attack is there to press');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    const q = await h.toPage([60, 55]); await page.mouse.click(q[0], q[1]);
+    await page.getByTestId('looks-disaster').waitFor();
+    assert.equal(await store('s.selection.id'), shake);
+    // From the globe view too: it gives way to the stage, and is back after it.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.chooseView('globe'); });
+    await stage.waitFor({ state: 'detached' });
+    await page.getByTestId('library-strikes').click();
+    await stage.waitFor();
+    await page.getByTestId('look-back').click();
+    assert.equal(await store('s.globeShown()'), true);
+    await page.evaluate(() => (window as any).__mapmaker.store.leaveGlobe());
+    while ((await steps()) > before) { const n = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === n; i++) await page.waitForTimeout(50); await h.saved(); }
+    assert.equal((await looks()).length, others);
     await page.getByTestId('studio-history').click();
   });
 
@@ -9824,7 +10137,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual(await groups(), ['Territory', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name) */);
+    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name; D678) */);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();

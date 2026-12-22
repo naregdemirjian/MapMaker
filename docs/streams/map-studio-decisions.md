@@ -3,6 +3,98 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4011. Satellite colours: the close-in colours come in over a moment (22 December 2026)
+
+**Why.** Close in, a finer grid's own colours were ready a second or two after the map rested and replaced the far
+picture's colours on it in one frame: a pop.
+
+**What.**
+- **The drawing** (the Earth area's `src/render-engine/terrain-gl.ts`, the smallest change found): a new uniform
+  `u_colourFade`, one share for each of the three nested grids; `nestColour` mixes the whole picture's colour (and
+  its frozen sea) to the grid's own by that share; `TerrainNest.colourFades`. Not given, the share is 1 and the
+  routine takes its old path: every other colour choice draws as before. No new picture for the program (D437).
+- **`src/ui/mapcolour-fade.ts`** (this area's): remembers the grids drawn without colours; when colours appear on
+  one of them its share runs from 0 to 1 in 0.45 s (eased). A grid first seen with its colours shows them at once:
+  going back to a place already coloured does not fade again, and posters and exports never fade.
+- **Shared `src/ui/components/MapView.tsx`**, beside D4004's and D4009's lines (the Earth's branch and the
+  planet's): the shares handed to the drawing, added to the picture's key, and the map drawn again at each frame
+  while colours come in, as it already is while finer land fades in.
+
+**Seen.** In the page, with the fade slowed for the test (`__mapmakerColoursInMs`), the map's key ran
+`own:0`, `own:1|in:1`, 5, 10, 18 … 63, 64, `own:1` on the Earth (the Alps at 150 km) and on planet 11; photographs
+on the way: `pictures/planets/fade-strip-earth.jpg` (before, a fifth in, more than half in, all in; the grey
+square in the first three is a height tile still on its way). `test/mapcolour-fade.test.ts`.
+
+**Said plainly.** The test browser draws by the processor, a frame of the terrain taking over a second: at true speed
+only a frame or two fall inside the 0.45 s there, so that the blend is smooth on a graphics card is reasoned from
+the slowed run, not seen. **Not faded**: an invented planet's whole picture from its detailed land, which replaces
+the climate's picture once, some 5 s after the planet is opened (it is the cover itself: fading it needs a second
+cover picture in the program, one of D437's sixteen).
+
+### D4010. Satellite colours on the globe (22 December 2026)
+
+**Why.** D4005 left the globe showing an invented planet in its present satellite colours whatever the map's choice.
+
+**What.** One line in the Globe area's `src/ui/globe-planet.ts` (`inventedNow`): where the map's terrain view has the
+satellite colours, the planet's picture for the globe is asked for in them (`coverOf`'s `own`), so the globe gets
+D4009's picture of the whole planet from its detailed land. Nothing else of the globe is touched: no new picture
+for its programs (D437's 16 stay as they were), no change to its drawing, so its speed is as before (reasoned, not
+measured: the test browser draws by the processor).
+
+**Seen** (`pictures/planets/globe-sheet-1-planet.jpg`, `globe-sheet-2-earth.jpg`, `globe-full-1` to `-3`;
+`kit/globe-look.e2e.ts`), at the user's size:
+- **The Earth, "Your map"**: already in the satellite colours before this (the globe draws the map as the flat view
+  does): the far picture from afar, snow on the Himalaya closer. "Photo" stays NASA's photograph.
+- **A planet, "Your map"**: in the satellite colours from afar, and closer with its relief, its snow and its woods.
+- **A planet, "Photo"**: lit by the sun as before, its land in the satellite colours too (the planet has one
+  picture for both of the globe's looks; a second for "Photo" alone would cost a wait at each change of look).
+
+**Said plainly.** On the globe the planet's colours are the whole planet's picture (10 km cells), not the finer
+close-in colours of the flat map. **A fault seen, the Globe area's, not mended**: opened on a planet's map after the
+Earth's, the globe shows the Earth for a while (20 to 60 s in the test browser, less on a real card) before the
+planet's picture is laid, with no notice; so too in the app before this work.
+
+### D4009. Satellite colours: an invented planet's detailed land and close-ups by the Earth's close-in rule (22 December 2026)
+
+**Why.** D4005 coloured a simulated planet from its climate at 40 km: no snow by height, no woods by slope.
+
+**What.**
+- **The planet's climate as a picture** (512 × 256; `mapcolour-source.ts`, `mapcolour-climate.ts`), read widely
+  from its foundation: each month's warmth brought to sea level by the planet's own lapse rate, the year's rain,
+  where ice lasts, the tone of its rock. Made once a planet, in slices.
+- **Every cell of its detailed land** (the whole planet at 10 km, its relief at 5 km, its close-ups to 150 m) goes
+  through the Earth's own routine (`gridColourer`): the cell's warmth is the sea level's less the lapse rate times
+  its height; what grows comes from the far rule's kinds of land (a table by warmth and moisture, so near and far
+  agree); the tree line is where the growing season's mean falls to 6.5 °C (Körner and Paulsen); the snow line is
+  where a year's snow no longer melts, from the twelve months (`snowLineOf`: a month's fall is snow by its days
+  under 1 °C, melt is 3.5 mm a day and degree; within 1.3 °C of Ohmura's 70 glaciers where there are seasons, near
+  the freezing level in the wet tropics, none where nothing falls). Under lasting ice the line lies at the ground.
+  Slopes by the planet's own size. A lifeless or airless planet: bare ground only.
+- **From afar**, a planet with detailed land gets its picture from those heights by the same rule (5 s, once; the
+  climate's picture meanwhile; while land is painted by hand the last one stays until the next is made).
+- **Posters and exports** are handed the same pictures (photographed with the last proofs, not yet here). Colours
+  are not kept (D341); no stage's version changes.
+
+**Two mends after the first pictures (both kept).** Deserts' high plateaus turned green (the far rule's moisture
+calls any cold place wet) and grey: with height the air takes back less, and the bare ground goes from sand to cold
+stone, only half as fast as the cold alone says.
+
+**Seen, in the app at 1,916 × 1,118** (`pictures/planets/`; `kit/planet-close.e2e.ts`): planet 11 at Standard,
+nine views (`full-1` to `full-9`), each beside the present satellite colours and the choice before (`sheet-1` to
+`sheet-3`); a second planet once (`sheet-4`); land painted by hand (`painted-by-hand.jpg`). Snow lies where the
+planet's own present look has it, woods climb the wet ranges, deserts stay bare to the snow. Seven new tests
+(`test/mapcolour-climate.test.ts`, `mapcolour-source.test.ts`); `npm test` 1,891 of 1,891, type check, build.
+
+**Said plainly.** Polar land without an ice sheet is bare tundra now beside the white frozen sea (as the planet's
+present look has it; before, white wherever the year's mean was under −16 °C). Smooth high ground gives soft-edged
+snow. A month is taken as 30 days. **Not built.** A quick planet has no heights finer than 20 km: nothing closer to
+colour. A history's earlier pictures have no detailed land: they keep the climate's picture. A planet with painted
+strokes shows no finer land close in, in any look. Other stars' plants are Earth-green. The whole picture's
+arrival after opening is seen once.
+
+**Shared files touched** (new lines beside related ones): `src/ui/components/MapView.tsx` (a planet's close-in
+grids wear these colours), `src/ui/store.ts` (`coverOf`), `src/presentation/export-driver.ts` (three places).
+
 ### D4008. Satellite colours: the Earth's last small round (22 December 2026)
 
 **Why.** The parent's second review, and the second build's exact lines: the far north's olive, Tibet's white

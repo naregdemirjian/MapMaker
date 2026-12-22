@@ -6,6 +6,7 @@
 // panning and zooming cost no geometry work, only drawing; an edit prepares only the parcels it
 // changed; and what stays the same through a stretch of time (who holds what, which borders show)
 // is worked out once for the stretch (LayerSnap), not once per frame.
+import { FEATURE_NAME, boxesAlong, cityName, labelOf, lettersIn, ownName, personName, saidBy, type OwnName } from './own-name.ts';
 import { layerBordersOf, bordersMove, plainBorder, dashPattern, coastBorderOf, overSeaOf, pairKey, type BorderStyle, type LayerBorders } from './border-look.ts';
 import { ownBordersOf, ownBordersMove, drawnBorder, type OwnBorders } from './own-borders.ts';
 import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, castsStrong, linesStrong, effectListOf, effectsAt, INSIDE, type CountryLook, type Effect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
@@ -46,7 +47,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, FLOWS_ON, TOO_FAST, type Lag } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -391,6 +392,12 @@ export interface ShotTransitionOptions {
   secondsToEnd?: number;
   /** (D9003) Names the film's clock (which frame shows which moment): fronts are kept for it. Absent: told from the settings above alone. */
   clockKey?: string;
+  /** (D9006) Steps too quick for the eye: in one steady flow a little behind the dates (the default of a film timed in turn), or each exactly on its date. */
+  fast?: 'flow' | 'dates';
+  /** (D9006) Only this change is moved ("Play this move" for a change that arrives on its date). */
+  only?: string;
+  /** (D9006) The same clock so many seconds earlier: the moment it showed then, and its seconds from there. A flow is drawn by it; absent: no flow. */
+  earlier?: (seconds: number) => { t: Instant; secondsSince: (t: Instant) => number; secondsToEnd?: number };
 }
 
 type OwnLook = ChangeLook & { whole: boolean };
@@ -443,8 +450,16 @@ function ease(kind: string | undefined, p: number): number {
   if (kind === 'smooth') return x * x * (3 - 2 * x);
   if (kind === 'in') return x * x;
   if (kind === 'out') return 1 - (1 - x) * (1 - x);
+  // (D9006) A run's first and last step.
+  if (kind === 'setOff') return easeSetOff(x);
+  if (kind === 'arrive') return easeArrive(x);
   return x;
 }
+
+/** A name as it is written: where, how large, in which letters. */
+type WrittenName = Pick<LabelInfo, 'text' | 'lines' | 'x' | 'y' | 'size' | 'style' | 'angle'>;
+/** (D7008) A name that is not a country's as drawn (view pixels, before the picture is turned), to press it. */
+export interface DrawnName { on: 'entity' | 'feature'; id: string; x: number; y: number; w: number; h: number; angle: number }
 
 export interface LabelInfo {
   text: string;
@@ -769,7 +784,7 @@ export class MapRenderer {
   lastGlobe: { picture: [number, number]; perRad: number; round: boolean; ms: number; reused: boolean } | null = null;
   private globeFlat: MapRenderer | null = null;
   /** The last globe frame when nothing on it was moving (see renderGlobe), and what the graphics card holds. */
-  private globeFrame: { key: string; canvas: OffscreenCanvas; labels: LabelInfo[]; cities: MapRenderer['lastCities']; people: MapRenderer['lastCharacters'] } | null = null;
+  private globeFrame: { key: string; canvas: OffscreenCanvas; labels: LabelInfo[]; cities: MapRenderer['lastCities']; people: MapRenderer['lastCharacters']; names: DrawnName[] } | null = null;
   /** The entities by id as the last frame drew them (the round Earth draws its people from them). */
   private people: Map<string, LabelEntity & { style?: string }> | null = null;
   private globeUploaded: string | null = null;
@@ -791,6 +806,8 @@ export class MapRenderer {
   /** Characters' icons by their stored style (parsed once per style). */
   private iconStyles = new Map<string, CharacterIcon | null>();
   /** The areas, lines and points drawn in the last frame, topmost last (for finding what is under the pointer: see featureAt). */
+  /** (D7008) The names of cities, people, areas, lines and points drawn in the last frame. */
+  lastNames: DrawnName[] = [];
   lastFeatures: Array<{ id: string; kind: FeatureKind; path: Path2D | null; place: [number, number, number]; lines: Float32Array[]; x: number; y: number; r: number; width: number }> = [];
   /** The project's sizes for cities and characters (set for each frame by render()). */
   private pointSizes = { city: 1, character: 1 };
@@ -810,7 +827,11 @@ export class MapRenderer {
    * (D9003) What the last picture's border moves say of how they started: 'at once' (no front could be made: shown on
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
-  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | LayerNote['note']; by?: string }> = [];
+  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | LayerNote['note']; by?: string }> = [];
+  /** (D9006) How far behind the dates the last picture's borders were shown (a fast film's steady flow), in seconds. */
+  lastBehind = 0;
+  /** (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on a moving border finds its change. */
+  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2724,6 +2745,8 @@ export class MapRenderer {
     };
     this.pointSizes = resolvePointStyle(world.get('meta', 'point_style')?.value);
     this.cityStyle = resolveCityStyle(world.get('meta', 'city_style')?.value);
+    const cityRow = labelOf(world.get('meta', 'city_style')?.value), peopleRow = labelOf(world.get('meta', 'people_style')?.value);
+    this.cityLetters = lettersIn(cityRow); this.peopleLetters = lettersIn(peopleRow);
     this.cityFilter = cityFilterOfSpace(world.get('map_space', spaceId));
     const labels: LabelInfo[] = [];
 
@@ -2761,31 +2784,51 @@ export class MapRenderer {
     const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
     this.lastFronts = [];
     this.lastMoveNotes = [];
+    this.lastMoves = [];
+    this.lastBehind = 0;
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
-      let states = engine.partitionState(spaceId, layerId, t);
-      let changing = engine.partitionChanging(spaceId, layerId, t);
+      // (D9006) A fast film's steady flow: this layer's borders are drawn as the film's clock showed them a little
+      // earlier, all of them alike, so what holds on the dates holds in the flow.
+      let tl = t, trl = tr;
+      if (tr && tr.earlier && this.pacing) {
+        const behind = this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], tr, eventSecondsOf(world), eventLooks, arr, true).behind ?? 0;
+        if (behind > 1e-3) {
+          const e = tr.earlier(behind);
+          tl = e.t; trl = { ...tr, secondsSince: e.secondsSince, secondsToEnd: e.secondsToEnd };
+          if (behind > this.lastBehind) this.lastBehind = behind;
+          this.lastMoveNotes.push({ effectId: '', note: 'behind' });
+        }
+      }
+      let states = engine.partitionState(spaceId, layerId, tl);
+      let changing = engine.partitionChanging(spaceId, layerId, tl);
       let sig = '';
       // (D9003) The picture's clock, for where new border moves start: history's own dates, or the film's.
       let clock: MoveClock = RECORDED_CLOCK;
-      if (tr) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, t, states, changing, tr, eventSecondsOf(world), eventLooks));
+      if (trl) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, tl, states, changing, trl, eventSecondsOf(world), eventLooks, arr));
       // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
       if ((project || eventLooks.size) && changing.length) {
         const plain = states, moved = tr && tr === opts.transitions ? null : project;
         ({ states, sig } = movedStates(states, changing, sig, eventLooks, moved));
         if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
       }
+      // (D9006) A run of steps keeps a steady pace: a step eases only at its run's ends.
+      if (this.pacing && changing.length) {
+        const got = pacedStates(engine, spaceId, layerId, states, changing, sig, clock);
+        ({ states, sig, clock } = got);
+        for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });
+      }
       // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
       if (this.layering && (changing.length || engine.handMoves(layerId).length)) {
-        const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, t, states, changing, sig);
+        const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, tl, states, changing, sig);
         ({ states, changing, sig } = got);
         clock = got.clock;
         for (const n of got.notes) this.lastMoveNotes.push(n);
       }
-      const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(t)}|${sig}`, arr, states, changing, engine, spaceId, layerId);
+      const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(tl)}|${sig}`, arr, states, changing, engine, spaceId, layerId);
       const ls = parseJSON<LayerStyle>(layer.style, {});
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
       // Away from any coast there is nothing to trim (all land), or nothing to see (all sea).
@@ -2800,6 +2843,7 @@ export class MapRenderer {
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
       const wars = ls.fronts ? warsAt(world, engine, t, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
+      for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -3352,7 +3396,7 @@ export class MapRenderer {
     // and where they cannot the one with less priority is hidden (larger countries, then smaller
     // ones, then cities).
     const cities = placesText && layout.cities ? this.cityItems(view, engine, spaceId, t, entities) : [];
-    this.placedTexts = null;
+    this.placedTexts = null; this.lastNames = []; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
     if (placesText) this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, opts.passes.has('characters') ? this.characterDots(view, engine, spaceId, t, entities) : []);
     // Areas, lines and points of the feature layers, over the territories and under the names. (Drawn after the
     // names are placed, D353, so that an area's or a point's name keeps off them; the names are drawn over.)
@@ -3839,7 +3883,8 @@ export class MapRenderer {
     // Symbols and names grow and shrink with the zoom as cities do (and with the cities' size setting);
     // names too small to read are left out.
     const kDot = pointScale(view, 0.5, 1.3), kName = pointScale(view, 0.3, 1.15) * this.pointSizes.city;
-    const nameSize = 15 * kName >= MIN_CITY_NAME ? 15 * kName * u : 0;
+    // (Below zero: too small to read, but for a name whose own size makes it large enough, D7008.)
+    const nameSize = 15 * kName >= MIN_CITY_NAME ? 15 * kName * u : -15 * kName * u;
     ctx.save();
     if (clip) ctx.clip(clip);
     for (const layerId of layerIds) {
@@ -3858,8 +3903,8 @@ export class MapRenderer {
         // While a new shape appears (D79): the shape before fades out, the new one comes in as its event goes on.
         const p = fa.progress;
         const appearing = p !== undefined && fa.style ? fa.style : null;
-        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row.name, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
-        const hit = this.drawFeatureShape(ctx, view, kind, fa.parts, row.name, st, color, width, dash,
+        if (appearing && fa.before) this.drawFeatureShape(ctx, view, kind, fa.before, row, st, color, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, nameSize, u, null, kept);
+        const hit = this.drawFeatureShape(ctx, view, kind, fa.parts, row, st, color, width, dash,
           appearing === 'fade' || (appearing && kind === 'point') || (appearing === 'draw' && kind === 'area') ? p! : 1,
           appearing === 'draw' || (appearing === 'grow' && kind === 'line') ? p! : null,
           appearing === 'grow' && kind === 'area' ? p! : null,
@@ -3876,7 +3921,7 @@ export class MapRenderer {
    * middle growing to its farthest point, `scale` to grow a point's symbol. Returns where it was drawn
    * (for choosing it by clicking).
    */
-  private drawFeatureShape(ctx: CanvasRenderingContext2D, view: View, kind: FeatureKind, parts: number[][], name: string, st: ReturnType<typeof featureStyle>, color: string, width: number, dash: number[],
+  private drawFeatureShape(ctx: CanvasRenderingContext2D, view: View, kind: FeatureKind, parts: number[][], row: { id: string; name: string } | null, st: ReturnType<typeof featureStyle>, color: string, width: number, dash: number[],
     alpha: number, cut: number | null, grow: number | null,
     shapeOf: (kind: FeatureKind, parts: number[][]) => { path: Path2D | null; lines: Float32Array[] }, toScreen: (l: Float32Array) => Float32Array,
     kDot: number, nameSize: number, u: number, scale: number | null, namesOnly = false): Array<{ path: Path2D | null; lines: Float32Array[]; x: number; y: number; r: number; width: number }> {
@@ -3892,7 +3937,7 @@ export class MapRenderer {
         const fx = st.effects ? this.fxNow(effectListOf(st.effects)) : [];
         if (fx.length) this.thingPictures.under(ctx, `point|${st.symbol}|${r.toFixed(2)}|${color}`, fx, x, y, [1.4 * r + u, 1.4 * r + u], u, (c) => this.drawSymbol(c, st.symbol ?? 'circle', 0, 0, r, color, u));
         this.drawSymbol(ctx, st.symbol ?? 'circle', x, y, r, color, u);
-        if (st.showName && nameSize && this.pointNameFree(ctx, name, x + r + 4 * u, y, nameSize)) this.featureName(ctx, name, x + r + 4 * u, y, 'left', 0, u, nameSize);
+        if (st.showName && row) this.nameFeature(ctx, row, st, 'point', x, y, 0, r + 4 * u, nameSize, alpha, u);
         out.push({ path: null, lines: [], x, y, r, width });
       }
       ctx.restore();
@@ -3985,10 +4030,9 @@ export class MapRenderer {
       }
       ctx.restore();
     }
-    if (st.showName && nameSize && screen.length && (cut === null || cut > 0.5)) {
+    if (st.showName && row && screen.length && (cut === null || cut > 0.5)) {
       const at: [number, number, number] | null = kind === 'area' ? (() => { const m = areaMiddle(screen); return m ? [m[0], m[1], 0] as [number, number, number] : null; })() : lineMiddle(screen);
-      if (at && kind === 'area') { const free = this.nameFree(ctx, name, at[0], at[1], nameSize, 'center'); if (free) this.featureName(ctx, name, free[0], free[1], 'center', 0, u, nameSize); }
-      else if (at) this.featureName(ctx, name, at[0], at[1], 'center', at[2], u, nameSize, -(width / 2 + nameSize / 2 + 2 * u));
+      if (at) this.nameFeature(ctx, row, st, kind, at[0], at[1], at[2], width / 2, nameSize, alpha, u);
     }
     ctx.restore();
     out.push({ path: sh.path, lines: screen, x: 0, y: 0, r: 0, width });
@@ -4016,16 +4060,16 @@ export class MapRenderer {
       if (movesOnScreen(l) || (st.flow && st.flow !== 'none')) moves = true;
       const key = effects.length ? JSON.stringify(effects) : '';
       all.push({ fa, st, color, name: row.name, id: row.id, effects, key });
-      sig += `|${row.id}:${color}:${row.style}:${key}:${fa.progress ?? ''}${st.contested ? entities.get(st.contested)?.color : ''}`;
+      sig += `|${row.id}:${color}:${withoutName(row.style)}:${key}:${fa.progress ?? ''}${st.contested ? entities.get(st.contested)?.color : ''}`;
     }
     if (!any) return false;
     const steps = world.get('map_space', this.featureSpace)?.settings ?? '';
-    keep(`features:${layer.id}`, `${engine.revision}|${engine.stretchOf(t)}|${layer.style}${sig}${moves ? `|${this.mediaSeconds}` : ''}${all.some((x) => x.effects.some((e) => e.kind === 'extrude' && e.stat)) ? `|${t.day}:${t.ms}|${steps.length}` : ''}`, (c) => {
+    keep(`features:${layer.id}`, `${engine.revision}|${engine.stretchOf(t)}|${withoutName(layer.style)}${sig}${moves ? `|${this.mediaSeconds}` : ''}${all.some((x) => x.effects.some((e) => e.kind === 'extrude' && e.stat)) ? `|${t.day}:${t.ms}|${steps.length}` : ''}`, (c) => {
       const draw = (g: CanvasRenderingContext2D, x: One, ink = x.color, solid = false) => {
         const width = Math.max(0.5, (x.st.width ?? 2) * u), dash = solid ? [] : x.st.dash === 'dashed' ? [4 * width, 2.5 * width] : x.st.dash === 'dotted' ? [0.01, 2 * width] : [];
         const p = x.fa.progress, how = p !== undefined && x.fa.style ? x.fa.style : null;
-        if (how && x.fa.before) this.drawFeatureShape(g, view, kind, x.fa.before, '', x.st, ink, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, 0, u, null);
-        this.drawFeatureShape(g, view, kind, x.fa.parts, '', x.st, ink, width, dash, how === 'fade' || (how === 'draw' && kind === 'area') ? p! : 1, how === 'draw' || (how === 'grow' && kind === 'line') ? p! : null, how === 'grow' && kind === 'area' ? p! : null, shapeOf, toScreen, kDot, 0, u, null);
+        if (how && x.fa.before) this.drawFeatureShape(g, view, kind, x.fa.before, null, x.st, ink, width, dash, 1 - p!, null, null, shapeOf, toScreen, kDot, 0, u, null);
+        this.drawFeatureShape(g, view, kind, x.fa.parts, null, x.st, ink, width, dash, how === 'fade' || (how === 'draw' && kind === 'area') ? p! : 1, how === 'draw' || (how === 'grow' && kind === 'line') ? p! : null, how === 'grow' && kind === 'area' ? p! : null, shapeOf, toScreen, kDot, 0, u, null);
       };
       const cm = c.getTransform(), W = c.canvas.width, H = c.canvas.height, U = u * (Math.hypot(cm.a, cm.b) || 1);
       const [k, e0, f0] = this.place;
@@ -4344,8 +4388,52 @@ export class MapRenderer {
   private pointNames: Array<[number, number, number, number]> = [];
   /** The countries' and cities' names (and a shot's texts) placed in this frame, which the names of areas and points keep off (D353). */
   private placedTexts: BoxGrid | null = null;
-  private pointNameFree(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, size: number): boolean {
-    return this.nameFree(ctx, name, x, y, size, 'left') !== null;
+  /** (D7008) The names of areas, lines and points in this frame: all of them, and those in letters of their own (which every name keeps off). */
+  private otherNames = new BoxGrid();
+  private ownNames = new BoxGrid();
+
+  /**
+   * The name of an area (about x, y), a line (beside the line there, turned `angle` radians along it) or a point (beside
+   * it); `room`: how far it keeps from there. (D7008) In letters of its own where it or its layer has some: it then goes
+   * only where nothing is written yet, by its true size, and the names after it keep off it.
+   */
+  private nameFeature(ctx: CanvasRenderingContext2D, row: { id: string; name: string }, st: FeatureStyle, kind: FeatureKind, x: number, y: number, angle: number, room: number, size0: number, alpha: number, u: number): void {
+    const said = saidBy(row.name, st.label), own = st.label ? ownName(FEATURE_NAME, st.label) : null;
+    const note = (nx: number, ny: number, w: number, h: number, deg = 0) => {
+      this.lastNames.push({ on: 'feature', id: row.id, x: nx, y: ny, w, h, angle: deg });
+      for (const b of boxesAlong(nx, ny, w, h, deg)) { this.otherNames.add(b); if (own) this.ownNames.add(b); }
+    };
+    if (!said) return;
+    if (!own) {
+      if (!(size0 > 0)) return;
+      const w = this.textWidth(ctx, `italic 600 ${MEASURE_AT}px Georgia, "Times New Roman", serif`, 0, said) * size0 / MEASURE_AT;
+      if (kind === 'line') {
+        const lift = -(room + size0 / 2 + 2 * u), nx = x - lift * Math.sin(angle), ny = y + lift * Math.cos(angle);
+        if (boxesAlong(nx, ny, w, 1.2 * size0, (angle * 180) / Math.PI).some((b) => this.ownNames.hits(b))) return;
+        this.featureName(ctx, said, x, y, 'center', angle, u, size0, lift);
+        note(nx, ny, w, 1.2 * size0, (angle * 180) / Math.PI);
+        return;
+      }
+      const align = kind === 'point' ? 'left' : 'center', at = this.nameFree(ctx, said, align === 'left' ? x + room : x, y, size0, align);
+      if (!at) return;
+      this.featureName(ctx, said, at[0], at[1], align, 0, u, size0);
+      note(align === 'left' ? at[0] + w / 2 : at[0], at[1], w, 1.2 * size0);
+      return;
+    }
+    const by = own.style.sizeScale, size = Math.abs(size0) * by;
+    if (!(size0 > 0) && size / u < MIN_CITY_NAME) return;
+    const w = (this.ownWidth(ctx, own.style, said) * size) / MEASURE_AT, h = 1.2 * size, deg = kind === 'line' ? (angle * 180) / Math.PI : 0;
+    const beside = room + size / 2 + 2 * u, tries: Array<[number, number]> = kind === 'line' ? [[0, -beside], [0, beside]].map(([, d]) => [-d * Math.sin(angle), d * Math.cos(angle)] as [number, number])
+      : kind === 'point' ? [[room + w / 2, 0], [-room - w / 2, 0], [0, -room - h / 2], [0, room + h / 2]]
+        : [0, -0.65, 0.65, -1.3, 1.3, -2.6, 2.6].map((d) => [0, d * h] as [number, number]);
+    for (const [dx, dy] of tries) {
+      const nx = x + dx, ny = y + dy;
+      if (boxesAlong(nx, ny, w, h, deg).some((b) => this.placedTexts?.hits(b) || this.otherNames.hits(b))) continue;
+      if (own.style.effects) this.castOwn(ctx, said, own, nx, ny, size, 'center', deg, alpha, u);
+      this.writeOwn(ctx, said, own, nx, ny, size, 'center', deg, alpha, u);
+      note(nx, ny, w, h, deg);
+      return;
+    }
   }
 
   /**
@@ -4362,7 +4450,7 @@ export class MapRenderer {
     const left = align === 'left' ? x : x - w / 2;
     for (const dy of align === 'left' ? [0] : [0, -1.3 * size, 1.3 * size, -2.6 * size, 2.6 * size, -3.9 * size, 3.9 * size]) {
       const box: [number, number, number, number] = [left - 2, y + dy - size * 0.6, left + w + 2, y + dy + size * 0.6];
-      if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3]))) continue;
+      if (this.pointNames.some((q) => !(box[2] <= q[0] || box[0] >= q[2] || box[3] <= q[1] || box[1] >= q[3])) || this.ownNames.hits(box)) continue;
       if (this.placedTexts?.hits(box)) continue;
       this.pointNames.push(box);
       return [x, y + dy];
@@ -4396,10 +4484,10 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
-    if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK };
+    if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
     // (D9003) A film timed in turn is new work: its changes' fronts start by the new routine (the marker `inTurn`).
     const spec: CompiledTransition = { style: o.style, origin: null, maxDist: 0, easing: o.easing, angle: o.angle, shot: true, ...(inTurn(o.inTurn) ? { inTurn: true } : {}) };
     // An event with a look of its own (D137): the changes the shot animates take that look's style and easing.
@@ -4425,9 +4513,79 @@ export class MapRenderer {
       if (!m) marked.set(sp, (m = { ...sp, inTurn: true }));
       return m;
     };
+    // (D9006) The pace of a run, and a fast film's flow: for a film timed in turn (the renderer's `pacing` off: as before them).
+    const pacing = turn && this.pacing;
+    const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}` : ''}`;
+    const paced = new Map<string, number>(), landOf = new Map<string, number>();
+    const land = (a: Assignment): number => {
+      const k = `${a.effectId}|${a.value ?? ''}`;
+      let v = landOf.get(k);
+      if (v === undefined) { v = 0; if (arr) for (const f of engine.landOf(spaceId, layerId, a)) v += arr.faceArea(f); landOf.set(k, v); }
+      return v;
+    };
+    /** Whether a step arrives just as the next step of its advance sets off, in this film. */
+    const flows = (p: Assignment, n: Assignment): boolean => {
+      const hp = how(p), hn = how(n);
+      if (!hp || !hn) return false;
+      if (hp.end) return compare(hp.end, n.t) === 0;
+      if (!pacing) return false;
+      const gap = o.secondsSince(p.t) - o.secondsSince(n.t);
+      return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
+    };
+    /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
+    const secondsOf = (a: Assignment, seconds: number): number => {
+      if (!pacing) return seconds;
+      const k = `${a.effectId}|${a.value ?? ''}|${seconds}`;
+      let v = paced.get(k);
+      if (v === undefined) {
+        v = seconds;
+        if (how(a)?.spec.style === 'border') {
+          const next = engine.stepAfter(spaceId, layerId, a);
+          if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, o.secondsSince(a.t) - o.secondsSince(next.t));
+          else {
+            const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
+            if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
+              const took = o.secondsSince(prev.t) - o.secondsSince(a.t);
+              if (Number.isFinite(took) && took >= TOO_FAST) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+            }
+          }
+        }
+        paced.set(k, v);
+      }
+      return v;
+    };
+    // A fast film's steady flow: the borders are shown through a clock this far behind the film's own (asked for
+    // before the picture, `probe`; the picture is then drawn by that clock: see `render`).
+    if (probe) {
+      let behind = 0, lag: Lag = [], anchor: Instant | null = null;
+      if (!(pacing && inFlow(o.fast) && o.mode !== 'instant')) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
+      const key = `${engine.revision}|${layerId}|${key0}`;
+      let kept = this.flowLags.get(key);
+      if (!kept) {
+        const fast: Array<{ at: number; len: number }> = [];
+        let first: Instant | null = null, origin = 0;
+        for (const a of engine.changesOf(layerId)) {
+          const sa = o.secondsSince(a.t);
+          if (!Number.isFinite(sa)) continue;
+          const h = how(a);
+          if (!h || h.end) continue;
+          if (!first) { first = a.t; origin = sa; }
+          const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : NaN;
+          if (!Number.isFinite(sn)) continue;
+          const len = Math.min(secondsOf(a, h.seconds), sa - sn);
+          if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
+        }
+        kept = { anchor: first, lag: first && fast.length ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd) : [] };
+        if (this.flowLags.size >= 8) this.flowLags.delete(this.flowLags.keys().next().value!);
+        this.flowLags.set(key, kept);
+      }
+      ({ anchor, lag } = kept);
+      if (anchor && lag.length) behind = lagAt(lag, o.secondsSince(anchor));
+      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind };
+    }
     const planned = (a: Assignment, seconds: number): number => {
       const next = engine.followerOf(spaceId, layerId, a);
-      return filmProgress(seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+      return filmProgress(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     const progressOf = (a: Assignment): number => {
       if (!turn) return shotProgress(a, t, o, own(a));
@@ -4492,6 +4650,9 @@ export class MapRenderer {
       }
       for (const [id, e] of index) {
         if (o.mode !== 'all' && !own(e.a)) continue;
+        if (o.only && id !== o.only) continue;
+        // (D9005) A change told never to move ("at once") is not moved by a film either.
+        if (engine.neverMoves(id)) continue;
         // (D9004, new work) A change recorded as moving that the film shows as recorded has had its move when that is
         // over: the film does not move it a second time (it did: land already taken turned back and was taken again).
         if (turn && !o.restyleRecorded && !own(e.a) && e.a.transition && compare(e.a.end, e.a.t) > 0) {
@@ -4525,7 +4686,7 @@ export class MapRenderer {
     }
     // (D9003) The film's clock as a border move's start needs it: how far any change had come when any instant shows,
     // told as the lines above tell it for the frame being drawn.
-    const how = (a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null => {
+    function how(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null {
       if (o.mode === 'instant') return null;
       const ownS = own(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
       const byShot = (sp: CompiledTransition) => {
@@ -4541,11 +4702,12 @@ export class MapRenderer {
         if (ownS) return ownS > 0 ? { spec: mark(a.transition!), seconds: ownS, end: null } : null;
         return o.restyleRecorded ? byShot(specOf(a)) : { spec: a.transition!, seconds: 0, end: a.end };
       }
-      if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS)) return null;
+      if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS) || (o.only && a.effectId !== o.only)) return null;
       return byShot(ownS && a.transition ? mark(a.transition) : specOf(a));
     };
     const clock: MoveClock = {
-      key: `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}`,
+      key: key0,
+      flows,
       specOf: (a) => how(a)?.spec ?? null,
       progressAt: (a, at) => {
         const h = how(a);
@@ -4557,20 +4719,31 @@ export class MapRenderer {
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
         if (!turn) return (sa - s0) / h.seconds;
         const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : null;
-        return filmProgress(h.seconds, { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
+        return filmProgress(secondsOf(a, h.seconds), { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
       },
       lengthKey: (a) => {
         const h = how(a);
         if (!h) return 'x';
         if (h.end) return `h${h.end.day}:${h.end.ms}`;
         if (!turn) return `s${h.seconds}`;
-        const next = engine.followerOf(spaceId, layerId, a), len = filmLength(h.seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+        const next = engine.followerOf(spaceId, layerId, a), len = filmLength(secondsOf(a, h.seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
         return Number.isFinite(len) ? `s${Math.round(len * 1e4)}` : 'x';
       },
       whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
     };
+    if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
     return { states: out ?? states, changing: now, sig: `${o.mode}|${o.restyleRecorded ? 1 : 0}|${now.length}|${[...active].sort().join(',')}`, clock };
   }
+  /** (D9006) How far behind the film's own clock a layer's borders are drawn with these settings (seconds; 0: on the dates). For tests and measures. */
+  flowBehindAt(world: World, engine: Engine, spaceId: string, layerId: string, opts: ShotTransitionOptions): number {
+    const tr = withProjectLook(world, opts);
+    if (!tr.earlier || !this.pacing) return 0;
+    return this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], tr, eventSecondsOf(world), eventLooksOf(world), world.arrangements.get(spaceId) ?? null, true).behind ?? 0;
+  }
+  /** (D9006) How far behind the dates each film's flow is: by the history's state, the layer and the film's clock. */
+  private flowLags = new Map<string, { anchor: Instant | null; lag: Lag }>();
+  /** (D9006) A run of steps keeps a steady pace, and a fast film flows. Off: as step 4 drew (for pictures and tests). */
+  pacing = true;
 
   /** The animated changes at this moment: the parcels of each (from the snapshot) and how far each has come. */
   private transitionGroups(view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, lookOf: (a: Assignment) => FrontLookOptions, history: { engine: Engine; spaceId: string; layerId: string; clock: MoveClock } | null = null): { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> } {
@@ -5104,7 +5277,7 @@ export class MapRenderer {
     const fx1 = Math.min(W, Math.ceil(m.e + m.a * view.width)), fy1 = Math.min(H, Math.ceil(m.f + m.d * view.height));
     ctx.clearRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
     ctx.restore();
-    this.lastLabels = []; this.lastCities = []; this.lastCharacters = []; this.lastFeatures = []; this.lastTransitions = []; this.lastFronts = [];
+    this.lastLabels = []; this.lastCities = []; this.lastCharacters = []; this.lastNames = []; this.lastFeatures = []; this.lastTransitions = []; this.lastFronts = [];
     this.lastApproximate = false; this.lastParts = { globe: 'drawn' };
     const gl = globeGL();
     // (Without WebGL2 there is no globe: the flat map, centred on the same place, rather than nothing.)
@@ -5169,6 +5342,7 @@ export class MapRenderer {
     this.lastTransitions = inner.lastTransitions;
     this.lastFronts = inner.lastFronts;
     this.lastMoveNotes = inner.lastMoveNotes;
+    this.lastMoves = [];
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
@@ -5186,6 +5360,7 @@ export class MapRenderer {
       this.lastLabels = keptFrame.labels;
       this.lastCities = keptFrame.cities;
       this.lastCharacters = keptFrame.people;
+      this.lastNames = keptFrame.names;
       this.lastGlobe = { picture: [pw, ph], perRad, round: area.round, ms: performance.now() - started, reused: true };
       return;
     }
@@ -5243,7 +5418,7 @@ export class MapRenderer {
       }
       const people = opts.passes.has('characters'), entities = people ? inner.people : null;
       const onFace = (lon: number, lat: number) => facing(lon, lat) >= 0.1;
-      this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.placedTexts = null;
+      this.cityStyle = inner.cityStyle; this.pointSizes = inner.pointSizes; this.peopleLetters = inner.peopleLetters; this.placedTexts = null; this.otherNames = new BoxGrid(); this.ownNames = new BoxGrid();
       this.placeTexts(ctx, labels, cities, view.rotation ? null : [view.width, view.height], opts.keepOut, undefined, entities ? this.characterDots(view, engine, spaceId, t, entities, onFace) : []);
       if (opts.passes.has('cities')) this.drawCities(ctx, cities, view.unit);
       if (opts.passes.has('labels')) this.drawLabels(ctx, labels, style, view.unit);
@@ -5259,7 +5434,7 @@ export class MapRenderer {
       fx.setTransform(1, 0, 0, 1, 0, 0);
       fx.clearRect(0, 0, W, H);
       fx.drawImage(ctx.canvas as CanvasImageSource, 0, 0);
-      this.globeFrame = { key: frameKey, canvas: fc, labels: this.lastLabels, cities: this.lastCities, people: this.lastCharacters };
+      this.globeFrame = { key: frameKey, canvas: fc, labels: this.lastLabels, cities: this.lastCities, people: this.lastCharacters, names: this.lastNames };
     } else this.globeFrame = null;
     this.lastGlobe = { picture: [pw, ph], perRad, round: reuse && last ? last.round : area.round, ms: performance.now() - started, reused: reuse || !upload };
   }
@@ -5309,7 +5484,8 @@ export class MapRenderer {
         const p = at(c.lon, c.lat);
         if (!near(p, 0.2)) continue;
         const fade = Math.min(1, (p[2] - 0.2) / 0.25);
-        cities.push({ ...c, x: p[0], y: p[1], tx: p[0], ty: p[1], r: c.r * src.k, size: c.size * src.k, alpha: c.alpha * fade, drawn: false, box: undefined });
+        const letters = c.letters && o.pale ? { ...c.letters, style: { ...c.letters.style, color: PALE_TEXT, haloColor: PALE_HALO, haloWidth: Math.max(c.letters.style.haloWidth, 0.14) } } : c.letters;
+        cities.push({ ...c, letters, x: p[0], y: p[1], tx: p[0], ty: p[1], r: c.r * src.k, size: c.size * src.k, alpha: c.alpha * fade, drawn: false, box: undefined });
       }
     }
     if (!labels.length && !cities.length) return 0;
@@ -5339,7 +5515,7 @@ export class MapRenderer {
         // (A group's video fill, D237, plays in its members.)
         || world.all('entity_group').some((g) => typeof g.style === 'string' && g.style.includes('"video"'))
         // (D7002: a glow that pulses or changes through history, on a city, a person or a name.)
-        || [...world.all('entity').map((e) => e.style), world.get('meta', 'city_style')?.value, world.get('meta', 'label_style')?.value].some((v) => typeof v === 'string' && /"(pulses|motions)":\[\{/.test(v));
+        || [...world.all('entity').map((e) => e.style), world.get('meta', 'city_style')?.value, world.get('meta', 'people_style')?.value, world.get('meta', 'label_style')?.value].some((v) => typeof v === 'string' && /"(pulses|motions)":\[\{/.test(v));
     }
     return this.timeMovesValue;
   }
@@ -6948,7 +7124,7 @@ export class MapRenderer {
       const meta = placeMetaOf(e.style);
       if (!cityShown(c.entity, meta, this.cityFilter)) continue;
       // (D534, looks-8: a city's own look, its dot, sizes and colour, over the look of all cities.)
-      const own = cityLookOf(e.style);
+      const own = cityLookOf(e.style), label = labelOf(e.style);
       // (Its importance: as rated, or from its people; a city of one's own not rated keeps its dot at every scale and
       // is named from the scale at which a city is.)
       const imp = cityImportance(meta, ratedImportance(e.style));
@@ -6957,17 +7133,20 @@ export class MapRenderer {
       const p = view.projection([c.lon, c.lat]);
       if (!p || p[0] < -50 || p[1] < -50 || p[0] > view.width + 50 || p[1] > view.height + 50) continue;
       const cls = cityClass(imp);
-      const nameAt = (cs.growWithZoom ? (15.5 + ([17, 15.5, 14][cls] - 15.5) * f) * k : cityNameSize(cls, pxPerDeg, f)) * cs.nameSize * this.pointSizes.city;
-      const dotAt = (3.6 + ([4.2, 3.6, 3][cls] - 3.6) * f) * kDot * cs.dotSize * Math.sqrt(this.pointSizes.city);
+      const nameAt = (cs.growWithZoom ? (15.5 + ([17, 15.5, 14][cls] - 15.5) * f) * k : cityNameSize(cls, pxPerDeg, f)) * this.pointSizes.city, allSize = this.cityLetters?.sizeScale ?? cs.nameSize;
+      // (D7008) Its size: its own where one is set, whatever that of all cities; else theirs, by what it was given before.
+      const letters = ownName(cityName(cs, f >= 0.3 ? [700, 600, 500][cls] : 500, own?.colored ? e.color : cs.color), this.cityLetters, own?.colored && this.cityLetters?.color ? { color: e.color } : null, label);
+      const sized = (label?.sizeScale ?? this.cityLetters?.sizeScale) !== undefined, sizeBy = label?.sizeScale ?? allSize * (own?.nameSize ?? 1), dotBy = own?.dotScale ?? cs.dotSize * (own?.dotSize ?? 1);
+      const dotAt = (3.6 + ([4.2, 3.6, 3][cls] - 3.6) * f) * kDot * Math.sqrt(this.pointSizes.city);
       // Too small to read, or a city of one's own not rated and zoomed too far out: no name (marked by a size of 0), only the dot.
-      const size = nameAt >= MIN_CITY_NAME && (always || imp !== null || UNRATED_CITY >= bar) ? nameAt * u : 0;
+      const size = !label?.hidden && (nameAt * allSize >= MIN_CITY_NAME || (sized && nameAt * Math.max(1, sizeBy) >= MIN_CITY_NAME)) && (always || imp !== null || UNRATED_CITY >= bar) ? nameAt * sizeBy * u : 0;
       // (A city just past the bar fades in rather than popping in, and all of them as the map is closed in on.)
       const alpha = always ? 1 : (imp === null || !cs.fade ? 1 : Math.min(1, 0.3 + (0.7 * (imp - bar)) / 0.12)) * shown;
       // (looks-8) A symbol or picture of its own: drawn in place of the dot, about three dots across.
       let icon = e.style ? this.iconStyles.get(e.style) : null;
       if (icon === undefined && e.style) { if (this.iconStyles.size > 2000) this.iconStyles.clear(); icon = iconOfStyle(e.style); this.iconStyles.set(e.style, icon); }
-      const across = icon ? dotAt * (own?.dotSize ?? 1) * u * 4.2 * (icon.size ?? 1) : 0;
-      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: icon ? across / 2 : cs.dots || own?.dot ? dotAt * (own?.dotSize ?? 1) * u : 0, ...(icon ? { icon, iconAcross: across } : {}), size: size * (own?.nameSize ?? 1), dot: own?.dot, color: own?.colored ? e.color : undefined, effects: wornEffects(e.style), tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
+      const across = icon ? dotAt * dotBy * u * 4.2 * (icon.size ?? 1) : 0;
+      out.push({ entity: c.entity, name: e.name, lon: c.lon, lat: c.lat, x: p[0], y: p[1], r: icon ? across / 2 : cs.dots || own?.dot ? dotAt * dotBy * u : 0, ...(icon ? { icon, iconAcross: across } : {}), size, said: saidBy(e.name, label), letters: size ? letters : null, dot: own?.dot, color: own?.colored ? e.color : undefined, effects: wornEffects(e.style), tx: p[0], ty: p[1], align: 'left', drawn: false, weight: f >= 0.3 ? [700, 600, 500][cls] : 500, capital: meta?.capital === 'national', alpha, sized: own?.dotScale !== undefined, rank: always ? 100 + (imp ?? 0) : imp ?? 99 });
     }
     // The most important first (they are named first where names crowd), then a steady order (the same every frame).
     return out.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity));
@@ -6988,17 +7167,20 @@ export class MapRenderer {
       ctx.globalAlpha = c.alpha;
       this.thingPictures.under(ctx, `city|${c.dot ?? cs.dotStyle}|${c.r.toFixed(2)}|${ink}|${cs.haloColor}|${c.capital ? 1 : 0}${c.icon ? `|${JSON.stringify(c.icon)}|${assetEpoch()}` : ''}`, fx, c.x, c.y, [size, size], u, (g) => { g.lineJoin = 'round'; this.cityMark(g, { ...c, x: 0, y: 0 }, ink, u); });
     }
+    for (const c of items) if (c.drawn && c.letters?.style.effects) this.castOwn(ctx, c.said, c.letters, c.tx, c.ty, c.size, c.align, 0, c.alpha, u);
     for (const c of items) {
       ctx.globalAlpha = c.alpha;
       const ink = c.color ?? cs.color;
       this.cityMark(ctx, c, ink, u);
       if (!c.drawn) continue;
+      if (c.box) this.lastNames.push({ on: 'entity', id: c.entity, x: (c.box[0] + c.box[2]) / 2, y: (c.box[1] + c.box[3]) / 2, w: c.box[2] - c.box[0], h: c.box[3] - c.box[1], angle: 0 });
+      if (c.letters) { this.writeOwn(ctx, c.said, c.letters, c.tx, c.ty, c.size, c.align, 0, c.alpha, u); continue; }
       ctx.font = cityFont(this.sizeNow(c.size), c.weight, cs.font);
       ctx.textAlign = c.align;
       ctx.textBaseline = 'middle';
-      if (cs.haloWidth > 0) { ctx.lineWidth = cs.haloWidth * u; ctx.strokeStyle = cs.haloColor; ctx.strokeText(c.name, c.tx, c.ty); }
+      if (cs.haloWidth > 0) { ctx.lineWidth = cs.haloWidth * u; ctx.strokeStyle = cs.haloColor; ctx.strokeText(c.said, c.tx, c.ty); }
       ctx.fillStyle = ink;
-      ctx.fillText(c.name, c.tx, c.ty);
+      ctx.fillText(c.said, c.tx, c.ty);
     }
     ctx.restore();
   }
@@ -7042,6 +7224,33 @@ export class MapRenderer {
           ctx.lineWidth = 1.6 * u; ctx.strokeStyle = cs.haloColor; ctx.stroke();
       }
     }
+  }
+
+  /** (D7008) The letters set for all cities' and all people's names (null: none, they are written as ever). */
+  private cityLetters: Partial<LabelStyle> | null = null;
+  private peopleLetters: Partial<LabelStyle> | null = null;
+
+  /** (D7008) The width at MEASURE_AT of a name in letters of its own, as it will be written. */
+  private ownWidth(ctx: CanvasRenderingContext2D, st: LabelStyle, said: string): number {
+    return this.textWidth(ctx, labelFont(st, MEASURE_AT), st.letterSpacing * MEASURE_AT, st.uppercase ? said.toLocaleUpperCase() : said);
+  }
+
+  /** (D7008) One name in letters of its own: `align` says which end of it x is; `angle` in degrees. */
+  private writeOwn(ctx: CanvasRenderingContext2D, said: string, l: OwnName, x: number, y: number, size: number, align: CanvasTextAlign, angle: number, alpha: number, u: number): void {
+    const st = l.style, text = st.uppercase ? said.toLocaleUpperCase() : said;
+    ctx.save();
+    ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    this.writeLabel(ctx, { text, lines: [], x, y, size, angle, style: alpha < 1 ? { ...st, opacity: st.opacity * alpha } : st }, l.edge === null ? null : l.edge * u, align);
+    ctx.restore();
+  }
+  /** (D7008) What it casts, under it. */
+  private castOwn(ctx: CanvasRenderingContext2D, said: string, l: OwnName, x: number, y: number, size: number, align: CanvasTextAlign, angle: number, alpha: number, u: number): void {
+    const st = l.style, w = (this.ownWidth(ctx, st, said) * this.sizeNow(size)) / MEASURE_AT, off = align === 'left' ? w / 2 : align === 'right' ? -w / 2 : 0, a = (angle * Math.PI) / 180;
+    const text = st.uppercase ? said.toLocaleUpperCase() : said, edge = l.edge === null ? null : l.edge * u;
+    ctx.save();
+    this.castName(ctx, { text, lines: [], x: x + off * Math.cos(a), y: y + off * Math.sin(a), size, angle, style: { ...st, opacity: st.opacity * alpha } }, u, [w / 2 + size * 0.4, size], `|${edge ?? ''}|${align}`,
+      (g, n) => { g.textAlign = align; this.writeLabel(g, { ...n, x: -off * Math.cos(a), y: -off * Math.sin(a) }, edge, align); });
+    ctx.restore();
   }
 
   private widths = new Map<string, number>();
@@ -7135,16 +7344,18 @@ export class MapRenderer {
     for (let i = 0; i < cities.length; i++) {
       const c = cities[i];
       if (!c.size) { c.drawn = false; continue; }
-      const w = (this.textWidth(ctx, cityFont(MEASURE_AT, c.weight, this.cityStyle.font), 0, c.name) * c.size) / MEASURE_AT, h = c.size, gap = c.r + 4 * (c.size / 17);
+      const st = c.letters?.style, w = ((st ? this.ownWidth(ctx, st, c.said) : this.textWidth(ctx, cityFont(MEASURE_AT, c.weight, this.cityStyle.font), 0, c.said)) * c.size) / MEASURE_AT, h = c.size, gap = c.r + 4 * (c.size / 17);
+      // (D7008: above and below, a name in letters of its own, or beside a dot of its own size, clears its dot.)
+      const up = st || c.sized ? Math.max(h * 0.8, c.r + h * 0.6) : h * 0.8, lo = up - h / 2, hi = up + h / 2;
       // (Every dot but the city's own, and any other dot at the very same place.)
       const own = dots[i];
       const options: Array<{ tx: number; ty: number; align: CanvasTextAlign; box: Box }> = [
         { tx: c.x + gap, ty: c.y, align: 'left', box: [c.x + gap, c.y - h / 2, c.x + gap + w, c.y + h / 2] },
         { tx: c.x - gap, ty: c.y, align: 'right', box: [c.x - gap - w, c.y - h / 2, c.x - gap, c.y + h / 2] },
-        { tx: c.x + gap * 0.6, ty: c.y - h * 0.8, align: 'left', box: [c.x + gap * 0.6, c.y - h * 1.3, c.x + gap * 0.6 + w, c.y - h * 0.3] },
-        { tx: c.x + gap * 0.6, ty: c.y + h * 0.8, align: 'left', box: [c.x + gap * 0.6, c.y + h * 0.3, c.x + gap * 0.6 + w, c.y + h * 1.3] },
-        { tx: c.x - gap * 0.6, ty: c.y - h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y - h * 1.3, c.x - gap * 0.6, c.y - h * 0.3] },
-        { tx: c.x - gap * 0.6, ty: c.y + h * 0.8, align: 'right', box: [c.x - gap * 0.6 - w, c.y + h * 0.3, c.x - gap * 0.6, c.y + h * 1.3] },
+        { tx: c.x + gap * 0.6, ty: c.y - up, align: 'left', box: [c.x + gap * 0.6, c.y - hi, c.x + gap * 0.6 + w, c.y - lo] },
+        { tx: c.x + gap * 0.6, ty: c.y + up, align: 'left', box: [c.x + gap * 0.6, c.y + lo, c.x + gap * 0.6 + w, c.y + hi] },
+        { tx: c.x - gap * 0.6, ty: c.y - up, align: 'right', box: [c.x - gap * 0.6 - w, c.y - hi, c.x - gap * 0.6, c.y - lo] },
+        { tx: c.x - gap * 0.6, ty: c.y + up, align: 'right', box: [c.x - gap * 0.6 - w, c.y + lo, c.x - gap * 0.6, c.y + hi] },
       ];
       const ok = options.find((o) => inFrame(o.box) && !hits(o.box, placed) && !hits(o.box, dotGrid, own) && (!fits || fits(o.box)));
       c.drawn = !!ok;
@@ -7260,25 +7471,34 @@ export class MapRenderer {
       }
       const drawn = mark(ctx, p, false);
       const r = drawn ? drawn.r : round;
+      // (D7008) Its name in letters of its own, or all people's.
+      const label = labelOf(e.style), said = saidBy(e.name, label), letters = ownName(personName(k), this.peopleLetters, label), size = 20 * k * u * (letters?.style.sizeScale ?? 1);
       ctx.font = `600 ${(20 * k * u).toFixed(1)}px "Segoe UI", Arial, sans-serif`;
       ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(e.name).width, th = 22 * k * u, gap = r + 5 * k * u;
+      const tw = letters ? (this.ownWidth(ctx, letters.style, said) * size) / MEASURE_AT : ctx.measureText(said).width, th = letters ? 1.1 * size : 22 * k * u, gap = r + 5 * k * u;
       const spots: Array<[number, number, CanvasTextAlign]> = [[p[0] + gap, p[1], 'left'], [p[0] - gap, p[1], 'right'], [p[0], p[1] - gap - th / 2, 'center'], [p[0], p[1] + gap + th / 2, 'center'],
         [p[0] + gap * 0.7, p[1] - gap * 0.7 - th / 2, 'left'], [p[0] + gap * 0.7, p[1] + gap * 0.7 + th / 2, 'left'], [p[0] - gap * 0.7, p[1] - gap * 0.7 - th / 2, 'right'], [p[0] - gap * 0.7, p[1] + gap * 0.7 + th / 2, 'right']];
       const boxOf = ([x, y, align]: [number, number, CanvasTextAlign]): [number, number, number, number] => { const x0 = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2; return [x0, y - th / 2, x0 + tw, y + th / 2]; };
       const free = (bx: [number, number, number, number]) => placed.every((q) => bx[2] <= q[0] || bx[0] >= q[2] || bx[3] <= q[1] || bx[1] >= q[3]);
       // (scale-15) Clear of the countries' and cities' names too, as the names of areas keep (D353); where there is no
       // such place the name is left out at this zoom (its marker stays), coming back closer in.
-      const spot = spots.find((sp) => free(boxOf(sp)) && !this.placedTexts?.hits(boxOf(sp)));
+      const spot = label?.hidden ? undefined : spots.find((sp) => { const b = boxOf(sp); return free(b) && !this.placedTexts?.hits(b) && !(letters ? this.otherNames : this.ownNames).hits(b); });
       this.lastCharacters.push({ entity: c.entity, name: e.name, x: p[0], y: p[1], lon: c.lon, lat: c.lat, moving: c.moving, r: r / u, icon: drawn?.icon ?? 'marker', angle: drawn?.angle ?? 0, mirror: drawn?.mirror ?? false, color, named: !!spot });
       if (!spot) continue;
-      placed.push(boxOf(spot));
+      const bx = boxOf(spot);
+      placed.push(bx);
+      this.lastNames.push({ on: 'entity', id: c.entity, x: (bx[0] + bx[2]) / 2, y: spot[1], w: tw, h: th, angle: 0 });
+      if (letters) {
+        if (letters.style.effects) this.castOwn(ctx, said, letters, spot[0], spot[1], size, spot[2], 0, 1, u);
+        this.writeOwn(ctx, said, letters, spot[0], spot[1], size, spot[2], 0, 1, u);
+        continue;
+      }
       ctx.textAlign = spot[2];
       ctx.lineWidth = 4 * k * u;
       ctx.strokeStyle = 'rgba(10,16,24,0.85)';
-      ctx.strokeText(e.name, spot[0], spot[1]);
+      ctx.strokeText(said, spot[0], spot[1]);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(e.name, spot[0], spot[1]);
+      ctx.fillText(said, spot[0], spot[1]);
     }
     ctx.restore();
   }
@@ -7421,23 +7641,29 @@ export class MapRenderer {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     // (D7002) What the names cast, under all of them.
-    for (const l of labels) {
-      const fx = l.drawn && l.style.effects ? this.fxNow(l.style.effects) : [];
-      if (!fx.length) continue;
-      const size = this.sizeNow(l.size), lines = l.lines.length ? l.lines : [l.text], { effects: _e, opacity, ...letters } = l.style;
+    for (const l of labels) if (l.drawn && l.style.effects) {
+      const size = this.sizeNow(l.size), lines = l.lines.length ? l.lines : [l.text];
       const wide = Math.max(...lines.map((x) => x.length)) * size * (1 + Math.max(0, l.style.letterSpacing)) * 0.5 + size, high = (lines.length * l.size * LINE_HEIGHT) / 2 + size * 0.4;
-      ctx.globalAlpha = opacity;
-      this.thingPictures.under(ctx, `name|${lines.join('/')}|${size.toFixed(1)}|${l.angle ?? 0}|${JSON.stringify(letters)}`, fx, l.x, l.y, l.angle ? [wide, wide] : [wide, high], u, (g) => {
-        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-        this.writeLabel(g, { ...l, x: 0, y: 0, style: { ...l.style, opacity: 1 } });
-      });
+      this.castName(ctx, l, u, [wide, high], '', (g, n) => { g.textAlign = 'center'; this.writeLabel(g, n); });
     }
     for (const l of labels) if (l.drawn) this.writeLabel(ctx, l); // (not drawn: no free place, see placeTexts)
     ctx.restore();
   }
 
-  /** One name, in its letters. */
-  private writeLabel(ctx: CanvasRenderingContext2D, l: LabelInfo): void {
+  /** (D7002) What a name casts, under it: `half`, how far it reaches from its place each way. */
+  private castName(ctx: CanvasRenderingContext2D, l: WrittenName, u: number, half: [number, number], more: string, write: (g: CanvasRenderingContext2D, l: WrittenName) => void): void {
+    const fx = l.style.effects ? this.fxNow(l.style.effects) : [];
+    if (!fx.length) return;
+    const lines = l.lines.length ? l.lines : [l.text], { effects: _e, opacity, ...letters } = l.style, wide = Math.max(...half);
+    ctx.globalAlpha = opacity;
+    this.thingPictures.under(ctx, `name|${lines.join('/')}|${this.sizeNow(l.size).toFixed(1)}|${l.angle ?? 0}|${JSON.stringify(letters)}${more}`, fx, l.x, l.y, l.angle ? [wide, wide] : half, u, (g) => {
+      g.textBaseline = 'middle'; g.lineJoin = 'round';
+      write(g, { ...l, x: 0, y: 0, style: { ...l.style, opacity: 1 } });
+    });
+  }
+
+  /** One name, in its letters. (D7008) `edge`: its outline in pixels (null: a share of its size); `align`: which end of it its place is. */
+  private writeLabel(ctx: CanvasRenderingContext2D, l: WrittenName, edge: number | null = null, align: CanvasTextAlign = 'center'): void {
     const st = l.style;
     const size = this.sizeNow(l.size);
     ctx.font = labelFont(st, size);
@@ -7449,12 +7675,12 @@ export class MapRenderer {
     // (D566) A label turned is drawn about its middle.
     const turned = !!l.angle;
     if (turned) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate((l.angle! * Math.PI) / 180); }
-    const x = (turned ? 0 : l.x) + spacing / 2, y0 = turned ? 0 : l.y;
+    const x = (turned ? 0 : l.x) + (align === 'center' ? spacing / 2 : align === 'right' ? spacing : 0), y0 = turned ? 0 : l.y;
     ctx.globalAlpha = st.opacity;
     lines.forEach((t, i) => {
       const y = y0 - ((lines.length - 1) * lh) / 2 + i * lh;
-      if (st.haloWidth > 0) {
-        ctx.lineWidth = Math.max(1, size * st.haloWidth);
+      if (edge === null ? st.haloWidth > 0 : edge > 0) {
+        ctx.lineWidth = edge ?? Math.max(1, size * st.haloWidth);
         ctx.strokeStyle = st.haloColor;
         ctx.strokeText(t, x, y);
       }
@@ -7556,8 +7782,17 @@ interface CityItem {
   weight: number; capital: boolean; alpha: number; rank: number;
   /** Its own dot and colour (D534), over the look of all cities; its own effects (D7002; none: all cities'). */
   dot?: string; color?: string; effects?: Effect[];
+  /** (D7008) What its name says, its letters where it has some of its own (or all cities have), and whether its dot has a size of its own. */
+  said: string; letters?: OwnName | null; sized?: boolean;
   /** (looks-8) Its own symbol or picture, drawn in place of the dot (as across, in design pixels times the unit). */
   icon?: CharacterIcon; iconAcross?: number;
+}
+
+/** (D7008) A stored style without its name's letters: what a picture kept of the shapes depends on. */
+function withoutName(style: string): string {
+  if (!style.includes('"label"')) return style;
+  const { label: _l, ...rest } = parseJSON<Record<string, unknown>>(style, {}) ?? {};
+  return JSON.stringify(rest);
 }
 
 const wornKept = new Map<string, Effect[] | undefined>();
@@ -7582,13 +7817,13 @@ function markerSizeOf(style: string | undefined): number {
   }
   return v;
 }
-const cityLooks = new Map<string, { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null>();
+const cityLooks = new Map<string, { dot?: string; dotSize?: number; dotScale?: number; nameSize?: number; colored?: boolean } | null>();
 /** A city's own look, from its style (D534; read once for each style text). */
-function cityLookOf(style: string | undefined): { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } | null {
+function cityLookOf(style: string | undefined): { dot?: string; dotSize?: number; dotScale?: number; nameSize?: number; colored?: boolean } | null {
   if (!style) return null;
   let v = cityLooks.get(style);
   if (v === undefined) {
-    try { v = (JSON.parse(style) as { cityLook?: { dot?: string; dotSize?: number; nameSize?: number; colored?: boolean } }).cityLook ?? null; } catch { v = null; }
+    try { v = (JSON.parse(style) as { cityLook?: { dot?: string; dotSize?: number; dotScale?: number; nameSize?: number; colored?: boolean } }).cityLook ?? null; } catch { v = null; }
     if (cityLooks.size > 4000) cityLooks.clear();
     cityLooks.set(style, v);
   }
@@ -7662,6 +7897,7 @@ const wakeSpan = (l: FrontLookOptions): number => l.wake * 0.35 * (l.wakeLong ??
 /** How many cells across a change's longer side its front's field may have (D136): the coarsest that suits its size on screen. */
 const FIELD_CELLS = [32, 48, 72, 108, 160];
 
+const NO_STATES = new Map<number, FaceState>(), START_OF_TIME: Instant = { day: -Infinity, ms: 0 };
 /** (D9003) The clock of the working view and of a film that shows changes as recorded: history's own dates. */
 const RECORDED_CLOCK: MoveClock = {
   key: 'recorded',
@@ -7669,7 +7905,41 @@ const RECORDED_CLOCK: MoveClock = {
   progressAt: (a, t) => (!a.transition || compare(a.end, a.t) <= 0 ? 1 : compare(t, a.t) < 0 ? -1 : Math.max(compare(t, a.end) < 0 ? 0 : 1, diffMs(a.t, t) / Math.max(1, diffMs(a.t, a.end)))),
   lengthKey: (a) => `h${a.end.day}:${a.end.ms}`,
   whenAt: (a, raw) => addMs(a.t, Math.round(raw * diffMs(a.t, a.end))),
+  flows: (p, n) => !!p.transition && !!n.transition && compare(p.end, p.t) > 0 && compare(n.end, n.t) > 0 && compare(p.end, n.t) === 0,
 };
+
+/**
+ * (D9006) The changes under way eased as parts of their runs: a step whose advance goes straight on eases only where
+ * its run sets off or comes to rest (border-moves.ts `pacedEase`). New work with an advancing front only.
+ */
+function pacedStates(engine: Engine, spaceId: string, layerId: string, states: Map<number, FaceState>, changing: number[], sig: string, clock: MoveClock): { states: Map<number, FaceState>; sig: string; clock: MoveClock; paced: string[] } {
+  if (!clock.flows) return { states, sig, clock, paced: [] };
+  const as = new Map<string, CompiledTransition | null>(), flows = clock.flows;
+  const base = (a: Assignment) => clock.specOf(a);
+  const fronted = (a: Assignment | null): boolean => { const sp = a && base(a); return !!sp && sp.style === 'border' && inTurn(sp.inTurn); };
+  const pace = (a: Assignment, sp: CompiledTransition | null): CompiledTransition | null => {
+    if (!sp || sp.style !== 'border' || !inTurn(sp.inTurn) || sp.easing !== 'smooth') return sp;
+    const k = `${a.effectId}|${a.value ?? ''}`;
+    let got = as.get(k);
+    if (got === undefined) {
+      const next = engine.stepAfter(spaceId, layerId, a), prev = engine.stepBefore(spaceId, layerId, a);
+      const e = pacedEase(sp.easing, !!prev && fronted(prev) && flows(prev, a), !!next && fronted(next) && flows(a, next));
+      got = e === sp.easing ? null : { ...sp, easing: e };
+      as.set(k, got);
+    }
+    return got ?? sp;
+  };
+  let out: Map<number, FaceState> | null = null;
+  const paced = new Set<string>();
+  for (const f of changing) {
+    const st = states.get(f), a = st?.assignment, was = st?.transition;
+    if (!a || !was) continue;
+    const sp = pace(a, was.spec);
+    if (sp && sp !== was.spec) { (out ??= new Map(states)).set(f, { ...st, transition: { ...was, spec: sp } }); paced.add(a.effectId); }
+  }
+  // (The clock answers for every change alike, also one not under way in this picture: a move that leans on it asks.)
+  return { states: out ?? states, sig: out ? `${sig}|pace:${[...paced].sort().join(',')}` : sig, clock: { ...clock, key: `${clock.key}|paced`, specOf: (a) => pace(a, base(a)) }, paced: [...paced] };
+}
 
 /** (D9003) A clock whose recorded changes move as a look says (see `movedStates`). */
 function movedClock(clock: MoveClock, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null, sig: string): MoveClock {

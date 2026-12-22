@@ -65,11 +65,13 @@ const cache = new WeakMap<object, { g: EntityGroupRow | undefined; out: unknown 
  * elevation and effects, is merged where the layer's look is known: country-look.ts lookFor.) The same row when its
  * group sets none of these; kept per row, rows being replaced, never changed.
  */
-export function withGroupLooks<E extends Looked>(e: E, g: EntityGroupRow | undefined): E {
+export function withGroupLooks<E extends Looked & { type_id?: string }>(e: E, g: EntityGroupRow | undefined): E {
   if (!g || !e.group_id) return e;
   const kept = cache.get(e);
   if (kept && kept.g === g) return kept.out as E;
   const gs = groupStyle(g);
+  // (D7008) A group's lettering is that of its countries' names: its cities and people keep their own.
+  if (gs.label && (e.type_id === 'settlement' || e.type_id === 'character')) delete gs.label;
   let out: E = e;
   if (gs.colorMembers || gs.fill || gs.label) {
     const own = parseJSON<EntityStyle>(e.style || '{}', {}) ?? {};
@@ -83,7 +85,7 @@ export function withGroupLooks<E extends Looked>(e: E, g: EntityGroupRow | undef
 }
 
 /** An entity of the world as it is drawn: with its group's looks (D237). */
-export function lookedEntity<E extends Looked>(world: World, e: E): E {
+export function lookedEntity<E extends Looked & { type_id?: string }>(world: World, e: E): E {
   return e.group_id ? withGroupLooks(e, world.get('entity_group', e.group_id)) : e;
 }
 

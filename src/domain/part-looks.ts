@@ -6,6 +6,7 @@ import type { Tx, World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { cityStyle, generalLabelStyle, run, type CommandResult } from './commands.ts';
 import { groupStyle } from './group-looks.ts';
+import { cityNamesSize, citySizes, nameSeen, peopleLabel } from './name-looks.ts';
 import { countryLookOf, effectListOf, layerLookOf, type CountryLook, type LookPreset } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, type BorderStyle } from '../render-engine/border-look.ts';
 import { LABEL_PLACE_KEYS, resolveLabelStyle } from '../render-engine/label-style.ts';
@@ -16,7 +17,7 @@ export type LookedKind = 'country' | 'city' | 'person' | 'area' | 'line' | 'poin
 /** A look: each part it holds, with its settings by name ("width", "fill.asset", "glow:0.size"). One not said is left as each thing has it. */
 export interface PartLook { parts: Record<string, Settings> }
 /** The things that wear such looks; `layer`: the one whose looks a country without its own is drawn with. */
-export type Looked = 'entity' | 'group' | 'layer' | 'feature' | 'names' | 'cities';
+export type Looked = 'entity' | 'group' | 'layer' | 'feature' | 'names' | 'cities' | 'people';
 type Obj = Record<string, unknown>;
 const plain = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -35,30 +36,33 @@ interface Part {
 const key = (n: string, def?: unknown, ...at: string[]) => ({ n, at: at.length ? at : [n], def });
 const COLOUR: Part = { name: 'Colour' }, FX: Part = { name: 'Effects', effects: ['look', 'effects'] }, FX_OWN: Part = { name: 'Effects', effects: ['effects'] };
 const ICON = { at: 'icon', prefix: 'icon', defs: { set: '', asset: '', look: 'plain', size: 1, turn: 'auto' } };
+/** (D7008) A name's letters, of whatever kind: each setting alone; its text and its place are its own. */
+const NAME: Part = { name: 'Name', open: { at: 'label', but: ['text', 'effects', ...LABEL_PLACE_KEYS] }, effects: ['label', 'effects'] }, NAME_SHOWN: Part = { ...NAME, keys: [key('showName')] };
 /** What each kind of thing's look can hold, in the order of the panel's strip. */
 export const PARTS: Record<LookedKind, Record<string, Part>> = {
   country: {
     fill: { name: 'Fill', keys: [key('opacity', undefined, 'look', 'opacity')], whole: { at: 'fill', prefix: 'fill', defs: { kind: '', asset: '', fit: 'fill', pieces: 'auto', gapKm: 500, tileSize: 120, play: 'loop', speed: 1, start: 0, off: false } } },
     border: { name: 'Border', border: 'border' }, coast: { name: 'Coast', border: 'coast' },
     effects: { ...FX, keys: [key('elevation', undefined, 'look', 'elevation')] },
-    name: { name: 'Name', open: { at: 'label', but: ['text', 'effects', ...LABEL_PLACE_KEYS] }, effects: ['label', 'effects'] }, colour: COLOUR,
+    name: NAME, colour: COLOUR,
   },
   city: {
-    dot: { name: 'Dot', keys: [key('dot', 'all', 'cityLook', 'dot'), key('dotSize', 1, 'cityLook', 'dotSize'), key('alwaysShown', false)] }, effects: FX,
-    name: { name: 'Name', keys: [key('nameSize', 1, 'cityLook', 'nameSize')] }, symbol: { name: 'Symbol', whole: ICON }, colour: COLOUR,
+    dot: { name: 'Dot', keys: [key('dot', 'all', 'cityLook', 'dot'), key('dotScale', undefined, 'cityLook', 'dotScale'), key('alwaysShown', false)] }, effects: FX,
+    name: NAME, symbol: { name: 'Symbol', whole: ICON }, colour: COLOUR,
   },
-  person: { marker: { name: 'Marker', keys: [key('markerSize', 1)], whole: ICON }, effects: FX, route: { name: 'Route', keys: [key('route', '')] }, colour: COLOUR },
-  area: { line: { name: 'Line', keys: [key('width'), key('dash')] }, fill: { name: 'Fill', keys: [key('fillOpacity'), key('hatch')] }, effects: FX_OWN, name: { name: 'Name', keys: [key('showName')] }, colour: COLOUR },
-  line: { line: { name: 'Line', keys: [key('look'), key('width'), key('dash')] }, ends: { name: 'Ends and marks', keys: [key('arrow'), key('teeth'), key('flow'), key('flowSpeed')] }, effects: FX_OWN, name: { name: 'Name', keys: [key('showName')] }, colour: COLOUR },
-  point: { symbol: { name: 'Symbol', keys: [key('symbol'), key('size')] }, effects: FX_OWN, name: { name: 'Name', keys: [key('showName')] }, colour: COLOUR },
+  person: { marker: { name: 'Marker', keys: [key('markerSize', 1)], whole: ICON }, effects: FX, name: NAME, route: { name: 'Route', keys: [key('route', '')] }, colour: COLOUR },
+  area: { line: { name: 'Line', keys: [key('width'), key('dash')] }, fill: { name: 'Fill', keys: [key('fillOpacity'), key('hatch')] }, effects: FX_OWN, name: NAME_SHOWN, colour: COLOUR },
+  line: { line: { name: 'Line', keys: [key('look'), key('width'), key('dash')] }, ends: { name: 'Ends and marks', keys: [key('arrow'), key('teeth'), key('flow'), key('flowSpeed')] }, effects: FX_OWN, name: NAME_SHOWN, colour: COLOUR },
+  point: { symbol: { name: 'Symbol', keys: [key('symbol'), key('size')] }, effects: FX_OWN, name: NAME_SHOWN, colour: COLOUR },
 };
-/** The parts of it that a layer, all names, all cities can wear (a layer of areas, lines or points: all but the name). */
-const FEWER: Record<string, string[]> = { group: ['fill', 'border', 'coast', 'effects', 'name', 'colour'], layer: ['border', 'coast', 'effects'], names: ['name'], cities: ['dot', 'effects', 'name'] };
+/** The parts of it that a group, a layer of countries, all names, all cities, all people can wear. */
+const FEWER: Record<string, string[]> = { group: ['fill', 'border', 'coast', 'effects', 'name', 'colour'], layer: ['border', 'coast', 'effects'], names: ['name'], cities: ['dot', 'effects', 'name'], people: ['name'] };
+/** What is of a whole kind: where it is kept, whose looks it wears, its name. */
+const WHOLE: Record<string, { meta: string; kind: LookedKind; one: string; all: string }> = { names: { meta: 'label_style', kind: 'country', one: 'every name', all: 'All names' }, cities: { meta: 'city_style', kind: 'city', one: 'every city', all: 'All cities' }, people: { meta: 'people_style', kind: 'person', one: 'every person', all: 'All people' } };
 
 /** Which kind of look a thing can wear (null: none). */
 export function lookedKind(w: World, at: Wearer): LookedKind | null {
-  if (at.on === 'names') return 'country';
-  if (at.on === 'cities') return 'city';
+  if (WHOLE[at.on]) return WHOLE[at.on].kind;
   if (at.on === 'group') return w.get('entity_group', at.id) ? 'country' : null;
   if (at.on === 'entity') { const t = w.get('entity', at.id)?.type_id; return t === 'polity' || t === 'faction' ? 'country' : t === 'settlement' ? 'city' : t === 'character' ? 'person' : null; }
   const k = at.on === 'feature' ? w.get('layer', w.get('feature', at.id)?.layer_id ?? '')?.kind : at.on === 'layer' ? w.get('layer', at.id)?.kind : undefined;
@@ -69,7 +73,7 @@ export function partsFor(w: World, at: Wearer): string[] {
   const kind = lookedKind(w, at);
   if (!kind) return [];
   const all = Object.keys(PARTS[kind]);
-  return at.on === 'layer' && kind !== 'country' ? all.filter((p) => p !== 'name') : FEWER[at.on] ? all.filter((p) => FEWER[at.on].includes(p)) : all;
+  return at.on === 'layer' && kind !== 'country' ? all : FEWER[at.on] ? all.filter((p) => FEWER[at.on].includes(p)) : all;
 }
 
 // ---- Effects as settings by name: which there are, in their order ("fx"), and each one's ("glow:0.size")
@@ -102,10 +106,14 @@ function styleOf(row: { style?: string } | undefined): Obj {
 /** What a thing keeps its looks in, as a country's or a city's own style is laid out: a layer's and those of all names and cities are told in the same words. */
 function styleAs(w: World, at: Wearer): Obj {
   if (at.on === 'names') return { label: generalLabelStyle(w) };
-  if (at.on === 'cities') { const c = cityStyle(w); return { cityLook: { dot: c.dotStyle === 'map' ? 'all' : c.dotStyle, dotSize: c.dotSize, nameSize: c.nameSize }, ...(c.effects ? { look: { effects: c.effects } } : {}) }; }
-  const st = styleOf(rowOf(w, at));
-  if (at.on !== 'layer' || !plain(st.borders)) return st;
-  return { ...st, border: st.borders.between ?? undefined, coast: st.borders.coast ?? undefined };
+  if (at.on === 'cities') { const c = cityStyle(w), size = cityNamesSize(c); return { cityLook: { dot: c.dotStyle === 'map' ? 'all' : c.dotStyle, ...(c.dotSize !== 1 ? { dotScale: c.dotSize } : {}) }, ...(c.effects ? { look: { effects: c.effects } } : {}), ...(c.label || size !== 1 ? { label: { ...c.label, ...(size !== 1 || c.label?.sizeScale !== undefined ? { sizeScale: size } : {}) } } : {}) }; }
+  if (at.on === 'people') return { label: peopleLabel(w) };
+  return told(w, at, styleOf(rowOf(w, at)));
+}
+/** A stored style in those words: a layer's borders, and a city's sizes as they are seen. */
+function told(w: World, at: Wearer, st: Obj): Obj {
+  if (at.on === 'layer') return bordersAs(st);
+  return at.on === 'entity' && plain(st.cityLook) ? citySizes(cityStyle(w), st) : st;
 }
 const deep = (o: Obj, at: string[]): unknown => { let v: unknown = o; for (const k of at) v = plain(v) ? v[k] : undefined; return v; };
 
@@ -143,7 +151,8 @@ export function partSeen(w: World, at: Wearer, part: string): Settings {
   if (at.on === 'feature' || at.on === 'layer' && kind !== 'country') {
     const layer = at.on === 'feature' ? w.get('layer', (row as { layer_id?: string } | undefined)?.layer_id ?? '') : undefined, k = kind as FeatureKind, below = at.on === 'feature' ? layer?.style : row?.style, mine = at.on === 'feature' ? row?.style : undefined;
     if (part === 'colour') return { color: featureColor(k, below, mine, w.get('entity', (row as { entity_id?: string } | undefined)?.entity_id ?? '')?.color) };
-    return settingsAt(featureStyle(k, below, mine) as Obj, p) ?? (p.effects ? { fx: '' } : {});
+    const seen = settingsAt(featureStyle(k, below, mine) as Obj, p) ?? (p.effects && !p.open ? { fx: '' } : {});
+    return p.open && Object.keys(seen).every((n) => n === 'showName') ? { ...plainLetters(w, at), ...seen } : seen;
   }
   if (own) return own;
   if (part === 'colour') return { color: row?.color ?? cityStyle(w).color };
@@ -151,10 +160,16 @@ export function partSeen(w: World, at: Wearer, part: string): Settings {
   if (kind === 'country' && at.on === 'entity' && part === 'effects') return settingsAt({ look: layerBase(w, at.layer) }, p)!;
   if (part === 'fill') return { opacity: (at.on === 'entity' ? layerBase(w, at.layer) : null)?.opacity ?? 1 };
   // (Letters none of its own: as they are written, so that those given the look are written alike.)
+  if (p.open && kind !== 'country') return plainLetters(w, at);
   if (p.open) { const all = generalLabelStyle(w), from = group(w, at)?.label, fx = (from as Obj | undefined)?.effects ?? all.effects; return settingsAt({ label: { ...resolveLabelStyle(all, from), ...(fx ? { effects: fx } : {}) } }, p) ?? {}; }
   if (part === 'effects') return settingsAt({ look: { effects: kind === 'city' ? cityStyle(w).effects ?? [] : [] } }, p)!;
   // (All settings that have a usual value, at it.)
   return Object.fromEntries((p.keys ?? []).filter((k) => k.def !== undefined).map((k) => [k.n, k.def]));
+}
+/** The letters of a name with none of its own, for a look: how it is written and how large; its font and outline as all of its kind until said. */
+function plainLetters(w: World, at: Wearer): Settings {
+  const s = nameSeen(w, WHOLE[at.on] ? { table: at.on as 'cities', ids: [] } : { table: at.on as 'entity', ids: [at.id] }), all = at.on === 'entity' ? (lookedKind(w, at) === 'city' ? cityStyle(w).label : peopleLabel(w)) : undefined;
+  return { italic: s.italic, uppercase: s.uppercase, letterSpacing: s.letterSpacing, sizeScale: s.sizeScale, color: s.color, ...settingsAt({ label: all }, NAME) };
 }
 const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = id ? w.get('entity_group', id) : undefined; return g && groupStyle(g); };
 
@@ -195,7 +210,7 @@ function withPart(st: Obj, p: Part, s: Settings | null, base: () => CountryLook,
   }
   if (p.open) {
     const { at, but } = p.open, had = plain(out[at]) ? out[at] as Obj : {}, stays = Object.fromEntries(Object.entries(had).filter(([k]) => but.includes(k)));
-    const to = { ...stays, ...Object.fromEntries(Object.entries(s ?? {}).filter(([k, v]) => k !== 'fx' && !k.includes(':') && v !== undefined && v !== null)) };
+    const to = { ...stays, ...Object.fromEntries(Object.entries(s ?? {}).filter(([k, v]) => k !== 'fx' && !k.includes(':') && !p.keys?.some((x) => x.n === k) && v !== undefined && v !== null)) };
     if (Object.keys(to).length) out[at] = to; else delete out[at];
   }
   return out;
@@ -215,18 +230,19 @@ function setNow(tx: Tx): number {
 
 const marksIn = (st: Obj): Record<string, string> => (plain(st.wears) ? st.wears as Record<string, string> : {});
 /** The looks a thing bears the mark of, by part; also of looks no longer there. */
-const marksOf = (w: World, at: Wearer): Record<string, string> => (at.on === 'names' || at.on === 'cities' ? usual(w)[at.on] ?? {} : marksIn(styleOf(rowOf(w, at))));
+const marksOf = (w: World, at: Wearer): Record<string, string> => (WHOLE[at.on] ? usual(w)[at.on] ?? {} : marksIn(styleOf(rowOf(w, at))));
 
 function writePart(tx: Tx, at: Wearer, part: string, s: Settings | null, look: string | null, quiet?: boolean): void {
   const w = tx.world, kind = lookedKind(w, at), p = kind && PARTS[kind][part];
   if (!p || !partsFor(w, at).includes(part)) return;
   const marks = marksOf(w, at), { [part]: was, ...others } = marks, wears = look ? { ...others, [part]: look } : others;
   const now = partOf(w, at, part), change = JSON.stringify(sorted(now)) !== JSON.stringify(sorted(s && Object.keys(s).length ? s : null));
-  if (at.on === 'names' || at.on === 'cities') {
+  if (WHOLE[at.on]) {
     if (change) {
-      const next = withPart(styleAs(w, at), p, s, () => ({ elevation: 0, opacity: 1, effects: [] }), 0), c = next.cityLook as { dot?: string; dotSize?: number; nameSize?: number } | undefined, fx = (next.look as Obj | undefined)?.effects;
-      const { effects: _e, ...plainCity } = cityStyle(w);
-      put(tx, at.on === 'names' ? 'label_style' : 'city_style', at.on === 'names' ? (next.label ?? {}) as Obj : { ...plainCity, dotStyle: c?.dot && c.dot !== 'all' ? c.dot : 'map', dotSize: c?.dotSize ?? 1, nameSize: c?.nameSize ?? 1, ...(Array.isArray(fx) && fx.length ? { effects: fx } : {}) });
+      const next = withPart(styleAs(w, at), p, s, () => ({ elevation: 0, opacity: 1, effects: [] }), 0), c = next.cityLook as { dot?: string; dotScale?: number } | undefined, fx = (next.look as Obj | undefined)?.effects, label = plain(next.label) && Object.keys(next.label).length ? next.label : undefined;
+      const { effects: _e, label: _l, ...plainCity } = cityStyle(w);
+      put(tx, WHOLE[at.on].meta, at.on === 'names' ? label ?? {} : at.on === 'people' ? (label ? { label } : {})
+        : { ...plainCity, dotStyle: c?.dot && c.dot !== 'all' ? c.dot : 'map', dotSize: c?.dotScale ?? 1, nameSize: 1, ...(Array.isArray(fx) && fx.length ? { effects: fx } : {}), ...(label ? { label } : {}) });
     }
     if (was !== wears[part]) put(tx, USUAL, { ...usual(w), [at.on]: wears });
     return;
@@ -248,6 +264,8 @@ function writePart(tx: Tx, at: Wearer, part: string, s: Settings | null, look: s
     } else {
       // (Of two neighbours' borders the one given last is drawn; one that only takes a look for what it had stays where it was.)
       const set = p.border ? Number((had[p.border] as Obj | undefined)?.set) || 0 : 0;
+      // (A city's size set before D7008 is moved, with the part it is in.)
+      if (kind === 'city' && at.on === 'entity' && (part === 'name' || part === 'dot') && plain(st.cityLook)) { const { [part === 'name' ? 'nameSize' : 'dotSize']: _old, ...rest } = st.cityLook; if (Object.keys(rest).length) st.cityLook = rest; else delete st.cityLook; }
       st = withPart(st, p, s, () => (at.on === 'entity' && kind === 'country' ? layerBase(w, at.layer) : { elevation: 0, opacity: 1, effects: [] }), p.border && s ? (quiet || (now && look && was === look) ? set : setNow(tx)) : set);
     }
   }
@@ -276,6 +294,8 @@ function kindOf(id: LookedKind): LookKind<PartLook> {
       if (!plain(parts)) return null;
       const out: PartLook = { parts: {} };
       for (const p of Object.keys(PARTS[id])) if (plain(parts[p])) out.parts[p] = Object.fromEntries(Object.entries(parts[p] as Obj).filter(([, x]) => x !== undefined));
+      // (A look of cities made before D7008: its sizes, beside all cities' then, are what they say now.)
+      if (id === 'city') for (const [p, old, now] of [['dot', 'dotSize', 'dotScale'], ['name', 'nameSize', 'sizeScale']]) { const x = out.parts[p]; if (x && old in x) { const { [old]: v, ...rest } = x; out.parts[p] = v === 1 || now in rest ? rest : { ...rest, [now]: v }; } }
       return parted(out).length ? out : null;
     },
     settings: (v) => Object.fromEntries(Object.entries(v.parts).flatMap(([p, s]) => Object.entries(s).map(([k, x]) => [`${p}/${k}`, x]))),
@@ -288,7 +308,7 @@ function kindOf(id: LookedKind): LookKind<PartLook> {
     only: (v, part) => ({ parts: v.parts[part] ? { [part]: v.parts[part] } : {} }),
     takes: (w, at) => (lookedKind(w, at) === id ? partsFor(w, at) : []),
     // (A picture or a symbol is replaced whole, the letters of a name, and effects with their order: nothing of the one there stays with it. Whether a name shows is each one's own.)
-    apart: (n) => { const [p, k] = n.split('/'), whole = PARTS[id][p]?.whole?.prefix; if (PARTS[id][p]?.open) return k === 'hidden' ? null : `${p}/`; return whole && k.startsWith(`${whole}.`) ? `${p}/${whole}.` : k === 'fx' || k.includes(':') ? `${p}/fx` : null; },
+    apart: (n) => { const [p, k] = n.split('/'), whole = PARTS[id][p]?.whole?.prefix; if (PARTS[id][p]?.open) return k === 'hidden' || k === 'showName' ? null : `${p}/`; return whole && k.startsWith(`${whole}.`) ? `${p}/${whole}.` : k === 'fx' || k.includes(':') ? `${p}/fx` : null; },
     marked(w) {
       const out: Array<{ at: Wearer; look: string }> = [];
       const from = (on: Looked, ids: Iterable<[string, Record<string, string>]>) => { for (const [i, marks] of ids) for (const [part, look] of Object.entries(marks)) if (look) out.push({ at: { on, id: i, part }, look }); };
@@ -298,12 +318,12 @@ function kindOf(id: LookedKind): LookKind<PartLook> {
       if (id === 'country' || id === 'city' || id === 'person') from('entity', mine('entity', rows('entity'))); else from('feature', mine('feature', rows('feature')));
       if (id === 'country') from('group', rows('entity_group'));
       if (id !== 'city' && id !== 'person') from('layer', mine('layer', rows('layer')));
-      if (id === 'country' || id === 'city') { const u = usual(w)[id === 'country' ? 'names' : 'cities']; if (u) from(id === 'country' ? 'names' : 'cities', [['', u]]); }
+      for (const on of Object.keys(WHOLE) as Looked[]) if (WHOLE[on].kind === id && usual(w)[on]) from(on, [['', usual(w)[on]]]);
       return out;
     },
-    read: (w, at) => (at.part && (at.on === 'names' || at.on === 'cities' || rowOf(w, at)) ? { parts: { [at.part]: partOf(w, at, at.part) ?? {} } } : null),
+    read: (w, at) => (at.part && (WHOLE[at.on] || rowOf(w, at)) ? { parts: { [at.part]: partOf(w, at, at.part) ?? {} } } : null),
     write(tx, at, v, look, quiet) { if (at.part) writePart(tx, at, at.part, v ? v.parts[at.part] ?? {} : null, look, quiet); },
-    nameOf: (w, at) => (at.on === 'names' ? 'every name' : at.on === 'cities' ? 'every city' : `"${rowOf(w, at)?.name || 'Unnamed'}"`),
+    nameOf: (w, at) => (WHOLE[at.on] ? WHOLE[at.on].one : `"${rowOf(w, at)?.name || 'Unnamed'}"`),
     words: (n) => kindWords(id, n),
     ...(id === 'country' ? { saved: savedLooks, forget } : {}),
   };
@@ -344,7 +364,7 @@ export function wornIn(w: World, at: Wearer, part: string): { look: NamedLook<Pa
 export function bareParts(w: World, at: Wearer[], parts: string[], name: string): CommandResult {
   return run(w, `${at.length === 1 ? nameOfThing(w, at[0]) : `${at.length} ${kindWords(lookedKind(w, at[0]) ?? '', at.length)}`}: ${name}`, (tx) => { for (const a of at) for (const p of parts) writePart(tx, a, p, null, null); });
 }
-const nameOfThing = (w: World, at: Wearer) => (at.on === 'names' ? 'All names' : at.on === 'cities' ? 'All cities' : `"${rowOf(w, at)?.name || 'Unnamed'}"`);
+const nameOfThing = (w: World, at: Wearer) => (WHOLE[at.on] ? WHOLE[at.on].all : `"${rowOf(w, at)?.name || 'Unnamed'}"`);
 /** A thing's own row as it stands, and one put back so (a look in hand pressed a second time). */
 export interface ThingRow { on: string; row: Record<string, unknown> }
 export const thingRows = (w: World, at: Wearer): ThingRow[] => { const row = rowOf(w, at); return row ? [{ on: at.on, row: { ...row } as Record<string, unknown> }] : []; };
@@ -377,10 +397,10 @@ export function tidied(w: World, r: CommandResult): CommandResult {
     if (!on || !b || !d.after || !b.style?.includes('"wears"') || seen.has(`${on}${b.id}`)) continue;
     seen.add(`${on}${b.id}`);
     const kind = lookedKind(w, { on, id: b.id });
-    if (kind) for (const part of Object.keys(marksIn(styleOf(b)))) if (part !== 'colour' && PARTS[kind][part] && settingsAt(on === 'layer' ? bordersAs(styleOf(b)) : styleOf(b), PARTS[kind][part]) && !partOf(w, { on, id: b.id }, part)) off.push({ on, id: b.id, part });
+    if (kind) for (const part of Object.keys(marksIn(styleOf(b)))) if (part !== 'colour' && PARTS[kind][part] && settingsAt(told(w, { on, id: b.id }, styleOf(b)), PARTS[kind][part]) && !partOf(w, { on, id: b.id }, part)) off.push({ on, id: b.id, part });
   }
   for (const d of r.diffs) {
-    const k = d.table === 'meta' ? ({ label_style: 'names', city_style: 'cities' } as const)[(d.before as { key?: string } | null)?.key ?? ''] : undefined;
+    const k = d.table === 'meta' ? ({ label_style: 'names', city_style: 'cities', people_style: 'people' } as const)[(d.before as { key?: string } | null)?.key ?? ''] : undefined;
     if (k) for (const part of Object.keys(marksOf(w, { on: k, id: '' }))) if (!partOf(w, { on: k, id: '' }, part)) off.push({ on: k, id: '', part });
   }
   if (!off.length) return r;
@@ -409,7 +429,7 @@ export function standIn(w: World, look: NamedLook<PartLook>): { world: World; at
 /** How many things wear a look, in words: "9 countries", "all names". */
 export function wornWords(w: World, l: NamedLook): string {
   const all = wearersOf(w, l.id), n = all.filter((a) => a.on === 'entity' || a.on === 'feature').length, others = all.filter((a) => a.on !== 'entity' && a.on !== 'feature');
-  const more = others.map((a) => (a.on === 'names' ? 'all names' : a.on === 'cities' ? 'all cities' : a.on === 'group' ? `the group ${w.get('entity_group', a.id)?.name}` : `the layer ${w.get('layer', a.id)?.name}`));
+  const more = others.map((a) => (WHOLE[a.on] ? WHOLE[a.on].all.toLowerCase() : a.on === 'group' ? `the group ${w.get('entity_group', a.id)?.name}` : `the layer ${w.get('layer', a.id)?.name}`));
   return [...(n || !more.length ? [n ? `${n} ${kindWords(l.kind, n)}` : 'none'] : []), ...more].join(', ');
 }
 export type { BorderStyle };

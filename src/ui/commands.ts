@@ -29,6 +29,7 @@ import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
 import { copyLook, pasteLook, lookCopied, copyThing, pasteThing, lookThing, framable, frameThing, designNext } from './looks-stage.ts';
 import { changeSubject } from './change-stage.ts';
+import { strikeSubject } from './strike-stage.ts';
 import { arrangementsOf, applyArrangement, keepArrangementAsked } from './shell/arrangements.ts';
 import { sideColumn } from './shell/Dock.tsx';
 import { guide, guiding } from './plan/guide.ts';
@@ -184,7 +185,7 @@ export const COMMANDS: Command[] = [
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
   { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)), run: (s) => { if (lookThing(s)) copyThing(); else copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
   { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)) && !!lookCopied(), run: (s) => { if (lookThing(s) || manyChosen()) pasteThing(); else pasteLook(politicalChosen(s)); } },
-  { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && (framable(s.world, s.selection) || !!changeSubject(s)), run: (s) => s.set(changeSubject(s) ? { changeOnMap: !s.changeOnMap } : { stageAlone: !s.stageAlone }) },
+  { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && (framable(s.world, s.selection) || !!changeSubject(s) || !!strikeSubject(s)), run: (s) => s.set(changeSubject(s) || strikeSubject(s) ? { changeOnMap: !s.changeOnMap } : { stageAlone: !s.stageAlone }) },
   { id: 'stage-frame', name: 'Frame what is designed', shortcut: 'F', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: () => { frameThing('middle'); } },
   { id: 'design-next', name: 'Looks of the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },
   { id: 'design-previous', name: 'Looks of the country before', shortcut: '[', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(-1) },
@@ -475,7 +476,7 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Ctrl+drag a panel\'s tab', 'Float the panel over the map'],
   // (shell-81) The menus from the keyboard.
   ['Alt+letter', 'Open a menu of the bar (Alt+F File, Alt+E Edit, Alt+V View…); the arrows move, Enter chooses'],
-  ['Alt+← and Alt+→', 'Back to the page a jump (↗) came from, and forward again; the mouse\'s Back and Forward buttons too'],
+  ['Alt+← and Alt+→', 'Back through what you opened (things, rooms, maps, with their dates), and forward again; the mouse\'s Back and Forward buttons too'],
   // (citybuild-40) A flat or city map's own keys.
   ['I', 'Flat and city maps: pick up the kind of the thing under the pointer (its tool comes in hand)'],
   ['R, Shift+R', 'Flat and city maps: turn the stamp held'],

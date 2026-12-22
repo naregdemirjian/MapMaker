@@ -58,7 +58,7 @@ def dust3(P, z, K, box, N=None, kids=None, log=print):
     X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y)
     rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2)
     out *= (P['mpar'] / k / cellpc ** 2 * K['kappa']) / (2 * ZH / NZ) * rich[None]
-    out *= (1 - np.exp(-(R / K['mid_dust_r']) ** 4))[None]               # the gas ring inside the bar (an 'eye') is not drawn
+    out *= (1 - np.exp(-(R / K['mid_dust_r']) ** K.get('mid_dust_p', 4)))[None]               # the gas ring inside the bar (an 'eye') is not drawn
     log('dust %.0f s' % (time.time() - t0))
     return out.astype(np.float32), sig.astype(np.float32)
 

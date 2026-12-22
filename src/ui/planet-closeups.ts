@@ -20,6 +20,7 @@ import { FADE_MS, shownOf, share, within } from '../terrain/detail-cache.ts';
 import { planetPipeline, simParams, simFoundation } from './planet-engine.ts';
 import { RELIEF_VERSION, reliefQuickSteps, topMade } from './planet-relief.ts';
 import { Api } from './api.ts';
+import { wearsColours } from './mapcolour-sim.ts';
 
 /** A planet's close-ups (`key`: the planet's, D287): in memory, and kept by the service. */
 export function serviceStore(key: string, memory: CloseStore = memoryStore()): CloseStore {
@@ -190,7 +191,8 @@ let drawn: Array<{ grid: DetailGrid; since: number; whose: string }> = [];
 export function closeUpStack(def: PlanetDefinition, m: ReliefMap, view: Bounds, level: number | null, roomOf: (margin: number) => Bounds | null, onChange: () => void, start: boolean, cover: CoverPicture | null, fine: boolean, base: () => DetailGrid | null, now: number): CloseUpStack | null {
   // (D352: with the land's fine pattern or without, as the map shows it.)
   const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern, whose = `${key}|${coloured}|${grain}`;
-  const mine = [...grids.values()].filter((g) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain);
+  // (Map Studio, D4009: a grid wearing the satellite colours has no ground colours of its own.)
+  const mine = [...grids.values()].filter((g) => g.key.startsWith(`closeup:${key}:`) && (!!g.colour && !wearsColours(g)) === coloured && g.key.includes(':grain:') === grain);
   const shown = (g: DetailGrid) => drawn.some((s) => s.grid === g);
   // (The finer of two; of two as fine (the same tiles), the one drawn already, then the larger: always the same one,
   // whatever order they are kept in, or the picture would be drawn afresh each time the map is.)
@@ -263,7 +265,7 @@ export function closeUpStack(def: PlanetDefinition, m: ReliefMap, view: Bounds, 
 /** The map's close-up for a view, made now if none covers it (for exports, D288: each frame waits for its own). */
 export async function closeUpNow(def: PlanetDefinition, m: ReliefMap, view: Bounds, region: Bounds, level: number, cover: CoverPicture | null = null, fine = true): Promise<DetailGrid> {
   const key = closeupKey(def), coloured = !!(m.ground && m.water && cover), grain = coloured && fine && !!m.pattern;
-  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && !!g.colour === coloured && g.key.includes(':grain:') === grain && covers(g, view) && levelOf(g) >= level;
+  const usable = (g: DetailGrid) => g.key.startsWith(`closeup:${key}:`) && (!!g.colour && !wearsColours(g)) === coloured && g.key.includes(':grain:') === grain && covers(g, view) && levelOf(g) >= level;
   // (One being made for the map is let finish first: the workers are shared.)
   while (running) await running.catch(() => undefined);
   if (last && usable(last)) return last;

@@ -38,6 +38,14 @@ const BASE: LookValues = {
   // (D6005) Deep space's own settings, at the plan's values: used only by a look that chooses those drawings.
   ...SPACE_VALUES, 'territory.core': 0.85,
 
+  // (D6009) The Atlas template's own settings: used only by a look that chooses those drawings (but for the last four,
+  // which are off in every classic look).
+  'paper.tooth': 0.5, 'paper.toothSize': 1,
+  'signs.capital': 'square', 'signs.major': 'ring', 'signs.capitalSize': 1, 'signs.majorSize': 1, 'signs.line': 1.2, 'signs.rings': 1,
+  'territory.band': 0.3, 'territory.bandWidth': 6, 'territory.bandSoft': 0.3,
+  'frame.colour': '#3c465a', 'frame.margin': 12, 'frame.band': 22, 'frame.line': 1, 'frame.index': true, 'frame.step': '0', 'frame.grid': 0.4, 'frame.indexSize': 1, 'frame.font': 'inter',
+  'legend.signs': true, 'legend.panelLine': 0, 'names.capitalUpper': false, 'names.majorWeight': false, 'regions.ragged': true, 'territory.nameUnder': false,
+
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
   'background.dust': 0.5, 'background.dustColour': '#c8d4ff', 'background.corners': 0.5, 'background.cornerColour': '#000000', 'background.grain': 0, 'background.scan': 0,
@@ -163,9 +171,29 @@ export const THEMES: Theme[] = [
     'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 1,
   }, 'dusk', {}, 'template'),
 
+  // (D6009) The Atlas: a political atlas plate. Who holds what, read at a glance (render-engine/star-atlas.ts).
+  theme('atlas-plate', 'Atlas', 'A political atlas plate: flat tints with a deeper band inside each border, map signs, a frame with index letters, a key. Who holds what, at a glance', {
+    ...FLAT,
+    'space.kind': 'paper', 'stars.kind': 'signs', 'territory.kind': 'flat', 'frame.kind': 'atlas',
+    'background.colour': '#f5f2ea', 'background.edge': '#f5f2ea', 'paper.tooth': 0.5,
+    'grid.colour': '#5d6675', 'grid.opacity': 0.3, 'grid.width': 0.55, 'grid.textColour': '#5d6675', 'grid.font': 'inter', 'grid.spokes': false, 'grid.compass': false,
+    'stars.colour': '#222831', 'stars.markColour': '#222831', 'stars.size': 1.15, 'stars.faint': 0.7, 'signs.rings': 0,
+    'names.colour': '#1d232c', 'names.halo': '#f5f2ea', 'names.haloWidth': 0.85, 'names.weight': '400', 'names.size': 0.92, 'names.capitalUpper': true, 'names.majorWeight': true, 'names.spacing': 0.01,
+    'territory.fill': 0.26, 'territory.glow': 0, 'territory.band': 0.3, 'territory.bandWidth': 5.5, 'territory.bandSoft': 0.3,
+    'territory.lineWidth': 1.3, 'territory.lineTone': -0.38,
+    'territory.nameFont': 'inter', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.55, 'territory.nameTone': -0.45, 'territory.nameOpacity': 0.72, 'territory.nameHalo': 0, 'territory.nameUnder': true,
+    'territory.hatch': 0.7, 'territory.neutral': '#6b7280', 'territory.sphere': 0.7,
+    'lanes.colour': '#2d3b4e', 'lanes.width': 1.1, 'lanes.labelSize': 0.9,
+    'regions.fill': 0.07, 'regions.clouds': 0, 'regions.ragged': false, 'regions.rift': '#5a6170', 'regions.edge': 'dashed', 'regions.nameSize': 0.95, 'regions.nameSpacing': 0.2,
+    'legend.key': true, 'legend.keyPos': 'tr', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.size': 0.86, 'legend.titleSize': 0.7,
+    'legend.panelOpacity': 0.94, 'legend.panelLine': 0.75, 'legend.margin': 12,
+    'frame.colour': '#3c465a',
+    'depth.stalkColour': '#3c465a', 'depth.stalkOpacity': 0.6, 'depth.stalkWidth': 1, 'depth.floor': 0.35, 'motion.frontOne': '#b23a2a',
+  }, 'atlas', { capital: { 'star.symbol': 'dot', 'name.scale': 0.95 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template'),
+
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
 
-  theme('atlas', 'Atlas', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
+  theme('atlas', 'Atlas (classic)', 'Pale paper, flat colours, crisp lines. For reference maps and print', {
     ...FLAT,
     'background.colour': '#f3f0e8', 'background.edge': '#f3f0e8',
     'grid.colour': '#3c465a', 'grid.opacity': 0.16, 'grid.textColour': '#3c465a', 'grid.font': 'inter',

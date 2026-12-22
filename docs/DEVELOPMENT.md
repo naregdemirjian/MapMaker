@@ -9,6 +9,17 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D678** (22 December): the pages of things. What each says is worked out in `src/domain/thing-history.ts` (flows of land, key moments, holders of a place, who is in which events, places of
+  events) and `src/ui/page-facts.ts` (frames for the small maps); drawn by `src/ui/panels/PageParts.tsx`, `PlacePage.tsx`, `ChapterPage.tsx`, `Properties.tsx`. The way back is `src/ui/trail.ts`:
+  **a link from a page uses `store.follow(selection, time?)`** (or `openThing` of `things.ts`, which opens Properties too), not `store.set({ selection })`; `store.walk(-1 | 1)`, `canWalk`. Small maps drawn as
+  diagrams: `plain` of `MapPicture` (`map-pictures.tsx`). `button.link` is a plain blue word by a base rule; give it no box of its own.
+- **D677** (22 December): History's timeline (`src/ui/components/HistoryTime.tsx`, inside the time bar from 150 px of height on; `store.foldTime`). Its parts are to be used again by the
+  Timeline page: `src/ui/time/` (`axis` the ruler, `lanes` the events and crowds, `bands` the land, `moves` the dragging, `shape` what stands where, `span` the years typed,
+  `ChangeCard`, `RowNames`). What became of a country's land: `turnsOf`, `LandMark` (`src/domain/land-ledger.ts`), which rows: `src/domain/land-rows.ts`. A change lit on the
+  map: `lightChange` (`src/ui/lit-change.ts`), drawn by `ChangeOnMap.tsx`; the onion skin there too. A change moved apart from its event: `cmd.redateChanges`.
+- **D676** (22 December): small pictures of any map, date and view (`src/ui/map-pictures.tsx`: `MapPicture`, `ShotPicture`, `MapAsSeen`; one at a time, kept in the browser's
+  store `mapmaker-pictures`); the Shots list by chapter (`src/ui/panels/Shots.tsx`; `ShotSettings.chapter`, `shotChapter` in `src/ui/shot-actions.ts`); what is on the map in view
+  (`src/ui/in-view.ts`: `useInView`); rows of the Cast dragged out (`src/ui/list-drag.ts`; a new place to drop them asks `carriedOver(e)`).
 - **D675** (22 December): every country's land over time (`src/domain/land-ledger.ts`: `readLand` a piece at a time, `landAt`, `standAt`, `spellsOf`; kept for the
   map viewed by `src/ui/land.ts`, `useLand()`), the Cast by the date viewed with small graphs (`src/ui/panels/CastRows.tsx`, moved out of `Lists.tsx`), pins
   (`src/domain/pins.ts`, the `meta` row `pins`). Test: `test/land-ledger.test.ts`.
@@ -1761,8 +1772,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `useEscapeCloses` or `useAnswerKeys`; a studio with `useStudioKeys` (Escape: inner things, then the studio, work
   kept). The page's part (`setPageKeys` in `App.tsx`): Escape's steps, the globe's keys, a window's own undo. After a
   click the keyboard is given back (`clicked`, `picked`; a control that must keep it carries `data-keys`, as a shot's
-  key does for Delete). `keyWords` writes a Mac's signs. `store.jumpTo(page)` keeps the way back (`goBack`,
-  `goForward`).
+  key does for Delete). `keyWords` writes a Mac's signs. `store.jumpTo(page)` keeps the way back (`goBack`;
+  from thing to thing: `src/ui/trail.ts`, D678).
 - **One Undo (step 1.4, D498)**: `src/ui/undo.ts` (was `studio-undo.ts`: the list of steps a studio keeps, `UndoScope`,
   `undoWords`) and `src/ui/components/UndoButtons.tsx` (`UndoButtons`, `useUndoScope`). `store.undo()`, `redo()` and
   `undoNow()` serve every button, the Edit menu and the keys: a studio open makes its list the app's Undo; else the

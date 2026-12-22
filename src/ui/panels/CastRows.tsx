@@ -10,6 +10,7 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, featureMenu, groupMenu } from '../components/ContextMenu.tsx';
 import { showOnMap } from '../go-there.ts';
+import { carryThing } from '../list-drag.ts';
 import { nameMatches } from '../name-match.ts';
 import { fmt } from '../inputs.tsx';
 import { Fold } from '../components/Icon.tsx';
@@ -152,7 +153,7 @@ export function LandMini({ d }: { d: string }) {
 }
 
 /** What stands at the end of a country's row: what it holds at the date viewed, or until or from when it held land. */
-function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
+export function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandSpan | null): { d: string; side: string; hint: string; dim: boolean } {
   const l = land.lines.get(id), at: LandStand = standAt(l, t);
   if (!l || at.is === 'never') return { d: '', side: '', hint: '', dim: true };
   const by = (c: LandChange | null | undefined) => { const n = c && !isBaseEvent(c.eventId) ? w.get('event', c.eventId)?.name : null; return n ? `: ${n}` : ''; }, all = spellsOf(l);
@@ -177,7 +178,7 @@ function landEnd(w: World, land: LandLedger, id: string, t: Instant, span: LandS
 const EntityRow = memo(function EntityRow({ e, at, depth, cities, open, sel, dim, locked, d, side, sideId, hint, order }: { e: Ent; looks: number; at: string | null; depth: number; cities: number; open: boolean; sel: boolean; dim: boolean; locked: boolean; d: string; side: string; sideId?: string; hint: string; order: { current: string[] } }) {
   const s = store, w = s.world!;
   return (
-    <div {...asRow} data-looks="" className={`row one-line cast-row${sel ? ' sel' : ''}${dim ? ' no-land' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`}
+    <div {...asRow} data-looks="" className={`row one-line cast-row${sel ? ' sel' : ''}${dim ? ' no-land' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`} draggable onDragStart={(ev) => carryThing(ev, e.id)}
       onClick={(ev) => s.pick('entity', e.id, ev, order.current)}
       // (D537, history-47) A double-click goes there, and to a date when it is there.
       onDoubleClick={() => showOnMap('entity', e.id)}
@@ -211,21 +212,22 @@ function rowsWith(land: LandLedger | null, t: Instant, span: LandSpan | null) {
  * The rows of one of the lists of countries, characters or cities. Drawn again only when `sig`
  * changes (what the lists show, and what is chosen in them): not for every stroke on the map.
  */
-export const EntityRows = memo(function EntityRows({ section, filter, land, span, byDate }: { sig: string; section: 'countries' | 'characters' | 'cities'; filter: string; land: LandLedger | null; span: LandSpan | null; byDate?: boolean }) {
+export const EntityRows = memo(function EntityRows({ section, filter, land, span, byDate, only }: { sig: string; section: 'countries' | 'characters' | 'cities'; filter: string; land: LandLedger | null; span: LandSpan | null; byDate?: boolean; /** (D676) These alone: what is in view. */ only?: ReadonlySet<string> }) {
   const s = store, w = s.world!;
   // (With a filter the list is flat: the things whose names answer it, cities in countries among them, without the groups.)
   const lists = outlinerLists(s);
   const cityIn = citiesInCountries(s);
   // (D518, scale-1) Every name a country, city or person has had answers the filter, as in the Search box.
   const named = (e: { id: string; name: string }) => nameMatches(e.name, filter) || (store.engine?.namesOf(e.id) ?? []).some((n) => nameMatches(n.name, filter));
-  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter(named).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
-  let items = filter.trim() ? flat() : lists.items[section];
+  const flat = (): OutlinerItem[] => (section === 'countries' ? lists.political : section === 'characters' ? lists.characters : lists.others).filter((e) => named(e) && (!only || only.has(e.id))).map((e) => ({ kind: 'entity', e, depth: 0, cities: 0 }));
+  let items = filter.trim() || only ? flat() : lists.items[section];
   // (D519, scale-7) Countries holding no land on the date viewed are dimmed (as areas not there); (scale-3) one called otherwise at
   // that date has that name after its own, in grey. (D675) People and cities not on the map then are dimmed too, and by date after the others.
   const there = section !== 'countries' && s.engine ? new Set(s.engine.charactersAt(s.spaceId, s.time).map((c) => c.entity)) : null;
   if (there && byDate && !filter.trim() && !items.some((it) => it.kind === 'group')) items = [...items.filter((it) => it.kind === 'entity' && there.has(it.e.id)), ...items.filter((it) => it.kind === 'entity' && !there.has(it.e.id))];
   const order = useRef<string[]>([]);
   order.current = items.filter((it): it is Extract<OutlinerItem, { kind: 'entity' }> => it.kind === 'entity').map((it) => it.e.id);
+  if (only && !items.length) return <div className="muted pad" data-testid="list-none-in-view">None in view.</div>;
   if (filter.trim() && !items.length) return <div className="muted list-none" data-testid="list-nothing">Nothing called “{filter.trim()}”.</div>;
   const row = rowsWith(land, s.time, span), held = !land && section === 'countries' && s.engine && s.layerId && w.get('layer', s.layerId)?.kind === 'partition' ? new Set([...s.engine.partitionState(s.spaceId, s.layerId, s.time).values()].map((x) => x.value)) : null;
   return <>{items.map((it) => {
@@ -242,7 +244,7 @@ export const EntityRows = memo(function EntityRows({ section, filter, land, span
       );
     }
     // (D539, history-57) In Places, a city's country in grey.
-    const c = section === 'cities' && !filter.trim() ? cityIn.get(it.e.id) : undefined, place = it.e.type_id === 'settlement' || it.e.type_id === 'character';
+    const c = section === 'cities' && (only || !filter.trim()) ? cityIn.get(it.e.id) : undefined, place = it.e.type_id === 'settlement' || it.e.type_id === 'character';
     return row(it.e, it.e.id, order, { depth: it.depth, cities: it.cities, ...(there && place ? { dim: !there.has(it.e.id) } : held && !place ? { dim: !held.has(it.e.id) } : {}), ...(c ? { side: s.engine?.nameAt(c, s.time) ?? w.get('entity', c)?.name ?? '', sideId: 'city-country' } : {}) });
   })}</>;
 });

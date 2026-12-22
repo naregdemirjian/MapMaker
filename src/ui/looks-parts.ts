@@ -8,7 +8,7 @@ export type LookKind =
   | 'layer' | 'layer-field' | 'layer-area' | 'layer-line' | 'layer-point'
   | 'city' | 'character' | 'thing'
   | 'area' | 'line' | 'point' | 'event'
-  | 'map' | 'changes' | 'space' | 'solar' | 'galaxy' | 'flat' | 'river' | 'body';
+  | 'map' | 'cities' | 'people' | 'changes' | 'strike-symbol' | 'strike-realistic' | 'strike-rings' | 'space' | 'solar' | 'galaxy' | 'flat' | 'river' | 'body';
 
 /** A part: its name on the strip, its sign (LookSign), and the name tests find its button by. */
 export interface PartTab { id: string; name: string; testId: string }
@@ -22,18 +22,25 @@ const TABS: Record<LookKind, PartTab[]> = {
   group: [FILL, BORDER, EFFECTS, NAME],
   layer: [FILL, tab('border', 'Borders', 'part-borders'), tab('coast', 'Coasts'), EFFECTS, DRAWINGS],
   'layer-field': [tab('strength', 'Strength')],
-  'layer-area': [tab('line', 'Line'), FILL, EFFECTS, DRAWINGS],
-  'layer-line': [tab('line', 'Line'), EFFECTS, DRAWINGS],
-  'layer-point': [FILL, EFFECTS, DRAWINGS],
+  'layer-area': [tab('line', 'Line'), FILL, EFFECTS, NAME, DRAWINGS],
+  'layer-line': [tab('line', 'Line'), EFFECTS, NAME, DRAWINGS],
+  'layer-point': [FILL, EFFECTS, NAME, DRAWINGS],
   city: [tab('dot', 'Dot'), EFFECTS, NAME, tab('symbol', 'Symbol')],
-  character: [tab('marker', 'Marker'), EFFECTS, tab('route', 'Route')],
+  character: [tab('marker', 'Marker'), EFFECTS, NAME, tab('route', 'Route')],
   thing: [FILL],
   area: [tab('line', 'Line'), FILL, EFFECTS, NAME],
   line: [tab('line', 'Line'), tab('ends', 'Ends and marks'), EFFECTS, NAME],
   point: [tab('symbol', 'Symbol'), EFFECTS, NAME],
   event: [tab('move', 'Movement'), tab('front', 'Front line'), tab('edge', 'Edge'), tab('behind', 'Land behind')],
   changes: [tab('move', 'Movement'), tab('front', 'Front line'), tab('edge', 'Edge'), tab('behind', 'Land behind')],
-  map: [tab('name', 'Names', 'part-label'), tab('cities', 'Cities'), tab('border', 'Borders', 'part-borders'), tab('changes', 'Border changes'), tab('shown', 'Shown'), tab('terrain', 'Terrain')],
+  // (D7007) A nuclear strike, by its look.
+  'strike-symbol': [tab('sign', 'Sign'), tab('come', 'Coming'), tab('waves', 'Waves'), tab('stays', 'What stays')],
+  'strike-realistic': [tab('play', 'Play'), tab('ball', 'Fireball'), tab('shock', 'Shock wave'), tab('cloud', 'Cloud'), tab('ground', 'Ground'), tab('stays', 'What stays')],
+  'strike-rings': [tab('rings', 'Rings'), tab('line', 'Line'), tab('come', 'Coming'), tab('stays', 'What stays')],
+  map: [tab('name', 'Names', 'part-label'), tab('cities', 'Cities'), tab('people', 'People'), tab('border', 'Borders', 'part-borders'), tab('changes', 'Border changes'), tab('strikes', 'Nuclear strikes'), tab('shown', 'Shown'), tab('terrain', 'Terrain')],
+  // (D7008) All cities, all people: things of their own.
+  cities: [tab('dot', 'Dot'), EFFECTS, NAME],
+  people: [tab('marker', 'Marker'), NAME],
   space: [tab('ready', 'Ready-made'), tab('seen', 'Seen as'), tab('stars', 'Stars'), tab('sky', 'Sky'), tab('lines', 'Lines'), tab('realms', 'Realms')],
   solar: [tab('ready', 'Ready-made'), tab('planets', 'Planets'), tab('seen', 'Seen as'), tab('stars', 'Stars'), tab('sky', 'Sky'), tab('lines', 'Lines'), tab('realms', 'Realms')],
   galaxy: [tab('look', 'Look')],
@@ -48,11 +55,11 @@ export function sharedTabs(kinds: Iterable<string>): PartTab[] {
   if (only('area', 'line')) return [tab('line', 'Line'), EFFECTS, NAME];
   if (only('area', 'line', 'point')) return [colour, EFFECTS, NAME];
   if (k.has('thing')) return [colour];
-  return only('city', 'person') ? [colour, EFFECTS, tab('symbol', 'Symbol')] : [colour, EFFECTS];
+  return only('city', 'person') ? [colour, EFFECTS, NAME, tab('symbol', 'Symbol')] : [colour, EFFECTS, NAME];
 }
 
-/** Parts that do the same work under another name: a border kept open goes on to a layer's borders, a name to a city's name. */
-const ALIKE: string[][] = [['border', 'coast', 'line'], ['name', 'cities'], ['dot', 'marker', 'symbol', 'fill', 'colour']];
+/** Parts that do the same work under another name: a border kept open goes on to a layer's borders, a dot to a marker. */
+const ALIKE: string[][] = [['border', 'coast', 'line'], ['dot', 'marker', 'symbol', 'fill', 'colour']];
 
 /** The part that opens: the one wanted where the thing has it, else the one alike, else its first. */
 export function partOpen(kind: LookKind, want: string, tabs: PartTab[] = TABS[kind]): string {

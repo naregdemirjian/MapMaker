@@ -43,6 +43,16 @@ export function Percent({ value, onCommit, max = 1, min = 0, step = 5, def, test
   return <Num value={Math.round(value * 100)} min={Math.round(min * 100)} max={Math.round(max * 100)} step={step} def={def === undefined ? undefined : Math.round(def * 100)} onCommit={(n) => onCommit(n / 100)} testId={testId} />;
 }
 
+/** A colour of its own, or the one it follows. */
+export function Colour({ set, label, value, follows, first, onChange, testId }: { set: PathStep[]; label: string; value: string | undefined; follows: string; first: string; onChange: (c: string | undefined) => void; testId: string }) {
+  return (
+    <Line label={label} set={set}>
+      <select value={value ? 'own' : ''} aria-label={label} onChange={(e) => onChange(e.target.value ? first : undefined)} data-testid={testId}><option value="">{follows}</option><option value="own">Its own</option></select>
+      {value && <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: its own`} data-testid={`${testId}-pick`} />}
+    </Line>
+  );
+}
+
 const opened = new Set<string>();
 /** The rare settings, folded; kept open from one thing to the next. */
 export function More({ id, words, children }: { id: string; words: string; children: ReactNode }) {

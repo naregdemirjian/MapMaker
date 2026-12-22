@@ -24,6 +24,7 @@ import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
+import { drawPaperTooth, drawAtlasIndexGrid, frameRoom } from './star-atlas.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { corewardOnMap } from '../world-model/star-frame.ts';
 import { starScene } from '../world-model/stars.ts';
@@ -151,6 +152,23 @@ export class StarMapRenderer {
   private deepSpace: StarSpace | null = null;
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
+  /** (D6009) Of the last picture with its key: the frame's room and the panels inside it; null when the look has no frame. */
+  lastPanels: { inset: number; panels: Array<[number, number, number, number]> } | null = null;
+  private probe: { renderer: StarMapRenderer; ctx: CanvasRenderingContext2D } | null = null;
+  /**
+   * (D6009) What a shot's date keeps clear of in this view: found by laying out the key alone, apart from the picture
+   * (so it is the same whichever layers a picture holds). Null when the look has no frame, or nothing can be measured.
+   */
+  keepClear(view: View, world: World, engine: Engine, spaceId: string, t: Instant, opts: RenderOptions): { inset: number; panels: Array<[number, number, number, number]> } | null {
+    if (typeof OffscreenCanvas === 'undefined') return null;
+    const space = world.get('map_space', spaceId), stored = space ? opts.lookPreview ?? mapLook(space) : null;
+    if (!space || !stored) return null;
+    if (resolveLook(stored, { theme: opts.lookTheme, library: themeLibrary(world), over: opts.lookOver }).kind('frame') === 'none') return null;
+    this.probe ??= { renderer: new StarMapRenderer(), ctx: new OffscreenCanvas(4, 4).getContext('2d') as unknown as CanvasRenderingContext2D };
+    this.probe.renderer.lastPanels = null;
+    this.probe.renderer.render(this.probe.ctx, view, world, engine, spaceId, t, { ...opts, passes: new Set<PassName>(['legend']), transparent: true });
+    return this.probe.renderer.lastPanels;
+  }
   lastLabels: StarLabelInfo[] = [];
   /** Where routes, places and regions were last drawn on screen, for picking them with the mouse. */
   lastRoutes: DrawnRoute[] = [];
@@ -248,6 +266,8 @@ export class StarMapRenderer {
     if (starCfg && look && this.onSheet) {
       if (opts.passes.has('background') && !opts.transparent) drawTable(ctx, view, starCfg.radiusLy, look, this.onSheet.table);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), [], this.onSheet.written);
+      // (D6009) The Atlas frame's index squares lie on the map; in 3D their letters and numbers stand on it.
+      if (opts.passes.has('graticule') && look.kind('frame') === 'atlas') drawAtlasIndexGrid(ctx, view, starCfg.radiusLy, look, true, this.onSheet.written);
     } else if (starCfg && look && scene && view.deep) {
       // (D6000) In 3D: the sky, then the map's sheets laid in space; what stands in space follows as ever.
       const base = opts.passes.has('background') && !opts.transparent, nebula = opts.passes.has('nebula');
@@ -267,6 +287,7 @@ export class StarMapRenderer {
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s) => view.projection([s.lon, s.lat])).filter((p): p is [number, number] => !!p && Number.isFinite(p[0])));
+      if (opts.passes.has('graticule') && look.kind('frame') === 'atlas') drawAtlasIndexGrid(ctx, view, starCfg.radiusLy, look, !!(view.rotation || view.tilt));
     } else {
       applyFloor(ctx, view);
       this.drawPlanetBase(ctx, view, opts, style);
@@ -296,8 +317,8 @@ export class StarMapRenderer {
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borderGlow') || opts.passes.has('borders') || opts.passes.has('labels');
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<StarMapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null; look: Look | null }> = [];
-    // The stars pass needs to know who holds what even when it is drawn on its own (as exported).
-    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids || !!focus);
+    // The stars pass needs to know who holds what even when it is drawn on its own (as exported). (D6009) So does the key, which lists the powers.
+    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || opts.passes.has('legend') || !!opts.borderAids || !!focus);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
@@ -430,7 +451,10 @@ export class StarMapRenderer {
 
     this.lastStarNames = [];
     // A spotlight keeps the names of what it lights: where they go is worked out even when they are not drawn here.
-    const measureNames = !!focus && !!starCfg?.names;
+    // (D6009) `territory.nameUnder` (off in every classic look): the names of capitals, of major stars and those the user placed
+    // do not keep clear of the names of powers, which give way to them instead (lesser names keep clear as ever); so the names' places are worked out wherever the powers' names are drawn.
+    const under = !!look?.on('territory.nameUnder');
+    const measureNames = (!!focus || (under && opts.passes.has('labels'))) && !!starCfg?.names;
     let nameBoxes: NamePlace[] = [];
     const upright: PassName[] = ['routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames'];
     if (starCfg && look && scene && (scene.stars.length || things?.places.length) && (upright.some((p) => opts.passes.has(p)) || measureNames)) {
@@ -483,7 +507,7 @@ export class StarMapRenderer {
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
       if ((opts.passes.has('starNames') || measureNames) && starCfg.names) {
         const writes = opts.passes.has('starNames'), arriving = fx?.starNames ?? null;
-        nameBoxes = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, taken, { measure: !writes, alphaOf: arriving ? (id) => cueShare(arriving, id) : undefined });
+        nameBoxes = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, under ? [] : taken, { ...(under ? { lesser: taken } : {}), measure: !writes, alphaOf: arriving ? (id) => cueShare(arriving, id) : undefined });
         if (writes) this.lastStarNames = nameBoxes;
       }
       ctx.restore();
@@ -505,8 +529,24 @@ export class StarMapRenderer {
       const arriving = fx?.territoryNames ?? null;
       const shown = arriving === null ? 1 : arriving;
       if (shown > 0) {
-        for (const c of curved) this.borderPainter.drawCurved(ctx, shown < 1 ? { ...c, opacity: c.opacity * shown } : c);
-        const flat = this.drawLabels(ctx, shown < 1 ? labels.map((l) => ({ ...l, opacity: (l.opacity ?? 1) * shown })) : labels, style, u, curved.flatMap((c) => c.boxes));
+        // (D6009) Under the stars' names: written apart, and cleared wherever a star's name stands, with a little room.
+        const over = under ? nameBoxes.filter((n) => n.over) : [];
+        const g = over.length ? this.scratch(ctx, 9) : ctx;
+        for (const c of curved) this.borderPainter.drawCurved(g, shown < 1 ? { ...c, opacity: c.opacity * shown } : c);
+        const flat = this.drawLabels(g, shown < 1 ? labels.map((l) => ({ ...l, opacity: (l.opacity ?? 1) * shown })) : labels, style, u, curved.flatMap((c) => c.boxes));
+        if (g !== ctx) {
+          // (The power's letters give way to the star name's own letters and their edge, not to a whole box: they stay read round it.)
+          g.setTransform(frame); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.strokeStyle = '#000';
+          g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
+          for (const { ink } of over) {
+            if (!ink) continue;
+            g.font = ink.font; g.lineWidth = ink.line + 1.5 * u;
+            if ('letterSpacing' in g) g.letterSpacing = `${ink.spacing.toFixed(2)}px`;
+            g.strokeText(ink.text, ink.x, ink.y); g.fillText(ink.text, ink.x, ink.y);
+          }
+          if ('letterSpacing' in g) g.letterSpacing = '0px';
+          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(g.canvas as CanvasImageSource, 0, 0); ctx.restore();
+        }
         if (starCfg && !this.onSheet) this.lastPowerNames.push(...[...curved, ...flat.filter((l) => l.id)].map((o) => placed(written(o as CurvedName | BorderLabel))));
       }
     }
@@ -562,9 +602,12 @@ export class StarMapRenderer {
       const furniture = {
         title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
+        panels: [] as Array<[number, number, number, number]>,
+        radiusLy: starCfg.radiusLy, ranks: look.kind('stars') === 'signs' && scene ? standings(shownStars(scene, starCfg)) : undefined,
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);
+      this.lastPanels = look.kind('frame') === 'none' ? null : { inset: frameRoom(look) * view.unit, panels: furniture.panels };
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
@@ -587,6 +630,11 @@ export class StarMapRenderer {
           laySpace(ctx, view, frame, space, space.sky);
         }
         if (parts.nebula) laySpace(ctx, view, frame, space, space.dust);
+        break;
+      // (D6009) Paper: the classic background, and the tooth of the sheet over it.
+      case 'paper':
+        this.backdrop.draw(ctx, view, look, frame, parts);
+        if (parts.nebula) drawPaperTooth(ctx, view, look, frame);
         break;
       case 'plain': default: this.backdrop.draw(ctx, view, look, frame, parts);
     }
@@ -1041,6 +1089,13 @@ export class StarMapRenderer {
     if (spaced) ctx.letterSpacing = '0px';
     return { box: [l.x - w / 2, l.y - l.size / 2, l.x + w / 2, l.y + l.size / 2], gap };
   }
+}
+
+/** (D6009) Which standings the shown stars have, for the key of the map signs. */
+function standings(stars: Array<{ rank: number; visibility: number }>): { capital: boolean; major: boolean; other: boolean } {
+  const out = { capital: false, major: false, other: false };
+  for (const s of stars) if (s.visibility === 0) { if (s.rank === 2) out.capital = true; else if (s.rank === 1) out.major = true; else out.other = true; }
+  return out;
 }
 
 const sameSheet = (a: Sheet, b: Sheet): boolean => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.px === b.px;
