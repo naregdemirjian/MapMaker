@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D674** (22 December): the same five lists at the left of every room (`ORGANISER`, `organiser()` in `src/ui/shell/studios.ts`; `cleanDocks` puts them
+  once into layouts kept from before; `nowCalled` in `dock.ts` renames old panels): Story (`src/ui/panels/Story.tsx`, its rows `src/ui/story-rows.ts`), Cast and Maps
+  (`Lists.tsx`, `MADE_OF`), Shots (`Presentation.tsx`), Notes (`NotesList.tsx`); a chapter's page `ChapterPage.tsx`; a list opened from anywhere: `store.openList`.
 - **D673** (22 December): chapters (format 17): `src/domain/chapters.ts` reads the tree, an event's own chapter, counts and years; the
   commands in `commands.ts` under "chapters"; the one gone into is `src/ui/chapter.ts` (`chapterNow`, `enterChapter`, `eventFilterSet`,
   `filterKey` for whatever is kept until the events shown change); `chapter-acts.ts` the menu; `ChapterCrumb.tsx`. Every new event goes
