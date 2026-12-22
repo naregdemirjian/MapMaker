@@ -11,7 +11,8 @@ import { Api, ApiError, type JournalState, type ProjectInfo, type BorderDraft } 
 import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
-import { keptAcrossMaps } from './kept-choice.ts';
+import { keptAcrossMaps, opened } from './kept-choice.ts';
+import { Trail, type Step } from './trail.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
@@ -78,6 +79,7 @@ import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
+import { toggled } from './choose-things.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -89,6 +91,8 @@ import { calendarNow } from './calendar-now.ts';
 import { eventsBox, cameraOn, boxInView } from './event-places.ts';
 import { uiFontReady } from './ui-font.ts';
 import type { WhichBorder } from './looks-parts.ts';
+import { forgetDiary, noteStep, noteUndone, readDiary } from './diary.ts';
+import type { Thing } from '../domain/diary.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -135,6 +139,7 @@ export type DialogName =
   | 'solar-row'
   | 'statistics'
   | 'versions'
+  | 'diary'
   // Star maps (the star-maps overhaul): adding many stars, a star list read in, a network of routes, re-centring, themes.
   | 'add-stars'
   | 'import-stars'
@@ -340,7 +345,7 @@ export class AppStore {
     // (D519, storyline-66) Each page keeps its own Tracks or Story line.
     if (from !== p) { this.timelineViews[from] = this.timelineView; this.timelineView = this.timelineViews[p] ?? 'tracks'; }
     // (A page chosen by hand: no way back is offered from it.)
-    const back = { cameFrom: null, wentBack: null };
+    const back = { cameFrom: null };
     if (presents(p)) this.set({ page: p, ...shots, tool, ...back, ...(this.mode === 'present' ? {} : { mode: 'present' as const, historyPlay: { ...this.historyPlay, on: false } }) });
     else this.set({ page: p, tool, ...back, ...(this.mode === 'world' ? {} : { mode: 'world' as const, presentCamera: null, playing: false }) });
     // (D518, journeys-22) Back on the world after a shot of another map was chosen: said once, with the way back.
@@ -364,11 +369,54 @@ export class AppStore {
   }
   /**
    * (journeys-25, D497) Where a jump to another page came from (the buttons marked ↗, Design…, Set up this map…), with
-   * what was chosen there: Back (the button before the map's name, Alt+←, the mouse's Back button) returns to it, and
-   * Forward (Alt+→) to where Back was pressed. A page chosen by hand forgets both.
+   * what was chosen there: the button before the map's name returns to it at once. A page chosen by hand forgets it.
    */
   cameFrom: Stay | null = null;
-  wentBack: Stay | null = null;
+  /**
+   * (D678) The way back through everything opened, a step at a time (Alt+←, Alt+→, the mouse's Back and Forward buttons, the
+   * link at the top of a page opened from another): the room, the map, what was chosen, the date and the view as they were left.
+   */
+  readonly trail = new Trail();
+  private walking = false;
+  private stepNow(): Step {
+    const present = this.mode === 'present';
+    return { page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
+  }
+  private stands = (to: Step): boolean => {
+    const w = this.world;
+    return !!w && (!to.space || !!w.get('map_space', to.space)) && (to.branch === MAIN_BRANCH || !!w.get('branch', to.branch)) && (!to.shot || !!w.get('sequence', to.shot)) && (!to.selection || !!opened(w, to.selection));
+  };
+  /** (In Plan nothing is opened: its notes keep their own places.) */
+  private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
+  private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
+  private goTo(to: Step, anew = false): void {
+    const { page, space, branch, shot, selection, multi, time, camera } = to;
+    this.walking = true;
+    try {
+      if (page !== this.pageNow()) this.setPage(page);
+      if (space && space !== this.spaceId) this.openMap(space);
+      if (branch !== this.branch) this.setBranch(branch);
+      this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
+      if (camera) this.setCamera(camera);
+    } finally { this.walking = false; }
+    if (anew) this.seeStep(); else this.trail.stand(this.stepNow());
+  }
+  /** One step back (-1) or forward (1); false: there is none. */
+  walk(by: -1 | 1): boolean {
+    const to = this.world && !this.atPlan ? this.trail.go(by, this.stepNow(), this.stands) : null;
+    if (to) this.goTo(to);
+    return !!to;
+  }
+  /** (D681) One of the things opened before, opened again as it was left. */
+  revisit(to: Step): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true); }
+  canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
+  /** The page whose link opened the one shown now. */
+  linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }
+  /** Another thing's page opened by a link (and the date brought to it, where one is given): the page left is offered at its top. */
+  follow(selection: Selection, time?: Instant | null): void {
+    this.trail.linking = true;
+    this.set({ selection, multi: null, ...(time ? { time } : {}) });
+  }
   private stay(): Stay { return { page: this.pageNow(), selection: this.selection, multi: this.multi }; }
   private stayAt(to: Stay): void {
     const w = this.world, sel = to.selection;
@@ -391,20 +439,12 @@ export class AppStore {
     if (page !== 'history' && !(page === 'map' || page === 'looks' ? toolOnPage(patch.tool, page) : false)) this.jumpTo('history');
     this.set(patch);
   }
+  /** Back to the page a jump came from, whatever was opened since (Alt+→ then goes through that again). */
   goBack(): boolean {
     const to = this.cameFrom;
     if (!to || !this.world) return false;
-    const here = this.stay();
-    this.stayAt(to);
-    this.set({ wentBack: here });
-    return true;
-  }
-  goForward(): boolean {
-    const to = this.wentBack;
-    if (!to || !this.world) return false;
-    const here = this.stay();
-    this.stayAt(to);
-    this.set({ cameFrom: here });
+    const step = this.trail.goTo((s) => s.page === to.page && JSON.stringify(s.selection) === JSON.stringify(opened(this.world!, to.selection)) && this.stands(s));
+    if (step) this.goTo(step); else this.stayAt(to);
     return true;
   }
   /** A studio opened: its page (Presentation: the one of its two last used). */
@@ -509,6 +549,8 @@ export class AppStore {
   storyBy: 'chapter' | 'date' = 'chapter';
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
+  /** (D7009) The order of the Library; null: by groups once there is one, else by kind. */
+  libraryBy: 'groups' | 'kinds' | 'looks' | null = null;
   castLargest = false;
   /** (D677) History's timeline: which countries have a row on it, and in what order (kept with the project on this computer). */
   timeRows: RowsOf = 'view';
@@ -636,6 +678,8 @@ export class AppStore {
    * characters, or events (D7005: areas, lines and points too). Right-click and the Delete key act on all of them.
    */
   multi: { kind: 'entity' | 'event' | 'change' | 'feature'; ids: string[] } | null = null;
+  /** (D7009) On the Looks page: those of the other table chosen with them (choose-things.ts). Gone with any other choice, and off the page. */
+  also: { kind: 'entity' | 'feature'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -718,6 +762,7 @@ export class AppStore {
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
   chosen(kind: 'entity' | 'event' | 'change' | 'feature'): string[] {
+    if (this.also?.kind === kind) return this.also.ids;
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
@@ -731,6 +776,8 @@ export class AppStore {
       return;
     }
     if (e.ctrlKey || e.metaKey) {
+      // (D7009) On the Looks page anything with anything: a sea beside two cities.
+      if ((kind === 'entity' || kind === 'feature') && this.pageNow() === 'looks' && (this.also || (this.selection?.kind !== kind && (this.selection?.kind === 'entity' || this.selection?.kind === 'feature')))) { this.pickAnchor = id; this.set(toggled(this, { on: kind, id })); return; }
       const cur = this.chosen(kind);
       const ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
       this.pickAnchor = id;
@@ -1059,6 +1106,8 @@ export class AppStore {
   /** Worlds whose view is still "the whole map": they are re-fitted when the map's panel changes size. */
   private atHome = new Set<string>();
   pending: PendingEdit | null = null;
+  /** (D680) The diary's window: of this thing only (null: of the whole project). */
+  diaryOf: Thing | null = null;
   /** The Split tool's line, drawn and waiting for the part that changes hands to be clicked (D76). */
   splitLine: Array<[number, number]> | null = null;
   /** The countries chosen for "Merge into one" (D76). */
@@ -1276,8 +1325,6 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
-  /** (D547, properties-9) An event opened from a country's Territory: the way back to that country, at the top of Properties. */
-  propBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
   linkBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */
@@ -1341,6 +1388,7 @@ export class AppStore {
     this.catchUp = undefined;
     this.version++;
     this.liveVersion++;
+    this.seeStep();
     for (const l of this.listeners) l();
     for (const l of this.liveListeners) l();
     this.saveViewSoon();
@@ -1396,7 +1444,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1417,14 +1465,14 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
+    this.storyBy = 'chapter'; this.castBy = null; this.libraryBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
-    this.multi = null;
+    this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1440,6 +1488,7 @@ export class AppStore {
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.storyBy === 'date') this.storyBy = 'date';
       if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
+      if (v.libraryBy === 'groups' || v.libraryBy === 'kinds' || v.libraryBy === 'looks') this.libraryBy = v.libraryBy;
       if (ROWS_OF.includes(v.timeRows as RowsOf)) this.timeRows = v.timeRows as RowsOf;
       if (v.timeRowsBy === 'name') this.timeRowsBy = 'name';
       this.castLargest = v.castLargest === true;
@@ -1498,6 +1547,7 @@ export class AppStore {
     else if (patch.lookPart && patch.lookPart !== 'drawings' && this.drawingId && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
+    if (this.also && !('also' in patch) && ('selection' in patch || 'multi' in patch || 'page' in patch || 'mode' in patch || 'spaceId' in patch)) patch = { ...patch, also: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
     if ('selection' in patch && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // The territory brush gives land to the country selected: a country or faction chosen in a list or
@@ -2655,6 +2705,7 @@ export class AppStore {
       this.renderer.flatPainter.onTiles = () => this.notify();
       this.projectDir = data.dir;
       this.journal = data.journal;
+      readDiary(id);
       const spaces = this.world.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
       this.spaceId = spaces[0]?.id ?? '';
       // (D530, mapstudio-10) Map Studio opens on its map, whatever tab was left in front in the last project.
@@ -2859,6 +2910,7 @@ export class AppStore {
     this.lookingOnly = false;
     this.alsoOpen = 0;
     this.projectId = null;
+    forgetDiary();
     setFoundationProject(null);
     this.reliefStates.clear();
     this.groundStates.clear();
@@ -2869,7 +2921,7 @@ export class AppStore {
     this.selection = null;
     this.lastPaintTime = null;
     this.cameFrom = null;
-    this.wentBack = null;
+    this.trail.clear();
     this.mode = 'world';
     // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
     this.keptNote = null;
@@ -3004,7 +3056,7 @@ export class AppStore {
         const res = await Api.commit(projectId, label, diffs, this.journal.head);
         this.journal = res.journal;
         // (A change of view alone made no step: the step before keeps its place.)
-        if (res.journal.undoSeq && res.journal.undoSeq !== was) this.notePlace(projectId, res.journal.undoSeq, place);
+        if (res.journal.undoSeq && res.journal.undoSeq !== was) { this.notePlace(projectId, res.journal.undoSeq, place); noteStep(projectId, res.journal.undoSeq, label, diffs); }
       } catch (e) {
         this.halted = true;
         if (e instanceof ApiError && e.status === 409) {
@@ -3118,6 +3170,7 @@ export class AppStore {
       while (this.unsaved.length) {
         const u = this.unsaved[0];
         this.journal = (await Api.commit(id, u.label, u.diffs, this.journal.head)).journal;
+        if (this.journal.undoSeq) noteStep(id, this.journal.undoSeq, u.label, u.diffs);
         this.unsaved.shift();
       }
       if (this.offline && this.offline !== SERVICE_STOPPED && /^(Undo|Redo) failed/.test(this.offline)) return await this.reloadFromDisk();
@@ -3280,7 +3333,7 @@ export class AppStore {
       // was taken in the closed project unseen, and what it gave back was laid over the project open now).
       if (this.world !== world || this.projectId !== id) { this.stepping--; return; }
       // Where the step was made, read before it goes: said after, with a way there, when it is not in view.
-      const place = this.placeOf(which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq);
+      const seq = which === 'undo' ? this.journal.undoSeq : this.journal.redoSeq, place = this.placeOf(seq);
       try {
         const res = which === 'undo' ? await Api.undo(id) : await Api.redo(id);
         if (this.world !== world || this.projectId !== id) {
@@ -3292,6 +3345,7 @@ export class AppStore {
         }
         if (res.diffs.length && this.world) this.world.applyDiffs(res.diffs);
         this.journal = res.journal;
+        noteUndone(id, seq, which === 'undo');
         if (res.label) {
           const where = this.whereWords(place);
           // (D499, feedback-14) Quick undos one after the other are one note that names them: "Undid 4 steps: …".

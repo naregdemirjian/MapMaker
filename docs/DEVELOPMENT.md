@@ -9,6 +9,19 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D681** (22 December): Find. `src/domain/find.ts`: `find(on, ask)`, an `Ask` being all that can be asked (also what a saved list keeps: **a new filter is a new optional field there, read by
+  `readAsk`, said by `askSays`**); `src/domain/loose.ts`: the loose ends. `src/ui/find/`: `find.ts` (what is open and asked, `openFind(ask)` from anywhere, going there, stepping), `Find.tsx` (the window, the
+  bar's box), `Filters.tsx`, `rows.tsx` (a line and its picture), `extras.ts` (**what a kind of map has to find beside the project's own things goes in here**). `shell/WayBack.tsx`: the two arrows.
+- **D680** (22 December): the diary. `src/domain/diary.ts`: `touchedBy(diffs, get)` says what a step touched (**a new table or a new kind of change: say there what it is a change of**; a change
+  of the rule itself: raise `WORK_RULE`, and it is worked out again), `WorkLog`, `diaryDays`, the words for days and times. The file keeps it in `touched` (`db.ts` `diary()`), the app reads it after
+  opening (`src/ui/diary.ts`: `timesOf(kind, id)`, `workLog()`); `src/ui/panels/Diary.tsx`: **a new kind of page ends with `ItsDiary`**, a menu has `diaryItem`.
+- **D679** (22 December): status and names. `src/domain/status.ts`: `statusOf`, `setStatus`, **`drawnTest(w)` is the one test for "drawn, or nothing to draw"** (never `eventFacts(...).has` for that),
+  `chapterProgress`, `landLikely`; `src/ui/status.tsx`: `StatusMark` on a row, `StatusButton` on a page's kind line, `statusItem(kind, ids)` in a menu. `src/domain/mentions.ts`: what a text names
+  (`namedIn`), where a thing is named (`mentionsOf`), names for an @ (`namesLike`); `src/ui/panels/NamedParts.tsx`: **a new text of a thing uses `OwnText`** (not `GrowText`), its page `NamedIn`.
+- **D678** (22 December): the pages of things. What each says is worked out in `src/domain/thing-history.ts` (flows of land, key moments, holders of a place, who is in which events, places of
+  events) and `src/ui/page-facts.ts` (frames for the small maps); drawn by `src/ui/panels/PageParts.tsx`, `PlacePage.tsx`, `ChapterPage.tsx`, `Properties.tsx`. The way back is `src/ui/trail.ts`:
+  **a link from a page uses `store.follow(selection, time?)`** (or `openThing` of `things.ts`, which opens Properties too), not `store.set({ selection })`; `store.walk(-1 | 1)`, `canWalk`. Small maps drawn as
+  diagrams: `plain` of `MapPicture` (`map-pictures.tsx`). `button.link` is a plain blue word by a base rule; give it no box of its own.
 - **D677** (22 December): History's timeline (`src/ui/components/HistoryTime.tsx`, inside the time bar from 150 px of height on; `store.foldTime`). Its parts are to be used again by the
   Timeline page: `src/ui/time/` (`axis` the ruler, `lanes` the events and crowds, `bands` the land, `moves` the dragging, `shape` what stands where, `span` the years typed,
   `ChangeCard`, `RowNames`). What became of a country's land: `turnsOf`, `LandMark` (`src/domain/land-ledger.ts`), which rows: `src/domain/land-rows.ts`. A change lit on the
@@ -262,7 +275,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   Step 3a.5 (D522): `store.shotOfWholeHistory` (Presentation and the History menu); `orderItem`, `duplicateItem`,
   `lockItem` (story-state) for the item menu and the Edit menu; a picture item keeps its file's `name`.
   Step 3a.6 (D523): `.sl-item.locked:not(.chosen)` lets clicks through; words resize by the `resize` drag (`h` holds
-  the size); Ctrl+F on the Timeline page is caught in `Search.tsx`; the small map (`lookOnly`) draws no city names.
+  the size); Ctrl+F on the Timeline page is caught in `find/Find.tsx`; the small map (`lookOnly`) draws no city names.
   Step 3a.7 (D524): `closableOn(id, page)` (studios.ts); the view record's `zoom` ({space, start, end}) restored
   after `fitTimeline` on opening; the Table's Shots column in localStorage `mapmaker.table.shots`.
 - **Map Studio (stage 3c)**: step 3c.1 (D530): `studios.ts` `mapDock` (Maps over Layers, History's time bar, folded on small windows), `DockKey` `map-flat` (a flat map's own Map Studio layout), `panelFits` (a panel only on maps that can hold its things; `Dock.tsx` leaves the others out of sight); the gallery a window (`openGallery`); `DialogFrame` `beside`; Properties `MapPanel` by the page's work, `StudioSummary`, `GroundHere`, `GiveLand`; Lists `MapRows`, `LayerRow`; `map-ops.ts` `deleteWorldLayer`, `moveWorldLayer`, `orderMaps`, `showLayers`.
@@ -706,7 +719,7 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   name: `prism` for buildings and lines with a height, ribbons for lines, `sheet` with `earClip` for areas and water,
   the ground thinned to 400 heights a side, the sea; one buffer as base64 in the file; glTF's y up, north -z);
   `src/domain/flat-osm.ts`: `flatOsm` (nodes and ways at latitude 0, longitude 0; `COVER_TAGS`, `ROAD_TAGS`,
-  `roadTags`). Both in `DataExportDialog` (`Search.tsx`: `data-gltf`, `data-osm`), written through the server's
+  `roadTags`). Both in `DataExportDialog` (`DataExport.tsx`: `data-gltf`, `data-osm`), written through the server's
   `data-export` (which now takes `.gltf` and `.osm`). The validator and the viewer used for the check are not in the
   repository (`gltf-validator`, `three`, in a scratch folder).
   **The ground by year** (D426): in `flat-ground.ts`. Rows of `flat_tile` under the map's name with `#ground@<year>`
@@ -1768,8 +1781,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
   `useEscapeCloses` or `useAnswerKeys`; a studio with `useStudioKeys` (Escape: inner things, then the studio, work
   kept). The page's part (`setPageKeys` in `App.tsx`): Escape's steps, the globe's keys, a window's own undo. After a
   click the keyboard is given back (`clicked`, `picked`; a control that must keep it carries `data-keys`, as a shot's
-  key does for Delete). `keyWords` writes a Mac's signs. `store.jumpTo(page)` keeps the way back (`goBack`,
-  `goForward`).
+  key does for Delete). `keyWords` writes a Mac's signs. `store.jumpTo(page)` keeps the way back (`goBack`;
+  from thing to thing: `src/ui/trail.ts`, D678).
 - **One Undo (step 1.4, D498)**: `src/ui/undo.ts` (was `studio-undo.ts`: the list of steps a studio keeps, `UndoScope`,
   `undoWords`) and `src/ui/components/UndoButtons.tsx` (`UndoButtons`, `useUndoScope`). `store.undo()`, `redo()` and
   `undoNow()` serve every button, the Edit menu and the keys: a studio open makes its list the app's Undo; else the
@@ -2544,7 +2557,7 @@ for the computer test, D900), `galaxy-slices.ts` the slices' sizes and the costs
 | `data/flags/` | Flags | 237 SVG flags (flag-icons, MIT): 197 nations and 40 territories, and `index.json`. |
 | `src/render-engine/label-place.ts` | Label places | Where a country's label has the most room (stretched pole of inaccessibility in the projection's plane), line breaking for long names (D31). |
 | `src/domain/history-view.ts` | Changes over time | Periods (day, month, year, several years) and a country's gains, losses and changes in one (D36); shown by `ui/components/CountryHistory.tsx`. |
-| `src/domain/search.ts`, `data-export.ts`, `ui/components/Search.tsx`, `Pictures.tsx` | Search, data export, pictures (D73) | Search over names, former names and notes; the map at a date as GeoJSON and the record as CSV (written by the data service's `data-export` route); pictures with notes (`commands.ts` setPictures). |
+| `src/domain/find.ts`, `data-export.ts`, `ui/find/`, `ui/components/DataExport.tsx`, `Pictures.tsx` | Find (D681), data export, pictures (D73) | Find over names, former names, notes and who takes part; the map at a date as GeoJSON and the record as CSV (written by the data service's `data-export` route); pictures with notes (`commands.ts` setPictures). |
 | `src/domain/regions.ts`, `ui/components/Regions.tsx`, `scripts/fetch-regions.mjs` | Region picker (D78) | Regions of today by level, found by a point or a box; the Regions tool's bar and its "Give" question; the converter of Natural Earth's states and provinces. |
 | `ui/components/SplitMerge.tsx` (and `commands.ts` splitTerritory, mergeTerritory) | Split and merge (D76) | The Split tool's question, the "Merge into one" dialog, and the choice of when a change holds that both use. |
 | `src/world-model/world-settings.ts` (`show`, `shown`, `minLakeKm2`), `ui/components/ShowDialog.tsx` | What is shown (D84) | Each map's list of what it shows while working and in exports and its smallest lake; the "What is shown" dialog. Lakes are judged whole in `basemap.ts` (`lakeSizes`). (D338) A simulated planet's own lakes (`src/planet/detail/lakes.ts`, `ui/planet-relief.ts` `makeLakes`, `store.lakesOf`, `basemap.ts` `drawPlanetLakes`, `leastLakeKm2`) obey the same settings. |

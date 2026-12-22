@@ -13,7 +13,8 @@ export const defaultLook = (id) => ({
 export async function open(port) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   // (The window that gives a map of 1,916 × 1,118: 2,582 wide since the join of 22 December; 2,552 before it.)
-  const p = await b.newPage({ viewport: { width: 2582, height: 1308 } });
+  // (`SMALL=1`: a map half as wide and high, for a quick look while something is being worked on.)
+  const p = await b.newPage({ viewport: process.env.SMALL ? { width: 666 + 958, height: 190 + 559 } : { width: 2582, height: 1308 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://127.0.0.1:${port}/`); await p.waitForTimeout(1500);
   await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('O ' + Date.now()); await p.getByTestId('project-create').click();

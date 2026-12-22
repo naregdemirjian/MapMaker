@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { planDisaster, DISASTERS, defaultLook, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
+import { planDisaster, DISASTERS, defaultLook, lookBefore, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
 import { appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
 import { disasterThings, disasterAt, strikesOn, burntKm } from '../src/domain/disaster-things.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
@@ -25,7 +25,8 @@ async function project() {
 
 test('disasters without a look named are planned exactly as before the ready-made looks (pinned from the sources before D13001)', () => {
   const cases: Array<[string, number, number, unknown]> = [];
-  for (const d of DISASTERS) cases.push([d.id, d.size.value, 60, defaultLook(d.id)], [d.id, d.size.value, 60, undefined], [d.id, d.size.max, 200, oldLook(d.id)]);
+  // (D13005: `lookBefore` is the look the tool gave until then, which those kept have.)
+  for (const d of DISASTERS) cases.push([d.id, d.size.value, 60, lookBefore(d.id)], [d.id, d.size.value, 60, undefined], [d.id, d.size.max, 200, oldLook(d.id)]);
   for (const kt of [15, 1000, 50000]) cases.push(['nuclear', kt, 60, staged], ['nuclear', kt, 135, { ...staged, burst: 'ground', rings: true, zones: true, air: true }], ['nuclear', kt, 0, { wind: 'steady', ground: 'land' }], ['nuclear', kt, 0, { ...staged, flat: true }]);
   const text = JSON.stringify(cases.map(([id, size, wind, look]) => [lookChecked(look ?? null), planDisaster(id as 'nuclear', size, wind, (look ?? undefined) as DisasterLook | undefined)]));
   assert.equal(cases.length, 39);
@@ -402,4 +403,49 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
   const all = cmd.setDisasterLooks(world, [fires.id], { appearance: null });
   assert.equal(all.result, 1);
   assert.ok(disasterThings(world).get(fires.id)!.parts.every((p) => !p.source.outline));
+});
+
+test('a strike\'s look taken off: no condition keeps it in its tag, and the look\'s own smoke and fallout are not left drawn (D13005)', async () => {
+  const { world, cmd, invertDiffs, spaceId, t, shown } = await project();
+  const { disasterTagOf } = await import('../src/domain/disaster-things.ts');
+  cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, windDeg: 60, at: [5, 45], t, look: strikeLook(defaultLook('nuclear'), 'realistic', { smoke: true, fallout: true }) });
+  const id = [...disasterThings(world).keys()].at(-1)!, thing = () => disasterThings(world).get(id)!;
+  const tags = () => [...new Set(thing().parts.map((p) => disasterTagOf(world.get('feature', p.featureId)!.style)?.look?.appearance ?? 'none'))];
+  const own = () => thing().parts.filter((p) => /fallout on the ground|thin smoke/i.test(p.name)).map((p) => !p.source.hidden);
+  assert.deepEqual([thing().parts.length, tags(), own(), shown(id)], [12, ['realistic'], [true, true], ['fallout', 'haze']]);
+  const step = cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.equal(thing().look?.appearance, undefined, 'the thing says it has no look');
+  assert.deepEqual(tags(), ['none'], 'and so does every one of its conditions');
+  assert.deepEqual(own(), [false, false], 'the look\'s own two are not left drawn beside the strike\'s fallout and smoke');
+  assert.equal(thing().parts.filter((p) => !p.source.hidden).length, 9, 'its conditions as one placed without a look');
+  world.applyDiffs(invertDiffs(step.diffs));
+  assert.deepEqual([tags(), own()], [['realistic'], [true, true]], 'one undo');
+  // Off and on again: the look's own two are planned and shown again.
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  cmd.setDisasterLooks(world, [id], { appearance: 'realistic', extras: { smoke: true, fallout: true } });
+  assert.deepEqual([tags(), own(), shown(id)], [['realistic'], [true, true], ['fallout', 'haze']]);
+  // As a Symbol (nothing of it drawn as colours), taken off: the same.
+  cmd.setDisasterLooks(world, [id], { appearance: 'symbol', extras: { smoke: false, fallout: false } });
+  assert.deepEqual([tags(), shown(id)], [['symbol'], []]);
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.deepEqual([thing().look?.appearance, tags(), own()], [undefined, ['none'], [false, false]]);
+});
+
+test('a Symbol with its name shown says the size once: above, and the name below is the kind and the day (D13005)', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { nameOf } = await import('../src/render-engine/disaster-draw.ts');
+  const { calendarOfSpace } = await import('../src/world-model/world-settings.ts');
+  const cal = calendarOfSpace(world.get('map_space', spaceId)!);
+  const placed = (kind: 'nuclear' | 'wildfire', size: number) => { cmd.addDisaster(world, { spaceId, disaster: kind, size, windDeg: 60, at: [5, 45], t, look: strikeLook(defaultLook(kind), 'symbol', { name: true }, undefined, undefined, kind) }); return [...disasterThings(world).values()].at(-1)!; };
+  const strike = placed('nuclear', 1000), fire = placed('wildfire', 60), day = cal.format(t, 'day');
+  // Alone (the size line switched off, or a look that writes no size): the yield is the name, as before.
+  assert.deepEqual([nameOf(world, strike, cal), nameOf(world, fire, cal)], [`1 Mt · ${day}`, `Wildfire (60 km) · ${day}`]);
+  // Under the size: not said again.
+  assert.deepEqual([yieldText(strike.size), nameOf(world, strike, cal, true)], ['1 Mt', `Nuclear strike · ${day}`]);
+  assert.deepEqual([sizeText('wildfire', fire.size), nameOf(world, fire, cal, true)], ['Spreads 60 km', `Wildfire · ${day}`]);
+  // A name of the user's own is written as given, in both.
+  assert.equal(strike.ownEvent, true);
+  cmd.updateEvent(world, strike.eventId!, { name: 'The day of 1 Mt' });
+  const again = disasterThings(world).get(strike.id)!;
+  assert.deepEqual([nameOf(world, again, cal), nameOf(world, again, cal, true)], [`The day of 1 Mt · ${day}`, `The day of 1 Mt · ${day}`]);
 });

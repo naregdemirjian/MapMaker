@@ -9,8 +9,13 @@ import type { Instant } from '../core-time/index.ts';
 import { basemapFor, drawSpaceFrame, frameSetup, passDefsFor, preloadShot, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../presentation/export-driver.ts';
 import { posterCamera } from '../presentation/poster.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
-import { shotLooksAt } from '../presentation/shot-looks.ts';
-import { makeView, type Camera } from '../render-engine/camera.ts';
+import { shotLooksAt, shotWorld } from '../presentation/shot-looks.ts';
+import { lonLatToScreen, makeView, type Camera } from '../render-engine/camera.ts';
+import { lookedEntity } from '../domain/group-looks.ts';
+import { outlineOf } from '../domain/land-shape.ts';
+import { landOfEvent } from '../domain/thing-history.ts';
+import type { World } from '../world-model/world.ts';
+import { landNow } from './land.ts';
 import { finishLook } from '../presentation/looks.ts';
 import { MapRenderer, type PassName } from '../render-engine/map-renderer.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
@@ -20,7 +25,9 @@ import { settingsOf } from './shot-actions.ts';
 import { store } from './store.ts';
 
 /** What a small picture shows. */
-export type PictureOf = { shot: string } | { space: string; t: Instant; branch: string; camera: Camera };
+export type PictureOf = { shot: string } | { space: string; t: Instant; branch: string; camera: Camera; /** The camera is made for the picture's own shape, not for the map's in the window (D678). */ fit?: boolean; plain?: Plain };
+/** (D678) Drawn as a diagram of the land, on the plain ground: with the others than `who` grey, or the land an event changed outlined. */
+export interface Plain { who?: string; changed?: string }
 
 interface Want { el: HTMLCanvasElement; key: string; of: PictureOf; w: number; h: number; seen: boolean; again: number }
 interface Kept { pic: HTMLCanvasElement; stamp: string }
@@ -37,7 +44,7 @@ function stampOf(of: PictureOf): string {
   const head = store.journal.head;
   if ('shot' in of) return `${head}`;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
-  return [head, of.branch, of.t.day, of.t.ms, store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
+  return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
 }
 const scale = (): number => Math.min(2, window.devicePixelRatio || 1);
 
@@ -140,7 +147,7 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
   pic.width = W; pic.height = H;
   r.quality = { tolerance: 0.5, margin: 0 }; r.caching = 'off'; r.flatPainter.sketch = true;
   // (Drawn as the map itself or the shot is seen, but no names, marks or texts: they are too small to read.)
-  const looked = set ? shotLooksAt(world, shot, frame) : world, all = passDefsFor(world, shot).find((d) => d.name === 'all')!, def: ExportPassDef = { ...all, passes: all.passes.filter((x) => !WORDS.has(x)), overlays: false };
+  const diagram = 'shot' in of ? undefined : of.plain, looked = set ? shotLooksAt(world, shot, frame) : diagram?.who ? othersGrey(world, diagram.who) : world, all = passDefsFor(world, shot).find((d) => d.name === 'all')!, def: ExportPassDef = { ...all, passes: all.passes.filter((x) => !WORDS.has(x)), overlays: false };
   if (three) { drawSpaceFrame(g, looked, engine, shot, frame, def, W, H, true, null, false, LARGER3); return pic; }
   g.setTransform(k, 0, 0, k, 0, 0);
   if (star) {
@@ -149,18 +156,35 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
     r.render(g, v, looked, engine, id, f.t, f.opts);
     return pic;
   }
-  const plain = !set && store.flatView(id, false) === 'map', { view, options, t, ls } = frameSetup(looked, shot, frame, plain ? { ...def, passes: def.passes.filter((x) => x !== 'terrain') } : def, sw, sh, basemap, ground, null, engine);
+  const plain = !!diagram || (!set && store.flatView(id, false) === 'map'), { view, options, t, ls } = frameSetup(looked, shot, frame, plain ? { ...def, passes: def.passes.filter((x) => x !== 'terrain' && !(diagram?.who && x === 'features')) } : def, sw, sh, basemap, ground, null, engine);
   view.unit = LINES; view.key += '|small';
   if (plain && options.terrain) options.terrain = { ...options.terrain, look: null };
   r.render(g, view, looked, engine, id, t, { ...options, transparent: false, moving: false, holdNames: false, fillAround: false });
   g.setTransform(1, 0, 0, 1, 0, 0);
-  if (ls?.finish) finishLook(g, 0, 0, W, H, ls.look, W / 1920);
+  if (ls?.finish && !diagram) finishLook(g, 0, 0, W, H, ls.look, W / 1920);
+  if (diagram?.changed && id === store.spaceId && world.arrangements.has(id)) {
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.beginPath();
+    for (const line of outlineOf(world.arrangement(id), landOfEvent(landNow(), diagram.changed).flatMap((c) => c.moves.flatMap((m) => m.faces)))) {
+      let on = false;
+      for (const p of line) { const q = lonLatToScreen(view, p[0], p[1]); if (q) { if (on) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } on = !!q; }
+    }
+    g.strokeStyle = '#ffd166'; g.lineWidth = 1.25; g.lineJoin = 'round'; g.stroke();
+  }
   return flat && r.flatPainter.lastCity.pending && w.again < 12 ? 'more' : pic;
 }
+/** The world with every country but one in grey, none of them with a picture or a group's look. */
+function othersGrey(world: World, who: string): World {
+  const entity: Record<string, { color?: string; style?: string }> = {}, entity_group: Record<string, { style?: string }> = {};
+  for (const e of world.rows('entity')) if (e.type_id === 'polity' || e.type_id === 'faction') entity[e.id] = e.id === who ? { color: lookedEntity(world, e).color, style: '{}' } : { color: OTHERS, style: '{}' };
+  for (const x of world.rows('entity_group')) entity_group[x.id] = { style: '{}' };
+  return shotWorld(world, { entity, entity_group });
+}
+const OTHERS = '#6e7177';
 /** A map through a camera, filling a picture `w` by `h`. */
-function mapShot(of: { space: string; t: Instant; branch: string; camera: Camera }, space: MapSpaceRow, w: number, h: number): ShotSettings {
+function mapShot(of: Exclude<PictureOf, { shot: string }>, space: MapSpaceRow, w: number, h: number): ShotSettings {
   const [ws, hs] = store.mapSize, seen = store.seenSpace(space), { meridian: _held, ...cam } = of.camera;
-  const camera = cam.projection === 'globe' ? posterCamera(cam, [ws, hs], [w, h]) : { ...cam, zoom: cam.zoom + (seen?.layout === 'side-by-side' ? 0 : Math.log2(Math.max(1, (h * ws) / (w * hs)))) };
+  const camera = of.fit ? cam : cam.projection === 'globe' ? posterCamera(cam, [ws, hs], [w, h]) : { ...cam, zoom: cam.zoom + (seen?.layout === 'side-by-side' ? 0 : Math.log2(Math.max(1, (h * ws) / (w * hs)))) };
   return { ...defaultShot(of.space, camera, of.t, of.t, 24, 0), width: w, height: h, overlays: [], branch: of.branch, labels: false, cities: false, characters: false, graticule: false, ...(space.kind === 'space' && seen ? { spaceSeen: seen } : {}) };
 }
 

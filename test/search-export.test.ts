@@ -7,7 +7,9 @@ import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { gregorian, NEG_INF } from '../src/core-time/index.ts';
-import { search, fold } from '../src/domain/search.ts';
+import { fold } from '../src/domain/fold.ts';
+import { find } from '../src/domain/find.ts';
+import { isBaseEvent } from '../src/world-model/schema.ts';
 import { mapGeoJSON, eventsCSV, entitiesCSV, relationsCSV, featuresCSV, ringsToPolygons, isoDate, csv } from '../src/domain/data-export.ts';
 import { ring, square } from './helpers.ts';
 
@@ -33,17 +35,18 @@ test('search: names first, then former names, then notes and descriptions; accen
   const zones = cmd.createLayer(s.world, s.space, 'Claims', 'area').result;
   cmd.createFeature(s.world, { layerId: zones, name: 'Zurich claim', parts: [square(8, 47, 1)], mode: { kind: 'correct', t: NEG_INF } });
   cmd.relate(s.world, { kind: 'war', a: s.a, b: s.b, mode: { kind: 'change', t: Y(1300) } });
-  const r = search(s.world, s.engine, 'zurich');
-  assert.deepEqual(r.map((x) => [x.kind, x.title]).slice(0, 4), [['feature', 'Zurich claim'], ['entity', 'Kingdom of Zürich'], ['relation', 'Kingdom of Zürich is at war with Duchy of Proba'], ['event', 'The Great Flood']]);
-  assert.match(r.find((x) => x.kind === 'event')!.context, /Waters rose over Zurich/);
+  const search = (words: string) => find({ world: s.world, engine: s.engine, events: s.world.all('event').filter((e) => !isBaseEvent(e.id)), land: null }, { words });
+  const r = search('zurich');
+  assert.deepEqual(r.map((x) => [x.kind, x.name]).slice(0, 4), [['feature', 'Zurich claim'], ['entity', 'Kingdom of Zürich'], ['relation', 'Kingdom of Zürich is at war with Duchy of Proba'], ['event', 'The Great Flood']]);
+  assert.equal(r.find((x) => x.kind === 'event')!.by, 'text');
   // A former name finds the city under its present one; the reason is given.
-  const c = search(s.world, s.engine, 'constantinople')[0];
-  assert.deepEqual([c.kind, c.title], ['entity', 'Byzantium']);
+  const c = search('constantinople')[0];
+  assert.deepEqual([c.kind, c.name], ['entity', 'Byzantium']);
   // (Byzantium is renamed Constantinople from 330: the row keeps its first name.)
-  assert.match(c.context, /also called Constantinople/);
+  assert.deepEqual([c.by, c.also], ['former', 'Constantinople']);
   // Notes.
-  assert.equal(search(s.world, s.engine, 'river folk')[0].title, 'Kingdom of Zürich');
-  assert.deepEqual(search(s.world, s.engine, '   '), []);
+  assert.equal(search('river folk')[0].name, 'Kingdom of Zürich');
+  assert.deepEqual(search('   '), []);
   assert.equal(fold('ÉÇÅ Zürich'), 'eca zurich');
 });
 

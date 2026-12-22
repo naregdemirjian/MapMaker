@@ -7,9 +7,9 @@ import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { gregorian, compare, instant, type Instant } from '../src/core-time/index.ts';
+import { gregorian, compare, instant, addMs, type Instant } from '../src/core-time/index.ts';
 import { ring } from './helpers.ts';
-import { mapPlaysMoves, playTransitions } from '../src/ui/border-play.ts';
+import { mapPlaysMoves, playTransitions, playClock } from '../src/ui/border-play.ts';
 
 const day = (n: number): Instant => instant(n, 0);
 interface Ch extends LaterChange { face: number }
@@ -142,4 +142,27 @@ test('History\'s Play: only a map made from now on, and its clock', () => {
   assert.ok(tr.secondsSince({ ...base, day: base.day + 5000 }) < 0);
   assert.equal(tr.mode, 'all');
   assert.equal(tr.inTurn, true);
+});
+
+test('History\'s Play: the speed changed, and the clock running on while the date stands, never make a move jump', () => {
+  const base = gregorian.fromCivil({ year: 1950, month: 1, day: 1 }), plus = (days: number) => addMs(base, Math.round(days * 86_400_000));
+  const YEAR = 365.2425;
+  // A year a second for a year, then a tenth of a year a second.
+  const segs = [{ t: base, rate: 1 }, { t: plus(YEAR), rate: 0.1 }];
+  const change = plus(YEAR / 2);
+  // Just before and just after the speed changes, a move that set off half a year before is equally far.
+  const a = playClock('s', plus(YEAR - 0.001), segs.slice(0, 1)).secondsSince!(change), b = playClock('s', plus(YEAR + 0.001), segs).secondsSince!(change);
+  assert.ok(Math.abs(a - 0.5) < 1e-3 && Math.abs(b - 0.5) < 1e-3, `${a} and ${b}`);
+  // A tenth of a year later at the slow speed: a second more.
+  assert.ok(Math.abs(playClock('s', plus(YEAR * 1.1), segs).secondsSince!(change) - 1.5) < 1e-3);
+  // The date standing, the clock run on by 0.7 s: so much further, and what changed before Play began is still finished.
+  const on = playClock('s', plus(YEAR * 1.1), segs, 0.7);
+  assert.ok(Math.abs(on.secondsSince!(change) - 2.2) < 1e-3);
+  assert.equal(on.secondsSince!(plus(-10)), Infinity);
+  // The flow's earlier moment: within the time run on the date stays; beyond it the date goes back at the speed of that stretch.
+  const e1 = on.earlier!(0.5), e2 = on.earlier!(1.2);
+  assert.equal(compare(e1.t, plus(YEAR * 1.1)), 0);
+  assert.ok(Math.abs(e1.secondsSince(change) - 1.7) < 1e-3);
+  assert.ok(Math.abs((e2.t.day + e2.t.ms / 86_400_000) - (base.day + YEAR * 1.05)) < 0.01, 'half a second back at a tenth of a year a second');
+  assert.ok(Math.abs(e2.secondsSince(change) - 1.0) < 1e-3);
 });

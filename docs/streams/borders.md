@@ -81,6 +81,15 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Left open**: in the flow labels and wars keep the film's date while borders run behind; globe and terrain view
   not looked at while playing; the play-rate chooser with Play's clock not tested.
 
+- 22 December 2026, **step 5 mended** (D9007): as first joined, History's real Play button and Space moved
+  nothing (Play's clock listened to the store's other play routine; the kept test called that routine). Now on
+  History's own player: the button, Space, Esc, the end, the loop, the speed changed, a date by hand; the kept test
+  presses the real button and key (27 steps). `step5-c` is made anew from the real window. **Found**: Play at ten
+  years a second or faster draws half as many pictures a second as before, because most pictures now have a move
+  and a moving picture takes 55 to 90 ms (19 at rest; the same before step 5): for step 7. On the globe in the
+  test browser the map never follows the date at all, older maps too: not judged, not of this area's making as far
+  as seen. **For step 6**: a flat map made from now on carries no marker (`domain/flat.ts` is another area's).
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -215,9 +224,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   2 minutes; it fails when a mark gets worse than `border-pace.score.json` (`--keep` keeps anew); `--pictures`
   makes the moving pictures and stills (needs ffmpeg) in `e2e/output/border-pace/`. The yardstick's `--no-pace`
   measures with pacing off.
-- **History's Play** (D9006) is `src/ui/border-play.ts`: a clock of its own at the play rate, given to the renderer
-  as a film's options; only on a map whose settings hold `borderMoves.play` (written when a map is made;
+- **History's Play** (D9006, D9007) is `src/ui/border-play.ts`: it follows `store.historyPlay` (History's own
+  player in `Timeline.tsx`; not `timePlaying`, the star maps' routine, which it serves too) and gives the renderer
+  a clock as a film's options, kept in stretches of one speed each (`playClock`); only on a map whose settings hold `borderMoves.play` (written when a map is made;
   `mapPlaysMoves`). Step 6's switch for an older map sets that field.
+- **Step 5's pictures from the real window**: `docs/research/borders/photos-step5.e2e.ts` (the harness empties its
+  output folder at every run: copy before the next).
 - **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.

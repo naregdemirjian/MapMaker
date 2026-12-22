@@ -1,13 +1,14 @@
 // Links between maps (D441), what the interface does with them: open the wider map at the thing, take the thing in
 // hand to place it there, the right-click menu of a thing. No drawing here (the panels are in components/Links.tsx).
 import { store, type MenuItem } from './store.ts';
-import { goToResult } from './components/Search.tsx';
+import { goToResult } from './go-there.ts';
+import { statusItem } from './status.tsx';
+import { diaryItem } from './diary.ts';
 import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, unlinkMap, renameMap, linkJoin, LINK_KIND_NAMES, type LinkThing } from '../domain/links.ts';
 import { deleteMap, copyMap, mapHoldings } from '../domain/map-ops.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { spaceScene } from '../space/scene.ts';
 import { cameraToBody } from '../space/space-view.ts';
-import { spaceSettingsOf } from '../world-model/world-settings.ts';
 
 /** The map a thing is asked about: an area's own map; for a country or city (the whole project's) the map viewed. */
 export function mapOfThing(thing: LinkThing): MapSpaceRow | null {
@@ -49,8 +50,8 @@ export function openThingOf(closerId: string): void {
   s.openMap(l.on.id);
   s.set({ linkBack: { to: l.on.id, from: closerId, name: w.get('map_space', closerId)?.name ?? 'the map before' } });
   const thing = linkThing(w, l.link);
-  if (thing?.entity) goToResult({ kind: 'entity', id: thing.entity, title: thing.name, what: '', context: '', score: 0 });
-  else if (thing?.feature) goToResult({ kind: 'feature', id: thing.feature, title: thing.name, what: '', context: '', score: 0 });
+  if (thing?.entity) goToResult({ kind: 'entity', id: thing.entity });
+  else if (thing?.feature) goToResult({ kind: 'feature', id: thing.feature });
   else if (thing?.body !== undefined) {
     // (D442) A planet, a star or a star system: chosen on the map (not its globe) and the view brought to it, as from
     // the search box (D215).
@@ -154,6 +155,8 @@ export function mapMenuItems(spaceId: string): MenuItem[] {
     ...(spaceId === s.spaceId ? [] : [{ label: 'Open', run: () => { s.openMap(spaceId); s.showMap(); }, testId: 'map-menu-open' } as MenuItem]),
     { label: 'Rename…', run: () => void renameMapAsked(spaceId), testId: 'map-menu-rename' },
     { label: 'Make a copy', run: () => copyMapNow(spaceId), testId: 'map-menu-copy' },
+    statusItem('map', [spaceId]),
+    diaryItem({ kind: 'map', id: spaceId }),
     'divider',
     // (D551, views-90, views-34) The place in the same words as the crumb and Properties; linking by one name.
     { heading: l ? linkPlaceText(w, sp) : 'Not linked' },

@@ -1,5 +1,5 @@
 // Chapters (D673): today's groups read as chapters with nothing in them changed; chapters inside chapters, themes, an
-// event's home chapter, years, summary and status; what is entered shows; every step undoes.
+// event's home chapter, years, summary; what is entered shows; every step undoes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -117,20 +117,20 @@ test('entered: its events and those of the chapters inside it; counted once; its
   assert.ok(cmd.eventShown(world, b, ch.chapterWithin(world, reign)));
 });
 
-test('a summary, a status, a theme made of a chapter and a chapter again', () => {
+test('a summary, a theme made of a chapter and a chapter again', () => {
   const { world, ev } = project();
   const reign = cmd.createEventGroup(world, 'Reign').result, east = cmd.createEventGroup(world, 'East', undefined, { parent: reign }).result, deep = cmd.createEventGroup(world, 'Deep', undefined, { parent: east }).result;
   const e = ev('Caravan', 1230);
   cmd.setEventGroups(world, e, [east]);
-  cmd.updateEventGroup(world, east, { summary: 'The road opens.', status: 'check' });
-  assert.deepEqual(ch.chapterSettings(world.get('event_group', east)!), { summary: 'The road opens.', status: 'check' });
+  cmd.updateEventGroup(world, east, { summary: 'The road opens.' });
+  assert.deepEqual(ch.chapterSettings(world.get('event_group', east)!), { summary: 'The road opens.' });
   const m = cmd.updateEventGroup(world, east, { theme: true });
   assert.equal(m.label, '"East" as a theme');
   assert.deepEqual(names(world), ['Reign', '  Deep', 'East (theme)']);
   assert.equal(ch.homeChapter(world, e), null);
   world.applyDiffs(invertDiffs(m.diffs));
   assert.deepEqual(names(world), ['Reign', '  East', '    Deep']);
-  cmd.updateEventGroup(world, east, { status: null, summary: ' ' });
+  cmd.updateEventGroup(world, east, { summary: ' ' });
   assert.equal(world.get('event_group', east)!.settings, '{}');
   assert.equal(world.get('event_group', deep)!.parent_id, east);
 });

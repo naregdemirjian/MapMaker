@@ -28,7 +28,7 @@ the area's page, by the parent session.
 | L7 | Antique chart | the same |
 | L8 | Command table | the same |
 | L9 | Route diagram | the same |
-| L10 | Survey chart | the same (it makes its own sketch first) |
+| L10 | Survey chart | the same (its sketch: `sketch-survey.jpg`) |
 
 **What every step's session does**
 
@@ -269,6 +269,14 @@ Added before the build (the parent, 22 December):
   large maps. A map that has the look keeps its number.
 - The moods are Natural (today's look), Cold, Warm, Clear, Heavy, Dawn.
 
+**Built (D6012, notes in `L3-notes.md`).** The moods' values are those of `src/star-look/space-moods.ts`, tuned by eye in
+the app (the trial's numbers above were the start for Cold, Warm, Clear and Heavy only; Dawn is new). Added to the
+table: "Glow from one side" (`sky.side`, far sky), "Stronger towards that side" (`dust.sideMore`, dust), "Its light on
+the dust" (`star.dustLight`, one star), and a region's five (`region.strength`, `.ragged`, `.glow`, `.hides`, `.seed`).
+The cloud size is fitted by the gallery when the template is chosen (not by the renderer, not per frame); its range
+is 2 to 400 light-years. The lens's exposure starts at 0.4. "Both ends of each range draw" means: a sound picture
+(under 60 % black, mean lightness over 10 of 255, under 2 % burnt).
+
 ## 4. In 3D (L4)
 
 **The design (D6010): the flat map's own picture of the dust, standing in space as a thin wavy layer** (`trial/deep2.py`,
@@ -339,7 +347,8 @@ larger map, flat and in 3D, and as a poster.
   (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
   stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
   routes with their lengths. True places are kept: it stays a map.
-- **Survey chart** (the stars themselves). Makes its own sketch first. A white ground (a dark-blue variety too);
+- **Survey chart** (the stars themselves). Its sketch: `sketch-survey.jpg` (made after the plan, by the parent
+  session; `trial/sketches.py`). A white ground (a dark-blue variety too);
   rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
   under each name a line of data; heights as signed numbers with a small mark up or down; a key of classes, sizes and
   marks; powers hidden unless switched on.
@@ -352,7 +361,20 @@ letters are drawn in the `legend` layer with the frame, the squares' hairlines i
 by `frameRoom(look)`; the app's buttons lift by `frameInset` (`StarMapView.tsx`). Switches any template may use:
 `names.capitalUpper`, `names.majorWeight`, `territory.nameUnder` (a power's name under the stars' names),
 `regions.ragged`, `legend.panelLine`. The key drawn alone as a layer equals the key of the full picture only since
-D6009. Tests never pin how many templates there are. Shipped looks: 2 templates and the 10 classic ones.
+D6009. Tests never pin how many templates there are.
+
+*Antique chart* (D6011, notes in `L7-notes.md`): the id is `antique-chart`; `old-chart` is not changed or renamed.
+There is no single "ink" setting: the sepia is each part's own colour. The ruler's ticks and blocks are drawn in the
+`legend` layer with the frame, the rose's long lines in `graticule`. The rose is the existing compass restyled
+(`chart.rose`), in a corner of its own (`chart.rosePos`). General switches: `regions.style: engraved`,
+`names.capitalUpright`.
+
+**The templates' table (since D6011).** Where this page says the renderer chooses a drawing by `look.kind(...)`: it
+asks `src/render-engine/star-templates.ts` now (`GROUNDS`, `FRAMES`, `STARS`, `TERRITORIES`; a frame's room in
+`src/star-look/frame-room.ts`). A new template adds entries there and nothing in `star-map-renderer.ts` or
+`StarMapView.tsx`; how, step by step: the area's page, row L7. The choosers now offer: space plain | deep | paper |
+parchment; stars dots | lights | signs | engraved; territory glow | light | flat | wash; frame none | atlas | chart.
+Routes still have one drawing. Shipped looks: 3 templates and the 10 classic ones.
 
 ## 7. What the trial does not cover
 

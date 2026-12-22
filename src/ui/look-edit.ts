@@ -7,16 +7,14 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { CommandResult } from '../domain/commands.ts';
 import { carried, madeAlike, partPaths, type Many } from './look-carry.ts';
 import { PARTS, lookedKind, markedAs, tidied } from '../domain/part-looks.ts';
+import { manyOf } from './choose-things.ts';
 import { designedNow, onItself } from './look-itself.ts';
 
 export type LookChange<T = unknown> = (w: World, e: Engine) => CommandResult<T>;
 
 /** The things chosen together whose looks a change goes to (null: one alone, or things without looks). The one shown is first. */
 export function manyChosen(w: World | null = store.world): Many | null {
-  const m = store.multi, sel = store.selection;
-  if (!w || !m || m.ids.length < 2 || (m.kind !== 'entity' && m.kind !== 'feature') || sel?.kind !== m.kind) return null;
-  const table = m.kind, ids = [sel.id, ...m.ids.filter((id) => id !== sel.id)].filter((id) => w.get(table, id));
-  return ids.length > 1 && ids[0] === sel.id ? { table, ids, layerId: store.layerId } : null;
+  return w && manyOf(store, w);
 }
 
 /** The setting being changed, for the undo step's name: said by the line of the panel that is pressed (LookFields.tsx). */

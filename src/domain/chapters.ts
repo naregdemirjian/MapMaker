@@ -6,16 +6,11 @@ import type { World } from '../world-model/world.ts';
 import { isBaseEvent, type EventGroupRow, type EventGroupMemberRow } from '../world-model/schema.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
 
-/** Where a chapter stands in the work on it; '' where the user has not said. */
-export type ChapterStatus = '' | 'planned' | 'working' | 'check' | 'done';
-export const CHAPTER_STATUSES: Array<{ id: ChapterStatus; name: string }> = [
-  { id: '', name: 'Not said' }, { id: 'planned', name: 'Planned' }, { id: 'working', name: 'Working on' }, { id: 'check', name: 'To check' }, { id: 'done', name: 'Done' },
-];
 /** What a chapter keeps beside its name, colour and place (JSON in event_group.settings); nothing is set until the user sets it. */
 export interface ChapterSettings {
   /** Its years, where they are set by hand; else its events' first to last. */
   from?: [number, number]; to?: [number, number];
-  summary?: string; status?: ChapterStatus;
+  summary?: string;
   /** The picture chosen for it: a map as it was seen at a date (else the map at its end). */
   cover?: { space: string; day: number; ms: number; camera: Record<string, unknown> };
 }

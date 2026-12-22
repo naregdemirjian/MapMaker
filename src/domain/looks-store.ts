@@ -43,8 +43,8 @@ export interface LookKind<V = unknown> {
   forget?(tx: Tx, id: string): void;
 }
 
-/** A look with a name. `used`: the last one made or given has the greatest. */
-export interface NamedLook<V = unknown> { id: string; name: string; kind: string; value: V; used: number }
+/** A look with a name. `used`: the last one made or given has the greatest. (D7009) `group`: the group it is in; `note`: the user's words on it. */
+export interface NamedLook<V = unknown> { id: string; name: string; kind: string; value: V; used: number; group?: string; note?: string }
 
 const PREFIX = 'look:', key = (id: string) => PREFIX + id;
 const kinds = new Map<string, LookKind>();
@@ -61,7 +61,7 @@ function looks(w: World): Map<string, NamedLook> {
       if (!r.key.startsWith(PREFIX)) continue;
       try {
         const o = JSON.parse(r.value) as Partial<NamedLook>, id = r.key.slice(PREFIX.length), value = kinds.get(o.kind ?? '')?.clean(o.value);
-        if (value && typeof o.name === 'string') all.set(id, { id, name: o.name, kind: o.kind!, value, used: Number(o.used) || 0 });
+        if (value && typeof o.name === 'string') all.set(id, { id, name: o.name, kind: o.kind!, value, used: Number(o.used) || 0, ...(typeof o.group === 'string' && o.group ? { group: o.group } : {}), ...(typeof o.note === 'string' && o.note ? { note: o.note } : {}) });
       } catch { /* a row that cannot be read is no look */ }
     }
     for (const k of kinds.values()) for (const l of k.saved?.(w) ?? []) if (!all.has(l.id)) all.set(l.id, l);
@@ -125,6 +125,21 @@ function goodName(w: World, kind: string, name: string, but?: string): string {
   if (!n) throw new Error('Give the look a name.');
   if ([...looks(w).values()].some((l) => l.id !== but && l.kind === kind && l.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already a look called "${n}".`);
   return n;
+}
+
+/** (D7009) The looks that are in groups, and which. */
+export const looksInGroups = (w: World): Array<[string, string]> => [...looks(w).values()].filter((l) => l.group).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((l) => [l.id, l.group!]);
+/** A look put in a group ('' in none) or given a note, inside another change. */
+export function keepLookIn(tx: Tx, id: string, to: { group?: string; note?: string }): void {
+  const l = lookNamed(tx.world, id);
+  if (!l) return;
+  const { group, note, ...rest } = { ...l, ...to };
+  if ((group ?? '') !== (l.group ?? '') || (note ?? '') !== (l.note ?? '')) keep(tx, { ...rest, ...(group ? { group } : {}), ...(note ? { note } : {}) });
+}
+/** The user's words on a look. */
+export function setLookNote(world: World, id: string, note: string): CommandResult {
+  const l = named(world, id);
+  return run(world, `Note on the look "${l.name}"`, (tx) => keepLookIn(tx, id, { note }));
 }
 
 /** Values and marks written: all read first where the kind writes them at once. */

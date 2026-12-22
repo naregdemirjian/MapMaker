@@ -300,31 +300,32 @@ mixable with the others:
   (strength, width, softness; each settable for one power), the classic line thin and dark. Moving borders, contested
   space, enclaves and a power's own settings are the classic routines', so they all work.
 - **Map signs** (`stars.kind: signs`): a capital a boxed square, a major star a dot in a ring, others a dot in three
-  sizes by brightness. No glow. A star's own colour is the sign's ink, its own size scales the sign, a symbol other
-  than "Plain" is drawn as before round a dot; glow and spikes mean nothing here. Rings for held stars are off (the
-  tint says who holds). Stalks and heights in 3D are drawn.
+  sizes by brightness; no glow. A star's own colour is the sign's ink, its own size scales the sign; glow and spikes
+  mean nothing here. Rings for held stars are off (the tint says who holds). Stalks and heights in 3D are drawn.
 - **Atlas frame** (`frame.kind: atlas`): two fine lines, letters across and numbers down. The index squares belong to
-  the map: their size follows the map's radius (about ten across), never the zoom, so a place keeps its square. Hair
-  lines of the squares lie under the tints. Turned, tilted or in 3D the letters stand on the map's edge instead.
-  Title, key and scale stand inside the frame, as paper panels with a hairline; the key lists the powers (swatch with
-  its band) and the signs in use. Nothing is written that the user did not write.
-- Names: powers in spaced capitals **under** the star names (cut away where a star's name stands); capitals in
-  capitals, major stars bolder. Regions: dashed outline, faintest tint, italic name, no ragged cloud edge.
-- 26 new settings, each with label, hint and `when`; five are general switches, off in every other look.
-**Measured.** The ten classic looks and Deep space, flat and 3D, photographed before and after in the app at
-1,916 × 1,118 (30 pictures; "before" is this branch with only L6's files put back): **largest difference 0, no point
-differs**. Pinned classic test green. Layers stacked against the full picture: flat largest 3 of 255 (mean 0.02), 3D
-largest 23 (mean 0.08; sheets sampled anew). A border in motion: six days, at least four different pictures. Each of the 26
-settings changes the picture. Tests: `test/star-atlas.test.ts` 7, `e2e/star-atlas.e2e.ts` 8 steps,
-`e2e/star-map.e2e.ts` 20 of 20. A poster (A3, 150 a inch) and a shot were made in the app.
-**A fault found and mended.** The key drawn alone as an export layer did not list the powers (any look): it does now.
-**Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key
-bottom left (under the app's buttons); large names for capitals.
-**Falls short.** On a crowded map (the real stars) a power's name is cut to pieces by the star names over it. In 3D
-on that map the stalks crowd the plate. The app's own buttons cover the frame's bottom corners on screen (not in
-shots or posters). **Not checked**: the projects list's small picture, a film (a still and a shot's preview were).
-Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot`, `-poster` (`.jpg`).
-(Written by the session that built it, in `looks/L6-notes.md`; a small round 2 mends the first two shortfalls.)
+  the map (their size follows the map's radius, never the zoom), their hairlines lie under the tints; turned, tilted
+  or in 3D the letters stand on the map's edge. Title, key and scale are paper panels inside the frame; the key
+  lists the powers and the signs in use. Nothing is written that the user did not write.
+- Names: powers in spaced capitals under the star names; capitals in capitals, major stars bolder. Regions: dashed
+  outline, faintest tint, italic name. 26 new settings; five are general switches, off in every other look.
+**Round 2, after the parent's look at the pictures.** *A power's name reads whole on a crowded map*: lesser star names
+keep clear of it as in the classic looks; the names of capitals and major stars look for a place clear of it and
+cross it only when there is none, and then the power's letters give way to the star name's letters alone; the name's
+tone is stronger (`L6-real-stars.jpg`, before | after: all four names whole on the real stars). *A shot's date keeps
+clear of the frame and its panels* (`clearOf`, `keepClear`; only where a look has a frame; a hook each in the shared
+`src/presentation/sequence.ts` and `export-driver.ts`). A film's first and middle frame looked at: right.
+**Measured.** The ten classic looks and Deep space, flat and 3D, before and after in the app at 1,916 × 1,118 (30
+pictures), in both rounds: largest difference 0. Layers stacked against the full picture: flat largest 3 of 255, 3D
+largest 23 (mean 0.08). A border in motion draws day by day. Each of the 26 settings changes the picture. `npm test`
+2,004 of 2,004 at the join; `e2e/star-atlas.e2e.ts` 8 of 8, `e2e/star-map.e2e.ts` 20 of 20.
+**Faults found.** The key drawn alone as an export layer did not list the powers (any look): mended. The projects
+list's timed small picture is never made for a star map, only the one at closing (`thumbnail.ts`, not this area's):
+not mended.
+**Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key bottom
+left (under the app's buttons); large names for capitals.
+**Falls short.** In 3D on a crowded map the stalks crowd the plate. On screen the app's own buttons cover the frame's
+bottom corners (not in shots or posters). A major star standing on a power's name may have its name a line away.
+Pictures: `looks/L6-*.jpg`. The builder's own notes: `looks/L6-notes.md`.
 
 ## D6010: Deep space in 3D, designed in pictures: the flat map's own dust standing in space (22 December)
 
@@ -353,3 +354,83 @@ dimmer, and another picture than the flat map's. Relief of 1.5: the banks read a
 **Not known.** Close in the trial is too coarse (its ground grid is 0.075 light-years), so how fine the dust looks
 at 30 points to a light-year and more is not shown; where rays graze the layer the trial shows faint terraces that a
 build must not have; whether it stays calm while the camera turns; the cost on a real graphics card.
+
+## D6011: the template "Antique chart", and the templates' table (22 December)
+
+**Why.** The second template that is another drawing: a chart from inside the story, drawn by hand and engraved. And
+the next templates must not have to edit the renderer or the screen: from here on those two files are the Deep space
+track's (3D is built in them, beside the next template).
+**What** (sub-session L7; its notes: `looks/L7-notes.md`; pictures `looks/L7-*.jpg`). A template `antique-chart`,
+third in the gallery after the Atlas. `old-chart` keeps its id and every value.
+- **Parchment** (`space.kind: parchment`): the classic background colour, mottled, darker towards a wandering edge, a
+  few stains with a tide mark, fold lines, the paper's tooth. Whole-number hashes; it is the sheet's, so it stays
+  still as the map slides and is the same in a window and on a poster.
+- **Washes** (`territory.kind: wash`): a thin tint, a band that fades inwards from the border as a loaded brush
+  leaves it, pigment pooled at the edge and settled unevenly; the border one thin ink line (an optional second).
+  Moving borders, contested space, enclaves and a power's own settings are the classic routines'.
+- **Engraved stars** (`stars.kind: engraved`): four points (two sizes; the faintest dots), six for a major star,
+  eight in a ring for a capital. A star's own colour, size and symbol mean what they mean for map signs.
+- **Chart frame** (`frame.kind: chart`): a heavy and a hair line, a ruler of light-years counted from the map's
+  middle that slides with the map, a neat line. The compass as a rose with long lines across the sheet; the map's own
+  title and subtitle in a double-lined cartouche; the scale as alternating blocks; the key a framed panel. Nothing is
+  written that the user did not write.
+- Names: stars italic, capitals upright in capitals (`names.capitalUpright`), powers in spaced capitals under them.
+  Routes: the classic lines in ink, dashed. Regions (`regions.style: engraved`): a nebula stippled (dots on a grid of
+  light-years, so they stay put), a rift cross-hatched, a hazard hatched, a zone a dashed outline. 33 new settings.
+- **The templates' table** (`render-engine/star-templates.ts`, `star-look/frame-room.ts`): grounds, frames, star
+  drawings and territory drawings by name. The renderer, `StarMapView.tsx`, `stars.ts` and `star-borders.ts` ask the
+  table; none names a drawing any more. How a template adds one: the area's page.
+**Measured (the builder's numbers; not run again by the parent).** The twelve other looks, flat and five in 3D, in
+the app at 1,916 × 1,118 before and after (34 pictures): largest difference 0. Layers stacked against the full
+picture: flat largest 4 of 255 (mean 0.24), 3D largest 28 (mean 0.29): rounding where the translucent parchment is
+laid on as a layer of its own; no part is missing. Each of the 33 settings changes the picture. `npm test` 2,046 of
+2,046; type check and build pass; `e2e/star-antique.e2e.ts` 8 of 8, `star-atlas` 8 of 8, `star-map` 20 of 20.
+**Looked at by the parent.** All eight pictures, and the parent's own run of the app (the plan's map, flat and in
+3D): it reads as a chart from inside the story and is far from the Old Chart; on the crowded real stars' map every
+power's name reads whole; the poster's corner at full size is the standard for the templates to come.
+**Fault found.** `e2e/star-atlas.e2e.ts` failed before this step too (layers largest 4, mark 3): mended in the test.
+**Tried and not kept.** One "ink" setting for the whole chart (each part's own colour holds it). The rose bottom left
+and the key bottom right (under the app's buttons). A strongly wandering edge (dark clouds in the corners).
+**Falls short.** Stars and names are smaller than the sketch's, most of all closer in. A capital's name can lie
+across its power's name. In 3D the ruler has no ticks and the rose's long lines lie over the sky, not on the map's
+plane. The pigment's pattern slides with the map but does not grow with the zoom. Washes are evenly pale inside.
+
+## D6012: Deep space adjusted in depth: moods, a short list, every setting, one region and one star (22 December)
+
+**Why.** The user: "the deep space looks good in the pictures but … I want to be able to fully customise it in depth."
+**What** (sub-session L3; its notes: `looks/L3-notes.md`; pictures `looks/L3-*.jpg`, remade with
+`trial/capture-l3.e2e.ts.txt`).
+- **A first page "Deep space"** in the look's panel, shown while the look draws it: six **moods** as small true
+  pictures of the user's own whole map (Natural, Cold, Warm, Clear, Heavy, Dawn), then **the short list** (16 sliders
+  in five groups, and "Another arrangement"), then links to the full pages (Dust, Light, Lens and film).
+- **A mood** writes its settings in one step (one Undo) and takes every other mood's back; Natural is the look as it
+  was. Each can be adjusted afterwards (`star-look/space-moods.ts`). A mood leaves cloud size, arrangement, the
+  stars' brightness, exposure and quality alone.
+- **Every setting** (88) gone through: a plain label, a hint that says what is seen, ranges whose ends draw a sound
+  picture (exposure now starts at 0.4: at 0.2 three quarters of the picture were black).
+- **One region by itself** ("Its cloud in Deep space"): strength, raggedness, how much it glows, how much it hides,
+  another arrangement; its colour as before. **One star by itself**: its own colour, size, glow and spikes reach its
+  light and its light on the dust; new: "Its light on the dust".
+- **New in the look**: "Glow from one side" (far sky) and "Stronger towards that side" (the galaxy's light on the
+  dust), both 0 by default; Dawn uses them. The cloud size's range is 2 to 400 light-years.
+- **Cloud size suits the map**: choosing the template in the gallery sets it to 24 light-years at a radius of 50, in
+  proportion, in the same Undo step; a map that already has the look keeps its number.
+- **Answers at once**: a value tried by hand is drawn coarsely; the fine picture follows 0.3 s after the last
+  picture was shown. Dust, light and lens are remade only by their own settings.
+- **Small true pictures** of any look of the present map (`ui/star/space-picture.ts`); the gallery uses them.
+**Measured (the builder's numbers; not run again by the parent).** Test browser (software drawing, 1,100 × 680):
+dragging "How much" dust, a coarse picture 0.42 s, the fine one 1.1 s; "Exposure" 0.23 s and 0.5 s; a mood's small
+picture 0.2 s. **A real graphics card was not measured.** Every one of the 88 settings changes the picture between
+the ends of its range, and both ends are sound (under 60 % black, mean lightness over 10 of 255, under 2 % burnt).
+Before and after, 30 pictures at 1,916 × 1,118 (ten classic looks flat, Deep space flat and close, three in 3D):
+largest difference 0. Type check clean, `npm test` 2,058 of 2,058, build passes (at e6d9fd8b); in the app
+`star-space-settings` (new) 8 of 8, `star-space` 5 of 5, `star-space-real` 1 of 1, `star-map` 20 of 20.
+**Looked at by the parent.** The six moods on both maps (truly different; Dawn the weakest), the panel's first page
+and the Dust page, a nebula, a rift and a star set by themselves, the dust at nothing and at most, clouds of 10 and
+60 light-years; and the Cold mood in the parent's own run of the app (the plan's map, 1,916 × 1,118).
+**Tried and not kept.** Dawn with a strong glow from the side (a flat rose fog that hid the far stars; kept at 0.65).
+The fine picture 0.3 s after a value was asked for (on a slow card it cut in between two moves of the hand).
+**Falls short.** Dawn's light from one side is a soft wash, not a lit horizon. Clear and Natural are alike in
+colour. A nebula at its strongest with its glow at most burns out to white. The star light's reach is not fitted to
+a large map, only the cloud size. "Its light on the dust" set for all stars at once shows only with "Hold the bright
+back" below 1. Speed on a real card is unknown. Not in it: dust placed by hand (L3b).

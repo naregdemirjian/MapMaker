@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3005 (22 December 2026): the new look, round 5: the new way's star light and arms mended by their causes; arms read as arms in two layouts; a stranger's eye still tells it more easily than today's app; nothing built
+
+**Result first**: three fresh blind judges, twice (before and after one round of mends), named all four of ours
+among 7 photographs: **the new way 93 % sure in both layouts, the made history 90 %, today's app 83 %**
+(`BLIND.md`). A fresh critic on layout (b) beside the reference: **no** ("pink sweets scattered on top", "a cream
+plate set in a grey ring", "grey fog between the arms", "smeared charcoal dashes", "a white paint patch"); good:
+colours, the middle's glow, "the fine star dust along the arms in the close view ... nearly believable".
+**What the round was for is mended**: the combed streaks and painted bands are gone, and both layouts read as
+spirals with arms, not rings. **It is not yet a gain to a stranger's eye.**
+
+**Why**: round 4's three causes (flat streaked star light, amounts, rings). **What** (`kit5/make6.py`, the
+camera unchanged): stars are born in ten groups by age, each in gas whose detail is drawn afresh below that age;
+stars of 0.3 to 1 billion years are an even haze; the old light's arm wave 0.45; a band's bright part 0.5 to
+0.8 kpc; star birth from the bar's ends; dust courses into the heart; gas between the inner arms; pink by a
+steep law, width by mass. **Two layouts of the Milky Way through the same making**: (a) the app's courses, few
+bright arms; (b) by rule, traced from nothing: two like great arms from the bar's tips (11°, one turn and a
+little), two lesser between, a spur by the Sun, the Sun in a gap. **Which the default Milky Way gets is the
+user's choice, to be put by the parent session with `r5-1-milky-way.jpg`.**
+
+**Measured**: ring means from the middle outward, (b) 234/198/184, 141/119/123, 76/67/80 against the reference's
+222/195/176, 138/121/125, 90/88/105; gaps to arms 0.63 against 0.67. A galaxy in 2 minutes, a draft in 30 s.
+Pictures: `r5-1-milky-way.jpg`, `r5-2-layers.jpg`, `r5-3-pieces.jpg`, `blind-4.jpg`, `blind-5.jpg`,
+`full/r5-F*`, `trials/R5-*`. Every trial: `LOG.md` section 10.
+
+**Tried and not kept**: pink with a smaller reach and a steeper brightness alone (rows of like discs); star birth
+ramped up only by 6.9 kpc (no arms inside 7.5 kpc); the first marks for amounts (stricter than the reference
+itself by the same measure).
+
+**Open**: pink (flat round dots; when tilted, drips: the camera takes glowing gas as a flat map); dust as a
+branching web (step 5 not reached); the middle's edge; fog between and beyond the arms; a white patch; no
+thickness when tilted. **A guess worth one cheap test before more mending**: every judge names the framing, the
+empty sky and the missing grain for all of ours, today's app too; these may be half of the 93 %.
+
 ## D3004 (22 December 2026): the new look, round 4: two ways of making the detail compared; the new way (F) does not beat the made history (A); nothing built
 
 **Result first**: a blind judge named A, F and today's app among 7 photographs, no photograph miscalled: **F the
