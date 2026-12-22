@@ -8608,6 +8608,123 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Looks of border changes with names (D7004): one made on the page, worn by the whole project and five events, given three ways; changed for all, one keeping its own; as the look again; where it is used; the Library; a shot; deleted; undone, redone, opened again', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await store('s.journal.head')) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    // Two countries, and five years in which one takes land of the other; a sixth event that changes nothing.
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, vec = (lon: number, lat: number) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
+      const ring = (x: number, y: number) => [[x, y], [x + 3, y], [x + 3, y + 3], [x, y + 3]].map(([a, b]) => vec(a, b)), base = { spaceId: s.spaceId, layerId: s.layerId, snap: 1e-7 };
+      const layer = s.world.all('layer').find((l: any) => l.space_id === s.spaceId && l.kind === 'partition'); base.layerId = layer.id; s.set({ layerId: layer.id, selection: null, multi: null, designAll: null });
+      const one = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Looks One', color: '#aa3333' }));
+      const at = (year: number) => ({ day: Math.round((year - 1970) * 365.2425), ms: 0 });
+      const ev = [0, 1, 2, 3, 4].map((i) => { const id = s.execute((w: any) => cmd.createEvent(w, { name: `Looks change ${i}`, start: at(1800 + i) })); s.execute((w: any, e: any) => cmd.paintTerritory(w, e, { ...base, ring: ring(-140 + 4 * i, -40), value: one, mode: { kind: 'new', eventId: id } })); return id as string; });
+      const none = s.execute((w: any) => cmd.createEvent(w, { name: 'Looks nothing', start: at(1802) }));
+      return { ev, none: none as string };
+    });
+    const { ev } = made, choose = async (id: string) => { await page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: x }, multi: null }), id); await page.getByTestId('event-look').waitFor(); };
+    const of = async (id: string) => JSON.parse(await store(`s.world.get('event', ${JSON.stringify(id)}).presentation`) as string);
+    const part = (id: string) => page.getByTestId('look-strip').getByTestId(`part-${id}`).click();
+    const row = (name: string) => page.getByTestId(`library-look-${name}`);
+    // The Library is the first of the lists; from it, the whole map's border changes; a front line and a rough edge set; kept under a name.
+    await page.getByTestId('studio-looks').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('dock-tab-library').first().click();
+    await page.getByTestId('library-changes').click();
+    await part('front'); await page.getByTestId('change-front-dash').selectOption('dotted');
+    await part('edge'); await page.getByTestId('change-roughness').fill('60'); await page.keyboard.press('Enter');
+    await page.getByTestId('change-new').click();
+    await page.keyboard.type('Dropped'); await page.keyboard.press('Escape');
+    assert.equal(await store(`s.world.all('meta').filter((r) => r.key.startsWith('look:')).length`), 0, 'Escape makes none');
+    await page.getByTestId('change-new').click();
+    await page.getByTestId('change-new-name').fill('Slow advance'); await page.keyboard.press('Enter');
+    await row('Slow advance').waitFor();
+    const id = (await store(`s.world.all('meta').find((r) => r.key.startsWith('look:')).key.slice(5)`)) as string, card = page.getByTestId(`change-look-${id}`), project = async () => JSON.parse(await store(`s.world.get('meta', 'change_look').value`) as string);
+    assert.deepEqual(await project(), { look: 'clean', set: { roughness: 0.6, front: { dash: 'dotted' } }, wears: id });
+    assert.equal(await card.getAttribute('aria-pressed'), 'true');
+    // Given: by its picture, by the list in the head, and dragged from the Library onto the row of an event (its list comes forward under the pointer).
+    await choose(ev[0]); await card.click();
+    await choose(ev[1]); await page.getByTestId('event-look').selectOption(`look:${id}`);
+    for (const i of [2, 3, 4]) {
+      await page.getByTestId('dock-tab-library').first().click();
+      const from = (await row('Slow advance').boundingBox())!;
+      await page.mouse.move(from.x + 60, from.y + 16); await page.mouse.down(); await page.mouse.move(from.x + 80, from.y + 30, { steps: 3 });
+      // (The Events tab is out of sight in the narrow group: held over its », the list comes forward.)
+      const t = (await page.getByTestId('dock-menu-library').boundingBox())!; await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 4 });
+      const to = page.getByTestId(`event-row-Looks change ${i}`).first(); await to.waitFor(); await to.scrollIntoViewIfNeeded();
+      const r = (await to.boundingBox())!; await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 4 }); await page.mouse.up();
+    }
+    assert.deepEqual(await Promise.all(ev.map(async (e) => (await of(e)).wears)), ev.map(() => id), 'all five wear it');
+    for (const e of ev) assert.deepEqual(await of(e), { ...(await of(e)), look: 'clean', lookSet: { roughness: 0.6, front: { dash: 'dotted' } }, wears: id });
+    // One that changes no border takes none, and it is said why.
+    const nothing = page.getByTestId('event-row-Looks nothing').first(); await nothing.scrollIntoViewIfNeeded();
+    await choose(ev[0]);
+    const c = (await card.boundingBox())!, n = (await nothing.boundingBox())!;
+    await page.mouse.move(c.x + 20, c.y + 20); await page.mouse.down(); await page.mouse.move(c.x - 30, c.y + 30, { steps: 3 }); await page.mouse.move(n.x + n.width / 2, n.y + n.height / 2, { steps: 4 }); await page.mouse.up();
+    await page.getByText('This event changes no border of this map.').first().waitFor();
+    assert.ok(!(await of(made.none)).wears);
+    // Changed for all from one of them, while it plays: one step. One has its own way in one thing, and keeps it.
+    await page.getByTestId('look-change').selectOption('all');
+    await h.saved(); const at = await steps();
+    await part('front'); await page.getByTestId('change-front-width').fill('6'); await page.keyboard.press('Enter'); await h.saved();
+    assert.equal(await steps(), at + 1);
+    for (const e of ev) assert.equal((await of(e)).lookSet.front.width, 6);
+    assert.equal((await project()).set.front.width, 6);
+    await choose(ev[1]);
+    assert.equal(await page.getByTestId('look-change').inputValue(), 'this', 'another event chosen: it alone again');
+    await page.getByTestId('change-front-glow').fill('30'); await page.keyboard.press('Enter');
+    await page.getByTestId('look-changed').waitFor();
+    // From the Library: the look itself; who wears it; to one of them by a press.
+    await page.getByTestId('dock-tab-library').first().click(); await row('Slow advance').click();
+    await page.getByTestId('look-used').waitFor();
+    assert.equal(await page.getByTestId('look-used-event').count(), 5);
+    await page.getByTestId('change-front-width').fill('4'); await page.keyboard.press('Enter');
+    await h.screenshot('looks-with-names');
+    assert.deepEqual([(await of(ev[0])).lookSet.front, (await of(ev[1])).lookSet.front], [{ dash: 'dotted', width: 4 }, { dash: 'dotted', width: 4, glow: 30 }]);
+    // On the map with nothing chosen: a real change, named; the next one by the arrow.
+    await page.evaluate(() => (window as any).__mapmaker.store.setTime({ day: Math.round((1800.5 - 1970) * 365.2425), ms: 0 }));
+    await page.getByTestId('stage-on-map').click();
+    await page.getByTestId('stage-plays').getByText('Looks change 1').waitFor();
+    await page.getByTestId('stage-date-on').click(); await page.getByTestId('stage-plays').getByText('Looks change 2').waitFor();
+    await page.getByTestId('stage-date-back').click(); await page.getByTestId('stage-plays').getByText('Looks change 1').waitFor();
+    await page.getByTestId('stage-alone').click();
+    await page.getByTestId('look-used-event').nth(1).click();
+    assert.equal(await page.getByTestId('looks-name').innerText(), 'Looks change 1');
+    await page.getByTestId('look-again').click();
+    assert.deepEqual((await of(ev[1])).lookSet.front, { dash: 'dotted', width: 4 });
+    // Taken off one; a copy; its name; the look deleted: what wore it looks the same.
+    await row('Slow advance').click();
+    await page.getByTestId('look-used-event').nth(4).locator('xpath=..').getByTestId('look-used-off').click();
+    assert.equal((await of(ev[4])).look, undefined);
+    await page.getByTestId('look-dots').click(); await page.getByTestId('look-copy-new').click(); await row('Slow advance 2').waitFor();
+    await page.getByTestId('look-dots').click(); await page.getByTestId('look-rename').click(); await page.getByTestId('look-name-input').fill('Raid'); await page.keyboard.press('Enter'); await row('Raid').waitFor();
+    await page.getByTestId('library-search').fill('slow'); await row('Raid').waitFor({ state: 'detached' }); await page.getByTestId('library-search').fill('');
+    // (A shot wears one by the list of its Transitions.)
+    const shot = await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, B = m.bench; const id = s.execute((w: any) => B.commands.createSequence(w, 'Looks shot', { ...B.defaultShot(s.spaceId, { lon: 10, lat: 48, zoom: 1, rotation: 0, projection: 'equirectangular' }, s.time, s.time, 24, 1) })); s.set({ shotId: id, shotFrame: 0, mode: 'present' }); return id as string; });
+    await page.getByTestId('shot-editor').waitFor(); await shotGroup('Transitions');
+    await page.getByTestId('transition-look').selectOption({ label: 'Slow advance' });
+    const worn = async () => JSON.parse(await store(`s.world.get('sequence', ${JSON.stringify(shot)}).settings`) as string).transitions;
+    assert.deepEqual([(await worn()).wears, (await worn()).front.width, (await worn()).front.dash, (await worn()).roughness], [id, 4, 'dotted', 0.6]);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ mode: 'world', shotId: null })); await page.getByTestId('studio-looks').click();
+    const values = async () => { const strip = (o: any) => { const { wears: _w, ...x } = o; return x; }; return [strip(await project()), strip(await worn()), ...(await Promise.all(ev.map(async (e) => strip(await of(e)))))]; }, same = await values();
+    await row('Slow advance').click({ button: 'right' }); await page.getByTestId('look-delete').click(); await row('Slow advance').waitFor({ state: 'detached' });
+    assert.deepEqual(await values(), same); assert.equal((await of(ev[0])).wears, undefined);
+    await page.getByTestId('undo').click(); await row('Slow advance').waitFor(); assert.equal((await of(ev[0])).wears, id);
+    await page.getByTestId('redo').click(); await row('Slow advance').waitFor({ state: 'detached' });
+    await page.getByTestId('undo').click(); await row('Slow advance').waitFor(); await h.saved();
+    // Opened again: the same.
+    await page.evaluate(async () => { const s = (window as any).__mapmaker.store; await s.openProject(s.projectId); });
+    await page.waitForFunction((x) => !!(window as any).__mapmaker.store.world?.get('meta', `look:${x}`), id);
+    assert.deepEqual(await values(), same); assert.equal((await of(ev[0])).wears, id);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, designAll: null }));
+    while ((await steps()) > before) { const k = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === k; i++) await page.waitForTimeout(50); await h.saved(); }
+    assert.equal(await store(`s.world.all('meta').filter((r) => r.key.startsWith('look:') || r.key === 'change_look').length`), 0);
+    await page.getByTestId('studio-history').click();
+  });
+
   await h.step('A design saved as an effect (D250): a country\'s stack of effects saved from the Looks studio, under Saved by you; given to another country; renamed and forgotten; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;

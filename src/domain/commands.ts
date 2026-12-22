@@ -2750,6 +2750,7 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
   // (D7003: `lookSet`, what is set by hand over it; none of it left by a look given whole.)
   delete p.lookSet;
+  delete p.wears;
   if (!l) delete p.look; else { p.look = l.id; p.lookSet = {}; }
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }

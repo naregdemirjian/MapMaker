@@ -14,6 +14,8 @@ import { effectsFor, type EffectWearer } from '../../render-engine/country-look.
 import { EffectPicture } from '../components/EffectPicture.tsx';
 import { ChangePicture } from '../components/ChangePicture.tsx';
 import { eventChange } from '../look-samples.ts';
+import { looksOf } from '../../domain/looks-store.ts';
+import { CHANGE_LOOK } from '../../domain/change-look-commands.ts';
 import { LinePicture } from '../components/BorderEditor.tsx';
 import { ReadyRow } from '../components/LookFields.tsx';
 import { startEffectDrag } from '../effect-drag.ts';
@@ -29,7 +31,7 @@ function picture(i: EffectItem, wearer: EffectWearer): ReactNode {
   if (i.folder === 'borders') return <LinePicture s={i.patch} />;
   if (i.folder === 'labels') { const st = resolveLabelStyle(i.patch); return <span className="lk-abc" style={{ font: labelFont(st, 15), letterSpacing: `${st.letterSpacing}em`, color: st.color, opacity: i.patch.hidden ? 0.25 : 1, textTransform: st.uppercase ? 'uppercase' : undefined, WebkitTextStroke: st.haloWidth ? `${st.haloWidth * 15}px ${st.haloColor}` : undefined, paintOrder: 'stroke fill' }}>Abc</span>; }
   if (i.folder === 'saved') return <EffectPicture kind={i.look.effects[i.look.effects.length - 1]?.kind ?? 'gradient'} wearer={wearer} />;
-  if (i.folder === 'transitions') return <ChangePicture look={i.look} />;
+  if (i.folder === 'transitions') return <ChangePicture look={i.own?.value ?? i.look} />;
   return <span className="fx-sign"><Icon name="frame" /></span>;
 }
 
@@ -89,7 +91,7 @@ export function EffectsPanel() {
   const w = s.world;
   if (!w) return null;
   const targets = chosenTargets(), first = targets[0], present = s.mode === 'present', shots = s.pageNow() === 'shots';
-  const items = filterItems(catalogue(cmd.lookPresets(w)), filter), of = (id: FolderId) => items.filter((i) => i.folder === id);
+  const items = filterItems(catalogue(cmd.lookPresets(w), looksOf(w, CHANGE_LOOK)), filter), of = (id: FolderId) => items.filter((i) => i.folder === id);
   const sp = w.get('map_space', s.spaceId), political = sp?.kind !== 'space' || w.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   const mine = first?.kind === 'event' || first?.kind === 'shot' || first?.kind === 'drawing' ? null : partFor(first);
   // What is chosen that wears nothing: a river, a condition.

@@ -255,7 +255,7 @@ export interface ShotTransitions {
   /** Also give changes recorded with their own animation this style and timing. */
   restyleRecorded: boolean;
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
-  front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string };
+  front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string; /** (D7004) The country's border along a whole line; absent: drawn. */ border?: boolean };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
   look?: string;
   /** How ragged fronts are (0: clean; 1: long fingers). */
@@ -268,6 +268,8 @@ export interface ShotTransitions {
   wakeColor?: string; wakeLong?: number;
   /** (D7003) A look chosen for this shot, the clean one too: it does not follow the project's (change-look.ts). */
   lookOwn?: boolean;
+  /** (D7004) The look with a name it wears, by its id (domain/looks-store.ts). */
+  wears?: string;
   /** How much fronts mind the land (D142; 0: not at all; 1: mountains up to four times slower, water to cross three and a half). */
   terrain?: number;
 }
