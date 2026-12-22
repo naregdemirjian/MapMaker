@@ -9,6 +9,9 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D679** (22 December): status and names. `src/domain/status.ts`: `statusOf`, `setStatus`, **`drawnTest(w)` is the one test for "drawn, or nothing to draw"** (never `eventFacts(...).has` for that),
+  `chapterProgress`, `landLikely`; `src/ui/status.tsx`: `StatusMark` on a row, `StatusButton` on a page's kind line, `statusItem(kind, ids)` in a menu. `src/domain/mentions.ts`: what a text names
+  (`namedIn`), where a thing is named (`mentionsOf`), names for an @ (`namesLike`); `src/ui/panels/NamedParts.tsx`: **a new text of a thing uses `OwnText`** (not `GrowText`), its page `NamedIn`.
 - **D678** (22 December): the pages of things. What each says is worked out in `src/domain/thing-history.ts` (flows of land, key moments, holders of a place, who is in which events, places of
   events) and `src/ui/page-facts.ts` (frames for the small maps); drawn by `src/ui/panels/PageParts.tsx`, `PlacePage.tsx`, `ChapterPage.tsx`, `Properties.tsx`. The way back is `src/ui/trail.ts`:
   **a link from a page uses `store.follow(selection, time?)`** (or `openThing` of `things.ts`, which opens Properties too), not `store.set({ selection })`; `store.walk(-1 | 1)`, `canWalk`. Small maps drawn as

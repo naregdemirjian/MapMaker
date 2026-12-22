@@ -3270,7 +3270,6 @@ html:not(.plan-alone) .notes-back { display: none; }
 .page-back { display: flex; align-items: center; gap: 4px; margin: 8px 12px 0 var(--edge); }
 .page-kind { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
 .page-kind > .muted { flex: 1; min-width: 0; padding: 4px 0; font-size: 12px; line-height: 16px; }
-p.page-kind { display: block; font-size: 12px; line-height: 16px; }
 .who-here { display: inline-flex; align-items: center; gap: 4px; }
 .page-line .page-words { flex: none; font-size: 11px; }
 .page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -3281,6 +3280,20 @@ p.page-kind { display: block; font-size: 12px; line-height: 16px; }
 .swatch.empty { background: none; }
 .page-line .cut, .holding .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-more { margin: 4px 0 0; }
+/* (D679) How far a thing is: a small mark on its row, a button in its page's head. What a text names, under it; what names a thing, on its page. */
+.status-mark { flex: none; display: inline-flex; color: var(--muted); }
+.status-mark.check, .sel > .status-mark, .status-button.draft, .status-button.check, .status-button.done, .status-button.none { color: var(--text); }
+.row-title > .status-mark { vertical-align: -2px; }
+.status-button { color: var(--muted); }
+.names-offered { margin-top: 2px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); }
+.names-offered > .row { margin: 0; }
+.named-here { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 4px 0 8px; font-size: 12px; }
+.named-here > .muted { display: inline-flex; }
+.row.mention { flex-direction: column; align-items: stretch; gap: 2px; height: auto; padding-top: 4px; padding-bottom: 4px; }
+.mention-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mention-name > .cut { flex: 1; min-width: 0; }
+.mention-words { font-size: 11px; line-height: 16px; white-space: normal; }
+mark { background: none; color: var(--accent2); }
 .page-top { margin-bottom: 12px; }
 .page-top > .page-list { margin-top: 8px; }
 /* A country's land over the story: the date viewed a line in it, the moment pointed at another. */

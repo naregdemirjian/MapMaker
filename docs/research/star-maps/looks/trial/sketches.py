@@ -325,8 +325,87 @@ def routes():
     return done(im)
 
 
+# ------------------------------------------------------------------ 5. Survey chart: the stars themselves
+CLASS_INK = {'O': (84, 120, 226), 'B': (116, 150, 236), 'A': (160, 186, 244), 'F': (238, 226, 160), 'G': (244, 196, 64), 'K': (236, 138, 56),
+             'M': (214, 74, 48), 'L': (140, 78, 46), 'W': (176, 186, 204)}
+def survey():
+    paper = (252, 252, 250); ink = (28, 34, 46); grey = (120, 128, 142); line = (176, 184, 198)
+    im = Image.new('RGBA', (W * SS, H * SS), paper + (255,)); d = ImageDraw.Draw(im)
+    R = 50 * K * SS
+    for r in range(5, 51, 5):                                                   # rings of distance, every ten labelled
+        rr = r * K * SS; ten = r % 10 == 0
+        d.ellipse([O[0] - rr, O[1] - rr, O[0] + rr, O[1] + rr], outline=(line if ten else mix(line, paper, 0.55)) + (255,), width=int((1.4 if r == 50 else 1) * SS))
+    for i in range(72):                                                         # bearings: a spoke every 30 degrees, ticks every 5
+        a = math.radians(i * 5 - 90); c, sn = math.cos(a), math.sin(a)
+        if i % 6 == 0:
+            d.line([(O[0] + 5 * K * SS * c, O[1] + 5 * K * SS * sn), (O[0] + R * c, O[1] + R * sn)], fill=mix(line, paper, 0.45) + (255,), width=SS)
+            d.text((O[0] + (R + 17 * SS) * c, O[1] + (R + 17 * SS) * sn), f'{i * 5}°', font=font('mono', 9.5), fill=grey + (255,), anchor='mm')
+        t = (7 if i % 6 == 0 else 5 if i % 2 == 0 else 3) * SS
+        d.line([(O[0] + R * c, O[1] + R * sn), (O[0] + (R + t) * c, O[1] + (R + t) * sn)], fill=grey + (255,), width=SS)
+    for r in (10, 20, 30, 40, 50):
+        d.rectangle([O[0] + 3 * SS, O[1] - r * K * SS - 7 * SS, O[0] + 36 * SS, O[1] - r * K * SS + 7 * SS], fill=paper + (255,))
+        d.text((O[0] + 5 * SS, O[1] - r * K * SS), f'{r} ly', font=font('mono', 9), fill=grey + (255,), anchor='lm')
+    def size(mag): return (1.7 + 7.6 * max(0.0, min(1.0, (15.5 - mag) / 15.0)) ** 1.25) * SS
+    pl = Places(); pl.keep((0, 0, 352 * SS, 92 * SS)); pl.keep((0, (H - 148) * SS, 300 * SS, H * SS))
+    order = sorted(stars, key=lambda s: s['mag'])
+    for s in reversed(order):                                                    # a mark for the height: up above the plane, down below
+        x, y = s['sx'], s['sy']; r = size(s['mag']); h = s['h']
+        if abs(h) >= 0.5:
+            L = (4 + min(22.0, abs(h) * 1.6)) * SS; sg = -1 if h > 0 else 1
+            d.line([(x, y), (x, y + sg * (r + L))], fill=grey + (255,), width=SS)
+            d.line([(x - 2.5 * SS, y + sg * (r + L)), (x + 2.5 * SS, y + sg * (r + L))], fill=grey + (255,), width=SS)
+    for s in reversed(order):
+        x, y = s['sx'], s['sy']; r = size(s['mag']); c = CLASS_INK.get(s['cls'][:1], (150, 150, 150))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=c + (255,), outline=mix(c, ink, 0.55) + (255,), width=SS)
+    for s in order:
+        if s['numbered'] and s['mag'] > 7.5: continue
+        x, y = s['sx'], s['sy']; r = size(s['mag']); big = not s['numbered'] and s['mag'] < 7.5
+        f = font('sansb' if big else 'sans', 10.5 if big else 9.2); name = s['name']
+        hgt = f"{'▲' if s['h'] > 0 else '▼'} {abs(s['h']):.1f}" if abs(s['h']) >= 0.5 else '• 0.0'
+        data_line = f"{s['cls'][:1]}  {s['mag']:.1f}  {hgt}"
+        w = max(f.getlength(name), font('mono', 8).getlength(data_line)); h2 = f.size + font('mono', 8).size + 3 * SS
+        for dx, an in ((r + 5 * SS, 'l'), (-r - 5 * SS, 'r')):
+            x0 = x + dx if an == 'l' else x + dx - w; y0 = y - f.size * 0.62
+            box = (x0 - 3 * SS, y0 - 2 * SS, x0 + w + 3 * SS, y0 + h2 + 2 * SS)
+            if box[0] < 8 * SS or box[2] > (W - 8) * SS or box[1] < 8 * SS or box[3] > (H - 8) * SS: continue
+            if any(box[0] < b[2] and box[2] > b[0] and box[1] < b[3] and box[3] > b[1] for b in pl.boxes): continue
+            d.rectangle([box[0] + SS, box[1] + SS, box[2] - SS, box[3] - SS], fill=paper + (218,))
+            d.text((x0 if an == 'l' else x0 + w, y0), name, font=f, fill=ink + (255,), anchor=an + 't')
+            d.text((x0 if an == 'l' else x0 + w, y0 + f.size + 2 * SS), data_line, font=font('mono', 8), fill=grey + (255,), anchor=an + 't')
+            pl.boxes.append(box); break
+    # the title: the map's own name and facts
+    d.rectangle([18 * SS, 18 * SS, 340 * SS, 80 * SS], fill=paper + (240,), outline=ink + (255,), width=SS)
+    tracked(d, (30 * SS, 40 * SS), 'THE STARS ABOUT KHASIA', font('disp', 15), ink + (255,), 1.4)
+    d.text((30 * SS, 62 * SS), f'{len(stars)} stars within 50 light-years', font=font('sansr', 10), fill=grey + (255,), anchor='lm')
+    # the key: classes, brightness, height
+    kx, ky = 18 * SS, (H - 138) * SS
+    d.rectangle([kx, ky, kx + 270 * SS, ky + 120 * SS], fill=paper + (240,), outline=ink + (255,), width=SS)
+    d.text((kx + 12 * SS, ky + 16 * SS), 'CLASS', font=font('mono', 8.5), fill=grey + (255,), anchor='lm')
+    for i, k in enumerate('OBAFGKMLW'):
+        cx = kx + (66 + i * 22) * SS; c = CLASS_INK[k]
+        d.ellipse([cx - 5 * SS, ky + 11 * SS, cx + 5 * SS, ky + 21 * SS], fill=c + (255,), outline=mix(c, ink, 0.55) + (255,), width=SS)
+        d.text((cx, ky + 32 * SS), k, font=font('mono', 8.5), fill=ink + (255,), anchor='mm')
+    d.text((kx + 12 * SS, ky + 60 * SS), 'BRIGHT', font=font('mono', 8.5), fill=grey + (255,), anchor='lm')
+    for i, m in enumerate((0, 4, 8, 12, 16)):
+        cx = kx + (72 + i * 40) * SS; r = size(m)
+        d.ellipse([cx - r, ky + 60 * SS - r, cx + r, ky + 60 * SS + r], fill=(206, 210, 218, 255), outline=grey + (255,), width=SS)
+        d.text((cx, ky + 78 * SS), f'{m}', font=font('mono', 8.5), fill=ink + (255,), anchor='mm')
+    d.text((kx + 12 * SS, ky + 102 * SS), 'HEIGHT', font=font('mono', 8.5), fill=grey + (255,), anchor='lm')
+    for i, (t, sg) in enumerate((('▲ above the plane', -1), ('▼ below', 1))):
+        cx = kx + (72 + i * 118) * SS; cy = ky + 102 * SS
+        d.line([(cx, cy), (cx, cy + sg * 9 * SS)], fill=grey + (255,), width=SS); d.line([(cx - 2.5 * SS, cy + sg * 9 * SS), (cx + 2.5 * SS, cy + sg * 9 * SS)], fill=grey + (255,), width=SS)
+        d.ellipse([cx - 3 * SS, cy - 3 * SS, cx + 3 * SS, cy + 3 * SS], fill=(206, 210, 218, 255), outline=grey + (255,), width=SS)
+        d.text((cx + 9 * SS, cy), t, font=font('sansr', 9), fill=ink + (255,), anchor='lm')
+    # the scale
+    sx0, sy0 = (W - 150) * SS, (H - 34) * SS; ten = 10 * K * SS
+    d.line([(sx0, sy0), (sx0 + ten, sy0)], fill=ink + (255,), width=int(1.4 * SS))
+    for q in (0, 0.5, 1): d.line([(sx0 + ten * q, sy0 - 4 * SS), (sx0 + ten * q, sy0)], fill=ink + (255,), width=SS)
+    d.text((sx0 + ten / 2, sy0 + 10 * SS), '10 light-years', font=font('sansr', 9), fill=ink + (255,), anchor='mm')
+    return done(im)
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
-    for name, fn in (('atlas', atlas), ('antique', antique), ('command', command), ('routes', routes)):
+    for name, fn in (('atlas', atlas), ('antique', antique), ('command', command), ('routes', routes), ('survey', survey)):
         if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
         fn().save(f'{out}/sketch-{name}.png'); print('saved', name)

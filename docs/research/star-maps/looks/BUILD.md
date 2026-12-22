@@ -339,7 +339,8 @@ larger map, flat and in 3D, and as a poster.
   (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
   stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
   routes with their lengths. True places are kept: it stays a map.
-- **Survey chart** (the stars themselves). Makes its own sketch first. A white ground (a dark-blue variety too);
+- **Survey chart** (the stars themselves). Its sketch: `sketch-survey.jpg` (made after the plan, by the parent
+  session; `trial/sketches.py`). A white ground (a dark-blue variety too);
   rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
   under each name a line of data; heights as signed numbers with a small mark up or down; a key of classes, sizes and
   marks; powers hidden unless switched on.

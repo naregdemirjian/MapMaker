@@ -3,6 +3,7 @@
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
 import { isPinned, setPinned, type Pin } from '../../domain/pins.ts';
+import { statusItem } from '../status.tsx';
 import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -98,7 +99,7 @@ export function entityMenu(w: World, ids: string[]): MenuItem[] {
     } });
     items.push({ label: 'Show on the map', testId: 'menu-show-on-map', run: () => showOnMap('entity', e.id) });
   }
-  items.push(pinItem(w, 'entity', ents.map((e) => e.id)), 'divider');
+  items.push(pinItem(w, 'entity', ents.map((e) => e.id)), statusItem('entity', ents.map((e) => e.id)), 'divider');
   if (political.length) {
     const hidden = political.filter((e) => cmd.entityStyle(e).label?.hidden).length;
     const pids = political.map((e) => e.id);
@@ -235,6 +236,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  items.push(statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
   // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a
@@ -278,7 +280,7 @@ export function deleteFeaturesAsked(ids: string[]): void {
 export function featureMenu(w: World, ids: string[]): MenuItem[] {
   const id = ids[0], f = w.get('feature', id);
   if (!f) return [];
-  if (ids.length > 1) return [{ label: `Delete ${ids.length}`, danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked(ids) }];
+  if (ids.length > 1) return [statusItem('feature', ids), 'divider', { label: `Delete ${ids.length}`, danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked(ids) }];
   const history = store.pageNow() === 'history';
   return [
     { label: 'Show on the map', testId: 'menu-feature-show', run: () => showOnMap('feature', id) },
@@ -288,6 +290,7 @@ export function featureMenu(w: World, ids: string[]): MenuItem[] {
       if (name?.trim() && name.trim() !== f.name) store.execute((wd) => cmd.updateFeature(wd, id, { name: name.trim() }));
     } },
     pinItem(w, 'feature', [id]),
+    statusItem('feature', [id]),
     'divider',
     { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked([id]) },
   ];
