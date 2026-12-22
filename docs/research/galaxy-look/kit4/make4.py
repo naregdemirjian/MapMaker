@@ -8,7 +8,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for k in ('kit', 'kit2', 'kit3'): sys.path.insert(0, os.path.join(HERE, '..', k))
 import glx3 as glx, found, dyn3, found3, make3, found4
 OUT = found3.OUT; EXT = 20.0
-DEF4 = dict(old_arm=1.5, arm_out=13.0, arm_fade=6.0, wave_floor=0.2, wave_pow=1.0, wave_age0=20.0, wave_age1=60.0, gen_wave=1.5, mid_dust_r=1.8, bar2=1.2, bar2_a=0.62, bar2_q=0.3, lens=0.6, lens_a=0.8, lens_b=0.42, bar_light=0.25, bulge=0.08, bulge_r=0.3, bar_axis=0.28, bar_reach=1.0)
+DEF4 = dict(old_arm=1.5, arm_out=19.0, arm_fade=8.0, rim_out=19.5, rim_fade=8.0, wave_floor=0.35, wave_pow=1.0, wave_age0=20.0, wave_age1=60.0,
+            gen_wave=0.8, gen_slope=1.8, gen_pts=9_000_000, gen_warm=(1.0, 0.9, 0.74), warm_r0=3.0, warm_r1=9.0, mid_dust_r=2.2, mid_dust_p=3, bay_w=0.25, heart_r=0.0, heart_blur=0.22, hii_gas=1.6, hii_r=0.007, hii_uneq=1.3, kappa=0.15, zrms=0.065, dust_out=16.5, dust_fade=5.0, outer=0.25, gen_loose=0.2, hii_gain4=1.0, wave_rag=0.7,
+            bar2=1.5, bar2_a=0.7, bar2_q=0.25, bar2_p=0.5, lens=0.0, lens_a=0.8, lens_b=0.42, bay=0.6, bar_light=0.25, bulge=0.12, bulge_r=0.25,
+            bar_axis=0.28, bar_reach=1.0)
+LIGHT4 = dict(strong_from=3.4, strong_rise=1.0, vary=0.9)      # in the light the strong arms begin at the bar's tips (the pull begins a little further out)
 
 def stars3(C, Sm, K, rng, zc, wave, spin=-1):
     """All the light of stars under 300 Myr, from points: each star member of the history (it has moved freely since
@@ -52,12 +56,30 @@ def stars3(C, Sm, K, rng, zc, wave, spin=-1):
     gx = x0 + dr * ux - dt2 * uy; gy = y0 + dr * uy + dt2 * ux
     gz = 0.09 * rng.standard_normal(n2, dtype=np.float32)
     gl = ((1 - rng.random(n2, dtype=np.float32) * (1 - 3000.0 ** -K['gen_slope'])) ** (-1 / K['gen_slope'])); gl *= K['gen_lum'] * 4.6e6 / gl.sum()
-    gc = np.tile(np.array(K['gen_col'], np.float32), (n2, 1))
+    tw = found.sm((np.hypot(gx, gy) - K['warm_r0']) / (K['warm_r1'] - K['warm_r0']))[:, None].astype(np.float32)        # the inner disc's stars are older and warmer
+    gc = (1 - tw) * np.array(K['gen_warm'], np.float32) + tw * np.array(K['gen_col'], np.float32)
     return dict(x=np.concatenate([sx, gx]).astype(np.float32), y=np.concatenate([sy, gy]).astype(np.float32), z=np.concatenate([sz, gz]).astype(np.float32),
                 lum=np.concatenate([lum, gl]).astype(np.float32), col=np.concatenate([col, gc]).astype(np.float32))
 
+def hii4(C, Sm, sig, K, box, N):
+    """Glowing gas, round 3 second part: a young cluster's glow is shared among its own stars, where they are now (groups
+    within groups, drifted apart): a ragged knot of small unequal glows, not one ball; shaped by the gas beside it."""
+    cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
+    ion_c = np.clip(C['mass'] - K['hii_least'], 0, None) ** K['hii_pow'] * np.clip(1.0 - C['age'] / 10.0, 0, 1) ** 0.7 * (C['age'] < 10.0)
+    ci = Sm['ci']; m = ion_c[ci] > 0
+    nm = np.bincount(ci, minlength=C['mass'].size).astype(np.float32)
+    w = (ion_c[ci[m]] / np.maximum(nm[ci[m]], 1)).astype(np.float32)
+    rng = np.random.default_rng(K['seed'] + 5); w = w * np.exp(K['hii_uneq'] * rng.standard_normal(w.size) - 0.5 * K['hii_uneq'] ** 2).astype(np.float32)      # unequal
+    x = (Sm['x'][m] - cx) * f; y = (Sm['y'][m] - cy) * f
+    sp = glx.splat2d(N, x, y, w)
+    r = K['hii_r'] * pxk
+    out = (0.7 * ndi.gaussian_filter(sp, max(r, 0.45)) + 0.3 * ndi.gaussian_filter(sp, max(3 * r, 1.0))) * pxk * pxk
+    fine = sig / (ndi.gaussian_filter(sig, 0.15 * pxk) + 2.0)
+    out = out * np.clip(fine, 0.05, 3.0) ** K['hii_gas']
+    return (K['hii'] * K['hii_gain4'] * 2.2e-4 * out).astype(np.float32)
+
 def build(H, K, log=print):
-    P, C, Sm, K0 = H; K = {**make3.DEF, **DEF4, **{k: v for k, v in {**found4.MW, **K0}.items() if k != 'hist'}, **K}
+    P, C, Sm, K0 = H; K = {**make3.DEF, **DEF4, **{k: v for k, v in {**found4.MW, **K0}.items() if k != 'hist'}, **LIGHT4, **K}
     N = K['N']; seed = K['seed']; rng = np.random.default_rng(seed)
     F = found4.foundation(K, N); S = F['So']; R = F['R']; Rw = F['Rw']; hR = F['hR']; rm = F['rm']; bar = F['bar']; X = F['X']; Y = F['Y']
     d = glx.design(seed=seed, N=N, hR=hR, rmax=rm, bar=K['bar_light'], bar_len=bar['half'] * K['bar_reach'], bar_axis=K['bar_axis'],
@@ -72,14 +94,23 @@ def build(H, K, log=print):
     cb, sb = math.cos(bar['angle']), math.sin(bar['angle']); xb = cb * X + sb * Y; yb = -sb * X + cb * Y
     # round 3, second part: a fainter, wider oval round the thin bar (the bar's own old stars seen from above), no outline
     a2 = K['bar2_a'] * bar['half']
-    G['old2d'] += (K['bar2'] * np.exp(-((np.abs(xb) / a2) ** 2 + (np.abs(yb) / (K['bar2_q'] * a2)) ** 2) ** 0.8)).astype(np.float32)      # the long thin bar, a smooth climb
+    G['old2d'] += (K['bar2'] * np.exp(-((np.abs(xb) / a2) ** 2 + (np.abs(yb) / (K['bar2_q'] * a2)) ** 2) ** K['bar2_p'])).astype(np.float32)      # the long thin bar, a smooth climb
     G['old2d'] += (K['lens'] * np.exp(-((np.abs(xb) / (K['lens_a'] * bar['half'])) ** 2 + (np.abs(yb) / (K['lens_b'] * bar['half'])) ** 2) ** 0.75)).astype(np.float32)
-    G['old2d'] *= (1 - K['bay'] * np.exp(-(R / (0.95 * bar['half'])) ** 4) * (1 - np.exp(-(yb / (0.3 * bar['half'])) ** 2))).astype(np.float32)
+    G['old2d'] *= (1 - K['bay'] * np.exp(-(R / (0.95 * bar['half'])) ** 4) * (1 - np.exp(-(yb / (K['bay_w'] * bar['half'])) ** 2))).astype(np.float32)
     z = make3.heights(P, K, seed); G['P'] = dict(x=P['x'], y=P['y'], z=z, mpar=P['mpar'])
     G['dust'], G['sig'] = make3.dust3(G['P'], z, K, (0.0, 0.0, EXT), log=log)
+    G['dust'] *= found.sm((K['dust_out'] - R) / K['dust_fade'])[None].astype(np.float32)       # no dust cracks in the faint outskirts
+    # the gas inside the bar turns in thin closed loops (they read as scribbles on the bright middle): there the dust
+    # is drawn as what a camera would resolve of it through the bar's thick body of stars: a soft brown mottling
+    if K['heart_r'] > 0:
+      c0 = N // 2; hw = int(1.6 * K['heart_r'] / (2 * EXT) * N); sl = (slice(None), slice(c0 - hw, c0 + hw), slice(c0 - hw, c0 + hw))
+      wh = np.exp(-(R[sl[1:]] / K['heart_r']) ** 3)[None].astype(np.float32); sg = K['heart_blur'] * N / (2 * EXT)
+      G['dust'][sl] = G['dust'][sl] * (1 - wh) + ndi.gaussian_filter(G['dust'][sl], (0, sg, sg)) * wh
     zs = K['zrms'] / (P['z'][(np.hypot(P['x'], P['y']) > 3) & (np.hypot(P['x'], P['y']) < 10)].std() + 1e-9)
-    st = stars3(C, Sm, K, rng, C['z'] * zs, lambda x, y: glx.sample(Sb, x, y, mode='nearest'))
-    G['C'] = dict(x=C['x'], y=C['y'], mass=C['mass'], age=C['age']); G['nyoung'] = st['x'].size
+    # the wave the younger stars follow is ragged (the old stars' own stays smooth): uneven at 2 and at 0.6 kpc
+    Sr = Sb * np.exp(K['wave_rag'] * (glx.grf(N, 2.0, seed * 1000 + 41) + 0.7 * glx.grf(N, 0.6, seed * 1000 + 42)))
+    st = stars3(C, Sm, K, rng, C['z'] * zs, lambda x, y: glx.sample(Sr, x, y, mode='nearest'))
+    G['C'] = dict(x=C['x'], y=C['y'], mass=C['mass'], age=C['age']); yy = C['age'][Sm['ci']] < 10.0; G['Sy'] = dict(x=Sm['x'][yy], y=Sm['y'][yy], ci=Sm['ci'][yy]); G['nyoung'] = st['x'].size
     no = int(K['nold'])
     po = (G['old2d'] * (R < 1.4 * rm)).ravel().astype(np.float64); po /= po.sum()
     idx = rng.choice(po.size, no, p=po)
@@ -89,7 +120,7 @@ def build(H, K, log=print):
     G['stars'] = dict(x=np.concatenate([st['x'], ox.astype(np.float32)]), y=np.concatenate([st['y'], oy.astype(np.float32)]),
                       z=np.concatenate([st['z'], (0.25 * rng.standard_normal(no)).astype(np.float32)]),
                       lum=np.concatenate([st['lum'], ol.astype(np.float32)]), col=np.concatenate([st['col'], oc]))
-    G['hii'] = make3.hii3(C, G['sig'], K, (0.0, 0.0, EXT), N)
+    G['hii'] = hii4(C, Sm, G['sig'], K, (0.0, 0.0, EXT), N) * (1 - np.exp(-(R / K['mid_dust_r']) ** K['mid_dust_p'])).astype(np.float32)
     Mz = 256; sd = seed * 1000
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
     zw = (0.035 * glx.grf(Mz, 5.0, sd + 90) + 0.02 * glx.grf(Mz, 2.0, sd + 91)) * found.sm(Rm / 3.0) \
@@ -99,6 +130,13 @@ def build(H, K, log=print):
     G['field'] = np.zeros((64, 64), np.float32)
     return G
 
+
+def local(G, cx, cy, half, N=2048, kids=8, log=print):
+    """A finer dust cloud and finer glowing gas for the part in view, from the same parcels."""
+    K = G['K']; G2 = dict(G)
+    G2['dust'], sig = make3.dust3(G['P'], G['P']['z'], K, (cx, cy, half), N=N, kids=kids, log=log); G2['dbox'] = (cx, cy, half)
+    G2['hii'] = hii4(G['C'], G['Sy'], sig, K, (cx, cy, half), N); G2['hbox'] = (cx, cy, half)
+    return G2
 
 if __name__ == '__main__':
     H = pickle.load(open(OUT + 'H3_%s.pkl' % sys.argv[1], 'rb')); K = {}
