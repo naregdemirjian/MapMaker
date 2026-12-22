@@ -638,7 +638,7 @@ async function switches(theMap: boolean, theFilms: boolean): Promise<void> {
   };
   const group = page.getByTestId('border-moves-set'), select = page.getByTestId('border-moves-play');
 
-  if (theMap) await h.step('Nothing chosen: "Border moves" in Properties; the box at a border and the strip lead there', async () => {
+  if (theMap) await h.step('Nothing chosen: "Border moves" in Properties; the box at a border, the strip, the Map menu and Find lead there', async () => {
     await choose(null);
     await group.waitFor();
     assert.equal(await select.inputValue(), 'all', 'a map made now: its borders move by themselves');
@@ -663,6 +663,21 @@ async function switches(theMap: boolean, theFilms: boolean): Promise<void> {
     await page.getByTestId('move-map').click();
     await group.waitFor();
     assert.equal(await page.getByTestId('border-move-box').count(), 0, 'the box is closed');
+    assert.ok(await seen());
+    // From the Map menu, in another room of the app; and by its name in Find.
+    await choose({ kind: 'event', id: made.evs.step1 });
+    await page.getByTestId('studio-map').click();
+    await page.waitForFunction(() => (window as any).__mapmaker.store.pageNow() === 'map');
+    await page.getByTestId('menu-map').click();
+    await page.getByTestId('command-border-moves').click();
+    await group.waitFor();
+    assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'history');
+    assert.ok(await seen());
+    await choose({ kind: 'event', id: made.evs.step1 });
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('find').getByRole('textbox', { name: 'Search' }).fill('border moves');
+    await page.getByTestId('search-result').filter({ hasText: 'Border moves' }).first().click();
+    await group.waitFor();
     assert.ok(await seen());
   });
 

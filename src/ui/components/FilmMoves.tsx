@@ -16,9 +16,9 @@ const SAYS: Record<ShotTransitions['mode'], string> = { all: 'Every change is se
 
 /** Transitions, first of all: which border changes move. */
 export function FilmWay({ shot, onChange }: { shot: ShotSettings; onChange: Change }) {
-  const tr = shotTransitions(shot);
+  const tr = shotTransitions(shot), lengthens = inTurn(tr.inTurn) && tr.timing === 'seconds' && !tr.restyleRecorded;
   return <>
-    <label>Border changes<select value={tr.mode} onChange={(e) => onChange({ ...shot, transitions: { ...tr, mode: e.target.value as ShotTransitions['mode'] } })} data-testid="transition-mode" title={SHORT_ONES}>
+    <label>Border changes<select value={tr.mode} onChange={(e) => onChange({ ...shot, transitions: { ...tr, mode: e.target.value as ShotTransitions['mode'] } })} data-testid="transition-mode" title={lengthens ? SHORT_ONES : undefined}>
       {WAYS.map(([way, name]) => <option key={way} value={MODE[way]}>{name}</option>)}
     </select></label>
     <p className="muted under-box">{SAYS[tr.mode]}</p>

@@ -17,7 +17,7 @@ import { facingPoint, makeSpaceView } from '../../space/space-view.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import { globeOpensOver } from '../globe-state.ts';
-import { settingsOf } from '../shot-actions.ts';
+import { filmOf } from '../shot-actions.ts';
 import { store } from '../store.ts';
 import { viewOf } from './ground.ts';
 import { bowOn, frameNow } from './map-hand.ts';
@@ -29,7 +29,7 @@ import { onTurn, planning } from './turn.ts';
 export const SMALL_W = 284, SMALL_H = 100;
 /** A shot's picture is seen whole, no higher than this. */
 const SMALL_SHOT = 160;
-const shotOf = (m: PlanMap): ShotSettings | null => (m.shot ? settingsOf(store.world?.get('sequence', m.shot.id)) : null);
+const shotOf = (m: PlanMap): ShotSettings | null => (m.shot ? filmOf(store.world?.get('sequence', m.shot.id)) : null);
 /** How large a map's small picture is. */
 export function smallSize(m: PlanMap): [number, number] {
   const st = shotOf(m), k = st ? Math.min(SMALL_W / st.width, SMALL_SHOT / st.height) : 0;

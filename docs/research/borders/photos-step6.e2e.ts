@@ -24,11 +24,11 @@ interface Step { name: string; at: [number, number, number]; bands: Array<{ from
 interface Story { name: string; /** Where its borders lie (degrees north), the first the one it begins with; after the last the sea. */ levels: number[]; steps: Step[]; view?: { lon: number; lat: number; wide: number } }
 const six = (years: number[], levels: number[]): Step[] => years.map((y, i) => ({ name: ['The crossing of the pass', 'The fall of the old capital', 'The river march', 'The treaty of the plains', 'The southern campaign', 'The last harbour'][i] ?? `Step ${i + 1}`, at: [y, 5, 1], bands: [{ from: i, to: i + 1 }] }));
 
-/** One event with a plain change beside one recorded "later by 3 months"; two plain steps a year apart; one set for eight months with a step that follows after three. */
+/** One event with a plain change beside one recorded "later by 3 months"; two plain steps a year apart; one set for eight months, and one of three months that follows on it after three. */
 const SWITCHES: Story = { name: 'The switches', levels: [42.1, 41.2, 40.35, 39.5, 38.6, 37.75], steps: [
   { name: 'The spring of 1140', at: [1140, 3, 1], bands: [{ from: 0, to: 1, half: 'west' }, { from: 0, to: 1, half: 'east', how: { later: { n: 3, unit: 'month' } } }] },
   { name: 'The first step', at: [1150, 6, 1], bands: [{ from: 1, to: 2 }] }, { name: 'The second step', at: [1151, 6, 1], bands: [{ from: 2, to: 3 }] },
-  { name: 'The long march', at: [1160, 1, 1], bands: [{ from: 3, to: 4, how: { for: { n: 8, unit: 'month' } } }] }, { name: 'What follows', at: [1160, 4, 1], bands: [{ from: 4, to: 5, how: {} }] },
+  { name: 'The long march', at: [1160, 1, 1], bands: [{ from: 3, to: 4, how: { for: { n: 8, unit: 'month' } } }] }, { name: 'What follows', at: [1160, 4, 1], bands: [{ from: 4, to: 5, how: { for: { n: 3, unit: 'month' } } }] },
 ] };
 const FILMS: Story = { name: 'Six changes, two years apart', levels: [42.1, 41.2, 40.35, 39.5, 38.6, 37.75], steps: six([1100, 1102, 1104, 1106, 1108, 1110], []) };
 
@@ -241,13 +241,13 @@ try {
       await compose(cells, '“Each change arrives before the next one sets off”: two steps, 1 June 1150 and 1 June 1151, played a year a second', dates.length, 330, 'step6-2-each-arrives-first.png');
     });
     await h.step('A length I set is never cut short: on and off', async () => {
-      const cells: Array<{ png: string; head?: string; foot?: string }> = [], dates: D[] = [[1160, 1, 20], [1160, 2, 20], [1160, 3, 28], [1160, 4, 2], [1160, 6, 15], [1160, 9, 2]];
+      const cells: Array<{ png: string; head?: string; foot?: string }> = [], dates: D[] = [[1160, 1, 20], [1160, 3, 1], [1160, 3, 30], [1160, 5, 15], [1160, 7, 15], [1160, 10, 15]];
       for (const on of [true, false]) {
         if (!on) { await page.getByTestId('border-moves-keep').uncheck(); await page.waitForTimeout(300); }
-        for (const [i, d] of dates.entries()) { await day(...d); cells.push({ png: await taken(), head: i ? '' : on ? 'On: eight months, as set; the next one waits at its border' : 'Off: sped up, there when the next one sets off', foot: said(d) }); }
+        for (const [i, d] of dates.entries()) { await day(...d); cells.push({ png: await taken(), head: i ? '' : on ? 'On: eight months, as set; the next one goes on only from where the first has got to' : 'Off: sped up, there when the next one sets off', foot: said(d) }); }
       }
       await undo();
-      await compose(cells, '“A length I set is never cut short”: a change set for 8 months from 1 January, and the next one on 1 April', dates.length, 330, 'step6-3-a-length-i-set.png');
+      await compose(cells, '“A length I set is never cut short”: a change set to take 8 months from 1 January, and the next one, of 3 months, on 1 April', dates.length, 330, 'step6-3-a-length-i-set.png');
     });
     await h.step('Outline the land of the event chosen: on and off', async () => {
       const cells: Array<{ png: string; head?: string; foot?: string }> = [];

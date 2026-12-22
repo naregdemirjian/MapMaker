@@ -313,6 +313,7 @@ export function changeName(s: AppStore, id: string | undefined): string {
 /** (D9008) The way to the switches for the whole map: History's Properties with nothing chosen, their group open and in view. */
 export function openMapMoves(): void {
   closeMoveBox();
+  if (store.pageNow() !== 'history') store.jumpTo('history');
   const key = 'prop:map:border-moves';
   if (store.collapsed.includes(key)) store.toggleCollapsed(key);
   store.set({ selection: null, multi: null });
