@@ -90,7 +90,8 @@ forms stand in columns); button looks 21 to 38 → 6 to 22.
 rows, the map's buttons and the "?" as looks of their own, and every column of a list as an edge; the buttons proper are the
 4 kinds.
 
-**Checked**: type check, every test (1,618, none failed), build; every room and window looked at beside the pictures before,
+**Checked**: type check, every test (1,620: one failed, `star-bar`, which looked for the star screen's bar by its old class
+name; the bar was right, the test's search mended and run again), build; every room and window looked at beside the pictures before,
 six screens at 1,000 × 640 too. Not run: the browser tests (the user's rule); two of them brought in line with the new parts.
 
 ### D664. The tidy-up, stage 2: one set of parts, and drawn icons (22 December 2026)
