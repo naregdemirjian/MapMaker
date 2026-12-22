@@ -470,6 +470,6 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 3 | done, 22 December (D7007), checked in the app | `step-3/`; the stage: `StrikeStage.tsx`, `strike-stage.ts`, its examples `strike-samples.ts`, what lies under the pointer `strike-under.ts`; the looks: `strike-look-commands.ts`; the row of pictures and the foot shared with border changes: `look/LookCards.tsx`. Left: other kinds of disaster, a shot's own look |
 | 4 | done, 22 December (D7005), checked in the app | `step-4/`; one change carried on to all chosen: `look-carry.ts` behind `look-edit.ts` (`editLook` the difference, `giveLook` a thing given whole); the sets: `look-sets.ts`; a line's setting is its `set`. 300 at once: under a third of a second |
 | 4b | done, 22 December (D7006), checked in the app | `step-4b/`; looks by parts: `src/domain/part-looks.ts`; the look itself or this one: `look-itself.ts` behind `look-edit.ts`; the look in hand: `look-hand.ts`; the row *Yours*: `look/Yours.tsx`; pictures: `LookPicture.tsx`. A look worn by 300 changed: under 0.3 s |
-| 4c | being built | |
+| 4c | built, 22 December (D7008) | `step-4c/`; the page for every kind: `NamePart` in `look/CountryParts.tsx`; what each has and starts from: `src/domain/name-looks.ts`, `src/render-engine/own-name.ts`; names pressed: `lastNames` in `look-press.ts` |
 | 5 | – | |
 | 6 | – | |
