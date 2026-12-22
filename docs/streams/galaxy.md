@@ -109,8 +109,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a drawn net read as marble or as a pattern). **Round 6**: the dust by flow in place of the cloud field, stars
   and pink born on its lines, pink as glowing gas in the camera (the camera may change for it), and the judges
   calibrated (the reference itself among the photographs; pairs beside the reference and beside today's app).
-  **The layout question is with the user** (`r5-1-milky-way.jpg`; my advice: (b), which follows their picture;
-  kept galaxies would keep their shape, D908); it stops nothing: both layouts are carried on until they answer.
+  **The layout is settled: the user chose (b)** ("What the user asked for", below). Layout (a) lives on as the kept
+  Milky Ways' own arms, under the same look.
 
 ## What the user asked for
 
@@ -125,6 +125,14 @@ In the user's words, added to as they give the tasks.
   picture ("I want to sell this eventually"). "Quality and aesthetic is #1 priority. Performance is second", after
   beauty. The studio may edit "the foundation" and make "the fully fledged galaxy" at the end, "taking as long as
   it needs". First: "plan, design, experiment", "analyse many photos".
+- 22 December 2026, asked which arms the default Milky Way gets (pictures: `docs/research/galaxy-look/r5-1-milky-way.jpg`):
+  **"Layout b"**: redrawn in the manner of their picture, two great arms from the bar, the Sun's place kept in a gap.
+  They were told that Milky Ways kept in a project keep their present arms. What the build must see to, read in the
+  code: a project keeps only the word "milkyway", so the new arms need a mark of their own (no mark: today's arms and
+  star systems, as `legacy/galaxy-v1.ts` has them, wearing the new look: D908); the 33 famous places stay where they
+  truly are; star systems by lot of a new Milky Way stand along the new arms; the new map's note "Real arms" must
+  be made true; the arms' names carry over (great: Scutum–Centaurus, Perseus; lesser: Sagittarius–Carina,
+  Norma–Outer; the spur: Orion–Cygnus), since (b) crosses the Sun's direction at their known distances.
 
 ## What is yours
 
