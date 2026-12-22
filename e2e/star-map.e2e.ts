@@ -1206,7 +1206,7 @@ try {
     await setDate('2380');
     await page.getByTestId('theme-change').click();
     await page.getByTestId('theme-gallery').waitFor();
-    await page.waitForFunction(() => document.querySelectorAll('canvas.theme-picture[data-drawn]').length === 11, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('canvas.theme-picture[data-drawn]').length === 12, undefined, { timeout: 60000 });
     // (D6005) The template under its heading, the ten looks there always were under theirs.
     assert.deepEqual(await page.locator('[data-testid^="theme-family-"]').allTextContents(), ['Templates', 'Classic looks']);
     // Each picture is this map in that theme: pale themes pale, dark themes dark, no two alike.
@@ -1216,10 +1216,10 @@ try {
       for (let i = 0; i < d.length; i += 4) { light += Math.max(d[i], d[i + 1], d[i + 2]); sum = (sum * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) % 1000000007; }
       return [c.dataset.drawn!, { light: light / (d.length / 4), sum }];
     })));
-    assert.equal(Object.keys(pictures).length, 11);
-    for (const id of ['atlas', 'old-chart', 'print']) assert.ok(pictures[id].light > 170, `${id} is a pale picture (${pictures[id].light.toFixed(0)})`);
+    assert.equal(Object.keys(pictures).length, 12);
+    for (const id of ['atlas-plate', 'atlas', 'old-chart', 'print']) assert.ok(pictures[id].light > 170, `${id} is a pale picture (${pictures[id].light.toFixed(0)})`);
     for (const id of ['deep-space', 'deep-field', 'holo-table', 'command', 'night-sky', 'ember', 'flat']) assert.ok(pictures[id].light < 100, `${id} is a dark picture (${pictures[id].light.toFixed(0)})`);
-    assert.equal(new Set(Object.values(pictures).map((p) => p.sum)).size, 11, 'no two themes draw the same picture');
+    assert.equal(new Set(Object.values(pictures).map((p) => p.sum)).size, 12, 'no two themes draw the same picture');
     await h.screenshot('theme-gallery');
     await page.getByTestId('theme-use-old-chart').click();
     await until('JSON.parse(s.world.get("map_space", s.spaceId).settings).look?.theme === "old-chart"');

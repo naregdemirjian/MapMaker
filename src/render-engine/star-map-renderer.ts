@@ -300,8 +300,8 @@ export class StarMapRenderer {
     const drawsLayers = opts.passes.has('fills') || opts.passes.has('borderGlow') || opts.passes.has('borders') || opts.passes.has('labels');
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<StarMapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null; look: Look | null }> = [];
-    // The stars pass needs to know who holds what even when it is drawn on its own (as exported).
-    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || !!opts.borderAids || !!focus);
+    // The stars pass needs to know who holds what even when it is drawn on its own (as exported). (D6009) So does the key, which lists the powers.
+    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || opts.passes.has('legend') || !!opts.borderAids || !!focus);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
