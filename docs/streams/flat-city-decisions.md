@@ -66,3 +66,18 @@ The user: "start the steps and do them all automatically". The five decisions of
 - **D8004, water and woods.** A river is drawn to the shore only (the river kept whole); far out it is a line that
   widens from 0.7 to 2.4 px. The sea is lighter at the shore. A wood too far out for trees is a tint of its trees.
 - Tests: 1,638 pass (one changed: a flat map's views). Not kept: nothing tried.
+
+## D8005 to D8008: brushes mended, free hand, land and sea, ranges (22 December 2026)
+
+- **D8005, brushes.** A cell has of the brush what its distance to the stroke's line gives (no chain of rings).
+  Size and strength fit the map until the user sets them (`brushFor`: a 25th of the map wide; 20 km and 200 m on a
+  region, where 150 m and 10 m showed nothing). Smooth takes the mean of a box that grows with the brush.
+- **D8006, free hand.** In Water (river along my line, Draw a lake) and Land a drag draws the thing along the hand
+  (thinned to 1.5 px, a ring rounded); a click is a point as before. A tick Curved rounds a clicked lake (on) or
+  area (off at first: fields have straight sides).
+- **D8007, Land and Sea brushes.** They paint to and from the sea level by the highest (lowest) of ground and
+  stroke, so strokes join without tubes; the edge moved by Roughness (0.3 at first; 0: as drawn).
+- **D8008, Mountain range and Hills brushes** (the user's decision 2, taken as recommended). A line becomes a range:
+  the brush's body times ridged noise, bent; Detail 0.7 at first (0: plain), "Another shape" for other ridges; the
+  same stroke gives the same land. Instant (no flow worked out: valleys are the noise's, not carved by water).
+- Checked in the app on an Empty region, by hand (`kit/tour7.mjs`, `built/steps5-8.jpg`). Not kept: nothing tried.

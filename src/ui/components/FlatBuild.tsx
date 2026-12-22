@@ -16,7 +16,7 @@ import { roadClass, coverOf, buildingClass, nameKind, lineLength, ringArea, smoo
 import { overWater, meetsOf } from '../../domain/flat-kinds.ts';
 import { symbolGroups, symbolName, symbolSvg } from '../../render-engine/flat-symbols.ts';
 import { assetUrl, imageNow, animationNow } from '../../render-engine/assets.ts';
-import { type FlatToolState, STEP_MAKERS, homeStep } from '../flat-tool-state.ts';
+import { type FlatToolState, STEP_MAKERS, homeStep, groundBrushNow } from '../flat-tool-state.ts';
 import { useKeptFold, CornerMenu } from './MakerFoot.tsx';
 import { packedCounts } from '../../domain/flat-chunks.ts';
 import { KindChooser, SaveAsKind, kindOptions } from './FlatKinds.tsx';
@@ -342,15 +342,16 @@ export function FlatToolOptions({ side = false }: { side?: boolean }) {
           {t.water.mode === 'river' && <><label className="inline" title="How wide it is at its source">Width at source <LenInput min={0.5} max={5000} value={t.water.source} onValue={(v) => set('water', { source: v })} /></label>
           <label className="inline" title="How wide it is at its mouth (it widens on the way)">At mouth <LenInput min={0.5} max={20000} value={t.water.mouth} onValue={(v) => set('water', { mouth: v })} testId="water-mouth" /></label></>}
           <label className="inline" title="How deep it cuts its valley into the ground (0: not at all)">Valley depth <LenInput min={0} max={500} value={t.water.carve} onValue={(v) => set('water', { carve: v })} testId="water-carve" /></label>
-          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises.' : 'Click its points from source to mouth.'}</span>
+          <span className="muted">{t.water.follow === 'downhill' ? 'Click where it rises.' : 'Drag it free hand from source to mouth, or click its points.'}</span>
         </>}
         {t.water.mode === 'lake' && <><label className="inline" title="How far the water rises above the place clicked">Rises <LenInput min={0.1} max={1000} step={0.5} value={t.water.rise} onValue={(v) => set('water', { rise: v })} testId="water-rise" /></label><span className="muted">Click in a hollow.</span></>}
-        {t.water.mode === 'draw-lake' && <span className="muted">Click round the lake's shore.</span>}
+        {t.water.mode === 'draw-lake' && <><label className="inline" title="A clicked lake's shore is rounded (a lake dragged free hand follows your hand)"><input type="checkbox" checked={t.water.curved !== false} onChange={(e) => set('water', { curved: e.target.checked })} data-testid="water-curved" /> Curved</label><span className="muted">Drag round the shore free hand, or click round it.</span></>}
         {drafting}
       </>}
       {t.step === 'land' && <>
         <KindChooser block="area" value={t.land.cover} onChoose={(k) => set('land', { cover: k.id })} testId="land-cover" />
-        <span className="muted">{n ? '' : <>Click round the area.{'\u00a0'}<Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
+        <label className="inline" title="A clicked area's sides are rounded (an area dragged free hand follows your hand)"><input type="checkbox" checked={!!t.land.curved} onChange={(e) => set('land', { curved: e.target.checked })} data-testid="land-curved" /> Curved</label>
+        <span className="muted">{n ? '' : <>Drag round the area free hand, or click round it.{'\u00a0'}<Help text="Click round an area; its trees and pattern keep off roads, houses and water." /></>}</span>{drafting}
       </>}
       {t.step === 'roads' && <>
         {t.roads.mode === 'grid'
@@ -465,6 +466,7 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
   const s = useStore();
   const t = s.flatTool.ground;
   const set = (patch: Partial<FlatToolState['ground']>) => s.set({ flatTool: { ...s.flatTool, ground: { ...t, ...patch } } });
+  const gb = groundBrushNow(t, f);
   if (!f.ground) return <><span className="muted">This map has no ground yet.</span><button className="small primary" onClick={() => s.execute((w) => setFlat(w, spaceId, { ground: {}, look: f.look === 'plain' ? 'topographic' : f.look }, 'Give the map its ground'))} data-testid="ground-on">Give it ground</button></>;
   const g = f.ground, fu = fieldUnit(f.unit), hm = (m: number) => `${Math.round(toField(m, fu))} ${fu.short}`;
   const hs = heightsOf(s.world!, spaceId);
@@ -506,8 +508,12 @@ function GroundOptions({ f, spaceId }: { f: FlatSettings; spaceId: string }) {
       </div>}
     </> : <>
       <label className="inline">Brush <select value={t.brush} onChange={(e) => set({ brush: e.target.value as FlatToolState['ground']['brush'] })} data-testid="ground-brush" title={GROUND_BRUSHES.find((b) => b.id === t.brush)?.hint}>{GROUND_BRUSHES.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      <label className="inline">Size <LenInput min={1} max={1e6} value={t.radius} onValue={(v) => set({ radius: v })} testId="ground-size" /></label>
-      <label className="inline">Strength <LenInput min={0.1} max={9000} value={t.strength} onValue={(v) => set({ strength: v })} testId="ground-strength" /></label>
+      {/* (D8005) Size and strength fit the map until the user sets them. */}
+      <label className="inline" title="How far the brush reaches from your stroke">Size <LenInput min={1} max={1e6} value={gb.radius} onValue={(v) => set({ radius: v, strength: gb.strength, sizedFor: gb.key })} testId="ground-size" /></label>
+      <label className="inline" title={t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'How high the land is built' : t.brush === 'sea' ? 'How deep the sea is dug' : 'How much a stroke changes the height'}>{t.brush === 'land' || t.brush === 'ridge' || t.brush === 'hills' ? 'Height' : t.brush === 'sea' ? 'Depth' : 'Strength'} <LenInput min={0.1} max={9000} value={gb.strength} onValue={(v) => set({ strength: v, radius: gb.radius, sizedFor: gb.key })} testId="ground-strength" /></label>
+      {(t.brush === 'land' || t.brush === 'sea') && <label className="inline" title="Small bays and points along the edge of your stroke (0: exactly as drawn)">Roughness <input type="range" min={0} max={1} step={0.05} value={t.rough ?? 0.3} onChange={(e) => set({ rough: Number(e.target.value) })} data-testid="ground-rough" /></label>}
+      {(t.brush === 'ridge' || t.brush === 'hills') && <label className="inline" title="Ridges and valleys of the software's own along your line (0: a plain smooth rise)">Detail <input type="range" min={0} max={1} step={0.05} value={t.detail ?? 0.7} onChange={(e) => set({ detail: Number(e.target.value) })} data-testid="ground-detail" /></label>}
+      {(t.brush === 'ridge' || t.brush === 'hills') && <button className="small" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 99999) })} title="Other ridges and valleys for the next stroke" data-testid="ground-brush-seed">Another shape</button>}
     </>}
     <SeaLevels g={g} spaceId={spaceId} />
     <GroundYears spaceId={spaceId} now={now} from={from} />

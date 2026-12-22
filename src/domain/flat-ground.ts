@@ -239,8 +239,13 @@ export function heightAt(hs: Heights, x: number, y: number): number {
 
 // ------------------------------------------------------------------------------------------------ sculpting
 
-export type GroundBrush = 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
+export type GroundBrush = 'land' | 'sea' | 'ridge' | 'hills' | 'raise' | 'lower' | 'smooth' | 'flatten' | 'roughen' | 'terrace';
 export const GROUND_BRUSHES: Array<{ id: GroundBrush; name: string; hint: string }> = [
+  // (D8007, D8008) Brushes that build land along the stroke.
+  { id: 'land', name: 'Land', hint: 'Paint land: it rises from the sea along your stroke, the coast along its edge (Roughness 0: exactly as drawn)' },
+  { id: 'sea', name: 'Sea', hint: 'Paint sea: the land is taken down below the sea along your stroke' },
+  { id: 'ridge', name: 'Mountain range', hint: 'Draw its line: a range is built along it, as high as Strength and as wide as Size (Detail 0: a plain smooth range)' },
+  { id: 'hills', name: 'Hills', hint: 'Draw a line: rounded hills are built along it' },
   { id: 'raise', name: 'Raise', hint: 'Raise the ground under the brush' },
   { id: 'lower', name: 'Lower', hint: 'Lower the ground under the brush' },
   { id: 'smooth', name: 'Smooth', hint: 'Even out bumps and hollows' },
@@ -270,53 +275,85 @@ export function fbm(x: number, y: number, size: number, seed: number, octaves = 
   return sum / (norm || 1);
 }
 
-/** A stroke of a ground brush along `points` (plan metres): radius and strength in metres. One undo step. */
-export function sculptGround(world: World, spaceId: string, o: { brush: GroundBrush; points: Array<[number, number]>; radius: number; strength: number; interval?: number; seed?: number; from?: number | null }) {
+/** Ridged noise, 0 (valleys) to 1 (crests): sharp crest lines with valleys between, finer ones upon them. */
+function ridged(x: number, y: number, size: number, seed: number, octaves = 5): number {
+  let sum = 0, amp = 1, norm = 0, sz = size;
+  for (let o = 0; o < octaves && sz >= 1; o++) { const r = 1 - Math.abs(noise(x, y, sz, seed + o * 17) * 2 - 1); sum += amp * r * r; norm += amp; amp *= 0.5; sz /= 2.1; }
+  return sum / (norm || 1);
+}
+
+/**
+ * A stroke of a ground brush along `points` (plan metres): radius and strength in metres. One undo step.
+ * (D8005) Each cell has of the brush what its distance to the stroke's line gives: before, a stroke was a row of
+ * round dabs of which the strongest counted, and left a chain of rings. (D8007) Land and Sea paint to and from the
+ * sea level, their edge made uneven by `rough` (0 to 1). (D8008) Mountain range and Hills build land along the line,
+ * with ridges and valleys of their own by `detail` (0 to 1); the same stroke gives the same land every time.
+ */
+export function sculptGround(world: World, spaceId: string, o: { brush: GroundBrush; points: Array<[number, number]>; radius: number; strength: number; interval?: number; seed?: number; from?: number | null; rough?: number; detail?: number }) {
   const hs = heightsOf(world, spaceId);
   if (!hs) throw new Error('This map has no ground yet.');
   const h = new Float32Array(hs.h), n = hs.cols;
-  const rc = o.radius / hs.cell;
-  // Points of the stroke a quarter of the brush apart.
-  const pts: Array<[number, number]> = [];
-  for (let k = 0; k < o.points.length; k++) {
-    const p = o.points[k], q = o.points[k + 1];
-    pts.push(p);
-    if (q) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]), steps = Math.floor(d / Math.max(hs.cell, o.radius / 4)); for (let s = 1; s < steps; s++) pts.push([p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps]); }
-  }
-  // How much of the brush each cell had (the most over the stroke: a slow stroke is not stronger than a quick one).
-  const c0 = Math.floor(Math.min(...pts.map((p) => cellX(hs, p[0]))) - rc - 1), c1 = Math.ceil(Math.max(...pts.map((p) => cellX(hs, p[0]))) + rc + 1);
-  const r0 = Math.floor(Math.min(...pts.map((p) => cellY(hs, p[1]))) - rc - 1), r1 = Math.ceil(Math.max(...pts.map((p) => cellY(hs, p[1]))) + rc + 1);
+  const rc = Math.max(0.5, o.radius / hs.cell), paint = o.brush === 'land' || o.brush === 'sea';
+  const rough = Math.max(0, Math.min(1, o.rough ?? 0.3)), detail = Math.max(0, Math.min(1, o.detail ?? 0.7)), seed = o.seed ?? 7;
+  const reach = rc * (paint ? 1 + 0.6 * rough : 1);
+  const P = o.points.map((p) => [cellX(hs, p[0]), cellY(hs, p[1])] as [number, number]);
+  const c0 = Math.floor(Math.min(...P.map((p) => p[0])) - reach - 1), c1 = Math.ceil(Math.max(...P.map((p) => p[0])) + reach + 1);
+  const r0 = Math.floor(Math.min(...P.map((p) => p[1])) - reach - 1), r1 = Math.ceil(Math.max(...P.map((p) => p[1])) + reach + 1);
   const bx0 = Math.max(0, c0), bx1 = Math.min(n - 1, c1), by0 = Math.max(0, r0), by1 = Math.min(hs.rows - 1, r1);
   if (bx0 > bx1 || by0 > by1) return run(world, 'Sculpt the ground', () => undefined);
-  const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, wgt = new Float32Array(bw * bh);
-  for (const p of pts) {
-    const cx = cellX(hs, p[0]), cy = cellY(hs, p[1]);
-    for (let r = Math.max(by0, Math.floor(cy - rc)); r <= Math.min(by1, Math.ceil(cy + rc)); r++) for (let c = Math.max(bx0, Math.floor(cx - rc)); c <= Math.min(bx1, Math.ceil(cx + rc)); c++) {
-      const f = fall(Math.hypot(c - cx, r - cy) / rc), i = (r - by0) * bw + (c - bx0);
-      if (f > wgt[i]) wgt[i] = f;
+  const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, dist = new Float32Array(bw * bh).fill(1e9);
+  // The distance of each cell to the stroke's line, piece by piece.
+  for (let k = 0; k < Math.max(1, P.length - 1); k++) {
+    const [ax, ay] = P[k], [qx, qy] = P[Math.min(P.length - 1, k + 1)], dx = qx - ax, dy = qy - ay, L2 = dx * dx + dy * dy;
+    for (let r = Math.max(by0, Math.floor(Math.min(ay, qy) - reach)); r <= Math.min(by1, Math.ceil(Math.max(ay, qy) + reach)); r++) for (let c = Math.max(bx0, Math.floor(Math.min(ax, qx) - reach)); c <= Math.min(bx1, Math.ceil(Math.max(ax, qx) + reach)); c++) {
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((c - ax) * dx + (r - ay) * dy) / L2)) : 0, d = Math.hypot(c - ax - dx * t, r - ay - dy * t), i = (r - by0) * bw + (c - bx0);
+      if (d < dist[i]) dist[i] = d;
     }
   }
   const flatTo = heightAt(hs, o.points[0][0], o.points[0][1]);
   const step = o.interval && o.interval > 0 ? o.interval : 5;
+  const f0 = flatOf(world.get('map_space', spaceId)), sea = f0?.ground?.sea ?? 0;
+  const S = (t: number) => t * t * (3 - 2 * t), kr = Math.max(2, Math.round(rc / 6));
   for (let r = by0; r <= by1; r++) for (let c = bx0; c <= bx1; c++) {
-    const f = wgt[(r - by0) * bw + (c - bx0)];
-    if (!f) continue;
+    const d = dist[(r - by0) * bw + (c - bx0)];
+    if (d > reach) continue;
     const i = r * n + c, v = hs.h[i];
+    if (paint) {
+      // The edge of the painted land or sea: the brush's, moved in and out by the roughness (bays and points).
+      const dn = d / rc + (rough > 0 ? rough * 0.55 * fbm(c, r, Math.max(3, rc * 0.8), seed, 5) : 0), p = 1 - dn;
+      if (p <= 0) continue;
+      const rise = Math.max(0.02, S(Math.min(1, p))) * o.strength * (1 + (rough > 0 ? rough * 0.35 * fbm(c, r, Math.max(2, rc / 3), seed + 5, 4) : 0));
+      if (o.brush === 'land') { if (sea + rise > v) h[i] = sea + rise; } else if (sea - rise < v) h[i] = sea - rise;
+      continue;
+    }
+    const f = fall(d / rc);
+    if (!f) continue;
     switch (o.brush) {
       case 'raise': h[i] = v + o.strength * f; break;
       case 'lower': h[i] = v - o.strength * f; break;
       case 'flatten': h[i] = v + (flatTo - v) * f; break;
       case 'terrace': h[i] = v + (Math.round(v / step) * step - v) * f; break;
-      case 'roughen': h[i] = v + o.strength * 0.25 * f * fbm(c, r, Math.max(2, rc / 2), o.seed ?? 7, 3); break;
+      case 'roughen': h[i] = v + o.strength * 0.25 * f * fbm(c, r, Math.max(2, rc / 2), seed, 3); break;
+      case 'ridge': {
+        // A range: its body the brush's, its ridges and valleys from ridged noise (bent a little, so none runs straight).
+        const wx = fbm(c, r, Math.max(3, rc * 0.7), seed + 91, 3) * rc * 0.25, wy = fbm(c, r, Math.max(3, rc * 0.7), seed + 92, 3) * rc * 0.25;
+        const rg = ridged(c + wx, r + wy, Math.max(4, rc * 0.9), seed, 5);
+        h[i] = v + o.strength * Math.pow(f, 1.15) * ((1 - detail) + detail * (0.12 + 1.25 * rg));
+        break;
+      }
+      case 'hills': h[i] = v + o.strength * f * ((1 - detail) + detail * (0.55 + 0.75 * fbm(c, r, Math.max(3, rc * 0.6), seed, 4))); break;
       case 'smooth': {
-        let s = 0, k = 0;
-        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < hs.rows && cc >= 0 && cc < n) { s += hs.h[rr * n + cc]; k++; } }
-        h[i] = v + (s / k - v) * f;
+        // (The mean of a box that grows with the brush: before, of 5 cells, which a wide brush hardly felt.)
+        let sm = 0, k = 0;
+        const st = Math.max(1, Math.floor(kr / 3));
+        for (let dr = -kr; dr <= kr; dr += st) for (let dc = -kr; dc <= kr; dc += st) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < hs.rows && cc >= 0 && cc < n) { sm += hs.h[rr * n + cc]; k++; } }
+        h[i] = v + (sm / k - v) * f;
         break;
       }
     }
   }
-  return run(world, `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground${fromText(o.from)}`, (tx) => writeTiles(tx, spaceId, hs, h, [bx0, by0, bx1, by1], o.from ?? null));
+  const name = o.brush === 'land' ? 'Paint land' : o.brush === 'sea' ? 'Paint sea' : o.brush === 'ridge' ? 'Build a mountain range' : o.brush === 'hills' ? 'Build hills' : `${o.brush[0].toUpperCase()}${o.brush.slice(1)} the ground`;
+  return run(world, `${name}${fromText(o.from)}`, (tx) => writeTiles(tx, spaceId, hs, h, [bx0, by0, bx1, by1], o.from ?? null));
 }
 
 /** Whole-map ground generators: hills, the sea along an edge, an island. */

@@ -186,6 +186,12 @@ export function groundCellFor(widthM: number, heightM: number): number {
   return Math.max(1, nice(raw));
 }
 
+/** (D8005) A ground brush that fits a map of this size: about a twenty-fifth of it wide; as strong as a fifteenth of the heights its colours run to. */
+export function brushFor(widthM: number, heightM: number): { radius: number; strength: number } {
+  const size = Math.sqrt(widthM * heightM);
+  return { radius: nice(size / 25), strength: nice(Math.max(150, Math.min(3000, (size / 1000) * 12)) / 15) };
+}
+
 // ------------------------------------------------------------------------------------------------ a flat map's settings
 
 export type FlatLookId = 'plain' | 'topographic' | 'old' | 'blueprint' | 'film';

@@ -24,7 +24,7 @@ import { fillArea, fillOnMap, joinEnds, templateOf, sameRecipe, plainRing, fills
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, pointInRing, nearestOnLine, bboxOf, streetGrid, rectRing, housesAlong, fillBlock, blockAt, lineUp, streetDirection, snapToRoad, sizeForMap, seedOf } from '../domain/flat-things.ts';
 import { Tx } from '../world-model/world.ts';
 import { layoutLines, layoutGround, layoutKind, layOut, ringCentre, type LayoutAsk, type LayoutMade } from '../domain/flat-layout.ts';
-import { layoutNumbersFor, rememberStep } from './flat-tool-state.ts';
+import { layoutNumbersFor, rememberStep, groundBrushNow } from './flat-tool-state.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import { thingsInBox, thingsByIds, transformThings, transformed, type Xf, copyThings, boxOfThings, stampById, stampThings, placeStamp, stampOf, type Stamp } from '../domain/flat-stamps.ts';
 import { repeatPlacements, repeatGround, repeatThings, repeatOnMap, stampRoom, stampSides, type Placement, type RepeatPlace, type RepeatAsk } from '../domain/flat-repeat.ts';
@@ -177,6 +177,8 @@ type Drag =
   | { kind: 'none' }
   | { kind: 'centre' }
   | { kind: 'stroke'; points: Pt[] }
+  /** (D8006) A press that may become a free-hand line: the draft before it, and how far it has gone (px). */
+  | { kind: 'free'; points: Pt[]; before: number[]; moved: number }
   | { kind: 'box'; from: Pt; to: Pt }
   | { kind: 'move'; id: string; from: Pt; to: Pt; moved: number; at?: Pt }
   | { kind: 'turn' | 'size'; ids: string[]; about: Pt; from: Pt; to: Pt }
@@ -445,14 +447,15 @@ export function flatDown(view: View, p: Pt, e: { button: number; altKey: boolean
     case 'water':
       if (tool.water.mode === 'lake') { makeLake(q); return true; }
       if (tool.water.follow === 'downhill' && (tool.water.mode === 'river' || tool.water.mode === 'stream')) { makeRiverDownhill(q); return true; }
-      addDraftPoint(q);
+      // (D8006) A click is a point, as ever; a drag draws the river or the lake's shore free hand.
+      drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 };
       return true;
     case 'roads':
       if (tool.roads.mode === 'grid') { drag = { kind: 'box', from: q, to: q }; return true; }
       // The pen joins the lines it meets if its kind does (D395); with Alt held it draws free of all help.
       addDraftPoint(tool.roads.join && !e.altKey && meetsOf(roadClass(tool.roads.cls)) === 'join' ? snapToRoad(store.world!, store.spaceId, q[0], q[1], 8 * mpp) ?? q : q);
       return true;
-    case 'land': addDraftPoint(q); return true;
+    case 'land': drag = { kind: 'free', points: [q], before: store.flatDraft, moved: 0 }; return true;
     case 'layout':
       // First the outline is clicked round; then a press sets the centre, and a drag moves it.
       if (!layoutPlace()) { addDraftPoint(q); return true; }
@@ -605,6 +608,15 @@ export function flatMove(view: View, p: Pt): boolean {
     case 'guide': drag.to = q; redraw(); return true;
     case 'stroke': { const last = drag.points[drag.points.length - 1]; if (Math.hypot(q[0] - last[0], q[1] - last[1]) > metresPerPx(view) * 3) drag.points.push(q); redraw(); return true; }
     case 'box': drag.to = q; redraw(); return true;
+    case 'free': {
+      const last = drag.points[drag.points.length - 1], mpp = metresPerPx(view);
+      if (Math.hypot(q[0] - last[0], q[1] - last[1]) > mpp * 2.5) {
+        drag.points.push(q);
+        drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.points[0][0], q[1] - drag.points[0][1]) / mpp);
+        if (drag.moved > 6 && !drag.before.length) store.set({ flatDraft: drag.points.flat() });
+      }
+      redraw(); return true;
+    }
     case 'pick': case 'move-many': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'move': drag.to = q; drag.moved = Math.max(drag.moved, Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) / metresPerPx(view)); redraw(); return true;
     case 'point': drag.to = q; redraw(); return true;
@@ -699,11 +711,23 @@ export function flatUp(view: View, p: Pt): boolean {
   const up = toPlan(view, p), q: Pt = up ? (d.kind === 'box' ? guided(up, view) : up) : d.kind === 'stroke' ? d.points[d.points.length - 1] : [0, 0];
   free = false;
   const tool = store.flatTool;
+  if (d.kind === 'free') {
+    // (D8006) No drag (or a line of clicks already begun): a point. A drag: the thing itself, along the hand,
+    // thinned to the points that carry its shape (within a pixel and a half) and rounded.
+    if (d.moved <= 6 || d.before.length) { store.set({ flatDraft: [...d.before, d.points[0][0], d.points[0][1]] }); redraw(); return true; }
+    const ring = tool.step === 'land' || (tool.step === 'water' && tool.water.mode === 'draw-lake');
+    const thin = thinLine(d.points, metresPerPx(view) * 1.5);
+    if (thin.length < (ring ? 3 : 2)) { store.set({ flatDraft: [] }); redraw(); return true; }
+    store.set({ flatDraft: ring ? roundRing(thin.flat(), 2) : thin.flat() });
+    freeHand = true;
+    try { finishDraft(); } finally { freeHand = false; }
+    return true;
+  }
   if (d.kind === 'stroke' && tool.step === 'fill') {
     store.execute((w) => paintDense(w, store.spaceId, d.points, tool.fill.brush, tool.fill.dense));
   } else if (d.kind === 'stroke') {
-    const g = tool.ground;
-    store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: g.radius, strength: g.strength, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed, from: workYear() }));
+    const g = tool.ground, gb = groundBrushNow(g, flatHere()!.f);
+    store.execute((w) => sculptGround(w, store.spaceId, { brush: g.brush, points: d.points, radius: gb.radius, strength: gb.strength, rough: g.rough, detail: g.detail, interval: flatHere()!.f.ground?.interval || undefined, seed: g.seed, from: workYear() }));
   } else if (d.kind === 'box') {
     const a = d.from, b = q;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < metresPerPx(view) * 4) {
@@ -929,6 +953,31 @@ export const STEP_KEYS: Partial<Record<BuildStep, string>> = Object.fromEntries(
 
 function groupOfStep(step: string) { return step === 'ground' || step === 'sheet' || step === 'stamp' || step === 'repeat' || step === 'guides' || step === 'find' || step === 'fill' || step === 'strip' || step === 'site' || step === 'skyline' || step === 'years' || step === 'divide' ? null : step === 'layout' || step === 'connect' ? 'roads' : step; }
 
+/** (D8006) The draft being finished was drawn free hand (already rounded). */
+let freeHand = false;
+/** A line thinned to the points that carry its shape (Douglas and Peucker's way; `tol` metres). */
+function thinLine(pts: Pt[], tol: number): Pt[] {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack: Array<[number, number]> = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!, [ax, ay] = pts[a], [bx, by] = pts[b], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    let far = -1, most = tol;
+    for (let i = a + 1; i < b; i++) { const d = L > 1e-9 ? Math.abs((pts[i][0] - ax) * dy - (pts[i][1] - ay) * dx) / L : Math.hypot(pts[i][0] - ax, pts[i][1] - ay); if (d > most) { most = d; far = i; } }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+/** A ring with its corners cut round (Chaikin's way, all round the ring). */
+export function roundRing(g: number[], passes = 3): number[] {
+  let a = g;
+  for (let k = 0; k < passes && a.length >= 6 && a.length < 4000; k++) {
+    const b: number[] = [], n = a.length / 2;
+    for (let i = 0; i < n; i++) { const x0 = a[i * 2], y0 = a[i * 2 + 1], x1 = a[((i + 1) % n) * 2], y1 = a[((i + 1) % n) * 2 + 1]; b.push(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1, 0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1); }
+    a = b;
+  }
+  return a;
+}
 function addDraftPoint(q: Pt) { store.set({ flatDraft: [...store.flatDraft, q[0], q[1]] }); redraw(); }
 
 /** The line or area drawn so far made into the thing of the step. */
@@ -962,11 +1011,11 @@ function finishDraft(): void {
       break;
     case 'land':
       if (n < 3) return;
-      things.push({ kind: 'area', props: { cover: tool.land.cover }, geom: g });
+      things.push({ kind: 'area', props: { cover: tool.land.cover }, geom: !freeHand && tool.land.curved ? roundRing(g) : g });
       label = `Add ${coverOf(tool.land.cover).name.toLowerCase()}`;
       break;
     case 'water':
-      if (tool.water.mode === 'draw-lake') { if (n < 3) return; things.push({ kind: 'lake', props: {}, geom: g }); label = 'Add a lake'; }
+      if (tool.water.mode === 'draw-lake') { if (n < 3) return; things.push({ kind: 'lake', props: {}, geom: !freeHand && tool.water.curved !== false ? roundRing(g) : g }); label = 'Add a lake'; }
       else { if (n < 2) return; addRiver(g); return; }
       break;
     case 'buildings':
@@ -1971,7 +2020,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   }
   // The ground brush.
   if (store.tool === 'build' && store.flatTool.step === 'ground' && store.flatTool.ground.mode === 'brush' && cursor) {
-    const s = toScreen(view, cursor[0], cursor[1]), r = store.flatTool.ground.radius / mpp;
+    const s = toScreen(view, cursor[0], cursor[1]), r = groundBrushNow(store.flatTool.ground, flatHere()!.f).radius / mpp;
     ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
   }
   if (drag.kind === 'stroke') line(drag.points.flat(), false, 'rgba(255,255,255,0.8)', 1.5, [3, 3]);

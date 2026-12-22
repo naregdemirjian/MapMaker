@@ -5,15 +5,16 @@ import type { Question } from '../domain/flat-find.ts';
 import type { LotsAsk } from '../domain/flat-divide.ts';
 import type { BuildStep } from '../domain/flat.ts';
 import type { GroundBrush, GroundRecipe } from '../domain/flat-ground.ts';
+import { brushFor } from '../domain/flat.ts';
 import { LAYOUTS, layoutDefaults, type LayoutId, type LayoutNumbers } from '../domain/flat-layout.ts';
 import { REPEAT_DEFAULTS, type RepeatAsk } from '../domain/flat-repeat.ts';
 import { FILL_TEMPLATES, type Recipe } from '../domain/flat-fill.ts';
 
 export interface FlatToolState {
   step: BuildStep;
-  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
-  water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number };
-  land: { cover: string };
+  ground: { mode: 'brush' | 'make'; brush: GroundBrush; radius: number; strength: number; /** (D8005) The map size the brush's size and strength were set on by the user ('': never; they then fit the map). */ sizedFor?: string; /** (D8007, D8008) 0 to 1. */ rough?: number; detail?: number; recipe: GroundRecipe; seed: number; relief: number; /** (flatcity-79) Typed by the user: else it follows the map's size. */ reliefSet?: boolean };
+  water: { mode: 'river' | 'stream' | 'lake' | 'draw-lake'; follow: 'downhill' | 'line'; source: number; mouth: number; carve: number; rise: number; /** (D8006) A clicked lake's sides curved (absent: yes). */ curved?: boolean };
+  land: { cover: string; /** (D8006) A clicked area's sides curved. */ curved?: boolean };
   roads: { mode: 'road' | 'grid'; cls: string; width: number; straight: boolean; join: boolean; bridges: boolean; spacing: number; angle: number; /** (D635) The road pen's tick "Find the way round hills": the points clicked go through Connect. */ findWay?: boolean; /** (citybuild-26) The street grid's own kind (Street at first). */ gridCls?: string };
   buildings: { mode: 'draw' | 'block' | 'along'; cls: string; frontage: number; depth: number; gap: number; /** (citybuild-6) Fill a block: a block clicked, or drawn round by hand. */ pick?: boolean };
   symbols: { sym: string; size: number };
@@ -79,8 +80,8 @@ export function rememberedStep(spaceId: string): BuildStep | null { try { return
 /** (flatcity-13) Each building tool's own one-line how-to, for the status line. */
 export const STEP_HOW: Record<BuildStep, string> = {
   ground: 'Choose a kind of land and make it, or switch to Brushes and drag over the map',
-  water: 'Click where a river rises: it runs downhill. Or click its points; double-click to finish',
-  land: 'Click round the area; double-click to finish',
+  water: 'Click where a river rises: it runs downhill. Or drag its line free hand, or click its points; double-click to finish',
+  land: 'Drag round the area free hand, or click round it; double-click to finish',
   roads: 'Click its points; double-click to finish. hold Alt to draw free of all help; I picks up the kind under the pointer',
   buildings: 'Click a road, click inside a block, or drag out a building',
   symbols: 'Click to place the symbol',
@@ -111,4 +112,10 @@ export const STEP_MAKERS: Partial<Record<BuildStep, BuildStep[]>> = { roads: ['l
 export function homeStep(step: BuildStep): BuildStep {
   for (const [home, makers] of Object.entries(STEP_MAKERS) as Array<[BuildStep, BuildStep[]]>) if (makers.includes(step)) return home;
   return step;
+}
+
+/** (D8005) The ground brush's size and strength now: the user's, while set on a map of this size; else ones that fit the map. */
+export function groundBrushNow(g: FlatToolState['ground'], f: { width: number; height: number }): { radius: number; strength: number; key: string } {
+  const key = `${Math.round(f.width)}x${Math.round(f.height)}`;
+  return g.sizedFor === key ? { radius: g.radius, strength: g.strength, key } : { ...brushFor(f.width, f.height), key };
 }
