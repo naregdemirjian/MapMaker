@@ -56,9 +56,11 @@ Nile, 1,600 km across: `pictures/board-2-middle.jpg`, picture 3). Not looked int
 
 ## What the references taught
 
-Looked at: NASA's Blue Marble (500 m, month by month), the Sentinel-2 pictures the app already shows, Natural Earth
-I and II, Tom Patterson's papers on natural-colour maps (with Nathaniel Kelso, 2004, on Hal Shelton's painted maps)
-and on cross-blended tints (with Bernhard Jenny, 2011), and how fantasy maps are coloured.
+Looked at: NASA's Blue Marble (August; the other eleven months are there for step 1), the Sentinel-2 pictures the
+app already shows, Natural Earth II (and Natural Earth I as the older colour choice has it), Tom Patterson's papers
+on natural-colour maps (with Nathaniel Kelso, 2004, on Hal Shelton's painted maps) and on cross-blended tints (with
+Bernhard Jenny, 2011), and how fantasy maps are coloured. Two satellite pictures and two hand-made maps so far:
+step 1 looks at more.
 
 - **A satellite picture is a poor map.** Clouds, snow and haze; colours that change for no reason a reader cares
   about; shadows lit from the south-east that turn mountains inside out; too dense, too strong. Patterson: "boring
@@ -110,6 +112,11 @@ in the mountains look like a map of mountains, near the photograph's own pattern
 turns central Europe olive-brown; dried lakes (the Aral Sea, Toshka) leave wrong blots; glaciers' tongues below the
 snow line are missing; flat valley floors are one plain green. Close in it was tried at one place: not yet in
 desert, tundra, jungle or flat land.
+
+**The pictures' sources**: the app's own views; its photographs are Sentinel-2 cloudless by EOX (contains modified
+Copernicus Sentinel data 2016; CC BY 4.0), with their credit on the picture; the satellite picture for reference
+is NASA's Blue Marble Next Generation (August 2004, by NASA GIBS); the hand-made map is Natural Earth II (public
+domain). The sketches' far colours are made from Blue Marble.
 
 ## The steps
 
