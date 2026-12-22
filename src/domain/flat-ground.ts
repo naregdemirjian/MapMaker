@@ -445,7 +445,7 @@ export function recipeHeights(hs: Pick<Heights, 'cols' | 'rows' | 'cell'>, recip
     let z: number;
     const n = fbm(c, r, size, seed, 6);
     // (D8012) Land with ridges and valleys, not soft lumps: ridged noise, bent, where a broad wave says there are heights; plains between.
-    const rg = recipe === 'even' ? 0 : ridged(c + fbm(c, r, size * 0.5, seed + 91, 3) * size * 0.18, r + fbm(c, r, size * 0.5, seed + 92, 3) * size * 0.18, size * 0.55, seed + 5, 6);
+    const rg = recipe === 'even' ? 0 : ridged(c + fbm(c, r, size * 0.5, seed + 91, 3) * size * 0.18, r + fbm(c, r, size * 0.5, seed + 92, 3) * size * 0.18, size * 0.55, seed + 5, 4);
     if (recipe === 'even') z = base;
     else if (recipe === 'hills') z = base + relief * (0.5 + 0.5 * n) * (0.7 + 0.3 * rg);
     else if (recipe === 'mountains') { const m = Math.max(0, Math.min(1, 0.5 + 1.6 * fbm(c, r, size * 1.7, seed + 11, 3))), ms = m * m * (3 - 2 * m); z = base + relief * (0.1 * (0.5 + 0.5 * n) + 0.9 * ms * (0.15 + 0.85 * rg)); }
@@ -539,42 +539,60 @@ export function contourLines(hs: Heights, interval: number, stride = 1): Array<{
   const out: Array<{ level: number; lines: number[][] }> = [];
   if (!(interval > 0)) return out;
   const s = Math.max(1, Math.floor(stride)), cols = Math.floor((hs.cols - 1) / s) + 1, rows = Math.floor((hs.rows - 1) / s) + 1;
-  const at = (c: number, r: number) => hs.h[Math.min(hs.rows - 1, r * s) * hs.cols + Math.min(hs.cols - 1, c * s)];
+  const H = hs.h, nC = hs.cols, nR = hs.rows;
   const first = Math.ceil(hs.min / interval) * interval;
-  let levels = 0;
-  for (let level = first; level <= hs.max && levels < 400; level += interval, levels++) {
-    if (level === hs.min) continue;
-    // Each crossing of the level on a cell edge, as a point; each square's segments join two of them.
-    const segs: number[] = [];
-    const px = (c: number) => hs.x0 + (c * s + 0.5) * hs.cell, py = (r: number) => hs.y0 - (r * s + 0.5) * hs.cell;
-    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
-      const a = at(c, r), b = at(c + 1, r), d = at(c + 1, r + 1), e = at(c, r + 1);
-      const k = (a >= level ? 8 : 0) | (b >= level ? 4 : 0) | (d >= level ? 2 : 0) | (e >= level ? 1 : 0);
-      if (k === 0 || k === 15) continue;
-      const t = (p: number, q: number) => (level - p) / (q - p || 1e-9);
-      const top = (): [number, number] => [px(c + t(a, b)), py(r)], right = (): [number, number] => [px(c + 1), py(r + t(b, d))];
-      const bottom = (): [number, number] => [px(c + t(e, d)), py(r + 1)], left = (): [number, number] => [px(c), py(r + t(a, e))];
-      const add = (p: [number, number], q: [number, number]) => segs.push(p[0], p[1], q[0], q[1]);
-      switch (k) {
-        case 1: case 14: add(left(), bottom()); break;
-        case 2: case 13: add(bottom(), right()); break;
-        case 3: case 12: add(left(), right()); break;
-        case 4: case 11: add(top(), right()); break;
-        case 6: case 9: add(top(), bottom()); break;
-        case 7: case 8: add(left(), top()); break;
-        case 5: add(left(), top()); add(bottom(), right()); break;
-        case 10: add(top(), right()); add(left(), bottom()); break;
+  // The levels (the lowest ground itself has no line), each with the segments found for it.
+  const levels: number[] = [];
+  for (let level = first, k = 0; level <= hs.max && k < 400; level += interval, k++) levels.push(level);
+  const segs: number[][] = levels.map(() => []);
+  if (!levels.length) return out;
+  // (D8014) One pass over the squares, each asked only for the levels that cross it: before, every level went over
+  // the whole ground (a second on a region after every stroke). Each crossing of a level on a square's edge is a
+  // point; each square's segments join two of them. The same lines as before, in the same order.
+  const x0 = hs.x0 + 0.5 * hs.cell, y0 = hs.y0 - 0.5 * hs.cell, sc = s * hs.cell, L = levels.length;
+  for (let r = 0; r < rows - 1; r++) {
+    const ra = Math.min(nR - 1, r * s) * nC, rb = Math.min(nR - 1, (r + 1) * s) * nC;
+    for (let c = 0; c < cols - 1; c++) {
+      const ca = Math.min(nC - 1, c * s), cb = Math.min(nC - 1, (c + 1) * s);
+      const a = H[ra + ca], b = H[ra + cb], d = H[rb + cb], e = H[rb + ca];
+      const lo = Math.min(a, b, d, e), hi = Math.max(a, b, d, e);
+      if (hi < first || lo === hi) continue;
+      let i = Math.max(0, Math.floor((lo - first) / interval) - 1);
+      for (; i < L && levels[i] <= hi; i++) {
+        const level = levels[i];
+        const k = (a >= level ? 8 : 0) | (b >= level ? 4 : 0) | (d >= level ? 2 : 0) | (e >= level ? 1 : 0);
+        if (k === 0 || k === 15) continue;
+        const sg = segs[i];
+        const tx = x0 + (c + (level - a) / (b - a || 1e-9)) * sc, ty = y0 - r * sc;                 // top
+        const rx = x0 + (c + 1) * sc, ry = y0 - (r + (level - b) / (d - b || 1e-9)) * sc;           // right
+        const bx = x0 + (c + (level - e) / (d - e || 1e-9)) * sc, by = y0 - (r + 1) * sc;           // bottom
+        const lx = x0 + c * sc, ly = y0 - (r + (level - a) / (e - a || 1e-9)) * sc;                 // left
+        switch (k) {
+          case 1: case 14: sg.push(lx, ly, bx, by); break;
+          case 2: case 13: sg.push(bx, by, rx, ry); break;
+          case 3: case 12: sg.push(lx, ly, rx, ry); break;
+          case 4: case 11: sg.push(tx, ty, rx, ry); break;
+          case 6: case 9: sg.push(tx, ty, bx, by); break;
+          case 7: case 8: sg.push(lx, ly, tx, ty); break;
+          case 5: sg.push(lx, ly, tx, ty, bx, by, rx, ry); break;
+          case 10: sg.push(tx, ty, rx, ry, lx, ly, bx, by); break;
+        }
       }
     }
-    out.push({ level, lines: joinSegments(segs) });
   }
+  for (let i = 0; i < L; i++) { if (levels[i] === hs.min) continue; out.push({ level: levels[i], lines: joinSegments(segs[i]) }); }
   return out;
 }
 
 /** Segments [x0, y0, x1, y1, …] joined end to end into polylines. */
 export function joinSegments(segs: number[]): number[][] {
-  const key = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
-  const ends = new Map<string, number[]>();
+  // (D8014) The ends are found by a number (to a centimetre) where the map is small enough for one to hold both of a
+  // point's measures, else by a text as before: numbers are several times faster to look up.
+  let far = 0;
+  for (let i = 0; i < segs.length; i++) { const v = Math.abs(segs[i]); if (v > far) far = v; }
+  const small = far * 100 < 3.3e7, M = 67108864;
+  const key = small ? (x: number, y: number): number | string => (Math.round(x * 100) + 33554432) * M + (Math.round(y * 100) + 33554432) : (x: number, y: number): number | string => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+  const ends = new Map<number | string, number[]>();
   const n = segs.length / 4, used = new Uint8Array(n);
   for (let i = 0; i < n; i++) for (const e of [0, 1]) { const k = key(segs[i * 4 + e * 2], segs[i * 4 + e * 2 + 1]); const l = ends.get(k); if (l) l.push(i * 2 + e); else ends.set(k, [i * 2 + e]); }
   const lines: number[][] = [];
@@ -614,9 +632,14 @@ export function contourIntervalOf(g: Pick<FlatGround, 'interval' | 'sea'>, hs: P
   return autoInterval(reliefOf(hs, g.sea) / unitMetres) * unitMetres;
 }
 
-/** (D8001) The height the land's colours run up to, set by the map's size alone: 3,000 m for a region, some 150 m for a town. */
+/**
+ * (D8001, D8014) The height the land's colours run up to, set by the map's size alone: 3,000 m for a region of
+ * 500 km, some 870 m for 40 km, some 270 m for a town of 4 km (147 times the root of the size in km; 100 m at
+ * least). By the root, as the heights of made land go (`startRelief`), so that the same land has the same colours
+ * at every size.
+ */
 export function heightScale(f: Pick<FlatSettings, 'width' | 'height'>): number {
-  return Math.max(150, Math.min(3000, (Math.sqrt(f.width * f.height) / 1000) * 12));
+  return Math.max(100, Math.min(3000, 147 * Math.sqrt(Math.sqrt(f.width * f.height) / 1000)));
 }
 
 const reliefs = new Map<string, number>();

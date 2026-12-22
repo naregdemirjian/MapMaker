@@ -143,19 +143,22 @@ function eachBox(c: CanvasRenderingContext2D, boxes: Array<{ vb: BBox; cut: numb
 }
 
 let grainCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
-/** (D8010) The paper grain: 256 pixels square, white or black at up to 5 in 100, fine specks over soft blots; the same every time. */
+/**
+ * (D8010, D8014) The paper grain: 256 pixels square, each pixel white or black at up to 3.5 in 100 (1.5 on average),
+ * a pixel or two fine; the same every time. (At first it had soft blots of 8 pixels under the specks, at up to 5.5
+ * in 100: they showed at a glance as mottling on plain land.)
+ */
 function grainTile(): HTMLCanvasElement | OffscreenCanvas {
   if (grainCanvas) return grainCanvas;
   const N = 256, cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
   const cc = cv.getContext('2d') as CanvasRenderingContext2D, img = cc.createImageData(N, N), d = img.data;
   let a = 12345;
   const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const coarse = new Float32Array(32 * 32).map(() => rnd() * 2 - 1);
+  const w = new Float32Array(N * N).map(() => rnd() * 2 - 1);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / 8, v = y / 8, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, at = (i: number, j: number) => coarse[(j & 31) * 32 + (i & 31)];
-    const blot = (at(i0, j0) * (1 - fu) + at(i0 + 1, j0) * fu) * (1 - fv) + (at(i0, j0 + 1) * (1 - fu) + at(i0 + 1, j0 + 1) * fu) * fv;
-    const g = (rnd() * 2 - 1) * 0.6 + blot * 0.4, o = (y * N + x) * 4, k = g > 0 ? 255 : 0;
-    d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = Math.abs(g) * 255 * 0.055;
+    // A speck, with a little of its right and lower neighbours (the fibre of paper: a pixel or two, never a blot).
+    const g = 0.7 * w[y * N + x] + 0.15 * w[y * N + ((x + 1) & 255)] + 0.15 * w[((y + 1) & 255) * N + x], o = (y * N + x) * 4, k = g > 0 ? 255 : 0;
+    d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = Math.abs(g) * 255 * 0.035;
   }
   cc.putImageData(img, 0, 0);
   return (grainCanvas = cv);
@@ -601,7 +604,9 @@ export class FlatPainter {
     // town to some 150 m; even steps of colour for each doubling of height): a change in one place recolours nothing
     // elsewhere. Before, the colours ran from the map's lowest to its highest point.
     const view = part === 'both' ? f.view : 'terrain';
-    const top = heightScale(f), k0 = top / 30, lg = 1 / Math.log(31), nR = ramp.length - 1;
+    // (D8014) Less bent than at first (a ninth of the scale's top counts as one, not a thirtieth): a small map's land, 20 m
+    // and more above the sea from its start, is not a third up the colours before it has risen at all.
+    const top = heightScale(f), k0 = top / 8, lg = 1 / Math.log(9), nR = ramp.length - 1;
     const tint = view === 'terrain' ? 1 : view === 'light' ? 0.3 : 0;
     const calm = [0, 1, 2].map((j) => (ramp[0][j] + ramp[Math.min(1, nR)][j]) / 2);
     const coloured = g.colours;
@@ -609,7 +614,9 @@ export class FlatPainter {
     // showed), the steepest held back so that mountains keep their forms; lit sides a little warm, shaded sides
     // darker and cool; hollows a touch darker and tops lighter. The Light terrain view has it at under half.
     const az = (g.light * Math.PI) / 180, lz = Math.SQRT1_2, lx = Math.sin(az) * lz * 0.88, ly = Math.cos(az) * lz * 0.88;
-    const ex = Math.max(4, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
+    // (D8014) No less than 1.5 times (it was 4: on cells of 5 m, where slopes are steep as they are, a start of 60 m of
+    // relief was crumpled badlands with near-black shade).
+    const ex = Math.max(1.5, Math.min(16, 0.6 * Math.sqrt(hs.cell)));
     const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
     const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
     const H = hs.h, n = cols * rows;

@@ -113,3 +113,21 @@ The user: "It should apply on the fly so you could circle around the same place 
   place circled three times in one stroke 610 m, seen growing while held; a slow and a fast hand both 200 m; one
   Undo takes the whole stroke back. About 20 ms more a move for the drawing (700,000 cells, the test browser).
   **A guess**: that it keeps up as well on the user's computer and with the widest brushes; not measured there.
+
+## D8014: mends after the parent's look: small maps, the grain, a stroke's landing (22 December 2026)
+
+Faults against the plan's own marks, found by the area's parent at 8397f92 and seen again here (`kit/tour10.mjs`).
+
+- **Small maps were dark and rough in Terrain** (4 × 3 km, start Landscape: crumpled brown badlands; 40 × 30 km
+  nearly even ground). Causes: slopes steepened 4 times at least; made land 60 m high on every map up to 60 km; the
+  colours' scale 150 m with 20 m of base already a third up. Now three rules by the root of the size: steepening
+  0.6·√cell from 1.5; made land 30·√km high (60, 190, 670 m at 4, 40, 500 km); colours to 147·√km (270, 870,
+  3,000 m), less bent. The darkest shade half the colour (was 0.4); made land with four ridge octaves (was six).
+  **Checked**: the same start at 4, 40 and 500 km, whole map, Terrain, Light terrain and Flat, alike and calm
+  (`built/three-sizes.jpg`; before: `three-sizes-before.jpg`).
+- **The paper grain was blotchy**: specks a pixel or two fine at up to 3.5 in 100, no blots (`grain-before-after.png`).
+- **A stroke took 0.6 to 1.2 s to land**: the height lines went over the whole ground once for every level. One pass
+  now, each square asked for the levels that cross it; ends found by number. The same lines (3,560 compared with
+  the routine before, to 5e-14 of a cell), 4 to 12 times faster; letting go to picture 0.3 to 0.43 s.
+- A kept map's ground is unchanged; its look follows (hills on a kept town are fainter than at D8002).
+- **Guesses**: the looks on the user's own maps and screen; the four other colour themes and city maps not looked at.
