@@ -9,9 +9,15 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D673** (22 December): chapters (format 17): `src/domain/chapters.ts` reads the tree, an event's own chapter, counts and years; the
+  commands in `commands.ts` under "chapters"; the one gone into is `src/ui/chapter.ts` (`chapterNow`, `enterChapter`, `eventFilterSet`,
+  `filterKey` for whatever is kept until the events shown change); `chapter-acts.ts` the menu; `ChapterCrumb.tsx`. Every new event goes
+  where `World.newEventsIn` says unless its `groups` are given.
+- **D672** (22 December): Plan mode's borders on star maps (`src/domain/plan-stars.ts`: a note's powers by their stars; the renderer's
+  `lastPowerNames`: where each power's name stands), and a note's borders on the globe (`globePlanned`).
 - **D671** (22 December): Plan mode in every room: words, arrows and a small picture on every kind of map and on the picture of a shot
   (`src/ui/plan/picture.ts`: where a place is on a map's picture, and back; `small.ts`: the notes' pictures). A new kind of map gives
-  `planFrame` its `Picture`. Not in it yet: borders on star maps.
+  `planFrame` its `Picture`.
 - **D670** (22 December): Plan mode's stage 5, a plan put into the project as one event (`src/domain/plan-into.ts`, `src/ui/plan/into.ts`)
   and shown faintly while working (`src/ui/plan/guide.ts`, `PlanGuide.tsx`). "Unlock and apply" makes the change again now, everywhere.
 - **D669** (22 December): Plan mode's stage 4, planned events on the timeline, in rows of their own under the tracks: the rules in

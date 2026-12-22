@@ -185,7 +185,7 @@ stars with shadows, drawn nebulae and rifts as real dust, stars as lights, borde
 - Dust moved 90 points with the map: mean difference 0.6 against 17 unmoved. Four times closer the dust holds as
   much fine detail (0.70 against 0.74); the far sky the same (0.66, 0.66). Drawn twice: the same point for point.
 - A fine frame at rest, 1,274 × 970: 4 to 8 seconds here (no real card); the user's computer is not measured.
-- Type check clean; `npm test` 1,847 of 1,847; build; `e2e/star-space.e2e.ts` 4 of 4; `e2e/star-map.e2e.ts` 20 of 20.
+- Type check clean; `npm test` 1,887 of 1,887 (on the joined state); build; `e2e/star-space.e2e.ts` 4 of 4; `e2e/star-map.e2e.ts` 20 of 20.
 **Where the look falls short of the design** (pictures `looks/L2-*.jpg`): the dust is greyer, dimmer on the whole map and a little softer,
 with fewer crisp combed threads; 64 times closer than the whole map it is a smooth haze (its finest detail is too
 faint); a rift reads as darker cloud, not as a marked gap; a region's name can sit under star names.

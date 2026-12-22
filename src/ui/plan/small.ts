@@ -143,10 +143,10 @@ async function drawSeen(w: Wanted, set: ShotSettings | null, space: MapSpaceRow,
     if (!set) pic = { ...spacePicture(v, '', () => null, null), on: (p) => { const q = v.project([p[0], p[1], p[2] ?? 0]); return q && [q[0] / k, q[1] / k]; } };
   } else if (set) renderFrame(g, r, world0, engine, shot, frame, def, w.el.width, w.el.height, basemap, ground, null);
   else {
-    const places = plannedAt(m), base = shot.camera[0].camera, v = makeView(cameraOver(flatSpots(places), base, sw, sh, base.zoom + 2) ?? base, sw, sh);
+    const plan = viewOf(m), places = plannedAt(m), base = shot.camera[0].camera, v = makeView(cameraOver(flatSpots(places), base, sw, sh, base.zoom + 2) ?? base, sw, sh);
     v.unit *= LARGER; v.key += '|small';
     g.setTransform(k, 0, 0, k, 0, 0);
-    r.render(g, v, world0, engine, m.space, t, shotFrame(world0, shot, 0, shotPasses(shot, def.passes.filter((x) => x !== 'starNames'), false), false).opts);
+    r.render(g, v, plan?.world ?? world0, plan?.engine ?? engine, m.space, t, { ...shotFrame(world0, shot, 0, shotPasses(shot, def.passes.filter((x) => x !== 'starNames'), false), false).opts, plan: plan && { layer: m.layer, borders: plan.borders() } });
     pic = mapPicture(v);
   }
   g.setTransform(k, 0, 0, k, 0, 0);

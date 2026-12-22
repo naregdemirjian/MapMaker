@@ -16,7 +16,8 @@ import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
-import { eventVisible } from '../components/EventGroups.tsx';
+import { eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
+import { filterKey } from '../chapter.ts';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { openMenu, entityMenu, groupMenu, eventMenu } from '../components/ContextMenu.tsx';
@@ -286,9 +287,9 @@ export function ListPanel({ list }: { list: ListKind }) {
   const { political, characters, others, looseOthers } = lists;
   // Long lists are drawn again only when what they show changes (see EntityRows and EventRows).
   const entitySig = `${lists.sig}|${s.time.day}|${s.engine?.revision ?? 0}|${s.chosen('entity').join(',')}|${s.selection?.kind === 'group' ? s.selection.id : ''}`;
-  const eventSig = [s.time.day, s.time.ms, w.serial, w.tableRevision('event'), w.tableRevision('event_type'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, (s.eventFilter ?? ['*']).join(','), s.chosen('event').join(',')].join('|');
+  const eventSig = [s.time.day, s.time.ms, w.serial, w.tableRevision('event'), w.tableRevision('event_type'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, filterKey(), s.chosen('event').join(',')].join('|');
   const events = sortedEvents(w);
-  const hiddenEvents = s.eventFilter ? events.reduce((n, e) => n + (eventVisible(w, e.id) ? 0 : 1), 0) : 0;
+  const hiddenEvents = s.eventFilter ? events.reduce((n, e) => n + (hiddenByHand(w, e.id) ? 1 : 0), 0) : 0;
   const createEntity = () => {
     if (!newEntity || !newEntity.name.trim()) return;
     const id = s.execute((wd) => cmd.createEntity(wd, { type_id: newEntity.type, name: newEntity.name }));
@@ -353,21 +354,21 @@ export function ListPanel({ list }: { list: ListKind }) {
         <div className="list-filter">
           <input type="search" placeholder="Filter by name" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFilter(''); }} data-testid={`list-filter-${list}`} aria-label="Filter the list by name" />
           {all && all.ids.length > 1 && <button className="small" onClick={() => chooseListed(all)} title={keyWords('All the filter shows (Ctrl+A)')} data-testid={`choose-listed-${list}`}>Choose all {all.ids.length}</button>}
-          {/* (scale-26, D587) Which groups the Events list shows, here too (the same choice as the Timeline page's Groups). */}
+          {/* (scale-26, D587) Which chapters the Events list shows, here too (the same choice as the Timeline page's Chapters). */}
           {list === 'events' && s.world && sortedGroups(s.world).length > 0 && <button className={`small${s.eventFilter ? ' on' : ''}`} onClick={(ev) => {
             const groups = sortedGroups(s.world!), all = [...groups.map((g) => g.id), cmd.UNGROUPED], chosen = new Set(s.eventFilter ?? all);
             const toggle = (id: string) => { const next = all.filter((g) => (g === id ? !chosen.has(g) : chosen.has(g))); s.set({ eventFilter: next.length === all.length ? null : next }); };
             openMenu(ev, [
-              { label: 'Every group', checked: !s.eventFilter, run: () => s.set({ eventFilter: null }), testId: 'events-groups-all' },
+              { label: 'Every chapter', checked: !s.eventFilter, run: () => s.set({ eventFilter: null }), testId: 'events-groups-all' },
               ...groups.map((g): MenuItem => ({ label: g.name, checked: chosen.has(g.id), run: () => toggle(g.id), testId: `events-group-${g.name}` })),
-              { label: 'Events in no group', checked: chosen.has(cmd.UNGROUPED), run: () => toggle(cmd.UNGROUPED), testId: 'events-group-none' },
-            ], 'Groups shown');
-          }} title="Show only some groups of events (as the Timeline page's Groups do)" data-testid="events-groups">Groups <Icon name="down" size={12} /></button>}
+              { label: 'Unsorted', checked: chosen.has(cmd.UNGROUPED), run: () => toggle(cmd.UNGROUPED), testId: 'events-group-none' },
+            ], 'Chapters shown');
+          }} title="Show only some chapters (as the Timeline page's Chapters do)" data-testid="events-groups">Chapters <Icon name="down" size={12} /></button>}
         </div>
       )}
-      {/* (D519, scale-9) Events hidden by the group filter said under the filter box, not after the last event. */}
+      {/* (D519, scale-9) Events hidden by the choice of chapters said under the filter box, not after the last event. */}
       {on('events') && hiddenEvents > 0 && (
-        <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the group filter · <button className="small" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
+        <div className="muted pad" data-testid="events-hidden">{hiddenEvents} hidden by the choice of chapters · <button className="small" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
       )}
       <div className="lists">
       {on('maps') && <Section title="Maps" onAdd={() => s.openGallery()} addLabel="Map" addHint="Choose a kind of map in the New map window" quiet>

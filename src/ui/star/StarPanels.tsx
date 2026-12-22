@@ -13,7 +13,7 @@ import { shownStars } from '../../render-engine/stars.ts';
 import { parseJSON, leafDescendants, type Resolution, type ClaimResolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { stepChange } from './StarTimeline.tsx';
-import { GroupChecks, eventVisible } from '../components/EventGroups.tsx';
+import { GroupChecks, eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
 import { NumberField } from '../inputs.tsx';
 import { UndoButtons } from '../components/UndoButtons.tsx';
 import { Help } from '../components/Help.tsx';
@@ -329,8 +329,8 @@ export function EventsSection() {
           </div>
         ))}
         {!events.length && <div className="muted pad">No events yet.</div>}
-        {events.some((e) => !eventVisible(w, e.id)) && (
-          <div className="muted pad" data-testid="events-hidden">{events.filter((e) => !eventVisible(w, e.id)).length} hidden by the group filter · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
+        {events.some((e) => hiddenByHand(w, e.id)) && (
+          <div className="muted pad" data-testid="events-hidden">{events.filter((e) => hiddenByHand(w, e.id)).length} hidden by the choice of chapters · <button className="link" onClick={() => s.set({ eventFilter: null })}>show all</button></div>
         )}
     </Section>
   );

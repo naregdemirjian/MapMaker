@@ -10,7 +10,7 @@ import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { drawFlatMap, globeMapProblem, mapContentKey, type FlatMap } from './globe-map.ts';
+import { drawFlatMap, globeMapProblem, mapContentKey, setMapPlanned, unplanned, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
@@ -357,7 +357,7 @@ export function forgetLook(name: string): void {
 
 // ---------------------------------------------------------------- the project's map on the globe (D445)
 /** The map's flat pictures on the globe: the whole world's, and the sharper one of what was in view when it rested. */
-const flat: { base: FlatMap | null; detail: FlatMap | null } = { base: null, detail: null };
+const flat: { base: FlatMap | null; detail: FlatMap | null; /** (D672) ... of the project, while a note in hand has borders of its own; in Work, the note's. */ turned: FlatMap | null } = { base: null, detail: null, turned: null };
 /** The canvas the names are drawn on, over the globe. */
 let names: HTMLCanvasElement | null = null;
 /** (D448) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
@@ -410,6 +410,9 @@ async function refreshInvented(): Promise<boolean> {
   return true;
 }
 
+/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's). */
+export function globePlanned(p: MapPlanned | null): void { if (setMapPlanned(p) && view && state.ready) void refreshMap(); }
+
 /** The date the map is shown at: History's, in the map's own calendar. */
 function mapDate(): string {
   try { return calendarNow().format(store.time, 'day'); } catch { return ''; }
@@ -427,7 +430,7 @@ async function refreshMap(): Promise<void> {
   const kind = mapPictureOf(drawn().mapLook);
   const job = ++mapJob;
   if (!kind) {
-    flat.base = flat.detail = null;
+    flat.base = flat.detail = flat.turned = null;
     void v.setMapPicture('base', null, '', '');
     void v.setMapPicture('detail', null, '', '');
     clearNames();
@@ -437,7 +440,7 @@ async function refreshMap(): Promise<void> {
   const problem = globeMapProblem(state.settings.world === 'invented' ? 'invented' : 'earth');
   setMap({ problem, date: problem ? '' : mapDate() });
   if (problem) {
-    flat.base = flat.detail = null;
+    flat.base = flat.detail = flat.turned = null;
     void v.setMapPicture('base', null, '', '');
     void v.setMapPicture('detail', null, '', '');
     clearNames();
@@ -445,14 +448,21 @@ async function refreshMap(): Promise<void> {
   }
   const key = `${mapContentKey()}|${kind}`;
   if (flat.base?.key !== key) {
-    setMap({ drawing: true });
-    // (A moment for the panel to say so before the drawing holds the page.)
-    await new Promise((r) => setTimeout(r, 30));
-    if (job !== mapJob) return;
-    const [W] = v.shownSize();
-    const m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, new MapRenderer());
-    if (job !== mapJob || view !== v) return;
-    if (!m) { setMap({ drawing: false }); return; }
+    // (D672) Turned over between Work and Plan where the note has borders of its own: the other side's picture is at hand.
+    const was = flat.base, there = flat.turned?.key === key ? flat.turned : null;
+    let m = there;
+    if (!m) {
+      setMap({ drawing: true });
+      // (A moment for the panel to say so before the drawing holds the page.)
+      await new Promise((r) => setTimeout(r, 30));
+      if (job !== mapJob) return;
+      const [W] = v.shownSize();
+      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, new MapRenderer());
+      if (job !== mapJob || view !== v) return;
+      if (!m) { setMap({ drawing: false }); return; }
+    }
+    const work = unplanned(key), sides = [flat.turned, was].filter((x) => x && x.key !== key && unplanned(x.key) === work);
+    flat.turned = sides.find((x) => x!.key === work) ?? sides.pop() ?? null;
     flat.base = { ...m, key };
     if (flat.detail && flat.detail.key !== key) flat.detail = null;
     const bmp = await createImageBitmap(m.canvas);

@@ -58,6 +58,9 @@ export function starReach(b: BorderSettings, star: Pick<Star, 'id' | 'rank'>, po
 
 interface Kept { quick: Map<string, BorderScene>; byContent: Map<string, BorderScene>; memo: Map<string, Float32Array>; serial: number }
 const kept = new WeakMap<World, Kept>();
+const keptOf = (w: World): Kept => { let k = kept.get(w); if (!k) kept.set(w, (k = { quick: new Map(), byContent: new Map(), memo: new Map(), serial: 0 })); return k; };
+/** (D672) A world that is a look at another (World.withRows) keeps its borders with that one's: what is the same in both is worked out once. */
+export function sameBorders(of: World, look: World): void { kept.set(look, keptOf(of)); }
 
 /**
  * The borders of a star map's territory layer at time t, or null when the layer is not a star map's
@@ -68,11 +71,11 @@ export function borderScene(world: World, engine: Engine, spaceId: string, layer
   if (!space || !layer || layer.space_id !== spaceId || layer.kind !== 'partition' || !isStarMap(space)) return null;
   const b = opts.settings ?? borderSettings(layer);
   if (!b.on) return null;
-  let k = kept.get(world);
-  if (!k) kept.set(world, (k = { quick: new Map(), byContent: new Map(), memo: new Map(), serial: 0 }));
+  const k = keptOf(world);
   const coarse = opts.coarse ?? 1;
   const pv = opts.plan && opts.plan.plan.recipe.layerId === layerId ? opts.plan : null;
-  const quickKey = opts.settings ? '' : `${world.revision}|${layerId}|${t.day}|${t.ms}|${coarse}|${pv ? `${pv.plan.key}|${pv.replaces ?? ''}` : ''}`;
+  // (The engine's number too: two timelines beside each other hold their stars each in their own way.)
+  const quickKey = opts.settings ? '' : `${world.revision}|${engine.revision}|${layerId}|${t.day}|${t.ms}|${coarse}|${pv ? `${pv.plan.key}|${pv.replaces ?? ''}` : ''}`;
   if (quickKey) { const hit = k.quick.get(quickKey); if (hit) return hit; }
 
   const scene = starScene(world, spaceId);

@@ -68,7 +68,7 @@ test('story line moves: onto another group\'s line, out of the one it left and i
   const b = cmd.createEvent(world, { name: 'Edict', start: Y(1221), groups: [court] }).result;
   const plan = planStopDrop(world, { id: a, from: war, start: Y(1220), line: cmd.UNGROUPED, box: null, others: [], byGroups: true }, fmt);
   assert.equal(plan.retime.length, 0, 'not moved along: the date stays');
-  assert.match(plan.label, /to no group/);
+  assert.match(plan.label, /to no chapter/);
   const r = runner(world);
   applyDrop(plan, r.run);
   assert.deepEqual(cmd.groupsOfEvent(world, a), [court], 'out of War only');

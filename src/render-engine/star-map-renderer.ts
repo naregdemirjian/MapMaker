@@ -8,7 +8,7 @@ import type { World } from '../world-model/world.ts';
 import type { Engine, FaceState, Assignment } from '../temporal-engine/engine.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import type { Instant } from '../core-time/index.ts';
-import { applyFloor, floorToScreen, screenToFloor, deepPoint, type View } from './camera.ts';
+import { applyFloor, floorToScreen, screenToFloor, deepPoint, lonLatToScreen, type View } from './camera.ts';
 import { starPoint, leanOf } from './stars.ts';
 import { sheetFor, sheetDoes, sheetView, laySheet, drawWritten, type Sheet, type Written } from './star-depth.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
@@ -97,6 +97,20 @@ export interface StarLabelInfo {
   major?: boolean;
   /** On a star map, where the look decides them: the typeface (a CSS font family list), weight, strength and outline. */
   font?: string; weight?: number; opacity?: number; halo?: string; haloWidth?: number;
+  /** Whose name it is, a power's. */
+  id?: string;
+}
+
+/** (D672) The name of a power as it was written: where on the picture (as it is seen, turned and laid back), and how. */
+export interface PowerName {
+  id: string; text: string; x: number; y: number; size: number;
+  font: string; weight: number; spacing: number; colour: string; halo: string; haloWidth: number;
+  /** In capitals, whatever it is called. */
+  upper: boolean;
+  /** What its letters cover. */
+  boxes: Array<[number, number, number, number]>;
+  /** The place for a name being written (RenderOptions.naming): not drawn, and nothing keeps clear of it. */
+  naming?: boolean;
 }
 
 /** A parcel nobody holds, as the temporal engine reports it. */
@@ -144,6 +158,8 @@ export class StarMapRenderer {
   lastRegions: DrawnRegion[] = [];
   /** Where each star's name was last written (for picking a name up to move it by hand). */
   lastStarNames: NamePlace[] = [];
+  /** (D672) Where each power's name was last written. */
+  lastPowerNames: PowerName[] = [];
   /** The look the last star map was drawn with. */
   lastLook: Look | null = null;
   /** (D6000) Set while this draws a sheet of a map seen in 3D: how strongly the table shows, and where what is written on the map goes. */
@@ -204,6 +220,8 @@ export class StarMapRenderer {
     const fx = starCfg ? opts.shot ?? null : null;
     const focus = fx?.focus.length ? fx.focus : null;
     this.lastLook = look;
+    // (On a sheet of a map seen in 3D the plan's own borders are not drawn: they go over it, on the picture itself.)
+    const plannedLines = starCfg && !this.onSheet && opts.passes.has('borders') ? opts.plan?.borders : null;
     const things = starCfg ? routeScene(world, spaceId) : null;
     // (D6005) Deep space: space and the stars' light are worked out by the graphics card for this frame, where the
     // caller asks for it and it can be done; everywhere else the classic drawings stand in for them.
@@ -372,6 +390,7 @@ export class StarMapRenderer {
       if (bf?.motion && ll) this.borderPainter.drawLinesMoving(ctx, view, bf.motion, ll, colorOf, spare, 'lines');
       else if (bs && ll) this.borderPainter.drawLines(ctx, view, bs, ll, colorOf, spare, 'lines');
     }
+    if (plannedLines?.length) { ctx.save(); ctx.setTransform(frame); this.strokePlanned(ctx, view, plannedLines); ctx.restore(); }
     // Editing aids that compare today with another date.
     if (starCfg && !view.deep && (opts.borderCompare || opts.borderGhost)) for (const { bs } of prepared) {
       if (!bs) continue;
@@ -383,12 +402,28 @@ export class StarMapRenderer {
 
     // The names written on territories are laid out once, whichever passes use them.
     const naming = new Map<BorderScene, { curved: CurvedName[]; flat: BorderLabel[] }>();
+    const upper = look?.str('territory.nameCase') === 'upper';
+    const written = (o: CurvedName | BorderLabel): PowerName => ('glyphs' in o
+      ? { id: o.id, text: o.text, x: 0, y: 0, size: o.size, font: o.family, weight: o.weight, spacing: o.spacing, colour: o.colour, halo: o.halo, haloWidth: o.haloWidth, upper, boxes: o.boxes.map(onScreen) }
+      : { id: o.id!, text: o.text, x: 0, y: 0, size: o.size, font: o.font!, weight: o.weight!, spacing: o.spacing ?? 0, colour: o.color!, halo: o.halo!, haloWidth: o.haloWidth!, upper, boxes: [onScreen(this.labelBox(ctx, o, style).box)] });
+    /** ... at the middle of what its letters cover. */
+    const placed = (n: PowerName): PowerName => { const b = n.boxes[n.boxes.length >> 1], c = n.boxes.length % 2 ? b : [...n.boxes[(n.boxes.length >> 1) - 1].slice(0, 2), ...b.slice(2)]; n.x = (c[0] + c[2]) / 2; n.y = (c[1] + c[3]) / 2; return n; };
+    /** Where something lying on the map is on screen: turned and laid back with it. */
+    const onScreen = (b: [number, number, number, number]): [number, number, number, number] => {
+      if (view.deep || (!view.rotation && !view.tilt)) return b;
+      const c = [floorToScreen(view, b[0], b[1]), floorToScreen(view, b[2], b[1]), floorToScreen(view, b[2], b[3]), floorToScreen(view, b[0], b[3])];
+      return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))];
+    };
+    this.lastPowerNames = [];
     const namesOf = (ns: BorderScene, ll: Look): { curved: CurvedName[]; flat: BorderLabel[] } => {
       let n = naming.get(ns);
       if (!n) {
         // (starmap-104) Names on territories keep clear of every named star.
         const avoid: Array<[number, number]> = scene ? shownStars(scene, starCfg!).filter((s) => s.visibility === 0 && (s.rank > 0 || !s.numbered)).slice(0, 800).map((s) => [s.x, s.y]) : [];
-        naming.set(ns, (n = this.borderPainter.names(ctx, view, ns, ll, avoid)));
+        const all = this.borderPainter.names(ctx, view, ns, ll, avoid, opts.naming), open = opts.naming ? [...all.curved, ...all.flat].find((o) => o.id === opts.naming) : undefined;
+        // (One being written is only a place for it.)
+        if (open) this.lastPowerNames.push({ ...placed(written(open)), naming: true });
+        naming.set(ns, (n = open ? { curved: all.curved.filter((o) => o !== open), flat: all.flat.filter((o) => o !== open) } : all));
       }
       return n;
     };
@@ -414,13 +449,8 @@ export class StarMapRenderer {
       }
       // Star names keep clear of the names written on territories, whether or not those are drawn in
       // this picture (so the star-names pass of an export matches the full picture exactly).
-      // (Those lie on the map, so the room they take is found on screen: turned and laid back with it.)
+      // (Those lie on the map, so the room they take is found on screen.)
       const taken: Array<[number, number, number, number]> = [];
-      const onScreen = (b: [number, number, number, number]): [number, number, number, number] => {
-        if (view.deep || (!view.rotation && !view.tilt)) return b;
-        const c = [floorToScreen(view, b[0], b[1]), floorToScreen(view, b[2], b[1]), floorToScreen(view, b[2], b[3]), floorToScreen(view, b[0], b[3])];
-        return [Math.min(...c.map((q) => q[0])), Math.min(...c.map((q) => q[1])), Math.max(...c.map((q) => q[0])), Math.max(...c.map((q) => q[1]))];
-      };
       if ((opts.passes.has('starNames') || measureNames) && starCfg.names) for (const { bf, look: ll } of prepared) {
         const ns = named(bf);
         if (!ns || !ll || !ns.settings.names) continue;
@@ -474,7 +504,8 @@ export class StarMapRenderer {
       const shown = arriving === null ? 1 : arriving;
       if (shown > 0) {
         for (const c of curved) this.borderPainter.drawCurved(ctx, shown < 1 ? { ...c, opacity: c.opacity * shown } : c);
-        this.drawLabels(ctx, shown < 1 ? labels.map((l) => ({ ...l, opacity: (l.opacity ?? 1) * shown })) : labels, style, u, curved.flatMap((c) => c.boxes));
+        const flat = this.drawLabels(ctx, shown < 1 ? labels.map((l) => ({ ...l, opacity: (l.opacity ?? 1) * shown })) : labels, style, u, curved.flatMap((c) => c.boxes));
+        if (starCfg && !this.onSheet) this.lastPowerNames.push(...[...curved, ...flat.filter((l) => l.id)].map((o) => placed(written(o as CurvedName | BorderLabel))));
       }
     }
     this.lastLabels = [...curved.map((c): StarLabelInfo => ({ text: c.text, x: c.x, y: c.y, size: c.size, color: c.colour, major: true })), ...labels];
@@ -565,7 +596,7 @@ export class StarMapRenderer {
     let regions: DrawnRegion[] = [];
     this.lastApproximate = false;
     // What a sheet shows, but for where it is seen from. (What is being tried by hand is drawn anew every time.)
-    const { passes, shot: _shot, moving, borderPlan, borderPreview, basemap: _b, ...rest } = opts;
+    const { passes, shot: _shot, moving, borderPlan, borderPreview, basemap: _b, plan: _plan, naming: _naming, ...rest } = opts;
     const says = JSON.stringify([spaceId, world.revision, rest, table, t]);
     if (wanted) SHEETS.forEach((of, i) => {
       const now = of.filter((p) => passes.has(p) && !(p === 'background' && opts.transparent));
@@ -955,8 +986,8 @@ export class StarMapRenderer {
     return out;
   }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, labels: StarLabelInfo[], style: StarMapStyle, u: number, taken: Array<[number, number, number, number]> = []): void {
-    const placed: Array<[number, number, number, number]> = [...taken];
+  private drawLabels(ctx: CanvasRenderingContext2D, labels: StarLabelInfo[], style: StarMapStyle, u: number, taken: Array<[number, number, number, number]> = []): StarLabelInfo[] {
+    const placed: Array<[number, number, number, number]> = [...taken], drawn: StarLabelInfo[] = [];
     const sorted = [...labels].sort((a, b) => b.size - a.size || a.text.localeCompare(b.text));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -964,7 +995,7 @@ export class StarMapRenderer {
     for (const l of sorted) {
       const { box, gap } = this.labelBox(ctx, l, style);
       if (placed.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
-      placed.push(box);
+      placed.push(box); drawn.push(l);
       if (spaced) ctx.letterSpacing = `${gap.toFixed(2)}px`;
       ctx.globalAlpha = l.opacity ?? 1;
       if (l.haloWidth !== 0) {
@@ -978,6 +1009,23 @@ export class StarMapRenderer {
     ctx.globalAlpha = 1;
     if (spaced) ctx.letterSpacing = '0px';
     void u;
+    return drawn;
+  }
+
+  /** (D672) The borders of a plan: broken lines, as on every map (MapRenderer.strokePlanned), wherever they lie on the picture. */
+  private strokePlanned(ctx: CanvasRenderingContext2D, view: View, borders: NonNullable<RenderOptions['plan']>['borders']): void {
+    const path = new Path2D(), k = Math.max(1, view.unit);
+    for (const line of borders) {
+      let on = false;
+      for (const [lon, lat] of line) {
+        const p = lonLatToScreen(view, lon, lat);
+        if (p) { if (on) path.lineTo(p[0], p[1]); else path.moveTo(p[0], p[1]); }
+        on = !!p;
+      }
+    }
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(8,13,20,0.78)'; ctx.lineWidth = 3.4 * k; ctx.setLineDash([]); ctx.stroke(path);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5 * k; ctx.setLineDash([5 * k, 5 * k]); ctx.stroke(path);
   }
 
   /** Sets the font of a label and measures it: the space it covers, and the extra space after each letter. */

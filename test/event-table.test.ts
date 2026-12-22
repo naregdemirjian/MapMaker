@@ -59,7 +59,7 @@ test('the list as a CSV file, written and read back; lines that cannot be read n
   const { world, war, plan } = project();
   const csv = eventsCsv(world, [world.get('event', war)!, world.get('event', plan)!], gregorian, (id) => (id === war ? ['Wars', 'Fords, the'] : []));
   const lines = csv.trim().split('\n');
-  assert.equal(lines[0], 'Name,Starts,Ends,Type,Groups');
+  assert.equal(lines[0], 'Name,Starts,Ends,Type,Chapters');
   assert.match(lines[1], /^War of the Fords,12 May 1337,1 January 1356,[^,]*,"Wars; Fords, the"$/);
   const back = parseEventsCsv(csv, gregorian);
   assert.deepEqual(back.errors, []);

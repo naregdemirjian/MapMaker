@@ -29,7 +29,7 @@ export const RECIPES: Recipe[] = [
     after: (c) => (c.eras.length ? null : 'This map\'s calendar has no eras: add the ages under Sections.'),
     make: (c) => base({ theme: 'parchment', ruler: 'squeezed', style: { cards: { show: 'pictures', lines: 3 } }, sections: sectionsFromEras([], c.eras) }) },
   { id: 'metro', name: 'Metro map', like: 'like the hobbit trail',
-    answers: { lines: 'A line for each group; meet', ruler: 'Even, across, wrapped onto rows', sections: 'None', look: 'Metro: thick lines, round stations' },
+    answers: { lines: 'A line for each chapter; meet', ruler: 'Even, across, wrapped onto rows', sections: 'None', look: 'Metro: thick lines, round stations' },
     make: () => base({ theme: 'metro', lines: 'groups', meet: true, wrap: true }) },
   { id: 'branches', name: 'Branches', like: 'like the game-series chart',
     answers: { lines: 'What-ifs: a line starts from one, may rejoin', ruler: 'Even, across', sections: 'None', look: 'Plain: stops shown as pictures' },
