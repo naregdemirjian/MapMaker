@@ -169,6 +169,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   map. Photograph a planet with `kit/planet-close.e2e.ts` (its `README.md`): making a planet with Standard land
   takes 6 minutes here, a view 30 to 140 s to rest (the relief's detail, in any look). The test browser draws by
   software: a redraw of the terrain takes seconds, so nothing about smooth motion can be judged here.
+- **Not only the map asks for a planet's pictures** (D4015): each small picture in the Maps list, the plan's and the
+  globe's drawing of the map (`terrainFor`) ask for its whole history, 21 at once. A colour rule that runs on the page
+  must take hundredths of a second a picture (a table) or go to the workers. `kit/page-held.e2e.ts` shows what holds the page.
 - **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
   mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
