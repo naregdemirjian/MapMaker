@@ -15,10 +15,10 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - **The tidy-up is in** (D663 to D665): sizes, room and colours only from the sets at the top of `src/ui/styles.css`, icons
   only drawn (`src/ui/components/Icon.tsx`), both held by `test/ui-style.test.ts`; how a button, a field, a section and a
   form look: the blocks marked D664 and D665 there.
-- **Plan mode is in but for borders on star maps** (D666 to D671; the design: `docs/IDEAS_PLAN.md` part 3; `src/ui/plan/`): the two sides
+- **Plan mode is in** (D666 to D672; the design: `docs/IDEAS_PLAN.md` part 3; `src/ui/plan/`): the two sides
   and the turn, the notes, drawing on a note's own map, planned events in rows of their own under the timeline's tracks,
-  a plan put into the project and as a guide while working, writing and arrows on every kind of map and on shots. Next: borders
-  on star maps. What every area must know: a control
+  a plan put into the project and as a guide while working, writing and arrows on every kind of map and on shots, borders on
+  star maps too. Next: the workflow. What every area must know: a control
   that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there, where only what
   is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
   (`src/ui/plan/turn.ts`), so that it stands still at the turn.

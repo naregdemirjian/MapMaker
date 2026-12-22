@@ -1,6 +1,6 @@
 // Into the project, when the user says so (D662, D670; the rules are domain/plan-into.ts's): a note's map as one event at its
 // date, a planned event as an ordinary one. The window turns to Work with the event chosen; the note stays as it is.
-import type { CommandResult } from '../../domain/commands.ts';
+import { setPowerBorder, type CommandResult } from '../../domain/commands.ts';
 import { hasLands, putEventIn, putMapIn } from '../../domain/plan-into.ts';
 import { noteOf } from '../../domain/plan.ts';
 import { whenOf } from '../../domain/plan-time.ts';
@@ -20,9 +20,15 @@ export function mapIntoProject(id = planNow().at): void {
   // (Its map, its timeline and its date with it: that is where it goes in.)
   pickNote(id, { go: true });
   const done = guideGoesIn(n.map!);
-  store.execute((w, e) => then(putMapIn(w, e, n), ({ eventId, coloured }) => {
+  store.execute((w, e) => then(putMapIn(w, e, n), ({ eventId, coloured, locked }) => {
     done(eventId);
     toWork(eventId);
+    if (locked?.length) {
+      // (D672) As with locked countries on other maps: said, and in one click done after all.
+      const who = locked.map((c) => store.engine?.nameAt(c, store.time) ?? store.world!.get('entity', c)!.name), one = who.length === 1, layer = n.map!.layer;
+      const again = () => { store.undo(); void store.flush().then(() => { if (locked.every((c) => store.execute((x) => ({ ...setPowerBorder(x, layer, c, { locked: null }), result: true })))) mapIntoProject(id); }); };
+      store.toast(`The stars of ${one ? who[0] : `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}`} were left as they were: ${one ? 'it is' : 'they are'} locked.`, 'info', { label: 'Unlock and apply', run: again });
+    }
     const names = coloured.map((c) => store.world!.get('entity', c)!.name);
     if (names.length) store.toast(`${names.length > 3 ? `${names.length} countries have` : `${names.join(' and ')} ${names.length > 1 ? 'have' : 'has'}`} the new colour at every date.`);
   }));
