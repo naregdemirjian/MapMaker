@@ -176,6 +176,12 @@ map (the classic dust's own number). Where Deep space is not asked for (`opts.de
 exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L4 and L5 replace it.
 Open for L3: the dust far in (64 times closer) is a smooth haze; crisper threads; a rift that reads as a gap.
 
+**Round 2 (D6006).** Added to the pipeline: clumps within clumps (equal layers, drawn along the flow; the relief
+follows the dust without them); a hollow with a lit rim round each star (`hollowSize`); a rift's dust in the dust
+map's fourth number (takes no light); reddening of light deep in thick dust; star light ending at a floor (0.0004,
+reach 60 light-years); exposure from the picture's mean (tiles and posters in L5 must use the whole picture's);
+dust regions' names in the `labels` pass.
+
 **Posters and tiles.** Dust and light are of the map, so tiles agree. Glow needs neighbours: draw each tile with a
 margin of three times the widest blur. Corners and grain from the whole picture's coordinates. Give a star's light an
 end (about 25 light-years) so that a tile's margin for shadows is bounded.
