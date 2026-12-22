@@ -21,7 +21,7 @@ mixable with the others:
   lines of the squares lie under the tints. Turned, tilted or in 3D the letters stand on the map's edge instead.
   Title, key and scale stand inside the frame, as paper panels with a hairline; the key lists the powers (swatch with
   its band) and the signs in use. Nothing is written that the user did not write.
-- Names: powers in spaced capitals **under** the star names (cut away where a star's name stands); capitals in
+- Names: powers in spaced capitals **under** the star names (see round 2); capitals in
   capitals, major stars bolder. Regions: dashed outline, faintest tint, italic name, no ragged cloud edge.
 - 26 new settings, each with label, hint and `when`; five are general switches, off in every other look.
 **Measured.** The ten classic looks and Deep space, flat and 3D, photographed before and after in the app at
@@ -33,10 +33,26 @@ settings changes the picture. Tests: `test/star-atlas.test.ts` 7, `e2e/star-atla
 **A fault found and mended.** The key drawn alone as an export layer did not list the powers (any look): it does now.
 **Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key
 bottom left (under the app's buttons); large names for capitals.
-**Falls short.** On a crowded map (the real stars) a power's name is cut to pieces by the star names over it. In 3D
-on that map the stalks crowd the plate. The app's own buttons cover the frame's bottom corners on screen (not in
-shots or posters). **Not checked**: the projects list's small picture, a film (a still and a shot's preview were).
-Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot`, `-poster` (`.jpg`).
+**Round 2 (the parent's three points, the same day).**
+- *A power's name reads whole on a crowded map.* Lesser star names keep clear of it, as in the classic looks. The
+  names of capitals and major stars look for a place clear of it too (four sides, four corners, a line further
+  off) and stand across it only when there is none, where they cover least; the power's letters then give way to
+  the star name's letters alone, not to a box. The name's tone is stronger (opacity 0.5 to 0.72, tone -0.3 to -0.45).
+  Seen on the real stars, whole and twice as close: all four names whole (`L6-real-stars.jpg`, before | after).
+- *A shot's date keeps clear of the frame and its panels* (`clearOf`, `StarMapRenderer.keepClear`): only where the
+  look has a frame, so no other look moves. The same in the preview, a still, a film's frame, flat and 3D
+  (`L6-shot.jpg`, `L6-shot-3d-film.jpg`). The date's own style is the shot's and was left.
+- *A film*: first and middle frame looked at (trial size): right. *The projects list's small picture*: for a star
+  map it is the map as on screen, taken as the window closes (the timed picture is not made for star maps in any
+  look: `thumbnail.ts`, not this area's); nothing of the Atlas is wrong in it.
+- Measured again: the eleven other looks, 30 pictures, largest difference 0; unit tests all green.
+
+**Falls short.** In 3D on a crowded map the stalks crowd the plate. On screen the app's own buttons cover the frame's
+bottom corners (not in shots or posters). A major star that stands on a power's name may have its own name a line
+away from its sign.
+
+Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot`, `-shot-3d-film`,
+`-sparse-round2`, `-poster` (`.jpg`).
 
 ## For the area's page
 
@@ -52,8 +68,10 @@ Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot
     `frameInset` (`StarMapView.tsx`). A new frame must give its room the same way.
   - The furniture gets `radiusLy` and `ranks`; the key shows a "Stars" block when the stars are signs.
   - The general switches (`names.capitalUpper`, `names.majorWeight`, `territory.nameUnder`, `regions.ragged`,
-    `legend.panelLine`) can be used by any template; `territory.nameUnder` puts power names under star names
-    while staying in the `labels` layer (it cuts the names' boxes out of a scratch picture).
+    `legend.panelLine`) can be used by any template; `territory.nameUnder` puts power names under the names of
+    capitals and major stars while staying in the `labels` layer (`NameOptions.lesser`, `NamePlace.ink`).
+  - A look with a frame moves a shot's date clear of it: `keepClear` lays the key out alone on a scratch canvas, so a
+    new frame or panel needs nothing more than to draw its panels through `drawFurniture`'s `box`.
   - The harness serves the built app: run `npm run build` before a browser test after changing `src/`.
 
 ## Corrections to BUILD.md
