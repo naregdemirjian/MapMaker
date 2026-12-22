@@ -3,12 +3,12 @@
 // so they are the same on every card and never repeat; a place in a grid of noise is handed over split into whole
 // cells and the part of a cell (space-math.ts, `latticeAt`), so that zooming far in stays exact.
 
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 `;
 
 /** Hashes and noise. */
-const NOISE = `
+export const NOISE = `
 uint pcg(uint v){ uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 uint hash2(uvec2 c, uint seed){ return pcg(c.x + pcg(c.y + pcg(seed))); }
 float unit(uint h){ return float(h >> 8u) * (1.0 / 16777216.0); }

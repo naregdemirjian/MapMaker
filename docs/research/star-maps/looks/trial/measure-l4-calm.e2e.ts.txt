@@ -1,0 +1,35 @@
+// (D6013) How calm Deep space in 3D is: 40 frames of one motion as the moving view draws them, with dust and without: how
+// much each frame changes, and how far one frame's change is from the middle of its neighbours' (a jump of one frame
+// shows there; steady movement does not). Copy to e2e/_calm.e2e.ts (never committed), build the app, and run, one alone:
+//   WHAT=turn|tilt|glide|zoom|fly node --disable-warning=ExperimentalWarning e2e/_calm.e2e.ts
+import { Harness } from './harness.ts';
+import { spaceTools, planMap } from './star-space-tools.ts';
+const WHAT = process.env.WHAT!, N = Number(process.env.N ?? 40);
+const h = new Harness('l4calm' + WHAT, Number(process.env.PORT ?? 4550));
+try {
+  await h.open(); const p = h.page, t = spaceTools(p); await planMap(p);
+  await p.getByTestId('home-view').click(); await p.waitForTimeout(600);
+  const flat: any = await t.home(), deep = { ...flat, tilt: 55, eye: 150 };
+  const fly = (far: number, tilt: number) => { const r = (tilt * Math.PI) / 180, y = far * Math.sin(r); return { ...deep, tilt, lat: (Math.atan(y / 1000) * 180) / Math.PI, height: -far * Math.cos(r) }; };
+  const cam = (i: number): any => WHAT === 'zoom' ? { ...deep, zoom: deep.zoom + 0.5 + 0.04 * i } : WHAT === 'turn' ? { ...deep, tilt: 66, zoom: deep.zoom + 2.4, rotation: 1.5 * i } : WHAT === 'tilt' ? { ...deep, tilt: 45 + i, zoom: deep.zoom + 1.2 } : WHAT === 'glide' ? { ...flat, tilt: 55 * (i + 1) / N, eye: 150 * N / (i + 1) } : fly(20 + 3 * i, 60);
+  for (const dust of [true, false]) {
+    if (!dust) await t.set({ 'dust.amount': 0, 'nebula.glow': 0 });
+    const out: number[] = [], made: number[] = [], light: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const r = await p.evaluate(([cam, i]) => {
+        const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement, b = el.getBoundingClientRect(), W = Math.round(b.width), H = Math.round(b.height);
+        s.cameras.set(s.spaceId, cam); const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true })!;
+        s.renderer.render(x, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(['background', 'nebula']), transparent: false, layerIds: [], basemap: null, moving: true, deepSpace: { moving: true } });
+        const d = x.getImageData(0, 0, W, H).data, was = (window as any).__was as Uint8ClampedArray | undefined; let sum = 0, li = 0;
+        for (let k = 0; k < d.length; k += 4) { if (was) sum += (Math.abs(d[k] - was[k]) + Math.abs(d[k + 1] - was[k + 1]) + Math.abs(d[k + 2] - was[k + 2])) / 3; li += d[k] + d[k + 1] + d[k + 2]; }
+        (window as any).__was = d; return { change: i ? sum / (d.length / 4) : 0, light: li / 3 / (d.length / 4), made: m.starSpace().squaresMade, on: m.starSpace().drawn };
+      }, [cam(i), i] as const);
+      if (!r.on) throw new Error('not drawn'); if (i) out.push(r.change); made.push(r.made); light.push(r.light);
+    }
+    // How far each step is from the middle of its neighbours: a jump of one frame shows here, a steady movement does not.
+    const jump = out.map((v, i) => (i && i < out.length - 1 ? v - (out[i - 1] + out[i + 1]) / 2 : 0));
+    console.log(`${WHAT} ${dust ? 'with dust   ' : 'without dust'} mean ${(out.reduce((a, b) => a + b) / out.length).toFixed(2)} most ${Math.max(...out).toFixed(2)} worst jump ${Math.max(...jump).toFixed(2)} at ${jump.indexOf(Math.max(...jump)) + 1}`);
+    console.log('   change', out.map((v) => v.toFixed(1)).join(' ')); if (dust) console.log('   made  ', made.join(' '), '\n   light ', light.map((v) => v.toFixed(0)).join(' '));
+  }
+  await h.finish();
+} catch (e) { await h.finish(e); }
