@@ -1852,6 +1852,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .globe-top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .globe-where { background: var(--over-soft); padding: 4px 8px; border-radius: 3px; }
 .globe-box { position: absolute; inset: 0; }
+.globe-plan { position: absolute; pointer-events: none; }
 .globe-hud { position: absolute; pointer-events: none; color: var(--text); font-size: 12px; text-shadow: var(--text-over); }
 .globe-hud button { pointer-events: auto; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 260px); }
@@ -3035,7 +3036,7 @@ html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); c
 .plan-stamp { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .plan-stamp > :last-child:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* (Its map, small: only where something is planned on one.) */
-.plan-small { display: block; width: 100%; max-width: 284px; height: auto; aspect-ratio: 284 / 100; margin: 4px 0 8px; border-radius: 3px; background: var(--bg); cursor: pointer; }
+.plan-small { display: block; width: 100%; height: auto; margin: 4px 0 8px; border-radius: 3px; background: var(--bg); cursor: pointer; }
 .plan-small[hidden] { display: none; }
 .plan-note textarea { display: block; width: 100%; min-height: 20px; margin: 0; padding: 0; border: none; border-radius: 0; outline: none; background: none; color: var(--text); font-size: 13px; line-height: 20px; tab-size: 3; resize: none; overflow: hidden; field-sizing: content; }
 /* What is planned in time, under the words: when (a column as wide as a year or a stretch of years; a full date takes its own), and what. */

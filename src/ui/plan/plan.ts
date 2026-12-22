@@ -8,11 +8,14 @@ import { useSyncExternalStore } from 'react';
 import { Api } from '../api.ts';
 import { store } from '../store.ts';
 import { compare, instant } from '../../core-time/index.ts';
+import { timeAt } from '../../presentation/sequence.ts';
 import {
-  NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mapToGoOn, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
+  NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mapToGoOn, mapTouched, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
   type PlanBook, type PlanLine, type PlanNote, type PlanPlace,
 } from '../../domain/plan.ts';
-import { forgetGround } from './ground.ts';
+import { globeUi } from '../globe-state.ts';
+import { loadPage } from '../shell/studios.ts';
+import { forgetGround, seeAs, seenAs, shotNow } from './ground.ts';
 import { forgetPlanHand, onTurn, planning, turn } from './turn.ts';
 
 export interface PlanNow {
@@ -140,11 +143,18 @@ const finishers = new Set<() => void>();
 export function beforeNotes(f: () => void): void { finishers.add(f); }
 export const finishWriting = (): void => { for (const f of finishers) f(); };
 
+/** The globe's height over the ground at the flat map's zoom 0.5 (globe-state.ts, `goOver`: as close on both). */
+const GLOBE_ALT = 16500;
 /** What is seen now: where a note begun now belongs. */
 export function placeNow(): PlanPlace | undefined {
-  const s = store, c = s.camera;
-  if (now.key === null || !s.world?.get('map_space', s.spaceId) || !Number.isFinite(s.time.day)) return undefined;
-  return { space: s.spaceId, day: s.time.day, ms: s.time.ms, branch: s.branch, camera: { lon: c.lon, lat: c.lat, zoom: c.zoom } };
+  const s = store, shot = shotNow(), set = shot && s.openShot()?.settings, t = set ? timeAt(set, shot.frame) : s.time, space = set ? set.spaceId : s.spaceId;
+  if (now.key === null || !s.world?.get('map_space', space) || !Number.isFinite(t.day)) return undefined;
+  const at = { space, day: t.day, ms: t.ms, branch: set?.branch ?? s.branch };
+  if (shot) return { ...at, shot };
+  // (Over the globe: the same place on the flat map, about as close.)
+  const g = s.globeShown() && globeUi().scope !== 'solar' ? globeUi().stats : null, as = seenAs();
+  const { lon, lat, zoom, rotation, tilt, eye, height, target } = g ? { ...s.camera, lon: g.lon, lat: g.lat, zoom: 0.5 + Math.log2(GLOBE_ALT / Math.max(1, g.altitude)) } : s.camera;
+  return { ...at, camera: { lon, lat, zoom, ...(rotation ? { rotation } : {}), ...(tilt ? { tilt } : {}), ...(eye ? { eye } : {}), ...(height ? { height } : {}), ...(target ? { target } : {}) }, ...(as ? { as } : {}) };
 }
 /** A note changed, as a step that can be taken back (`kind`: typing goes on in one step while it does not pause). */
 export function changePlan(id: string, kind: string, change: (n: PlanNote) => PlanNote): void {
@@ -166,27 +176,41 @@ export function planBack(forward = false): void {
   changed();
 }
 
-/** A note taken in hand. `go`: its map and its date with it; `end`: the cursor at its end. */
-export function pickNote(id: string, { go = false, end = false }: { go?: boolean; end?: boolean } = {}): void {
+/** A note taken in hand. `go`: its map and its date with it, `room`: from another room, too; `end`: the cursor at its end. */
+export function pickNote(id: string, { go = false, end = false, room = false }: { go?: boolean; end?: boolean; room?: boolean } = {}): void {
   if (id !== now.at || go) finishWriting();
   const n = noteOf(now.book, id), same = id === now.at;
   if (!n) return;
   if (!same || now.says || end) put({ at: id, says: null, ...(end ? { hand: { id, end } } : {}) });
-  if (go) lead(n, same);
+  if (go) lead(n, same, room);
 }
-/** Its map and its date; the map moved only where what is planned on it is not in view (of the note in hand already: none of it is). */
-function goTo(n: PlanNote, same: boolean): void {
-  const s = store, w = s.world, p = n.map ? { ...n.place, ...n.map } : n.place;
-  if (!p || !w?.get('map_space', p.space)) return;
+/**
+ * Its map and its date, or its shot at its frame. False: it is not to be seen in the room one is in (`room`: gone to then,
+ * Presentation for what is planned on a shot, the page last worked on for what is planned on a map).
+ */
+function goTo(n: PlanNote, room: boolean): boolean {
+  const s = store, w = s.world, p = n.map ? { ...n.place, ...n.map } : n.place, drawn = room && mapTouched(n.map);
+  if (!p || !w?.get('map_space', p.space)) return false;
+  const shot = (n.map ? n.map.shot : p.shot) ?? null, row = shot && w.get('sequence', shot.id) ? shot : null;
+  if (row && (s.mode === 'present' || drawn)) {
+    if (s.mode !== 'present') s.setPage('shots');
+    if (s.shotId !== row.id) s.chooseShot(row.id, p.space);
+    s.set({ shotFrame: row.frame, presentCamera: null, playing: false });
+    return false;
+  }
+  // (With a shot open the map is out of sight: nothing of it is moved unseen.)
+  if (shotNow()) { if (!drawn) return false; s.setPage(loadPage()); }
   if (p.space !== s.spaceId) s.openMap(p.space);
   if (p.branch && p.branch !== s.branch && w.get('branch', p.branch)) s.setBranch(p.branch);
+  if (n.map) seeAs(n.map.as ?? '');
   const t = instant(p.day, p.ms);
   if (compare(t, s.time)) { if (s.historyPlay.on) s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime(t); }
+  return true;
 }
-/** What of a note is planned on a map or on the timeline brought into view (small.ts and time-hand.ts know where that is). */
-const leads: Array<(n: PlanNote, same: boolean) => void> = [];
-export function leadingTo(f: (n: PlanNote, same: boolean) => void): void { leads.push(f); }
-function lead(n: PlanNote, same: boolean): void { goTo(n, same); for (const f of leads) f(n, same); }
+/** What of a note is planned on a map or on the timeline brought into view (small.ts and time-hand.ts know where that is). `came`: the map in view is its own; `same`: it was the note in hand already. */
+const leads: Array<(n: PlanNote, same: boolean, came: boolean) => void> = [];
+export function leadingTo(f: (n: PlanNote, same: boolean, came: boolean) => void): void { leads.push(f); }
+function lead(n: PlanNote, same: boolean, room = false): void { const came = goTo(n, room); for (const f of leads) f(n, same, came); }
 /** The line that waits at the end taken in hand, the cursor left where it is (something done on the map begins a note of its own): its id. */
 export function freshNote(): string { const id = now.book.notes[now.book.notes.length - 1].id; put({ at: id, says: null, find: '' }); return id; }
 /** The next note: the line that waits at the end. */
@@ -222,7 +246,7 @@ export const notesFull = (full = !now.full): void => put({ full });
 /** (The software's own Find) a note opened: Plan turned to, the note in hand. */
 export function openNote(id: string): void {
   put({ find: '' });
-  pickNote(id, { go: true, end: true });
+  pickNote(id, { go: true, end: true, room: true });
   forgetPlanHand();
   if (!planning()) turn(true);
 }

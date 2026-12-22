@@ -14,6 +14,7 @@ import { inkOn, mixWhite } from '../ink.ts';
 import { planning, useSides } from '../plan/turn.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
+import { asksMenu } from '../plan/map-hand.ts';
 import { fitPlans, timeDown, timeHover, timeLeaves, timelineThere, timeMenu, timeMove, timeStops, timeUp } from '../plan/time-hand.ts';
 import { wheelOf, wheelPixels, zoomFactor, touchpadOn, spaceHeld, spaceUsed } from '../gestures.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
@@ -783,7 +784,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     const hand = e.button === 0 && spaceHeld();
     if (hand) spaceUsed();
     // (The right button asks for the menu as it is let go, if it did not move: some systems ask as it is pressed.)
-    const other = e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform)), on = y >= RULER && y < h - otherH;
+    const other = asksMenu(e), on = y >= RULER && y < h - otherH;
     if (e.button !== 0 || other || hand || e.shiftKey || !on) { drag.current = { kind: 'pan', x, y, start, end, scroll: scrolled, menu: other && on }; return; }
     drag.current = { kind: 'plan' };
     timeDown(planned, x, y, underPlan(x, y)?.click ?? null);

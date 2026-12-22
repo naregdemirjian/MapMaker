@@ -6,6 +6,7 @@ import { calendarNow } from '../calendar-now.ts';
 import { command, commandForKey } from '../commands.ts';
 import { holderOf, openOverPage, setSideKeys } from '../keys.ts';
 import { menuKeys, openBarMenu } from '../shell/MenuBar.tsx';
+import { stepShot } from '../shot-actions.ts';
 import { store } from '../store.ts';
 import { boxUntouched, handStops } from './map-hand.ts';
 import { findInNotes, nextFrom, nextNote, notesFull, planBack, planNow, planSaved } from './plan.ts';
@@ -28,9 +29,11 @@ function side(e: KeyboardEvent): boolean {
   return false;
 }
 
-/** The date a step on or back, as the same keys do in Work. */
+/** The date a step on or back, or the shot open, as the same keys do in Work. */
 function step(e: KeyboardEvent): boolean {
-  const s = store, d = e.key === 'ArrowRight' || e.key === 'PageDown' ? 1 : -1;
+  const s = store, d = e.key === 'ArrowRight' || e.key === 'PageDown' ? 1 : -1, shot = s.openShot()?.settings;
+  if (shot && !e.key.startsWith('Page')) { stepShot(shot, e); return true; }
+  if (e.key === 'Home' || e.key === 'End') return false;
   if (!s.world || s.mode !== 'world' || !Number.isFinite(s.time.day)) return false;
   if (s.historyPlay.on) s.set({ historyPlay: { ...s.historyPlay, on: false } });
   s.setTime(e.key.startsWith('Page') ? stepDate(s.time, 'year', d, calendarNow()) : arrowStep(s.time, d, e, calendarNow()));
@@ -69,7 +72,7 @@ function key(e: KeyboardEvent): 'used' | 'mine' | null {
   if (field) return null;
   if (e.key === 'Tab' || ((holder === 'button' || holder === 'tick' || holder === 'radio') && (e.key === ' ' || e.key === 'Enter'))) return null;
   if (e.key === ' ') { if (!e.repeat && store.world && !store.globeShown()) command('play').run(store); return 'used'; }
-  if (/^(Arrow(Left|Right)|Page(Up|Down))$/.test(e.key)) return step(e) ? 'used' : 'mine';
+  if (/^(Arrow(Left|Right)|Page(Up|Down)|Home|End)$/.test(e.key)) return step(e) ? 'used' : 'mine';
   // A letter: the cursor goes to the note in hand, and the letter with it (the notes shown again if they were not).
   if (e.key.length === 1) { if (sidesNow().alone) planAlone(false); flushSync(() => writeOn()); return null; }
   return 'mine';
