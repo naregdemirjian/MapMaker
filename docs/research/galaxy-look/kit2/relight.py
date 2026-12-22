@@ -2,7 +2,7 @@
 import sys, pickle, numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
-import shot2, glx
+import shot2, glx2 as glx
 G = pickle.load(open(shot2.OUT + 'G_%s.pkl' % sys.argv[1], 'rb'))
 def go(tag, dust=1.0, hii=1.0, env=0.0, envs=6.0, hz=None, kap=None, incl=0, az=30, h=32, W=958, H=559, **kw):
     G2 = dict(G)

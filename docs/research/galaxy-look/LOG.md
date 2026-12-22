@@ -99,3 +99,30 @@ proof sheets show where it ended.
   history; arms must be broad bands of young light; dust must be threads; edge on needs lumps. What to try is in
   `PLAN.md` section 8, "The next round". Order: the gas picture alone; then the Milky Way from above and at 55
   degrees beside the reference; then edge on; then the kinds and a third blind test.
+
+## 6. Round 2 (22 and 23 December): the history as gas dynamics
+
+Kit: `kit2/` (`found.py` the foundation from the app's own arm courses, `dyn.py` the history, `make2.py` the made
+galaxy, `glx2.py` and `shot2.py` the photograph, `layer.py` one layer alone, `pair.py` beside today's and the
+reference). The Milky Way's arms are the app's (`export-arms.ts` writes `mw-arms.json`: seven courses, the bar).
+
+- **R1. Real forces in place of round 1's rules** (`dyn.py`). Parcels move under the disc's pull, the arms' wave and
+  the bar (turning patterns; the arms end where the design puts them), pressure, shocks (a parcel that runs into a
+  crowd takes the crowd's motion), the gas's own gravity, star birth and the newborn's push. First gas picture
+  (1 million parcels, 44 s): lanes on the arms' inner edges, a ring round the bar, bar lanes, feathers, by
+  themselves. **Kept: this replaces round 1's history.**
+- **R2. Gravity and the newborn's push by strength**: gravity 2 = beads on strings (not kept); push 1 = round
+  bubbles, "pearls" (not kept); gravity 0.4, push 0.3 = threads and feathers (kept).
+- **R3. Random speeds per parcel** (2 to 3 km/s a step): washes the structure out, pink in bead strings. Not kept.
+  **Shared stirring** (a push neighbours share, four sizes, renewed every 20 Myr): 1.0 = a fleecy galaxy (arms gone:
+  kept as the fleecy kind's setting), 0.3 to 0.45 = ragged lanes with feathers on bold arms. Kept at 0.3.
+- **R4. Why the dust was orange lace**: half the old stars lie in front of a thin dust sheet, so no lane gets dark.
+  Mends kept: the dust layer's real thickness, a soft envelope round the threads (0.1 kpc, a third), a greyer law
+  (0.8 / 1 / 1.25), old stars' layer 0.2 kpc. Lanes are then dark brown and ragged.
+- **R5. Each layer alone** (`layer.py`): glowing gas was strings of equal dots (now: lit gas, brightness as gas
+  density squared within a cluster's reach, star birth in unequal complexes: ragged and unequal); stars were flat
+  white patches ("plates" again: old clusters too tight and too bright); dust on old light alone already reads as
+  a photograph.
+- **R6. The bar**: its light 4 times stronger and longer; no star birth inside 3 kpc; the gas ring inside the bar
+  (an "eye") taken out of the dust.
+- The app's own view of the Milky Way: camera from above, turned 180 degrees (the Sun below the middle).

@@ -2,11 +2,35 @@
 import sys, os, time, math, pickle, numpy as np
 from scipy import ndimage as ndi
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
-import glx, hist, found, dyn
+import glx2 as glx, hist, found, dyn
 OUT = os.environ.get('GLX_OUT', '/tmp/claude-0/s/875860600972/scratchpad/out/')
 EXT = 20.0
 QUAL = dict(mid=dict(npar=2_000_000, M=1024, dt=1.0, N=2048, nst=3_000_000), quick=dict(npar=1_000_000, M=768, dt=1.0, N=1024, nst=1_200_000), work=dict(npar=3_000_000, M=1024, dt=0.5, N=2048, nst=3_000_000),
             fine=dict(npar=8_000_000, M=1536, dt=0.5, N=2048, nst=5_000_000))
+
+def stars2(clusters, d, rng, K):
+    """The history's clusters become stars: points. A young cluster is tight and bright; an old one has spread a
+    little, sheared into a streak and faded; it never melts into an even haze (round 2: the spread stops growing)."""
+    cx = clusters['x'].astype(np.float64); cy = clusters['y'].astype(np.float64); mass = clusters['mass'].astype(np.float64)
+    age = clusters['age'].astype(np.float64); nc = cx.size
+    ns = int(d['nstars'])
+    w = mass ** K.get('mass_share', 0.6) * (age + 4.0) ** -K.get('age_share', 0.5)
+    cnt = rng.multinomial(ns, w / w.sum()); ci = np.repeat(np.arange(nc), cnt); a = age[ci]
+    grow = np.minimum(a, 40.0) + K.get('late_spread', 0.45) * np.maximum(a - 40.0, 0)
+    spread = (K.get('assoc', 0.022) * mass[ci] ** 0.33 + 0.0045 * grow * (0.4 + 1.2 * rng.random(ns))) * np.exp(0.7 * rng.standard_normal(ns))
+    sub = rng.integers(0, 5, ns)
+    subdx = rng.standard_normal((nc, 5)).astype(np.float32); subdy = rng.standard_normal((nc, 5)).astype(np.float32)
+    ox = spread * (0.9 * subdx[ci, sub] + 0.6 * rng.standard_normal(ns)); oy = spread * (0.9 * subdy[ci, sub] + 0.6 * rng.standard_normal(ns))
+    rr = np.hypot(cx[ci], cy[ci]) + 0.3; ux = cx[ci] / rr; uy = cy[ci] / rr
+    dr = ox * ux + oy * uy; dt_ = -ox * uy + oy * ux
+    dt_ = dt_ + K.get('spin', -1) * dr * (0.225 / np.maximum(rr, 1.0)) * np.minimum(a, 150.0) * 0.5      # outer stars fall behind: a streak
+    sx = cx[ci] + dr * ux - dt_ * uy; sy = cy[ci] + dr * uy + dt_ * ux
+    sz = clusters['z'][ci] + (0.012 + 0.0006 * a) * rng.standard_normal(ns)       # born inside their cloud, at its height
+    lum = (1 - rng.random(ns) * (1 - 1000.0 ** -1.6)) ** (-1 / 1.6) * (a + 3.0) ** -0.85 * 9.0
+    t = np.clip(np.log10(a + 1.0) / 2.4, 0, 1)[:, None]
+    col = (1 - t) * np.array([0.55, 0.74, 1.0]) + t * np.array([0.90, 0.93, 1.0])
+    col[rng.random(ns) < 0.03] = np.array([1.0, 0.6, 0.35])
+    return dict(clusters=clusters, stars=dict(x=sx.astype(np.float32), y=sy.astype(np.float32), z=sz.astype(np.float32), lum=lum.astype(np.float32), col=col.astype(np.float32)))
 
 def build(K, qual='quick', log=print):
     Q = QUAL[qual]; N = Q['N']; seed = K.get('seed', 7)
@@ -50,26 +74,26 @@ def build(K, qual='quick', log=print):
     # old light: the smooth cream ground, with the old stars' own broad weak wave under each arm
     Sb = ndi.gaussian_filter(S, 0.5 * N / (2 * EXT))
     disc = np.exp(-Rw / hR) * edge
-    G['old2d'] = (disc * (1 + K.get('old_arm', 1.2) * (Sb - 0.2))).clip(0).astype(np.float32)
+    G['old2d'] = (disc * (1 + K.get('old_arm', 1.2) * (Sb - 0.2)) + K.get('outer', 0.012) * np.exp(-Rw / (2.2 * hR)) * found.sm((1.5 * rm - Rw) / (0.6 * rm))).clip(0).astype(np.float32)
     rng = np.random.default_rng(seed)
     # the dust cloud from the parcels
-    w1 = np.ones(P['x'].size, np.float32)
-    vol = hist.splat3(N, P['x'], P['y'], P['z'], w1)
+    NZ = K.get('nz', 24); ZH = glx.ZH
+    vol = dyn.splatvol(N, NZ, ZH, P['x'], P['y'], P['z'], 4)
     fine = ndi.gaussian_filter(vol, (0.6, 0.7, 0.7)); coarse = ndi.gaussian_filter(vol, (1.0, 3.0, 3.0))
     wgt = np.clip(coarse / (coarse.mean() * 0.8), 0, 1); vol = wgt * fine + (1 - wgt) * coarse
     gas = vol.sum(0); G['gas2d'] = gas.astype(np.float32)
     env = K.get('dust_env', 0.35)      # thin gas round the threads: a soft envelope (0.16 kpc), so lanes have body
     if env > 0: vol = (1 - env) * vol + env * ndi.gaussian_filter(vol, (0.0, 0.10 * N / (2 * EXT), 0.10 * N / (2 * EXT)))
-    vol *= 1.8 / gas[(R > 0.2 * rm) & (R < 0.6 * rm)].mean() / (2 * hist.ZH / vol.shape[0])
-    col = vol.sum(0) * (2 * hist.ZH / vol.shape[0]) + 1e-6
+    vol *= 1.8 / gas[(R > 0.2 * rm) & (R < 0.6 * rm)].mean() / (2 * ZH / vol.shape[0])
+    col = vol.sum(0) * (2 * ZH / vol.shape[0]) + 1e-6
     la, lp, lc = K.get('dlaw', (1.3, 0.8, 9.0))
     vol *= (K.get('dust', 1.0) * (col / la) ** lp / (1 + col / lc))[None]
     # stars from the history's clusters
-    G.update(glx.stars_from(dict(x=C['x'], y=C['y'], mass=C['mass'], age=C['age']), d, rng, log))
+    G.update(stars2(dict(x=C['x'], y=C['y'], z=C['z'] * np.exp(-C['age'] / 120.0), mass=C['mass'], age=C['age']), d, rng, K))
     # middle-aged stars (0.2 to 1 billion years): a broad pale band along each arm, as fine grain
     nm = int(K.get('mid', 1.0) * Q['nst'] * 0.8)
     Sm = ndi.gaussian_filter(S, 0.3 * N / (2 * EXT))
-    pm = (np.exp(-Rw / (1.25 * hR)) * edge * (K.get('mid_base', 0.06) + Sm) ** K.get('mid_pow', 1.8) * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
+    pm = (np.exp(-Rw / (1.25 * hR)) * edge * (K.get('mid_base', 0.06) + Sm + 0.3 * ndi.gaussian_filter(S, 1.5 * N / (2 * EXT))) ** K.get('mid_pow', 1.8) * (1 - np.exp(-(R / K.get('hole_r', 2.2)) ** 2))).ravel().astype(np.float64); pm /= pm.sum()
     idx = rng.choice(pm.size, nm, p=pm)
     mx = X.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N; my = Y.ravel()[idx] + (rng.random(nm) - 0.5) * 2 * EXT / N
     ml = (1 - rng.random(nm) * (1 - 2000.0 ** -1.5)) ** (-1 / 1.5) * 0.10 * K.get('mid_lum', 1.0)
@@ -87,18 +111,19 @@ def build(K, qual='quick', log=print):
                       lum=np.concatenate([st['lum'], ml.astype(np.float32), ol.astype(np.float32)]), col=np.concatenate([st['col'], mc, oc]))
     # glowing gas: the gas itself, lit where it is dense near a newborn cluster; each cluster's reach by its power
     cl = G['clusters']; sel = cl['age'] < 8
-    pw = np.minimum(cl['mass'][sel], 300.0) ** 1.2 * np.clip(1.1 - cl['age'][sel] / 8.0, 0, 1)
+    pw = np.minimum(cl['mass'][sel], 300.0) ** K.get('hii_mass', 1.1) * np.clip(1.1 - cl['age'][sel] / 8.0, 0, 1)
     pxk = N / (2 * EXT); glow = np.zeros((N, N), np.float32)
-    for lo, hi, rad in ((0, 4, 0.018), (4, 20, 0.035), (20, 80, 0.07), (80, 1e9, 0.13)):
+    for lo, hi, rad in ((0, 6, 0.05), (6, 25, 0.08), (25, 1e9, 0.12)):
         s2 = (pw >= lo) & (pw < hi)
-        if s2.any(): glow += ndi.gaussian_filter(glx.splat2d(N, cl['x'][sel][s2], cl['y'][sel][s2], pw[s2]), rad * pxk) / (rad / 0.035) ** 0.6
-    finegas = gas / (ndi.gaussian_filter(gas, 0.25 * pxk) + 0.3 * gas.mean())
+        if s2.any(): glow += ndi.gaussian_filter(glx.splat2d(N, cl['x'][sel][s2], cl['y'][sel][s2], pw[s2]), rad * pxk) * (rad / 0.05) ** 0.7
+    finegas = ndi.gaussian_filter(gas, 0.6) / (ndi.gaussian_filter(gas, 0.25 * pxk) + 0.3 * gas.mean())
     vol *= (K.get('mid_dust', 0.35) + (1 - K.get('mid_dust', 0.35)) * (1 - np.exp(-(R / K.get('mid_dust_r', 1.8)) ** 2)))[None]
     # the newborn clear the dust round them: glowing gas is seen through a hole, not through its own cloud
     g0 = np.percentile(glow[glow > 0], 99.0) if (glow > 0).any() else 1.0
     vol *= (1 / (1 + K.get('clear', 1.5) * ndi.gaussian_filter(glow, 1.0) / g0))[None]
     G['dust'] = vol.astype(np.float32)
-    G['hii'] = (K.get('hii', 1.0) * 0.5 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 1.2)).astype(np.float32)
+    hraw = K.get('hii', 1.0) * 0.5 * glow * np.clip(finegas, 0, 5.0) ** K.get('hii_pow', 2.0)
+    cap = K.get('hii_cap', 1.2); G['hii'] = (cap * (1 - np.exp(-hraw / cap))).astype(np.float32)
     Mz = 256
     axm = (np.arange(Mz, dtype=np.float32) + 0.5) / Mz * 2 * EXT - EXT; Xm, Ym = np.meshgrid(axm, axm); Rm = np.hypot(Xm, Ym)
     zw = (0.035 * glx.grf(Mz, 5.0, sd + 90) + 0.02 * glx.grf(Mz, 2.0, sd + 91)) * found.sm(Rm / 3.0) \
@@ -109,7 +134,7 @@ def build(K, qual='quick', log=print):
     return G
 
 KINDS = dict(
-    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=3.0, hii=1.0, old_arm=1.8, mid=0.5, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.45, sf_from=0.1)),
+    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=1.5, hii=2.5, clear=0.3, pull_fall=0.6, mid_dust=0.0, mid_dust_r=1.5, old_arm=1.8, mid=0.5, bar_light=4.0, bulge=0.6, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'

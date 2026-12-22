@@ -104,6 +104,26 @@ def stars_step(x, y, vx, vy, dt, Sx, Sy, phi, v0, rc, barA, rb, thb, sgain):
             fx += cp * gx - sp * gy; fy += sp * gx + cp * gy
         vx[k] += fx * dt; vy[k] += fy * dt; x[k] += vx[k] * dt; y[k] += vy[k] * dt
 
+@nb.njit(parallel=True, fastmath=True)
+def splatvol(N, NZ, ZH, x, y, z, nt):
+    """The dust cloud: parcels into NZ slices between -ZH and +ZH."""
+    out = np.zeros((NZ, N, N), np.float32)
+    n = x.shape[0]; sc = N / (2 * EXT)
+    for t in nb.prange(nt):                       # each thread owns the slices l with l % nt == t (no two write one cell)
+        for k in range(n):
+            w = (z[k] + ZH) / (2 * ZH) * NZ - 0.5
+            if w < 0 or w >= NZ - 1: continue
+            l = int(w)
+            u = (x[k] + EXT) * sc - 0.5; v = (y[k] + EXT) * sc - 0.5
+            if u < 0 or v < 0 or u >= N - 1 or v >= N - 1: continue
+            i = int(u); j = int(v); fu = u - i; fv = v - j; fw = w - l
+            for dl in range(2):
+                if (l + dl) % nt != t: continue
+                wz = fw if dl else 1 - fw
+                o = out[l + dl]
+                o[j, i] += wz * (1 - fu) * (1 - fv); o[j, i + 1] += wz * fu * (1 - fv); o[j + 1, i] += wz * (1 - fu) * fv; o[j + 1, i + 1] += wz * fu * fv
+    return out
+
 def kgrid(M):
     k = 2 * np.pi * np.fft.fftfreq(M, 2 * EXT / M)
     kx = k[None, :M // 2 + 1]; ky = k[:, None]
@@ -112,7 +132,7 @@ def kgrid(M):
 def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, spin=-1, v0=220 * KMS, rc=0.5,
             corot=11.0, arm_v=20.0, ramp=60.0, bar=None, bar_q=0.0, bar_corot=None,
             cs=8.0, stir=1.0, stir_every=20.0, visc=1.5, q0=0.004, grav=1.0, sigma0=10.0, hsoft=0.08, gmax=3.0,
-            nclusters=100000, sf_from=0.4, sfpow=1.5, feedback=1.0, fbcap=40.0, zh=0.085, zdamp=0.05, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
+            nclusters=100000, sf_from=0.4, sfpow=1.5, feedback=1.0, fbcap=40.0, fertile=1.3, zh=0.05, zdamp=0.05, lift=0.6, vrand=0.0, v_init=6.0, snap=None, log=print):
     """S: arm field (pattern frame at the end); gas0: where gas starts (map); sfmask: where stars may form (map).
     Returns the parcels and the clusters (place, speed, mass, age) at the end, in the design's frame."""
     rng = np.random.default_rng(seed * 7919 + 13)
@@ -125,7 +145,12 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
     om = spin * v0 / np.sqrt(r * r + rc * rc)
     vi = v_init * KMS
     vx = (-om * y + vi * rng.standard_normal(npar)).astype(np.float32); vy = (om * x + vi * rng.standard_normal(npar)).astype(np.float32)
-    z = (zh * rng.standard_normal(npar)).astype(np.float32); vz = (zh * 2 * math.pi / 70.0 * rng.standard_normal(npar)).astype(np.float32)
+    import sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
+    from glx import grf, sample
+    # heights: neighbours share theirs (a thread of gas is a thread, not a curtain), plus a little of each parcel's own
+    def zfield(sd): return 0.75 * sample(grf(1024, 0.5, sd, 0.5), x, y) + 0.5 * sample(grf(1024, 0.15, sd + 1, 0.5), x, y) + 0.45 * rng.standard_normal(npar).astype(np.float32)
+    z = (zh * zfield(seed * 1000 + 300)).astype(np.float32); vz = (zh * 2 * math.pi / 70.0 * zfield(seed * 1000 + 310)).astype(np.float32)
     omp = spin * v0 / corot
     # the arms' pull: depth arm_v (km/s) squared where S is 1
     Ss = ndi.gaussian_filter(S, S.shape[0] / (2 * EXT) * 0.12)
@@ -149,10 +174,7 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
     cs2 = (cs * KMS) ** 2
     nt = nb.get_num_threads()
     area = (gas0 > gas0.max() * 0.02).sum() * (2 * EXT / Ns) ** 2
-    import sys, os
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
-    from glx import grf
-    qx = x.copy(); qy = y.copy(); stx = fz; sty = fz; every = max(1, int(round(stir_every / dt)))
+    qx = x.copy(); qy = y.copy(); stx = fz; sty = fz; fert = np.ones((M, M), np.float32); every = max(1, int(round(stir_every / dt)))
     for it in range(nsteps):
         t = it * dt
         if stir > 0 and it % every == 0:
@@ -163,6 +185,8 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
             ph *= stir / stir_every
             stx = (-(np.roll(ph, -1, 1) - np.roll(ph, 1, 1)) / (2 * cell)).astype(np.float32); sty = (-(np.roll(ph, -1, 0) - np.roll(ph, 1, 0)) / (2 * cell)).astype(np.float32)
             qx[:] = x; qy[:] = y
+            # how readily the gas here bears stars: great cloud complexes of every size, carried with the gas
+            fert = np.exp(fertile * (0.8 * grf(M, 1.6, seed * 1000 + 900 + it, 0.5) + 0.7 * grf(M, 0.5, seed * 1000 + 901 + it, 0.5))).astype(np.float32)
         phi = omp * (t - T); thb = th_end + omb * (t - T)
         g3 = splat3(M, x, y, vx, vy, nt)
         rho = ndi.gaussian_filter(g3[0], 1.0); mx = ndi.gaussian_filter(g3[1], 1.0); my = ndi.gaussian_filter(g3[2], 1.0)
@@ -194,7 +218,8 @@ def history(S, gas0, sfmask, seed=1, M=1024, npar=2_000_000, T=300.0, dt=0.5, sp
             xp = cp * x[cand] + sp * y[cand]; yp = -sp * x[cand] + cp * y[cand]
             Nm = sfmask.shape[0]
             um = np.clip(((xp + EXT) / (2 * EXT) * Nm).astype(int), 0, Nm - 1); vm = np.clip(((yp + EXT) / (2 * EXT) * Nm).astype(int), 0, Nm - 1)
-            w = np.minimum((rho[v, u] / (3 * mean)) ** sfpow, 40.0) * sfmask[vm, um]
+            ua = np.clip(((qx[cand] + EXT) * pxk).astype(int), 0, M - 1); va = np.clip(((qy[cand] + EXT) * pxk).astype(int), 0, M - 1)
+            w = np.minimum((rho[v, u] / (3 * mean)) ** sfpow, 40.0) * sfmask[vm, um] * fert[va, ua]
             w = w.astype(np.float64)
             if w.sum() > 0:
                 pc = cand[rng.choice(cand.size, per, p=w / w.sum())]
