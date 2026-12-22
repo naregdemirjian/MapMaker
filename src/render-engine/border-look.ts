@@ -40,7 +40,8 @@ export const DEFAULT_BORDER: BorderStyle = {
 export interface LayerBorders {
   between: BorderStyle | null;
   coast: BorderStyle | null;
-  pairs: Array<{ a: string; b: string; style: BorderStyle }>;
+  /** `own` (D7001): drawn in place of the other borders there, not over them, so that a dashed one is dashed. */
+  pairs: Array<{ a: string; b: string; style: BorderStyle; own?: true }>;
 }
 
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -79,12 +80,20 @@ export function layerBordersOf(o: unknown): LayerBorders | null {
     const key = pairKey(q.a, q.b);
     if (seen.has(key)) continue;
     seen.add(key);
-    pairs.push({ a: q.a, b: q.b, style });
+    pairs.push({ a: q.a, b: q.b, style, ...(q.own === true ? { own: true as const } : {}) });
   }
   const between = borderStyleOf(l.between), coast = borderStyleOf(l.coast);
   return between || coast || pairs.length ? { between, coast, pairs } : null;
 }
 
+/** A border of a thing's own, with when it was set: of two neighbours with one each, the one set last is drawn. */
+export type OwnBorder = BorderStyle & { set: number };
+export function ownBorderOf(o: unknown): OwnBorder | null {
+  const style = borderStyleOf(o);
+  if (!style) return null;
+  const set = (o as { set?: unknown }).set;
+  return { ...style, set: typeof set === 'number' && Number.isFinite(set) ? set : 0 };
+}
 /** The same pair of countries either way round. */
 export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 

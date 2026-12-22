@@ -15,6 +15,8 @@ import { showOnMap } from '../go-there.ts';
 import { DesignButton } from '../panels/Looks.tsx';
 import { useStore, store, type PendingEdit } from '../store.ts';
 import { toolIfHere } from '../tools.ts';
+import { Row, Check, Num, Percent } from './LookFields.tsx';
+import { editLook } from '../look-edit.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, compare, fromStore, NEG_INF } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
@@ -279,7 +281,7 @@ function AnimSelect({ kind, value, onChange, testId }: { kind: FeatureKind; valu
  * The look of an area, a line or a point (D236: in the Looks panel): its colour, fill and pattern, how a line is drawn,
  * its width and dashes, marks flowing along it, teeth and arrowheads, a point's symbol and size, its name on the map.
  */
-export function FeatureLookSection({ id }: { id: string }) {
+export function FeatureLookSection({ id, part }: { id: string; part?: string }) {
   const s = useStore();
   const w = s.lookWorld!;
   const f = w.get('feature', id);
@@ -291,75 +293,44 @@ export function FeatureLookSection({ id }: { id: string }) {
   const st = featureStyle(kind, layer.style, f.style);
   const ownerColor = f.entity_id ? w.get('entity', f.entity_id)?.color ?? null : null;
   const color = featureColor(kind, layer.style, f.style, ownerColor);
-  const look = (patch: FeatureStyle) => s.executeLooks((wd) => cmd.updateFeature(wd, id, { style: patch }));
+  const look = (patch: FeatureStyle) => editLook((wd) => cmd.updateFeature(wd, id, { style: patch }));
   const arrowLook = kind === 'line' && st.look === 'arrow';
   const owners = w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction').sort((a, b) => a.name.localeCompare(b.name));
+  // (D7001) `part`: only the settings of that part of it (none given: all of them).
+  const has = (p: string) => !part || part === p;
+  const pick = (value: string, put: (v: string) => void, testId: string, options: Array<[string, string]>) => <select value={value} onChange={(ev) => put(ev.target.value)} data-testid={testId}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>;
   return (
-    <>
-      <div className="look-grid">
-        <label className="inline">Colour <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed></label>
-        {own.color && <button className="small" onClick={() => look({ color: undefined } as FeatureStyle)} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
-        {kind === 'area' && <>
-          <label className="inline" title="0: outline only">Fill <Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><input type="range" min={0} max={1} step={0.05} value={st.fillOpacity ?? 0.25} onChange={(ev) => look({ fillOpacity: Number(ev.target.value) })} /></Keyed><RangeReset def={0.25} value={st.fillOpacity ?? 0.25} /></label>
-          <label className="inline">Pattern
-            <select value={st.hatch ?? 'none'} onChange={(ev) => look({ hatch: ev.target.value as FeatureStyle['hatch'] })} data-testid="feature-hatch">
-              <option value="none">None</option><option value="diagonal">Diagonal lines</option><option value="cross">Cross-hatched</option><option value="dots">Dots</option>
-            </select>
-          </label>
-          <label className="inline" title="Claimed by another country or faction as well: drawn in stripes of both colours">Contested with
-            <select value={st.contested ?? ''} onChange={(ev) => look({ contested: ev.target.value })} data-testid="feature-contested">
-              <option value="">Nobody</option>
-              {owners.filter((o) => o.id !== f.entity_id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-          </label>
-        </>}
-        {kind === 'line' && (
-          <label className="inline" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself.">Drawn as
-            <select value={st.look ?? 'line'} onChange={(ev) => { const v = ev.target.value as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }} data-testid="feature-look">
-              <option value="line">A line</option><option value="arrow">A campaign arrow</option><option value="missile">A missile (seen only in flight)</option>
-            </select>
-          </label>
-        )}
-        {kind !== 'point' && <>
-          <label className="inline">{arrowLook ? 'Arrow width' : 'Line width'} <Keyed path={['style', 'width']} value={st.width ?? 2} label={arrowLook ? 'Arrow width' : 'Line width'} testId="feature-width"><input type="number" min={0} max={arrowLook ? 200 : 20} step={arrowLook ? 1 : 0.5} value={st.width ?? 2} onChange={(ev) => look({ width: Math.max(0, Number(ev.target.value)) })} style={{ width: '4.5em' }} data-testid="feature-width" /></Keyed></label>
-          {!arrowLook && <label className="inline">Line
-            <select value={st.dash ?? 'solid'} onChange={(ev) => look({ dash: ev.target.value as FeatureStyle['dash'] })} data-testid="feature-dash">
-              <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
-            </select>
-          </label>}
-        </>}
-        {kind === 'line' && <>
-          <label className="inline" title="Marks moving the way the line was drawn, when a shot plays (still while editing)">Marks moving along it
-            <select value={st.flow ?? 'none'} onChange={(ev) => look({ flow: ev.target.value as FeatureStyle['flow'] })} data-testid="feature-flow">
-              <option value="none">None (a still line)</option><option value="dashes">Dashes</option><option value="chevrons">Chevrons</option><option value="dots">Dots</option>
-            </select>
-          </label>
-          {st.flow && st.flow !== 'none' && <label className="inline" title={`How fast the marks move: ${st.flowSpeed ?? 40} (pixels a second in a 1920-wide frame)`}>{/* (D579, history-132) A slider from slow to fast; the number on hover. */}<span className="muted">slow</span> <input type="range" min={5} max={400} step={5} value={Math.min(400, st.flowSpeed ?? 40)} onChange={(ev) => look({ flowSpeed: Math.max(0, Number(ev.target.value)) })} style={{ width: '7em', verticalAlign: 'middle' }} data-testid="feature-flow-speed" /> <span className="muted">fast</span></label>}
-        </>}
-        {kind === 'line' && !arrowLook && <>
-          <label className="inline" title="Teeth along the line, as on a front line, pointing the way it faces">Teeth of a front line
-            <select value={st.teeth ?? 'none'} onChange={(ev) => look({ teeth: ev.target.value as FeatureStyle['teeth'] })} data-testid="feature-teeth">
-              <option value="none">None</option><option value="left">On the left</option><option value="right">On the right</option>
-            </select>
-          </label>
-          <label className="inline">Arrowhead
-            <select value={st.arrow ?? 'none'} onChange={(ev) => look({ arrow: ev.target.value as FeatureStyle['arrow'] })} data-testid="feature-arrow">
-              <option value="none">None</option><option value="end">At the end</option><option value="both">At both ends</option>
-            </select>
-          </label>
-        </>}
-        {kind === 'point' && <>
-          <label className="inline">Symbol
-            <select value={st.symbol ?? 'circle'} onChange={(ev) => look({ symbol: ev.target.value as FeatureStyle['symbol'] })} data-testid="feature-symbol">
-              <option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="diamond">Diamond</option>
-              <option value="star">Star</option><option value="cross">Cross</option><option value="battle">Crossed swords (battle)</option>
-            </select>
-          </label>
-          <label className="inline">Size <input type="number" min={2} max={60} step={1} value={st.size ?? 9} onChange={(ev) => look({ size: Math.max(2, Number(ev.target.value)) })} style={{ width: '4em' }} /></label>
-        </>}
-        <label className="check"><input type="checkbox" checked={!!st.showName} onChange={(ev) => look({ showName: ev.target.checked })} data-testid="feature-show-name" /> Name on the map</label>
-      </div>
-    </>
+    <div className="lk-fields">
+      {!has('name') && !has('ends') || !part ? <Row label="Colour">
+        <Keyed path={['style', 'color']} value={own.color ?? color} label="Colour" testId="feature-color"><input type="color" value={own.color ?? color} onChange={(ev) => look({ color: ev.target.value })} data-testid="feature-color" /></Keyed>
+        {own.color && <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); look({ color: undefined } as FeatureStyle); }} title={ownerColor ? "Back to its country's colour" : "Use the layer's colour"}>{ownerColor ? "Country's colour" : "Layer's colour"}</button>}
+      </Row> : null}
+      {kind === 'line' && has('line') && (
+        <Row label="Drawn as" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself.">
+          {pick(st.look ?? 'line', (x) => { const v = x as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }, 'feature-look', [['line', 'A line'], ['arrow', 'A campaign arrow'], ['missile', 'A missile (seen only in flight)']])}
+        </Row>
+      )}
+      {kind !== 'point' && has('line') && <>
+        <Row label={arrowLook ? 'Arrow width' : 'Width'}><Keyed path={['style', 'width']} value={st.width ?? 2} label={arrowLook ? 'Arrow width' : 'Line width'} testId="feature-width"><Num min={0} max={arrowLook ? 200 : 20} step={arrowLook ? 1 : 0.5} value={st.width ?? 2} def={arrowLook ? 18 : 2} onCommit={(n) => look({ width: n })} testId="feature-width" /></Keyed></Row>
+        {!arrowLook && <Row label="Dashes">{pick(st.dash ?? 'solid', (v) => look({ dash: v as FeatureStyle['dash'] }), 'feature-dash', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']])}</Row>}
+      </>}
+      {kind === 'area' && has('fill') && <>
+        <Row label="Strength (%)" title="0: the outline only"><Keyed path={['style', 'fillOpacity']} value={st.fillOpacity ?? 0.25} label="Fill" testId="feature-fill"><Percent value={st.fillOpacity ?? 0.25} def={0.25} onCommit={(n) => look({ fillOpacity: n })} testId="feature-fill" /></Keyed></Row>
+        <Row label="Pattern">{pick(st.hatch ?? 'none', (v) => look({ hatch: v as FeatureStyle['hatch'] }), 'feature-hatch', [['none', 'None'], ['diagonal', 'Diagonal lines'], ['cross', 'Cross-hatched'], ['dots', 'Dots']])}</Row>
+        <Row label="Contested with" title="Claimed by another country or faction as well: drawn in stripes of both colours">{pick(st.contested ?? '', (v) => look({ contested: v }), 'feature-contested', [['', 'Nobody'], ...owners.filter((o) => o.id !== f.entity_id).map((o): [string, string] => [o.id, o.name])])}</Row>
+      </>}
+      {kind === 'line' && has('ends') && <>
+        {!arrowLook && <Row label="Arrowhead">{pick(st.arrow ?? 'none', (v) => look({ arrow: v as FeatureStyle['arrow'] }), 'feature-arrow', [['none', 'None'], ['end', 'At the end'], ['both', 'At both ends']])}</Row>}
+        {!arrowLook && <Row label="Teeth" title="Teeth along the line, as on a front line, pointing the way it faces">{pick(st.teeth ?? 'none', (v) => look({ teeth: v as FeatureStyle['teeth'] }), 'feature-teeth', [['none', 'None'], ['left', 'On the left'], ['right', 'On the right']])}</Row>}
+        <Row label="Moving marks" title="Marks moving the way the line was drawn, when a shot plays (still while editing)">{pick(st.flow ?? 'none', (v) => look({ flow: v as FeatureStyle['flow'] }), 'feature-flow', [['none', 'None (a still line)'], ['dashes', 'Dashes'], ['chevrons', 'Chevrons'], ['dots', 'Dots']])}</Row>
+        {st.flow && st.flow !== 'none' && <Row label="Their speed" title="Pixels a second in a 1920-wide frame"><Num min={5} max={400} step={5} value={st.flowSpeed ?? 40} def={40} onCommit={(n) => look({ flowSpeed: n })} testId="feature-flow-speed" /></Row>}
+      </>}
+      {kind === 'point' && has('symbol') && <>
+        <Row label="Symbol">{pick(st.symbol ?? 'circle', (v) => look({ symbol: v as FeatureStyle['symbol'] }), 'feature-symbol', [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle'], ['diamond', 'Diamond'], ['star', 'Star'], ['cross', 'Cross'], ['battle', 'Crossed swords (battle)']])}</Row>
+        <Row label="Size"><Num min={2} max={60} step={1} value={st.size ?? 9} def={9} onCommit={(n) => look({ size: n })} testId="feature-size" /></Row>
+      </>}
+      {has('name') && <Check label="Name" words="On the map" on={!!st.showName} onChange={(on) => look({ showName: on })} testId="feature-show-name" />}
+    </div>
   );
 }
 

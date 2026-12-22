@@ -1,0 +1,156 @@
+// The head of the Looks panel (D7001), which never scrolls: what is designed and what a change here goes to, its look,
+// and the strip of its parts.
+import { Icon } from '../../components/Icon.tsx';
+import { useStore, store, type MenuItem } from '../../store.ts';
+import { keyWords } from '../../keys.ts';
+import * as cmd from '../../../domain/commands.ts';
+import { parseJSON } from '../../../temporal-engine/engine.ts';
+import { groupMembers, groupLooksPlain, groupStyle } from '../../../domain/group-looks.ts';
+import { countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
+import { openMenu } from '../../components/ContextMenu.tsx';
+import { FillSwatch } from '../../components/CountryFill.tsx';
+import { copyLook, pasteLook, lookCopied, LOOK_PARTS } from '../../looks-stage.ts';
+import { editLook } from '../../look-edit.ts';
+import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
+import type { World } from '../../../world-model/world.ts';
+import type { ReactNode } from 'react';
+
+/** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
+export interface Subject { kind: LookKind; name: string; word: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+
+const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
+/** A part's sign on the strip. */
+const SIGNS: Record<string, ReactNode> = {
+  fill: S(<path d={LAND} fill="currentColor" fillOpacity="0.45" stroke="none" />), border: S(<path d={LAND} />), coast: S(<><path d="M3 7C6 5 8 9 11 7S15 5 17 7" /><path d="M3 11C6 9 8 13 11 11S15 9 17 11" opacity="0.6" /><path d="M3 15C6 13 8 17 11 15S15 13 17 15" opacity="0.35" /></>),
+  effects: S(<><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor" fillOpacity="0.3" stroke="none" /><rect x="3" y="3" width="10" height="10" rx="1" /></>), name: S(<path d="M4 16L10 4L16 16M6.2 12H13.8" />), drawings: S(<path d="M4 16L5 12L13.5 3.5L16.5 6.5L8 15Z" />),
+  dot: S(<><circle cx="10" cy="10" r="3" fill="currentColor" stroke="none" /><circle cx="10" cy="10" r="6.5" /></>), symbol: S(<path d="M10 3L12 8H17L13 11.2L14.5 16.5L10 13.3L5.5 16.5L7 11.2L3 8H8Z" />), marker: S(<path d="M10 17.5C10 17.5 4.5 11.5 4.5 7.8A5.5 5.5 0 0 1 15.5 7.8C15.5 11.5 10 17.5 10 17.5Z" />),
+  route: S(<path d="M4 16C4 9 9 13 10 9S13 4 16 4M13 3.5L16.5 4L15.5 7" />), line: S(<path d="M3 15C7 4 12 16 17 5" />), ends: S(<path d="M3 10H16M12 6L16 10L12 14" />), change: S(<path d="M3 10H9M6.5 7.5L9 10L6.5 12.5M12 3C10 7 14 12 12 17" />), strength: S(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5A6.5 6.5 0 0 1 10 16.5Z" fill="currentColor" stroke="none" /></>),
+  cities: S(<><circle cx="6" cy="7" r="2" /><circle cx="14" cy="5" r="1.5" /><circle cx="12" cy="14" r="2.5" /></>), shown: S(<><path d="M2.5 10C5 6 7.5 5 10 5S15 6 17.5 10C15 14 12.5 15 10 15S5 14 2.5 10Z" /><circle cx="10" cy="10" r="2" /></>), terrain: S(<path d="M2.5 16L8 6L11 11L13 8.5L17.5 16Z" />),
+  ready: S(<><rect x="3" y="3" width="6" height="6" /><rect x="11" y="3" width="6" height="6" /><rect x="3" y="11" width="6" height="6" /><rect x="11" y="11" width="6" height="6" /></>), planets: S(<><circle cx="10" cy="10" r="4" /><path d="M3 13C6 14 15 9.5 17 6.5" /></>), seen: S(<path d="M10 3L16.5 6.5V13.5L10 17L3.5 13.5V6.5ZM3.5 6.5L10 10L16.5 6.5M10 10V17" />),
+  stars: S(<path d="M10 3V17M3 10H17M6 6L14 14M14 6L6 14" />), sky: S(<path d="M15 12.5A6.5 6.5 0 1 1 8 4.5A5 5 0 0 0 15 12.5Z" />), lines: S(<><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3.5" /></>), realms: S(<path d="M3 10C5 5 9 9 10 10S15 15 17 10M10 10V3M10 10V17" />),
+  look: S(<circle cx="10" cy="10" r="6" />), kind: S(<path d="M4 5H16M4 10H16M4 15H16" />), own: S(<circle cx="10" cy="10" r="3.5" />),
+};
+
+/** The strip of parts. */
+export function Strip({ tabs, open, pick }: { tabs: PartTab[]; open: string; pick: (id: string) => void }) {
+  if (tabs.length < 2) return null;
+  return (
+    <div className="lk-strip" role="tablist" aria-label="Its parts" data-testid="look-strip">
+      {tabs.map((t) => <button key={t.id} role="tab" aria-selected={open === t.id} className={open === t.id ? 'on' : ''} onClick={() => pick(t.id)} data-testid={t.testId}>{SIGNS[t.id]}<span>{t.name}</span></button>)}
+    </div>
+  );
+}
+
+/** What a change here goes to: this one, the ones chosen together, its group, its whole layer. */
+function ChangeRow({ sub }: { sub: Subject }) {
+  const s = useStore(), w = s.lookWorld!, id = sub.ids[0];
+  const to: Array<{ v: string; name: string; go: () => void }> = [];
+  const political = (e: string) => ['polity', 'faction'].includes(w.get('entity', e)?.type_id ?? '');
+  const layer = w.get('layer', s.layerId);
+  const many = (ids: string[]) => s.set({ selection: { kind: 'entity', id: ids[0] }, multi: { kind: 'entity', ids }, designAll: null });
+  let now = 'this';
+  if (sub.kind === 'country' || sub.kind === 'several') {
+    if (sub.kind === 'several') { now = 'chosen'; to.push({ v: 'chosen', name: `The ${sub.ids.length} chosen`, go: () => undefined }); const one = s.selection?.kind === 'entity' ? s.selection.id : id; to.push({ v: 'one', name: `Only ${w.get('entity', one)?.name ?? 'one'}`, go: () => s.set({ selection: { kind: 'entity', id: one }, multi: null }) }); }
+    else to.push({ v: 'this', name: 'Only this one', go: () => undefined });
+    const g = sub.kind === 'country' ? w.get('entity_group', w.get('entity', id)?.group_id ?? '') : undefined;
+    if (g) to.push({ v: 'group', name: `Its group: ${g.name}`, go: () => s.set({ selection: { kind: 'group', id: g.id }, multi: null }) });
+    if (layer?.kind === 'partition') to.push({ v: 'layer', name: `All on the layer: ${layer.name}`, go: () => s.set({ selection: { kind: 'layer', id: layer.id }, multi: null }) });
+  } else if (sub.kind === 'group') {
+    const members = groupMembers(w, id).map((e) => e.id).filter(political);
+    to.push({ v: 'this', name: 'The group: laid over each in it', go: () => undefined });
+    if (members.length > 1) to.push({ v: 'each', name: `Each of the ${members.length} in it, as its own`, go: () => many(members) });
+  } else if (sub.kind === 'city') to.push({ v: 'this', name: 'Only this one', go: () => undefined }, { v: 'cities', name: 'All cities', go: () => s.set({ selection: null, multi: null, designAll: 'cities' }) });
+  else if (sub.kind === 'area' || sub.kind === 'line' || sub.kind === 'point') {
+    const l = w.get('layer', w.get('feature', id)?.layer_id ?? '');
+    to.push({ v: 'this', name: 'Only this one', go: () => undefined });
+    if (l) to.push({ v: 'layer', name: `All on the layer: ${l.name}`, go: () => s.set({ selection: { kind: 'layer', id: l.id }, multi: null }) });
+  }
+  if (to.length < 2) return null;
+  return (
+    <label className="lk-row" title="What a change here goes to"><span className="lk-name">Change</span><span className="lk-field">
+      <select value={now} onChange={(e) => to.find((t) => t.v === e.target.value)?.go()} data-testid="look-change">{to.map((t) => <option key={t.v} value={t.v}>{t.name}</option>)}</select>
+    </span></label>
+  );
+}
+
+const lookOf = (w: World, sub: Subject, id: string): CountryLook | null => {
+  const style = w.get(sub.table!, id)?.style ?? '{}';
+  return sub.table === 'layer' ? layerLookOf(parseJSON<{ look?: unknown }>(style, {}).look) : countryLookOf(parseJSON<{ look?: unknown }>(style, {}).look);
+};
+
+/** The saved looks (D185, D250): the one it wears, another given, its own saved under a name; copying and pasting. */
+function LookRow({ sub }: { sub: Subject }) {
+  const s = useStore(), w = s.lookWorld!, presets = cmd.lookPresets(s.world!);
+  if (!sub.table) return null;
+  const own = lookOf(w, sub, sub.ids[0]), same = sub.ids.every((id) => JSON.stringify(lookOf(w, sub, id)) === JSON.stringify(own));
+  const bare = (l: CountryLook | null) => l && JSON.stringify({ elevation: l.elevation, opacity: l.opacity, effects: l.effects });
+  const wears = same && own ? presets.find((p) => bare(p.look) === bare(own)) : undefined;
+  const prefix = sub.table === 'layer' ? 'layer' : sub.table === 'entity_group' ? 'group' : 'country';
+  const give = (look: CountryLook | null, name: string) => editLook((wd) => sub.table === 'layer' ? cmd.setLayerEffects(wd, sub.ids[0], look ? { ...look, blend: layerLookOf(parseJSON<{ look?: unknown }>(wd.get('layer', sub.ids[0])?.style ?? '{}', {}).look)?.blend ?? 'normal' } : null)
+    : sub.table === 'entity_group' ? cmd.setGroupStyle(wd, sub.ids[0], { look }) : cmd.setCountriesLook(wd, sub.ids, look, name));
+  const save = async () => {
+    if (!own) return;
+    const name = await store.askText('Save this look', 'Its name (for example "Raised, gold edge")', `${sub.name}'s look`, 'Save');
+    if (!name || store.execute((wd) => cmd.saveLookPreset(wd, name, own)) === undefined) return;
+    store.result(`Saved as "${name.trim()}": give it to anything under Look.`);
+  };
+  const none = sub.table === 'entity' ? 'As the layer\'s' : 'None of its own';
+  const menu = (e: React.MouseEvent) => {
+    const countries = sub.table === 'entity', from = lookCopied();
+    const items: MenuItem[] = [];
+    if (countries && sub.kind === 'country') items.push({ label: 'Copy look', shortcut: keyWords('Ctrl+Alt+C'), testId: 'look-copy', run: () => { copyLook(sub.ids[0]); } });
+    if (countries) {
+      items.push({ label: from ? `Paste look of ${from}` : 'Paste look', shortcut: keyWords('Ctrl+Alt+V'), testId: 'look-paste', disabled: !from, why: from ? undefined : 'Copy a country\'s look first', run: () => { pasteLook(sub.ids); } });
+      if (from) items.push({ heading: 'Paste only' }, ...LOOK_PARTS.map(([k, name]): MenuItem => ({ label: name, indent: true, testId: `look-paste-part-${k}`, run: () => { pasteLook(sub.ids, [k]); } })), 'divider');
+    }
+    items.push({ label: 'Save this look…', testId: 'look-save', disabled: !own || !same, why: 'It has no look of its own yet', run: () => { void save(); } }, { label: 'Saved looks and effects…', testId: 'look-saved', run: () => { if (store.collapsed.includes('fx:saved')) store.toggleCollapsed('fx:saved'); store.openPanel('effects'); } });
+    openMenu(e, items);
+  };
+  return (
+    <div className="lk-row" title="Its effects, elevation and strength as one look, saved under a name"><span className="lk-name">Look</span><span className="lk-field">
+      <select value={!same ? '?' : wears ? wears.id : own ? 'own' : ''} aria-label="Look" onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) give(p.look, `the look "${p.name}"`); else if (e.target.value === '') give(null, 'their layer\'s look'); }} data-testid={`${prefix}-preset-use`}>
+        {!same && <option value="?">They differ</option>}
+        <option value="">{none}</option>
+        {same && own && !wears && <option value="own">Its own, not saved</option>}
+        {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      {same && own && !wears && <button type="button" className="small" onClick={() => void save()} title="Its effects, elevation and strength saved under a name, to give to anything" data-testid="parts-save-effect">Save…</button>}
+      <button type="button" className="small icon-only lk-dots" onClick={menu} title="Copy, paste, save" aria-label="Copy, paste, save" data-testid="look-menu"><Icon name="more" size={12} /></button>
+    </span></div>
+  );
+}
+
+/** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
+export function GroupNote({ id }: { id: string }) {
+  const s = useStore(), w = s.lookWorld!, g = w.get('entity_group', w.get('entity', id)?.group_id ?? '');
+  if (!g || groupLooksPlain(groupStyle(g))) return null;
+  return <div className="lk-note" data-testid="looks-group-note" title="The group's effects are added to this one's own; a setting of its own wins.">
+    <span className="muted">The look of its group is laid over it:</span> <button className="small link" onClick={() => s.set({ selection: { kind: 'group', id: g.id }, multi: null })} data-testid="looks-open-group">{g.name}</button></div>;
+}
+
+export function LookHead({ sub, tabs = partTabs(sub.kind), open, pick }: { sub: Subject; tabs?: PartTab[]; open: string; pick: (id: string) => void }) {
+  return (
+    <div className="lk-headbox">
+      <div className="lk-title">{sub.swatch}<h3 title={sub.name} data-testid={sub.kind === 'several' ? 'looks-multi-count' : 'looks-name'}>{sub.name}</h3><span className="muted">{sub.word}</span></div>
+      <ChangeRow sub={sub} />
+      <LookRow sub={sub} />
+      {sub.kind === 'country' && <GroupNote id={sub.ids[0]} />}
+      <Strip tabs={tabs} open={open} pick={pick} />
+    </div>
+  );
+}
+
+/** What is chosen, for the head. */
+export function subjectOf(w: World, kind: LookKind, ids: string[]): Subject | null {
+  const s = store, id = ids[0];
+  const dot = (color: string, round = false) => <span className={`swatch ${round ? 'round' : ''}`} style={{ background: color }} />;
+  const e = w.get('entity', id);
+  if (kind === 'several') return { kind, ids, table: 'entity', name: `${ids.length} chosen`, word: 'countries', swatch: <span className="look-chips">{ids.slice(0, 5).map((x) => <span key={x} className="swatch" style={{ background: w.get('entity', x)?.color }} />)}</span> };
+  if (e && (kind === 'country' || kind === 'city' || kind === 'character' || kind === 'thing')) return { kind, ids, ...(kind === 'country' ? { table: 'entity' as const } : {}), name: s.engine?.nameAt(id, s.time) ?? e.name, word: kind === 'country' ? (e.type_id === 'faction' ? 'faction' : 'country') : kind === 'city' ? 'city' : kind === 'character' ? 'person' : '', swatch: <FillSwatch entity={e} /> };
+  if (kind === 'group') { const g = w.get('entity_group', id); if (!g) return null; const n = groupMembers(w, id).length; return { kind, ids, table: groupMembers(w, id).every((m) => m.type_id === 'settlement' || m.type_id === 'character') && n ? undefined : 'entity_group', name: g.name, word: `group of ${n}`, swatch: dot(g.color) }; }
+  if (kind.startsWith('layer')) { const l = w.get('layer', id); return l ? { kind, ids, ...(kind === 'layer' && l.kind === 'partition' ? { table: 'layer' as const } : {}), name: l.name, word: 'layer' } : null; }
+  if (kind === 'area' || kind === 'line' || kind === 'point') { const f = w.get('feature', id); return f ? { kind, ids, name: f.name || 'Unnamed', word: kind, swatch: undefined } : null; }
+  if (kind === 'event') { const ev = w.get('event', id); return ev ? { kind, ids, name: ev.name, word: 'event' } : null; }
+  return null;
+}

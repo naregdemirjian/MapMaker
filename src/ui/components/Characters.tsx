@@ -2,6 +2,7 @@
 // places (from which date, travelling there or appearing), and offers placing it and taking it off
 // the map; the map itself places (Characters tool) and moves (drag with Select) them.
 import { useStore, store } from '../store.ts';
+import { editLook } from '../look-edit.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, compare, type Instant } from '../../core-time/index.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
@@ -140,7 +141,7 @@ export function CityAlwaysShown({ id }: { id: string }) {
   const on = cmd.entityStyle(ent).alwaysShown === true;
   return (
     <label className="inline" title="Keeps its dot and name at every zoom; other cities hide far out.">
-      <input type="checkbox" checked={on} onChange={(e) => s.executeLooks((wd) => cmd.setCityAlwaysShown(wd, id, e.target.checked))} data-testid="city-always-shown" /> Always shown, however far out
+      <input type="checkbox" checked={on} onChange={(e) => editLook((wd) => cmd.setCityAlwaysShown(wd, id, e.target.checked))} data-testid="city-always-shown" /> Always shown, however far out
     </label>
   );
 }

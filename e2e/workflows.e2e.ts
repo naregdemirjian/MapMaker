@@ -148,14 +148,14 @@ try {
     await across('occupier');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's fill is in Looks, D530)
-    await page.getByTestId('looks-layer').getByTestId('layer-fill').selectOption('hatch');
+    await page.getByTestId('looks-layer').getByTestId('layer-fill-hatch').click();
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
     await across('mixed');
     await h.screenshot('occupation-hatched');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's fill is in Looks, D530)
-    await page.getByTestId('looks-layer').getByTestId('layer-fill').selectOption('solid');
+    await page.getByTestId('looks-layer').getByTestId('layer-fill-solid').click();
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
     await across('occupier');
@@ -781,7 +781,7 @@ try {
     await page.getByTestId('icon-size').focus();
     await page.keyboard.press('End');
     await page.waitForFunction((r) => (window as any).__mapmaker.store.renderer.lastCharacters.find((c: any) => c.name === 'Ilse the Wanderer')?.r > r * 2.5, small);
-    assert.match((await page.getByTestId('character-icon').innerText()), /300%/);
+    assert.match((await page.getByTestId('character-icon').innerText()), /\(%\)\s+300/);
     // Shown in the list of characters too.
     assert.equal(await page.getByTestId('entity-row-Ilse the Wanderer').locator('canvas').count(), 1, 'its icon in the list');
     // Back to the round marker; the place of 1650 removed again.
@@ -1803,6 +1803,7 @@ try {
     assert.ok(await shown('Northern front', '1850') && !(await shown('Northern front', '1849')), 'from 1850, not before');
     // Restyled: teeth on the right, red, wider. The look is kept with the feature.
     await page.getByTestId('dock-tab-looks').click(); // (a feature's look in Looks, D537)
+    await page.getByTestId('part-ends').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-teeth').selectOption('right');
     await page.getByTestId('feature-arrow').selectOption('end');
     await page.getByTestId('dock-tab-properties').click(); 
@@ -1856,6 +1857,7 @@ try {
     await page.getByTestId('feature-panel').waitFor();
     assert.ok(await shown('Probian claim', '1000'), 'there from the beginning');
     await page.getByTestId('dock-tab-looks').click(); 
+    await page.getByTestId('part-fill').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-hatch').selectOption('diagonal');
     // Contested with the other country (D93): stripes of both colours; then back (the exports below check colours here).
     const claimStyle = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('feature').find((f: any) => f.name === 'Probian claim').style) as Promise<string>;
@@ -1994,6 +1996,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, tool: 'select' }));
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's front lines in Looks, D530)
+    await page.getByTestId('part-borders').click(); // (D7001: one part at a time)
     await page.getByTestId('looks-layer').getByTestId('layer-fronts').selectOption('second');
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
@@ -2036,6 +2039,7 @@ try {
     assert.ok((await redNear()) < 3, 'none in peace');
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); }); // (the layer drawn on, shown in Properties)
     await page.getByTestId('dock-tab-looks').click(); // (a layer's front lines in Looks, D530)
+    await page.getByTestId('part-borders').click(); // (D7001: one part at a time)
     await page.getByTestId('looks-layer').getByTestId('layer-fronts').selectOption('off');
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
@@ -2365,12 +2369,10 @@ try {
     await page.getByTestId('studio-history').click();
     await page.locator('.list-panel .row', { hasText: A }).first().click();
     await page.getByTestId('dock-tab-looks').click(); // (a country's fill is in Looks, D537)
-    { const fh = page.getByTestId('group-head-entity:fill-history'); if ((await fh.getAttribute('aria-expanded')) !== 'true') await fh.click(); } // (D535: Fill, flag or picture folded at first)
-    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('fill-upload-video').setInputFiles(video);
     await page.getByTestId('fill-play').waitFor();
     await page.getByTestId('fill-play').selectOption('once');
-    await page.locator('.country-fill label', { hasText: 'Speed' }).locator('input').fill('2');
+    await page.getByTestId('fill-speed').fill('2'); await page.getByTestId('fill-speed').press('Enter');
     await h.saved();
     await h.goto('export');
     await page.getByTestId('shot-clip').first().click();
@@ -2386,7 +2388,6 @@ try {
     await page.getByTestId('studio-history').click();
     await page.locator('.list-panel .row', { hasText: A }).first().click();
     await page.getByTestId('dock-tab-looks').click();
-    { const fh = page.getByTestId('group-head-entity:fill-history'); if ((await fh.getAttribute('aria-expanded')) !== 'true') await fh.click(); } // (D535: Fill, flag or picture folded at first)
     await page.getByTestId('fill-color').click();
     await page.getByTestId('dock-tab-properties').click();
     await h.saved();
@@ -3859,10 +3860,14 @@ try {
     await page.getByTestId('feature-panel').waitFor();
     // Drawn as a campaign arrow 40 wide, with chevrons flowing along it.
     await page.getByTestId('dock-tab-looks').click(); // (a feature's look in Looks, D537)
+    await page.getByTestId('part-line').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-look').selectOption('arrow');
     await page.getByTestId('feature-width').fill('40');
+    await page.getByTestId('feature-width').press('Enter');
+    await page.getByTestId('part-ends').click(); // (D7001: one part at a time)
     await page.getByTestId('feature-flow').selectOption('chevrons');
     await page.getByTestId('feature-flow-speed').fill('120');
+    await page.getByTestId('feature-flow-speed').press('Enter');
     await page.getByTestId('dock-tab-properties').click();
     await page.waitForFunction((id) => { const st = JSON.parse((window as any).__mapmaker.store.world.get('feature', id).style); return st.look === 'arrow' && st.width === 40 && st.flow === 'chevrons' && st.flowSpeed === 120; }, made.id);
     let asArrow = 0;
@@ -4265,13 +4270,14 @@ try {
     const lookOf = (name: string) => page.evaluate((n) => { const e = (window as any).__mapmaker.store.world.all('entity').find((x: any) => x.name === n); return JSON.parse(e.style || '{}').look ?? null; }, name);
     // A drop shadow and a light sweep from the country's panel.
     await page.getByTestId(`entity-row-${A}`).click();
-    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
-    await page.getByTestId('country-add-effect').selectOption('shadow');
+    await page.getByTestId('part-effects').click();
+    await page.getByTestId('add-effect-shadow').click();
     await h.saved();
-    await page.getByTestId('country-add-effect').selectOption('shine');
+    await page.getByTestId('add-effect-shine').click();
     await h.saved();
     assert.deepEqual((await lookOf(A)).effects.map((e: any) => e.kind), ['shadow', 'shine']);
     // The shadow's strength changing through history: from its value to another between two dates.
+    await page.getByTestId('country-effect').last().getByTestId('country-effect-open').click();
     await page.getByTestId('country-effect').last().locator('details.effect-motion > summary').click();  // (D534: the effect on top listed first)
     await page.getByTestId('country-0-add-motion').click();
     await h.saved();
@@ -4281,12 +4287,11 @@ try {
     const motion = (await lookOf(A)).effects[0].motions[0];
     assert.deepEqual([motion.field, motion.from, motion.to], ['opacity', 0.55, 0.1], 'from 55 % to 10 %');
     // Kept under a name, and given to another country from its panel.
-    await page.getByTestId('country-preset-save').click();
+    await page.getByTestId('look-menu').click(); await page.getByTestId('look-save').click();
     await page.getByTestId('ask-input').fill('Shining');
     await page.getByTestId('ask-ok').click();
     await h.saved();
     await page.getByTestId(`entity-row-${B}`).click();
-    if (!(await page.locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('details.country-look').locator('summary').click();  // (D535: open from the start)
     await page.getByTestId('country-preset-use').selectOption({ label: 'Shining' });
     await h.saved();
     assert.deepEqual((await lookOf(B)).effects.map((e: any) => e.kind), ['shadow', 'shine'], 'the kept look given to the second country');
@@ -7411,9 +7416,8 @@ try {
     assert.equal(await page.getByTestId('entity-panel').getByTestId('country-fill').count(), 0);
     await page.getByTestId('dock-tab-looks').click();
     await page.getByTestId('looks-entity').waitFor();
-    // (D537, history-54: in History the colour alone in sight, the fill folded; the label quick.)
-    assert.deepEqual(await heads('.looks-panel'), ['Fill, flag or picture']);
-    { const fh = page.getByTestId('group-head-entity:fill-history'); if ((await fh.getAttribute('aria-expanded')) !== 'true') await fh.click(); }
+    // (D7001: in History its colour, fill and name, and the way to the Looks studio.)
+    assert.equal(await page.getByTestId('looks-panel').getByTestId('look-strip').count(), 0);
     await page.getByTestId('looks-entity').getByTestId('country-fill').waitFor();
     await h.screenshot('looks-panel-country');
     // Its colour changed there (one undo).
@@ -7445,13 +7449,12 @@ try {
       await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === n).id } }); }, person);
       await page.keyboard.press('Control+d');
       await page.getByTestId('looks-entity').waitFor();
-      assert.deepEqual(await heads('.looks-panel'), ['Marker']); // (looks-73: its colour in its Marker)
+      await page.getByTestId('looks-panel').getByTestId('character-icon').first().waitFor();
     }
     // A layer: its fill, look and borders.
     await page.locator('[data-testid="layer-row"]', { hasText: 'Political' }).locator('span').first().click();
     { await page.getByTestId('dock-tab-properties').click(); await page.getByTestId('layer-panel').waitFor(); const d = page.getByTestId('layer-panel').getByTestId('open-looks'); if (await d.count()) await d.click(); } // (D538: no Design… while Looks is in view)
     await page.getByTestId('looks-layer').getByTestId('layer-fill').waitFor();
-    assert.deepEqual(await heads('.looks-panel'), ['Fill and effects', 'Borders and front lines']); // (D534)
     // An event: its changes as they animate.
     const ev = (await page.locator('.list-panel [data-testid^="event-row-"]').first().getAttribute('data-testid'))!;
     await page.getByTestId(ev).click();
@@ -7539,11 +7542,11 @@ try {
     await page.getByTestId('studio-looks').click();  // (D533: groups' effects and labels are designed on the Looks page)
     await page.getByTestId('looks-open-group').click();
     await page.getByTestId('looks-group').waitFor();
-    await page.getByTestId('group-add-effect').selectOption('stroke');
+    await page.getByTestId('part-effects').click();
+    await page.getByTestId('add-effect-stroke').click();
     await h.saved();
     await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === n).id }, multi: null }); }, A); // (no Properties on the Looks page, D533)
-    if (!(await page.getByTestId('looks-entity').locator('details.country-look').evaluate((d) => (d as HTMLDetailsElement).open))) await page.getByTestId('looks-entity').locator('details.country-look').locator('summary').click();  // (D535: open from the start)
-    await page.getByTestId('country-add-effect').selectOption('shadow');
+    await page.getByTestId('add-effect-shadow').click();
     await h.saved();
     const looks = () => page.evaluate(([a, b]) => { const s = (window as any).__mapmaker.store, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id; return JSON.stringify([s.renderer.lastLooks[id(a)] ?? [], s.renderer.lastLooks[id(b)] ?? []]); }, [A, B]);
     for (let i = 0; i < 30 && (await looks()) !== JSON.stringify([['shadow', 'stroke'], ['stroke']]); i++) await page.waitForTimeout(100);
@@ -7551,14 +7554,13 @@ try {
     // Label settings for every member: capitals; a member's own setting wins.
     const labels = () => page.evaluate(([a, b]) => { const s = (window as any).__mapmaker.store, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id; return JSON.stringify([a, b].map((n) => s.renderer.lastLabels.find((l: any) => l.entityId === id(n))?.text ?? null)); }, [A, B]);
     await page.getByTestId('looks-open-group').click();
-    await page.getByTestId('group-label').locator('details.own-look > summary').click();
+    await page.getByTestId('part-label').click();
     await page.getByTestId('group-label-uppercase').check();
     await h.saved();
     const caps = JSON.stringify([A.toUpperCase(), B.toUpperCase()]);
     for (let i = 0; i < 30 && (await labels()) !== caps; i++) await page.waitForTimeout(100);
     assert.equal(await labels(), caps, 'both labelled in capitals');
     await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === n).id }, multi: null }); }, A); // (no Properties on the Looks page, D533)
-    await page.getByTestId('country-label').locator('details.own-look > summary').click();
     await page.getByTestId('country-label-uppercase').uncheck();
     await h.saved();
     const mixed = JSON.stringify([A, B.toUpperCase()]);
@@ -7628,14 +7630,15 @@ try {
     await page.getByTestId('entity-group-Main powers').click();
     await page.getByTestId('looks-group').waitFor();
     const lp = await box('[data-testid="looks-panel"]');
-    const d2 = await drag('countries:stroke', 'stroke', { x: lp.x + lp.width / 2, y: lp.y + 40 });
-    assert.equal(d2.ghost, 'Stroke → the group “Main powers”');
+    const d2 = await drag('countries:stroke', 'outline', { x: lp.x + lp.width / 2, y: lp.y + 40 });
+    assert.equal(d2.ghost, 'Outline → the group “Main powers”');
     await h.saved();
     assert.deepEqual(await store(`JSON.parse(s.world.all('entity_group').find((g) => g.name === 'Main powers').style).look.effects.map((e) => e.kind)`), ['stroke']);
     const looks = () => page.evaluate(([a, b]) => { const s = (window as any).__mapmaker.store, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id; return JSON.stringify([s.renderer.lastLooks[id(a)] ?? [], s.renderer.lastLooks[id(b)] ?? []]); }, [A, B]);
     for (let i = 0; i < 30 && (await looks()) !== JSON.stringify([['shadow', 'stroke'], ['stroke']]); i++) await page.waitForTimeout(100);
     assert.equal(await looks(), JSON.stringify([['shadow', 'stroke'], ['stroke']]), 'drawn: the shadow given to one, the group\'s stroke on both');
     // Onto a layer's row: its borders between countries dashed.
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null })); // (D7001: a border's effects are listed with nothing chosen, or a layer)
     const layerRow = page.locator('[data-testid="layer-row"]', { hasText: 'Political' }).first();
     const layerId = ((await layerRow.getAttribute('data-drop')) ?? '').replace('layer:', '');
     await layerRow.scrollIntoViewIfNeeded();
@@ -7653,12 +7656,14 @@ try {
     assert.equal(d4.ghost, `Blitz → the event “${evName}”`);
     await h.saved();
     assert.equal(await store(`JSON.parse(s.world.all('event').find((e) => e.name === ${JSON.stringify(evName)}).presentation || '{}').look`), 'blitz');
-    // Double-clicked: given to what is chosen (here a country's label, in italics).
+    // With a country chosen, no border's or label's effects; with nothing chosen, all of them.
     await page.getByTestId(`entity-row-${A}`).click();
     await page.getByTestId('effects-filter').fill('italic');
-    await page.getByTestId('effect-labels:italic').dblclick();
-    await h.saved();
-    assert.equal(await store(`JSON.parse(s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).style).label.italic`), true);
+    assert.equal(await page.locator('[data-testid^="effect-borders:"], [data-testid^="effect-labels:"]').count(), 0, 'only what works on what is chosen (D7001)');
+    await page.getByTestId('effects-filter').fill('');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
+    await page.getByTestId('effects-filter').fill('italic');
+    await page.getByTestId('effect-labels:italic').waitFor();
     // Where it does not belong, nothing is given, and it says what it is for.
     const head = await steps();
     await page.getByTestId('effects-filter').fill('news');
@@ -7674,8 +7679,8 @@ try {
       return null;
     });
     assert.ok(spot, 'a place held by no one in view');
-    const d6 = await drag('countries:bevel', 'bevel', { x: spot![0], y: spot![1] });
-    assert.deepEqual([d6.ghost, d6.hover], ['Bevel', null]);
+    const d6 = await drag('countries:bevel', 'raised edge', { x: spot![0], y: spot![1] });
+    assert.deepEqual([d6.ghost, d6.hover], ['Raised edge', null]);
     await page.locator('.toast', { hasText: 'over a country' }).waitFor();
     assert.equal(await steps(), head, 'nothing given');
     await h.screenshot('effects-given');
@@ -7683,9 +7688,11 @@ try {
     for (let i = 0; i < 20 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.deepEqual(await lookKinds(A), []);
-    // The Looks studio has it from the first (under the Looks panel, D248).
+    // The Looks studio has it from the Window menu (D7001).
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    assert.equal(await page.getByTestId('effects-panel').count(), 0);
+    await page.getByTestId('menu-window').click(); await page.getByTestId('command-panel-effects').click();
     await page.getByTestId('effects-panel').waitFor();
     await page.getByTestId('studio-history').click();
     // (Every list open at once again for the steps after this one.)
@@ -7719,10 +7726,10 @@ try {
     await page.mouse.click(qa[0], qa[1]);
     assert.equal(await store('s.world.get("entity", s.selection.id).name'), A);
     await page.getByTestId('looks-entity').waitFor();
-    await page.locator('.dock-folded', { hasText: 'Effects' }).or(page.getByTestId('dock-tab-effects')).first().waitFor(); // (D527: Effects folded at the foot)
     assert.match((await page.getByTestId('looks-scope-everywhere').getAttribute('class'))!, /\bon\b/);
     // This shot only: its colour changed in the shot alone.
     await page.getByTestId('looks-scope-shot').click();
+    await page.getByTestId('part-fill').click(); // (D7001: one part at a time)
     await page.getByTestId('entity-color').fill('#00cc44');
     await h.saved();
     const shotId = await store('s.shotId') as string;
@@ -7801,6 +7808,7 @@ try {
     const qa = (await h.hook<[number, number]>('previewToPage', P.a[0], P.a[1]))!;
     await page.mouse.click(qa[0], qa[1]);
     await page.getByTestId('looks-entity').waitFor();
+    await page.getByTestId('part-fill').click(); // (D7001: one part at a time)
     assert.equal(await page.getByTestId('entity-color-key').count(), 0, 'no keys for changes that go everywhere');
     await page.getByTestId('looks-scope-shot').click();
     // Frame 1: the colour keyed (◇ pressed), then changed in its field: the key takes the new value.
@@ -7876,9 +7884,8 @@ try {
     assert.equal((await keys())[0].keys.length, 1);
     // A number of an effect keyed: a drop shadow given in this shot, its distance keyed, a second track.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ shotFrame: 0 }));
-    const look = page.locator('[data-testid=looks-entity] details.country-look');
-    if (!(await look.evaluate((d) => (d as HTMLDetailsElement).open))) await look.locator('summary').click();
-    await page.getByTestId('country-add-effect').selectOption('shadow');
+    await page.getByTestId('part-effects').click();
+    await page.getByTestId('add-effect-shadow').click();
     await h.saved();
     await page.getByTestId('country-shadow-distance-key').click();
     await h.saved();
@@ -8443,45 +8450,44 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('The Looks studio as drawn (D248): the thing designed and its parts, top to bottom; a part brings its settings forward in the Looks panel, opened and lit; something else to design', async () => {
+  await h.step('The Looks studio as drawn (D248, D7001): the thing designed and one of its parts at a time; the part kept from one country to the next; a country\'s own border and coast; the layer\'s parts', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
-    // As drawn (D533): the lists at the left, the stage, the parts over the Looks panel over the Effects panel; no timeline.
-    const parts = page.getByTestId('parts-panel');
-    await parts.waitFor();
-    await page.getByTestId('effects-panel').waitFor();
-    assert.equal(await page.locator('.timeline').count(), 0);
-    const pb = (await parts.boundingBox())!, lb = (await page.getByTestId('looks-panel').boundingBox())!, eb = (await page.getByTestId('effects-panel').boundingBox())!;
-    assert.ok(Math.abs(pb.x - lb.x) < 2 && pb.y < lb.y && lb.y < eb.y && Math.abs(lb.x - eb.x) < 2, 'parts over Looks over Effects at the right (D533)');
-    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
-    await page.getByTestId('parts-none').waitFor();
-    // A country chosen: its parts, top to bottom.
-    const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
-    await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
-    assert.match(await page.getByTestId('parts-title').innerText(), /Country/);
-    assert.deepEqual(await parts.locator('.parts-list').first().locator('.part-name').allInnerTexts(), ['Colour and fill', 'Effects: same as its layer', 'Border', 'Label']);
-    assert.match(await page.getByTestId('part-fill').innerText(), /its colour/); // (looks-71: a chip, not a code)
-    await page.getByTestId('part-fill').getByTestId('part-chip').waitFor();
-    // The label part: the Label group opened (folded before), scrolled to and lit.
-    const head = page.locator('.looks-panel [data-testid="group-head-entity:label"]');
-    if ((await head.getAttribute('aria-expanded')) === 'true') await head.click();
-    assert.equal(await head.getAttribute('aria-expanded'), 'false');
+    // One panel at the right (D7001); no timeline.
+    const panel = page.getByTestId('looks-panel');
+    await panel.waitFor();
+    assert.equal(await page.locator('.timeline').count() + await page.getByTestId('parts-panel').count() + await page.getByTestId('effects-panel').count(), 0);
+    const strip = () => page.getByTestId('look-strip').getByRole('tab').allInnerTexts();
+    // A country chosen: its parts in the strip, one of them open.
+    const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string, idB = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(B)}).id`) as string;
+    const choose = (id: string) => page.evaluate((x) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id: x }, multi: null }), id);
+    await choose(idA);
+    assert.deepEqual((await strip()).map((t) => t.trim()), ['Fill', 'Border', 'Effects', 'Name', 'Drawings']);
     await page.getByTestId('part-label').click();
-    assert.equal(await head.getAttribute('aria-expanded'), 'true');
-    await page.waitForFunction(() => document.querySelector('.looks-panel [data-testid="group-entity:label"]')?.classList.contains('part-lit'));
-    // The border part: the fold of its borders opened within the look.
+    await panel.getByTestId('label-text').waitFor();
+    assert.equal(await panel.getByTestId('entity-color').count(), 0, 'one part at a time');
+    // Another country chosen keeps the part open.
     await page.getByTestId('part-border').click();
-    await page.waitForFunction(() => (document.querySelector('.looks-panel .country-borders') as HTMLDetailsElement | null)?.open === true);
+    await choose(idB);
+    await panel.getByTestId('border-part').waitFor();
+    // Its own border and coast; the special one with one neighbour kept apart (one undo step each).
+    await choose(idA);
+    const before = await page.evaluate(() => (window as any).__mapmaker.store.journal.head) as number;
+    await page.getByTestId('which-all').click(); await page.getByTestId('own-border-ready-dashed').click(); await h.saved();
+    await page.getByTestId('which-coast').click(); await page.getByTestId('own-coast-ready-double').click(); await h.saved();
+    assert.deepEqual(await store(`(() => { const x = JSON.parse(s.world.get('entity', ${JSON.stringify(idA)}).style); return [x.border.dash, x.coast.double > 0]; })()`), ['dashed', true]);
+    await page.getByTestId('pair-border-other').selectOption(idB); await page.getByTestId('pair-ready-dotted').click(); await h.saved();
+    assert.equal(await store(`JSON.parse(s.world.get('layer', s.layerId).style).borders.pairs[0].style.dash`), 'dotted');
     await h.screenshot('looks-studio-parts');
-    // Something else to design: the layer viewed, its parts.
-    await page.getByTestId('parts-other-layer').click();
-    assert.equal(await store('s.selection.kind'), 'layer');
-    assert.match(await page.getByTestId('parts-title').innerText(), /Layer/);
+    for (let i = 0; i < 6 && (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    // The layer: its parts.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'layer', id: s.layerId } }); });
+    assert.deepEqual((await strip()).map((t) => t.trim()), ['Fill', 'Borders', 'Coasts', 'Effects', 'Drawings']);
     await page.getByTestId('part-fill').click();
-    await page.locator('.looks-panel [data-testid="group-layer:fill"]').waitFor();
+    await panel.getByTestId('layer-fill').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());
@@ -8554,6 +8560,7 @@ try {
     const before = await steps();
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('menu-window').click(); await page.getByTestId('command-panel-effects').click(); // (D7001: from the Window menu)
     const idOf = (name: string) => store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(name)}).id`) as Promise<string>;
     const idA = await idOf(A), idB = await idOf(B);
     const looks = () => store(`[${JSON.stringify(idA)}, ${JSON.stringify(idB)}].map((id) => JSON.parse(s.world.get('entity', id).style || '{}').look ?? null)`);
@@ -8608,6 +8615,8 @@ try {
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('menu-window').click(); await page.getByTestId('command-panel-parts').click(); // (D7001: from the Window menu; here laid under Looks)
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, l = s.dockNow(); s.setDock(m.dock.dockPanel(l, 'parts', m.dock.holderOf(l, 'looks').id, 'bottom', 300)); });
     const before = await steps();
     // The Looks studio's own tools: Select and Shapes, not History's.
     await page.getByTestId('tool-shape').waitFor();
@@ -8683,11 +8692,12 @@ try {
     { const names = await page.getByTestId('parts-panel').locator('.parts-list').first().locator('.part-name').allInnerTexts(); // (D533 to D535: the parts by their names, what is set beside)
       assert.ok(['Colour and fill', 'Border', 'Label', 'Drawing 1'].every((n) => names.includes(n)), `the drawing among the parts (${names})`); }
     await page.getByTestId('looks-drawing').waitFor();
-    assert.match(await page.getByTestId('looks-drawing').innerText(), new RegExp(`Drawing · part of\\s+${A}`));
+    assert.match(await page.getByTestId('looks-drawing').innerText(), new RegExp(`the borders of ${A} cut it`));
     await page.getByTestId('drawing-name').fill('Hatching');
     await page.getByTestId('drawing-name').press('Enter');
     await h.saved();
     await page.getByTestId('drawing-opacity').fill('40');
+    await page.getByTestId('drawing-opacity').press('Enter');
     await h.saved();
     list = await drawings();
     assert.equal(list[0].name, 'Hatching');
@@ -8695,7 +8705,7 @@ try {
     // (Paler: the land beneath shows through; D533's highlight of the country chosen may be as green as the drawing.)
     await until(async () => diff(await mainColour(qa), a1) > 20);
     assert.ok(diff(await mainColour(qa), a1) > 20, `less of the drawing's green at 40% (${await mainColour(qa)} against ${a1})`);
-    assert.match(await page.getByTestId('part-drawing:' + list[0].id).innerText(), /^Hatching\s+on the land/); // (D535: its name, what is set under it)
+    assert.match(await page.getByTestId('parts-row-drawing:' + list[0].id).innerText(), /^Hatching\s+on the land/); // (D535: its name, what is set under it)
     // An ellipse into the same drawing: curves, four anchors with handles.
     await page.getByTestId('shape-ellipse').click();
     await page.mouse.move(pa[0] - 20, pa[1] - 12);
@@ -8716,11 +8726,12 @@ try {
     assert.equal(await store('s.drawingId'), list[0].id);
     await page.getByTestId('looks-drawing').waitFor();
     // + Drawing: another, empty, chosen, the Shapes tool in hand; taken away again.
+    await page.getByTestId('drawing-owner').click(); // (D7001: the list of its drawings)
     await page.getByTestId('parts-add-drawing').click();
     await h.saved();
     assert.equal((await drawings()).length, 2);
     assert.equal(await store('s.tool'), 'shape');
-    assert.match(await page.getByTestId('looks-drawing').innerText(), /Drawing 1/);
+    assert.match(await page.getByTestId('drawing-name').inputValue(), /Drawing 1/);
     // Delete takes away the drawing chosen, not the country designed.
     await page.keyboard.press('Delete');
     await h.saved();
@@ -8930,6 +8941,8 @@ try {
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('menu-window').click(); await page.getByTestId('command-panel-parts').click(); // (D7001: from the Window menu; here laid under Looks)
+    await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store, l = s.dockNow(); s.setDock(m.dock.dockPanel(l, 'parts', m.dock.holderOf(l, 'looks').id, 'bottom', 300)); });
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -9009,6 +9022,7 @@ try {
     await h.setDate('1650');
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.getByTestId('menu-window').click(); await page.getByTestId('command-panel-effects').click(); // (D7001: from the Window menu)
     await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.5, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const idA = await store(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`) as string;
     await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'entity', id }, multi: null }), idA);
@@ -9063,11 +9077,8 @@ try {
     await page.getByTestId('drawing-effect-0-remove').click();
     await h.saved();
     assert.deepEqual(await effects(), ['outer-glow']);
-    // A border's effect is not for a drawing.
-    if (!(await page.getByTestId('effect-borders:plain').isVisible().catch(() => false))) await page.getByTestId('effects-folder-head-borders').click();
-    await page.getByTestId('effect-borders:plain').dblclick();
-    await h.saved();
-    assert.deepEqual(await effects(), ['outer-glow'], 'refused');
+    // A border's effect is not for a drawing: not listed (D7001).
+    assert.equal(await page.locator('[data-testid^="effect-borders:"]').count(), 0);
     // Undone, step by step.
     for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
@@ -9403,7 +9414,7 @@ try {
     assert.deepEqual(await groups(), ['Layer', 'Coast']);
     assert.equal(await page.locator('.list-panel [data-testid="layer-fill"]').count(), 0, 'no longer in the list');
     await page.getByTestId('dock-tab-looks').click(); // (D537: Looks a tab beside Properties)
-    assert.equal(await page.getByTestId('looks-layer').getByTestId('layer-fill').inputValue(), 'solid', 'its looks in the Looks panel (D236)');
+    assert.equal(await page.getByTestId('looks-layer').getByTestId('layer-fill-solid').getAttribute('aria-pressed'), 'true', 'its looks in the Looks panel (D236)');
     await page.getByTestId('dock-tab-properties').click();
     assert.equal(await page.getByTestId('layer-name').inputValue(), 'Political');
     // Its name and whether it is shown are changed there (one undo each).
@@ -9415,6 +9426,7 @@ try {
     assert.equal(await page.getByTestId('layer-visible').isChecked(), true);
     // Beside a value, a button puts it back to its default (D207): greyed while it is there already.
     await page.getByTestId('dock-tab-looks').click();
+    await page.getByTestId('part-borders').click(); // (D7001: one part at a time)
     const width = page.getByTestId('layer-border-width'), widthReset = page.getByTestId('layer-border-width-reset');
     const before = await width.inputValue();
     await width.fill('3.5');
