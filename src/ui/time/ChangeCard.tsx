@@ -3,7 +3,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { compare, type Instant } from '../../core-time/index.ts';
 import { eventFacts } from '../../domain/event-table.ts';
-import type { LandChange, LandLedger, LandMove } from '../../domain/land-ledger.ts';
+import type { LandLedger, LandMove } from '../../domain/land-ledger.ts';
+import { landOfEvent } from '../../domain/thing-history.ts';
 import { sayWhen } from '../../domain/plan-time.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -17,14 +18,6 @@ export interface CardSays { title: string; when: string; lines: string[]; foot: 
 /** (Lines of land that changed hands, before "and N more".) */
 const LINES = 4;
 
-const byEvent = new WeakMap<LandLedger, Map<string, LandChange[]>>();
-/** What an event changed of the land, moment by moment. */
-export function changesOfEvent(land: LandLedger | null, id: string): LandChange[] {
-  if (!land) return [];
-  let all = byEvent.get(land);
-  if (!all) { byEvent.set(land, (all = new Map())); for (const c of land.changes) { const l = all.get(c.eventId); if (l) l.push(c); else all.set(c.eventId, [c]); } }
-  return all.get(id) ?? [];
-}
 /** The change a sign stands for first: the one with the most land. */
 export const mainOf = (s: LandSign) => s.marks.reduce((a, b) => (b.gained + b.lost > a.gained + a.lost ? b : a));
 
@@ -53,7 +46,7 @@ export function signSays(id: string, sign: LandSign, parcel: ((f: number) => boo
 export function eventSays(id: string, land: LandLedger | null, parcel: ((f: number) => boolean) | null): CardSays | null {
   const ev = store.world!.get('event', id), at = datesOf(id);
   if (!ev || !at) return null;
-  const when = sayWhen(at.start, at.end, calendarNow()), moves = movesOf(changesOfEvent(land, id)), drawn = eventFacts(store.world!).has(id);
+  const when = sayWhen(at.start, at.end, calendarNow()), moves = movesOf(landOfEvent(land, id)), drawn = eventFacts(store.world!).has(id);
   const lines = moves.map((m) => (m.to ? `${nameOf(m.to)}: +${landWords(m.area)} ${m.from ? `from ${nameOf(m.from)}` : 'that was nobody’s'}` : `${nameOf(m.from)}: −${landWords(m.area)} left to nobody`));
   return { title: ev.name, when, lines: drawn ? some(lines) : ['Nothing drawn into it yet'], foot: foot(moves, parcel, true), lit: light(moves, when) };
 }

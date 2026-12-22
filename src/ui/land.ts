@@ -87,14 +87,15 @@ export function landWords(m2: number): string {
 }
 
 const day = (t: Instant) => t.day + t.ms / 864e5;
-const paths = new WeakMap<LandLine, { key: string; d: string }>();
+/** (One for each size it is drawn at: the lists' and a page's.) */
+const paths = new WeakMap<LandLine, Map<string, { key: string; d: string }>>();
 /**
  * A country's land from one day to another as the line of a small graph, `w` by `h`: level between its changes, a step at
  * each, a slope where one takes a while; as high as the most it holds in that time. '' where it holds none in it.
  */
 export function landPath(l: LandLine | undefined, from: number, to: number, w: number, h: number): string {
   if (!l || !(to > from)) return '';
-  const key = `${from}|${to}|${w}|${h}`, had = paths.get(l);
+  const key = `${from}|${to}`, size = `${w}|${h}`, had = paths.get(l)?.get(size);
   if (had?.key === key) return had.d;
   // Where its line turns: each change's start and, where it takes a while, its end (they may overlap).
   const turns = l.marks.flatMap((m) => (compare(m.end, m.t) > 0 ? [m.t, m.end] : [m.t])).filter((t) => day(t) > from && day(t) < to).sort(compare).filter((t, i, all) => !i || compare(t, all[i - 1]) !== 0);
@@ -107,6 +108,8 @@ export function landPath(l: LandLine | undefined, from: number, to: number, w: n
     for (const p of at) { const was = y(p.was), now = y(p.now), X = x(day(p.t)); d += `L${X} ${was}${now === was ? '' : `L${X} ${now}`}`; }
     d += `H${w}`;
   }
-  paths.set(l, { key, d });
+  let mine = paths.get(l);
+  if (!mine) paths.set(l, (mine = new Map()));
+  mine.set(size, { key, d });
   return d;
 }

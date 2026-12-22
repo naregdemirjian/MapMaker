@@ -66,6 +66,8 @@ button.danger { color: var(--danger-text); border-color: var(--danger-line); mar
 /* (D579, history-108) In a row of buttons the red one sits level with the others. */
 .buttons > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
+button.link { color: var(--accent-text); background: none; border-color: transparent; }
+button.link:where(:not(.icon-only)) { padding: 2px 4px; }
 button.link:hover:not(:disabled) { background: var(--hover-bg); border-color: transparent; }
 button.link.danger { color: var(--danger-text); margin-top: 0; }
 /* In a line of reading text the quiet button is a word of it. */
@@ -254,7 +256,7 @@ h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 400; line-height: 16px; c
 .panel { padding: 8px 12px 16px var(--edge); }
 .panel > h3 { min-height: 32px; margin: 0 0 8px; }
 h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
-.name-in-place { flex: 1 1 8em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
+.name-in-place { flex: 1 1 6em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
 .name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
 .prop-group { border-top: 1px solid var(--line); }
 .prop-head { position: relative; display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-height: 36px; margin-left: -16px; padding: 8px 0 8px 16px; border: none; background: none; font-size: 13px; font-weight: 600; text-align: left; }
@@ -3261,3 +3263,48 @@ html:not(.plan-alone) .notes-back { display: none; }
 .planning .pp-back:not(.over) { grid-template-columns: minmax(0, 1fr) minmax(0, 1180px) minmax(auto, 1fr); }
 .planning .pp-back:not(.over) > .pp { grid-column: 2; width: 100%; }
 .start-notes { grid-column: 3; place-self: end; height: calc(100% - 40px); display: flex; background: var(--bg); }
+
+/* ---- (D678) The pages of things, in Properties: what they are and what became of them, then their settings. ---- */
+.page-back { display: flex; align-items: center; gap: 4px; margin: 8px 12px 0 var(--edge); }
+.page-kind { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; }
+.page-kind > .muted { flex: 1; min-width: 0; padding: 4px 0; font-size: 12px; line-height: 16px; }
+p.page-kind { display: block; font-size: 12px; line-height: 16px; }
+.who-here { display: inline-flex; align-items: center; gap: 4px; }
+.page-line .page-words { flex: none; font-size: 11px; }
+.page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-line > .date { min-width: 56px; }
+.page-line.inside { padding-left: 24px; }
+.page-line .swatch, .holding .swatch { width: 12px; height: 12px; }
+.page-line .swatch.round { width: 8px; height: 8px; border: none; }
+.swatch.empty { background: none; }
+.page-line .cut, .holding .cut { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-more { margin: 4px 0 0; }
+.page-top { margin-bottom: 12px; }
+.page-top > .page-list { margin-top: 8px; }
+/* A country's land over the story: the date viewed a line in it, the moment pointed at another. */
+.page-graph { margin: 8px 0; }
+.land-graph, .held-ribbon { position: relative; overflow: hidden; cursor: pointer; background: var(--input-bg); }
+.land-graph { height: 48px; }
+.land-graph svg { display: block; width: 100%; height: 100%; }
+.land-graph path { fill: none; stroke: color-mix(in srgb, currentColor 80%, var(--text)); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.land-graph path.held { fill: currentColor; fill-opacity: 0.35; stroke: none; }
+.graph-now, .graph-at { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: 0; pointer-events: none; background: var(--now); }
+.graph-at { background: var(--muted); }
+.graph-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.graph-says { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+/* Small maps of a few moments, all of one place. */
+.small-maps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+.small-map { display: block; width: 100%; min-width: 0; height: auto; padding: 0; border: none; background: none; text-align: left; font-weight: 400; }
+.small-map:hover:not(:disabled), .small-map.on, .small-map.on:hover:not(:disabled) { background: none; }
+.small-map .map-picture { width: 100%; height: auto; outline: 1px solid var(--line); outline-offset: -1px; }
+.small-map:hover .map-picture { outline-color: var(--muted); }
+.small-map.on .map-picture { outline: 2px solid var(--accent); outline-offset: -2px; }
+.small-map-says { display: flex; justify-content: space-between; gap: 4px; padding-top: 2px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.chapter-cover { margin: 8px 0 12px; }
+/* Who has held a place. */
+.held-ribbon { height: 16px; }
+.held-ribbon > span { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--input-bg); }
+.held-ribbon > span.nobody { background: none; }
+.row.holding { gap: 0 8px; }
+.holding .page-words { font-size: 11px; }
+.row.holding > .holding-with { flex: 0 1 auto; max-width: calc(100% - 16px); margin: 0 0 0 16px; font-size: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
