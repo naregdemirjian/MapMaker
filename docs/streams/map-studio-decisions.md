@@ -8,20 +8,20 @@ what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.
 **Why.** Beside the Earth's pictures a planet still showed (the main session's look): snow on smooth high deserts as
 white ovals with a halo; dry land one sand colour; little between desert and forest; snow nearly unshaded.
 
-**What** (`mapcolour-climate.ts`, `-close.ts`, `-planet.ts`, `mapcolour.ts`, `src/ui/mapcolour-source.ts`; a simulated
-planet's only: the Earth's rule and the quick planets' give the same 9.6 million numbers as before). The marks came
-from the Earth: its own picture in this look read by slope, warmth and rain, and the planets' rule run over the real
-Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
+**What** (`src/terrain/mapcolour*.ts`, `src/ui/mapcolour-source.ts`; a simulated planet's only: the Earth's rule and the
+quick planets' give the same 9.6 million numbers as before). The marks came from the Earth: its picture in this look
+read by slope, warmth and rain, and the planets' rule run over its land (`kit/planet-bench.ts`).
 - **The snow line** counts the snow that dry air takes back unmelted, and the snow high ranges catch beyond the land
   they stand in; smooth high ground catches less. Set on real mountains (a test: Tibet, Peru, the Khumbu, the Alps
   within 350 m). Polar land whose warmest month stays below freezing keeps its snow: it was bare beside a white sea.
-  Where under 15 mm fall a year it lies thin, under 5 none (the planet's own amount, D261): cold worlds with hardly any
-  snowfall were white all over, before this part too.
+  Thin under 15 mm of fall a year, none under 5 (the planet's own amount, D261): cold worlds without snowfall were white.
 - **The snow's edge** is a line on the heights, as sharp as the cells; in a dry land lower in hollows, higher on
   ridges (wind) and thin at first. No halo: rock and meadow by height only where plants grow below.
 - **Its shapes**: a soft shadow in the hollows, as the Earth's richer relief has (D359) and a planet's drawing not.
 - **Bare ground** by its causes: pale where flat, darker the steeper, grey in the cold, redder and darker where the
   first shrubs grow. **The belts**: woods begin at more rain, the cool steppe is thinner grown.
+- **Quicker**: a planet's 21 history pictures, coloured on the page itself for each small picture of its map and on the
+  globe, took 0.4 s each (since D4005); now 0.06 s, from a table of the rule, a step of 255 off at most (a test).
 
 **Measured** (bare land's lowest and highest tenth; the belt from bare ground to closed forest, its middle width):
 
@@ -32,16 +32,16 @@ Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
 | Planet 23, before and now | 59 to 62; 48 to 58 | 4 to 5; 4 to 7 | 26 to 27; 18 to 24 | 607; 823 km |
 
 **Seen** in the app at the user's size (`pictures/planets-2/`: full size, before and now, `sheet-beside-the-earth`, and on
-the globe, `sheet-globe`): no white ovals, no halos; the caps that stay end raggedly along the ground; wet ranges keep their
-snow; the poles are white where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick as before.
+the globe, `sheet-globe`): no white ovals, no halos; the caps that stay end raggedly along the ground; wet ranges keep
+their snow; the poles are white where snow falls; deserts have rocky uplands, pale basins, redder rims.
 
-**Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. The wind as strong in a
-wet land: its crests lost their snow (seen in the app; a test holds it). "Redder in the hot core": the Earth's hot dry
-cores are its palest ground, the red lies at their edges.
+**Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. As strong a wind in a wet
+land: bare crests (a test). "Redder in the hot core": the Earth's hot cores are its palest ground, the red lies at their
+edges.
 
-**Left.** Australia's strong reds (old weathered ground, which the engine does not know). It rains far too little on
-the engine's high ranges: a dry planet's have less snow than the Himalaya, and their gentler slopes stay smoother.
-Another area's file: `test/flat-linked.test.ts` waits for a helper's words, not its empty file (a busy machine's false alarm).
+**Left.** Australia's strong reds (old weathered ground, unknown to the engine). It rains far too little on the engine's
+high ranges: less snow than the Himalaya's, smoother on gentler slopes. Another area's file: `test/flat-linked.test.ts`
+waits for a helper's words, not its empty file (a busy machine's false alarm).
 
 ### D4014. Satellite colours: the last proofs; a planet's large posters close in mended (22 December 2026)
 
