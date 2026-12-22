@@ -2,10 +2,10 @@
 // loading, the frame meter and the speed test show. Kept apart from the app's store, so that the meter's readings,
 // four a second, redraw the globe's own panels only. The globe itself (src/globe3d/, its own bundle) is loaded the
 // first time the studio opens (P11) and stays loaded, out of the page, while another studio is open.
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { cleanSettings, cleanLooks, planetLookOf, mapPictureOf, paleNames, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
-import type { GlobeView } from '../globe3d/view.ts';
+import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
@@ -195,6 +195,28 @@ async function goOver(): Promise<void> {
   v.goTo(A.overPlace(o.lon, o.lat, alt, 0, -90), true);
 }
 
+// (D671) Where places are on the globe as it stands, for what the page lays over it (the plan's words and arrows): only
+// worked out while somebody asks, and said only as it changes. Null: no globe yet, or so far out that no place is seen.
+export interface GlobeSeen { at: Projector; W: number; H: number; /** Its pixels to one of the page's. */ k: number }
+let seenNow: GlobeSeen | null = null;
+const seeing = new Set<() => void>();
+function see(at: Projector, W: number, H: number, far: FarCamera): void {
+  const k = Math.min(window.devicePixelRatio || 1, 2), next = tooFar(far) ? null : { at, W, H, k };
+  if (next?.at.key === seenNow?.at.key && next?.k === seenNow?.k) return;
+  seenNow = next;
+  for (const f of seeing) f();
+}
+const hearSeen = (f: () => void) => { seeing.add(f); return () => { seeing.delete(f); }; }, deaf = () => () => undefined;
+const seenHere = () => seenNow, unseen = () => null;
+export function useGlobeSeen(on: boolean): GlobeSeen | null {
+  const ready = state.ready;
+  useLayoutEffect(() => { if (on && ready && view) see(...view.projectorNow(), view.farCamera()); }, [on, ready]);
+  return useSyncExternalStore(on ? hearSeen : deaf, on ? seenHere : unseen);
+}
+let hand: GlobeHand | null = null;
+/** (D671) The plan's hand on the globe, or none. */
+export function globeHand(h: GlobeHand | null): void { hand = h; if (view) view.hand = h; }
+
 /** (D666) The view's own frame in the middle of the globe's box, where the box shows more round it (Plan's). */
 let ownFrame: [number, number] | null = null;
 export function globeFrame(own: [number, number] | null): void { ownFrame = own; view?.setOwnFrame(own); }
@@ -222,7 +244,7 @@ async function start(): Promise<void> {
       onStats: (s) => set({ stats: s }),
       onProgress: (p) => set({ progress: p }),
       onViewChange: (v: View) => { keptView = v; save(); void refreshDetail(mapJob); },
-      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); },
+      onFrame: (at, W, H, far) => { drawSpace(far, W, H); drawNames(at, W, H, far); if (seeing.size) see(at, W, H, far); },
       onTimeChange: (t) => set({ settings: { ...state.settings, time: t } }),
       onSpeedChange: (speed) => setGlobe({ speed }),
       onPathChange: (path) => set({ path }),
@@ -240,6 +262,7 @@ async function start(): Promise<void> {
       },
     });
     view.setOwnFrame(ownFrame);
+    view.hand = hand;
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)
     (window as unknown as { __globe?: GlobeView }).__globe = view;
     (window as unknown as { __globeMap?: typeof globeMapInfo }).__globeMap = globeMapInfo;
