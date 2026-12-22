@@ -158,14 +158,14 @@ export function planStopDrop(world: World, d: StopDrop, fmt: (t: Instant) => str
       mine.add(theirs[0]);
     }
     const flat = cmd.groupsApart(world), apartGroup = [...mine].find((g) => flat.has(g));
-    if (apartGroup) throw new Error(`The events of "${world.get('event_group', apartGroup)?.name ?? 'its group'}" never go inside longer ones (the group's setting).`);
+    if (apartGroup) throw new Error(`The events of "${world.get('event_group', apartGroup)?.name ?? 'its chapter'}" never go inside longer ones (the chapter's setting).`);
     unApart = cmd.eventApart(ev.presentation);
     label = `Put "${ev.name}" inside "${h.name}"`;
   } else if (toLine !== null && d.byParts) {
     const to = partOf(toLine), from = partOf(d.from), what = d.others.length ? `${d.others.length + 1} events` : `"${ev.name}"`;
     label = to ? `${what} to ${partName(to)}` : `${from ? `${partName(from)} out of ` : ''}${what}`;
   } else if (toLine !== null) {
-    const name = grp(toLine) ? world.get('event_group', toLine)?.name ?? 'the group' : 'no group';
+    const name = grp(toLine) ? world.get('event_group', toLine)?.name ?? 'the chapter' : 'no chapter';
     label = `${d.others.length ? `${d.others.length + 1} events` : `"${ev.name}"`} to ${grp(toLine) ? `"${name}"` : name}`;
   } else label = d.others.length ? `Move ${d.others.length + 1} events` : `Move "${ev.name}" to ${fmt(start)}`;
   const retime: cmd.Retimed[] = [];

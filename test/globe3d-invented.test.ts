@@ -40,7 +40,9 @@ test("an invented planet's size, day, year, tilt and air: a simulated one's from
   assert.ok(s.scaleHeightKm > 4 && s.scaleHeightKm < 15, `${s.scaleHeightKm}`);
   assert.equal(specOf(simSpace(newDefinition('tidally-locked', 3))).locked, true, 'a locked planet stays locked');
   const q = specOf(planetSpace);
-  assert.deepEqual(q, { name: 'Quick', R: 5000, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
+  assert.deepEqual(q, { name: 'Quick', R: 5000, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } });
+  // (D1001) Its star: the planet's main star's light and temperature, the light the planet gets, and the planet's own lot.
+  assert.deepEqual(s.star, { lightSun: d.stars[0].luminositySun, teffK: d.stars[0].teffK, S: d.insolationEarth, seed: def.seed });
 });
 
 test("the sea's colours by depth: the map's stops, straight between them", () => {

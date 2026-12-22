@@ -6,7 +6,9 @@ import type { DetailGrid } from './detail.ts';
 import { bandsOf, finerFor, finerPatch, gridColourer, gridColours, type BandJob, type LandPatch } from './mapcolour-close.ts';
 
 const T = 1024, COLS = 8, ROWS = 4, CELL = 360 / (T * COLS);
-interface Tile { open: Uint8Array; woods: Uint8Array; share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array }
+/** (D4007: `fine`, the woods' share on cells half the size, 2,048 x 2,048, from woods-<x>-<y>.webp; null where that picture is missing.) */
+interface Tile { open: Uint8Array; woods: Uint8Array; share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array; fine?: Uint8Array | null }
+const F = 2;
 const tiles = new Map<string, Tile | Promise<Tile | null>>();
 const KEEP = 12;
 
@@ -24,7 +26,19 @@ let decode: (x: number, y: number) => Promise<Tile | null> = async (x, y) => {
   const canvas = new OffscreenCanvas(T, 6 * T), ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  return tileParts(ctx.getImageData(0, 0, T, 6 * T).data);
+  const tile = tileParts(ctx.getImageData(0, 0, T, 6 * T).data);
+  tile.fine = await (async () => {
+    const r = await fetch(`data/terrain/mapcolour/woods-${x}-${y}.webp`);
+    if (!r.ok) return null;
+    const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(F * T, F * T), cx = c.getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(bm, 0, 0);
+    bm.close();
+    const d = cx.getImageData(0, 0, F * T, F * T).data, out = new Uint8Array(F * T * F * T);
+    for (let i = 0, j = 1; i < out.length; i++, j += 4) out[i] = d[j];
+    return out;
+  })().catch(() => null);
+  return tile;
 };
 /** (For tests, and wherever pictures are decoded another way.) */
 export function setMapColourTiles(f: typeof decode): void { decode = f; tiles.clear(); }
@@ -75,6 +89,20 @@ function patchOf(b: Box, tile: (x: number, y: number) => Tile): LandPatch {
       x += run;
     }
   }
+  // (D4007) The finer woods, where every tile has them.
+  const tl = tilesOf(b).map(([x, y]) => tile(x, y));
+  if (tl.every((t) => t.fine)) {
+    const fw = b.w * F, fh = b.h * F, data = new Uint8Array(fw * fh), FT = F * T;
+    for (let y = 0; y < fh; y++) {
+      const gy = b.y0 * F + y, ty = Math.floor(gy / FT), ry = gy - ty * FT;
+      for (let x = 0; x < fw;) {
+        const gx = (((b.x0 * F + x) % (FT * COLS)) + FT * COLS) % (FT * COLS), tx = Math.floor(gx / FT), rx = gx - tx * FT, run = Math.min(FT - rx, fw - x);
+        data.set(tile(tx, ty).fine!.subarray(ry * FT + rx, ry * FT + rx + run), y * fw + x);
+        x += run;
+      }
+    }
+    p.fine = { d: CELL / F, width: fw, height: fh, data };
+  }
   return p;
 }
 const regionOf = (g: DetailGrid): [number, number, number, number] => [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
@@ -103,7 +131,7 @@ const inWorker = (w: Worker, job: BandJob): Promise<Uint8Array | null> => new Pr
   const id = nextId++;
   waiting.set(id, resolve);
   const p = job.patch;
-  w.postMessage({ id, job }, [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer]);
+  w.postMessage({ id, job }, [job.data.buffer as ArrayBuffer, p.open.buffer as ArrayBuffer, p.woods.buffer as ArrayBuffer, p.share.buffer as ArrayBuffer, p.ice.buffer as ArrayBuffer, p.plants.buffer as ArrayBuffer, p.snowLine.buffer as ArrayBuffer, ...(p.fine ? [p.fine.data.buffer as ArrayBuffer] : [])]);
 });
 
 /**

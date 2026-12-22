@@ -13,6 +13,7 @@ import { lonLatToVec, type Vec3 } from '../../geo-kernel/vec.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { loadDatasetRecords, type DatasetRecord } from '../../render-engine/basemap.ts';
 import { GroupChecks } from './EventGroups.tsx';
+import { newEventChapters } from '../chapter.ts';
 import { FeaturePrompt } from './Features.tsx';
 import { TypeDot, TypeSelect } from './EventTypes.tsx';
 import { SplitPrompt } from './SplitMerge.tsx';
@@ -480,10 +481,10 @@ export function NewEventDialog() {
   const [desc, setDesc] = useField(form, 'desc', '');
   // (Recorded into as it is made where there is drawing; in the Timeline studio it is planned first, D243.)
   const [record, setRecord] = useField(form, 'record', () => drawsOn(s.pageNow()));
-  // A new event joins the groups the timeline is showing, so it does not disappear from view.
-  // (D505) Opened by a double-click on a group's track: that group is ticked, so the event lands in its track.
+  // A new event goes into the chapter entered, else into those the timeline is showing, so it does not disappear from view.
+  // (D505) Opened by a double-click on a chapter's track: that chapter is ticked, so the event lands in its track.
   const [aimed] = useState(() => { const g = s.newEventGroup; return g && w.get('event_group', g) ? g : null; });
-  const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => aimed ? [aimed] : (s.eventFilter ?? []).filter((g) => g !== cmd.UNGROUPED));
+  const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => aimed ? [aimed] : newEventChapters());
   // (D629) Opened beside one who takes part's line on the story line: they are ticked (taken out with their ×).
   const [part, setPart] = useState(() => { const p = s.newEventTakesPart; return p && (!('entity' in p) || w.get('entity', p.entity)) ? p : null; });
   useEffect(() => { store.newEventGroup = null; store.newEventTakesPart = null; if (aimed && !groupsKept.includes(aimed)) setGroups([...groupsKept, aimed]); }, []);
@@ -519,12 +520,12 @@ export function NewEventDialog() {
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
       {part && <div className="row-inline" data-testid="event-takes-part"><span className="field-label">Who takes part</span><span className="group-tag">{partName}<button className="remove-x icon-only" title={`${partName} does not take part`} aria-label={`${partName} does not take part`} onClick={() => setPart(null)}><Icon name="close" size={12} /></button></span></div>}
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
-      {/* (D538, history-66) The type, the words and the groups under "More" (open again once opened). */}
+      {/* (D538, history-66) The type, the words and the chapters under "More" (open again once opened). */}
       <details className="more-fold" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="event-more">
-        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `; in ${groups.slice(0, 2).map((g) => w.get('event_group', g)?.name ?? 'a group').join(', ')}${groups.length > 2 ? ` and ${groups.length - 2} more` : ''}` : ''}</summary>
+        <summary>More: {w.get('event_type', type)?.name ?? 'type'}{desc ? ', description' : ''}{groups.length ? `; in ${groups.slice(0, 2).map((g) => w.get('event_group', g)?.name ?? 'a chapter').join(', ')}${groups.length > 2 ? ` and ${groups.length - 2} more` : ''}` : ''}</summary>
         <label>Type<span className="row-inline"><TypeDot typeId={type} /><TypeSelect value={type} onChange={(t) => { setType(t); follow(t, start); }} testId="event-type" /></span></label>
         <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
-        {w.all('event_group').length > 0 && <><h4>Groups</h4><GroupChecks value={groups} onChange={setGroups} /></>}
+        {w.all('event_group').length > 0 && <><h4>Chapters</h4><GroupChecks value={groups} onChange={setGroups} /></>}
       </details>
       {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
       {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}

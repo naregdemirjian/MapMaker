@@ -493,7 +493,7 @@ function StorySummary() {
     <div className="story-summary" data-testid="story-summary">
       <div>{fmt(first, 'year')} to {fmt(last, 'year')}</div>
       <div>{evs.length.toLocaleString('en')} {evs.length === 1 ? 'event' : 'events'}{toDraw ? `, ${toDraw.toLocaleString('en')} still to draw` : ''}</div>
-      {groups > 0 && <div>{groups} {groups === 1 ? 'group' : 'groups'}</div>}
+      {groups > 0 && <div>{groups} {groups === 1 ? 'chapter' : 'chapters'}</div>}
     </div>
   );
 }
@@ -839,18 +839,18 @@ function ownersFor(w: World, eventId: string, owners: Array<{ id: string; name: 
   return [...owners].sort((a, b) => Number(inIt.has(b.id)) - Number(inIt.has(a.id)) || a.name.localeCompare(b.name));
 }
 
-/** (D550, properties-77) An event's groups as small labels, each with its ×, and "+ Group" for the list of them all. */
+/** (D550, properties-77) An event's chapters as small labels, each with its ×, and "+ Chapter" for the list of them all. */
 function EventGroupTags({ eventId }: { eventId: string }) {
   const s = useStore(), w = s.world!;
   const [open, setOpen] = useState(false);
   const now = cmd.groupsOfEvent(w, eventId).map((g) => w.get('event_group', g)).filter((g) => !!g);
   return (
     <div className="event-groups-here" data-testid="event-group-tags">
-      <span className="field-label">Groups</span>
+      <span className="field-label">Chapters</span>
       <span className="group-tags">
         {now.map((g) => <span key={g!.id} className="group-tag"><span className="swatch" style={{ background: g!.color }} />{g!.name}
           <button className="remove-x icon-only" title={`Take it out of ${g!.name}`} aria-label={`Take it out of ${g!.name}`} onClick={() => s.execute((wd) => cmd.setEventGroups(wd, eventId, cmd.groupsOfEvent(w, eventId).filter((x) => x !== g!.id)))}><Icon name="close" size={12} /></button></span>)}
-        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="event-group-add">{open ? 'Done' : '+ Group'}</button>
+        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="event-group-add">{open ? 'Done' : '+ Chapter'}</button>
       </span>
       {open && <GroupChecks eventId={eventId} />}
     </div>
@@ -1028,7 +1028,7 @@ function EventPanel({ id }: { id: string }) {
           <ChangeLookSelect event={id} none="As the shot's look" testId="event-look-here" />
         </label>}
         </PropGroup>
-        {!w.all('event_group').length && <PropGroup id="event:groups" title="Groups">
+        {!w.all('event_group').length && <PropGroup id="event:groups" title="Chapters">
         <GroupChecks eventId={id} />
         </PropGroup>}
       </>}

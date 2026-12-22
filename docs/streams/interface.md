@@ -18,10 +18,13 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - **Plan mode is in** (D666 to D672; the design: `docs/IDEAS_PLAN.md` part 3; `src/ui/plan/`): the two sides
   and the turn, the notes, drawing on a note's own map, planned events in rows of their own under the timeline's tracks,
   a plan put into the project and as a guide while working, writing and arrows on every kind of map and on shots, borders on
-  star maps too. Next: the workflow. What every area must know: a control
+  star maps too. What every area must know: a control
   that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there, where only what
   is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
   (`src/ui/plan/turn.ts`), so that it stands still at the turn.
+- **The workflow is being built**: chapters are in (D673: the groups of events are chapters now, one inside another, gone into with the
+  crumb at the top; read them with `src/domain/chapters.ts`, narrow to them with `src/ui/chapter.ts`). Next: the Story list and
+  the same five lists in every room (D674), then the countries' land over time, History's timeline, pages, finding.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

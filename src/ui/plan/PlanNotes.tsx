@@ -6,7 +6,7 @@ import { compare, instant, type Calendar } from '../../core-time/index.ts';
 import { sayWhen, whenOf } from '../../domain/plan-time.ts';
 import { isBlank, mapTouched, noteAnswers, writtenAt, type PlanEvent, type PlanNote } from '../../domain/plan.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
@@ -125,7 +125,7 @@ function datesOf(notes: PlanNote[]): Map<string, string> {
     const sp = n.place && !isBlank(n) ? w.get('map_space', n.place.space) : undefined;
     if (!sp) continue;
     const shot = w.get('sequence', (n.map ? n.map.shot : n.place!.shot)?.id ?? ''), where = shot?.id ?? sp.id;
-    const date = calendarOfSpace(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = map !== where && (many || !!shot || (!!map && map !== sp.id));
+    const date = calendarSaid(sp).format(instant(n.place!.day, n.place!.ms), n.place!.ms ? 'minute' : 'day'), other = map !== where && (many || !!shot || (!!map && map !== sp.id));
     if (other || date !== was) out.set(n.id, other ? `${shot?.name ?? sp.name}, ${date}` : date);
     was = date; map = where;
   }

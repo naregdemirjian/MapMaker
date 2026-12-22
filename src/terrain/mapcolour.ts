@@ -19,6 +19,8 @@ export interface LandAt {
   temp: number;
   /** Close in, from the heights: above the tree line, the thinning of mountain meadow, bare rock (each 0 to 1). */
   above: number; thin: number; rock: number;
+  /** (D4007) The year's mean greenness as a share of the three greenest months' (1: green all year), for farmland. */
+  year?: number;
 }
 export const noLand = (): LandAt => ({ plants: 0, rain: 0, mixed: 0, conif: 0, woodsav: 0, sav: 0, shrub: 0, grass: 0, wet: 0, crop: 0, mosaic: 0, bareR: 0.72, bareG: 0.6, bareB: 0.44, snow: 0, temp: 15, above: 0, thin: 0, rock: 0 });
 
@@ -29,7 +31,7 @@ const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.s
 export const MAP_COLOURS = {
   rain: hex('#1d4a22'), mixed: hex('#3a5f2c'), conif: hex('#27473a'), woodsav: hex('#4d6330'), sav: hex('#787638'), shrub: hex('#857852'),
   grass: hex('#8a8550'), lushgrass: hex('#5f7a3a'), wet: hex('#48603a'), crop: hex('#64753a'), tundra: hex('#716f58'), rock: hex('#8b8478'),
-  snow: hex('#eceff3'), meadow: hex('#6c743c'),
+  snow: hex('#eceff3'), meadow: hex('#6c743c'), dryfield: hex('#878248'),
   /** The band of lightness (CIE L*) the bare ground's tone is brought into, and how much of its strength of colour is kept. */
   sandLow: 40, sandHigh: 67, chroma: 0.9,
 };
@@ -74,13 +76,15 @@ export function woodsColour(l: LandAt, out: Float32Array | number[], o = 0): voi
 export function openColour(l: LandAt, out: Float32Array | number[], o = 0): void {
   const P = MAP_COLOURS, dn = l.plants, cold = 1 - ss(l.temp, -7, 3);
   groundColour(l.bareR, l.bareG, l.bareB, cold, ground);
-  const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6, cropT = ss(dn, 0.3, 0.7);
+  const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6;
+  // (D4007) Farmland: green where the fields are green most of the year, a dry field's tone (leaning to the ground's own) where they lie bare for much of it.
+  const cropT = 0.2 + 0.8 * ss(dn * (l.year ?? 1), 0.28, 0.6);
   const wsum = l.sav + l.shrub + l.grass + l.wet + l.crop + l.mosaic + l.woodsav + 1e-3;
   const open = Math.min(1, wsum / 0.5), veg = ss(dn, 0.03, 0.5);
   for (let q = 0; q < 3; q++) {
-    const steppe = P.grass[q] + (P.lushgrass[q] - P.grass[q]) * lush;
+    const steppe = P.grass[q] + (P.lushgrass[q] - P.grass[q]) * lush, dry = P.dryfield[q] + (ground[q] - P.dryfield[q]) * 0.45;
     let low = (l.sav * (P.sav[q] + (P.woodsav[q] - P.sav[q]) * savT) + l.shrub * P.shrub[q] + l.grass * steppe + l.wet * P.wet[q]
-      + l.crop * (P.grass[q] + (P.crop[q] - P.grass[q]) * cropT) + l.mosaic * (P.crop[q] + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * P.woodsav[q]) / wsum;
+      + l.crop * (dry + (P.crop[q] - dry) * cropT) + l.mosaic * (dry + (P.crop[q] - dry) * cropT + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * P.woodsav[q]) / wsum;
     low = steppe + (low - steppe) * open;
     low += (P.tundra[q] - low) * cold * 0.9;
     out[o + q] = ground[q] + (low - ground[q]) * veg;

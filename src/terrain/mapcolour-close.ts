@@ -14,6 +14,8 @@ export interface LandPatch {
   open: Uint8Array; woods: Uint8Array;
   /** The woods' share, the lasting ice's share, the plants' density (0 to 255), and the snow line (25 m a step). */
   share: Uint8Array; ice: Uint8Array; plants: Uint8Array; snowLine: Uint8Array;
+  /** (D4007) The woods' share on finer cells from the same corner, where there is one: used in place of `share`. */
+  fine?: { d: number; width: number; height: number; data: Uint8Array };
 }
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
@@ -28,9 +30,9 @@ export function treeLine(lat: number): number {
 /** A patch made `n` times finer, smoothly (cubic B-spline: no creases, no overshoot). */
 export function finerPatch(p: LandPatch, n: number): LandPatch {
   if (n <= 1) return p;
-  const W = p.width * n, H = p.height * n;
-  const up = (src: Uint8Array, ch: number): Uint8Array => {
-    const mid = new Float32Array(W * p.height * ch), out = new Uint8Array(W * H * ch);
+  const upOf = (src: Uint8Array, ch: number, pw: number, ph: number, n: number): Uint8Array => {
+    const W = pw * n, H = ph * n;
+    const mid = new Float32Array(W * ph * ch), out = new Uint8Array(W * H * ch);
     const taps = (size: number, k: number): [Int32Array, Float32Array] => {
       const at = new Int32Array(size * n * 4), w = new Float32Array(size * n * 4);
       for (let x = 0; x < size * n; x++) {
@@ -40,9 +42,9 @@ export function finerPatch(p: LandPatch, n: number): LandPatch {
       }
       return [at, w];
     };
-    const [ax, wx] = taps(p.width, ch), [ay, wy] = taps(p.height, W * ch);
-    for (let y = 0; y < p.height; y++) for (let x = 0; x < W; x++) for (let c = 0; c < ch; c++) {
-      const r = y * p.width * ch + c;
+    const [ax, wx] = taps(pw, ch), [ay, wy] = taps(ph, W * ch);
+    for (let y = 0; y < ph; y++) for (let x = 0; x < W; x++) for (let c = 0; c < ch; c++) {
+      const r = y * pw * ch + c;
       mid[(y * W + x) * ch + c] = src[r + ax[4 * x]] * wx[4 * x] + src[r + ax[4 * x + 1]] * wx[4 * x + 1] + src[r + ax[4 * x + 2]] * wx[4 * x + 2] + src[r + ax[4 * x + 3]] * wx[4 * x + 3];
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W * ch; x++) {
@@ -50,7 +52,11 @@ export function finerPatch(p: LandPatch, n: number): LandPatch {
     }
     return out;
   };
-  return { west: p.west, north: p.north, d: p.d / n, width: W, height: H, open: up(p.open, 3), woods: up(p.woods, 3), share: up(p.share, 1), ice: up(p.ice, 1), plants: up(p.plants, 1), snowLine: up(p.snowLine, 1) };
+  const W = p.width * n, H = p.height * n, up = (src: Uint8Array, ch: number) => upOf(src, ch, p.width, p.height, n);
+  // (The finer woods are finer already: made finer only where the grid's cells are much finer still.)
+  const f = p.fine, m = n >= 3 ? 2 : 1;
+  return { west: p.west, north: p.north, d: p.d / n, width: W, height: H, open: up(p.open, 3), woods: up(p.woods, 3), share: up(p.share, 1), ice: up(p.ice, 1), plants: up(p.plants, 1), snowLine: up(p.snowLine, 1),
+    ...(f ? { fine: m === 1 ? f : { d: f.d / m, width: f.width * m, height: f.height * m, data: upOf(f.data, 1, f.width, f.height, m) } } : {}) };
 }
 
 /** How many times finer a patch is worth making for a grid: to the grid's own cells, four times at most, the whole kept small. */
@@ -100,6 +106,12 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
     const u = Math.min(pw - 1, Math.max(0, ((((g.west + (x + 0.5) * g.dLon - patch.west) % 360) + 360) % 360) / patch.d - 0.5));
     pxAt[x] = Math.min(pw - 2 < 0 ? 0 : pw - 2, Math.floor(u)); pxF[x] = pw > 1 ? u - pxAt[x] : 0;
   }
+  // (D4007) The finer woods' cells, where the patch has them.
+  const fine = patch.fine, fw = fine?.width ?? 0, fh = fine?.height ?? 0, fAt = new Int32Array(fine ? W : 0), fF = new Float32Array(fine ? W : 0), fline = new Float32Array(fw);
+  if (fine) for (let x = 0; x < W; x++) {
+    const u = Math.min(fw - 1, Math.max(0, ((((g.west + (x + 0.5) * g.dLon - patch.west) % 360) + 360) % 360) / fine.d - 0.5));
+    fAt[x] = Math.min(Math.max(0, fw - 2), Math.floor(u)); fF[x] = fw > 1 ? u - fAt[x] : 0;
+  }
   const rows = (ya: number, yb: number) => {
     for (let y = Math.max(0, ya); y < Math.min(H, yb); y++) {
       const lat = north0 - (y + 0.5) * g.dLat, dx2 = 2 * g.dLon * M_PER_DEG * Math.max(0.05, Math.cos(lat / DEG)), tl0 = treeLine(lat), north = lat > 0 ? 1 : -1;
@@ -111,6 +123,10 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         line[o + 3] = patch.woods[3 * a] * gy + patch.woods[3 * b] * fy; line[o + 4] = patch.woods[3 * a + 1] * gy + patch.woods[3 * b + 1] * fy; line[o + 5] = patch.woods[3 * a + 2] * gy + patch.woods[3 * b + 2] * fy;
         line[o + 6] = patch.share[a] * gy + patch.share[b] * fy; line[o + 7] = patch.plants[a] * gy + patch.plants[b] * fy;
         line[o + 8] = patch.ice[a] * gy + patch.ice[b] * fy; line[o + 9] = (patch.snowLine[a] * gy + patch.snowLine[b] * fy) * 25;
+      }
+      if (fine) {
+        const fv = Math.min(fh - 1, Math.max(0, (patch.north - lat) / fine.d - 0.5)), f0 = Math.min(Math.max(0, fh - 2), Math.floor(fv)), f1 = Math.min(fh - 1, f0 + 1), ff = fh > 1 ? fv - f0 : 0;
+        for (let x = 0, a = f0 * fw, b = f1 * fw; x < fw; x++, a++, b++) fline[x] = fine.data[a] * (1 - ff) + fine.data[b] * ff;
       }
       // How rugged the land is along the row.
       {
@@ -125,7 +141,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
         open[0] = (line[p] * e + line[q] * f) / 255; open[1] = (line[p + 1] * e + line[q + 1] * f) / 255; open[2] = (line[p + 2] * e + line[q + 2] * f) / 255;
         woods[0] = (line[p + 3] * e + line[q + 3] * f) / 255; woods[1] = (line[p + 4] * e + line[q + 4] * f) / 255; woods[2] = (line[p + 5] * e + line[q + 5] * f) / 255;
-        const share = (line[p + 6] * e + line[q + 6] * f) / 255, plants = (line[p + 7] * e + line[q + 7] * f) / 255;
+        const share = fine ? (fline[fAt[x]] * (1 - fF[x]) + fline[Math.min(fw - 1, fAt[x] + 1)] * fF[x]) / 255 : (line[p + 6] * e + line[q + 6] * f) / 255, plants = (line[p + 7] * e + line[q + 7] * f) / 255;
         out[o + 3] = 255;
         if (h < -20) { landColour(open, 0, woods, 0, share, plants, 0, 0, 0, 0, out, o, 255); continue; }
         const ice = (line[p + 8] * e + line[q + 8] * f) / 255, sl = line[p + 9] * e + line[q + 9] * f;
@@ -142,7 +158,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
         const woodsA = Math.min(0.96, Math.max(0, share * (1 + r * (0.9 * ss(slope, 3, 14) - 0.45)))) * (1 - up);
         const thin = ss(h, tl + 150, Math.max(tl + 500, sl - 150));
         const rock = Math.max(ss(h, (tl + sl) / 2, sl - 50), ss(slope, 33, 46) * r);
-        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.7 * ss(slope, 40, 55)), ss(ice, 0.35, 0.7) * ss(h, sl - 900, sl - 600));
+        const snow = Math.max(ss(h, sl - 150 + 160 * sun, sl + 170 + 160 * sun) * (1 - 0.9 * ss(slope, 30, 44)), ss(ice, 0.35, 0.7) * ss(h, sl - 900, sl - 600));
         landColour(open, 0, woods, 0, woodsA, plants, up, thin, rock, snow, out, o, 255);
       }
     }
@@ -153,7 +169,8 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
 /** A patch's rows `y0` to `y1` alone. */
 export function patchRows(p: LandPatch, y0: number, y1: number): LandPatch {
   const a = Math.max(0, y0), b = Math.min(p.height, Math.max(a + 1, y1)), w = p.width;
-  return { west: p.west, north: p.north - a * p.d, d: p.d, width: w, height: b - a, open: p.open.slice(3 * a * w, 3 * b * w), woods: p.woods.slice(3 * a * w, 3 * b * w), share: p.share.slice(a * w, b * w), ice: p.ice.slice(a * w, b * w), plants: p.plants.slice(a * w, b * w), snowLine: p.snowLine.slice(a * w, b * w) };
+  return { west: p.west, north: p.north - a * p.d, d: p.d, width: w, height: b - a, open: p.open.slice(3 * a * w, 3 * b * w), woods: p.woods.slice(3 * a * w, 3 * b * w), share: p.share.slice(a * w, b * w), ice: p.ice.slice(a * w, b * w), plants: p.plants.slice(a * w, b * w), snowLine: p.snowLine.slice(a * w, b * w),
+    ...(p.fine ? ((f, k) => ({ fine: { d: f.d, width: f.width, height: (b - a) * k, data: f.data.slice(a * k * f.width, b * k * f.width) } }))(p.fine, Math.round(p.fine.height / p.height)) : {}) };
 }
 
 /**
