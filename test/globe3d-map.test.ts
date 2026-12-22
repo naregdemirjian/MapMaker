@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as C from '../src/globe3d/camera.ts';
 import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
 import { cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, paleNames } from '../src/globe3d/settings.ts';
-import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.ts';
+import { flatToLonLat, pictureSize, holds, inBox, mapNext } from '../src/ui/globe-boxes.ts';
 
 const RAD = Math.PI / 180;
 
@@ -81,6 +81,20 @@ test('what a view shows of the Earth: its box, all the way round when a pole is 
   // Further away, fewer pixels a radian; looking away from the Earth, none of it.
   assert.ok(C.footprint(C.overPlace(10, 35, 40000, 0, -90, 58), W, H)!.perRad < whole.perRad);
   assert.equal(C.footprint(C.overPlace(10, 35, 9000, 0, 90, 40), W, H), null);
+});
+
+test('the map on the globe follows the project (D1012): what is drawn next', () => {
+  const at = { now: 'b', world: 'b', view: '', moves: false, close: false, held: false };
+  assert.equal(mapNext(at), 'done', 'the map as it stands is on the globe');
+  assert.equal(mapNext({ ...at, moves: true }), 'wait', 'while the date moves the next one is awaited');
+  assert.equal(mapNext({ ...at, now: 'c' }), 'world', 'another date, or the map changed: drawn again');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true }), 'world', 'the date played, seen from afar: the whole world, date after date');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true }), 'view', 'played, seen from near: what is in view alone');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true, view: 'c' }), 'wait', '... and then the next date');
+  assert.equal(mapNext({ ...at, now: 'c', close: true, view: 'c' }), 'world', 'stopped: the whole world catches up');
+  for (const moves of [false, true]) for (const close of [false, true]) {
+    assert.equal(mapNext({ ...at, now: 'c', moves, close, held: true }), 'wait', 'nothing is drawn while the globe is turned');
+  }
 });
 
 test('the flat pictures: their places, their sizes within what the card takes, and what they hold', () => {

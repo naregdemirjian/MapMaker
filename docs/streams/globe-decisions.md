@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1012. The map on the globe follows the date and every change (22 December 2026)
+
+**Why.** Found by the Borders area: the globe drew the Earth's map as it opened and never again. "Play history", under
+the globe itself, moved the date and nothing on the globe; a country's new colour did not show either. Older than this
+area's work (D445); own planets alike.
+
+**What** (`globe-state.ts`, `globe-map.ts`; the rule `mapNext` in `globe-boxes.ts`, tested).
+- Every change of the store is heard: another date, or the map changed, and its pictures are drawn again, one after the
+  other while it goes on changing, each of the newest state. Close in, what is in view comes first, and while the date
+  moves it alone; the rest catches up when it stands. Nothing is drawn while the globe is turned by hand.
+- A picture's drawer is kept and keeps the ground, as a film's frames do. The kept pictures (some 100 MB and more) are let
+  go when the globe leaves the page (`letKeptGo`, one line in the shared `map-renderer.ts`).
+
+**Measured** in the test browser (software), the Mongol example: a picture of the whole world 9.4 s the first time, 30 to
+100 ms while history plays, 0.4 s for another century; close in 2 to 150 ms. The first picture as before (at most 5 of
+255 on the globe). In the app: a date set, history played, a colour changed and undone, another map view and back; an own
+planet's date. Picture: `docs/research/globe/overhaul/mends/D1012-date.jpg`.
+
+**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date. How many pictures a
+second a real card gives: not measured.
+
 ### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
 
 **Why.** Found while joining step 2. The Earth's globe opens over the place its flat map was looking at (planets-12); an

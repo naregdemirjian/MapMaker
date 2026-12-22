@@ -54,21 +54,31 @@ export const unplanned = (key: string): string => key.replace(/\|plan-[^|]*/, ''
 /** A flat picture of the map (equirectangular): what it shows, its pixels and where they lie, and its names. */
 export interface FlatMap {
   key: string; kind: MapPicture;
-  canvas: OffscreenCanvas;
+  /** Its size (pixels), and itself: until its drawer draws the next. */
+  canvas: { width: number; height: number }; picture: OffscreenCanvas;
   /** Its box (degrees: west, south, east, north; west may be below -180), all the way round or not; pixels a radian. */
   box: [number, number, number, number]; round: boolean; perRad: number;
   /** The renderer that drew it (it holds where the names were placed), and the scale they were placed at. */
   renderer: MapRenderer; unit: number;
   /** How long it took (ms). */
   ms: number;
+  /** (D1012) The drawer that drew it, where one is kept for the pictures after it. */
+  by: Drawer | null;
 }
 
 /**
- * Draws the map open in the project (at History's date, on the timeline being viewed) as a flat picture of a box:
- * `kind` says what of it, `perRad` how sharp, `unit` how large its lines and names are (1 as on a map 1,920 wide).
- * Null when the map cannot go on the globe.
+ * (D1012) A renderer that draws picture after picture of the same box (the date played, the map changed) and keeps what
+ * stays the same between them (the ground above all), as a film's frames do, with the canvas it draws on.
  */
-export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, renderer = new MapRenderer()): Promise<FlatMap | null> {
+export interface Drawer { renderer: MapRenderer; canvas: OffscreenCanvas }
+export const newDrawer = (): Drawer => ({ renderer: new MapRenderer(), canvas: new OffscreenCanvas(2, 2) });
+
+/**
+ * Draws the map open in the project (at History's date, on the timeline being viewed) as a flat picture of a box:
+ * `kind` says what of it, `perRad` how sharp, `unit` how large its lines and names are (1 as on a map 1,920 wide);
+ * `by`: a drawer kept for the pictures after it (none: this one alone). Null when the map cannot go on the globe.
+ */
+export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null): Promise<FlatMap | null> {
   if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
   const key = mapContentKey(), noted = planned;
@@ -90,10 +100,11 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   const { view, t, options } = frameSetup(world, shot, 0, def, size.width, size.height, basemap, ground, null, engine);
   view.unit = unit;
   view.key += `|u${unit.toFixed(5)}`;
-  const canvas = new OffscreenCanvas(size.width, size.height);
+  const { renderer, canvas } = by ?? newDrawer();
+  if (canvas.width !== size.width || canvas.height !== size.height) { canvas.width = size.width; canvas.height = size.height; }
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   renderer.quality = { ...EXPORT_QUALITY };
-  renderer.caching = 'off';
+  renderer.caching = by ? 'always' : 'off';
   renderer.render(ctx, view, noted?.world ?? world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, plan: noted?.plan });
-  return { key, kind, canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0 };
+  return { key, kind, canvas: size, picture: canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0, by };
 }

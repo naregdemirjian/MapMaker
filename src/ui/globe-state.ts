@@ -10,8 +10,8 @@ import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { drawFlatMap, globeMapProblem, mapContentKey, setMapPlanned, unplanned, type FlatMap, type MapPlanned } from './globe-map.ts';
-import { flatToLonLat, pictureSize, holds, inBox } from './globe-boxes.ts';
+import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
+import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
@@ -253,6 +253,7 @@ export function hideGlobe(box: HTMLElement): void {
   view?.detach();
   space?.remove();
   names?.remove();
+  letDrawersGo();
 }
 
 async function start(): Promise<void> {
@@ -311,6 +312,7 @@ async function start(): Promise<void> {
     void goOver();
     void refreshInvented().then(() => refreshMap());
     // (D447) The invented planet's pictures follow the project: its relief and ground arrive while the studio is open.
+    dateWatch ??= store.subscribeLive(followMap);
     storeWatch ??= store.subscribe(() => {
       window.clearTimeout(storeTimer);
       storeTimer = window.setTimeout(() => { if (host && state.settings.world === 'invented') void refreshInvented().then((changed) => { if (changed) void refreshMap(); }); }, 400);
@@ -391,6 +393,12 @@ let names: HTMLCanvasElement | null = null;
 /** (D448) The Space maps over the globe far out, and the watch on the galaxy's picture being made. */
 let space: HTMLCanvasElement | null = null;
 let galaxyWatch: (() => void) | null = null;
+/** (D1012) What draws the pictures of what is in view (the whole world's: FlatMap.by), with the ground it keeps from one to the next. */
+let viewDrawer: Drawer | null = null;
+/** ... let go where the globe shows no map or has left the page: the pictures on it stay, and their names. */
+function letDrawersGo(): void {
+  for (const d of [flat.base?.by, flat.turned?.by, viewDrawer]) d?.renderer.letKeptGo();
+}
 /** The newest drawing of the map asked for: an older one still under way gives way to it. */
 let mapJob = 0;
 /** The whole world's picture: 4,096 by 2,048. */
@@ -403,6 +411,8 @@ const mapOnWorld = (): boolean => state.settings.world === 'earth' || state.sett
 
 // ---------------------------------------------------------------- the project's invented planet (D447)
 let storeWatch: (() => void) | null = null;
+/** (D1012) The project's changes and its date, heard at once (followMap). */
+let dateWatch: (() => void) | null = null;
 let storeTimer = 0;
 let inventedJob = 0;
 /** (D1008) The planet's heat on its way to the globe, where it took longer than its pictures (none: null). */
@@ -460,9 +470,10 @@ function mapDate(): string {
 
 /**
  * The map's pictures for the look shown, drawn again where the map or the look has changed: the whole world's, then
- * the sharper one of what is in view. In the photo's look none is needed: the pictures are let go.
+ * the sharper one of what is in view (D1012: close in that one first; `quick`, while the date moves, it alone). In the
+ * photo's look none is needed: the pictures are let go.
  */
-async function refreshMap(): Promise<void> {
+async function refreshMap(quick = false): Promise<void> {
   const v = view;
   if (!v || !state.ready) return;
   // (Another planet: the map's pictures wait on the card for the Earth's return.)
@@ -470,7 +481,7 @@ async function refreshMap(): Promise<void> {
   const kind = mapPictureOf(drawn().mapLook);
   const job = ++mapJob;
   if (!kind) {
-    flat.base = flat.detail = flat.turned = null;
+    flat.base = flat.detail = flat.turned = viewDrawer = null;
     void v.setMapPicture('base', null, '', '');
     void v.setMapPicture('detail', null, '', '');
     clearNames();
@@ -487,25 +498,34 @@ async function refreshMap(): Promise<void> {
     return;
   }
   const key = `${mapContentKey()}|${kind}`;
+  if (flat.base && flat.base.key !== key && flat.base.kind === kind && closeIn(v)) {
+    await refreshDetail(job, quick);
+    if (job !== mapJob) return;
+    if (quick) { setMap({ drawing: false }); return; }
+  }
   if (flat.base?.key !== key) {
     // (D672) Turned over between Work and Plan where the note has borders of its own: the other side's picture is at hand.
     const was = flat.base, there = flat.turned?.key === key ? flat.turned : null;
+    const work = unplanned(key), sides = [flat.turned, was].filter((x) => x && x.key !== key && unplanned(x.key) === work);
+    const other = sides.find((x) => x!.key === work) ?? sides.pop() ?? null;
     let m = there;
     if (!m) {
-      setMap({ drawing: true });
-      // (A moment for the panel to say so before the drawing holds the page.)
-      await new Promise((r) => setTimeout(r, 30));
-      if (job !== mapJob) return;
+      if (!quick) {
+        setMap({ drawing: true });
+        // (A moment for the panel to say so before the drawing holds the page.)
+        await new Promise((r) => setTimeout(r, 30));
+        if (job !== mapJob) return;
+      }
       const [W] = v.shownSize();
-      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, new MapRenderer());
+      // (D1012: by the drawer of a picture that is let go; the other side's keeps its names in its own.)
+      const by = [was?.by, flat.turned?.by].find((d) => d && d !== other?.by) ?? newDrawer();
+      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by);
       if (job !== mapJob || view !== v) return;
       if (!m) { setMap({ drawing: false }); return; }
     }
-    const work = unplanned(key), sides = [flat.turned, was].filter((x) => x && x.key !== key && unplanned(x.key) === work);
-    flat.turned = sides.find((x) => x!.key === work) ?? sides.pop() ?? null;
+    flat.turned = other;
     flat.base = { ...m, key };
-    if (flat.detail && flat.detail.key !== key) flat.detail = null;
-    const bmp = await createImageBitmap(m.canvas);
+    const bmp = await createImageBitmap(m.picture);
     await v.setMapPicture('base', bmp, key, kind);
     if (job !== mapJob) return;
   }
@@ -514,11 +534,15 @@ async function refreshMap(): Promise<void> {
   v.invalidate();
 }
 
+/** Whether the whole world's picture is not sharp enough for what is in view (the sharper one is wanted). */
+const closeIn = (v: GlobeView): boolean => { const fp = v.footprintNow(); return !!fp && fp.perRad > BASE_PER_RAD * 1.3; };
+
 /**
  * The sharper picture of what the globe shows, drawn when it rests (as D127's globe): where the whole world's picture
- * is not sharp enough there, and the last one drawn does not hold all in view about as sharply.
+ * is not sharp enough there, and the last one drawn does not hold all in view about as sharply. `quick` (D1012): while
+ * the date moves, with fewer pixels.
  */
-async function refreshDetail(job: number): Promise<void> {
+async function refreshDetail(job: number, quick = false): Promise<void> {
   const v = view;
   const kind = mapPictureOf(drawn().mapLook);
   const base = flat.base;
@@ -538,34 +562,69 @@ async function refreshDetail(job: number): Promise<void> {
     if (flat.detail) { flat.detail = null; void v.setMapPicture('detail', null, '', ''); }
     return;
   }
-  const dj = ++detailJob;
+  const dj = ++detailJob, key = `${mapContentKey()}|${kind}`, most = quick ? QUICK_PIXELS : DETAIL_PIXELS;
   const cur = flat.detail;
-  if (cur && cur.key === base.key && holds(cur, fp) && cur.perRad <= need * 2.5 && (cur.perRad >= need * 0.75 || cur.perRad >= pictureSize(cur.box, cur.round, need, DETAIL_PIXELS).perRad * 0.95)) return;
+  if (cur && cur.key === key && holds(cur, fp) && (quick || (cur.perRad <= need * 2.5 && (cur.perRad >= need * 0.75 || cur.perRad >= pictureSize(cur.box, cur.round, need, DETAIL_PIXELS).perRad * 0.95)))) return;
   // Drawing it holds the page for a moment (0.3 to 1 s in software): never while the camera moves, nor while the clock
   // runs fast enough for the Sun to be seen moving (then when the clock slows); given up if the camera moves first.
   const moves = v.moves;
   const free = () => job === mapJob && dj === detailJob && view === v && v.moves === moves && v.resting && Math.abs(state.settings.speed) <= CLOCK_SEEN;
   if (!free()) return;
   const [W] = v.shownSize();
-  const size = pictureSize([west, south, east, north], round, need, DETAIL_PIXELS);
+  const size = pictureSize([west, south, east, north], round, need, most);
   // (Lines and names as wide and as large where the ground is nearest as on a flat map of the globe's size, D127.)
   const unit = (W / 1920) * (size.perRad / need);
-  setMap({ drawing: true });
-  await new Promise((r) => setTimeout(r, 30));
-  if (!free()) { if (job === mapJob && dj === detailJob) setMap({ drawing: false }); return; }
-  const m = await drawFlatMap(kind, [west, south, east, north], round, need, unit, DETAIL_PIXELS, new MapRenderer());
+  if (!quick) {
+    setMap({ drawing: true });
+    await new Promise((r) => setTimeout(r, 30));
+    if (!free()) { if (job === mapJob && dj === detailJob) setMap({ drawing: false }); return; }
+  }
+  const m = await drawFlatMap(kind, [west, south, east, north], round, need, unit, most, viewDrawer ??= newDrawer());
   if (job !== mapJob || dj !== detailJob || view !== v || !m || flat.base !== base) { if (job === mapJob && dj === detailJob) setMap({ drawing: false }); return; }
-  flat.detail = { ...m, key: base.key };
-  const dkey = `${base.key}|${m.box.join(',')}|${m.perRad.toFixed(2)}`;
-  await v.setMapPicture('detail', await createImageBitmap(m.canvas), dkey, kind, m.box);
-  if (job === mapJob) setMap({ drawing: false });
+  flat.detail = { ...m, key };
+  const dkey = `${key}|${m.box.join(',')}|${m.perRad.toFixed(2)}`;
+  await v.setMapPicture('detail', await createImageBitmap(m.picture), dkey, kind, m.box);
+  if (job === mapJob && !quick) setMap({ drawing: false });
 }
-/** The sharper picture's pixels at most. */
-const DETAIL_PIXELS = 12e6;
+/** The sharper picture's pixels at most, and while the date moves. */
+const DETAIL_PIXELS = 12e6, QUICK_PIXELS = 4e6;
 /** The clock's speed (times) from which the Sun is seen to move: the sharper picture waits for it to slow. */
 const CLOCK_SEEN = 60;
 /** The newest sharper picture asked for. */
 let detailJob = 0;
+
+// (D1012) The map on the globe follows the project: History's date played, dragged or set, and whatever is changed on
+// the map while the globe shows it. Heard at every change of the store; the pictures are drawn one after the other, each
+// of the newest state, with the page left free between them.
+let following = false, dateSeen = '', dateMovedAt = -Infinity;
+/** The date has rested when it has not moved for so long (ms). */
+const DATE_RESTS = 300;
+function followMap(): void {
+  const date = `${store.time.day}|${store.time.ms}`;
+  if (date !== dateSeen) { dateSeen = date; dateMovedAt = performance.now(); }
+  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && !flat.base.key.startsWith(mapContentKey())) void follow();
+}
+async function follow(): Promise<void> {
+  following = true;
+  try {
+    // (`missed`: pictures asked for that never came; the map cannot be drawn now, and the next change asks again.)
+    for (let missed = 0; missed < 4;) {
+      const v = view, kind = mapPictureOf(drawn().mapLook);
+      if (!v || !host || !state.ready || !kind || !mapOnWorld() || state.map.problem) return;
+      const moves = store.historyPlay.on || performance.now() - dateMovedAt < DATE_RESTS, now = `${mapContentKey()}|${kind}`;
+      const next = mapNext({ now, world: flat.base?.key ?? '', view: flat.detail?.key ?? '', moves, close: closeIn(v), held: !v.resting });
+      if (next === 'done') return;
+      let rest = 60;
+      if (next !== 'wait') {
+        const t0 = performance.now();
+        await refreshMap(moves);
+        missed = flat.base?.key === now || flat.detail?.key === now || `${mapContentKey()}|${kind}` !== now ? 0 : missed + 1;
+        rest = Math.max(16, Math.min(250, (performance.now() - t0) / 3));
+      }
+      await new Promise((r) => setTimeout(r, rest));
+    }
+  } finally { following = false; }
+}
 
 function clearNames(): void {
   const c = names;
