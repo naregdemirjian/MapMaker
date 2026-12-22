@@ -276,12 +276,14 @@ export async function posterPlan(world: World, r: PosterRequest): Promise<Poster
  * A project's small picture for the projects page (D372): the working view as it is, `width` × `height` pixels, without
  * the close-up heights (none fetched) and without texts on it.
  */
-export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas, world: World, engine: Engine, r: { spaceId: string; camera: Camera; time: Instant; branch?: string | null; screen: [number, number] }, width: number, height: number): Promise<void> {
+export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas, world: World, engine: Engine, r: { spaceId: string; camera: Camera; time: Instant; branch?: string | null; screen: [number, number]; seen?: ShotSettings['spaceSeen'] }, width: number, height: number): Promise<void> {
   // A flat map fills the picture (its sides cut off if the view is wider); a globe is seen whole.
   const [ws, hs] = r.screen, { meridian: _held, ...rest } = r.camera;
-  const camera = r.camera.projection === 'globe' ? posterCamera(r.camera, r.screen, [width, height]) : { ...rest, zoom: r.camera.zoom + Math.log2(Math.max(1, (height * ws) / (width * hs))) };
+  const camera = r.camera.projection === 'globe' ? posterCamera(r.camera, r.screen, [width, height]) : { ...rest, zoom: r.camera.zoom + (r.seen?.layout === 'side-by-side' ? 0 : Math.log2(Math.max(1, (height * ws) / (width * hs)))) };
   const shot = defaultShot(r.spaceId, camera, r.time, r.time, 24, 0);
   shot.width = width; shot.height = height; shot.overlays = [];
+  // (A solar system as it is seen, D5000: its row fits a picture of any shape.)
+  if (r.seen) shot.spaceSeen = r.seen;
   if (r.branch) shot.branch = r.branch;
   const basemap = await basemapFor(world, r.spaceId);
   const terrain = await terrainFor(world, r.spaceId, shot);

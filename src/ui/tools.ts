@@ -74,8 +74,10 @@ export const toolOnPage = (id: string, page: ToolPage): boolean =>
  * (D508, flatcity-1) The Select tool's hint fitted to the map and the page: the keys for several countries only where
  * countries are chosen (History on a round map); a space map's own mouse; a flat map's things and districts.
  */
-export function selectHint(w: World | null, spaceId: string, page: string): string {
+export function selectHint(w: World | null, spaceId: string, page: string, row = false): string {
   const sp = w?.get('map_space', spaceId);
+  // (The solar system side by side, D5000: its own mouse.)
+  if (row && isSpaceMap(sp)) return 'Click a planet or moon to choose it; drag to move the row; right-drag or Shift+drag to turn it; double-click a planet to bring it to the middle; the wheel zooms.';
   if (isSpaceMap(sp)) return 'Click a star or planet to choose it; drag to turn the view (on a chart, to move it); right-drag or Shift+drag to move it (on a chart, to turn it); double-click a star to turn round it; the wheel zooms.';
   if (sp?.kind === 'plane') return `Click a thing to choose it (its settings are at the right); Shift+click adds one or takes it out; Shift+drag a box round several${page === 'map' ? '' : '; Ctrl+click picks a district'}. Drag to move the map; the wheel zooms.`;
   if (page === 'map') return 'Click a place to see it; drag to move the map; the wheel zooms.';

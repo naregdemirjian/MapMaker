@@ -6,7 +6,9 @@ Branch `claude/solar-system` · decisions in `docs/streams/solar-system-decision
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: **the side-by-side view laid out anew (D5000): done and joined.** Nothing else started; the next
+  number is D5001.
+- Waits for the user: nothing.
 
 ## What the user asked for
 
@@ -15,12 +17,18 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, the list of areas: "Maps of the solar system. Solar system map (and its views and stuff like that)."
 - 22 December 2026, asked whether those are two things: "maps of the solar system and solar system map are the same
   thing". One area.
+- 22 December 2026, the first task: "In our solar system, in the side by side view. The fit screen options are a bit buggy.
+  Make it so there is a button that prevents planets overlapping each other. Rotating in the side by side view actually is a
+  bit buggy. Check it out, like it rotates over the wrong thing. In many instances, things like mercury and other planets
+  overlap each other, especially going into the sun. So the side by side view of the solar system needs a bit of an
+  overhaul. Make sure it looks perfect." Done: D5000.
 
 ## What is yours
 
-`src/space/solar.ts`, `own-system.ts`, `planet-photos.ts`, `exoplanets.ts`, `sky-look.ts`;
+`src/space/solar.ts`, `solar-row.ts`, `row-drawing.ts`, `row-names.ts`, `own-system.ts`, `planet-photos.ts`, `exoplanets.ts`,
+`sky-look.ts`;
 `src/domain/own-system.ts`; `src/ui/components/SolarRow.tsx`, `OwnSystem.tsx`, `SkyLook.tsx`; `src/ui/own-drag.ts`;
-`data/solar-textures/`; `test/solar`, `own-system`, `own-drag`, `planet-photos`, `exoplanets`, `sky-look`, `space`.
+`data/solar-textures/`; `test/solar`, `solar-row`, `own-system`, `own-drag`, `planet-photos`, `exoplanets`, `sky-look`, `space`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -41,4 +49,14 @@ The tests above; a look in the test browser at "Our solar system" and at a custo
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The row (D5000)**: `solarRow(t, row, look)` lays everything out in map units (`Star.radius`, `fit`: how much of the map the
+  whole takes). `spaceReach(scene, w, h, turn)` turns that into makeSpaceView's radius: **every caller that draws a space
+  scene must ask it** (the app's view and `drawSpaceFrame` do), so that a camera with no place and zoom 0 shows the whole row
+  in any window. Sizes count from what fits (`fitted`); a row stored before D5000 has none of the new settings and is read by
+  `solarRowOf` with its old sizes.
+- A new shape of star or a new ring: give its reach in `SHAPE_REACH` or `rowReach`, else it is not kept clear.
+- The row's camera is kept under `<map>#row` (`#rowpreview` on the Timeline page), beside the orbits'.
+- In a shot the row is the map's own layout; while working, a view kept on this computer (D498).
+- To look at every setting of the row and be told what overlaps: `docs/research/solar-system/kit/row.mjs` (its head says how).

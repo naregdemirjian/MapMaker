@@ -1436,6 +1436,9 @@ p.small { font-size: 11px; }
 /* Looks of countries (D181): the stack of effects. */
 
 /* The solar system side by side (D192): moons chosen by planet. */
+/* (D5000) No wider than the panel at the right, so that it covers none of the row. */
+.modal.solar-row { width: 298px; }
+.solar-row-apart { width: 100%; margin-bottom: 4px; }
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
 /* A galaxy's render (D434): its progress, and the panel that starts it. */
@@ -2573,7 +2576,7 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-strip button.on { color: var(--text); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
 .lk-strip svg { width: 20px; height: 20px; }
 .lk-strip button.on svg { color: var(--accent-text); }
-.lk-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-strip span { max-width: 100%; overflow: hidden; line-height: 1.2; text-align: center; }
 .lk-ready { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
 .lk-ready.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .lk-family { color: var(--muted); font-size: 11px; margin: 4px 0; }

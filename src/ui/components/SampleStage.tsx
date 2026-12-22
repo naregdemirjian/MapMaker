@@ -14,8 +14,8 @@ import { BACKGROUNDS, PALE_LAND, changeSubject, lookedAt, stageSettings } from '
 import { LoopBar } from './LoopBar.tsx';
 import { KeptFrames, SLOW_MS } from '../kept-frames.ts';
 
-/** A part of an example under the pointer: its key, its words, and what a press does. */
-export interface Under { key: string; words: string; press: () => void }
+/** A part of an example under the pointer: its key, its words, and what a press does. `passes`: a thin thing that moves, hard to hit. */
+export interface Under { key: string; words: string; press: () => void; passes?: boolean }
 /** An example as the stage plays it. `sig`: what it looks like, but for the moment. */
 export interface Example {
   sig: string;
@@ -37,7 +37,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     const el = box.current!, c = canvas.current!, ctx = c.getContext('2d')!, last = document.createElement('canvas');
     let raf = 0, before = performance.now(), drawn = '', lit = '', kept = false, pointer: [number, number] | null = null, under: Under | null = null;
     const times: number[] = [], film = new KeptFrames();
-    let slow = 0, slowFor = '', met = 0, filming = false, litAgain = 0;
+    let slow = 0, slowFor = '', met = 0, filming = false, litAgain = 0, passed: { by: Under; at: number } | null = null;
     // (The first two are slower than those after them: what is worked out once.)
     const slowed = (ms: number) => { if (ms > 0 && ++met > 2) slow = 0.7 * slow + 0.3 * ms; };
     const frame = (now: number) => {
@@ -79,6 +79,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
       const t1 = performance.now();
       const sh = sheet.current!, t = tag.current!;
       under = pointer && ex.under && back === 0 ? ex.under(pointer[0], pointer[1], W, H, at, sh) : null;
+      if (under?.passes) passed = { by: under, at: t1 };
       litAgain = now + 3 * (performance.now() - t1);
       sh.hidden = !under;
       t.hidden = !under;
@@ -92,7 +93,8 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     raf = requestAnimationFrame(frame);
     const place = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
     const move = (e: PointerEvent) => { pointer = place(e); }, off = () => { pointer = null; };
-    const press = (e: PointerEvent) => { if (e.button === 0) under?.press(); };
+    // (A front that runs across is still the one meant a moment after it has passed under the pointer.)
+    const press = (e: PointerEvent) => { if (e.button === 0) (clock.playing && passed && performance.now() - passed.at < 350 ? passed.by : under)?.press(); };
     c.addEventListener('pointermove', move); c.addEventListener('pointerleave', off); c.addEventListener('pointerdown', press);
     return () => { film.clear(); clock.setReady(1); cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', off); c.removeEventListener('pointerdown', press); };
   }, [clock]);
@@ -151,7 +153,7 @@ function drawPeaks(ctx: CanvasRenderingContext2D, view: View, sc: Scene): void {
 
 const open = (part: string) => () => store.set({ lookPart: part });
 const PARTS: Record<'front' | 'behind' | 'ahead', Under> = {
-  front: { key: 'front', words: 'Front line', press: open('front') },
+  front: { key: 'front', words: 'Front line', press: open('front'), passes: true },
   behind: { key: 'behind', words: 'Land behind', press: open('behind') },
   ahead: { key: 'ahead', words: 'Land ahead: the edge', press: open('edge') },
 };
@@ -190,7 +192,7 @@ function underChange() {
       }
       return gain && lose && moves;
     };
-    const part = near(i, 3) ? 'front' : v[i] === 255 ? 'behind' : 'ahead', want = part === 'behind' ? 255 : 0;
+    const part = near(i, stageClock.playing ? 7 : 3) ? 'front' : v[i] === 255 ? 'behind' : 'ahead', want = part === 'behind' ? 255 : 0;
     if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; }
     const sc2 = sheet.getContext('2d')!, img = sc2.createImageData(w, h), out = img.data;
     for (let p = 0; p < v.length; p++) {

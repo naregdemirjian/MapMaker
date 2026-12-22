@@ -13,9 +13,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tied to real heights; relief that reads; the three views), measuring the drawing's speed before step 2.
 
 - **22 December 2026, the go given** ("start the steps and do them all automatically"; the five decisions as
-  recommended). Built: steps 1 to 8 and 10 to 12 (D8001 to D8012). **Open: step 9, finer ground** (measured, D8009: needs a
-  session of its own); textures of woods, rock and water; valleys carved by water in a built range; city maps'
-  own overhaul. The user has not yet seen the result in their own app.
+  recommended). **Built and joined: steps 1 to 8 and 10 to 12 (D8001 to D8012), the brush as paint (D8013), and the
+  mends after the parent's look (D8014: small maps calm, the grain fine, a stroke lands in a third of a second).**
+- **Next, the user's word ("Build sharp close-ups"): step 9, in a session of its own** (D8009; the notes below).
+- Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
+  overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
+  yet seen the result in their own app.
 
 ## What the user asked for
 
@@ -33,6 +36,19 @@ In the user's words, added to as they give the tasks.
   and also just overall maps of landscapes and stuff like that, including terrain maps and the lot. And the inbetween
   of a decently looking terrain but also very minimalistic. Everything all the sort. The colours, the mild textures
   and everything like that"
+
+- 22 December 2026 (the go for D8000's steps): "Ok start the steps and do them all automatically including changing
+  the model and effort. Go ahead and finish this quickly. And if you need to, use fast mode as well"
+- 22 December 2026 (D8013, through the area's parent): "also something to consider as well, just a little idea that
+  you could add. Changing how the brush works for stuff like raise land and stuff like that. It should be
+  automatically applied alongside the brush, like a paint brush, not so you need to hold down, drag the brush
+  around, and then when you let go it applies. It should apply on the fly so you could circle around the same place
+  and it goes higher and higher and that sort of stuff. But anyways keep that in mind and continue"
+
+- 22 December 2026 (step 9, asked by the area's parent "Shall the sharp close-ups be built once the mends are
+  in?"): "Build sharp close-ups"
+- 22 December 2026 (asked by the area's parent "Shall the building session carry on and save its work?", after the
+  session was stopped from its own window): "Yes"; and in the session's own window: "Carry on"
 
 ## What is yours
 
@@ -68,7 +84,33 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `tour2.mjs` to `tour5.mjs` use it (build first; each needs a free port). Heights can be given whole through
   `__mapmaker.bench.flat.heightsFromPicture` (`tour5.mjs`).
 - **Where each fault of D8000 sits in the code**: `landscape-quality/CAUSES.md`.
-- A Region of 500 × 350 km has heights every 500 m (about a million cells for any map); the brush's first size is
-  150 m on every map.
+- A Region of 500 × 350 km has heights every 500 m (about a million cells for any map: `groundCellFor`).
+- **Tours of the built steps** (`kit/`): `tour6` views and the quality drop; `tour7` the tools by hand; `tour8`
+  starts and waters that fit; `tour9` the live brush; `tour10` the same start at 4, 40 and 500 km (`open(port,
+  name, out, start, seed, [width, height])`; a free port each; `T.tool({ ground: { …, sizedFor: '500000x350000' } })`
+  sets the brush's size, else it fits the map).
+
+### For step 9, sharp close-ups (the user: "Build sharp close-ups")
+
+- **Measured** (test browser, a region of 700,000 cells): the whole ground picture 60 to 210 ms (its pixel loop
+  115 ms in a profile); height lines 8 to 150 ms since D8014 (0.5 to 1.1 s before); from letting a stroke go to the
+  picture 0.3 to 0.43 s; a piece of a live stroke about 20 ms. The next finer round cell (200 m for 500 m) is 6
+  times the cells: none of memory, saving or kept projects is measured.
+- **A cheaper mend than finer ground** (named in `CAUSES.md`, not built): the relief worked out for the screen's
+  pixels in view from smoothly interpolated heights, when a cell is wider than some two pixels. A guess of its cost:
+  2.1 million pixels at the user's size, each with a 16-point interpolation, some 0.4 to 0.6 s a view if done whole:
+  so in tiles kept between drawings (the painter has such a queue for the close-up, `onTiles`, 8 ms a drawing), the
+  one-pixel-a-cell picture standing in meanwhile. It sharpens the light and the height lines' fit; it adds no
+  shape the heights do not have. It can come before finer ground and needs no change to what is kept.
+- **Traps met**: (1) pictures kept of the map go by `flatContentKey`: what changes the drawing without changing a
+  table must be in it (`strokeEpoch`). (2) The ground picture's key holds the heights' key, the look, the switches,
+  the view and the map's size. (3) A live stroke: `heightsOf` gives the stroke's heights to every caller while it
+  is shown (`showStroke`; null before it is kept); the same array changes in place; `repaint(box)` draws the box
+  and one cell round it again; hollows' shade and the sea's glow are those of the stroke's start, lines and spot
+  heights stay until it is kept. Finer ground must keep this (a stroke draws only what it touched). (4) Three rules
+  go by the root of the size and must stay in step: the steepening of slopes (0.6·√cell, 1.5 to 16), the heights
+  of made land (`startRelief`, 30·√km) and the colours' scale (`heightScale`, 147·√km). **If cells become finer,
+  the steepening must not follow them** (take it from the map's size, or the look changes with the cell).
+  (5) Parts sent to other software (`colours`, `shading`) go through the same loop as the Terrain view.
 - The sheets are remade with `kit/sheets.py <scratch> sheets` from the tours' pictures in a scratch folder (`t2` to
   `t5`, `mock`, `refs`); the sketches with `land.py` then `looks.py`.
