@@ -1827,6 +1827,9 @@ button.pp-more { flex: none; }
 .globe-top-left { left: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: calc(100% - 260px); }
 .globe-presets { display: flex; gap: 4px; flex-wrap: wrap; }
 .globe-looks { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+/* (D1001) The camera's settings by name, and the line that says how bright it is there. */
+.globe-marks { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 8px; }
+.globe-section > .globe-light-here { color: var(--text); margin: 2px 0 4px; }
 .globe-presets button:not(.on) { background: var(--over); border-color: var(--line-strong); text-shadow: none; }
 .globe-ecl-name { align-self: center; margin: 0 2px 0 4px; }
 .globe-ecl-name:first-child { margin-left: 0; }
