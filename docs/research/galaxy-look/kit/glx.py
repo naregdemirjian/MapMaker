@@ -118,7 +118,7 @@ def make(d, log=print, **hkw):
 
     # --- old light, face on (the smooth cream ground) ---
     lop = d.get('lop', 0.12); ph0 = 2 * np.pi * np.random.default_rng(sd + 90).random()
-    R = R / (1 + lop * np.cos(TH - ph0) + 0.09 * grf(N, 9.0, sd + 91) + 0.05 * grf(N, 3.0, sd + 92))   # edge and reach, not the middle's shape
+    R = R / (1 + lop * np.cos(TH - ph0) + 0.05 * grf(N, 12.0, sd + 91))   # edge and reach, not the middle's shape
     disc = d['disc'] * np.exp(-R / d['hR']) * smooth01((d['rmax'] * 1.25 - R) / (0.8 * d['rmax']))
     old = disc * (1 + 1.5 * (ndi.gaussian_filter(A_old, 0.45 * N / (2 * EXT)) - 0.25)) + 0.0 * barfoot
     if d['ring'] > 0:

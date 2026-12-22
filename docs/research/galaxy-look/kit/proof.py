@@ -33,7 +33,7 @@ if '2' in which:
      (('file',extra('mw_edge_close2',incl=90,az=30,h=4.5,target=(3.0,0,0)),(700,324,1170,794)),'NEW, edge on, close','The weakest view: a band with a glowing rim; too few lumps and wisps.',1),(P('opo0107a',0.9),'Photograph: NGC 4013, edge on',''),(('file',extra('mw_82_close',incl=82,az=30,h=9),(700,324,1170,794)),'NEW, tilted 82 degrees, close','',1),(P('heic1513a',0.5),'Photograph: NGC 6503',''),
     ],4,T=(470,470),cap=58,foot=foot)
 if '3' in which:
-    rows=[('grand','Two bold arms',P('heic0506a',0.19,0.36,0.5),'M51'),('fleecy','Fleecy',P('heic1104a',0.22),'NGC 2841'),('barring','Barred, with a ring',P('opo0501a',0.25),'NGC 1300'),('lens','Lens-shaped, with dust',P('heic0905a',0.5,0.5,0.55),'NGC 7049'),('ragged','Ragged',P('heic0711a',0.2),'NGC 4449')]
+    rows=[('grand','Two bold arms',P('heic0506a',0.19,0.36,0.5),'M51'),('fleecy','Fleecy',P('heic1104a',0.22),'NGC 2841'),('barring','Barred, with a ring',P('opo0501a',0.13),'NGC 1300'),('lens','Lens-shaped, with dust',P('heic0905a',0.5,0.5,0.55),'NGC 7049'),('ragged','Ragged',P('heic0711a',0.11),'NGC 4449')]
     tiles=[]
     for n,name,ph,pn in rows:
         tiles+=[(new(n+'_top'),'NEW: %s, from above'%name,'',1),(new(n+'_55'),'NEW: tilted 55 degrees','',1),(new(n+'_edge'),'NEW: from the side','',1),(ph,'Photograph: '+pn,'')]

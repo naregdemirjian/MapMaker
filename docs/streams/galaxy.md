@@ -10,6 +10,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **the look is to be made anew** (the user's wish below). First a study and a plan, with
   trial pictures, by a sub-session ("Galaxy · the new look: study and plan"); its folder is
   `docs/research/galaxy-look/`. Nothing in the app is changed yet; building waits for the user's go on the plan.
+- 22 December 2026: **the study and the plan are done (D3000)**: `docs/research/galaxy-look/PLAN.md`, pictures
+  first. A new way (the galaxy is made by a short history of its gas, then photographed through its dust) reads
+  as a photograph by eye; **a fresh judge still tells it from photographs every time** (two blind tests, `BLIND.md`). **Waits for the user**: go ahead, colour, waiting (the plan's section 10).
+  Next, on the user's go: build step 1 of the plan (the history in the app's own exact code).
 
 ## What the user asked for
 
@@ -50,4 +54,12 @@ kept in a project never change shape; looks follow the app (D908).
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The new look's study** is `docs/research/galaxy-look/`: `PLAN.md` (the plan, build steps in section 7, the
+  builder's numbers in its appendix), `LOG.md` (every trial), `BLIND.md` (the blind tests and their tells), `kit/`
+  (Python: `hist.py` the history, `glx.py` the rest; `README.md` says how to draw every picture again).
+- Lessons paid for there: whatever is drawn or made by bending a pattern shows; draw each layer alone before
+  mending (the "plates" were holes in the dust, not stars); the blind judge sees tidiness first (round, centred,
+  even), then stamped spots, then a missing foreground sky.
+- The kit's times are on a processor; nothing of the new look has run on a graphics card.

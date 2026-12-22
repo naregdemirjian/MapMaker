@@ -70,3 +70,20 @@ proof sheets show where it ended.
   do not suit them. Lens: calm (stirring 0.3, no feedback, a longer history). Ragged: more young stars, rigid turning.
 - **Edge on a razor line**: the disc now waves and warps a little; the exposure is deeper. Better, still thin.
 - **Whole view dim and brown, arms hardly blue**: young stars twice as bright, exposure 1.6 times deeper. Kept.
+
+## 4. After the blind tests (22 December)
+
+- **Blind test 1**: all 5 of ours caught (`BLIND.md`). Mends: the disc's edge wanders and one side reaches
+  further; less gas in the very middle; glowing gas tied closer to the gas; a far steeper spread of old stars'
+  brightness; foreground stars with spikes and far galaxies in the camera. Seen: clearly more like a photograph.
+  **Not kept on the way**: glowing gas with giants (mass to the power 1.5): red rings with dark hearts, worse;
+  a finer wander of the disc's edge (3 kpc): smoky lobes round every disc.
+- **Bolder arms for the two-armed galaxy** (less stirring, stronger pull and dwell): an inner S shows; still far
+  from M51. Kept, weak.
+- **Lift** (the newborn lift gas out of the plane, with its own strength; taller dust cloud, 16 slices): clouds rise
+  off the edge-on lane (`trials/B4-lift.jpg`). Kept. A plain thicker dust layer (`trials/B3-…`): a fat band. Not kept.
+- **Blind test 2**: all 7 caught, a little less surely; the sky passes. Stopped mending here: the open faults are
+  in `PLAN.md` section 4.
+- **Times** (4 cores, no graphics card): finished galaxy 81 to 117 s; working 53 s; "draft" 49 s (the kit's fixed
+  work, not the gas bits: a fast draft is unproved); a 1,916 x 1,118 picture 25 to 45 s, 958 x 559 9 to 16 s.
+  Today's app on the same machine (software graphics): 3 to 14 minutes a picture, the close view 33.

@@ -32,9 +32,9 @@ folder and can be drawn again with the scripts in `kit/`.
 
 **How good is it, honestly**
 
-- Checked by eye beside photographs: whole, tilted and close in, the new pictures read as telescope photographs of
-  a galaxy, not as drawings. Today's do not.
-- Checked blind: BLIND_SUMMARY
+- By my own eye beside photographs: whole, tilted and close in, the new pictures look like telescope pictures of
+  a galaxy with faults, where today's look like drawings. That is my judgement; the blind test is the harder one.
+- Checked blind: **it does not pass yet.** Twice a fresh judge, given our pictures mixed among photographs, named every one of ours (5 of 5, then 7 of 7) and no photograph wrongly. After the first round's mends the judge was a little less sure and said of our best that "at a smaller size I would likely have called it real". What still gives it away: small marks that repeat (red knots of one size, a combed middle), dust that is soft where a photograph has sharp threads, grain that is too even.
 - **It does not yet reach your reference** in three things: the arms are quieter and less bold; the colour is the
   warm cream and brown of true telescope photographs, not the cool blue-grey of your picture (a choice, see
   "Decisions"); the very middle and the close view from the side are still the weakest parts.
@@ -43,8 +43,9 @@ folder and can be drawn again with the scripts in `kit/`.
 
 **What it costs**
 
-- A galaxy must be *made* before it can be shown: seconds for a draft, about a minute or two for the finished one
-  (measured here on a small machine without a graphics card: TIMES_SHORT). After that it turns freely.
+- A galaxy must be *made* before it can be shown: about a minute and a half for the finished one (measured here on
+  a small machine without a graphics card). A quick draft within seconds is planned but not proved. Once made, it
+  turns freely.
 - About ten working sessions to build, each ending in something you can see. Today's look stays in the app, whole
   and working, until you say the new one is better.
 
@@ -114,23 +115,31 @@ build step of its own here, kept only if the eye says it helps.
 All by the trial kit, each beside a photograph at the same scale. Whole pictures at 1,916 × 1,118 are in `full/`.
 
 - `proof-1-milky-way.jpg`, `proof-2-close.jpg`, `proof-3-kinds.jpg`, `proof-4-turn.jpg`.
-- **Blind tests**: BLIND_DETAIL
+- **Blind tests**: `BLIND.md`, `blind-1.jpg`, `blind-2.jpg`. Round 1: 5 of 5 of ours caught (85 to 97 % sure). Round 2, after mends and with other pictures: 7 of 7 caught (85 to 90 % sure). No photograph was called computer-made in either round. The sky (foreground stars, far galaxies) and the overall glow now pass; the judge's hardest were the lens-shaped galaxy tilted and the barred galaxy.
 
 **What the critic still sees** (worst first):
 
-CRITIC_LIST
+1. **Dust is soft.** At the map's size and closer a photograph shows sharp tangled threads; ours are cloudy. The dust cloud's finest cell is too coarse. (Build step 8; unproven.)
+2. **Red knots too alike**: round, one size, one red. Real ones have shells and holes and range from specks to giants.
+3. **The middle**: combed rings and squiggles in barred and round galaxies; weak bar lanes.
+4. **Arms too quiet and too ring-like.** The two-armed galaxy does not have M51's bold arms.
+5. **Edge on, close**: a band with an orange rim; too few lumps and wisps; the disc runs out too evenly.
+6. **Pale patches with rust rims** beside lanes (holes blown in the dust): fewer than before, not gone.
+7. **The ragged galaxy** is a tidy oval with wormy dark lanes; NGC 4449 is a loose swarm.
+8. **The lens-shaped galaxy's dust** is rows of small dashes; NGC 7049's is long fine hair.
+9. **Colour** is browner and duller than the best photographs; pinks lean to red.
 
 ## 5. What the studio shows, and how long things take
 
 | When | What you see | Time |
 |---|---|---|
 | While a dial moves | The foundation as a soft picture: shape, arms, bar, rings, tilt. Honest sketch, no fine dust. | at once (as today's quick picture: 13 to 48 ms) |
-| A moment after you let go | A **draft** galaxy: the same history with few gas bits. Same arms and large shapes, coarser dust, fewer stars. | TIMES_DRAFT |
-| While you look | The draft sharpens by itself to working quality, with a small "Making…" bar. You can turn it meanwhile. | TIMES_WORK |
-| At "Use" / "Finish", The render, posters, films | The **finished** galaxy: most gas bits, finest dust, most stars. With Stop and Resume. | TIMES_FINAL |
-| Turning a made galaxy | The photograph is retaken for each view. | here 12 to 35 s a picture on the processor; **estimate** with a graphics card: under a tenth of a second |
+| A moment after you let go | A **draft** galaxy: the same history with few gas bits. Same arms and large shapes, coarser dust, fewer stars. | **estimate**: a few seconds. Measured in the kit: 49 s, but nearly all of that is the kit's fixed work at full size, not the gas bits (see the note) |
+| While you look | The draft sharpens by itself to working quality, with a small "Making…" bar. You can turn it meanwhile. | measured in the kit: 53 s (1.5 million gas bits) |
+| At "Use" / "Finish", The render, posters, films | The **finished** galaxy: most gas bits, finest dust, most stars. With Stop and Resume. | measured in the kit: 81 to 117 s (6 million gas bits). Posters would use more and take a few minutes: **estimate** |
+| Turning a made galaxy | The photograph is retaken for each view. | here 25 to 45 s a picture on the processor; **estimate** with a graphics card: under a tenth of a second |
 
-TIMES_NOTE
+Measured on this study's machine (4 processor cores, no graphics card) in the kit's slow language: `proof-5-draft-and-finished.jpg`. **Honest note on the draft**: in the kit a draft is hardly faster than the finished galaxy, because the kit does its field work at full size whatever the number of gas bits. A fast draft needs that work done small; this is not proved and is the first thing build step 1 must show. If it cannot be made fast, the studio shows the soft sketch until the galaxy is made (about a minute).
 
 **The same galaxy on every computer**: the history runs in the app's exact arithmetic (WebAssembly, as the planets'
 erosion does since D345), with numbered lots, never on the graphics card. So a design gives the same galaxy
@@ -235,13 +244,16 @@ Each is one session and ends in something seen. Today's look keeps working throu
 
 ## 10. Decisions for you
 
-1. **Go ahead and build this?** I recommend yes. It is the first way that does not look drawn. It is a large piece
-   of work (about ten sessions), and it will not equal your reference at once.
+1. **Go ahead and build this?** I recommend yes, in two stages. It is the first way that does not look drawn, and
+   it is right from every side. But a fresh judge still tells it from a photograph every time. So: first build
+   steps 1 to 3 (the Milky Way in the app, on a real graphics card, with finer dust), then you look and decide
+   about the rest. Today's look stays until then.
 2. **Colour.** Real telescope photographs are warm: cream middle, brown dust. Your reference is cool: blue-grey
    arms, violet-pink. `decision-colour.jpg` shows the same galaxy both ways. I recommend the true warm colour as
    the usual one, and the cool one as a choice in Look…, since both are only the camera's setting.
-3. **Waiting.** A finished galaxy takes a minute or two to make the first time. I recommend: the draft shows after
-   a few seconds, the rest sharpens while you look, and only "Use" waits for the finished one.
+3. **Waiting.** A finished galaxy takes a minute or two to make the first time. I recommend: a soft sketch at once, a
+   draft as soon as it can be made (seconds if build step 1 proves it, else about a minute), sharpening while you
+   look; only "Use" waits for the finished one.
 
 ## Appendix: for the builder
 
