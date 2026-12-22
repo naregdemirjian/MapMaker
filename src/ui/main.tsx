@@ -86,6 +86,7 @@ import { starScene } from '../world-model/stars.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
 import { shownStars, starPoint } from '../render-engine/stars.ts';
 import { stripLayout } from './star/side-strip.ts';
+import { uiFont } from './ui-font.ts';
 
 /** (D909) The final picture begun in the background by the tests. */
 let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
@@ -188,7 +189,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     if (!v) return null;
     const rows = Math.ceil(gs.length / cols), lh = 22, sheet = new OffscreenCanvas(cols * w, rows * (h + lh)), ctx = sheet.getContext('2d')!;
     ctx.fillStyle = '#111'; ctx.fillRect(0, 0, sheet.width, sheet.height);
-    ctx.font = '13px sans-serif'; ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
+    ctx.font = uiFont(13); ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
     gs.forEach((g, i) => {
       const x = (i % cols) * w, y = Math.floor(i / cols) * (h + lh);
       const c = v.thumb(g, appearanceOf(g.appearance), makeSpaceView({ ...spaceCamera(), zoom: 0.35 }, w, h, galaxyModel(g).radiusLy));

@@ -25,6 +25,7 @@ import { holderOf } from '../shell/dock.ts';
 import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { defaultEnd } from '../../domain/event-types.ts';
+import { uiFont } from '../ui-font.ts';
 
 /** Widths of event names on the timeline (one font), measured once each. */
 const labelWidths = new Map<string, number>();
@@ -213,7 +214,7 @@ function stripes(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   for (let sx = x - h; sx < x + w; sx += 7) { ctx.moveTo(sx, y + h); ctx.lineTo(sx + h, y); }
   ctx.stroke();
 }
-const FONT = '12px "Segoe UI", Inter, Arial, sans-serif';
+const FONT = uiFont();
 let measurer: CanvasRenderingContext2D | null = null;
 /** The width of a name on the timeline. */
 function nameWidth(label: string): number {
@@ -746,7 +747,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
     if (px < 0 || px > w) {
       const left = px < 0, label = calendarNow().format(s.time, 'day');
       ctx.save();
-      ctx.font = '11px system-ui, sans-serif';
+      ctx.font = uiFont(11);
       const tw = ctx.measureText(label).width, bx = left ? 2 : w - tw - 22;
       const by = RULER + 2;
       ctx.fillStyle = 'rgba(40,20,20,0.85)'; ctx.fillRect(bx, by, tw + 20, 16);

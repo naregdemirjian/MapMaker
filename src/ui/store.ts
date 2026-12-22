@@ -84,6 +84,7 @@ import { startJob, jobFor, jobsOf, secondsLeft, sayJobsThrough, leaveProjectOk, 
 import type { UndoScope, UndoNow } from './undo.ts';
 import { calendarNow } from './calendar-now.ts';
 import { eventsBox, cameraOn, boxInView } from './event-places.ts';
+import { uiFontReady } from './ui-font.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -2123,7 +2124,7 @@ export class AppStore {
       if (this.viewSettings.coast === 'full') setTimeout(() => { loadBasemapDetail(b).then(() => this.notify(), () => undefined); }, 1500);
     }, (e: Error) => this.toast(e.message, 'error'));
     // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
-    ensureFonts().then(() => { this.fontsLoaded++; this.notify(); });
+    Promise.all([ensureFonts(), uiFontReady()]).then(() => { this.fontsLoaded++; this.notify(); });
     try {
       const info = await Api.app();
       this.appVersion = info.version;

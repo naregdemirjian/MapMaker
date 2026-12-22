@@ -61,6 +61,29 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D663. The tidy-up, stage 1: one font, five text sizes, one spacing ruler, one small colour set (22 December 2026)
+
+**Shared files reshaped, for every area:** `src/ui/styles.css` and `src/ui/star/star.css`. Take in the joined copy before
+starting. The user (22 December): "Ok I want you to implement all of them": the tidy-up (D654), Plan mode (D662), the
+workflow (D656), the timeline (D659), in that order; the open choices as recommended in each plan.
+
+**Why**: D654's points 1, 2, 4 and 19. Measured before: 23 text sizes, 187 paddings, 119 margins, 37 gaps, 25 corners,
+60 shadows, 333 colours written out against 29 named, a second set of colours on the star maps' screen, and Segoe UI on
+Windows where Mac and the tests showed Inter.
+
+**What**: the font shipped (`"App Inter"`, 400 and 600, Latin, extended Latin and Greek, from `data/fonts`), figures of
+one width, the same on every computer and in everything the interface draws itself (`src/ui/ui-font.ts`: timeline, time
+strip, map notes). Every size one of 11, 12, 13, 15, 20; weights 400 and 600; room 2, 4, 8, 12, 16, 24, 32; corners 3
+and 6; two shadows. Every colour by its name in `:root`, said there what each is for; the star maps' screen on the same.
+Made by a script over both sheets (each value to the nearest step), then by hand where the nearest was wrong. Two
+colours were used that no sheet had ever named (`--warn-text`, `--border`): put right.
+
+**Held from now on** by `test/ui-style.test.ts`: a size, colour, room, corner or shadow outside the sets fails there. An
+area that needs a new value uses the nearest or asks this line for a name.
+
+**Checked**: type check, every test, build; History, Looks, Timeline, Presentation, start window, star map, city, solar
+system and Planet Studio looked at beside the pictures before: nothing moved place, nothing broken.
+
 ### D662. Plan mode: every room has a second side for ideas, turned over by one key, in the software's own look; planned, with a page to try, nothing built (22 December 2026)
 
 **Why.** The user on D661: "being able to shift from plan mode to the actual real mode in just a button, maybe like

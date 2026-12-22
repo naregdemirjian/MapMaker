@@ -8,6 +8,7 @@ import { heightStep } from '../../domain/flat-skyline.ts';
 import { paletteOf, heightColour } from '../../render-engine/flat-draw.ts';
 import { Help } from './Help.tsx';
 import { chooseFlat } from '../flat-tool.ts';
+import { uiFont } from '../ui-font.ts';
 
 const HEAD = 26, HIGH = 250, LEFT = 52, RIGHT = 26, FOOT = 20, TOP = 12;
 
@@ -44,7 +45,7 @@ export function FlatSideView() {
     c.fillStyle = pal.paper; c.fillRect(0, 0, W, H);
     // The heights' lines.
     const span = Math.max(10, view.high - view.low), stepH = niceStep(span / 5), stepD = niceStep(view.length / 8);
-    c.font = '11px system-ui, sans-serif'; c.textBaseline = 'middle';
+    c.font = uiFont(11); c.textBaseline = 'middle';
     for (let h = Math.ceil(view.low / stepH) * stepH; h <= view.high + stepH * 0.5; h += stepH) {
       c.strokeStyle = pal.ink; c.globalAlpha = 0.12; c.lineWidth = 1; c.beginPath(); c.moveTo(LEFT - 4, Math.round(y(h)) + 0.5); c.lineTo(W - RIGHT + 4, Math.round(y(h)) + 0.5); c.stroke();
       c.globalAlpha = 0.75; c.fillStyle = pal.ink; c.textAlign = 'right'; c.fillText(`${Math.round(h).toLocaleString('en')} m`, LEFT - 8, y(h));
@@ -74,7 +75,7 @@ export function FlatSideView() {
     // The distances; the line's ends as on the map.
     c.textBaseline = 'top'; c.textAlign = 'center'; c.fillStyle = pal.ink; c.globalAlpha = 0.75;
     for (let d = stepD; d < view.length - stepD * 0.3; d += stepD) { c.fillRect(Math.round(x(d)), H - FOOT, 1, 4); c.fillText(`${Math.round(d).toLocaleString('en')} m`, x(d), H - FOOT + 5); }
-    c.globalAlpha = 1; c.font = '600 12px system-ui, sans-serif';
+    c.globalAlpha = 1; c.font = uiFont(12, 600);
     c.fillText('A', x(0), H - FOOT + 4); c.fillText('B', x(view.length), H - FOOT + 4);
   }, [view, frame, W, H, f, world, hover, pull, side]);
 

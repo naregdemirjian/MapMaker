@@ -34,6 +34,7 @@ import { overWater } from '../domain/flat-kinds.ts';
 import { setFlat, type Guide } from '../domain/flat.ts';
 import { snapToGuides, symmetryOf, opPoints, bearingOf } from '../domain/flat-guides.ts';
 import { imageNow, videoNow, preloadImages, prepareVideos } from '../render-engine/assets.ts';
+import { uiFont } from './ui-font.ts';
 
 type Pt = [number, number];
 let redraw: () => void = () => {};
@@ -1854,7 +1855,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       if (!onPicture) { const a = toScreen(view, lu.pts[i - 2], lu.pts[i - 1]); ctx.strokeStyle = '#2b2620'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); ctx.setLineDash([]); }
       ctx.fillStyle = onPicture ? '#e8710a' : '#188038'; ctx.strokeStyle = '#fff';
       ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '600 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.floor(i / 4) + 1), p[0], p[1] + 0.5);
+      ctx.fillStyle = '#fff'; ctx.font = uiFont(11, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.floor(i / 4) + 1), p[0], p[1] + 0.5);
     }
   }
   const line = (g: number[], close: boolean, colour: string, width: number, dash: number[] = []) => {
@@ -1932,7 +1933,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
   };
   /** A few words on the map, on a pale chip (a note, a count, the keys that work now). */
   const label = (text: string, x: number, y: number, faint = false) => {
-    ctx.font = `${faint ? 400 : 500} 12px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = uiFont(12, faint ? 400 : 600); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const w = Math.min(ctx.measureText(text).width, 520) + 12, X = Math.max(4, Math.min(view.width - w - 4, x)), Y = Math.max(12, Math.min(view.height - 12, y));
     ctx.fillStyle = faint ? 'rgba(20,22,28,0.55)' : 'rgba(20,22,28,0.86)'; ctx.fillRect(X, Y - 10, w, 20);
     ctx.fillStyle = faint ? 'rgba(255,255,255,0.85)' : '#fff'; ctx.fillText(text, X + 6, Y + 0.5, 508);
@@ -2081,7 +2082,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       const nx = -(by - ay) / L * sd.band, ny = (bx - ax) / L * sd.band;
       line([ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny], true, 'rgba(255,255,255,0.75)', 1, [4, 5]);
       line([ax, ay, bx, by], false, '#fff', 2);
-      ctx.font = '700 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = uiFont(13, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const [name, px, py] of [['A', ax, ay], ['B', bx, by]] as const) {
         const sc = toScreen(view, px, py);
         ctx.beginPath(); ctx.arc(sc[0], sc[1], 9, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -2113,7 +2114,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(c0[0], c0[1], 6, 0, Math.PI * 2); ctx.fillStyle = '#ffb347'; ctx.fill(); ctx.strokeStyle = '#3a2408'; ctx.lineWidth = 2; ctx.stroke();
       const text = `${pk.height.toLocaleString('en')} m`;
-      ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = uiFont(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(text, c0[0], c0[1] - 9); ctx.fillStyle = '#fff'; ctx.fillText(text, c0[0], c0[1] - 9);
     }
   }
@@ -2153,7 +2154,7 @@ export function drawFlatOverlay(ctx: CanvasRenderingContext2D, view: View): void
       ctx.closePath();
       ctx.setLineDash([7, 5]); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3.5; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
       const at = toScreen(view, o.ring[top], o.ring[top + 1]), text = String(o.year);
-      ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = uiFont(13, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(text, at[0], at[1] - 5); ctx.fillStyle = '#fff'; ctx.fillText(text, at[0], at[1] - 5);
     }
   }

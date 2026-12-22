@@ -8,6 +8,7 @@ import { heightText, inSlab, STAR_COLOURS } from '../../render-engine/stars.ts';
 import { stripLayout, STRIP_HEIGHT, type StripDot } from './side-strip.ts';
 import type { Star } from '../../world-model/stars.ts';
 import type { StarMapSettings } from '../../world-model/star-map.ts';
+import { uiFont } from '../ui-font.ts';
 
 export function SideStrip({ view, width, stars, cfg, hoverId, selected, onHover, onPick }: {
   view: View; width: number; stars: Star[]; cfg: StarMapSettings; hoverId: string | null; selected: string[];
@@ -41,7 +42,7 @@ export function SideStrip({ view, width, stars, cfg, hoverId, selected, onHover,
     ctx.beginPath(); ctx.moveTo(0, mid + 0.5); ctx.lineTo(width, mid + 0.5); ctx.stroke();
     ctx.strokeStyle = 'rgba(200,215,240,0.12)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, yOf(span) + 0.5); ctx.lineTo(width, yOf(span) + 0.5); ctx.moveTo(0, yOf(-span) + 0.5); ctx.lineTo(width, yOf(-span) + 0.5); ctx.stroke();
-    ctx.font = '11px "Segoe UI", Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = uiFont(11); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(200,215,240,0.75)';
     ctx.fillText(`↑ ${span} ly above`, 8, yOf(span) + 1);
     ctx.fillText(`↓ ${span} ly below`, 8, yOf(-span));
@@ -75,7 +76,7 @@ export function SideStrip({ view, width, stars, cfg, hoverId, selected, onHover,
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(hot.x, hot.y, hot.r + 4, 0, Math.PI * 2); ctx.stroke();
       const text = `${hot.s.name}  ${heightText(hot.s.height)} ly`;
-      ctx.font = '600 12px "Segoe UI", Arial, sans-serif';
+      ctx.font = uiFont(12, 600);
       const w = ctx.measureText(text).width, left = hot.x + 10 + w > width - 4;
       ctx.textAlign = left ? 'right' : 'left';
       const tx = left ? hot.x - 10 : hot.x + 10, ty = Math.max(9, Math.min(height - 9, hot.y));

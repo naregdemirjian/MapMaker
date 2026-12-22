@@ -28,6 +28,7 @@ import { RecordLengthControls } from './RecordLength.tsx';
 import { FoldOut } from './FoldOut.tsx';
 import { keyWords } from '../keys.ts';
 import type { World } from '../../world-model/world.ts';
+import { uiFont } from '../ui-font.ts';
 
 /**
  * Which event what is drawn goes into: none, or one of the timeline viewed. (D537, history-28) The events around the
@@ -97,8 +98,8 @@ function yearStep(span: number, n: number): number {
 }
 
 // (D503, comfort-3) 11.5 pixels (was 10.5).
-const FONT = '600 11.5px "Segoe UI", Inter, Arial, sans-serif';
-const SMALL = '10px "Segoe UI", Inter, Arial, sans-serif';
+const FONT = uiFont(12, 600);
+const SMALL = uiFont(11);
 // (D537, history-2) Taller by a line of faint years under the marks.
 const H = 28;
 

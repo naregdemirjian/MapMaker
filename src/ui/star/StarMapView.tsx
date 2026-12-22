@@ -36,6 +36,7 @@ import { keyWords } from '../keys.ts';
 import { routeScene, type RouteStop } from '../../world-model/routes.ts';
 import { scaleBarReach } from '../../render-engine/star-routes.ts';
 import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
+import { uiFont } from '../ui-font.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -198,7 +199,7 @@ export function MapView() {
     ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(sh.cx, sh.cy, q[0], q[1]); ctx.stroke();
     ctx.setLineDash([]);
     if (!label) { ctx.restore(); return; }
-    ctx.font = '600 11px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = uiFont(11, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const text = `${sh.distance.toFixed(1)} ly`, x = sh.ax + sh.nx * 9, y = sh.ay + sh.ny * 9;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,7,15,0.9)'; ctx.strokeText(text, x, y);
     ctx.fillStyle = colour; ctx.fillText(text, x, y);
@@ -342,7 +343,7 @@ export function MapView() {
           ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, Math.PI * 2); ctx.fill();
           const onMap = Math.hypot(a.x - end.x, a.y - end.y);
           const text = a.star && end.star ? `${starDistance(a.star, end.star).toFixed(2)} ly` : `${onMap.toFixed(2)} ly on the map`;
-          ctx.font = '600 12px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = uiFont(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2 - 11;
           ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(5,7,15,0.92)'; ctx.strokeText(text, mx, my);
           ctx.fillStyle = '#9be7ff'; ctx.fillText(text, mx, my);
@@ -442,7 +443,7 @@ export function MapView() {
     // Each star the plan changes: ringed in its new holder's colour (a broken ring until the map's date reaches its turn), numbered in order.
     const numbered = plan.order.length <= 80 && plan.order.some((o) => compare(o.at, plan.start) !== 0);
     ctx.save();
-    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.font = uiFont(11, 600);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     plan.order.forEach((o, i) => {
       const st = scene.byId.get(o.star);

@@ -10,6 +10,7 @@ import { starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
 import { nearestStar, type Star } from '../../world-model/stars.ts';
 import { shownStars } from '../../render-engine/stars.ts';
 import { isPower } from '../../star-borders/settings.ts';
+import { uiFont } from '../ui-font.ts';
 
 const RULER = 26;
 const LANE = 20;
@@ -176,7 +177,7 @@ export function Timeline() {
     ctx.fillStyle = '#18212b';
     ctx.fillRect(0, 0, w, RULER);
     const u = chooseUnit((end - start) / w);
-    ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
+    ctx.font = uiFont(11);
     ctx.textBaseline = 'middle';
     for (const tk of ticks(start, end, u)) {
       const x = xOf(tk.t);
@@ -210,7 +211,7 @@ export function Timeline() {
         ctx.fillStyle = col;
         ctx.fillRect(x0, top + 3, x1 - x0, RIBBON - 6);
       });
-      ctx.font = '600 10.5px "Segoe UI", Inter, Arial, sans-serif';
+      ctx.font = uiFont(11, 600);
       const text = `Who held ${star.name}`;
       const tw = ctx.measureText(text).width;
       ctx.fillStyle = 'rgba(16,22,29,0.78)';
@@ -243,7 +244,7 @@ export function Timeline() {
       const now = s.engine!.claimState(s.layerId, s.time).stars;
       const held = new Map<string, number>();
       for (const c of now.values()) if (c.owner) held.set(c.owner, (held.get(c.owner) ?? 0) + 1);
-      ctx.font = '10.5px "Segoe UI", Inter, Arial, sans-serif';
+      ctx.font = uiFont(11);
       let lx = 6;
       const head = 'Stars held';
       ctx.fillStyle = 'rgba(16,22,29,0.78)';
@@ -276,7 +277,7 @@ export function Timeline() {
       if (x1 < -200 || x0 > w + 200) continue;
       let lane = laneEnds.findIndex((le) => le < x0 - 4);
       if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
-      ctx.font = '11px "Segoe UI", Inter, Arial, sans-serif';
+      ctx.font = uiFont(11);
       const label = e.variant_group && !e.variant_active ? `${e.name} (inactive variant)` : e.name;
       const tw = ctx.measureText(label).width;
       laneEnds[lane] = Math.max(x1, x0 + tw + 10);

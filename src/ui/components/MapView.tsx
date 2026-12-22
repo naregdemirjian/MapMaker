@@ -99,6 +99,7 @@ import { vertexAnswered } from './Dialogs.tsx';
 import { keptAnswer } from '../answers.ts';
 import { cornerKeepOut } from '../corner-keep-out.ts';
 import { bringInFiles } from '../flat-bring-files.ts';
+import { uiFont } from '../ui-font.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -816,7 +817,7 @@ export function MapView() {
       const rightTag = `${otherBranch ? `${branchName(s.world, otherBranch)} · ` : ''}${cmpCal.format(otherTime, 'day')}`;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.font = `600 ${12 * dpr}px system-ui, sans-serif`;
+      ctx.font = uiFont(12, 600, dpr);
       const tag = (text: string, tx: number, align: CanvasTextAlign) => {
         ctx.textAlign = align;
         ctx.textBaseline = 'middle';
@@ -843,8 +844,8 @@ export function MapView() {
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(x - Math.round(dpr), 0, Math.max(2, Math.round(2 * dpr)), c.height);
       ctx.beginPath(); ctx.arc(x, c.height / 2, 9 * dpr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#10161d'; ctx.font = `bold ${11 * dpr}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⇔', x, c.height / 2);
-      ctx.font = `600 ${12 * dpr}px system-ui, sans-serif`;
+      ctx.fillStyle = '#10161d'; ctx.font = uiFont(11, 600, dpr); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⇔', x, c.height / 2);
+      ctx.font = uiFont(12, 600, dpr);
       tag(leftTag, x - 8 * dpr, 'right');
       tag(rightTag, x + 8 * dpr, 'left');
       ctx.restore();
@@ -1142,7 +1143,7 @@ export function MapView() {
           const a = lonLatToScreen(v, ix.anchors[h][0], ix.anchors[h][1]);
           if (a) {
             const label = ix.regions[h].name === ix.regions[h].country ? ix.regions[h].name : `${ix.regions[h].name} (${ix.regions[h].country})`;
-            ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = uiFont(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,16,24,0.85)'; ctx.strokeText(label, a[0], a[1]); ctx.fillStyle = '#fff'; ctx.fillText(label, a[0], a[1]);
           }
         }
