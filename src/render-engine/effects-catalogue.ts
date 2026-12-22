@@ -2,7 +2,7 @@
 // what it can be given to and what giving it does. Pure: the interface gives an effect with the commands of what
 // receives it (a country's or a group's look, a layer's borders, label settings, an event's or a shot's changes, a
 // shot's graphics); more effects are added to the folders over time.
-import { EFFECT_DEFAULTS, EFFECT_KINDS, EFFECTS, takesMapLight, type CountryLook, type Effect, type EffectKind, type LookPreset } from './country-look.ts';
+import { EFFECT_KINDS, EFFECTS, firstEffect, type CountryLook, type EffectKind, type LookPreset } from './country-look.ts';
 import { DEFAULT_BORDER, type BorderStyle } from './border-look.ts';
 import type { CountryLabel } from './label-style.ts';
 import { GRAPHIC_TEMPLATES } from '../presentation/graphic-style.ts';
@@ -109,19 +109,18 @@ export function receiversText(item: EffectItem): string {
 
 const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
 
-/** A look with an effect of a kind added at the end of its stack: its defaults, in the map's light where it takes one (as new effects are, D186). */
-export function withEffect<L extends CountryLook>(look: L | null, kind: EffectKind): L | CountryLook {
+/** A look with an effect of a kind added at the end of its stack, as first given (D7002; `color`: the thing's own), in the map's light where it takes one (D186). */
+export function withEffect<L extends CountryLook>(look: L | null, kind: EffectKind, color?: string): L | CountryLook {
   const base = look ?? EMPTY;
-  const e = { ...EFFECT_DEFAULTS[kind], ...(takesMapLight(kind) ? { light: 'map' } : {}) } as Effect;
-  return { ...base, effects: [...base.effects, e].slice(-16) };
+  return { ...base, effects: [...base.effects, firstEffect(kind, 'country', color)].slice(-16) };
 }
 
 /**
  * (D7001) An effect given to a country or a group: what falls outside it (a shadow, a glow, a slab's walls) lies on its
  * neighbours only when it is above them, so a look still level with them is raised by one.
  */
-export function givenEffect(look: CountryLook | null, kind: EffectKind): CountryLook {
-  const next = withEffect(look, kind);
+export function givenEffect(look: CountryLook | null, kind: EffectKind, color?: string): CountryLook {
+  const next = withEffect(look, kind, color);
   return next.elevation === 0 && (kind === 'shadow' || kind === 'outer-glow' || kind === 'extrude') ? { ...next, elevation: 1 } : next;
 }
 

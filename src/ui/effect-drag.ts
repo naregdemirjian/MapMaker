@@ -3,9 +3,20 @@
 // is given to it (one undo step). Escape, or letting go over nothing that takes it, gives it to nothing.
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { store } from './store.ts';
-import { countryAtPage } from './components/MapView.tsx';
-import { give, chosenTargets, targetsText, type Target } from './effects.ts';
+import { countryAtPage, shownMapView } from './components/MapView.tsx';
+import { give, chosenTargets, targetsText, takesEffect, type Target } from './effects.ts';
+import { thingsUnder } from './look-press.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
+
+function smallThingAt(x: number, y: number, item: EffectItem): Target | null {
+  const shown = shownMapView(), r = document.querySelector('[data-testid=map-canvas]')?.getBoundingClientRect();
+  if (!shown || shown.preview || !r || store.mode === 'present' || store.compare.on) return null;
+  for (const u of thingsUnder(shown.view, [x - r.left, y - r.top])) {
+    const o = u.opens.selection;
+    if ((o?.kind === 'entity' || o?.kind === 'feature') && takesEffect(item, { kind: o.kind, id: o.id })) return { kind: o.kind, id: o.id };
+  }
+  return null;
+}
 
 /** What a point of the page offers an effect let go there: the things it would go to, and the element marked. */
 export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets: Target[]; el: Element; onMap: boolean } | null {
@@ -16,12 +27,13 @@ export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets
     // (In Presentation, a shot's graphics and changes go to the shot open, D239; anything else to the country under the
     // point, on the working map or the shot's preview.)
     if (store.mode === 'present' && (item?.folder === 'graphics' || item?.folder === 'transitions')) return { targets: store.shotId ? [{ kind: 'shot', id: store.shotId }] : [], el, onMap: true };
-    const id = countryAtPage(x, y);
-    return { targets: id ? [{ kind: 'entity', id }] : [], el, onMap: true };
+    // (D7002) A city, a person, an area, a line or a point under it that takes the effect, before the country it lies on.
+    const small = item && smallThingAt(x, y, item), id = small ? null : countryAtPage(x, y);
+    return { targets: small ? [small] : id ? [{ kind: 'entity', id }] : [], el, onMap: true };
   }
   if (d === 'looks') return { targets: chosenTargets(), el, onMap: false };
   const i = d.indexOf(':'), kind = d.slice(0, i), id = d.slice(i + 1);
-  if (kind === 'entity' || kind === 'group' || kind === 'layer' || kind === 'event') return { targets: [{ kind, id }], el, onMap: false };
+  if (kind === 'entity' || kind === 'group' || kind === 'layer' || kind === 'event' || kind === 'feature') return { targets: [{ kind, id }], el, onMap: false };
   return null;
 }
 
@@ -31,7 +43,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
   const src = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
   let ghost: HTMLDivElement | null = null;
   let marked: Element | null = null;
-  const mark = (el: Element | null) => { if (marked === el) return; marked?.classList.remove('drop-here'); marked = el; el?.classList.add('drop-here'); };
+  const mark = (el: Element | null) => { if (marked === el) return; marked?.classList.remove('effect-here'); marked = el; el?.classList.add('effect-here'); };
   const move = (e: PointerEvent) => {
     if (!ghost) {
       if (Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return;
@@ -61,10 +73,15 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     document.body.classList.remove('effect-dragging');
     mark(null);
     if (store.effectHover) store.set({ effectHover: null });
-    if (!e || !dragged) return;
+    if (!dragged) return;
+    // (Let go: no press of the card it was dragged from.)
+    const stop = (c: Event) => c.stopImmediatePropagation();
+    src.addEventListener('click', stop, { capture: true, once: true });
+    window.setTimeout(() => src.removeEventListener('click', stop, { capture: true }), 0);
+    if (!e) return;
     const t = dropTargetAt(e.clientX, e.clientY, item);
     if (!t) return;
-    if (!t.targets.length) { store.toast(t.onMap ? `Let “${item.name}” go over a country.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'refusal'); return; }
+    if (!t.targets.length) { store.toast(t.onMap ? `Let “${item.name}” go over a country, or a thing on the map that takes it.` : `Choose something first: “${item.name}” goes to what is chosen.`, 'refusal'); return; }
     const r = give(item, t.targets);
     store.toast(r.message, r.ok ? 'done' : 'refusal');
   };

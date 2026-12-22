@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { catalogue, FOLDERS, givesTo, receiversText, withEffect, borderWith, labelWith, filterItems } from '../src/render-engine/effects-catalogue.ts';
-import { EFFECT_KINDS, EFFECT_DEFAULTS, layerLookOf, countryLookOf } from '../src/render-engine/country-look.ts';
+import { EFFECT_KINDS, firstEffect, layerLookOf, countryLookOf } from '../src/render-engine/country-look.ts';
 import { DEFAULT_BORDER } from '../src/render-engine/border-look.ts';
 import { GRAPHIC_TEMPLATES } from '../src/presentation/graphic-style.ts';
 import { TRANSITION_LOOKS } from '../src/presentation/sequence.ts';
@@ -35,9 +35,10 @@ test('what each folder\'s effects are given to', () => {
   assert.equal(receiversText(first('countries')), 'a country, a group or a layer');
 });
 
-test('giving an effect: added to a look at its defaults (in the map\'s light where it takes one), laid on a border or a label', () => {
+test('giving an effect: added to a look as first given (in the map\'s light where it takes one), laid on a border or a label', () => {
   const l = withEffect(null, 'shadow');
-  assert.deepEqual(l, { elevation: 0, opacity: 1, effects: [{ ...EFFECT_DEFAULTS.shadow, light: 'map' }] });
+  assert.deepEqual(l, { elevation: 0, opacity: 1, effects: [firstEffect('shadow')] });
+  assert.deepEqual({ strong: (l.effects[0] as { strong?: true }).strong, light: (l.effects[0] as { light?: string }).light }, { strong: true, light: 'map' }, 'strong, and in the map\'s light');
   const two = withEffect(l, 'stroke');
   assert.deepEqual(two.effects.map((e) => e.kind), ['shadow', 'stroke'], 'at the end of the stack');
   assert.equal((two.effects[1] as { light?: string }).light, undefined, 'a stroke takes no light');
