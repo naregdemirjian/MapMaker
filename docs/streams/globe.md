@@ -32,7 +32,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   planet and an invented planet each have a program of their own, made when first needed, holding only what that
   world draws (14, 8 and 10 pictures of the 16). Nothing looks different: 58 of 60 pictures of the Earth and the
   real planets are the same dot for dot, the two others as stills. Heat follows.
-- 22 December 2026: **step 2 (heat) built** (D1008, D1009; the Windows check: D1010): the ground of a hot invented
+- 22 December 2026: **step 2 (heat) built and joined** (D1008 to D1010; the Windows check `globe` passed, the scene's
+  program there after 1.3 to 1.9 s instead of 3.7 to 6.6): the ground of a hot invented
   planet gives light of its own by its temperature (the Planet Studio's, by place, day and night, never hotter than
   its star can make it), through its air and into it; molten rock is dark, not bright paint; a setting "Heat glow"
   (off, True, to × 64; True by default). Pictures: `docs/research/globe/overhaul/step2/`. The Earth, the real planets

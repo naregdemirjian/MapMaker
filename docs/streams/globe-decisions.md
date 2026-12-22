@@ -3,6 +3,27 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1010. Step 2 on Windows: the globe is ready sooner (22 December 2026)
+
+**Why.** D1007 took the one program apart so that the start waits for less; the check on Windows says whether it does.
+
+**What** (`e2e/globe-direct3d.e2e.ts`). A step more: a planet whose ground glows, on its night side, drawn by the
+kind `hot` through Direct3D (lit with the glow, dark with it off). And **the check counts the globe's own picture**,
+without the buttons and the hint over it: the interface's new layout leaves the globe 410 dots of height in the
+runner's small window (542 before), and the hint lay over the little Sun whose glare is counted. Its limits are as
+they were.
+
+**Measured** (the workflow's `globe`, two runs of three; the first failed by that hint alone).
+| | the scene's program there | ready |
+|---|---|---|
+| Step 1 (three runs, one program for all) | 3.7, 6.3, 6.6 s | 3.7, 6.3, 6.6 s |
+| Now (two runs, the Earth's own) | 1.3, 1.9 s | 1.9, 6.1 s |
+
+What was waited for before was the program. In the run of 6.1 s it was a picture: the Earth's clouds took that
+machine 4 s to read (half a second in the others). No drawing lost, no error. Glowing ground: 39 % of the picture lit,
+1 % with the glow off. The first glowing planet stands settled 10 to 11 s after it is asked for there (its programs
+made, the picture drawn in software); "Preparing the picture…" meanwhile. On the user's card: not known.
+
 ### D1009. The ground under the glow, and the air as it is (22 December 2026)
 
 **Why.** D1008's glow lay on ground still painted as glowing rock and lit like sand: at true strength a tan ball.
