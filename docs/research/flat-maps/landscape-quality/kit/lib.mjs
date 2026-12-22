@@ -3,7 +3,7 @@ import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scr
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 export { wait };
-export async function open(port, name, out, start = 'Landscape', seed = null, size = null) {
+export async function open(port, name, out, start = 'Landscape', seed = null, size = null, kind = 'region') {
   mkdirSync(out, { recursive: true });
   const srv = await startServer(port, name), browser = await launch(), page = await newPage(browser, VIEWPORT);
   await page.goto(srv.base);
@@ -11,12 +11,12 @@ export async function open(port, name, out, start = 'Landscape', seed = null, si
   await page.getByTestId('project-new').click();
   await page.getByTestId('project-name').fill('Landscape test');
   await page.getByTestId('project-create').click();
-  await page.getByTestId('new-map-region').waitFor({ timeout: 60000 });
-  await page.getByTestId('new-map-region').check();
+  await page.getByTestId(`new-map-${kind}`).waitFor({ timeout: 60000 });
+  await page.getByTestId(`new-map-${kind}`).check();
   await wait(page, 300);
   // (A size of its own, in the form's unit: kilometres for a region.)
   if (size) { await page.getByTestId('new-map-width').fill(String(size[0])); await page.getByTestId('new-map-height').fill(String(size[1])); await wait(page, 200); }
-  await page.getByTestId('flat-starts').getByText(start, { exact: true }).click();
+  if (start) await page.getByTestId('flat-starts').getByText(start, { exact: true }).click();
   await wait(page, 500);
   await page.getByTestId('new-map-create').click();
   await wait(page, 6000);
