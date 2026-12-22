@@ -6,6 +6,7 @@ import { setEventChangeLook } from '../domain/change-look-commands.ts';
 import { wearLook } from '../domain/looks-store.ts';
 import { eventChange } from './look-samples.ts';
 import { store } from './store.ts';
+import { eventsChosen } from './change-stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { groupStyle } from '../domain/group-looks.ts';
@@ -40,7 +41,9 @@ export function chosenTargets(): Target[] {
     const ids = s.multi?.kind === 'entity' && s.multi.ids.includes(sel.id) ? s.multi.ids : [sel.id];
     return ids.map((id) => ({ kind: 'entity', id }));
   }
-  if (sel?.kind === 'group' || sel?.kind === 'layer' || sel?.kind === 'event' || sel?.kind === 'feature') return [{ kind: sel.kind, id: sel.id }];
+  // (D7005) Several areas, lines or points; several events, those that change a border.
+  if (sel?.kind === 'feature' || sel?.kind === 'event') { const ids = sel.kind === 'event' ? eventsChosen(s) : s.chosen('feature'); return (ids.length ? ids : [sel.id]).map((id) => ({ kind: sel.kind, id })); }
+  if (sel?.kind === 'group' || sel?.kind === 'layer') return [{ kind: sel.kind, id: sel.id }];
   if (s.mode === 'present' && s.shotId) return [{ kind: 'shot', id: s.shotId }];
   return [];
 }
@@ -99,6 +102,16 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
     if (item.folder !== 'countries' || !(DRAWING_EFFECTS as readonly string[]).includes(item.kind)) return { ok: false, message: 'A drawing takes a drop shadow or an outer glow.' };
     s.executeLooks((wd) => cmd.updateDrawing(wd, first.owner, first.id, { effects: [...d.effects, { ...EFFECT_DEFAULTS[item.kind as (typeof DRAWING_EFFECTS)[number]] }] }));
     return { ok: true, message: `${item.name} given to the drawing “${d.name}”.` };
+  }
+  // (D7005) Several, not all of them countries: each that takes it, in one step.
+  if (targets.length > 1 && targets.some((t) => bearer(t)) && (item.folder === 'countries' || item.folder === 'saved')) {
+    const lands = targets.flatMap((t) => (t.kind === 'entity' && isCountry(t.id) ? [t.id] : [])), others = targets.filter((t) => takesEffect(item, t)), n = lands.length + others.length;
+    if (!n) return { ok: false, message: `“${item.name}” does not work on ${targetsText(targets)}: a drop shadow, an outer glow or an outline does.` };
+    s.executeLooks((wd) => ({ label: `${n} things: ${item.name}`, result: undefined, diffs: [
+      ...(!lands.length ? [] : item.folder === 'saved' ? cmd.setCountriesLook(wd, lands, item.look, item.name).diffs : cmd.setCountriesOwnLooks(wd, lands.map((id) => [id, givenEffect(countryLookOf(cmd.entityStyle(wd.get('entity', id)).look), item.kind, wd.get('entity', id)?.color)] as [string, CountryLook]), item.name).diffs),
+      ...others.flatMap((t) => { const x = bearerOf(wd, t)!; return (item.folder === 'saved' ? setWorn(wd, x, item.name, () => wornable(item.look.effects, x.wearer)) : giveWorn(wd, x, item.kind, item.name)).diffs; }),
+    ] }));
+    return { ok: true, message: `${item.name} given to ${n === targets.length ? targetsText(targets) : `${n} of the ${targets.length} chosen: it does not work on the others`}.` };
   }
   const b = bearer(first);
   if (b) {
@@ -168,7 +181,12 @@ function giveNow(item: EffectItem, targets: Target[]): { ok: boolean; message: s
       if (first.kind === 'event') {
         // (D7004) One that changes no border takes no look: it would do nothing.
         if (s.engine && !eventChange(s.world!, s.engine, s.spaceId, first.id)) return { ok: false, message: 'This event changes no border of this map.' };
-        s.execute((wd) => (item.own ? wearLook(wd, item.own.id, [{ on: 'event', id: first.id }]) : setEventChangeLook(wd, first.id, { look: item.look, set: {} })));
+        const evs = targets.flatMap((t) => (t.kind === 'event' ? [t.id] : []));
+        s.execute((wd) => {
+          if (item.own) return wearLook(wd, item.own.id, evs.map((id) => ({ on: 'event' as const, id })));
+          const done = evs.map((id) => setEventChangeLook(wd, id, { look: item.look, set: {} }));
+          return done.length === 1 ? done[0] : { label: `${done.length} events: ${item.name}`, diffs: done.flatMap((r) => r.diffs), result: undefined };
+        });
         return done(`${item.name}: the changes of ${where} as they animate.`);
       }
       if (first.kind === 'shot' && item.own) { const { id } = item.own; s.execute((wd) => wearLook(wd, id, [{ on: 'shot', id: first.id }])); return done(`${item.name}: the changes in ${where} as they animate.`); }

@@ -17,6 +17,12 @@ export function shotsInOrder(w: World) {
 }
 export const settingsOf = (row: { settings: string } | null | undefined): ShotSettings | null => (row ? parseJSON<ShotSettings | null>(row.settings, null) : null);
 
+/** (present-32, D527) A shot stepped by its keys: a frame, with Shift a second; Home and End go to its ends. */
+export function stepShot(sh: ShotSettings, e: { key: string; shiftKey: boolean }): void {
+  const by = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? Math.max(1, Math.round(sh.fps)) : 1);
+  store.set({ shotFrame: e.key === 'Home' ? 0 : e.key === 'End' ? sh.frames - 1 : Math.max(0, Math.min(sh.frames - 1, store.shotFrame + by)), presentCamera: null, playing: false });
+}
+
 // ---- the shot last worked on (present-24)
 const LAST_KEY = (projectId: string) => `mapmaker.lastShot.${projectId}`;
 export function rememberShot(id: string | null): void {

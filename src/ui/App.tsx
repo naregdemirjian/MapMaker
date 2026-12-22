@@ -62,12 +62,12 @@ import { ZonesDialog } from './components/Reach.tsx';
 import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
-import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges } from './components/ContextMenu.tsx';
+import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked } from './components/ContextMenu.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
 import { giveKey } from './give-keys.ts';
-import { deleteShot } from './shot-actions.ts';
+import { deleteShot, stepShot } from './shot-actions.ts';
 import { StarWorkspace, StarShotsScreen, starFoldClass } from './star/StarWorkspace.tsx';
 import { AddStarsDialog } from './star/StarDialogs.tsx';
 import { ImportStarsDialog } from './star/ImportStars.tsx';
@@ -191,6 +191,8 @@ export function App() {
       },
       letGo: () => {
         if (!store.world || store.onStarMap || store.globeShown()) return;
+        // (D7005) Several designed together: back to the one.
+        if (store.pageNow() === 'looks' && store.multi && store.multi.ids.length > 1 && store.selection) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
         if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
       },
@@ -287,13 +289,7 @@ export function App() {
       // (present-32, D527) In Presentation the arrows step the shot a frame (with Shift, a second); Home and End go to its ends.
       if (store.mode === 'present' && store.shotId && !mod && !e.altKey && !store.pending && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
         const sh = currentShot();
-        if (sh) {
-          e.preventDefault();
-          const by = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? Math.max(1, Math.round(sh.fps)) : 1);
-          const f = e.key === 'Home' ? 0 : e.key === 'End' ? sh.frames - 1 : Math.max(0, Math.min(sh.frames - 1, store.shotFrame + by));
-          store.set({ shotFrame: f, presentCamera: null, playing: false });
-          return;
-        }
+        if (sh) { e.preventDefault(); stepShot(sh, e); return; }
       }
       // (present-23, D528) Delete (or Backspace) in Presentation: the shot chosen, at once; Undo brings it back.
       if ((e.key === 'Delete' || (e.key === 'Backspace' && !mod && !e.altKey)) && store.mode === 'present' && store.shotId && !store.pending && !store.selection) {
@@ -336,11 +332,11 @@ export function App() {
         // (On the story line, D379: the thing placed that is chosen. Only while the story line is what is seen and
         // nothing was chosen since, D497: before, Delete on another page, or after choosing an event in the Table,
         // removed the note chosen earlier, out of sight, and left what was chosen.)
-        const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change');
+        const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change'), shapes = store.chosen('feature');
         const story = page === 'timeline' && store.timelineView === 'story' && !store.selection && !store.multi;
         if (story && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
         // (No question asked, D376: undo brings it back.)
-        if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); }
+        if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
       }
     };
     // (input-34, D497) The mouse's Back and Forward side buttons: back after a jump to another page, and forward again.

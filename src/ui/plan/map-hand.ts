@@ -1,13 +1,14 @@
 // The hand on the map in Plan (D662, D668): a click writes there, a drag draws. A line from edge to edge of a country is a
 // border, a closed one a country, any other an arrow: judged while it is drawn, and said on the bottom line. A click on a
 // border takes it away, a click on a name changes it, a name dragged onto a country takes that country. All of it goes into
-// the note in hand, one step each; the project is never touched.
+// the note in hand, one step each; the project is never touched. (D671) It is the same hand on every kind of map, and on
+// the picture of a shot (picture.ts): where there are no countries to cut, it writes and draws arrows.
 import { useSyncExternalStore } from 'react';
 import { PALETTE } from '../../domain/commands.ts';
 import { landAround, landCutOff } from '../../domain/plan-land.ts';
 import { FREE, LEAST_PIECE, arrowOf, bowOf, judgeLine, nearLine, softened, type DrawnLine, type Pt, type Run } from '../../domain/plan-line.ts';
 import type { PlanBorder } from '../../domain/plan-map.ts';
-import { mapTouched, noteOf, planId, type PlanLand, type PlanMap } from '../../domain/plan.ts';
+import { mapTouched, noteOf, planId, type PlanLand, type PlanMap, type Spot } from '../../domain/plan.ts';
 import { lonLatToVec, type Vec3 } from '../../geo-kernel/vec.ts';
 import { lonLatToScreen, radiansPerPixel, rotatePoint, screenToLonLat, type View } from '../../render-engine/camera.ts';
 import { onTurnedLabel, type LabelStyle } from '../../render-engine/label-style.ts';
@@ -16,16 +17,17 @@ import { openMenu } from '../components/ContextMenu.tsx';
 import { store, type MenuItem } from '../store.ts';
 import { groundReady, groundSoon, isHere, lookAt, mapHere, plainMap, sheetsOf, type Frame, type Look } from './ground.ts';
 import { goesIn, mapIntoProject } from './into.ts';
+import { between, kept, type Picture } from './picture.ts';
 import { beforeNotes, changePlan, freshNote, placeNow, planBack, planNow, planSays } from './plan.ts';
 import { writeOn } from './turn.ts';
 
 /** What the hand can do on the map in view: everything; words and arrows (it has no countries); nothing (it is only looked at). */
 export type Can = 'countries' | 'words' | null;
 /** A box open for writing: words at a place, or a country's name. `at`: where it stands (a name: where no better place is found). */
-export interface Box { key: number; kind: 'word' | 'name'; id: string | null; at: [number, number]; was: string; text: string }
+export interface Box { key: number; kind: 'word' | 'name'; id: string | null; at: Spot; was: string; text: string }
 /** A name on its way to another country. */
 export interface Carried { id: string; lines: string[]; size: number; style: LabelStyle }
-interface Hand { can: Can; box: Box | null; carried: Carried | null }
+interface Hand { can: Can; moves?: Frame['moves']; box: Box | null; carried: Carried | null }
 
 let hand: Hand = { can: null, box: null, carried: null };
 const listeners = new Set<() => void>();
@@ -39,24 +41,23 @@ export function useHand<T>(part: (h: Hand) => T): T {
 
 /** What draws the hand's own things over the map (PlanOnMap): drawn again soon; drawn again at once, the map having been; the words of the note at a place. */
 export interface Over { soon: () => void; now: () => void; wordAt: (p: Pt) => string | null }
-let frame: Frame | null = null, over: Over | null = null, movedAt = 0;
+let frame: Frame | null = null, whose: unknown = null, over: Over | null = null, movedAt = 0;
 export function setOver(o: Over | null): void { over = o; }
-/** The map has been drawn (null: there is none the hand could be on). */
-export function planFrame(f: Frame | null): void {
-  if (!f && !frame) return;
-  if (f && f.view.key !== frame?.view.key) movedAt = performance.now();
-  frame = f;
-  const can: Can = !f ? null : plainMap()?.layer ? 'countries' : 'words';
-  if (can !== hand.can) put({ can });
+/** A map has been drawn (null: there is none the hand could be on). `who`: which one says so (one that goes after another came says nothing of that). */
+export function planFrame(f: Frame | null, who: unknown): void {
+  if (!f && (!frame || whose !== who)) return;
+  if (f && f.pic.key !== frame?.pic.key) movedAt = performance.now();
+  frame = f; whose = who;
+  const can: Can = !f ? null : f.opts && plainMap()?.layer ? 'countries' : 'words';
+  if (can !== hand.can || f?.moves !== hand.moves) put({ can, moves: f?.moves });
   if (!f) { act = null; lit = null; wants = ''; }
   over?.now();
 }
 export const frameNow = (): Frame | null => frame;
 const mapNow = (): PlanMap | null => mapHere(planNow()) ?? plainMap();
 /** The picture as the hand finds it (null: a map without countries). */
-function lookNow(): Look | null { const m = frame && mapNow(); return m && m.layer ? lookAt(frame!, m) : null; }
-const toLonLat = (p: Pt): [number, number] | null => (frame ? screenToLonLat(frame.view, p[0], p[1]) : null);
-const round = (p: [number, number]): [number, number] => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
+function lookNow(): Look | null { const m = frame?.opts && mapNow(); return m && m.layer ? lookAt(frame!, m) : null; }
+const toPlace = (p: Pt, by?: Spot): Spot | null => frame?.pic.at(p[0], p[1], by) ?? null;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What is under it.
@@ -68,21 +69,21 @@ function nameAt(look: Look, p: Pt): string | null {
 }
 /** A border under the hand, where it is seen (over the sea it is not). */
 function borderAt(look: Look, p: Pt): { a: string; b: string | null } | null {
-  const ll = toLonLat(p), got = ll && look.plan.borderAt(lonLatToVec(ll[0], ll[1]), 5 * radiansPerPixel(look.view));
+  const ll = toPlace(p), got = ll && look.plan.borderAt(lonLatToVec(ll[0], ll[1]), 5 * radiansPerPixel(look.view));
   if (!got) return null;
   let a = false, b = false;
   for (const r of [2, 5, 7]) for (let k = 0; k < 12; k++) { const o = look.at(p[0] + r * Math.cos((k * Math.PI) / 6), p[1] + r * Math.sin((k * Math.PI) / 6)); if (o === got.a) a = true; else if (o === (got.b ?? FREE)) b = true; }
   return a && b ? got : null;
 }
-/** An arrow's bow on the screen (null: part of it is on the far side of the planet). */
-export function bowOn(view: View, a: { from: [number, number]; bend: [number, number]; to: [number, number] }): { bow: Pt[]; bend: Pt } | null {
-  const [f, b, t] = [a.from, a.bend, a.to].map((q) => lonLatToScreen(view, q[0], q[1]));
-  return f && b && t ? { bow: bowOf(f, b, t), bend: b } : null;
+/** An arrow's bow on the screen (null: part of it is out of sight, on the far side of the planet). */
+export function bowOn(pic: Picture, a: { from: Spot; bend: Spot; to: Spot }): Pt[] | null {
+  const [f, b, t] = [a.from, a.bend, a.to].map((q) => pic.on(q));
+  return f && b && t ? bowOf(f, b, t) : null;
 }
 function arrowAt(p: Pt): string | null {
-  const v = frame?.view, m = mapNow();
+  const v = frame?.pic, m = mapNow();
   if (!v || !m) return null;
-  return [...m.arrows].reverse().find((a) => { const on = bowOn(v, a); return !!on && nearLine(on.bow, p[0], p[1]) <= 6; })?.id ?? null;
+  return [...m.arrows].reverse().find((a) => { const bow = bowOn(v, a); return !!bow && nearLine(bow, p[0], p[1]) <= 6; })?.id ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -116,7 +117,7 @@ function landWithin(look: Look, ring: Pt[]): boolean {
 }
 /** What the line drawn is, on this picture. */
 function judged(line: Pt[], sure = false): DrawnLine {
-  const look = lookNow(), far = frame ? Math.max(frame.view.width, frame.view.height) : 0;
+  const look = lookNow(), far = frame ? Math.max(frame.pic.width, frame.pic.height) : 0;
   const k = judgeLine(line, look?.at ?? (() => ''), { sure, far });
   return k.kind !== 'ring' || (look && landWithin(look, k.line)) ? k : { kind: 'arrow', line };
 }
@@ -125,7 +126,7 @@ function cutIn(k: DrawnLine): { lands: PlanLand[]; made: string[] } | null {
   const look = lookNow();
   if (!look || (k.kind !== 'border' && k.kind !== 'ring')) return null;
   const px = radiansPerPixel(look.view), snap = Math.max(5e-9, 2 * px);
-  const places = (l: Pt[]): Vec3[] | null => { const out: Vec3[] = []; for (const q of l) { const ll = toLonLat(q); if (!ll) return null; out.push(lonLatToVec(ll[0], ll[1])); } return out; };
+  const places = (l: Pt[]): Vec3[] | null => { const out: Vec3[] = []; for (const q of l) { const ll = toPlace(q); if (!ll) return null; out.push(lonLatToVec(ll[0], ll[1])); } return out; };
   if (k.kind === 'ring') {
     const loops = splitLoops(simplify([...k.line, k.line[0]], 0.25).slice(0, -1)).map((l) => places(orientInteriorLeft(l)));
     return loops.length && loops.every((l) => l) ? look.plan.ring(loops as Vec3[][], snap) : null;
@@ -139,14 +140,14 @@ function cutIn(k: DrawnLine): { lands: PlanLand[]; made: string[] } | null {
 }
 /** What a line cuts off of the land of no one, or of a country that holds the sea too: found on the picture. */
 function cutOff(look: Look, who: string | null, line: Pt[], runs: Run[], snap: number): { lands: PlanLand[]; made: string[] } | null {
-  const { from, to } = runs[0], q = line[(from + to) >> 1], mid = toLonLat([Math.round(q[0]), Math.round(q[1])]), sheets = mid && sheetsOf(look, who, mid), on = sheets && onFirst(look, sheets.view(0), line);
+  const { from, to } = runs[0], q = line[(from + to) >> 1], mid = toPlace([Math.round(q[0]), Math.round(q[1])]), sheets = mid && sheetsOf(look, who, mid), on = sheets && onFirst(look, sheets.view(0), line);
   return on && carved(look, who, sheets!, landCutOff(sheets!.at, on, runs, LEAST_PIECE), snap);
 }
 /** Some places of the picture on the first sheet: the picture itself but on a globe. */
 function onFirst(look: Look, first: View, line: Pt[]): Pt[] | null {
   if (first === look.view) return line;
   const out: Pt[] = [];
-  for (const q of line) { const ll = toLonLat(q), p = ll && lonLatToScreen(first, ll[0], ll[1]); if (!p) return null; out.push(p); }
+  for (const q of line) { const ll = toPlace(q), p = ll && lonLatToScreen(first, ll[0], ll[1]); if (!p) return null; out.push(p); }
   return out;
 }
 function carved(look: Look, who: string | null, sheets: NonNullable<ReturnType<typeof sheetsOf>>, found: Pt[][][] | null, snap: number): { lands: PlanLand[]; made: string[] } | null {
@@ -164,7 +165,7 @@ function loopsOf(r: Pt[]): Pt[][] {
 }
 /** The land of no one round a place: a new country, all of it. */
 function claim(p: Pt): string | null {
-  const look = lookNow(), at = toLonLat([Math.round(p[0]), Math.round(p[1])]), sheets = look && at && sheetsOf(look, null, at), on = sheets && onFirst(look, sheets.view(0), [p]);
+  const look = lookNow(), at = toPlace([Math.round(p[0]), Math.round(p[1])]), sheets = look && at && sheetsOf(look, null, at), on = sheets && onFirst(look, sheets.view(0), [p]);
   const got = on && carved(look, null, sheets!, landAround(sheets!.at, on[0]), Math.max(5e-9, 2 * radiansPerPixel(look.view)));
   if (got) withLands('border', got.lands);
   return got ? got.made[0] : null;
@@ -175,20 +176,21 @@ function draw(k: DrawnLine, line: Pt[], arrow?: string): boolean {
   const got = cutIn(k);
   if (!got) return false;
   changeMap('border', (m) => ({ ...m, lands: got.lands, ...(arrow ? { arrows: m.arrows.filter((a) => a.id !== arrow) } : {}) }));
-  drawn = { step: planNow().line, line, view: frame!.view.key };
-  nameIt(got.made[0], toLonLat(k.kind === 'none' ? line[0] : k.line[k.line.length >> 1]) ?? [0, 0]);
+  drawn = { step: planNow().line, line, view: frame!.pic.key };
+  nameIt(got.made[0], toPlace(k.kind === 'none' ? line[0] : k.line[k.line.length >> 1]) ?? [0, 0]);
   return true;
 }
 function drawArrow(line: Pt[]): void {
-  const { from, bend, to } = arrowOf(line), [f, b, t] = [from, bend, to].map(toLonLat);
+  const { from, bend, to } = arrowOf(line), f = toPlace(from), t = f && (toPlace(to) ?? toPlace(to, f)), b = f && t && toPlace(bend, between(f, t));
   if (!f || !b || !t) return;
-  const raw = simplify(line, 0.5).map(toLonLat).filter((q): q is [number, number] => !!q).flatMap(round);
-  changeMap('arrow', (m) => ({ ...m, arrows: [...m.arrows, { id: planId('a'), from: round(f), bend: round(b), to: round(t), raw }] }));
+  // (The line itself, too, on the maps where it may be made a border by hand.)
+  const raw = f.length === 2 && !plainMap()?.shot ? simplify(line, 0.5).map((q) => toPlace(q)).filter((q): q is Spot => !!q).flatMap(kept) : [];
+  changeMap('arrow', (m) => ({ ...m, arrows: [...m.arrows, { id: planId('a'), from: kept(f), bend: kept(b), to: kept(t), raw }] }));
 }
 /** An arrow made a border by hand: its ends go straight on to the edge, however far. */
 function toBorder(id: string): void {
-  const a = mapNow()?.arrows.find((x) => x.id === id), v = frame?.view;
-  const line = a && v ? Array.from({ length: a.raw.length >> 1 }, (_, i) => lonLatToScreen(v, a.raw[2 * i], a.raw[2 * i + 1])).filter((q): q is Pt => !!q) : [];
+  const a = mapNow()?.arrows.find((x) => x.id === id), v = frame?.pic;
+  const line = a && v ? Array.from({ length: a.raw.length >> 1 }, (_, i) => v.on([a.raw[2 * i], a.raw[2 * i + 1]])).filter((q): q is Pt => !!q) : [];
   if (line.length < 2 || !draw(judged(line, true), line, id)) planSays('It crosses no country from edge to edge');
 }
 /** The last border made an arrow by hand. */
@@ -203,14 +205,14 @@ let boxes = 0;
 /** Is the box open as it was opened, nothing written in it? (Ctrl+Z is then for what was done before it.) */
 export const boxUntouched = (): boolean => !!hand.box && hand.box.text === hand.box.was;
 beforeNotes(() => shut());
-function openBox(kind: Box['kind'], id: string | null, at: [number, number], was: string): void {
+function openBox(kind: Box['kind'], id: string | null, at: Spot, was: string): void {
   shut();
   put({ box: { key: ++boxes, kind, id, at, was, text: was } });
   planSays(kind === 'word' ? 'Write · Enter: done' : 'Its name · Enter: done');
 }
-const writeAt = (at: [number, number]): void => openBox('word', null, at, '');
+const writeAt = (at: Spot): void => openBox('word', null, at, '');
 function writeAgain(id: string): void { const w = mapNow()?.words.find((x) => x.id === id); if (w) openBox('word', id, w.at, w.text); }
-function nameIt(id: string, at: [number, number]): void { openBox('name', id, at, lookNow()?.plan.name(id) ?? ''); }
+function nameIt(id: string, at: Spot): void { openBox('name', id, at, lookNow()?.plan.name(id) ?? ''); }
 /** (The box's own: what is written in it now.) */
 export function written(text: string): void { if (hand.box) hand.box.text = text; }
 /** The open box closed: what was written is kept, or it is as it was before. Words with nothing in them are gone. */
@@ -222,7 +224,7 @@ export function shut(keep = true): void {
   const text = (keep ? b.text : b.was).replace(/\s+$/, '').replace(/^\s*\n/, '');
   if (text === b.was) return;
   if (b.kind === 'name') land('name', b.id!, { name: text.trim() });
-  else if (b.id === null) changeMap('word', (m) => ({ ...m, words: [...m.words, { id: planId('w'), at: round(b.at), text }] }));
+  else if (b.id === null) changeMap('word', (m) => ({ ...m, words: [...m.words, { id: planId('w'), at: kept(b.at), text }] }));
   else changeMap('word', (m) => ({ ...m, words: text ? m.words.map((w) => (w.id === b.id ? { ...w, text } : w)) : m.words.filter((w) => w.id !== b.id) }));
 }
 
@@ -249,18 +251,22 @@ export const drawing = (): boolean => !!act?.far;
 /** The look of the pointer over the map. */
 export const cursorNow = (): string => (act?.far && act.name ? 'grabbing' : wants || 'crosshair');
 /** Where words are now: the ones being dragged under the hand. */
-export function wordAt(id: string, at: [number, number]): Pt | null {
-  const p = frame && lonLatToScreen(frame.view, at[0], at[1]);
+export function wordAt(id: string, at: Spot): Pt | null {
+  const p = frame && frame.pic.on(at);
   return p && act?.far && act.word === id ? [p[0] + act.now[0] - act.from[0], p[1] + act.now[1] - act.from[1]] : p;
 }
 export const carriedAt = (): Pt | null => act?.now ?? null;
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+/** Does this press ask for the menu (if the mouse does not move)? The right button; on a Mac the left one with Ctrl, too. */
+export const asksMenu = (e: { button: number; ctrlKey: boolean }): boolean => e.button === 2 || (e.button === 0 && e.ctrlKey && /mac/i.test(navigator.platform));
 /** Pressed (the left button) on the map. */
 export function handDown(p: Pt): void {
   const shuts = !!hand.box, word = over?.wordAt(p) ?? null;
   shut();
+  // (Beside the picture, or in the sky round the globe: there is no place to write on.)
+  if (!word && hand.can === 'words' && !toPlace(p)) return;
   const look = word ? null : lookNow();
   act = { from: p, now: p, far: false, shuts, line: [p], is: { kind: 'none' }, word, name: look && nameAt(look, p), onto: null };
 }
@@ -295,12 +301,12 @@ export function handUp(p: Pt): void {
   act = null;
   if (hand.carried) put({ carried: null });
   light(null); planSays(null);
-  const at = toLonLat(p), look = a.word ? null : lookNow();
+  const at = toPlace(p), look = a.word ? null : lookNow();
   if (a.word) {
     if (!a.far) writeAgain(a.word);
     else {
-      const w = mapNow()?.words.find((x) => x.id === a.word), q = w && frame && lonLatToScreen(frame.view, w.at[0], w.at[1]), to = q && toLonLat([q[0] + p[0] - a.from[0], q[1] + p[1] - a.from[1]]);
-      if (to) changeMap('word', (m) => ({ ...m, words: m.words.map((x) => (x.id === a.word ? { ...x, at: round(to) } : x)) }));
+      const w = mapNow()?.words.find((x) => x.id === a.word), q = w && frame?.pic.on(w.at), to = q && toPlace([q[0] + p[0] - a.from[0], q[1] + p[1] - a.from[1]]);
+      if (to) changeMap('word', (m) => ({ ...m, words: m.words.map((x) => (x.id === a.word ? { ...x, at: kept(to) } : x)) }));
       writeOn();
     }
   } else if (a.name) {
@@ -330,6 +336,7 @@ function hover(p: Pt): void {
   if (performance.now() - movedAt < 150) return;
   if (hand.can === 'countries' && !groundReady()) { groundSoon(); return; }
   if (over?.wordAt(p)) { wants = 'pointer'; light(null); planSays('Click: change the words · Drag: move them · Right click: more'); return; }
+  if (!toPlace(p)) { wants = 'default'; light(null); planSays(null); return; }
   const look = lookNow(), name = look && nameAt(look, p), arrow = name ? null : arrowAt(p), border = name || arrow || !look ? null : borderAt(look, p);
   light(arrow ? { kind: 'arrow', key: `a|${arrow}`, id: arrow } : border && look ? litBorder(look, border) : null);
   if (name || arrow || border) wants = 'pointer';
@@ -361,12 +368,12 @@ export function handMenu(e: { clientX: number; clientY: number; preventDefault: 
     ]);
     return;
   }
-  const at = toLonLat(p), look = lookNow(), arrow = arrowAt(p), border = arrow || !look ? null : borderAt(look, p), items: MenuItem[] = [];
+  const at = toPlace(p), look = lookNow(), arrow = arrowAt(p), border = arrow || !look ? null : borderAt(look, p), items: MenuItem[] = [];
   if (arrow) items.push(
     ...(look ? [{ label: 'Make it a border', run: () => toBorder(arrow), testId: 'plan-to-border' }] : []),
     { label: 'Remove the arrow', run: done(() => changeMap('arrow', (x) => ({ ...x, arrows: x.arrows.filter((a) => a.id !== arrow) }))), testId: 'plan-arrow-remove' }, 'divider');
   else if (border) {
-    const last = drawn && drawn.step === planNow().line && drawn.view === frame.view.key ? drawn.line : null;
+    const last = drawn && drawn.step === planNow().line && drawn.view === frame.pic.key ? drawn.line : null;
     if (last) items.push({ label: 'Make it an arrow', run: () => toArrow(last), testId: 'plan-to-arrow' });
     items.push({ label: 'Remove this border', run: () => join(look!, border), testId: 'plan-border-remove' }, 'divider');
   }
@@ -380,7 +387,8 @@ export function handMenu(e: { clientX: number; clientY: number; preventDefault: 
   if (own && goesIn()) items.push('divider', { label: 'Put into the project', run: () => mapIntoProject(), testId: 'plan-into' });
   if (look && !m.coasts) items.push('divider', { label: 'Coasts only', run: done(() => changeMap('coasts', (x) => ({ ...x, coasts: true, lands: [] }))), testId: 'plan-coasts' });
   if (own) items.push(...(look && !m.coasts ? [] : ['divider' as const]), { label: 'As in the project again', run: done(() => changeMap('again', (x) => ({ ...x, coasts: undefined, lands: [], words: [], arrows: [] }))), testId: 'plan-again' });
-  openMenu(e, items);
+  while (items[0] === 'divider') items.shift();
+  if (items.length) openMenu(e, items);
 }
 
 /** The line as it is seen while it is drawn (its trembling taken out). */

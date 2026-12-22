@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import type { PlanBorder } from '../../domain/plan-map.ts';
 import { mapTouched, noteOf, type PlanMap, type PlanNote } from '../../domain/plan.ts';
 import { store } from '../store.ts';
-import { groundReady, viewOf } from './ground.ts';
+import { groundReady, sameMap, viewOf } from './ground.ts';
 import { planNow, type PlanNow } from './plan.ts';
 import { onTurn, planning } from './turn.ts';
 
@@ -29,7 +29,7 @@ export function guide(to = !on): void {
 const last = new Map<string | null, string>();
 /** The map that guides on the map and the timeline in view, whatever the date: of the note in hand; where that has none here, of the one before it that had, or of the newest that has. */
 export function guideMap(p: PlanNow): PlanMap | null {
-  const here = (n: PlanNote | undefined): boolean => !!n?.map && n.map.space === store.spaceId && (n.map.branch || store.branch) === store.branch && mapTouched(n.map);
+  const here = (n: PlanNote | undefined): boolean => !!n?.map && sameMap(n.map) && mapTouched(n.map);
   const n = [noteOf(p.book, p.at), noteOf(p.book, last.get(p.key) ?? null), ...p.book.notes.slice().reverse()].find(here);
   if (n) last.set(p.key, n.id);
   return n?.map ?? null;

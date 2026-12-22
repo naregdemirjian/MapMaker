@@ -3,12 +3,17 @@
 import { within, type Sheet } from '../../domain/plan-land.ts';
 import { FREE, type LandAt, type Pt } from '../../domain/plan-line.ts';
 import { PlanGround, changesLand, type OnLand, type PlanView } from '../../domain/plan-map.ts';
-import { noteOf, type PlanMap } from '../../domain/plan.ts';
+import { noteOf, type PlanMap, type PlanShot } from '../../domain/plan.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { lonLatToScreen, makeView, screenToLonLat, type Camera, type View } from '../../render-engine/camera.ts';
 import { coverOf, type RenderOptions } from '../../render-engine/map-renderer.ts';
+import { timeAt } from '../../presentation/sequence.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
+import { isStarMap } from '../../world-model/star-map.ts';
+import type { GlobeSettings } from '../../globe3d/settings.ts';
+import { globeUi, setGlobe } from '../globe-state.ts';
 import { store } from '../store.ts';
+import type { Picture } from './picture.ts';
 import type { PlanNow } from './plan.ts';
 import { planning } from './turn.ts';
 
@@ -40,19 +45,41 @@ export function forgetGround(): void { grounds = []; plain = null; look = null; 
 // ---------------------------------------------------------------------------------------------------------------------
 // The map of a note, where it is the one in view.
 
-/** Is a note's map of the map, the timeline and the date in view? */
-export const isHere = (m: PlanMap | undefined): m is PlanMap => !!m && m.space === store.spaceId && (m.branch || store.branch) === store.branch && m.day === store.time.day && m.ms === store.time.ms;
+/** The shot open in Presentation, and its frame (null: none, or another room): its picture is what is planned on there, not the map. */
+export const shotNow = (): PlanShot | null => (store.mode === 'present' && store.shotId && store.world?.get('sequence', store.shotId) ? { id: store.shotId, frame: store.shotFrame } : null);
+/** How the map in view is seen, where its places hang on that ('': they do not): a solar system's orbits true to scale, compressed or side by side, or one of its planets as a globe. */
+export function seenAs(): string {
+  const space = store.world?.get('map_space', store.spaceId), st = space?.kind === 'space' ? store.seenSpace(space) : null;
+  if (st?.catalogue !== 'solar') return '';
+  return store.globeShown() ? `globe/${globeUi().settings.world}` : st.layout === 'side-by-side' ? 'row' : st.scale === 'true' ? 'true' : 'compressed';
+}
+/** The map in view seen so (all of it kept on this computer: nothing of the project changes). */
+export function seeAs(as: string): void {
+  const s = store, id = s.spaceId, now = seenAs();
+  if (!now || !as || as === now || s.mode !== 'world') return;
+  if (as.startsWith('globe/')) { if (!s.globeShown()) s.chooseView('globe'); setGlobe({ world: as.slice(6) as GlobeSettings['world'] }); return; }
+  if (s.globeShown() || (as === 'row') !== (now === 'row')) s.chooseView(as === 'row' ? 'row' : 'orbits');
+  if (as !== 'row') s.chooseSolarScale(id, as === 'true' ? 'true' : 'compressed');
+}
+/** Is a note's map of the map and the timeline in view, seen in the same way (or of the shot open)? */
+export const sameMap = (m: PlanMap): boolean => {
+  const shot = shotNow();
+  return m.shot || shot ? m.shot?.id === shot?.id : m.space === store.spaceId && (m.branch || store.branch) === store.branch && (m.as ?? '') === seenAs();
+};
+/** ... and of the date in view, too? (A shot's picture is planned on as a whole, whichever frame is seen.) */
+export const isHere = (m: PlanMap | undefined): m is PlanMap => !!m && sameMap(m) && (!!m.shot || (m.day === store.time.day && m.ms === store.time.ms));
 /** The map of the note in hand, where it is the one in view. */
 export function mapHere(p: PlanNow): PlanMap | null { const m = noteOf(p.book, p.at)?.map; return isHere(m) ? m : null; }
 
 let plain: { key: string; map: PlanMap } | null = null;
 /** The map in view with nothing done to it (null: no date, or no map). Its countries are those of the layer worked on, or of the lowest one seen; '' where it has none. */
 export function plainMap(): PlanMap | null {
-  const s = store, w = s.world, t = s.time;
-  if (!w?.get('map_space', s.spaceId) || !Number.isFinite(t.day)) return null;
-  const layers = w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order);
-  const layer = (layers.find((l) => l.id === s.layerId) ?? layers[0])?.id ?? '', key = `${s.projectId}|${s.spaceId}|${s.branch}|${layer}|${t.day}|${t.ms}`;
-  if (plain?.key !== key) plain = { key, map: { space: s.spaceId, branch: s.branch, layer, day: t.day, ms: t.ms, lands: [], words: [], arrows: [] } };
+  const s = store, w = s.world, shot = shotNow(), set = shot && s.openShot()?.settings, t = set ? timeAt(set, shot.frame) : s.time, space = set ? set.spaceId : s.spaceId, sp = w?.get('map_space', space);
+  if (!sp || !Number.isFinite(t.day)) return null;
+  // (A star map's borders are worked out from its stars: they are not cut with a line.)
+  const layers = shot || isStarMap(sp) ? [] : w!.all('layer').filter((l) => l.space_id === space && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order);
+  const layer = (layers.find((l) => l.id === s.layerId) ?? layers[0])?.id ?? '', as = shot ? '' : seenAs(), key = `${s.projectId}|${space}|${s.branch}|${layer}|${t.day}|${t.ms}|${as}|${shot ? `${shot.id}|${shot.frame}` : ''}`;
+  if (plain?.key !== key) plain = { key, map: { space, branch: set?.branch ?? s.branch, layer, day: t.day, ms: t.ms, ...(shot ? { shot } : {}), ...(as ? { as } : {}), lands: [], words: [], arrows: [] } };
   return plain.map;
 }
 /** Who holds what on a map (null: it has no countries). */
@@ -70,8 +97,8 @@ export function countriesOf(map: PlanMap | null): PlanView | null {
 // ---------------------------------------------------------------------------------------------------------------------
 // What lies under a place of the picture.
 
-/** The picture last drawn. */
-export interface Frame { view: View; opts: RenderOptions }
+/** The picture last drawn: where its places are; and, where it has countries to cut, the view and what it was drawn with. */
+export interface Frame { pic: Picture; view?: View; opts?: RenderOptions; /** The right button turns the view, or (a shot's picture) nothing moves; else it moves the map. */ moves?: 'turns' | 'still' }
 /** The picture as the hand finds it: whose land lies under a pixel. */
 export interface Look {
   view: View; opts: RenderOptions; plan: PlanView;
@@ -89,8 +116,8 @@ let look: { key: string; plan: PlanView; look: Look } | null = null;
 let masks: { key: string; canvas: OffscreenCanvas | null; cover: Uint8Array | null } | null = null;
 
 export function lookAt({ view, opts }: Frame, map: PlanMap): Look | null {
-  const plan = viewOf(map);
-  if (!plan) return null;
+  const plan = view && opts ? viewOf(map) : null;
+  if (!plan || !view || !opts) return null;
   const t = opts.terrain, W = Math.round(view.width), H = Math.round(view.height);
   // (Countries set to cover the sea are seen there: every place counts as land.)
   const whole = parseJSON<{ clipToLand?: boolean }>(store.world!.get('layer', map.layer)!.style, {}).clipToLand === false;
@@ -133,7 +160,7 @@ const WIDER = 2, WIDE = 1200;
  * place of each of them is. (None: the map has no coasts.) `known`: a place that is held so. (On a globe the first sheet
  * is a flat one round it.)
  */
-export function sheetsOf({ view, opts, plan, onLand, cover }: Look, who: string | null, known: [number, number]): { at: (n: number) => Sheet | null; view: (n: number) => View } | null {
+export function sheetsOf({ view, opts, plan, onLand, cover }: Look, who: string | null, known: readonly number[]): { at: (n: number) => Sheet | null; view: (n: number) => View } | null {
   const globe = view.camera.projection === 'globe';
   if (!onLand || (!cover && !globe)) return null;
   const rim = plan.rimOf(who);
