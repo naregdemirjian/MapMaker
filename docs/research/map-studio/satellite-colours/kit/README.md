@@ -91,3 +91,27 @@ python3 -I $K/pack_tiles.py $W $W/parts data/terrain/mapcolour   # the 32 tiles 
 - `planets.e2e.ts`: a quick and a simulated planet in the app, the present satellite colours beside the new choice.
 - `year_green.py` (D4007): the year's mean greenness as a share of the green season's, for farmland (run before
   `build_world_layer1.py`, which then writes `year.u8`). `pack_woods.py`: the woods' share at 2.4 km, 32 grey tiles.
+
+## An invented planet close in (`pictures/planets/`, D4009)
+
+Twenty minutes for the planet, then a minute or two a view; one run at a time (a planet's land in detail is heavy).
+
+```sh
+W=<scratch folder>; K=docs/research/map-studio/satellite-colours/kit
+node scripts/build.mjs
+cp $K/planet-close.e2e.ts e2e/_planet-close.e2e.ts       # (never committed there)
+SEED=11 KEEP=$W/kept11 DUMP=$W/dump11 OUT=$W/now node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts
+VIEWS='[["world",0,0,0],["continent",8,22,3],["range",-81.5,-22.5,5.3],["coast",-77.5,-20.5,5.8],["edge",-21,-41,4.5],["south",39.8,-47.2,5.3],["crest",-79,-23,7],["close",-79,-23,8.5],["massif",-0.7,23.2,5.3]]'
+SEED=11 KEEP=$W/kept11 OUT=$W/now VIEWS="$VIEWS" TIMES=1 node --disable-warning=ExperimentalWarning e2e/_planet-close.e2e.ts
+python3 -I $K/planet_sheets.py $W/now $W/before docs/research/map-studio/satellite-colours/pictures/planets
+```
+
+- `planet-close.e2e.ts` makes a simulated planet with its land in detail (Standard), keeps the project in `KEEP` and
+  opens it again in later runs; it photographs the places of `VIEWS` (name, longitude, latitude, zoom) in each colour
+  choice (`LOOKS`), waiting for the planet's whole picture and for the close-in colours. `DUMP` writes the planet's
+  heights and climate, to choose places from; `PAINT='[lon, lat]'` paints land by hand there and photographs it.
+- `$W/before`: the same views from the app as it was before D4009 (a copy of the repository at b96e9286, built, run
+  with `WHOLE=0 LOOKS=mapcolour`).
+- `planet_sheets.py`: nine full-size pictures (under 1 MB) and three sheets of three columns.
+- The second planet (`sheet-4`): `SEED=23`, the places
+  `[["world",0,0,0],["range",-34,39.5,5.3],["equator",-8.4,-9,5.3],["east",27,3,5.3]]`.

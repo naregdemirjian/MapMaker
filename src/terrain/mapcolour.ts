@@ -72,8 +72,11 @@ export function woodsColour(l: LandAt, out: Float32Array | number[], o = 0): voi
   }
 }
 
-/** The open land's colour at a place: the bare ground and what grows on it short of woods; no snow. Into `out` from `o`. */
-export function openColour(l: LandAt, out: Float32Array | number[], o = 0): void {
+/**
+ * The open land's colour at a place: the bare ground and what grows on it short of woods; no snow. Into `out` from `o`.
+ * (D4009: `plantsOut`, if given, takes the colour of what grows there alone, before the bare ground shows through.)
+ */
+export function openColour(l: LandAt, out: Float32Array | number[], o = 0, plantsOut?: number[]): void {
   const P = MAP_COLOURS, dn = l.plants, cold = 1 - ss(l.temp, -7, 3);
   groundColour(l.bareR, l.bareG, l.bareB, cold, ground);
   const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6;
@@ -90,6 +93,7 @@ export function openColour(l: LandAt, out: Float32Array | number[], o = 0): void
       + l.crop * (dry + (P.crop[q] - dry) * cropT) + l.mosaic * (dry + (P.crop[q] - dry) * cropT + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * (P.woodsav[q] + (P.taiga[q] - P.woodsav[q]) * north)) / wsum;
     low = steppe + (low - steppe) * open;
     low += (P.tundra[q] - low) * cold * 0.9;
+    if (plantsOut) plantsOut[q] = low;
     out[o + q] = ground[q] + (low - ground[q]) * veg;
   }
 }
@@ -132,7 +136,8 @@ export const roughTemp = (lat: number, height: number): number => 27 - 0.0082 * 
 /** How moist the land is (0 dry to 1 wet) from a year's rain and snow (mm) and its mean temperature (°C): the rain against what the warmth takes back. */
 export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp((-0.75 * Math.max(0, rainMm)) / (200 + 42 * Math.max(-4, temp)));
 
-const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
+/** An invented planet's bare ground where it is warm and where it is cold (its tone before it is brought into the band of lightness). */
+export const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
 /**
  * What the land is at a place of a climate: its warmth (°C, a year's mean) and its moisture (0 dry to 1 wet, as the
  * quick planets count it). One kind gives way to the next by degrees: desert to scrub to steppe or savanna to woods as
