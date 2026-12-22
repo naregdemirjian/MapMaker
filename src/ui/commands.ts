@@ -25,7 +25,7 @@ import { Api } from './api.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
 import { createShot, wholeHistoryShot, duplicateShot, deleteShot, shotsInOrder, chooseShot } from './shot-actions.ts';
-import { copyLook, pasteLook, lookCopied, framable, frameThing, designNext } from './looks-stage.ts';
+import { copyLook, pasteLook, lookCopied, copyThing, pasteThing, lookThing, framable, frameThing, designNext } from './looks-stage.ts';
 import { arrangementsOf, applyArrangement, keepArrangementAsked } from './shell/arrangements.ts';
 import { sideColumn } from './shell/Dock.tsx';
 
@@ -170,8 +170,8 @@ export const COMMANDS: Command[] = [
   { id: 'merge', name: 'Merge countries…', nameNow: (s) => (space(s)?.kind === 'plane' ? 'Merge districts…' : 'Merge countries…'), enabled: (s) => world(s) && politicalChosen(s).length >= 2, run: (s) => s.set({ dialog: 'merge', mergeIds: politicalChosen(s) }) },
   { id: 'design', name: 'Looks of what is chosen…', shortcut: 'Ctrl+D', enabled: (s) => !!s.selection, run: (s) => s.design() },
   // (D533, looks-11, -63, -90) The look copied and pasted; on the Looks page, Alone, the framing, the next country.
-  { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && politicalChosen(s).length > 0, run: (s) => { copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
-  { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && politicalChosen(s).length > 0 && !!lookCopied(), run: (s) => { pasteLook(politicalChosen(s)); } },
+  { id: 'copy-look', name: 'Copy look', shortcut: 'Ctrl+Alt+C', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)), run: (s) => { if (lookThing(s)) copyThing(); else copyLook(s.selection?.kind === 'entity' ? s.selection.id : politicalChosen(s)[0]); s.notify(); } },
+  { id: 'paste-look', name: 'Paste look', shortcut: 'Ctrl+Alt+V', enabled: (s) => world(s) && (politicalChosen(s).length > 0 || !!lookThing(s)) && !!lookCopied(), run: (s) => { if (lookThing(s)) pasteThing(); else pasteLook(politicalChosen(s)); } },
   { id: 'stage-alone', name: 'Alone, or on the map', shortcut: 'A', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: (s) => s.set({ stageAlone: !s.stageAlone }) },
   { id: 'stage-frame', name: 'Frame what is designed', shortcut: 'F', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world && framable(s.world, s.selection), run: () => { frameThing('middle'); } },
   { id: 'design-next', name: 'Looks of the next country', shortcut: ']', visible: (s) => s.pageNow() === 'looks', enabled: (s) => !!s.world, run: () => designNext(1) },

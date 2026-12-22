@@ -1,9 +1,10 @@
 // The fields of the Looks panel (D7001): each setting one line, its name at the left, its control beside it; a slider
 // with its number to type; a row of ready-made pictures, shown on the map while the pointer rests on one; the rare
 // settings folded behind More.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { store } from '../store.ts';
 import { NumberField } from '../inputs.tsx';
+import type { EffectItem } from '../../render-engine/effects-catalogue.ts';
 import { editLook, wouldBe, type LookChange } from '../look-edit.ts';
 
 /** One setting: its name, and its control. */
@@ -52,18 +53,18 @@ export function More({ id, words, children }: { id: string; words: string; child
 /** A small heading over a few settings. */
 export const Head = ({ children }: { children: ReactNode }) => <div className="lk-head">{children}</div>;
 
-/** A ready-made look: its name, its picture, and what it does (`edit`, shown on the map before it is pressed; or `run`). */
-export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string }
+/** A ready-made look: its name, its picture, and what it does (`edit`, shown on the map before it is pressed; or `run`); `drag`: it can be dragged onto a thing. */
+export interface Ready { id: string; name: string; title?: string; picture: ReactNode; on?: boolean; edit?: LookChange; run?: () => void; testId?: string; show?: { item: EffectItem; ids: string[] }; drag?: (ev: PointerEvent<HTMLElement>) => void; menu?: (ev: MouseEvent) => void }
 
 export function ReadyRow({ items, testId, across = 4 }: { items: Ready[]; testId: string; across?: 4 | 5 }) {
   const timer = useRef(0);
   const leave = () => { window.clearTimeout(timer.current); if (store.fxPreview) store.set({ fxPreview: null }); };
   useEffect(() => leave, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.edit && !it.on) timer.current = window.setTimeout(() => { const over = wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
+  const rest = (it: Ready) => { window.clearTimeout(timer.current); if (it.show) timer.current = window.setTimeout(() => store.set({ fxPreview: it.show! }), 220); else if (it.edit && !it.on) timer.current = window.setTimeout(() => { const over = wouldBe(it.edit!); if (over) store.set({ fxPreview: { ids: [], over } }); }, 220); };
   return (
     <div className={`lk-ready ${across === 5 ? 'five' : ''}`} data-testid={testId}>
       {items.map((it) => (
-        <button key={it.id} type="button" className={`lk-card ${it.on ? 'on' : ''}`} aria-pressed={!!it.on} title={it.title} onPointerEnter={() => rest(it)} onPointerLeave={leave}
+        <button key={it.id} type="button" className={`lk-card ${it.on ? 'on' : ''}`} aria-pressed={!!it.on} title={it.title} onPointerEnter={() => rest(it)} onPointerLeave={leave} onPointerDown={it.drag && ((ev) => { leave(); it.drag!(ev); })} onContextMenu={it.menu}
           onClick={() => { leave(); if (it.edit) editLook(it.edit); else it.run?.(); }} data-testid={it.testId ?? `${testId}-${it.id}`}>
           <span className="lk-pic" aria-hidden="true">{it.picture}</span><span className="lk-card-name">{it.name}</span>
         </button>
