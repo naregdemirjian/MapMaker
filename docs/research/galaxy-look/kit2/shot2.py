@@ -17,7 +17,7 @@ def shot(G, incl=0, az=30, h=32, W=1916, H=1118, target=(0, 0, 0), rk={}, dk={},
     rk = {'star_gain': 3.0, 'hii_gain': 1.3, 'old_gain': 0.8, **rk}
     cam = glx.camera(incl=incl, az=az, width_kpc=h * W / H, W=W, H=H, target=target, roll=roll)
     # stars too faint to stand alone at this scale are a soft glow; only the bright are points (as a telescope sees them)
-    st = G['stars']; soft = st['lum'] < dk.pop('sharp_over', 8.0)      # each point stands for many stars: only the truly bright are single stars
+    st = G['stars']; soft = st['lum'] < dk.pop('sharp_over', 30.0)      # each point stands for many stars: only the truly bright are single stars
     Gs = dict(G); Gs['stars'] = {k: v[~soft] for k, v in st.items()}
     lin, pts = glx.render(Gs, cam, **rk)
     Gf = dict(G); Gf['stars'] = {k: v[soft] for k, v in st.items()}; Gf['old2d'] = G['old2d'] * 0; Gf['hii'] = G['hii'] * 0

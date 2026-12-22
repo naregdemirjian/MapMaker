@@ -152,6 +152,7 @@ def build(K, qual='quick', log=print):
     G['gnorm'] = norm; G['gas2d'] = gas.astype(np.float32); G['vol0'] = vol; G['gas_mean'] = float(gas.mean())
     # stars from the history's clusters
     G.update(stars2(dict(x=C['x'], y=C['y'], z=C['z'] * np.exp(-C['age'] / 120.0), mass=C['mass'], age=C['age']), d, rng, K))
+    G['stars']['lum'] *= K.get('star_lum', 1.0)      # a kind with few young stars has fainter ones, not fewer points
     # middle-aged stars (0.2 to 1 billion years): a broad pale band along each arm, as fine grain
     nm = int(K.get('mid', 1.0) * Q['nst'] * 0.8)
     Sm = ndi.gaussian_filter(S, 0.3 * N / (2 * EXT))
@@ -213,11 +214,11 @@ KINDS.update(
     fleecy=_k(seed=13, rmax=13.0, bar_light=0.0, bulge=1.6, bulge_r=0.8, sf_base=1.0, mid_base=1.0, hii=3.0,
               hist=dict(arm_v=0.0, bar_q=0.0, grav=0.9, stir=0.45)),
     # lens-shaped: old light, hardly a young star, a few thin rings of dust (NGC 7049's kind)
-    lens=_k(seed=14, rmax=9.0, hR=2.2, bar_light=0.0, bulge=3.0, bulge_r=1.0, bulge_q=0.6, young=0.03, mid=0.05, hii=0.0, gas_r=3.2, sf_base=0.2,
+    lens=_k(seed=14, rmax=9.0, hR=2.2, bar_light=0.0, bulge=3.0, bulge_r=1.0, bulge_q=0.6, young=0.4, star_lum=0.012, mid=0.0, hii=0.0, gas_r=3.2, sf_base=0.2,
             dust=1.4, hist=dict(arm_v=0.0, bar_q=0.0, grav=0.5, stir=0.5)),
     # ragged: small, no order, stirred hard, star birth in a few great knots (NGC 4449's kind)
-    ragged=_k(seed=15, rmax=4.5, hR=1.3, lop=0.4, gas_lumps=0.9, gas_hole=0.0, bar_light=0.0, bulge=0.05, sf_base=1.0, sf_hole=0.0, mid_base=1.0, young=1.2,
-              hii=7.0, clear=0.0, hist=dict(arm_v=0.0, bar_q=0.0, grav=0.9, stir=1.2, feedback=0.6)),
+    ragged=_k(seed=15, rmax=4.5, hR=1.3, lop=0.4, gas_lumps=0.9, gas_hole=0.0, bar_light=0.0, bulge=0.05, sf_base=1.0, sf_hole=0.0, mid_base=1.0, young=1.0, star_lum=0.22, mid=0.3,
+              hii=7.0, clear=0.0, hist=dict(arm_v=0.0, bar_q=0.0, grav=0.9, stir=0.6, feedback=0.3)),
 )
 if __name__ == '__main__':
     name = sys.argv[1]; qual = sys.argv[2] if len(sys.argv) > 2 else 'quick'
