@@ -209,7 +209,7 @@ uniform vec3 uMx, uMy;                  // a point of the picture to light-years
 uniform vec4 uRect;                     // the dust map (light-years)
 uniform float uGrad;                    // dust-map points to a design point
 uniform vec3 uKappa, uBlue, uThin, uThick, uAmbient, uTintDust, uTintLight, uSkyGlow;
-uniform float uDepth, uAlbedo, uRelief, uKeyRelief, uMeanDust, uNebGlow, uNebLit, uLod1, uLod2;
+uniform float uMost; uniform float uDepth, uAlbedo, uRelief, uKeyRelief, uMeanDust, uNebGlow, uNebLit, uLod1, uLod2;
 uniform vec2 uKey;
 uniform float uGSky, uGDust, uGLight, uGNeb;
 uniform mat2 uSkyM; uniform uvec2 uSkyI[3]; uniform vec2 uSkyF[3]; uniform uint uSkySeed;
@@ -255,7 +255,10 @@ void main(){
   float kshade = clamp(1.0 + uKeyRelief * (0.22 * facing(gs, uKey) + 0.78 * facing(gb, uKey)), 0.18, 2.2);
   vec3 trans = exp(-D * uKappa);
   float amount = 1.0 - exp(-uDepth * D);
-  vec3 scatter = I * uBlue * (amount * exp(-0.20 * D) * shade) * uAlbedo;
+  // Many bright stars together must not wash the dust out: over half of uMost the light rolls off softly towards uMost.
+  float Il = dot(I, LUMA), knee = 0.5 * uMost;
+  if (Il > knee) I *= (knee + (uMost - knee) * (1.0 - exp(-(Il - knee) / (uMost - knee)))) / Il;
+  vec3 scatter = I * uBlue * (amount * exp(-0.20 * D - 0.04 * D * D) * shade) * uAlbedo;
   float thick = smooth01(0.15, 1.6, Db);
   vec3 tone = mix(uThin, uThick, thick);
   float lit = (1.0 - exp(-D)) * exp(-0.50 * D), veil = (1.0 - exp(-0.8 * Db)) * exp(-0.35 * Db);

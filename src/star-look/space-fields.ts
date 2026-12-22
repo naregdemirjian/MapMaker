@@ -64,7 +64,7 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'nebula.ragged', cat: 'dust', group: 'Nebulae and rifts', label: 'Raggedness', hint: 'How far a nebula or rift strays from the outline you drew', ...n(0, 2, 0.05), ...deep },
   { key: 'nebula.warm', cat: 'dust', group: 'Nebulae and rifts', label: 'Colour of the hearts', hint: 'The bright hearts of a nebula lean to this colour', type: 'color', more: true, ...deep },
   { key: 'nebula.cool', cat: 'dust', group: 'Nebulae and rifts', label: 'Colour of the edges', hint: 'The thin edges of a nebula lean to this colour', type: 'color', more: true, ...deep },
-  { key: 'rift.depth', cat: 'dust', group: 'Nebulae and rifts', label: 'Thickness of rifts', hint: 'How thick the dust of a rift is', ...n(0, 3, 0.05), ...deep },
+  { key: 'rift.depth', cat: 'dust', group: 'Nebulae and rifts', label: 'Thickness of rifts', hint: 'How thick the dust of a rift is', ...n(0, 6, 0.1), ...deep },
 
   // ---- Light
   { key: 'light.strength', cat: 'light', group: 'Star light on dust', label: 'Strength', hint: 'How strongly the map’s stars light the dust round them', ...n(0, 4, 0.05), ...deep },
@@ -77,6 +77,9 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'light.blue', cat: 'light', group: 'Colour', label: 'How blue', hint: 'Dust scatters blue light most: star light on dust is bluer than the star', ...n(0, 2, 0.05), ...deep },
   { key: 'light.tint', cat: 'light', group: 'Colour', label: 'Tint', hint: 'A colour cast on the star light on dust. White leaves it as it is', type: 'color', more: true, ...deep },
   { key: 'light.depth', cat: 'light', group: 'Colour', label: 'Depth', hint: 'How quickly thin dust catches light', ...n(0.1, 3, 0.05), more: true, ...deep },
+  { key: 'light.even', cat: 'light', group: 'Brightness', label: 'Balance to the map', hint: 'A map of many bright stars throws more light on its dust than one of few faint ones. At 1 the light is held back to the usual level below; at 0 it is left as it is', ...n(0, 1, 0.05), ...deep },
+  { key: 'light.level', cat: 'light', group: 'Brightness', label: 'Usual level', hint: 'The star light on the dust that the balance brings a bright map down to', ...n(0.02, 3, 0.01), more: true, ...deep },
+  { key: 'light.most', cat: 'light', group: 'Brightness', label: 'Brightest the dust gets', hint: 'Where many bright stars stand together their light on the dust rolls off towards this, so the dust is never washed out', ...n(0.5, 40, 0.5), ...deep },
   { key: 'light.albedo', cat: 'light', group: 'Colour', label: 'How much dust reflects', hint: 'How much of the light the dust gives back', ...n(0, 3, 0.05), more: true, ...deep },
   { key: 'light.relief', cat: 'light', group: 'Colour', label: 'Relief', hint: 'How strongly the edges that face a star are lit', ...n(0, 1.5, 0.02), ...deep },
 
@@ -107,9 +110,9 @@ export const SPACE_VALUES: LookValues = {
   'dust.amount': 1, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
   'dust.billows': 0.55, 'dust.threads': 1, 'dust.knots': 1, 'dust.fine': 0, 'dust.opacity': 1.25, 'dust.redden': 1,
   'dust.glow': 1.5, 'dust.glowColour': '#fffaf7', 'dust.side': 135, 'dust.relief': 0.62, 'dust.thin': '#bfd9ff', 'dust.thick': '#f0e2d5',
-  'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 1,
+  'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 2.5,
   'light.strength': 1, 'light.contrast': 0.36, 'light.reach': 40, 'light.clear': 1.25, 'light.shadow': 1, 'light.shadowStars': 12, 'light.slab': 5,
-  'light.blue': 1, 'light.tint': '#ffffff', 'light.depth': 0.9, 'light.albedo': 1, 'light.relief': 0.6,
+  'light.blue': 1, 'light.tint': '#ffffff', 'light.depth': 0.9, 'light.albedo': 1, 'light.most': 1.5, 'light.even': 1, 'light.level': 0.2, 'light.relief': 0.6,
   'lens.exposure': 1, 'lens.bloom': 1, 'lens.bloomSize': 1, 'lens.saturation': 1.08, 'lens.corners': 0.22, 'lens.grain': 1,
   'mood.shadows': '#e6edff', 'mood.lights': '#fffcf8', 'mood.amount': 1,
   'mix.sky': 1, 'mix.dust': 1, 'mix.dustTint': '#ffffff', 'mix.light': 1.2, 'mix.nebulae': 1, 'mix.stars': 1,

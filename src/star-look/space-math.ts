@@ -53,6 +53,32 @@ export function lightAt(d: number, height: number, clear: number, reach: number)
 }
 
 /**
+ * The usual star light on a map's dust: the middle value, over the places of its stars, of all their light together
+ * (`L`: each star's `dustLight`). A map of many bright stars has a high one; the drawing holds its light back by it,
+ * so that the dust is not washed out. At most 400 places are asked, evenly through the list: the same map gives the
+ * same number.
+ */
+export function usualLight(stars: ReadonlyArray<{ x: number; y: number; height: number; L: number; reach: number }>, clear: number): number {
+  const n = stars.length;
+  if (!n) return 0;
+  const step = Math.max(1, Math.ceil(n / 400)), sums: number[] = [];
+  for (let i = 0; i < n; i += step) {
+    const a = stars[i];
+    let sum = 0;
+    for (const b of stars) {
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < b.reach) sum += b.L * lightAt(d, b.height, clear, b.reach);
+    }
+    sums.push(sum);
+  }
+  sums.sort((p, q) => p - q);
+  return sums[sums.length >> 1];
+}
+
+/** By how much the star light is held back on a map whose usual light is `usual`, to bring it to `level` (`even` 0: not at all; 1: wholly). */
+export const lightHeldBack = (usual: number, level: number, even: number): number => (usual > level && level > 0 ? Math.pow(level / usual, Math.max(0, Math.min(1, even))) : 1);
+
+/**
  * How bright a star is drawn as a light: from its luminosity (`contrast` 0: all alike), never under `floor`, more as
  * the map is zoomed in (`zoom`: how many times closer than the whole of a 50 light-year map; `byZoom` 0: not at all).
  */

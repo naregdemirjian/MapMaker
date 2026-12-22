@@ -11,7 +11,7 @@
 // Sliding the map costs only the putting together, the stars and the lens.
 // Design and trial: docs/research/star-maps/looks/ (PLAN.md, BUILD.md, trial/space.py, trial/flat.py).
 import type { Look } from '../star-look/look.ts';
-import { hexLinear, castOf, dustLight, starFlux, starReach, luminosity, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
+import { hexLinear, castOf, dustLight, starFlux, starReach, luminosity, usualLight, lightHeldBack, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
 import * as SH from './star-space-shaders.ts';
 
 /** One of the map's stars, as Deep space needs it. */
@@ -36,8 +36,10 @@ export interface SpaceFrame {
 export interface SpaceLayers { sky: OffscreenCanvas; dust: OffscreenCanvas; /** Present once the stars have been handed over. */ glow: OffscreenCanvas | null; cores: OffscreenCanvas | null; /** How the layers are laid on the canvas (a picture kept from another view is slid and scaled). */ lay: [number, number, number, number, number, number]; w: number; h: number; /** A finer picture would follow once the view rests. */ approximate: boolean }
 
 /** What the last frame cost, for the test hooks and for "automatic". */
-export interface SpaceMeter { ms: number; quality: string; step: string; moving: boolean; carried: boolean; w: number; h: number; dustMade: boolean; lightMade: boolean; frames: number; card: boolean }
-export const spaceMeter: SpaceMeter = { ms: 0, quality: '', step: '', moving: false, carried: false, w: 0, h: 0, dustMade: false, lightMade: false, frames: 0, card: false };
+export interface SpaceMeter { ms: number; quality: string; step: string; moving: boolean; carried: boolean; w: number; h: number; dustMade: boolean; lightMade: boolean; frames: number; card: boolean   /** The usual star light on the dust of the map last lit (see `usualLight`). */
+  usualLight: number;
+}
+export const spaceMeter: SpaceMeter = { ms: 0, quality: '', step: '', moving: false, carried: false, w: 0, h: 0, dustMade: false, lightMade: false, frames: 0, card: false, usualLight: 0 };
 
 let allowed = true;
 const live = new Set<StarSpace>();
@@ -52,7 +54,7 @@ interface Program { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null>
 
 /** The settings each kept picture is made from: a change of any other setting leaves it. */
 const DUST_KEYS = ['dust.amount', 'dust.size', 'dust.seed', 'dust.dx', 'dust.dy', 'dust.from', 'dust.to', 'dust.billows', 'dust.threads', 'dust.knots', 'dust.fine', 'nebula.ragged', 'nebula.warm', 'nebula.cool', 'rift.depth'];
-const LIGHT_KEYS = ['light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour'];
+const LIGHT_KEYS = ['light.level', 'light.even', 'light.strength', 'light.contrast', 'light.reach', 'light.clear', 'light.shadow', 'light.shadowStars', 'light.slab', 'stars.colours', 'stars.colour', 'lights.colour'];
 const valuesOf = (look: Look, keys: string[]): string => keys.map((k) => look.get(k)).join('|');
 
 /** The colour of a star's light in a look. */
@@ -457,8 +459,11 @@ export class StarSpace {
     const strength = look.num('light.strength'), contrast = look.num('light.contrast'), most = Math.max(1, look.num('light.reach')), casts = Math.round(look.num('light.shadowStars'));
     // Those whose light reaches the dust map, the brightest first: these cast the shadows.
     const lit: Array<{ s: SpaceStar; L: number; reach: number }> = [];
+    const all = stars.map((s) => { const L = dustLight(s.absMag, strength, contrast); return { x: s.x, y: s.y, height: s.height, L, reach: Math.min(most, Math.sqrt(L / 0.0012)) }; });
+    const usual = usualLight(all, look.num('light.clear')), held = lightHeldBack(usual, look.num('light.level'), look.num('light.even'));
+    spaceMeter.usualLight = usual;
     for (const s of stars) {
-      const L = dustLight(s.absMag, strength, contrast), reach = Math.min(most, Math.sqrt(L / 0.0012));
+      const L0 = dustLight(s.absMag, strength, contrast), reach = Math.min(most, Math.sqrt(L0 / 0.0012)), L = L0 * held;
       if (L > 0 && s.x + reach > d.x && s.x - reach < d.x + d.w && s.y + reach > d.y && s.y - reach < d.y + d.h) lit.push({ s, L, reach });
     }
     lit.sort((a, b) => b.L - a.L || a.s.x - b.s.x || a.s.y - b.s.y);
@@ -499,7 +504,7 @@ export class StarSpace {
     gl.uniform3f(u('uAmbient'), ...scaled(hexLinear(look.str('dust.glowColour')), 0.0215 * look.num('dust.glow')));
     gl.uniform3f(u('uTintDust'), ...castOf(look.str('mix.dustTint'))); gl.uniform3f(u('uTintLight'), ...castOf(look.str('light.tint')));
     gl.uniform3f(u('uSkyGlow'), ...scaled(hexLinear(look.str('sky.glowColour')), 0.0108 * look.num('sky.glow')));
-    gl.uniform1f(u('uDepth'), look.num('light.depth')); gl.uniform1f(u('uAlbedo'), look.num('light.albedo')); gl.uniform1f(u('uRelief'), look.num('light.relief')); gl.uniform1f(u('uKeyRelief'), look.num('dust.relief'));
+    gl.uniform1f(u('uDepth'), look.num('light.depth')); gl.uniform1f(u('uAlbedo'), look.num('light.albedo')); gl.uniform1f(u('uMost'), Math.max(0.05, look.num('light.most'))); gl.uniform1f(u('uRelief'), look.num('light.relief')); gl.uniform1f(u('uKeyRelief'), look.num('dust.relief'));
     gl.uniform1f(u('uMeanDust'), 0.3 * Math.max(0.2, look.num('dust.amount')));
     gl.uniform1f(u('uNebGlow'), 0.082 * look.num('nebula.glow')); gl.uniform1f(u('uNebLit'), look.num('nebula.lit'));
     gl.uniform1f(u('uLod1'), Math.max(0, Math.log2(0.45 * d.ppl * 1.4))); gl.uniform1f(u('uLod2'), Math.max(0, Math.log2(1.8 * d.ppl * 1.4)));
