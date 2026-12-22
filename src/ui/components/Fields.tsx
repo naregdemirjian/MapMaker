@@ -33,6 +33,12 @@ export function lengthText(days: number): string {
   return `${Math.round(days / 365.25)} years`;
 }
 
+/** (D13004) The colour of a condition's outline: its type's colour at middling strength. */
+function outlineColour(type: FieldType): string {
+  const ramp = FIELD_TYPES[type].ramp, stop = ramp[Math.floor(ramp.length / 2)];
+  return `#${[stop[1], stop[2], stop[3]].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function FieldToolOptions() {
   const s = useStore();
   const w = s.world!;
@@ -108,6 +114,12 @@ export function FieldToolOptions() {
             </select>
           </label>
         )}
+        {/* (D13004) A new condition as a quiet outline of where it lies, in place of its colours. */}
+        <label className="inline" title="Its colours: strong where it is strong. An outline: a thin line round where it lies, with a faint tint.">Shown as
+          <select value={src.outline ? 'outline' : 'colours'} onChange={(e) => set({ outline: e.target.value === 'outline' ? outlineColour(type) : undefined })} data-testid="field-shown-as">
+            <option value="colours">its colours</option><option value="outline">an outline</option>
+          </select>
+        </label>
         {src.shape === 'plume' && (
           <label className="inline" title="Steady: one way. Changing: a natural drift that wavers and bends.">Wind
             <select value={(src.bend ?? 0) > 0 ? 'changing' : 'steady'} onChange={(e) => set({ bend: e.target.value === 'changing' ? CHANGING_BEND : 0 })} data-testid="field-wind-kind">

@@ -740,8 +740,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     for (let q = 0; q < n; q++) {
       const i = signs[q], G = groups[vgroup[i]], j = vj[i], look = G.look, style = look.style, x = sx[q], y = sy[q], size = sz[q], sec = vsec[i], stays = staysAt(style, vage[i]);
       const colour = colourOfKind(G.th.kind, style), arrive = signArrival(sec, style, G.lots.flicker[j]), flick = f.mediaSeconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (f.mediaSeconds / 2.6 + G.lots.flicker[j])) : 1;
-      let col = colours.get(colour);
-      if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)), point: slotOf(`point:${colour}`, 64, () => pointOf(colour)) }; colours.set(colour, col); }
+      // (A strike makes no coloured point: its sheet of pictures, and so every pixel of it, stays as before D13004.)
+      const ck = G.other ? `${colour}|o` : colour;
+      let col = colours.get(ck);
+      if (!col) { col = { rgb: hex(colour), halo: slotOf(`halo:${colour}`, 64, () => halo(colour)), point: G.other ? slotOf(`point:${colour}`, 64, () => pointOf(colour)) : null }; colours.set(ck, col); }
       const a = share[q], thin = vthin[i], rd = wrapped ? [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]] : ROUND;
       if (a > 0.004) {
         const drawn = size * scale[q];

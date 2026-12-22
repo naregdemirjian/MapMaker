@@ -30,4 +30,34 @@ if (all || want.has('six')) {
     await clear();
   }
 }
+const brush = (kind, least, most, count, path, widthKm, o = {}) => a.run((m, s, { kind, least, most, count, path, widthKm, look, seed, spreadDays }) => { s.execute((w) => m.bench.commands.addDisasterScatter(w, { spaceId: s.spaceId, disaster: kind, least, most, windDeg: 60, path, widthKm, count, spreadDays: spreadDays ?? 0, t: s.t0, seed: seed ?? 99, look })); }, { kind, least, most, count, path, widthKm, look: o.kept ? defaultLook(kind) : { ...defaultLook(kind), ...(kind === 'accident' ? { zones: false } : {}), appearance: 'symbol' }, seed: o.seed, spreadDays: o.spreadDays });
+const RANGE = { earthquake: [5, 9], volcano: [2, 7], flood: [2, 12], wildfire: [20, 120], meteor: [50, 5000], drought: [150, 500], accident: [100, 20000] };
+if (all || want.has('many')) {
+  // A few hundred of a kind, brushed across Europe: far out, at country size, close in.
+  for (const [kind] of KINDS) {
+    if (want.has('many') && process.env.KIND && process.env.KIND !== kind) continue;
+    await brush(kind, RANGE[kind][0], RANGE[kind][1], 300, [[-4, 41], [6, 46], [18, 49], [30, 52]], 700);
+    for (const [name, lon, lat, km] of [['far', 12, 47, 5200], ['country', 6, 46.5, 1300], ['close', 6, 46.5, 330]]) { await a.view(lon, lat, km, 9, 6000); await a.shoot(`many-${kind}-${name}`); await time(`many ${kind} ${name}`); }
+    await clear();
+  }
+}
+if (all || want.has('mixed')) {
+  // Every kind together, each brushed over its own stretch of the map and all of them over each other in the middle.
+  const paths = { earthquake: [[20, 36], [28, 40], [38, 39]], volcano: [[12, 38], [15, 41], [13, 44]], flood: [[4, 52], [10, 53], [18, 52]], wildfire: [[-8, 38], [-4, 41], [2, 43]], meteor: [[24, 55], [34, 56]], drought: [[-6, 33], [4, 35], [12, 33]], accident: [[26, 49], [32, 51], [38, 50]] };
+  const n = { earthquake: 40, volcano: 14, flood: 25, wildfire: 40, meteor: 10, drought: 8, accident: 12 };
+  let seed = 11;
+  for (const [kind] of KINDS) await brush(kind, RANGE[kind][0], RANGE[kind][1], n[kind], paths[kind], kind === 'volcano' ? 200 : 500, { seed: seed++ });
+  for (const [kind] of KINDS) await brush(kind, RANGE[kind][0], kind === 'drought' ? 200 : RANGE[kind][1], kind === 'drought' ? 3 : 12, [[2, 47], [16, 48]], 600, { seed: seed++ });
+  await a.run((m, s) => { s.execute((w) => m.bench.commands.addDisasterScatter(w, { spaceId: s.spaceId, disaster: 'nuclear', least: 100, most: 5000, windDeg: 60, path: [[30, 58], [40, 55], [44, 48]], widthKm: 500, count: 40, spreadDays: 0, t: s.t0, seed: 77, look: { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false, appearance: 'symbol' } })); });
+  for (const [name, lon, lat, km] of [['world', 15, 45, 9000], ['far', 14, 46, 5200], ['country', 9, 46, 1700], ['close', 9, 47, 420]]) { await a.view(lon, lat, km, 9, 7000); await a.shoot(`mixed-${name}`); await time(`mixed ${name}`); }
+  if (want.has('views') || all) {
+    await a.terrain(false); await a.view(14, 46, 5200, 9, 7000); await a.shoot('mixed-map-far'); await a.view(9, 46, 1700, 9, 7000); await a.shoot('mixed-map-country');
+    await a.terrain(true);
+  }
+  if (want.has('time') || all) {
+    // Through time: before, the moment, a day, a month, a year on.
+    for (const days of [-1, 0.02, 1, 30, 365]) { await a.view(9, 46, 1700, days, 6000); await a.shoot(`mixed-day-${days}`); }
+  }
+  if (!want.has('keep')) await clear();
+}
 await a.b.close();
