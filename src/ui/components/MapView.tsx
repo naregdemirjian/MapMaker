@@ -1045,7 +1045,7 @@ export function MapView() {
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
       // On the Looks page the outline is faint, so the look itself is seen (looks-5).
       const faint = !meant && (s.pageNow() === 'looks' || s.pageNow() === 'shots');
-      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { if (meant) { ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)'; ctx.lineWidth = 4.5 * px; ctx.stroke(p); } ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
+      s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { if (meant) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)'; ctx.lineWidth = 4.5 * px; ctx.stroke(p); } ctx.strokeStyle = faint ? 'rgba(255, 209, 102, 0.45)' : '#ffd166'; ctx.lineWidth = (faint ? 1.2 : 2.5) * px; ctx.setLineDash(faint ? [3 * px, 5 * px] : [6 * px, 4 * px]); ctx.stroke(p); });
     }
     // An effect dragged from the Effects panel (D238): the country it would be given to, lit and outlined.
     if (s.effectHover && s.layerId) {

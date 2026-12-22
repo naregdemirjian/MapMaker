@@ -7,12 +7,12 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { entityMenu, featureMenu, groupMenu, openMenu } from '../components/ContextMenu.tsx';
 import { ChangePicture } from '../components/ChangePicture.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
-import { Fold } from '../components/Icon.tsx';
+import { Fold, Icon } from '../components/Icon.tsx';
 import { SIGNS } from './look/Head.tsx';
 import { openWhole, wholeParts } from './look/LookPanel.tsx';
 import { startEffectDrag, startLookDrag } from '../effect-drag.ts';
 import { startThingsDrag } from '../library-drag.ts';
-import { groupThings, groupingItems } from '../group-things.ts';
+import { askNewGroup, groupThings, groupingItems } from '../group-things.ts';
 import { chosenLookMenu } from '../looks-stage.ts';
 import { showOnMap } from '../go-there.ts';
 import { choiceOf } from '../choose-things.ts';
@@ -115,6 +115,8 @@ export function LooksLibrary() {
     store.pick(t.on, t.id, e, [...new Set(order.current.flatMap((r) => (r.row === 'thing' && r.thing.on === t.on ? [r.id] : [])))]);
   };
   const several = (n: number) => `${n} chosen`;
+  /** (D7010) What a new group made by the button is made of: what is chosen and marked (a group open is not put in it). */
+  const toGroup = (): GroupThing[] => [...new Map([...(store.selection?.kind === 'group' ? [] : groupThings()), ...marks].map((t) => [keyOf(t), t])).values()];
   /** (D7010) Everything under a heading, or found, chosen at once: strikes only where there is nothing else. */
   const chooseAll = (things: LibraryThing[]) => {
     const list = things.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = things.map((t) => t.id);
@@ -197,7 +199,8 @@ export function LooksLibrary() {
     <div className="library" data-testid="library">
       <div className="list-filter"><input type="search" value={search} placeholder="Find anything" aria-label="Find anything" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" />
         {can > 1 && <button className="small" onClick={() => chooseAll(found)} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
-      {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span></div>}
+      {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span>
+        <button className="small library-new" title={(() => { const n = toGroup().length; return n ? `A new group from ${n === 1 ? 'what is' : `the ${n}`} chosen` : 'A new group, to drag things into'; })()} onClick={() => void askNewGroup(toGroup()).then((id) => { if (id) { setMarks([]); store.set({ libraryBy: 'groups' }); } })} data-testid="library-new-group"><Icon name="plus" size={12} /> Group</button></div>}
       <div className="library-rows" ref={box} data-testid="library-rows"><div style={{ height: rows.length * ROW }}>{drawn}</div></div>
     </div>
   );
