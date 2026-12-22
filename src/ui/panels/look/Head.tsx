@@ -121,7 +121,7 @@ function LookRow({ sub }: { sub: Subject }) {
 }
 
 /** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
-function GroupNote({ id }: { id: string }) {
+export function GroupNote({ id }: { id: string }) {
   const s = useStore(), w = s.lookWorld!, g = w.get('entity_group', w.get('entity', id)?.group_id ?? '');
   if (!g || groupLooksPlain(groupStyle(g))) return null;
   return <div className="lk-note" data-testid="looks-group-note" title="The group's effects are added to this one's own; a setting of its own wins.">

@@ -3,6 +3,37 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7001: the Looks page, step 1: one part at a time; the thing itself pressed; own borders and coasts; the effects in order (built, 22 December 2026)
+
+**Why.** D7000 and the user's words there. Step 1 of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-1/`.
+
+**What.**
+- **One panel** at the right: a head that never scrolls (name, kind, colour; "Change"; "Look"; the strip of parts), and
+  under it the part that is open: ready-made pictures, its main settings, the rare ones behind "More". Every change goes
+  through `editLook` (`src/ui/look-edit.ts`). The parts of each kind: `src/ui/looks-parts.ts`. The part open is kept from one
+  thing to the next. In History a short panel: colour, fill, name, and the way to the Looks page.
+- **Pressed on the map**: the part under the pointer lights up with a tag; a press opens it; Alt and a press takes the next
+  one below; a right click lists all that is there (`look-press.ts`, `LookHover.tsx`).
+- **A country's and a group's own border and coast** (`own-borders.ts`). At a border the strongest wins: the special border
+  of the two; the country's own (of two neighbours, the one set last); the group's; the layer's. A special border set or
+  changed from now on is drawn instead of the plain line, so its dashes have true gaps; one kept from before stays as it was.
+- **The effects**: only those that work on what is chosen, in three groups (Shadow and glow, Edge, Surface), added in the
+  thing's own Effects part. "Stroke" is now "Outline", "Bevel" "Raised edge". Parts and Effects left the first layouts and
+  open from the Window menu; a layout arranged by hand stays.
+
+**Measured** (the Mongols example, 1,916 × 1,118). Every part photographed fits without a scroll with "More" closed. Of 45
+places on real borders 38 lit the right pair or edge, none a wrong one; 7 had a name, person or road on top. A move of the
+pointer: 1.8 ms in the middle, 12.4 at most. Four views of the map, three of them with nothing new set and one with a layer's and
+a special border kept from before: no more different from the build before than that build is from itself (5 of 255 at most).
+
+**Plainer choices.** "Coast" is every edge against nobody, open land too, and is called so. A person has no Name part, an
+event no pictures yet (step 3). The yellow line round the country chosen is not drawn while its Border or Effects part is
+open: it hid what was being designed. The Glow border has a thin pale line under it, or it did not show on the terrain. A
+shadow, glow or raised block lifts its country by one level: at the same level its neighbours were drawn over the effect.
+
+**Faults found, not mended.** A shadow or glow also tints the country's own lakes; both are faint as first given in the
+terrain view (step 1b).
+
 ## D7000: the Looks page, made anew: one part at a time, pressed on the thing itself; examples that play; looks with names; the user's own folders (planned, 22 December 2026)
 
 **Why.** The user: "it just has a massive scroll down thing with absolutely all its properties"; they want to press on a

@@ -15,6 +15,7 @@ import { Check } from '../components/LookFields.tsx';
 import { FillPart } from './look/CountryParts.tsx';
 import { CityPart, EntityColour } from './look/ThingParts.tsx';
 import { lookPanel } from './look/LookPanel.tsx';
+import { GroupNote } from './look/Head.tsx';
 import { editLook } from '../look-edit.ts';
 import { lookKindOf } from '../looks-parts.ts';
 import { Help } from '../components/Help.tsx';
@@ -64,6 +65,7 @@ function QuickLooks() {
     const t = { table: 'entity' as const, ids: kind === 'several' ? several : [sel.id] };
     return <KeyThing table="entity" id={sel.id}><div className="panel" data-testid={kind === 'several' ? 'looks-multi' : 'looks-entity'}>
       {kind === 'several' && <h3 data-testid="looks-multi-count">{several.length} chosen</h3>}
+      {kind === 'country' && <GroupNote id={sel.id} />}
       {kind === 'country' || kind === 'several' ? <><FillPart t={t} /><QuickLabel ids={t.ids} /></>
         : kind === 'city' ? <CityPart id={sel.id} part="dot" /> : <><EntityColour id={sel.id} />{kind === 'character' && <CharacterIconSection id={sel.id} />}</>}
     </div></KeyThing>;

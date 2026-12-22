@@ -9,6 +9,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: set up. The branch starts from the joined copy at D660.
 - 22 December 2026: **the Looks page is being made anew** (D7000; the plan, its pictures, its steps and its progress:
   `docs/research/looks/PLAN.md`). Six steps, one sub-session after another, no question to the user on the way.
+- 22 December 2026: **step 1 built** (D7001; pictures: `docs/research/looks/step-1/`): one panel with one part at a time, the
+  thing pressed on the map, a country's own border and coast, the effects that work. Next: step 1b (effects on everything),
+  then step 2.
 
 ## What the user asked for
 

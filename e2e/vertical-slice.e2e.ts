@@ -756,9 +756,9 @@ try {
     const cam = await page.evaluate(() => JSON.stringify((window as any).__mapmaker.store.camera));
     await page.getByTestId('studio-looks').click();
     await page.locator('.list-panel .row', { hasText: A }).click();
+    await page.getByTestId('part-label').click();
     await page.getByTestId('label-text').fill('Republic of A');
     await page.getByTestId('label-text').press('Tab');
-    await page.locator('.own-look > summary').click();
     await page.getByTestId('country-label-color').fill('#ff4040');
     await page.locator('.list-panel .row', { hasText: B }).click();
     await page.getByTestId('label-shown').uncheck();
@@ -782,8 +782,6 @@ try {
     await page.getByTestId('label-shown').uncheck(); // the label would cover the point measured
     await page.waitForTimeout(150);
     const before = await canvasPixel(P.westA);
-    await page.getByTestId('group-head-entity:fill-history').click(); // (D533: folded while drawing history)
-    await page.getByTestId('fill-picture-open').click();  // (D536: a flag, a picture or a video behind one button)
     await page.getByTestId('choose-flag').click();
     await page.getByTestId('flag-search').fill('France');
     await page.getByTestId('flag-fr').click();
@@ -795,7 +793,7 @@ try {
     assert.ok(before[0] > before[2] + 40, `A's own colour is red-orange (${before})`);
     const orange = (c: number[]) => c[0] > c[2] + 40 && c[1] < 140;
     assert.ok(!orange(after) && colourDiff(after, before) > 60, `A shows the French flag, not its colour (${before} -> ${after})`);
-    assert.match(await page.getByTestId('country-fill').innerText(), /Filled with a flag/);
+    assert.equal(await page.getByTestId('choose-flag').getAttribute('aria-pressed'), 'true');
     await screenshot('flag-fill');
     // Back to its colour.
     await page.getByTestId('fill-color').click();
