@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
+
+**Why.** Found while joining step 2. The Earth's globe opens over the place its flat map was looking at (planets-12); an
+own planet's went there and then jumped to the whole planet as its pictures were laid (since D447): the map close over
+30° N 120° W, the globe over 18° N 108° E, 16,565 km up. A saved view (D682) clicked after a fresh start was lost alike.
+
+**What** (`globe-state.ts`). A globe brought to a place as it opened stays there: a saved view's always; the flat map's
+where it was closer than the whole planet, under the lamp, or where the planet's star is up. By night its ground is
+black: the whole planet by day, as before; so too where the map showed the whole planet.
+
+**Checked** in the app before and after: the lamp, "Photo" by day and by night, a saved view after a fresh start, and a
+lava world's first opening (as it was). No picture changes.
+
 ### D1010. Step 2 on Windows: the globe is ready sooner (22 December 2026)
 
 **Why.** D1007 took the one program apart so that the start waits for less; the check on Windows says whether it does.
