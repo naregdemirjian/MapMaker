@@ -46,19 +46,19 @@ interface Wanted { el: HTMLCanvasElement; id: string; map: PlanMap; seen: boolea
 const wanted = new Map<HTMLCanvasElement, Wanted>();
 let renderer: MapRenderer | null = null, timer = 0, busy = false, touched = -Infinity, watching: IntersectionObserver | null = null;
 
-/** What the pictures hang on beside the notes: where it is another, they are drawn anew. */
-const looksNow = (): string => `${store.projectId}|${store.world?.revision}|${store.viewNow() === 'map' ? 'map' : ''}|${window.devicePixelRatio}`;
+/** What a map's pictures hang on beside the notes (its look is the one it is worked on in): where it is another, they are drawn anew. */
+const looksNow = (space: string): string => `${store.projectId}|${store.world?.revision}|${store.flatView(space, false)}|${window.devicePixelRatio}`;
 
 function soon(ms = 0): void { if (!timer && !busy && wanted.size && planning()) timer = window.setTimeout(next, ms); }
 async function next(): Promise<void> {
   timer = 0;
   if (!planning() || !store.world) return;
-  const rested = performance.now() - touched, looks = looksNow(), at = planNow().at;
+  const rested = performance.now() - touched, at = planNow().at;
   if (rested < REST) { soon(REST - rested); return; }
-  const due = [...wanted.values()].filter((w) => w.seen && w.drawn !== looks), w = due.find((x) => x.id === at) ?? due[0];
+  const due = [...wanted.values()].filter((w) => w.seen && w.drawn !== looksNow(w.map.space)), w = due.find((x) => x.id === at) ?? due[0];
   if (!w) return;
   busy = true;
-  w.drawn = looks;
+  w.drawn = looksNow(w.map.space);
   // (One that cannot be drawn leaves its place empty; the note's words say it.)
   try { if (await draw(w)) w.drawn = null; } catch (e) { console.error(e); } finally { busy = false; }
   soon(w.drawn === null ? 400 : 16);
@@ -71,13 +71,14 @@ async function draw(w: Wanted): Promise<boolean> {
   if (!space || !n) return false;
   const t = instant(m.day, m.ms), cam = n.place?.camera, flat = space.kind === 'plane', here = m.space === store.spaceId ? store.camera.projection : 'globe';
   const base: Camera = { lon: cam?.lon ?? 0, lat: cam?.lat ?? 0, zoom: cam?.zoom ?? 1, rotation: 0, projection: flat ? 'flat' : here === 'globe' ? 'equirectangular' : here };
-  // (No closer than a quarter of what was in view as it was planned: the land round it says where it is. The world fills the picture.)
-  const over = cameraOver(plannedAt(m), base, SMALL_W, SMALL_H, base.zoom + 2) ?? base, camera = flat ? over : { ...over, zoom: Math.max(0.06, over.zoom) };
+  // (No closer than a quarter of what was in view as it was planned: the land round it says where it is. Most of the world
+  // needed, all of it is shown, filling the picture, with the middle it was planned on.)
+  const over = cameraOver(plannedAt(m), base, SMALL_W, SMALL_H, base.zoom + 2) ?? base, camera = flat || over.zoom >= 0.45 ? over : { ...over, lon: base.lon, zoom: 0.06 };
   const shot = { ...defaultShot(m.space, camera, t, t, 24, 0), width: SMALL_W, height: SMALL_H, overlays: [], branch: m.branch || store.branch, labels: false, cities: false, characters: false, graticule: false };
   const basemap = await basemapFor(world, m.space), ground = await terrainFor(world, m.space, shot);
   await preloadShot(world, shot, 0);
   if (store.world !== world || wanted.get(w.el) !== w || !planning()) return true;
-  const plain = store.viewNow() === 'map', plan = viewOf(m), engine = plan?.engine ?? store.engineFor(m.branch || store.branch);
+  const plain = store.flatView(m.space, false) === 'map', plan = viewOf(m), engine = plan?.engine ?? store.engineFor(m.branch || store.branch);
   const passes: PassName[] = ['background', 'land', 'fills', 'borders', ...(plain ? [] : ['terrain' as const]), ...(flat ? FLAT_PASSES : [])] as PassName[];
   const def: ExportPassDef = { name: 'small', label: '', blend: 'Normal', passes, overlays: false, background: true };
   const { view, options } = frameSetup(plan?.world ?? world, shot, 0, def, SMALL_W, SMALL_H, basemap, ground, null, engine);
@@ -119,6 +120,6 @@ function listen(): void {
   const hands = (e: Event) => { if (e.type !== 'pointermove' || (e as PointerEvent).buttons) touched = performance.now(); };
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel']) window.addEventListener(type, hands, { capture: true, passive: true });
   let looks = '';
-  store.subscribe(() => { if (!planning() || !wanted.size) return; const now = looksNow(); if (now !== looks) { looks = now; soon(); } });
+  store.subscribe(() => { if (!planning() || !wanted.size) return; const now = looksNow(store.spaceId); if (now !== looks) { looks = now; soon(); } });
   onTurn((on) => { if (on) soon(REST); });
 }

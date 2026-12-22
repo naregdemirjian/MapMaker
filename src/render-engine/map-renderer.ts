@@ -453,14 +453,17 @@ export interface LabelInfo {
  * over the sea stays, but not a name floating off its coast). `ownerAt`: whose land a pixel is (null: no one's).
  */
 export function staysOnOwn(b: [number, number, number, number], owner: string, ownerAt: (x: number, y: number) => string | null | undefined): boolean {
-  let other = 0, own = 0, n = 0;
+  // (Told as soon as the points left could not change it.)
+  const most = 3;
+  let other = 0, own = 0, left = 15;
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
-    n++;
+    left--;
     const v = ownerAt(b[0] + ((b[2] - b[0]) * (i + 0.5)) / 5, b[1] + ((b[3] - b[1]) * (j + 0.5)) / 3);
     if (v === owner) own++;
-    else if (v) other++;
+    else if (v && ++other > most) return false;
+    if (own && other + left <= most) return true;
   }
-  return own > 0 && other <= n / 4;
+  return own > 0;
 }
 
 /** (scale-14) A country's name's box with the gap kept to another's (pixels; `size`: the name's size). */
@@ -6349,10 +6352,23 @@ export class MapRenderer {
     const ownerAt = (x: number, y: number): string | null | undefined => {
       const ll = inv([x, y]);
       if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) return null;
-      try { return states.get(arr.locate(lonLatToVec(ll[0], ll[1])))?.value; } catch { return null; }
+      try { return states.get(this.parcelAt(arr, lonLatToVec(ll[0], ll[1])))?.value; } catch { return null; }
     };
     return (b) => staysOnOwn(b, owner, ownerAt);
   }
+  /**
+   * (D668) The parcel a place lies in, for many places near one another: that of the last one asked close by, unless a
+   * border lies between them. (The same answer as finding each on its own, which far out at sea looks through thousands of borders.)
+   */
+  private parcelAt(arr: Arrangement, p: Vec3): number {
+    let k = this.parcels.get(arr);
+    if (!k || k.revision !== arr.revision) this.parcels.set(arr, (k = { revision: arr.revision, known: new Map() }));
+    const c = (Math.round(p[0] * 60) + 64) * 16384 + (Math.round(p[1] * 60) + 64) * 128 + Math.round(p[2] * 60) + 64, near = k.known.get(c);
+    const face = near ? arr.locateBeside(p, near.p, near.face) : arr.locate(p);
+    k.known.set(c, { p, face });
+    return face;
+  }
+  private parcels = new WeakMap<Arrangement, { revision: number; known: Map<number, { p: Vec3; face: number }> }>();
 
   private terrainMasks = new Map<string, LandMask>();
   /** Land and sea as a terrain's heights have them at a sea level (D179), at most a quarter-degree a cell, kept per terrain. */
@@ -6543,21 +6559,21 @@ export class MapRenderer {
       const spaced = (b: Box): Box => spacedName(b, l.size);
       // First keeping clear of city dots too; failing that, only of other labels.
       // (scale-10) A name larger than its country's room only where it stays on its own country.
-      const spots: Array<{ dx: number; dy: number; b: Box }> = [];
+      // (Asked last, only of a place that is free: whose land lies under a name takes by far the longest to tell, D668.)
+      const spots: Array<{ dx: number; dy: number; b: Box; stays?: boolean }> = [];
       for (const [dx0, dy0] of tries) {
         const into = intoFrame(at(dx0, dy0), w, h);
         if (!into) continue;
-        const dx = dx0 + into[0], dy = dy0 + into[1], b = at(dx, dy);
-        if (!l.stays || l.stays(b)) spots.push({ dx, dy, b });
+        const dx = dx0 + into[0], dy = dy0 + into[1];
+        spots.push({ dx, dy, b: at(dx, dy) });
       }
+      const stays = (q: (typeof spots)[number]): boolean => (q.stays ??= !l.stays || l.stays(q.b));
       let found: [number, number] | null = null;
       for (const avoidDots of [true, false]) {
-        for (const { dx, dy, b } of spots) {
-          if (!hits(spaced(b), placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b))) { found = [dx, dy]; break; }
-        }
-        if (found) break;
+        const q = spots.find(({ b }, i) => !hits(spaced(b), placed) && (!avoidDots || !hits(b, dotGrid)) && (!fits || fits(b)) && stays(spots[i]));
+        if (q) { found = [q.dx, q.dy]; break; }
       }
-      l.strayed = !!l.stays && !spots.length;
+      l.strayed = !found && !!l.stays && !spots.some(stays);
       if (!found) continue;
       l.x += found[0]; l.y += found[1];
       l.box = at(0, 0);

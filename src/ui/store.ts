@@ -765,10 +765,10 @@ export class AppStore {
    * Map Studio's: the Map view at first, the plainest and quickest.
    */
   private previewing(): boolean { return this.pageNow() === 'timeline' && this.mode !== 'present'; }
-  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}${this.previewing() ? '|preview' : ''}`; }
-  /** A planet map's flat view while working. */
-  flatView(spaceId = this.spaceId): FlatView {
-    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+  private viewKey(spaceId: string, preview = this.previewing()): string { return `${this.projectId ?? ''}|${spaceId}${preview ? '|preview' : ''}`; }
+  /** A planet map's flat view while working (`preview`: the Timeline's small map, which has its own; false: where the map is worked on). */
+  flatView(spaceId = this.spaceId, preview = this.previewing()): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId, preview), kept = this.keptViews[key];
     // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
     if (kept && space && kept.was !== storedTerrain(space)) {
       const { [key]: _gone, ...rest } = this.keptViews;
@@ -777,7 +777,7 @@ export class AppStore {
       return flatViewOf(space, undefined);
     }
     // (D575, timeline-32) The small map at first in the Map view.
-    if (!kept && this.previewing() && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
+    if (!kept && preview && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
     return flatViewOf(space, kept);
   }
   /** A planet map's flat view chosen (kept on this computer). */

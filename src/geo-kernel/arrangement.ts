@@ -1896,7 +1896,8 @@ export class Arrangement {
 
   private locateExact(p: Vec3): number {
     const t = this.topology();
-    for (let r = 2e-4; r < 4; r *= 4) {
+    // (Further out by half steps: far from any border the last look round would else take in sixteen times the ground it needs.)
+    for (let r = 2e-4; r < 4; r *= r < 3e-3 ? 4 : 2) {
       const [lo, hi] = pointBox(p, r);
       // (Far out at sea there may be ten thousands of borders within reach by then: only the first few are looked for.)
       for (const sid of lowest(this.sgrid.query(lo, hi), 8)) {
