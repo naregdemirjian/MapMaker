@@ -6,12 +6,12 @@ import { useEffect, useRef } from 'react';
 import { useStore, store } from '../store.ts';
 import { MapRenderer, type PassName } from '../../render-engine/map-renderer.ts';
 import { makeView, lonLatToScreen, type View } from '../../render-engine/camera.ts';
-import { fullLook, projectChangeLook, type ChangeLook } from '../../presentation/change-look.ts';
+import { projectChangeLook, type ChangeLook } from '../../presentation/change-look.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { stageClock, type StageClock } from '../stage-clock.ts';
-import { eventScene, sampleScene, sceneAt, scenePace, lookNow, maskOf, worldWithLook, type Scene } from '../look-samples.ts';
-import { BACKGROUNDS, PALE_LAND, changeSubject, lookedAt, stageSettings } from '../change-stage.ts';
-import { LoopBar } from './LoopBar.tsx';
+import { eventScene, sampleScene, sceneAt, scenePace, maskOf, worldWithLook, type Scene } from '../look-samples.ts';
+import { BACKGROUNDS, PALE_LAND, changeSubject, frameChange, eventPlayed, lookedAt, lookShown, stageSettings } from '../change-stage.ts';
+import { LoopBar, MapLoop } from './LoopBar.tsx';
 import { KeptFrames, SLOW_MS } from '../kept-frames.ts';
 
 /** A part of an example under the pointer: its key, its words, and what a press does. `passes`: a thin thing that moves, hard to hit. */
@@ -208,8 +208,8 @@ function underChange() {
 function changeExample(under: ReturnType<typeof underChange>, kept: { key: string; scene: Scene | null }): Example | null {
   const s = store, sub = changeSubject(s), w = s.world;
   if (!sub || !w || !s.engine) return null;
-  const now = lookNow(w, sub.event), pointed = lookedAt.look, look = pointed ?? now.look;
-  const seconds = pointed && !sub.event ? fullLook(pointed).seconds : now.seconds;
+  const now = lookShown(w, sub), pointed = lookedAt.look, look = pointed ?? now.look;
+  const seconds = pointed?.set.seconds ?? now.seconds;
   const what = sub.event ? `${w.revision}|${s.spaceId}|${s.engine.revision}|${s.basemap ? 1 : 0}` : `${stageSettings.sample}|${stageSettings.colours}`;
   const sig = `${sub.event ?? ''}|${what}|${JSON.stringify(look)}|${seconds}|${stageSettings.background}`;
   if (kept.key !== sig) {
@@ -233,7 +233,21 @@ export function ChangeStage() {
   const s = useStore();
   const under = useRef<ReturnType<typeof underChange>>(null!), kept = useRef<{ key: string; scene: Scene | null }>({ key: '', scene: null });
   under.current ??= underChange();
-  const sub = changeSubject(s), key = `${sub?.event ?? ''}|${s.spaceId}`;
+  const sub = changeSubject(s), key = `${sub?.event ?? ''}|${sub?.look ?? ''}|${s.spaceId}`;
   useEffect(() => { stageClock.play(true); stageClock.restart(); }, [key]);
   return <SampleStage example={() => changeExample(under.current, kept.current)} clock={stageClock} testId="change-stage" />;
+}
+
+/** (D7003, D7004) A real change played on the map: the event's chosen, or with nothing chosen the next one after the date viewed. */
+export function ChangeOnMap() {
+  const s = useStore(), id = eventPlayed(s), free = !s.selection, first = useRef(true);
+  useEffect(() => {
+    if (!id) return;
+    if (first.current) stageClock.play(true);
+    stageClock.restart();
+    // (Come to by itself, the map is brought to it: wholly at first, then only where it is out of view.)
+    if (free) frameChange(id, !first.current);
+    first.current = false;
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return id ? <MapLoop clock={stageClock} /> : null;
 }

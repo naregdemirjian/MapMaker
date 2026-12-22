@@ -96,7 +96,7 @@ const SIZES = [1024, 512, 256, 128], ROWS = 64;
  * view is worked in, one of another size is shown until this one is made, a few rows at a time (zooming never waits for
  * it). Null while its texture loads.
  */
-function ballOf(id: number, across: number, turned: number, edge: boolean, live: boolean): OffscreenCanvas | null {
+export function ballOf(id: number, across: number, turned: number, edge: boolean, live: boolean): OffscreenCanvas | null {
   const file = PHOTO_TEXTURES[id];
   if (!file) return null;
   const d = edge ? 2048 : across <= 120 ? 128 : across <= 256 ? 256 : across <= 512 ? 512 : 1024, key = `${id}|${d}|${turned}`;
@@ -138,8 +138,6 @@ function photographed(ctx: CanvasRenderingContext2D, { s, x, y, r }: Drawn, sun:
     for (const [at, k] of [[0, 1], [0.12, 0.62], [0.3, 0.3], [0.55, 0.11], [0.8, 0.025], [1, 0]]) g.addColorStop(at, `rgba(255,${Math.round(206 - 40 * at)},${Math.round(110 - 50 * at)},${(a * k).toFixed(3)})`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r + wide, 0, Math.PI * 2); ctx.fill();
   }
-  const strip = s.id === 6 && !ringColours ? pixelsOf(RING_TEXTURE, 4096) : null;
-  if (strip) ringColours = ringStops(strip);
   if (s.id === 6) rings(ctx, x, y, r, turn, false);
   const across = 2 * r * device, ball = ballOf(s.id, across, s.limb ? EDGE_TURN : 0, false, live);
   ctx.save();
@@ -171,7 +169,9 @@ function photographed(ctx: CanvasRenderingContext2D, { s, x, y, r }: Drawn, sun:
 }
 
 /** Saturn's rings, tipped toward us: the far half behind the planet, the near half in front. */
-function rings(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, turn: number, front: boolean): void {
+export function rings(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, turn: number, front: boolean): void {
+  const strip = ringColours ? null : pixelsOf(RING_TEXTURE, 4096);
+  if (strip) ringColours = ringStops(strip);
   if (!ringColours) return;
   const R = r * RINGS.out, inner = R * 0.56;
   ctx.save();

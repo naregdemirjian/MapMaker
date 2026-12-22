@@ -15,6 +15,7 @@ import { orientInteriorLeft, signedArea, simplify, splitLoops } from '../../rend
 import { openMenu } from '../components/ContextMenu.tsx';
 import { store, type MenuItem } from '../store.ts';
 import { groundReady, groundSoon, isHere, lookAt, mapHere, plainMap, sheetsOf, type Frame, type Look } from './ground.ts';
+import { goesIn, mapIntoProject } from './into.ts';
 import { beforeNotes, changePlan, freshNote, placeNow, planBack, planNow, planSays } from './plan.ts';
 import { writeOn } from './turn.ts';
 
@@ -376,6 +377,7 @@ export function handMenu(e: { clientX: number; clientY: number; preventDefault: 
     { colours: PALETTE, now: look.plan.world.get('entity', id)?.color, run: (c) => { land('colour', id, { colour: c }); writeOn(); }, testId: 'plan-colour' });
   else if (under === FREE && look?.onLand) items.push({ label: 'Name it', run: () => { const made = claim(p); if (made) nameIt(made, at ?? [0, 0]); }, testId: 'plan-name' });
   const own = mapHere(planNow());
+  if (own && goesIn()) items.push('divider', { label: 'Put into the project', run: () => mapIntoProject(), testId: 'plan-into' });
   if (look && !m.coasts) items.push('divider', { label: 'Coasts only', run: done(() => changeMap('coasts', (x) => ({ ...x, coasts: true, lands: [] }))), testId: 'plan-coasts' });
   if (own) items.push(...(look && !m.coasts ? [] : ['divider' as const]), { label: 'As in the project again', run: done(() => changeMap('again', (x) => ({ ...x, coasts: undefined, lands: [], words: [], arrows: [] }))), testId: 'plan-again' });
   openMenu(e, items);

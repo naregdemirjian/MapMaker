@@ -58,6 +58,7 @@ import { heightsOf } from '../domain/flat-ground.ts';
 import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
+import { drawDisasterLooks } from './disaster-draw.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { flatOf, useYear, radiusOf, seaNow, thingsOf, standsIn, yearShown } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
@@ -2672,7 +2673,7 @@ export class MapRenderer {
     const groundSig = this.frontGround ? `|${trl?.terrain ?? 0}|${this.frontGround.key}|${this.frontGround.seaLevel}` : '';
     const eventLooks = eventLooksOf(world);
     // (How the shot's changes look: a picture of the same moment in another look is another picture.)
-    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}|${tr.front.dash ?? ''}|${tr.front.glowColor ?? ''}|${tr.wakeColor ?? ''}|${tr.wakeLong ?? ''}${groundSig}` : groundSig;
+    const lookSig = tr ? `${tr.style}|${tr.easing}|${tr.roughness ?? 0}|${tr.soft ?? 0}|${tr.wake ?? 0}|${tr.front.show ? 1 : 0}|${tr.front.color}|${tr.front.width}|${tr.front.glow}|${tr.front.dash ?? ''}${tr.front.border === false ? '-' : ''}|${tr.front.glowColor ?? ''}|${tr.wakeColor ?? ''}|${tr.wakeLong ?? ''}${groundSig}` : groundSig;
     const looks = new Map<string, FrontLookOptions>();
     const lookOf = (a: Assignment): FrontLookOptions => {
       const id = eventLooks.get(a.eventId);
@@ -3242,6 +3243,8 @@ export class MapRenderer {
       this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
+      // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: () => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey })?.canvas ?? null });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -5715,8 +5718,8 @@ export class MapRenderer {
       if (g.advance) {
         if (ins) this.strokeWhere(ctx, ins, width, [g], [], 1, [g], boxOf);
         if (outs) this.strokeWhere(ctx, outs, width, [], [g], 1, [g], boxOf);
-        // (D7003) A front of dashes or dots is its own line: no whole one under it.
-        if (!g.look.front.show || !g.look.front.dash || g.look.front.dash === 'solid') this.frontLine(ctx, g, width, boxOf);
+        // (D7003) A front of dashes or dots is its own line: no whole one under it; nor (D7004) where it is left out.
+        if (!g.look.front.show || ((!g.look.front.dash || g.look.front.dash === 'solid') && g.look.front.border !== false)) this.frontLine(ctx, g, width, boxOf);
       } else {
         if (ins) { ctx.globalAlpha = g.progress; stroke(ins); }
         if (outs) { ctx.globalAlpha = 1 - g.progress; stroke(outs); }
@@ -7331,7 +7334,7 @@ export interface FrontLookOptions {
   terrain: number;
   wakeColor?: string;
   wakeLong?: number;
-  front: { show: boolean; color: string; width: number; glow: number; dash?: 'solid' | 'dashed' | 'dotted'; glowColor?: string };
+  front: { show: boolean; color: string; width: number; glow: number; dash?: 'solid' | 'dashed' | 'dotted'; glowColor?: string; border?: boolean };
 }
 /** How far back the glow behind a front reaches, as a share of the way. */
 const wakeSpan = (l: FrontLookOptions): number => l.wake * 0.35 * (l.wakeLong ?? 1);

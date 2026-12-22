@@ -1666,11 +1666,21 @@ try {
     await h.saved();
     // A shot can end laid back, as before D6000 (no perspective), or in 3D: the camera goes there as the shot plays, and the export follows.
     for (const deep of [false, true]) {
-      if (deep) { await page.getByTestId('shot-3d').click(); await until('s.presentCamera && s.presentCamera.eye > 0'); }
-      await page.getByTestId('shot-tilt').fill('50');
-      await until('s.presentCamera && s.presentCamera.tilt === 50');
+      // (D6002) The camera is set by hand: no Turn and Tilt boxes. (The old laid-back view is only in shots kept from before.)
+      assert.equal(await page.getByTestId('shot-tilt').count() + await page.getByTestId('shot-rotation').count(), 0);
+      const angle = deep ? 48 : 50;
+      if (deep) {
+        await page.getByTestId('shot-3d').click();
+        await until('s.presentCamera && s.presentCamera.eye > 0 && s.presentCamera.tilt === 55');
+        const { cx, cy } = await h.centre();
+        await page.mouse.move(cx + 60, cy + 40); await page.mouse.down(); await page.mouse.move(cx + 60, cy + 60, { steps: 4 }); await page.mouse.up();
+      } else {
+        await page.getByTestId('frame-slider').fill('5');
+        await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ presentCamera: { ...JSON.parse(s.world.all('sequence')[0].settings).camera[0].camera, tilt: 50 } }); });
+      }
+      await until(`s.presentCamera && Math.abs(s.presentCamera.tilt - ${angle}) < 1e-9`);
       await page.getByTestId('set-end-view').click();
-      await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"tilt":50'));
+      await until(`JSON.parse(s.world.all("sequence")[0].settings).camera.some((k) => Math.abs((k.camera.tilt ?? 0) - ${angle}) < 1e-9)`);
       if (deep) await until('s.world.all("sequence")[0].settings.includes(\'"eye"\')');
       await h.saved();
       await page.getByTestId('shot-passes-all').click();
@@ -1680,7 +1690,7 @@ try {
       const dir2 = ((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim();
       const frames2 = (pass: string) => readdirSync(join(dir2, pass)).filter((f) => f.endsWith('.png')).sort().map((f) => join(dir2, pass, f));
       const first = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 0, 0.25), last = await h.hook<{ x: number; y: number; tilt: number }>('exportStarPixel', 'Vega', 5, 0.25);
-      assert.ok(first.tilt === 0 && Math.abs(last.tilt - 50) < 1e-9, 'the shot starts straight above and ends laid back 50°');
+      assert.ok(first.tilt === 0 && Math.abs(last.tilt - angle) < 1e-9, `the shot starts straight above and ends laid back ${angle}°`);
       const [fx, fy] = await page.evaluate(([lon, lat]) => (window as any).__mapmaker.exportPixel(lon, lat, 5, 0.25), [vega.lon, vega.lat]);
       assert.ok((deep || Math.abs(last.x - fx) < 0.01) && fy - last.y > 3, 'in the last frame Vega stands over its place on the map');
       const starsLast = readPNG(frames2('stars')[5]);

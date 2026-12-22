@@ -32,11 +32,10 @@ export function centuriesSinceJ2000(t: Instant): number {
 
 const RAD = Math.PI / 180;
 
-/** Where a body is (au, ecliptic) at T Julian centuries from J2000. */
-export function bodyAt(b: Body, T: number): [number, number, number] {
-  const [a, e, I, L, wbar, node] = b.el.map((v, i) => v + b.rate[i] * T);
-  const w = wbar - node;
-  let M = (((L - wbar) % 360) + 540) % 360 - 180;
+/** How far round its orbit a body is at T: its eccentric anomaly (degrees). */
+function anomalyAt(b: Body, T: number): number {
+  const [, e, , L, wbar] = b.el.map((v, i) => v + b.rate[i] * T);
+  const M = (((L - wbar) % 360) + 540) % 360 - 180;
   // Kepler's equation, solved by Newton's method (in degrees, as the elements are).
   const estar = e / RAD;
   let E = M + estar * Math.sin(M * RAD);
@@ -45,26 +44,37 @@ export function bodyAt(b: Body, T: number): [number, number, number] {
     E += dE;
     if (Math.abs(dE) < 1e-9) break;
   }
-  const xp = a * (Math.cos(E * RAD) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E * RAD);
-  const cw = Math.cos(w * RAD), sw = Math.sin(w * RAD), cO = Math.cos(node * RAD), sO = Math.sin(node * RAD), cI = Math.cos(I * RAD), sI = Math.sin(I * RAD);
-  return [
-    (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
-    (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp,
-    sw * sI * xp + cw * sI * yp,
-  ];
+  return E;
 }
 
-/** The points of a body's orbit (au, ecliptic) as it is at T, `n` of them round it. */
-export function orbitAt(b: Body, T: number, n = 180): Array<[number, number, number]> {
+/** A body's orbit as it is at T: where a point of it is (au, ecliptic), by its eccentric anomaly (radians). */
+function orbitOf(b: Body, T: number): (E: number) => [number, number, number] {
   const [a, e, I, , wbar, node] = b.el.map((v, i) => v + b.rate[i] * T);
   const w = wbar - node;
   const cw = Math.cos(w * RAD), sw = Math.sin(w * RAD), cO = Math.cos(node * RAD), sO = Math.sin(node * RAD), cI = Math.cos(I * RAD), sI = Math.sin(I * RAD);
-  const out: Array<[number, number, number]> = [];
-  for (let i = 0; i <= n; i++) {
-    const E = (i / n) * Math.PI * 2, xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
-    out.push([(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp]);
-  }
-  return out;
+  return (E) => {
+    const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    return [(cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp, (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp, sw * sI * xp + cw * sI * yp];
+  };
+}
+
+/** Where a body is (au, ecliptic) at T Julian centuries from J2000. */
+export const bodyAt = (b: Body, T: number): [number, number, number] => orbitOf(b, T)(anomalyAt(b, T) * RAD);
+
+/**
+ * The turns round an orbit that its line is drawn through, on from where the body itself is (radians): `n` even steps,
+ * and ever finer ones close by the body. (D5001: the line goes straight from point to point, and between two of them it
+ * passed the Earth, closed in on, by some four of its radii.)
+ */
+export function orbitTurns(n: number): number[] {
+  const step = (2 * Math.PI) / n, near = [32, 16, 8, 4, 2].map((k) => step / k);
+  return [0, ...near, ...Array.from({ length: n - 1 }, (_, i) => (i + 1) * step), ...near.map((x) => 2 * Math.PI - x).reverse(), 2 * Math.PI];
+}
+
+/** The points of a body's orbit (au, ecliptic) as it is at T: `n` steps round it from where the body is. */
+export function orbitAt(b: Body, T: number, n = 180): Array<[number, number, number]> {
+  const at = orbitOf(b, T), from = anomalyAt(b, T) * RAD;
+  return orbitTurns(n).map((turn) => at(from + turn));
 }
 
 /** How long a body takes to go round the Sun (years), from its orbit's size. */
@@ -127,9 +137,12 @@ function moonRadius(m: Moon, scale: SolarScale): number {
   return 0.38 * (1 + 0.55 * rank);
 }
 
+/** How far round its planet a moon is at T (radians). */
+const moonAngle = (m: Moon, T: number) => ((m.L0 + (m.retrograde ? -1 : 1) * (360 * T * 36525) / m.days) % 360) * (Math.PI / 180);
+
 /** Where a moon is drawn (au, ecliptic, as drawn) at T centuries from J2000, given its planet's place as drawn. */
 export function moonAt(m: Moon, T: number, planet: [number, number, number], scale: SolarScale): [number, number, number] {
-  const days = T * 36525, a = ((m.L0 + (m.retrograde ? -1 : 1) * (360 * days) / m.days) % 360) * (Math.PI / 180), r = moonRadius(m, scale);
+  const a = moonAngle(m, T), r = moonRadius(m, scale);
   return [planet[0] + r * Math.cos(a), planet[1] + r * Math.sin(a), planet[2]];
 }
 
@@ -159,13 +172,13 @@ export const RADIUS_KM: Readonly<Record<number, number>> = {
   101: 469.7, 102: 1163,
 };
 
-/** The planets' orbits as drawn, at an instant, and the circles the moons are drawn on round their planets. */
+/** The planets' orbits as drawn, at an instant, and the circles the moons are drawn on round their planets: each line from where its body is (`orbitTurns`). */
 export function solarOrbits(t: Instant, scale: SolarScale): Array<{ id: number; color: string; points: Array<[number, number, number]>; small?: boolean }> {
-  const T = centuriesSinceJ2000(t);
+  const T = centuriesSinceJ2000(t), round = orbitTurns(160);
   const planets = BODIES.map((b) => ({ id: b.id, color: b.color, points: orbitAt(b, T, b.id >= 5 ? 240 : 160).map((p) => scalePoint(p, scale)) }));
   const moons = MOONS.map((m) => {
-    const c = scalePoint(bodyAt(BODIES.find((b) => b.id === m.planet)!, T), scale), r = moonRadius(m, scale);
-    return { id: m.id, color: 'rgba(200,210,230,0.35)', points: Array.from({ length: 49 }, (_, i) => [c[0] + r * Math.cos((i / 48) * Math.PI * 2), c[1] + r * Math.sin((i / 48) * Math.PI * 2), c[2]] as [number, number, number]), small: true };
+    const c = scalePoint(bodyAt(BODIES.find((b) => b.id === m.planet)!, T), scale), r = moonRadius(m, scale), a = moonAngle(m, T);
+    return { id: m.id, color: 'rgba(200,210,230,0.35)', points: round.map((turn): [number, number, number] => [c[0] + r * Math.cos(a + turn), c[1] + r * Math.sin(a + turn), c[2]]), small: true };
   });
   return [...planets, ...moons];
 }

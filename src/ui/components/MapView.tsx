@@ -31,6 +31,7 @@ import type { RenderOptions } from '../../render-engine/map-renderer.ts';
 import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
 import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { PlanGuide } from '../plan/PlanGuide.tsx';
 import {
   makeView, widerView, screenToLonLat, lonLatToScreen, panCamera, zoomCameraAt, radiansPerPixel, cameraKey, shapedByMeridian, rotatePoint, viewBounds, metresPerPixel, type View, type Camera,
 } from '../../render-engine/camera.ts';
@@ -43,6 +44,7 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
 import { placedSources, disasterLook, disasterSize } from './Fields.tsx';
+import { chosenStrikes, chosenMark, ctrlClickStrike, toggleChosen } from '../disaster-looks-ui.ts';
 import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
@@ -937,6 +939,8 @@ export function MapView() {
       }
       ctx.restore();
     }
+    // (D13001) Nuclear strikes chosen together (Ctrl+click), for changing their looks at once: a ring round each.
+    if (!presentation) for (const th of chosenStrikes()) { const q = lonLatToScreen(v, th.at[0], th.at[1]); if (q) chosenMark(ctx, q[0], q[1]); }
     // A disaster chosen (D363): a mark at its place (where it is being dragged to), to pick it up by.
     if (s.selection?.kind === 'disaster') {
       const th = disasterThings(w).get(s.selection.id);
@@ -1621,6 +1625,7 @@ export function MapView() {
     // be dragged at once.)
     if (!presentation && e.button === 0 && s.tool === 'disaster' && !s.disaster.many) {
       const th = disasterMarks(view).find((m) => Math.hypot(m.x - p[0], m.y - p[1]) <= 9)?.thing;
+      if (th && (e.ctrlKey || e.metaKey) && th.kind === 'nuclear') { toggleChosen(th.id); return; }
       if (th) { store.set({ selection: { kind: 'disaster', id: th.id }, multi: null }); drag.current = { kind: 'disaster-move', id: th.id, at: [th.at[0], th.at[1]], x: p[0], y: p[1], moved: 0 }; return; }
     }
     // A river chosen (D220): its point under the pointer is picked up and moved; Alt+click takes it away. (With Select or
@@ -2230,6 +2235,8 @@ export function MapView() {
     // (D504: on a country its menu opens instead, from the canvas's right-click.)
     // (D537) In History the right-click's menu chooses what is under the pointer: nothing let go here.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
+    // (D13001) Ctrl-click on a nuclear strike: added to those chosen together, or taken out of them.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlClickStrike(screenToLonLat(view, d.startX, d.startY), 10 * radiansPerPixel(view))) return;
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);
@@ -2693,6 +2700,7 @@ export function MapView() {
         data-testid="map-canvas"
       />
       {!presentation && !lookOnly && <PlanOnMap view={view} w={size.w} h={size.h} clip={planEdge} />}
+      {!presentation && !lookOnly && calm.adds && <PlanGuide view={view} w={size.w} h={size.h} clip={planEdge} />}
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
       <div className="on-map plan-away">
       {!presentation && !lookOnly && !side && <LookHover view={view} canvas={canvasRef} busy={() => plan || drag.current.kind !== 'none' || flatTakes()} />}

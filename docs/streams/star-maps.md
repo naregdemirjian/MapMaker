@@ -7,7 +7,8 @@ Branch `claude/star-maps` · decisions in `docs/streams/star-maps-decisions.md`,
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: **the star map with borders is seen flat or in 3D** (D6000): done, joined in. Next: whatever the user asks.
-- 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001).
+- 22 December 2026: **a star map opens in 3D, and then as it was last seen; no Tilt and Turn sliders** (D6001),
+  **nor Turn and Tilt boxes in its shots** (D6002).
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
 
 ## What the user asked for
