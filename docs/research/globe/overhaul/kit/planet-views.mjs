@@ -1,10 +1,11 @@
 // A simulated planet made in the Planet Studio and seen on the globe under each camera (step 1, D1001): whole, low
-// orbit, looking down, its sunrise, its night side; and the Look panel with the camera's settings.
+// orbit, looking down, its sunrise, its night side; and the Look panel with the camera's settings. Where its star is
+// large in its sky (D1006), two more: the planet before its star's face, and the star's edge beside the whole planet.
 // node planet-views.mjs <out> <port> <name> <preset or -> '<json of slider positions 0..1000>' [cameras]
 // (cameras: a list of eye, true, visible; left out, all three. With CAMERAS=none, the look as it opens: for a build
 // before the cameras.)
 import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const [OUT, PORT, NAME, PRESET, SLIDERS, CAMS] = process.argv.slice(2);
 const cameras = (CAMS ?? 'visible,eye,true').split(',').filter(Boolean);
@@ -63,6 +64,13 @@ try {
   await ready();
   await page.getByTestId('globe-look-quick').selectOption('photo');
   await ready();
+  // (D1006) One time of day for every run: 12:00 (an invented planet's clock has no date, so the sky's stars and
+  // the ground under each view are the same from run to run within one day); the clock folded again.
+  await page.getByTestId('globe-clock-open').click();
+  await page.getByTestId('globe-time-of-day').fill('720');
+  await wait(page, 300);
+  await page.getByTestId('globe-clock-close').click();
+  await ready();
   const go = async (id) => { await page.getByTestId('globe-go-to').click(); await wait(page, 200); const it = page.getByTestId(`globe-preset-${id}`); if (!(await it.count())) { await page.keyboard.press('Escape'); return false; } await it.click(); await wait(page, 2600); await ready(); return true; };
   for (const cam of cameras) {
     const tag = cam === 'none' ? 'today' : cam;
@@ -74,6 +82,54 @@ try {
       await page.getByTestId('globe-open-look').click(); await wait(page, 400);
     }
     for (const [p, n] of [['photo', 'whole'], ['station', 'low-orbit'], ['down', 'down'], ['sun', 'sunrise'], ['night', 'night']]) if (await go(p)) await shot(`${n}-${tag}`);
+    // (D1006) Where the planet's star is large in its sky, the two together: the planet before its star's face (a
+    // wide lens, the star whole behind it), and the star's edge beside the whole planet. And the star's face where the
+    // camera is set for it: a small star's through a long lens (the eye closes for it), any star's with the camera of
+    // true brightness at the setting for its face. Placed from the frame itself: the star's direction in the view's
+    // own axes (the planet's, its radius the Earth's).
+    const more = await page.evaluate(() => {
+      const g = window.__globe, v = g.view, f = g.frame(1280, 936);
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const mul = (a, k) => a.map((x) => x * k), add = (a, b) => a.map((x, i) => x + b[i]), norm = (a) => mul(a, 1 / Math.hypot(a[0], a[1], a[2]));
+      const half = Math.asin(Math.min(1, f.sun.R / Math.hypot(...f.sun.p))), deg = Math.PI / 180;
+      const cw = f.camera, hand = dot(cross(cw.fwd, cw.up), cw.right) > 0 ? 1 : -1;
+      const fv = norm(v.fwd), uv = norm(add(v.up, mul(fv, -dot(v.up, fv)))), rv = mul(cross(fv, uv), hand);
+      const sw = norm(f.sun.p), s = norm(add(add(mul(rv, dot(sw, cw.right)), mul(uv, dot(sw, cw.up))), mul(fv, dot(sw, cw.fwd))));
+      const e = norm(cross([0, 0, 1], s)), n = cross(s, e), R = 6371, at = (a) => add(mul(s, Math.cos(a * deg)), mul(e, Math.sin(a * deg)));
+      const large = half > 0.09, before = { pos: mul(s, -R / Math.sin(18 * deg)), fwd: s, up: n, fov: 100 };
+      // (The planet 12 degrees past the star's edge, 16 degrees wide; the picture's middle between the two.)
+      const out = half / deg + 12;
+      return {
+        large,
+        two: large ? { 'before-star': before, 'star-edge': { pos: mul(at(out), -R / Math.sin(8 * deg)), fwd: at(out - 7), up: n, fov: 58 } } : {},
+        face: large ? before : { pos: mul(s, R + 2600), fwd: s, up: n, fov: Math.min(15, Math.max(1.5, (6 * half) / deg)) },
+        // (The fixed setting at which the star's face is at half the picture's 1.)
+        faceStops: Math.max(-24, Math.round(2 * (g.settings.trueStops - Math.log2(Math.max(...f.sun.L, 1e-30) / 0.5))) / 2),
+      };
+    });
+    const place = async (view, n) => { await page.evaluate((to) => window.__globe.goTo(to, true), view); await ready(); await shot(`${n}-${tag}`); };
+    for (const [n, view] of Object.entries(more.two)) {
+      await place(view, n);
+      // (With SIZES=1: the same view as a still at four sizes, to see that the picture is the same whatever its size
+      // in dots: 320 and 640 wide at four samples a dot, 1,280 at four, 2,560 at one.)
+      if (process.env.SIZES && n === 'before-star') for (const w of [320, 640, 1280, 2560]) {
+        const png = await page.evaluate(async (W) => {
+          const b = await window.__globe.picture(W, Math.round((W * 936) / 1280));
+          return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); });
+        }, w);
+        writeFileSync(join(OUT, `${NAME}-size-${w}-${tag}.png`), Buffer.from(png, 'base64'));
+        log('still', w);
+        await ready();
+      }
+    }
+    if (cam === 'eye' && !more.large) await place(more.face, 'star-face');
+    if (cam === 'true') {
+      const stops = async (v) => { await page.getByTestId('globe-open-look').click(); await wait(page, 400); await page.getByTestId('globe-true-stops').fill(String(v)); await wait(page, 300); await page.getByTestId('globe-open-look').click(); await wait(page, 400); };
+      await stops(more.faceStops);
+      log('the setting for the star\'s face:', more.faceStops, 'stops');
+      await place(more.face, 'star-face');
+      await stops(0);
+    }
   }
   console.log('stats', JSON.stringify(await page.evaluate(() => { const v = window.__globe; return v ? { world: v.world().name, R: v.world().R, star: v.world().star, light: v.light?.() } : null; })));
 } catch (e) { console.log('FAILED', String(e.message ?? e).split('\n').slice(0, 4).join(' | ')); await page.screenshot({ path: join(OUT, `${NAME}-FAILED.png`) }).catch(() => {}); }

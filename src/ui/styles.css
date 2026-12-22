@@ -2628,7 +2628,9 @@ body.effect-dragging .drop-while-dragging { display: block; }
 html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-corner) { visibility: hidden; }
 .sample-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .sample-stage > .sample-lit { pointer-events: none; filter: blur(1px); }
-.stage-bar select { width: auto; margin: 0; }
+/* (In a narrower window the lists give way first, and "Background" goes: nothing of the bar is cut off.) */
+.stage-bar select { width: auto; margin: 0; min-width: 80px; flex: 0 1 auto; }
+@media (max-width: 1700px) { .stage-grounds > .muted { display: none; } }
 .stage-colours, .stage-grounds { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .stage-colours input[type=color] { width: 32px; height: 24px; padding: 2px; margin: 0; }
 .stage-grounds { font-size: 12px; }
@@ -2648,6 +2650,12 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .lk-maker { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; outline: none; }
 .lk-yours .lk-maker .lk-name-here { flex: none; width: 100%; }
 .lk-yours:has(.lk-maker) { align-items: flex-start; margin-bottom: 12px; }
+.lk-ready.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.strike-signs { display: flex; gap: 4px; }
+.strike-signs button { width: 32px; height: 32px; min-height: 32px; padding: 2px; margin: 0; }
+.strike-signs button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.strike-sign { display: block; width: 100%; height: 100%; }
+.strike-own { width: 24px; height: 24px; object-fit: contain; }
 .look-alone { position: absolute; inset: 34px 0 0; display: grid; place-items: center; background: var(--bg); z-index: 3; }
 .look-alone .part-pic { width: 58px; height: 34px; display: grid; place-items: center; transform: scale(8); }
 .hand-bar { gap: 8px; }
