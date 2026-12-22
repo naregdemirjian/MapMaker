@@ -79,6 +79,7 @@ import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model
 import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
+import { toggled } from './choose-things.ts';
 import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
 import type { TLTrack } from './timeline-layout.ts';
@@ -543,6 +544,8 @@ export class AppStore {
   storyBy: 'chapter' | 'date' = 'chapter';
   /** (D675) How the Cast lists the countries: by the date viewed, or all by name in the user's groups (null: as suits the project); and those on the map the largest first. */
   castBy: 'date' | 'name' | null = null;
+  /** (D7009) The order of the Library; null: by groups once there is one, else by kind. */
+  libraryBy: 'groups' | 'kinds' | 'looks' | null = null;
   castLargest = false;
   /** (D677) History's timeline: which countries have a row on it, and in what order (kept with the project on this computer). */
   timeRows: RowsOf = 'view';
@@ -670,6 +673,8 @@ export class AppStore {
    * characters, or events (D7005: areas, lines and points too). Right-click and the Delete key act on all of them.
    */
   multi: { kind: 'entity' | 'event' | 'change' | 'feature'; ids: string[] } | null = null;
+  /** (D7009) On the Looks page: those of the other table chosen with them (choose-things.ts). Gone with any other choice, and off the page. */
+  also: { kind: 'entity' | 'feature'; ids: string[] } | null = null;
   /** The right-click menu that is open. */
   /** A menu open at a place: a right-click menu, or one of the menu bar (`bar`: which). */
   menu: { x: number; y: number; title?: string; items: MenuItem[]; bar?: string } | null = null;
@@ -752,6 +757,7 @@ export class AppStore {
   }
   /** The ids chosen now: the several chosen, else the one selected (of that kind). */
   chosen(kind: 'entity' | 'event' | 'change' | 'feature'): string[] {
+    if (this.also?.kind === kind) return this.also.ids;
     if (this.multi?.kind === kind && this.multi.ids.length) return this.multi.ids;
     return this.selection?.kind === kind ? [this.selection.id] : [];
   }
@@ -765,6 +771,8 @@ export class AppStore {
       return;
     }
     if (e.ctrlKey || e.metaKey) {
+      // (D7009) On the Looks page anything with anything: a sea beside two cities.
+      if ((kind === 'entity' || kind === 'feature') && this.pageNow() === 'looks' && (this.also || (this.selection?.kind !== kind && (this.selection?.kind === 'entity' || this.selection?.kind === 'feature')))) { this.pickAnchor = id; this.set(toggled(this, { on: kind, id })); return; }
       const cur = this.chosen(kind);
       const ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
       this.pickAnchor = id;
@@ -1429,7 +1437,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1450,14 +1458,14 @@ export class AppStore {
     this.timelineLit = null;
     this.time = gregorian.fromCivil({ year: 2000 });
     this.eventFilter = null;
-    this.storyBy = 'chapter'; this.castBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
+    this.storyBy = 'chapter'; this.castBy = null; this.libraryBy = null; this.castLargest = false; this.listInView = false; this.timeRows = 'view'; this.timeRowsBy = 'change';
     this.storyUndrawn = false;
     this.chapter = null;
     this.chapterPlaces = {};
     this.collapsed = [];
-    this.multi = null;
+    this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       if (!v) return;
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
@@ -1473,6 +1481,7 @@ export class AppStore {
       if (Array.isArray(v.eventFilter)) this.eventFilter = v.eventFilter.filter((g): g is string => typeof g === 'string' && (g === '__ungrouped' || !!w.get('event_group', g)));
       if (v.storyBy === 'date') this.storyBy = 'date';
       if (v.castBy === 'date' || v.castBy === 'name') this.castBy = v.castBy;
+      if (v.libraryBy === 'groups' || v.libraryBy === 'kinds' || v.libraryBy === 'looks') this.libraryBy = v.libraryBy;
       if (ROWS_OF.includes(v.timeRows as RowsOf)) this.timeRows = v.timeRows as RowsOf;
       if (v.timeRowsBy === 'name') this.timeRowsBy = 'name';
       this.castLargest = v.castLargest === true;
@@ -1531,6 +1540,7 @@ export class AppStore {
     else if (patch.lookPart && patch.lookPart !== 'drawings' && this.drawingId && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
+    if (this.also && !('also' in patch) && ('selection' in patch || 'multi' in patch || 'page' in patch || 'mode' in patch || 'spaceId' in patch)) patch = { ...patch, also: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)
     if ('selection' in patch && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // The territory brush gives land to the country selected: a country or faction chosen in a list or

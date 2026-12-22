@@ -77,7 +77,8 @@ function Shape({ p, kind, only }: { p: PartLook['parts']; kind: 'area' | 'line' 
 }
 
 /** `only`: the part shown (none said, or one it does not hold: all of it together; of a look of one part, that one). */
-export function LookPicture({ kind, look, only }: { kind: LookedKind; look: PartLook; only?: string }) {
-  const p = look.parts, held = Object.keys(p).filter((x) => x !== 'colour'), one = only && p[only] ? only : held.length === 1 && held[0] !== 'effects' ? held[0] : held.length ? undefined : 'colour';
+/** (`thing`: a thing itself (D7009), drawn whole even where one part alone is its own.) */
+export function LookPicture({ kind, look, only, thing }: { kind: LookedKind; look: PartLook; only?: string; thing?: boolean }) {
+  const p = look.parts, held = Object.keys(p).filter((x) => x !== 'colour'), one = thing ? undefined : only && p[only] ? only : held.length === 1 && held[0] !== 'effects' ? held[0] : held.length ? undefined : 'colour';
   return kind === 'country' ? <Country p={p} only={one} /> : kind === 'city' || kind === 'person' ? <Place p={p} kind={kind} only={one} /> : <Shape p={p} kind={kind} only={one} />;
 }

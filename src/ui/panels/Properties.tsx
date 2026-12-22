@@ -236,7 +236,8 @@ function GroupPanel({ id }: { id: string }) {
   const g = w.get('entity_group', id);
   const focusKey = useFocusRequest(s.focusName);
   if (!g) return null;
-  const members = groupMembers(w, id);
+  // (D7009: those just in it; what else it holds, and the groups in it, are in the Library's groups on the Looks page.)
+  const members = groupMembers(w, id).filter((e) => e.group_id === id);
   const political = members.filter((e) => e.type_id === 'polity' || e.type_id === 'faction').map((e) => e.id);
   const chosenNow = s.chosen('entity'), allChosen = members.length > 1 && members.every((m) => chosenNow.includes(m.id));
   return (

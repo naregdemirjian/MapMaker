@@ -5,7 +5,7 @@
 import type { Tx, World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { cityStyle, generalLabelStyle, run, type CommandResult } from './commands.ts';
-import { groupStyle } from './group-looks.ts';
+import { groupStyle, groupLooked } from './group-looks.ts';
 import { cityNamesSize, citySizes, nameSeen, peopleLabel } from './name-looks.ts';
 import { countryLookOf, effectListOf, layerLookOf, type CountryLook, type LookPreset } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, type BorderStyle } from '../render-engine/border-look.ts';
@@ -171,7 +171,7 @@ function plainLetters(w: World, at: Wearer): Settings {
   const s = nameSeen(w, WHOLE[at.on] ? { table: at.on as 'cities', ids: [] } : { table: at.on as 'entity', ids: [at.id] }), all = at.on === 'entity' ? (lookedKind(w, at) === 'city' ? cityStyle(w).label : peopleLabel(w)) : undefined;
   return { italic: s.italic, uppercase: s.uppercase, letterSpacing: s.letterSpacing, sizeScale: s.sizeScale, color: s.color, ...settingsAt({ label: all }, NAME) };
 }
-const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = id ? w.get('entity_group', id) : undefined; return g && groupStyle(g); };
+const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = groupLooked(w, id); return g && groupStyle(g); };
 
 /** The style with one part of it other (null: none of its own there). `was`: what it keeps of itself. */
 function withPart(st: Obj, p: Part, s: Settings | null, base: () => CountryLook, set: number): Obj {
@@ -358,6 +358,30 @@ export function wornIn(w: World, at: Wearer, part: string): { look: NamedLook<Pa
   if (!look || look.kind !== kind || !look.value.parts[part]) return undefined;
   const a = { parts: { [part]: look.value.parts[part] } }, b = { parts: { [part]: partOf(w, at, part) ?? usualOf(PARTS[kind][part]) } }, k = PART_LOOKS[kind], says = k.settings(a);
   return { look, changed: Object.keys(ownOver(k, a, b)).filter((n) => { const g = k.apart!(n); return says[n] !== undefined || (!!g && Object.keys(says).some((x) => says[x] !== undefined && k.apart!(x) === g)); }) };
+}
+
+/** (D7009) A thing as a small picture draws it: what is its own, in the colour it has on the map (`color`: with its group's looks). */
+export function pictured(w: World, at: Wearer, color?: string): PartLook {
+  const shape = at.on === 'feature', parts: Record<string, Settings> = {};
+  for (const p of partsFor(w, at)) { const s = p === 'name' ? null : shape ? partSeen(w, at, p) : partOf(w, at, p); if (s) parts[p] = s; }
+  if (!shape && lookedKind(w, at) !== 'city') parts.colour = { color: color ?? rowOf(w, at)?.color };
+  else if (!shape && !parts.colour) parts.colour = { color: cityStyle(w).color };
+  return { parts };
+}
+const wearings = new WeakMap<object, { of: string; is: { looks: string[]; byHand: boolean } }>();
+/** (D7009) The looks a thing wears, each once, and whether anything else of its looks is set on it by hand (its colour aside: every country has one). */
+export function wearing(w: World, at: Wearer): { looks: string[]; byHand: boolean } {
+  const row = rowOf(w, at), of = `${w.serial}|${w.tableRevision('meta')}`, had = row && wearings.get(row);
+  if (!row || had?.of === of) return had?.is ?? { looks: [], byHand: false };
+  const looks: string[] = [];
+  let byHand = false;
+  if ((row.style ?? '{}') !== '{}') for (const p of partsFor(w, at)) {
+    const worn = wornIn(w, at, p);
+    if (worn) { if (!looks.includes(worn.look.id)) looks.push(worn.look.id); if (worn.changed.length) byHand = true; } else if (p !== 'colour' && partOf(w, at, p)) byHand = true;
+  }
+  const is = { looks, byHand };
+  wearings.set(row, { of, is });
+  return is;
 }
 
 /** Nothing of its own again on things, in some parts (their looks there taken off with it). */
