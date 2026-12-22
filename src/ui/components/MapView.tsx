@@ -94,7 +94,8 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
-import { previewWorld, litWorld, looksMenu, hereMenu } from '../looks-stage.ts';
+import { previewWorld, litWorld, looksMenu, chosenLookMenu, hereMenu } from '../looks-stage.ts';
+import { boxPress, ctrlPress, ringChosen } from '../choose-many.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
 import { thingsUnder, pressUnder } from '../look-press.ts';
 import { LookHover, pressesNow } from './LookHover.tsx';
@@ -778,7 +779,7 @@ export function MapView() {
     const overlaid = shot ? (s.presentOverlay ? moveOverlay(shot, s.presentOverlay.id, s.presentOverlay.dx, s.presentOverlay.dy, s.presentOverlay.from) : shot) : null;
     // (With the shot's own looks, and its keyed settings at the frame shown: D239, D240.)
     // (In the Looks studio, the thing designed alone on the stage, D249: the other countries muted.)
-    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine) : null;
+    const kept = !shot && !plan && s.stageAlone && s.pageNow() === 'looks' ? keptBy(s.world, s.selection, s.engine, s.multi) : null;
     const looked0 = shot ? shotLooksAt(s.world, shot, s.shotFrame) : played ? worldPlayed(s, s.world) : kept ? aloneWorld(s.world, kept) : s.world;
     // (D533, looks-13) An effect shown on countries before it is given: its row rested on, or dragged over one.
     const looked = s.fxPreview ? previewWorld(looked0, s.fxPreview) : !shot && s.partLit && s.pageNow() === 'looks' ? litWorld(looked0, s.selection, s.partLit) : looked0;
@@ -973,8 +974,8 @@ export function MapView() {
     }
     // The chosen area, line or point is outlined (where the last frame drew it).
     if (s.selection?.kind === 'feature') {
-      const id = s.selection.id;
-      const drawn = s.renderer.lastFeatures.filter((f) => f.id === id);
+      const ids = new Set(s.chosen('feature'));
+      const drawn = s.renderer.lastFeatures.filter((f) => ids.has(f.id));
       if (drawn.length) {
         ctx.save();
         if (v.rotation) { ctx.translate(v.cx, v.cy); ctx.rotate((v.rotation * Math.PI) / 180); ctx.translate(-v.cx, -v.cy); }
@@ -1028,6 +1029,7 @@ export function MapView() {
       s.renderer.withFaces(ctx, v, arr, faces, (p, px) => { ctx.fillStyle = 'rgba(94, 242, 255, 0.16)'; ctx.fill(p, 'evenodd'); ctx.strokeStyle = '#5ef2ff'; ctx.lineWidth = 3 * px; ctx.setLineDash([]); ctx.stroke(p); });
       ctx.restore();
     }
+    ringChosen(ctx, v);
     // Selected character: its route through its places (dashed), each place a small ring.
     if (s.selection?.kind === 'entity' && w.get('entity', s.selection.id)?.type_id === 'character') {
       const track = s.engine!.characterTrack(s.spaceId, s.selection.id);
@@ -1817,7 +1819,7 @@ export function MapView() {
       }
       const on = (l: LabelInfo) => onTurnedLabel(ux, uy, l.x, l.y, l.w!, l.h!, l.angle ?? 0, 2);
       // (D7001: Alt and a press takes what lies below, so nothing is picked up then.)
-      const lab = e.altKey ? undefined : mine && on(mine) ? mine : labs.find(on);
+      const lab = e.altKey || e.ctrlKey || e.metaKey ? undefined : mine && on(mine) ? mine : labs.find(on);
       if (lab) {
         if (lab.entityId !== chosenId) store.set({ selection: { kind: 'entity', id: lab.entityId }, multi: null, drawingId: null });
         focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
@@ -1883,8 +1885,11 @@ export function MapView() {
     const feature = thing ? null : store.renderer.featureAt(ux, uy);
     let who: string | null = null;
     if (!thing && !feature && store.layerId) { try { const o = ownerAtScreen(mapAt(), p[0], p[1]); who = o && isCountry(o) ? o : null; } catch { who = null; } }
-    if (thing) { store.set({ selection: { kind: 'entity', id: thing.entity }, multi: null }); items.push(...entityMenu(w, [thing.entity])); title = w.get('entity', thing.entity)?.name; }
-    else if (feature) { store.set({ selection: { kind: 'feature', id: feature } }); items.push(...featureMenu(w, feature)); title = w.get('feature', feature)?.name; }
+    // (D7005) One of several chosen together: the menu of them all.
+    const with_ = thing ? store.chosen('entity') : feature ? store.chosen('feature') : [];
+    if (with_.length > 1 && with_.includes(thing?.entity ?? feature!)) { items.push(...(thing ? entityMenu(w, with_) : featureMenu(w, with_))); title = `${with_.length} chosen`; }
+    else if (thing) { store.set({ selection: { kind: 'entity', id: thing.entity }, multi: null }); items.push(...entityMenu(w, [thing.entity])); title = w.get('entity', thing.entity)?.name; }
+    else if (feature) { store.set({ selection: { kind: 'feature', id: feature } }); items.push(...featureMenu(w, [feature])); title = w.get('feature', feature)?.name; }
     else if (who) {
       const cur = store.chosen('entity'), ids = cur.includes(who) ? cur : [who];
       if (!cur.includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
@@ -1905,6 +1910,9 @@ export function MapView() {
     const p = local(e), who = countryAt(p[0], p[1]);
     // (D7001) On the Looks page, what lies there too, to open it.
     const here = pressesNow() && !presentation && !side && !lookOnly && !flatTakes() ? thingsUnder(view, p as Pt, riverAt(p[0], p[1])) : [];
+    // (D7005) On one of several places or shapes chosen: what goes to them all, first.
+    const at = here.find((u) => { const o = u.opens.selection; return (o?.kind === 'entity' || o?.kind === 'feature') && o.id !== who && store.chosen(o.kind).length > 1 && store.chosen(o.kind).includes(o.id); });
+    if (at) { openMenu(e, [...chosenLookMenu(), 'divider', { heading: 'What is here' }, ...hereMenu(here)], `${store.multi!.ids.length} chosen`); return; }
     if (here.length && !(who && here.length === 1)) {
       const ids = who && store.chosen('entity').includes(who) ? store.chosen('entity') : who ? [who] : [];
       if (who && !store.chosen('entity').includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
@@ -2197,6 +2205,8 @@ export function MapView() {
     }
     // Several countries chosen (D189): those the box touches (a click with Shift: the country there).
     if (d.kind === 'selbox') {
+      // (D7005) With a city, a person, an area, a line or a point chosen: those of its kind in the box.
+      if (boxPress(view, [d.x, d.y, p[0], p[1]])) { force((n) => n + 1); return; }
       const found = d.moved >= 4 ? ownersInRect(mapAt(), [d.x, d.y, p[0], p[1]]) : [ownerAtScreen(mapAt(), d.x, d.y)].filter((x): x is string => !!x);
       chooseCountries(found.filter(isCountry));
       force((n) => n + 1);
@@ -2253,6 +2263,8 @@ export function MapView() {
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
     // (D13001) Ctrl-click on a nuclear strike: added to those chosen together, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlClickStrike(screenToLonLat(view, d.startX, d.startY), 10 * radiansPerPixel(view))) return;
+    // (D7005) A city, a person, an area, a line or a point likewise, where one is chosen already.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && !lookOnly && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlPress(view, [d.startX, d.startY])) return;
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && s.layerId) {
       const who = ownerAtScreen(mapAt(), d.startX, d.startY);

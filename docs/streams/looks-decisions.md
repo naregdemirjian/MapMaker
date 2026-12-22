@@ -3,6 +3,41 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7005: many at once (step 4, built, 22 December 2026)
+
+**Why.** "Ease of access for changing the looks for a lot of stuff at once." Until now only countries could be designed together, and a
+change gave them the first one's whole part. Step 4 of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-4/`.
+
+**What.**
+- **One place** (`src/ui/look-carry.ts`, pure; `look-edit.ts`): every part changes the first one chosen as it always did; what that
+  changed, and nothing else, is carried on to the others, each taking only what its kind has. A ready-made look, an effect and a look
+  pasted are given whole. One undo step, named by it: *36 cities: Dot size*. Held by a table of every kind and part (`test/look-carry.test.ts`).
+- **Change** (`look-sets.ts`): this one, those chosen, those with the same look in the open part, its group, the cities of its country, all on the
+  map at the date, all of its kind (an area's: on its layer), each with how many. A set taken is what is chosen. A set of one, or the
+  same as another, is not listed. The looks laid over many (a group's, a layer's, all cities') stand last and say what they are.
+- **They differ**: a line says which setting it is (`set` on `Row`, `Line`, `Check`); from it come the words, the press that makes all
+  alike and the undo step's name. *Make all alike* at the foot does the whole part.
+- **Choosing**: Ctrl and a press, on the map and in every list; Shift and a press for a run; Shift and a drag takes the kind chosen (places, or
+  areas, lines, points; else countries, D189); Ctrl+A or *Choose all 5* beside a filter. Rings on places, outlines on shapes. Escape or the
+  cross: back to the one.
+- **Different kinds**: the parts they share. **Events**: through `change-stage.ts`, each change made on each event by itself; those that change no
+  border are left out, and it is said how many.
+- Copy and paste, the Effects window, *Alone*, framing, the right click, Delete and "This shot only" go to all chosen. Delete now also takes out
+  areas, lines and points (before, the key did nothing on them).
+
+**Measured** (1,916 × 1,118, no graphics card; 300 countries, 300 cities, 300 areas). One change until it is seen, all 300 against one alone:
+countries 0.19 to 0.30 s against 0.12 to 0.17; cities 0.21 to 0.31 against 0.12 to 0.17; areas 0.05 to 0.06 against 0.03. A dragged slider: 0.12 s a
+move against 0.08 for countries, 0.04 against 0.02 for areas. Nearly all of it is the map being drawn, so no second way for slow cases was built.
+
+**Found by looking, mended**: rings hid the first letter of names; a run chosen with Shift coloured the list's words blue; "Back to
+everywhere's" in a shot went to the first alone; `lookCopy()` shared kept lists with the real world.
+
+**Choices made without asking**: Ctrl adds to what is chosen by its sort (with a city chosen a press beside a dot does nothing, rather than add the
+country); areas, lines and points are not mixed with countries and cities; a key in a shot stays one thing's.
+
+**Left out**: strikes chosen together are area 12's (D13001). **For step 4b**: give a name to `sharedTabs`/`partPaths` values, not to rows; "worn by all chosen" is
+`giveLook(name, fn)` for things and `giveNamed` for events.
+
 ## D7004: looks of border changes of one's own, with names; the Library's first form (step 2b, built, 22 December 2026)
 
 **Why.** The user wants many things changed at once and their own order in a project of hundreds of things. Until now a look

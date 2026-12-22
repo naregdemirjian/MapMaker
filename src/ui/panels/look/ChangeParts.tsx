@@ -7,8 +7,10 @@ import { TRANSITION_LOOKS, eventScreenSeconds, type ShotTransitions, type Transi
 import { fullLook, projectChangeLook, type ChangeLook, type FullLook } from '../../../presentation/change-look.ts';
 import { CHANGE_LOOK, changeWearer } from '../../../domain/change-look-commands.ts';
 import { looksOf, wearLook, wearersOf, type NamedLook } from '../../../domain/looks-store.ts';
-import { changeLook, changeSeconds, changeSubject, changesAll, giveNamed, giveReady, lookMenu, lookShown, lookToThis, lookedAt, newLook, type ChangeSubject } from '../../change-stage.ts';
-import { editAll } from '../../look-edit.ts';
+import { changeLook, changeSeconds, changeSubject, changesAll, giveNamed, giveReady, lookMenu, eventsAlike, eventsChosen, lookShown, lookToThis, readEvents, lookedAt, newLook, type ChangeSubject } from '../../change-stage.ts';
+import { editAll, setting } from '../../look-edit.ts';
+import { AlikeFoot, ManyEvents } from '../../components/Many.tsx';
+import { partTabs } from '../../looks-parts.ts';
 import { startEffectDrag } from '../../effect-drag.ts';
 import { changeItem, ownChangeItem } from '../../../render-engine/effects-catalogue.ts';
 import { openMenu } from '../../components/ContextMenu.tsx';
@@ -40,7 +42,7 @@ function Cards({ sub, on, worn }: { sub: ChangeSubject; on: string | null; worn:
   const done = (name: string | null): boolean => { if (!making) return true; if (name && !newLook(sub, name)) return false; setMaking(false); return true; };
   const card = (k: { id: string; name: string; title: string; look: ChangeLook; on: boolean; testId: string; give: () => void; own?: NamedLook<ChangeLook> }) => (
     <button key={k.id} type="button" className={`lk-card ${k.on ? 'on' : ''}`} aria-pressed={k.on} title={k.title} aria-label={k.name} onPointerEnter={() => look(k.look, k.name)} onPointerLeave={() => look(null, null)}
-      onPointerDown={(e) => startEffectDrag(k.own ? ownChangeItem(k.own) : changeItem(k.id), e)} onContextMenu={k.own && ((e) => openMenu(e, lookMenu(k.id), k.name))} onClick={k.give} data-testid={k.testId}>
+      onPointerDown={(e) => startEffectDrag(k.own ? ownChangeItem(k.own) : changeItem(k.id), e)} onContextMenu={k.own && ((e) => openMenu(e, lookMenu(k.id), k.name))} onClick={() => { setting.name = k.name; k.give(); }} data-testid={k.testId}>
       <span className="lk-pic" aria-hidden="true"><ChangePicture look={k.look} /></span><span className="lk-card-name"><span>{k.name}</span></span>
     </button>
   );
@@ -64,9 +66,9 @@ function Cards({ sub, on, worn }: { sub: ChangeSubject; on: string | null; worn:
 }
 
 /** A colour of its own, or the one it follows. */
-function Colour({ label, value, follows, first, onChange, testId }: { label: string; value: string | undefined; follows: string; first: string; onChange: (c: string | undefined) => void; testId: string }) {
+function Colour({ set, label, value, follows, first, onChange, testId }: { set: string[]; label: string; value: string | undefined; follows: string; first: string; onChange: (c: string | undefined) => void; testId: string }) {
   return (
-    <Line label={label}>
+    <Line label={label} set={set}>
       <select value={value ? 'own' : ''} aria-label={label} onChange={(e) => onChange(e.target.value ? first : undefined)} data-testid={testId}><option value="">{follows}</option><option value="own">Its own</option></select>
       {value && <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: its own`} data-testid={`${testId}-pick`} />}
     </Line>
@@ -83,46 +85,53 @@ function Settings({ sub, part, f, d }: { sub: ChangeSubject; part: string; f: Fu
     // (Of an event in a look that says how long: as long as the look says.)
     const says = event ? shown.worn?.value.set.seconds : undefined;
     return <>
-      <Row label="How"><select value={f.style} onChange={(e) => set({ style: e.target.value as ShotTransitions['style'] })} data-testid="change-style">{MOVES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
-      <Row label="Pace"><select value={f.easing} onChange={(e) => set({ easing: e.target.value as TransitionEasing })} data-testid="change-easing">{PACES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
-      <Row label="Seconds in a film" title="How long a change takes on screen, where it was recorded without a length of its own"><Num value={seconds} min={0.1} max={event ? 600 : 120} top={6} step={0.1} def={says ?? (one ? usual : DEFAULT_TRANSITIONS.seconds)} onCommit={(n) => changeSeconds(sub, n)} testId="change-seconds" /></Row>
+      <Row label="How" set={['style', 'style']}><select value={f.style} onChange={(e) => set({ style: e.target.value as ShotTransitions['style'] })} data-testid="change-style">{MOVES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
+      <Row label="Pace" set={['style', 'easing']}><select value={f.easing} onChange={(e) => set({ easing: e.target.value as TransitionEasing })} data-testid="change-easing">{PACES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
+      <Row label="Seconds in a film" title="How long a change takes on screen, where it was recorded without a length of its own" set={['style', 'seconds']}><Num value={seconds} min={0.1} max={event ? 600 : 120} top={6} step={0.1} def={says ?? (one ? usual : DEFAULT_TRANSITIONS.seconds)} onCommit={(n) => changeSeconds(sub, n)} testId="change-seconds" /></Row>
       {one && own !== null && says === undefined && <div className="lk-foot"><button className="small link" onClick={() => changeSeconds(sub, null)} data-testid="change-seconds-clear">As long as the whole project's</button></div>}
-      {f.style !== 'fade' && f.style !== 'dissolve' && <Row label="Slowed by mountains" title="And by water to cross. On a map with heights"><Percent value={f.terrain} def={d.terrain} onCommit={(n) => set({ terrain: n })} testId="change-terrain" /></Row>}
+      {f.style !== 'fade' && f.style !== 'dissolve' && <Row label="Slowed by mountains" title="And by water to cross. On a map with heights" set={['style', 'terrain']}><Percent value={f.terrain} def={d.terrain} onCommit={(n) => set({ terrain: n })} testId="change-terrain" /></Row>}
     </>;
   }
   if (f.style === 'fade') return <p className="muted small-text" data-testid="change-none">A fade has no front: the colour changes everywhere at once. Another movement has one.</p>;
   if (part === 'front') {
     const front = f.front, to = (p: Partial<typeof front>) => set({ front: p });
     return <>
-      <Check label="A line there" words="Shown" on={front.show} onChange={(on) => to({ show: on })} testId="change-front-show" />
+      <Check set={['style', 'front', 'show']} label="A line there" words="Shown" on={front.show} onChange={(on) => to({ show: on })} testId="change-front-show" />
       {front.show && <>
-        <Row label="Kind"><select value={front.dash ?? 'solid'} onChange={(e) => to({ dash: e.target.value as 'solid' })} data-testid="change-front-dash"><option value="solid">A whole line</option><option value="dashed">Dashes</option><option value="dotted">Dots</option></select></Row>
-        <Colour label="Colour" value={front.color === 'auto' ? undefined : front.color} follows="The new owner's, lighter" first={d.front.color === 'auto' ? '#ffe9a6' : d.front.color} onChange={(c) => to({ color: c ?? 'auto' })} testId="change-front-colour" />
-        <Row label="Width"><Num value={front.width} min={0.5} max={40} top={12} step={0.1} def={d.front.width} onCommit={(n) => to({ width: n })} testId="change-front-width" /></Row>
-        <Row label="Glow"><Num value={front.glow} min={0} max={80} top={60} step={1} def={d.front.glow} onCommit={(n) => to({ glow: n })} testId="change-front-glow" /></Row>
-        {(front.dash ?? 'solid') === 'solid' && f.style !== 'dissolve' && <Check label="Its border" words="The country's border along it" on={front.border !== false} onChange={(on) => to({ border: on })} testId="change-front-border" />}
-        {front.glow > 0 && <Colour label="Glow's colour" value={front.glowColor} follows="As the line" first="#ff7a45" onChange={(c) => to({ glowColor: c })} testId="change-glow-colour" />}
+        <Row label="Kind" set={['style', 'front', 'dash']}><select value={front.dash ?? 'solid'} onChange={(e) => to({ dash: e.target.value as 'solid' })} data-testid="change-front-dash"><option value="solid">A whole line</option><option value="dashed">Dashes</option><option value="dotted">Dots</option></select></Row>
+        <Colour set={['style', 'front', 'color']} label="Colour" value={front.color === 'auto' ? undefined : front.color} follows="The new owner's, lighter" first={d.front.color === 'auto' ? '#ffe9a6' : d.front.color} onChange={(c) => to({ color: c ?? 'auto' })} testId="change-front-colour" />
+        <Row label="Width" set={['style', 'front', 'width']}><Num value={front.width} min={0.5} max={40} top={12} step={0.1} def={d.front.width} onCommit={(n) => to({ width: n })} testId="change-front-width" /></Row>
+        <Row label="Glow" set={['style', 'front', 'glow']}><Num value={front.glow} min={0} max={80} top={60} step={1} def={d.front.glow} onCommit={(n) => to({ glow: n })} testId="change-front-glow" /></Row>
+        {(front.dash ?? 'solid') === 'solid' && f.style !== 'dissolve' && <Check set={['style', 'front', 'border']} label="Its border" words="The country's border along it" on={front.border !== false} onChange={(on) => to({ border: on })} testId="change-front-border" />}
+        {front.glow > 0 && <Colour set={['style', 'front', 'glowColor']} label="Glow's colour" value={front.glowColor} follows="As the line" first="#ff7a45" onChange={(c) => to({ glowColor: c })} testId="change-glow-colour" />}
       </>}
     </>;
   }
   if (part === 'edge') return <>
-    {f.style !== 'dissolve' && <Row label="Ragged" title="From a clean front to long fingers and bays"><Percent value={f.roughness} def={d.roughness} onCommit={(n) => set({ roughness: n })} testId="change-roughness" /></Row>}
-    <Row label="Soft" title="The new colour running softly ahead of the front"><Percent value={f.soft} def={d.soft} onCommit={(n) => set({ soft: n })} testId="change-soft" /></Row>
+    {f.style !== 'dissolve' && <Row label="Ragged" title="From a clean front to long fingers and bays" set={['style', 'roughness']}><Percent value={f.roughness} def={d.roughness} onCommit={(n) => set({ roughness: n })} testId="change-roughness" /></Row>}
+    <Row label="Soft" title="The new colour running softly ahead of the front" set={['style', 'soft']}><Percent value={f.soft} def={d.soft} onCommit={(n) => set({ soft: n })} testId="change-soft" /></Row>
   </>;
   return <>
-    <Row label="Glow" title="The land just taken glows, fading behind the front"><Percent value={f.wake} def={d.wake} onCommit={(n) => set({ wake: n })} testId="change-wake" /></Row>
+    <Row label="Glow" title="The land just taken glows, fading behind the front" set={['style', 'wake']}><Percent value={f.wake} def={d.wake} onCommit={(n) => set({ wake: n })} testId="change-wake" /></Row>
     {f.wake > 0 && <>
-      <Row label="How long it glows" title="In hundredths of its usual time"><Percent value={f.wakeLong ?? 1} min={0.2} max={3} def={1} step={10} onCommit={(n) => set({ wakeLong: n })} testId="change-wake-long" /></Row>
-      <Colour label="Colour" value={f.wakeColor} follows="As the front line" first="#ff7a45" onChange={(c) => set({ wakeColor: c })} testId="change-wake-colour" />
+      <Row label="How long it glows" title="In hundredths of its usual time" set={['style', 'wakeLong']}><Percent value={f.wakeLong ?? 1} min={0.2} max={3} def={1} step={10} onCommit={(n) => set({ wakeLong: n })} testId="change-wake-long" /></Row>
+      <Colour set={['style', 'wakeColor']} label="Colour" value={f.wakeColor} follows="As the front line" first="#ff7a45" onChange={(c) => set({ wakeColor: c })} testId="change-wake-colour" />
     </>}
   </>;
 }
+
+/** What each part holds, for making several events alike in it. */
+const EVENT_PATHS: Record<string, string[][]> = {
+  move: [['style', 'style'], ['style', 'easing'], ['style', 'seconds'], ['style', 'terrain']], front: ['show', 'dash', 'color', 'width', 'glow', 'border', 'glowColor'].map((k) => ['style', 'front', k]),
+  edge: [['style', 'roughness'], ['style', 'soft']], behind: [['style', 'wake'], ['style', 'wakeLong'], ['style', 'wakeColor']],
+};
 
 /** One part of the look of border changes: an event's, every change's without its own, or a look's with a name. */
 export function ChangePart({ sub, part }: { sub: ChangeSubject; part: string }) {
   const s = useStore(), w = s.world!, { look: has, own, worn, changed } = lookShown(w, sub), all = changesAll(w, sub);
   // (Where all that wear the look are changed, the look itself is shown: this one may have its own way in something.)
   const look = all && worn ? worn.value : has, f = fullLook(look), from = TRANSITION_LOOKS.find((l) => l.id === (look?.look ?? 'clean'))!;
+  const ids = sub.event && s.selection?.kind === 'event' ? eventsChosen(s) : [], many = ids.length > 1 && ids[0] === sub.event;
   const alone = !!worn && !all, d = fullLook(alone ? worn!.value : { look: from.id, set: {} });
   const byHand = !!look && Object.keys(look.set).some((k) => k !== 'seconds'), mine = !sub.event || own, n = worn ? wearersOf(w, worn.id).length : 0;
   return (
@@ -131,10 +140,13 @@ export function ChangePart({ sub, part }: { sub: ChangeSubject; part: string }) 
       <Cards sub={sub} on={byHand || alone ? null : from.id} worn={worn?.id ?? null} />
       {/* (Off the Looks page there is no stage: a small one here.) */}
       {!changeSubject(s) && <TransitionPreview tr={{ ...DEFAULT_TRANSITIONS, ...f }} />}
-      <Settings sub={sub} part={part} f={f} d={d} />
+      <ManyEvents rows={many ? readEvents(w, ids) : []} name={sub.event ? w.get('event', sub.event)?.name ?? '' : ''} alike={(paths, name) => eventsAlike(sub.event!, paths, name)}>
+        <Settings sub={sub} part={part} f={f} d={d} />
+        <AlikeFoot paths={EVENT_PATHS[part] ?? []} name={partTabs('event').find((x) => x.id === part)?.name ?? 'Look'} />
+      </ManyEvents>
       {alone ? changed && <div className="lk-foot" data-testid="look-changed"><span className="muted">{worn!.name}, changed.</span>
-        <button className="small link lk-end" onClick={() => editAll((x) => wearLook(x, worn!.id, [changeWearer(sub.event)]))} data-testid="look-again">As the look again</button>
-        <button className="small link" onClick={() => lookToThis(sub)} title={`"${worn!.name}" becomes what is set here${n > 1 ? `, on all ${n} that wear it` : ''}`} data-testid="look-to-this">Change the look to this</button></div>
+        <button className="small link lk-end" onClick={() => (many ? giveNamed(sub, worn!.id) : editAll((x) => wearLook(x, worn!.id, [changeWearer(sub.event)])))} data-testid="look-again">As the look again</button>
+        {!many && <button className="small link" onClick={() => lookToThis(sub)} title={`"${worn!.name}" becomes what is set here${n > 1 ? `, on all ${n} that wear it` : ''}`} data-testid="look-to-this">Change the look to this</button>}</div>
         : byHand && mine && <div className="lk-foot"><span className="muted">{from.name}, changed.</span><button className="small link lk-end" onClick={() => giveReady(sub, from.id)} data-testid="change-back">Back to {from.name}</button></div>}
     </div>
   );

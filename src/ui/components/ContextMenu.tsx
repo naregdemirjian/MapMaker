@@ -243,10 +243,19 @@ export function deleteEventsAsked(ids: string[], _ask = true): void {
   deletedNote(evs.length === 1 ? `the event “${evs[0]!.name}”` : `${evs.length} events`);
 }
 
+/** (D7005) Areas, lines and points taken out, one or many: one undo step, at once, as the rest. */
+export function deleteFeaturesAsked(ids: string[]): void {
+  const live = ids.filter((id) => store.world!.get('feature', id)), name = store.world!.get('feature', live[0] ?? '')?.name;
+  if (!live.length || !store.did((wd) => cmd.deleteFeatures(wd, live))) return;
+  store.set({ selection: null, multi: null });
+  deletedNote(live.length === 1 ? `“${name}”` : `${live.length}`);
+}
+
 /** (D538, history-103) Actions for an area, line or point of the Areas list (and the map). */
-export function featureMenu(w: World, id: string): MenuItem[] {
-  const f = w.get('feature', id);
+export function featureMenu(w: World, ids: string[]): MenuItem[] {
+  const id = ids[0], f = w.get('feature', id);
   if (!f) return [];
+  if (ids.length > 1) return [{ label: `Delete ${ids.length}`, danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked(ids) }];
   const history = store.pageNow() === 'history';
   return [
     { label: 'Show on the map', testId: 'menu-feature-show', run: () => showOnMap('feature', id) },
@@ -256,6 +265,6 @@ export function featureMenu(w: World, id: string): MenuItem[] {
       if (name?.trim() && name.trim() !== f.name) store.execute((wd) => cmd.updateFeature(wd, id, { name: name.trim() }));
     } },
     'divider',
-    { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => { if (store.did((wd) => cmd.deleteFeatures(wd, [id]))) { store.set({ selection: null }); deletedNote(`“${f.name}”`); } } },
+    { label: 'Delete', danger: true, testId: 'menu-feature-delete', run: () => deleteFeaturesAsked([id]) },
   ];
 }
