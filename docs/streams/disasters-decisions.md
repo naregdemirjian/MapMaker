@@ -35,7 +35,7 @@ six hours; pictures in `docs/research/disasters/overhaul/step-2/`).
   Rings 18 to 89. Our own counting is 1 to 3 ms of it, the rest the software card's filling. On the user's
   computer (marks 4 and 8 ms): a guess that it passes, not measurable here.
 - A look given to 5,000: 10 to 13 ms; brushed, chosen, a look, one undo in the interface (`step-2/ui.mjs`).
-  `npm test` 1,804 pass (the joined copy taken in); type check; build.
+  `npm test` 1,834 pass (the joined copy taken in); type check; build.
 
 **Tried and not kept.** Canvas 2D for thousands (20 to 44 ms at 300). Rings far out as a mark each. The summed
 layers over the whole screen (85 to 107 ms: now only where stamps reach).
