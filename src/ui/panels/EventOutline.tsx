@@ -1,5 +1,5 @@
 // The outline of events (S6, D247): in the Timeline studio, a tab beside the timeline and the table ("Tracks", "Table",
-// "Outline"). The events of the timeline viewed as a tree, chapter by chapter (their groups, in the groups' order;
+// "Outline"). The events of the timeline viewed as a tree, chapter by chapter (in the chapters' order;
 // those in none last): each under the shortest longer event of its chapter that holds it (a battle in a campaign in a
 // war), in order of their start; drawn or planned. A row chosen is the event selected (Ctrl and Shift choose
 // several) and the date goes to its start; a twisty, or the arrow keys, fold and open; the up and down arrows move
@@ -10,6 +10,8 @@ import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventsHere } from '../events-here.ts';
 import { eventVisible, sortedGroups } from '../components/EventGroups.tsx';
+import { chapterTitle, homeChapter } from '../../domain/chapters.ts';
+import { filterKey } from '../chapter.ts';
 import { nameMatches } from '../name-match.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { openMenu, eventMenu } from '../components/ContextMenu.tsx';
@@ -20,7 +22,7 @@ import type { EventRow } from '../../world-model/schema.ts';
 import { Icon, Fold } from '../components/Icon.tsx';
 
 const fold = (id: string) => `ol:${id}`;
-/** (D501, scale-24) A chapter (a group's events) folded under its heading, in the Outline and the Table alike. */
+/** (D501, scale-24) A chapter folded under its heading, in the Outline and the Table alike. */
 export const chapterKey = (groupId: string) => `chap:${groupId || 'none'}`;
 
 export function EventOutlinePanel() {
@@ -35,19 +37,13 @@ export function EventOutlinePanel() {
   const groups = sortedGroups(w);
   const events = eventsHere().filter((e) => eventVisible(w, e.id));
   const byId = new Map(events.map((e) => [e.id, e]));
-  // (Each event in the chapter of the first of its groups, in the groups' order.)
-  const order = new Map(groups.map((g, i) => [g.id, i]));
-  const first = new Map<string, string>();
-  for (const m of w.all('event_group_member')) {
-    const cur = first.get(m.event_id);
-    if (order.has(m.group_id) && (cur === undefined || order.get(m.group_id)! < order.get(cur)!)) first.set(m.event_id, m.group_id);
-  }
+  // (Each event in its home chapter.)
   const day = (d: number, ms: number) => d + ms / MS_PER_DAY;
   const flat = cmd.groupsApart(w);
-  const key = [w.serial, w.tableRevision('event'), w.tableRevision('meta'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), s.branch, s.eventFilter?.join(',') ?? '*'].join('|');
-  const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
+  const key = [w.serial, w.tableRevision('event'), w.tableRevision('meta'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), s.branch, filterKey()].join('|');
+  const chapters = useMemo(() => [...groups.map((g) => ({ id: g.id, name: chapterTitle(w, g.id), color: g.color })), { id: '', name: 'Unsorted', color: '#4f7ca8' }]
     .map((c) => {
-      const mine = events.filter((e) => (first.get(e.id) ?? '') === c.id);
+      const mine = events.filter((e) => (homeChapter(w, e.id) ?? '') === c.id);
       return { ...c, count: mine.length, roots: outline(mine.map((e) => ({ id: e.id, name: e.name, start: day(e.start_day, e.start_ms), end: e.end_day !== null ? day(e.end_day, e.end_ms ?? 0) : null, apart: flat.has(c.id) || cmd.eventApart(e.presentation) }))) };
     })
     .filter((c) => c.count),

@@ -15,6 +15,8 @@ export interface BorderLabel {
   text: string; x: number; y: number; size: number; color?: string; italic?: boolean; light?: boolean; spacing?: number; major?: boolean;
   /** The typeface (a CSS font family list), weight, strength and outline of the name, where the look decides them. */
   font?: string; weight?: number; opacity?: number; halo?: string; haloWidth?: number;
+  /** Whose name it is, a power's. */
+  id?: string;
 }
 
 export type Box = [number, number, number, number];
@@ -23,6 +25,8 @@ export type Box = [number, number, number, number];
 export interface CurvedName {
   id: string; text: string; x: number; y: number; size: number;
   font: string; colour: string; opacity: number; halo: string; haloWidth: number;
+  /** Its typeface (a CSS font family list), weight, and the space between its letters before they are spread (in ems). */
+  family: string; weight: number; spacing: number;
   glyphs: Array<{ ch: string; x: number; y: number; angle: number }>;
   /** The space each letter covers (star names keep clear of it). */
   boxes: Box[];
@@ -260,6 +264,14 @@ export class StarBorderPainter {
    * fades towards the middle. Neighbours meet without a seam, each at its own strength.
    */
   drawFills(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
+    // (D6004) A look chooses how territory is drawn (`territory.kind`): another drawing is one more case here and in drawLines.
+    switch (look.kind('territory')) {
+      case 'glow': default: this.fillsGlow(lc, view, scene, look, colorOf, spare);
+    }
+  }
+
+  /** The fills of the classic looks (`territory.kind`: glow), as drawFills describes them. */
+  private fillsGlow(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), hatchStrength = look.num('territory.hatch');
     const base = spare(3), mask = spare(4);
@@ -365,6 +377,13 @@ export class StarBorderPainter {
    * spheres of influence, neutral zones, the outline round each alliance and the edge of known space.
    */
   drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
+    switch (look.kind('territory')) {
+      case 'glow': default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part);
+    }
+  }
+
+  /** The lines of the classic looks (`territory.kind`: glow), as drawLines describes them. */
+  private linesGlow(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart): void {
     const c = this.paths(view, scene), u = view.unit;
     const neutral = look.str('territory.neutral'), sphere = look.num('territory.sphere');
     // Lines are drawn lighter than the colour they edge on a dark map, and darker on a light one.
@@ -792,8 +811,9 @@ export class StarBorderPainter {
    * bent with it, as large as fits, its letters spread to span the ground, and moved aside from major
    * stars and capitals where it can be (`avoid`: their places in light-years). Then, as plain level
    * labels: sectors, neutral zones and alliances, and any power whose territory is too small to write in.
+   * `naming`: a power whose name is being written, and may have none yet.
    */
-  names(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, avoid: Array<[number, number]> = []): { curved: CurvedName[]; flat: BorderLabel[] } {
+  names(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, avoid: Array<[number, number]> = [], naming: string | null = null): { curved: CurvedName[]; flat: BorderLabel[] } {
     const m = mappingOf(view), u = view.unit, curved: CurvedName[] = [], flat: BorderLabel[] = [];
     if (!scene.settings.names) return { curved, flat };
     // (D6000) In 3D a name keeps to the line its territory has on the picture, its letters upright and as large as what is there looks.
@@ -814,10 +834,11 @@ export class StarBorderPainter {
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     const stars = deep ? [] : avoid.map(at);
     for (const p of scene.powers) {
-      if (p.hidden || !p.territory.anchor || !p.name) continue;
+      const called = p.name || (p.id === naming ? 'New power' : '');
+      if (p.hidden || !p.territory.anchor || !called) continue;
       const pl = look.power(p.id, p.color);
       if (pl.name !== 'never') {
-        const text = upper ? p.name.toUpperCase() : p.name, colour = toned(pl.colour, tone);
+        const text = upper ? called.toUpperCase() : called, colour = toned(pl.colour, tone);
         const flatLine = this.line(scene, p, curve), line = deep ? flatLine && lineInSight(flatLine, view, m.k) : flatLine;
         // (A line on the picture is measured in its pixels, y upwards; one on the map in light-years.)
         const M = deep ? { tx: 0, ty: 0, k: 1 } : m, kn = line && deep ? near(p.territory.anchor) : 1;
@@ -877,7 +898,7 @@ export class StarBorderPainter {
             const half = size * 0.5;
             const centre = glyphs[Math.floor(glyphs.length / 2)];
             curved.push({
-              id: p.id, text, x: centre.x, y: centre.y, size, font: `${weight} ${size.toFixed(1)}px ${font}`, colour, opacity, halo, haloWidth,
+              id: p.id, text, x: centre.x, y: centre.y, size, font: `${weight} ${size.toFixed(1)}px ${font}`, colour, opacity, halo, haloWidth, family: font, weight, spacing,
               glyphs, boxes: glyphs.map((g, i): Box => { const r = Math.max(half, (widths[i] * size) / 2) * 0.92; return [g.x - r, g.y - r, g.x + r, g.y + r]; }),
             });
             done = true;
@@ -885,7 +906,7 @@ export class StarBorderPainter {
         }
         if (!done) {
           const [x, y] = at(p.territory.anchor);
-          flat.push({ text, x, y, size: fit(text, p.territory.depth, 30 * pl.nameSize, 11, near(p.territory.anchor)), color: colour, spacing: Math.min(spacing, 0.2), major: true, font, weight, opacity, halo, haloWidth });
+          flat.push({ text, x, y, size: fit(text, p.territory.depth, 30 * pl.nameSize, 11, near(p.territory.anchor)), color: colour, spacing: Math.min(spacing, 0.2), major: true, font, weight, opacity, halo, haloWidth, id: p.id });
         }
       }
       for (const s of p.territory.sectors) {

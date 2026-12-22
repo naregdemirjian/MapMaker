@@ -89,3 +89,5 @@ python3 -I $K/pack_tiles.py $W $W/parts data/terrain/mapcolour   # the 32 tiles 
   latitude, pulled to the height of the data's ice where there is ice near, raised where the land is dry; it prints the
   line at eleven known places. Change the table there, pack again, build, look.
 - `planets.e2e.ts`: a quick and a simulated planet in the app, the present satellite colours beside the new choice.
+- `year_green.py` (D4007): the year's mean greenness as a share of the green season's, for farmland (run before
+  `build_world_layer1.py`, which then writes `year.u8`). `pack_woods.py`: the woods' share at 2.4 km, 32 grey tiles.

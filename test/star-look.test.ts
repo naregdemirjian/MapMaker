@@ -48,7 +48,8 @@ test('the list of settings is sound: one of each, every one in a category, every
     assert.ok(f.label && f.hint && f.group, `${f.key} has a label, a hint and a heading`);
     if (f.when) assert.ok(FIELD.has(f.when[0]), `${f.key} depends on a real setting`);
     if (f.type === 'num') assert.ok(f.min !== undefined && f.max !== undefined && f.step !== undefined && f.min < f.max, `${f.key} has a range`);
-    if (f.type === 'pick') assert.ok((f.options?.length ?? 0) >= 2, `${f.key} has choices`);
+    // (D6004) A part's chooser may hold the classic drawing alone until another is built (it is not shown then).
+    if (f.type === 'pick') assert.ok((f.options?.length ?? 0) >= (/^(space|stars|territory|routes|frame)\.kind$/.test(f.key) ? 1 : 2), `${f.key} has choices`);
     if (f.itemOnly) assert.ok(f.per, `${f.key} belongs to single items, so it says of which sort`);
   }
   for (const c of CATEGORIES) assert.ok(FIELDS.some((f) => f.cat === c.id), `${c.name} has settings`);

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -14,6 +14,8 @@ import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
+import { usePlanPart } from '../plan/plan.ts';
 import { useMapBox, useSides } from '../plan/turn.ts';
 import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame } from '../plan/map-hand.ts';
 import { globePicture } from '../plan/picture.ts';
@@ -187,7 +189,10 @@ export function GlobePanel() {
   );
 }
 
-/** (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working, where that is asked for. */
+/**
+ * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,
+ * where that is asked for. (D672) Borders are drawn on the flat map; the note's are seen here.
+ */
 function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: boolean }) {
   const plan = useSides().on, guide = useGuiding(), on = draws && (plan || guide), seen = useGlobeSeen(on), me = useRef(null);
   const pic = seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
@@ -198,6 +203,10 @@ function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: bo
   }, [on, plan]);
   useLayoutEffect(() => { planFrame(on && plan && pic ? { pic, moves: 'turns' } : null, me); });
   useEffect(() => () => planFrame(null, me), []);
+  const map = usePlanPart(mapHere), [, again] = useState(0), noted = on && plan ? countriesOf(map) : null;
+  useEffect(() => onGround(() => again((n) => n + 1)), []);
+  useEffect(() => { globePlanned(noted && { key: `plan-${noted.world.revision}`, world: noted.world, engine: noted.engine, plan: { layer: noted.map.layer, borders: noted.borders() } }); }, [noted]);
+  useEffect(() => () => globePlanned(null), []);
   return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><PlanOnMap pic={pic} w={pic.width} h={pic.height} /><PlanGuide pic={pic} w={pic.width} h={pic.height} /></div>;
 }
 

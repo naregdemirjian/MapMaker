@@ -1,6 +1,6 @@
 // The table of events (S6, D242): in the Timeline studio, a tab beside the timeline ("Tracks" and "Table"). The events
-// of the timeline viewed, under their groups as chapters (in the groups' order; those in none last), sorted by date:
-// drawn or not yet (planned), dates, name, type, groups, who they involve, their changes, the shots over them. A cell
+// of the timeline viewed, under their chapters (in the chapters' order; those in none last), sorted by date:
+// drawn or not yet (planned), dates, name, type, chapters, who they involve, their changes, the shots over them. A cell
 // is changed in place (double-click a name or a date, choose a type); a row chosen is the event selected (Ctrl and
 // Shift choose several); right-click as in the lists. Its tools: a new event; the dates of the chosen moved together;
 // a list of events read from a CSV file (planned, nothing drawn yet) and the table written as one.
@@ -10,6 +10,7 @@ import { chapterKey } from './EventOutline.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { eventsHere } from '../events-here.ts';
 import { eventVisible, sortedGroups } from '../components/EventGroups.tsx';
+import { chapterTitle, homeChapter } from '../../domain/chapters.ts';
 import { nameMatches } from '../name-match.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { DateField } from '../inputs.tsx';
@@ -39,14 +40,9 @@ export function EventTablePanel() {
   // (D522, scale-13) The filter matches who takes part too: 'Kenya' lists every event Kenya is in.
   const involvedMatch = (e: EventRow) => { const f = facts.get(e.id); return !!f && nameMatches(involvesText(w, f.involves, 999, (id) => s.engine?.nameAt(id, fromStore(e.start_day, e.start_ms))), find); };
   const events = eventsHere().filter((e) => eventVisible(w, e.id) && (!find.trim() || nameMatches(e.name, find) || involvedMatch(e)));
-  // (Each event's groups found once, in the groups' order: a table of thousands draws at once.)
-  const order = new Map(groups.map((g, i) => [g.id, i]));
-  const member = new Map<string, string[]>();
-  for (const m of w.all('event_group_member')) { const l = member.get(m.event_id); if (l) l.push(m.group_id); else member.set(m.event_id, [m.group_id]); }
-  for (const l of member.values()) l.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-  const groupsOf = (id: string) => member.get(id) ?? [];
-  // Chapters: each group's events (an event in several, under the first), then those in none.
-  const chapterOf = (e: EventRow) => groupsOf(e.id)[0] ?? '';
+  const groupsOf = (id: string) => cmd.groupsOfEvent(w, id);
+  // Each chapter's events (an event in several, under its home), then those in none.
+  const chapterOf = (e: EventRow) => homeChapter(w, e.id) ?? '';
   const nChanges = (e: EventRow) => (facts.get(e.id)?.changes ?? []).reduce((a, [, n]) => a + n, 0);
   const typeName = (e: EventRow) => w.get('event_type', e.type_id)?.name ?? 'Event';
   const sortKey = (a: EventRow, b: EventRow): number => {
@@ -59,10 +55,10 @@ export function EventTablePanel() {
     }
   };
   const sorted = sort.col === 'start' && sort.up ? events : [...events].sort((a, b) => (sort.up ? 1 : -1) * sortKey(a, b) || a.start_day - b.start_day);
-  const chapters = [...groups.map((g) => ({ id: g.id, name: g.name, color: g.color })), { id: '', name: 'Other events', color: '#4f7ca8' }]
+  const chapters = [...groups.map((g) => ({ id: g.id, name: chapterTitle(w, g.id), color: g.color })), { id: '', name: 'Unsorted', color: '#4f7ca8' }]
     .map((c) => ({ ...c, rows: sorted.filter((e) => chapterOf(e) === c.id) }))
     .filter((c) => c.rows.length);
-  // (D501, scale-24) A group's heading clicked folds its events (the same fold in the Outline); a filter shows all.
+  // (D501, scale-24) A chapter's heading clicked folds its events (the same fold in the Outline); a filter shows all.
   const shut = (id: string) => !find.trim() && s.collapsed.includes(chapterKey(id));
   const ids = chapters.flatMap((c) => (shut(c.id) ? [] : c.rows.map((e) => e.id)));
   const chosen = new Set(s.chosen('event'));
@@ -132,7 +128,7 @@ export function EventTablePanel() {
       <div className="et-scroll">
         <table className="et">
           <thead>
-            <tr><th title="✓: something is drawn into it. A dashed square: planned, nothing drawn into it yet (dashed bars and rings on the timeline, dashed squares in the Outline, “to draw” here)" className="et-drawn-head">Drawn</th>{head('start', 'Starts')}{head('end', 'Ends')}{head('name', 'Event')}{head('type', 'Type')}<th>Groups</th><th>Involves</th>{head('changes', 'Changes')}{shotsCol && <th title="Shots showing some of its time">Shots</th>}</tr>
+            <tr><th title="✓: something is drawn into it. A dashed square: planned, nothing drawn into it yet (dashed bars and rings on the timeline, dashed squares in the Outline, “to draw” here)" className="et-drawn-head">Drawn</th>{head('start', 'Starts')}{head('end', 'Ends')}{head('name', 'Event')}{head('type', 'Type')}<th>Chapters</th><th>Involves</th>{head('changes', 'Changes')}{shotsCol && <th title="Shots showing some of its time">Shots</th>}</tr>
           </thead>
           <tbody>
             {chapters.map((c) => (
@@ -165,7 +161,7 @@ export function EventTablePanel() {
                         {edit('type') ? <TypeSelect value={e.type_id} onChange={(t) => { setEditing(null); s.execute((wd) => cmd.updateEvent(wd, e.id, { type_id: t })); }} testId={`et-type-${e.name}`} />
                           : <span className="et-type-word" data-testid={`et-type-word-${e.name}`}><TypeDot typeId={e.type_id} />{typeName(e)}</span>}
                       </td>
-                      <td className="et-groups et-editable" data-looks="no" title="Click to put it in groups or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a group's heading, only its other groups. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
+                      <td className="et-groups et-editable" data-looks="no" title="Click to put it in chapters or take it out" onClick={(ev) => { ev.stopPropagation(); openMenu(ev, groupItems(w, [e.id]), e.name); }} data-testid={`et-groups-${e.name}`}>{/* (D523, timeline-146) Under a chapter's heading, only its other chapters. */}{groupsOf(e.id).filter((g) => g !== c.id).map((g) => w.get('event_group', g)?.name).filter(Boolean).join(', ') || <span className="muted">{groupsOf(e.id).length ? '' : '—'}</span>}</td>
                       <td className="et-who" title={f ? involvesText(w, f.involves, 99, atEvent(e)) : ''}>{f ? involvesText(w, f.involves, 3, atEvent(e)) : ''}</td>
                       {/* (D576, timeline-126) How many, the kinds on hover. */}
                       <td className="et-changes" title={f ? changesText(f.changes) : 'Nothing drawn into it yet'}>{f ? nChanges(e) : <span className="et-todo">to draw</span>}</td>

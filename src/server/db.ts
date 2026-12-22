@@ -169,6 +169,7 @@ export class ProjectDb {
       if (v < 15) for (const row of typeRowsFor5(this.db.prepare('SELECT * FROM entity_type').all() as unknown as EntityTypeRow[])) this.applyRow({ table: 'entity_type', before: null, after: row });
       // 15 -> 16: the route, place and region tables (created above); lanes become routes.
       if (v < 16) this.upgradeRoutes();
+      // 16 -> 17: chapters (D673). Only columns gained (above): every group of events is read as a chapter as it is.
       // A file of the star maps' own builds: its shots' themes renamed (see shotThemeRenamed).
       if (v !== stored) for (const row of this.db.prepare('SELECT id, settings FROM sequence').all() as Array<{ id: string; settings: string }>) {
         const next = shotThemeRenamed(row.settings);

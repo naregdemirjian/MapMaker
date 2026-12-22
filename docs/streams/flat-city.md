@@ -21,6 +21,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   starts' squares (D8016, built), then finer heights where the user works (**part two, built: D8017**: a small
   brush from near makes shapes as small as itself, on cells 8 times finer kept only where worked). **Every part of
   step 9 is built and joined; the user wants to be told so** (the parent tells them).
+- **After the parent's looks (22 December)**: zooming from near as quick as it was (D8018); land made now without
+  straight crests (D8019); the Island start fits every map shape, sea all round (D8020). The parent looked at the
+  whole step at b2049a2 and told the user that every part is done.
+- **Open for the user, not started: "way 3"**, made land's own fine shape close in (a start or builder keeps its
+  seed and how much detail a cell has; the near pictures work its finer ridges out where looked at). About as much
+  work as D8017 again; the maker's detail carried finer, so it touches the rule against made-up detail. Without it
+  close-ups are clean but soft except where brushed close in.
 - Open besides: textures of woods, rock and water; valleys carved by water in a built range; city maps' own
   overhaul; the four other colour themes and city maps not yet looked at with the new drawing. The user has not
   yet seen the result in their own app.
