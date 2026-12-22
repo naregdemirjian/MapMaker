@@ -25,7 +25,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   now moves on the map too, a front that runs can be pressed, the part's name is whole. **Step 2b is being built.**
 - 22 December 2026: **step 2b built** (D7004; pictures: `docs/research/looks/step-2b/`): border-change looks of the user's own, with
   names, worn by the whole map, events and shots, changed for all at once; the Library, first form. Next: step 3 (a
-  detonation on the stage; waits for area 12's step 1), its looks kept through `src/domain/looks-store.ts`.
+  detonation on the stage; area 12's step 1 is in the joined copy now, D13001), its looks kept through `src/domain/looks-store.ts`.
 
 ## What the user asked for
 
