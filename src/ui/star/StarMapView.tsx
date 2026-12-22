@@ -199,7 +199,7 @@ export function MapView() {
           borderCompare: s.starCompare.gains && s.starCompare.at ? { since: s.starCompare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
           lookPreview: s.lookPreview, moving, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? writtenName : null,
           // (D6005) The live map is where Deep space is drawn; a coarser picture while the view moves, the fine one once it rests.
-          deepSpace: { moving: !view.deep && moved },
+          deepSpace: { moving: moved },
         };
         s.renderer.render(ctx, view, planned?.world ?? s.world, planned?.engine ?? s.engine, s.spaceId, time, opts);
       }
