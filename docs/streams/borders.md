@@ -90,6 +90,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   test browser the map never follows the date at all, older maps too: not judged, not of this area's making as far
   as seen. **For step 6**: a flat map made from now on carries no marker (`domain/flat.ts` is another area's).
 
+- 22 December 2026, **step 5 and its mend checked by the parent session** on the joined result (`b03915fc`): type
+  check, build, all 2,059 tests, the interface test (27 of 27), the pace measure, the yardstick (the recorded
+  numbers; one mark wavers), `--old`, `--new`, `--new --no-pace`. By the parent in the real window: the real Play
+  button and Space move the borders (54 and 60 pictures with a border on its way; none before the mend).
+  **Found by the parent.** (1) Films the software makes give their last change no time: the whole history in 10
+  seconds 0.1 s, a film of several events none (it jumps on the last frame), a film of one event shows its change
+  as done from the first frame: for step 6. (2) The globe draws the Earth's map only when it is opened and never
+  follows the date, in the software before this area's work too (`storeWatch` in `ui/globe-state.ts` draws anew for
+  an invented planet only): the globe area's; told to the user. **Now**: step 6, in the sub-session "Border shifts
+  and transitions · step 6". **Waits for the user** (stops nothing): the default for fast films; the steady flow
+  until then. **Added to the list for step 7, first**: what a picture with a move under way costs (55 to 90 ms
+  against 19: Play at ten years a second draws half as many pictures); in a film "on the dates" the last of a run of
+  quick steps takes its full 1.5 s, a crawl after a rush.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
