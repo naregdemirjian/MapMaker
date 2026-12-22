@@ -69,8 +69,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **an invented planet's detailed land done (D4009).** A simulated planet with detailed land is
   coloured cell by cell as the Earth is close in, from its own heights and climate: snow on its high ranges, woods
   climbing the wet slopes, deserts bare, from afar and in close-ups. Pictures: `pictures/planets/` (`full-1` to
-  `full-9`, then the sheets). **Next in this session**: the globe, the fade as colours arrive, two Earth faults, the
-  last proofs.
+  `full-9`, then the sheets).
+- 22 December 2026: **the globe and the fade done (D4010, D4011).** On the globe a planet whose map has the
+  satellite colours is shown in them (one line in the Globe area's `globe-planet.ts`); the Earth's "Your map"
+  already was. Close in, the colours now come in over 0.45 s in place of a pop (a share for each nested grid in the
+  Earth area's `terrain-gl.ts`). Pictures: `pictures/planets/globe-sheet-*.jpg`, `fade-strip-earth.jpg`.
+  **Next in this session**: two Earth faults, the last proofs.
 
 ## What the user asked for
 
