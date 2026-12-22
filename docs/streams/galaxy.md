@@ -62,6 +62,27 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Next, the parent session's choice**: carry on with the history and mend its local faults, or try the two
   together (the history's stars and placement, the new fields for dust below the size of lanes and close in),
   which was not tried. `LOG.md` section 9.
+- **The parent session's verdict on round 4, and its choice.** Agreed: neither way stands, and a stranger's eye
+  (the blind judge) finds today's app the hardest of the three to tell, so no trial is yet a gain. Three causes,
+  each read in the kit or drawn, none a matter of taste:
+  1. *Rings.* Today's app draws the Milky Way's seven courses thin, and they read as arms. Both trials draw them
+     broad (old light's arm wave 110 %; young stars carried 12 pc a Myr for 300 Myr, 3.6 kpc, across arms that run
+     1 to 1.5 kpc apart), so the bands join into rings. **The ruling "two arms far stronger" (round 2's verdict
+     above) was wrong for these courses and is withdrawn**: the app's two great arms are unlike (one climbs at
+     20°, one at 9°) and cross.
+  2. *The new way's flat, streaked star light.* `kit5/make5.py` bears stars of every age in today's gas and then
+     carries them: today's texture smeared along the way they are carried. Stars of an age must be born in the gas
+     of that age.
+  3. *Close in* both are far from M51 and M83, which are cream light, a dense net of thin brown lines round cream
+     "scales", small pink knots on the lanes and blue grain. A cloud field gives blobs, the history thin cracks.
+     One lead, not a result: walls of stretched cells upright through a thin gas layer
+     (`docs/research/galaxy-look/kit5/lead_walls.py`, `trials/R4-05-lead-walls-beside-M51.jpg`).
+  **The choice: round 5 goes on with the new way** (the design must set the composition, for a galaxy of the
+  user's own above all, and a trial costs a minute, not twenty), mends its star light by the cause in 2, draws arms
+  as arms, and shows **two layouts of the Milky Way**: the app's courses, and a fresh one in the reference's manner
+  (two like great arms from the bar's tips, the Sun's place kept). **Which layout the default Milky Way gets is
+  the user's choice, put with the pictures at the end, not before.** The history's pictures stay as the yardstick;
+  if the new way with mended stars still loses to them in a blind test, the next step is the two together.
 
 ## What the user asked for
 
