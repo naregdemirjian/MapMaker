@@ -208,7 +208,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   be changed after placing (no panel) and has no name label; 1,000 strikes with smoke and fallout still take 98 to
   158 ms in software drawing (re-measured, no plain mend). (Mended in step 4: signs of land kinds on the sea, the
   flood's round limit, brushed floods as one area, no outline in a drought's first weeks.)
-- **Faults known after step 4**: a fire can cross narrow water where the Earth's base heights are coarse (the coast
+- **Faults known after step 4**: a large meteor's crater (4 km deep) is drawn as a lake
+  from the moment it strikes, as before step 4, and its burnt land now stops at that shore; a fire can cross narrow water where the Earth's base heights are coarse (the coast
   cut is right, the far shore burns); as a Symbol a fire shows no bright front; a new moment of 300 brushed droughts
   takes 1.0 s to sum in software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is
   plain, the dashed way is in the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`).
