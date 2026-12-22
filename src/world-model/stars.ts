@@ -95,6 +95,12 @@ export function starGroupStyle(g: Pick<StarGroupRow, 'style'>): StarGroupStyle {
 
 const cache = new WeakMap<World, { revision: number; scenes: Map<string, StarScene> }>();
 
+/** (D672) A world that is a look at another (World.withRows), its stars the same: they are not read again. */
+export function sameStars(of: World, look: World): void {
+  const c = cache.get(of);
+  if (c?.revision === of.revision) cache.set(look, { revision: look.revision, scenes: c.scenes });
+}
+
 /** The stars and groups of one star map. Built once per change to the project. */
 export function starScene(world: World, spaceId: string): StarScene {
   let c = cache.get(world);

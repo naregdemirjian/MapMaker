@@ -3,11 +3,12 @@
 // of it. The mouse is the map's: every hand over these is map-hand.ts's.
 import { useLayoutEffect, useReducer, useRef } from 'react';
 import { type DrawnLine, type Pt } from '../../domain/plan-line.ts';
-import { rotatePoint, type View } from '../../render-engine/camera.ts';
+import type { View } from '../../render-engine/camera.ts';
 import { labelFont } from '../../render-engine/label-style.ts';
 import { store } from '../store.ts';
 import { mapHere, type Look } from './ground.ts';
 import { bowOn, carriedAt, frameNow, inkNow, liveLine, setOver, shut, useHand, wordAt, written, type Lit } from './map-hand.ts';
+import { nameOpen } from './names.ts';
 import { arrow, INK, stroke, trace, traceOn, UNDER } from './paint.ts';
 import type { Picture } from './picture.ts';
 import { usePlanPart } from './plan.ts';
@@ -21,7 +22,13 @@ function live(c: CanvasRenderingContext2D, k: DrawnLine): void {
 }
 /** What the hand is on: a border bright along its whole length, a country round its edge. */
 function light(c: CanvasRenderingContext2D, pic: Picture, lit: Lit, look: Look | null): void {
-  if (lit.kind === 'country' && look) {
+  if (lit.kind === 'country' && look?.shown) {
+    // (Seen in three dimensions, part of its edge may be out of sight: then only what is seen of it is lit.)
+    const edge = look.plan.outline(lit.id);
+    traceOn(c, pic, edge);
+    if (edge.every((l) => l.every((q) => pic.on(q)))) { c.fillStyle = INK; c.globalAlpha = 0.12; c.fill('evenodd'); c.globalAlpha = 1; }
+    stroke(c, INK, 3);
+  } else if (lit.kind === 'country' && look && !look.shown) {
     const { view, plan, mask } = look;
     store.renderer.withFaces(c, view, plan.ground.arr, plan.facesOf(lit.id), (path, px) => { c.fillStyle = INK; c.globalAlpha = 0.12; c.fill(path, 'evenodd'); c.globalAlpha = 1; c.strokeStyle = INK; c.lineWidth = 3 * px; c.stroke(path); });
     // (Its parcels reach over the sea; its land does not.)
@@ -95,12 +102,12 @@ export function PlanOnMap({ pic, view, w, h, clip = null }: { pic: Picture; view
 function WriteBox({ pic, view }: { pic: Picture; view?: View }) {
   const b = useHand((x) => x.box)!, area = useRef<HTMLTextAreaElement>(null), name = b.kind === 'name';
   useLayoutEffect(() => { const el = area.current!; el.focus({ preventScroll: true }); el.select(); }, []);
-  const label = name && view ? store.renderer.lastLabels.find((l) => l.naming) : undefined;
-  const p: Pt | null = label && view ? (view.rotation ? rotatePoint(label.x, label.y, view.cx, view.cy, view.rotation) : [label.x, label.y]) : pic.on(b.at);
-  const st = label?.style;
-  const font = st ? { fontFamily: `"${st.font}", sans-serif`, fontWeight: st.weight, fontStyle: st.italic ? 'italic' : undefined, letterSpacing: `${st.letterSpacing}em`, textTransform: st.uppercase ? ('uppercase' as const) : undefined, fontSize: Math.max(13, Math.min(48, label.size)) } : undefined;
+  const label = name && view ? nameOpen(view) : null, p: Pt | null = label ? [label.x, label.y] : pic.on(b.at);
+  const st = label?.style, power = view?.camera.projection === 'starPlane';
+  // (A star map's typeface is a list of them.)
+  const font = st ? { fontFamily: /[",]/.test(st.font) ? st.font : `"${st.font}", sans-serif`, fontWeight: st.weight, fontStyle: st.italic ? 'italic' : undefined, letterSpacing: `${st.letterSpacing}em`, textTransform: st.uppercase ? ('uppercase' as const) : undefined, fontSize: Math.max(13, Math.min(48, label!.size)) } : undefined;
   return (
-    <textarea ref={area} rows={1} spellCheck={false} className={`plan-write${name ? ' name' : ''}`} defaultValue={b.text} aria-label={name ? 'Name of the country' : 'Words on the map'} placeholder={name ? 'Name' : ''} data-testid={name ? 'plan-naming' : 'plan-writing'}
+    <textarea ref={area} rows={1} spellCheck={false} className={`plan-write${name ? ' name' : ''}`} defaultValue={b.text} aria-label={name ? `Name of the ${power ? 'power' : 'country'}` : 'Words on the map'} placeholder={name ? 'Name' : ''} data-testid={name ? 'plan-naming' : 'plan-writing'}
       style={{ ...font, visibility: p ? undefined : 'hidden', transform: p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(${name ? '-50%' : '-1px'}, -50%)` : undefined }}
       onChange={(e) => written(e.target.value)}
       onKeyDown={(e) => {

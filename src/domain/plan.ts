@@ -35,6 +35,8 @@ export interface PlanLand {
   takes?: string[];
   /** The land it has here beyond that and its own: closed rings, the land on their left (plan-map.ts, packRing). */
   land?: string[];
+  /** (D672) On a star map: the stars it holds here beyond those; and the power whose way of holding space it has (the one it was cut from). */
+  stars?: string[]; like?: string;
 }
 /** A note's own version of a map: only what differs from the project's at its moment. */
 export interface PlanMap {
@@ -158,7 +160,7 @@ export function readBook(raw: unknown): PlanBook {
     const place: PlanPlace | undefined = p && str(p.space) && num(p.day) ? { space: p.space, day: p.day, ms: num(p.ms) ? p.ms : 0, ...(str(p.branch) ? { branch: p.branch } : {}), ...(cam ? { camera: cam } : {}), ...seenIn(p) } : undefined;
     const map: PlanMap | undefined = m && str(m.space) && str(m.layer) && num(m.day) ? {
       space: m.space, branch: str(m.branch) ? m.branch : '', layer: m.layer, day: m.day, ms: num(m.ms) ? m.ms : 0, ...seenIn(m), ...(m.coasts === true ? { coasts: true } : {}),
-      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.takes) ? { takes: l.takes.filter(str) } : {}), ...(Array.isArray(l.land) ? { land: l.land.filter(str) } : {}) } : null)),
+      lands: list(m.lands, (l) => (str(l.id) ? { id: l.id, ...(l.made === true ? { made: true } : {}), ...(str(l.name) ? { name: l.name } : {}), ...(str(l.colour) ? { colour: l.colour } : {}), ...(Array.isArray(l.takes) ? { takes: l.takes.filter(str) } : {}), ...(Array.isArray(l.land) ? { land: l.land.filter(str) } : {}), ...(Array.isArray(l.stars) ? { stars: l.stars.filter(str) } : {}), ...(str(l.like) ? { like: l.like } : {}) } : null)),
       words: list(m.words, (w) => (str(w.id) && spot(w.at) && str(w.text) ? { id: w.id, at: w.at, text: w.text } : null)),
       arrows: list(m.arrows, (a) => (str(a.id) && spot(a.from) && spot(a.bend) && spot(a.to) ? { id: a.id, from: a.from, bend: a.bend, to: a.to, raw: Array.isArray(a.raw) ? a.raw.filter(num) : [] } : null)),
     } : undefined;

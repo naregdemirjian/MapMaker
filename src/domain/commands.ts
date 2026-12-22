@@ -5057,7 +5057,7 @@ function appendClaims(tx: Tx, effectId: string, entries: ClaimResolution['stars'
   tx.patch('effect', effectId, { resolution: JSON.stringify({ ...res, stars: [...stars, ...entries] } satisfies ClaimResolution) });
 }
 
-function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
+export function insertClaimEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; at: Instant | null; entries: ClaimResolution['stars']; reach?: ClaimResolution['reach'] }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   tx.insert('effect', {

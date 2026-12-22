@@ -61,6 +61,40 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D672. Plan mode, stage 6, second half: borders on star maps, and the note's borders on the globe (22 December 2026)
+
+**Files of other areas touched:** star maps (their view and renderer: the note's powers, its dashes, where each power's name was
+written; `starScene` and `borderScene` serve a look at a project from the project's own caches; the borders' quick key), the engine
+(`through` may give who claims the stars), the globe (its flat map may be the note's), `insertClaimEffect` opened.
+
+**Why**: D662's table: "borders where the map has countries". A star map has powers, and their borders follow from their stars.
+
+**What it is**: on a star map, flat, leant back or in 3D, the same hand as on a flat map. A line from edge to edge of a power parts its
+stars: the fewer become a new power, asked its name where the map would write it. A closed line makes a power of the stars within it. A
+click on a border takes it away; a name dragged onto another power takes that whole; right click: the name, the colour, "Stars only", "As
+in the project again", "Put into the project". A line that parts no stars is an arrow. What is planned is dashed.
+
+**How** (`src/domain/plan-stars.ts`): the note keeps which stars each power holds beyond its own (`stars`) and whose way of holding
+space a new one has (`like`: reach, roundness and so on, of the one it was cut from). The borders are worked out by the map's own rules
+from those stars. A line parts a power by the ground it covers, not by the stars' sides of the line, so a line past all its stars parts
+nothing. Planned are the stretches of outline that had one holder on both sides before; short dents where a new border meets an old edge
+are left out. Into the project it goes as one event: who holds which stars, and the areas drawn by hand of a power taken whole; a power
+locked in the list neither gains nor loses, with "Unlock and apply" as elsewhere.
+
+**On the globe** the note's borders are seen while planning (they are drawn on the flat view). Both sides' pictures are kept, so that
+the turn does not draw the map again.
+
+**Also changed**: of two countries or powers made one by a click on the border between, one with a name stays before one the plan made
+that nobody has named; it was the larger alone, and a cut taken back could cost a name.
+
+**Faults found and mended**: on a star map two timelines at the same date showed the borders of whichever was asked first; a star map's
+shot of another timeline was drawn in the window with the timeline in view (exports were right).
+
+**Checked**: 15 new tests (the rules, into the project and one step back, areas drawn by hand, locks, two timelines at one date); all
+1,539 ordinary tests; with the mouse: made, cut, joined, carried, named, put in, taken back, locked, "Stars only", the guide, two
+timelines, flat, leant back and 3D; the globe with a cut in Rus'. A plan's borders on 120 stars take under 2 ms. **Not checked**: a star
+map of several hundred powers.
+
 ### D671. Plan mode, stage 6, first half: writing, arrows and small pictures in every room (22 December 2026)
 
 **Files of other areas touched:** the globe (its hand, one hint of its own hidden in Plan), space maps and star maps (their view tells
