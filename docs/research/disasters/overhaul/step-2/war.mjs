@@ -88,8 +88,10 @@ if (process.argv[1].endsWith('war.mjs')) {
     console.log(look, 'changed in', await lookAll(a, { appearance: look }), 'ms');
     for (const when of whens) {
       // during: two hours in, an hour of the war to ten seconds of the screen; after: the day after, all settled.
-      const days = when === 'during' ? WAR_DAY + 2 / 24 : when === 'after' ? WAR_DAY + 1 : WAR_DAY + Number(when);
-      await hold(a, when === 'during' ? { perDay: 240 } : 'inf');
+      // (h5: five hours in, playing; d30: thirty days after, settled.)
+      const playing = when === 'during' || /^h[\d.]+$/.test(when);
+      const days = when === 'during' ? WAR_DAY + 2 / 24 : when === 'after' ? WAR_DAY + 1 : when[0] === 'h' ? WAR_DAY + Number(when.slice(1)) / 24 : WAR_DAY + Number(when.slice(1));
+      await hold(a, playing ? { perDay: 240 } : 'inf');
       for (const v of views) {
         const [lon, lat, km] = VIEWS[v];
         if (mode === 'globe') { await a.globe(lon, lat, km * 0.9, days); await a.shootArea(`${tag}-globe-${look}-${v}-${when}`); continue; }

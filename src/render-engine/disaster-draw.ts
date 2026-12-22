@@ -470,6 +470,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const signs: number[] = [];
   const named: Array<{ i: number; r: number[]; rings: ReturnType<typeof nuclearRings> }> = [];
   let smokeWind = 0, smokeWinds = 0;
+  let ringNear = 0, ringCount = 0;
   const seenIn = new Set<number>();
 
   for (let i = 0; i < nv; i++) {
@@ -545,17 +546,22 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     } else if (stays > 0) {
       // Rings: each effect's reach. Summed over all the strikes, so that where they overlap there is one outline and one
       // tint for each effect. Far out a strike's rings keep a least size, so that the attack's reach is still seen.
+      // Far out, where four rings would be one blot, two are left: how far the damage reaches (larger than true, so
+      // that it is seen, and joined where strikes crowd) and, inside it, the heavy damage.
       const come = Number.isFinite(sec) ? smooth(sec / 0.5) : 1, rings = ringKm(kt, gr);
-      const outer = rings[0] * k, grow = (least ? Math.max(1, (5.2 * yf * u) / Math.max(outer, 1e-6)) : 1) * come, near = smooth((outer / u - 6) / 10);
-      if (outer * grow >= 0.5 * u) {
+      const outer = rings[0] * k, near = least ? smooth((outer / u - 7) / 9) : 1, floor = 7.5 * yf * u;
+      const r0 = Math.max(outer, least ? floor : 0) * come;
+      if (r0 >= 0.5 * u) {
         sh4[0] = lerp(1, shape[0], near); sh4[1] = lerp(0, shape[1], near); sh4[2] = lerp(0, shape[2], near); sh4[3] = lerp(1, shape[3], near);
-        const q = k * grow;
-        L.rings(x, y, sh4, rings[0] * q, rings[1] * q, rings[2] * q, rings[3] * q, stays);
+        const q = r0 / rings[0];
+        const r1 = rings[1] * q * near, r2 = rings[2] * q * near, r3 = lerp(0.42 * r0, rings[3] * q, near);
+        L.rings(x, y, sh4, r0, r1, r2, r3, stays);
+        ringNear += near; ringCount++;
         // (The fireball: a small disc in its own colour, over the rest.)
-        const fb = Math.max(rings[4] * q, least ? 1.3 * u : 0);
-        if (fb > 0.4) L.ring(L.mark, x, y, sh4, fb / 2, fb, 0.96, 0.84, 0.28, stays);
-        if (style?.ringNames !== false && come >= 1 && outer >= 22 * u) named.push({ i, r: [rings[0] * q, rings[1] * q, rings[2] * q, rings[3] * q, rings[4] * q], rings: nuclearRings(kt, gr ? 'ground' : 'air') });
-        if (look.extras?.name && !G.th.set) labels.push({ x, y: y + Math.max(8 * u, rings[0] * q * Math.abs(sh4[3])) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
+        const fb = Math.max(rings[4] * q, least ? 1.2 * u : 0);
+        if (fb > 0.4) L.ring(L.mark, x, y, sh4, fb / 2, fb, 0.96, 0.84, 0.28, stays * lerp(0.85, 1, near));
+        if (style?.ringNames !== false && come >= 1 && outer >= 22 * u) named.push({ i, r: [r0, r1, r2, r3, rings[4] * q], rings: nuclearRings(kt, gr ? 'ground' : 'air') });
+        if (look.extras?.name && !G.th.set) labels.push({ x, y: y + Math.max(8 * u, r0 * Math.abs(sh4[3])) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays });
       }
     }
 
@@ -658,6 +664,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     // (Asked for with the frame's own placing: the map makes its land's picture by it.)
     if (needsLand) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
     const inv = new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]).inverse();
+    // (Far out the reaches are small: their tint is stronger there, so that they read as areas.)
+    L.ringFill = lerp(0.3, 0.15, ringCount ? ringNear / ringCount : 1);
     L.pallWind = smokeWinds ? smokeWind / smokeWinds : 1.05;
     L.pallDrift = ((t.day % 4096) + t.ms / DAY) * (160 / Rkm);
     const t1 = nowMs();

@@ -66,6 +66,8 @@ export class StampLayers {
   ringColours: Array<[number, number, number]> = [[127, 181, 230], [243, 156, 52], [201, 201, 201], [224, 69, 58]];
   /** The wind the pall's streaks run with (radians from north), and how far the date has carried them (plane units). */
   pallWind = 1.05; pallDrift = 0;
+  /** How strongly the Rings look tints each effect's reach (more far out, where the reaches are small). */
+  ringFill = 0.15;
   clear(): void { for (const r of this.all()) r.clear(); }
   all(): Rows[] { return [this.burn, this.fallout, this.fire, this.ringed, this.pall, this.shock, this.shadow, this.cloud, this.light, this.halo, this.arrive, this.sign, this.point, this.mark]; }
   get empty(): boolean { return this.all().every((r) => r.n === 0); }
@@ -148,8 +150,14 @@ void main() {
   float d = length(v_local);
   o = clamp(0.5 + (v_r - d) / ${(2 * RANGE).toFixed(1)}, 0.0, 1.0) * step(0.35, v_r) * v_share;
 }`;
-const VS_FULL = `#version 300 es
-in vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+/** What was summed apart is laid on square by square, only where something was summed (most of a picture is empty). */
+const VS_TILE = `#version 300 es
+in vec2 a_corner; in vec4 i_rect; uniform highp vec2 u_size;
+void main() {
+  vec2 p = i_rect.xy + (a_corner * 0.5 + 0.5) * i_rect.zw;
+  gl_Position = vec4(p.x / u_size.x * 2.0 - 1.0, 1.0 - p.y / u_size.y * 2.0, 0.0, 1.0);
+}`;
+const TILE = 64;
 /** The ground, laid on: fallout as a stain, burnt ground over it, fires as light by how much burns there; all cut by the land. */
 const FS_GROUND = `#version 300 es
 precision highp float;
@@ -168,25 +176,24 @@ void main() {
 /** The Rings look, laid on: for each effect one tint (on the land) and one outline round all the strikes together. */
 const FS_RINGS = `#version 300 es
 precision highp float;
-uniform sampler2D u_acc; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform vec3 u_col[4]; uniform float u_unit; uniform float u_scale; out vec4 o;
+uniform sampler2D u_acc; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform vec3 u_col[4]; uniform float u_unit; uniform float u_scale; uniform float u_fill; out vec4 o;
 void main() {
   vec4 s = texelFetch(u_acc, ivec2(gl_FragCoord.xy), 0);
   if (max(max(s.x, s.y), max(s.z, s.w)) <= 0.0) discard;
   float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
-  vec3 rgb = vec3(0.0); float a = 0.0;
   float soft = 0.55 / u_scale, lw = 0.75 * u_unit, cw = 1.5 * u_unit;
+  // (All four effects at once: how far inside its reach, then its tint, its line's dark casing and its line.)
+  vec4 d = (s - 0.5) * ${(2 * RANGE).toFixed(1)}, ad = abs(d), on = step(0.004, s);
+  vec4 fill = clamp((d + soft) / (2.0 * soft), 0.0, 1.0) * (u_fill * land);
+  vec4 casing = clamp((cw + soft - ad) / (2.0 * soft), 0.0, 1.0) * 0.36 * on;
+  vec4 line = clamp((lw + soft - ad) / (2.0 * soft), 0.0, 1.0) * on;
+  vec3 rgb = u_col[0] * fill.x; float a = fill.x;
+  rgb = u_col[1] * fill.y + rgb * (1.0 - fill.y); a = fill.y + a * (1.0 - fill.y);
+  rgb = u_col[2] * fill.z + rgb * (1.0 - fill.z); a = fill.z + a * (1.0 - fill.z);
+  rgb = u_col[3] * fill.w + rgb * (1.0 - fill.w); a = fill.w + a * (1.0 - fill.w);
   for (int l = 0; l < 4; l++) {
-    float d = (s[l] - 0.5) * ${(2 * RANGE).toFixed(1)};
-    float fill = smoothstep(-soft, soft, d) * 0.15 * land;
-    rgb = u_col[l] * fill + rgb * (1.0 - fill); a = fill + a * (1.0 - fill);
-  }
-  for (int l = 0; l < 4; l++) {
-    float d = abs((s[l] - 0.5) * ${(2 * RANGE).toFixed(1)});
-    float on = step(0.004, s[l]);
-    float casing = (1.0 - smoothstep(cw - soft, cw + soft, d)) * 0.36 * on;
-    rgb = rgb * (1.0 - casing); a = casing + a * (1.0 - casing);
-    float line = (1.0 - smoothstep(lw - soft, lw + soft, d)) * on;
-    rgb = u_col[l] * line + rgb * (1.0 - line); a = line + a * (1.0 - line);
+    float keep = (1.0 - casing[l]) * (1.0 - line[l]);
+    rgb = rgb * keep + u_col[l] * line[l]; a = 1.0 - (1.0 - a) * keep;
   }
   o = vec4(rgb, a);
 }`;
@@ -236,8 +243,9 @@ export interface StampFrame {
 class StampGL {
   private sprite: WebGLProgram; private ringP: WebGLProgram; private ringedP: WebGLProgram; private groundP: WebGLProgram; private ringsP: WebGLProgram; private pallP: WebGLProgram;
   private u: Record<string, Record<string, WebGLUniformLocation | null>> = {};
-  private quad: WebGLBuffer; private tri: WebGLBuffer; private inst: WebGLBuffer;
-  private vaoSprite: WebGLVertexArrayObject; private vaoRing: WebGLVertexArrayObject; private vaoRinged: WebGLVertexArrayObject; private vaoFull: WebGLVertexArrayObject;
+  private quad: WebGLBuffer; private inst: WebGLBuffer;
+  private vaoSprite: WebGLVertexArrayObject; private vaoRing: WebGLVertexArrayObject; private vaoRinged: WebGLVertexArrayObject; private vaoTile: WebGLVertexArrayObject;
+  private tiles = new Rows(4); private marked = new Uint8Array(0);
   private sheetTex: WebGLTexture; private sheetVersion = -1;
   private landTex: WebGLTexture; private landKey = '';
   private noiseTex: WebGLTexture;
@@ -253,21 +261,18 @@ class StampGL {
     this.sprite = program(gl, VS_SPRITE, FS_SPRITE, ['a_corner', 'i_pos', 'i_m', 'i_uv', 'i_tint']);
     this.ringP = program(gl, VS_RING, FS_RING, ['a_corner', 'i_pos', 'i_m', 'i_rw', 'i_col']);
     this.ringedP = program(gl, VS_RINGED, FS_RINGED, ['a_corner', 'i_pos', 'i_m', 'i_r', 'i_share']);
-    this.groundP = program(gl, VS_FULL, FS_GROUND, ['a_pos']);
-    this.ringsP = program(gl, VS_FULL, FS_RINGS, ['a_pos']);
-    this.pallP = program(gl, VS_FULL, FS_PALL, ['a_pos']);
+    this.groundP = program(gl, VS_TILE, FS_GROUND, ['a_corner', 'i_rect']);
+    this.ringsP = program(gl, VS_TILE, FS_RINGS, ['a_corner', 'i_rect']);
+    this.pallP = program(gl, VS_TILE, FS_PALL, ['a_corner', 'i_rect']);
     const names: Record<string, [WebGLProgram, string[]]> = {
       sprite: [this.sprite, ['u_size', 'u_scale', 'u_sheet', 'u_mode']], ring: [this.ringP, ['u_size', 'u_scale']], ringed: [this.ringedP, ['u_size', 'u_scale']],
-      ground: [this.groundP, ['u_acc', 'u_land', 'u_masked', 'u_size']], rings: [this.ringsP, ['u_acc', 'u_land', 'u_masked', 'u_size', 'u_col', 'u_unit', 'u_scale']],
+      ground: [this.groundP, ['u_acc', 'u_land', 'u_masked', 'u_size']], rings: [this.ringsP, ['u_acc', 'u_land', 'u_masked', 'u_size', 'u_col', 'u_unit', 'u_scale', 'u_fill']],
       pall: [this.pallP, ['u_acc', 'u_noise', 'u_size', 'u_plane', 'u_wind', 'u_drift']],
     };
     for (const [k, [p, list]] of Object.entries(names)) { this.u[k] = {}; for (const n of list) this.u[k][n] = gl.getUniformLocation(p, n); }
     this.quad = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
-    this.tri = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.tri);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     this.inst = gl.createBuffer()!;
     const vao = (sizes: number[]) => {
       const v = gl.createVertexArray()!, stride = 4 * sizes.reduce((a, b) => a + b, 0);
@@ -279,9 +284,7 @@ class StampGL {
       return v;
     };
     this.vaoSprite = vao([2, 4, 4, 4]); this.vaoRing = vao([2, 4, 2, 4]); this.vaoRinged = vao([2, 4, 4, 1]);
-    this.vaoFull = gl.createVertexArray()!;
-    gl.bindVertexArray(this.vaoFull);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.tri); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.vaoTile = vao([4]);
     gl.bindVertexArray(null);
     this.sheetTex = gl.createTexture()!; this.landTex = gl.createTexture()!; this.noiseTex = gl.createTexture()!;
     // Smooth unevenness that repeats without a seam, for the pall's streaks: made from whole numbers, the same everywhere.
@@ -378,7 +381,28 @@ class StampGL {
       gl.uniform2f(this.u.ring.u_size, w, h); gl.uniform1f(this.u.ring.u_scale, scale);
       rows(r, this.vaoRing);
     };
-    const full = () => { gl.bindVertexArray(this.vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    // The squares of the picture that stamps of these rows reach (`reach`: how far a row's stamp reaches from its place, each way), as rows of rectangles.
+    const cols = Math.ceil(w / TILE), lines = Math.ceil(h / TILE);
+    const cover = (list: Array<[Rows, (f: Float32Array, o: number) => number]>, grow = 0): boolean => {
+      if (this.marked.length < cols * lines) this.marked = new Uint8Array(cols * lines); else this.marked.fill(0, 0, cols * lines);
+      const mk = this.marked;
+      for (const [r, reach] of list) for (let i = 0, o = 0; i < r.n; i++, o += r.width) {
+        const f = r.data, far = reach(f, o) * scale + grow, x = f[o] * scale, y = f[o + 1] * scale;
+        const x0 = Math.max(0, Math.floor((x - far) / TILE)), x1 = Math.min(cols - 1, Math.floor((x + far) / TILE)), y0 = Math.max(0, Math.floor((y - far) / TILE)), y1 = Math.min(lines - 1, Math.floor((y + far) / TILE));
+        for (let ty = y0; ty <= y1; ty++) mk.fill(1, ty * cols + x0, ty * cols + x1 + 1);
+      }
+      const t = this.tiles; t.clear();
+      for (let ty = 0; ty < lines; ty++) for (let tx = 0; tx < cols; tx++) {
+        if (!mk[ty * cols + tx]) continue;
+        let x1 = tx; while (x1 + 1 < cols && mk[ty * cols + x1 + 1]) x1++;
+        const o = t.next(); t.data[o] = tx * TILE; t.data[o + 1] = ty * TILE; t.data[o + 2] = (x1 - tx + 1) * TILE; t.data[o + 3] = TILE;
+        tx = x1;
+      }
+      return t.n > 0;
+    };
+    const spriteReach = (f: Float32Array, o: number) => Math.max(Math.abs(f[o + 2]) + Math.abs(f[o + 4]), Math.abs(f[o + 3]) + Math.abs(f[o + 5]));
+    const ringedReach = (f: Float32Array, o: number) => (Math.max(f[o + 6], f[o + 7], f[o + 8], f[o + 9]) + RANGE + 1) * Math.max(Math.abs(f[o + 2]) + Math.abs(f[o + 4]), Math.abs(f[o + 3]) + Math.abs(f[o + 5]));
+    const full = () => rows(this.tiles, this.vaoTile);
     const over = () => { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }, add = () => { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); };
     gl.enable(gl.BLEND);
     gl.clearColor(0, 0, 0, 0);
@@ -414,21 +438,21 @@ class StampGL {
     // The picture itself.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
     over();
-    if (ground) {
+    if (ground && cover([[layers.burn, spriteReach], [layers.fallout, spriteReach], [layers.fire, spriteReach]], 1)) {
       gl.useProgram(this.groundP);
       gl.bindTexture(gl.TEXTURE_2D, ground.tex);
       gl.uniform1i(this.u.ground.u_acc, 0); gl.uniform1i(this.u.ground.u_land, 1); gl.uniform1i(this.u.ground.u_masked, masked ? 1 : 0); gl.uniform2f(this.u.ground.u_size, w, h);
       full();
     }
-    if (ringed) {
+    if (ringed && cover([[layers.ringed, ringedReach]], 1)) {
       gl.useProgram(this.ringsP);
       gl.bindTexture(gl.TEXTURE_2D, ringed.tex);
       gl.uniform1i(this.u.rings.u_acc, 0); gl.uniform1i(this.u.rings.u_land, 1); gl.uniform1i(this.u.rings.u_masked, masked ? 1 : 0); gl.uniform2f(this.u.rings.u_size, w, h);
       gl.uniform3fv(this.u.rings.u_col, Float32Array.from(layers.ringColours.flat().map((v) => v / 255)));
-      gl.uniform1f(this.u.rings.u_unit, f.unit * scale); gl.uniform1f(this.u.rings.u_scale, 1);
+      gl.uniform1f(this.u.rings.u_unit, f.unit * scale); gl.uniform1f(this.u.rings.u_scale, 1); gl.uniform1f(this.u.rings.u_fill, layers.ringFill);
       full();
     }
-    if (pall) {
+    if (pall && cover([[layers.pall, spriteReach]], 2 * PALL_SCALE)) {
       gl.useProgram(this.pallP);
       gl.bindTexture(gl.TEXTURE_2D, pall.tex);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.activeTexture(gl.TEXTURE0);
