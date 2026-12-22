@@ -88,7 +88,8 @@ the turn does not draw the map again.
 that nobody has named; it was the larger alone, and a cut taken back could cost a name.
 
 **Faults found and mended**: on a star map two timelines at the same date showed the borders of whichever was asked first; a star map's
-shot of another timeline was drawn in the window with the timeline in view (exports were right).
+shot of another timeline was drawn in the window with the timeline in view (exports were right). Since (seen on an
+invented planet): a note's date there said "1 January 2000" where the map says "Today".
 
 **Checked**: 15 new tests (the rules, into the project and one step back, areas drawn by hand, locks, two timelines at one date); all
 1,539 ordinary tests; with the mouse: made, cut, joined, carried, named, put in, taken back, locked, "Stars only", the guide, two

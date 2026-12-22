@@ -17,3 +17,4 @@ tectonics stage, the features, the relief, the palette, the ground); any other n
 | What | Number | Area | For what | Date |
 |---|---|---|---|---|
 | The project file's format | 16 | (before the streams) | the star maps' routes, places and regions (D482) | 14 December 2026 |
+| The project file's format | 17 | General interface (the main line) | chapters: groups of events with years, a summary, a status, chapters inside chapters, themes, an event's home chapter (the workflow, D656, D673) | 22 December 2026 |
