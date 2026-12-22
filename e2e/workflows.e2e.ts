@@ -8594,6 +8594,10 @@ try {
     await page.keyboard.press('Escape');
     await stage.waitFor({ state: 'detached' });
     await page.getByTestId('loop-bar').waitFor();
+    // (On the map each moment is drawn as another picture: it once stood still there while its time ran.)
+    await page.getByTestId('loop-play').click();
+    const drawnAt = async (share: number) => { await page.getByTestId('loop-slider').fill(String(Number((Number(await page.getByTestId('loop-slider').getAttribute('max')) * share).toFixed(6)))); await page.waitForTimeout(300); return await store('s.renderer.mediaSeconds') as number; };
+    assert.ok((await drawnAt(0.7)) - (await drawnAt(0.3)) > 0.1, 'the change moves on the map');
     // An event that changes no border says so.
     await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; const id = s.execute((w: any) => m.bench.commands.createEvent(w, { name: 'A death', start: s.time })); s.set({ selection: { kind: 'event', id } }); });
     await page.getByTestId('event-no-change').waitFor();
