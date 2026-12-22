@@ -37,7 +37,7 @@ is checked and clamped by `appearanceChecked`, stored only where it differs from
 - **Speed** (a brushed 1,000 over France and Germany, software graphics, our drawing a frame): the same on the
   build before and after (Symbol 60 to 100 ms, Realistic 60 to 100, Rings 60 to 125). With the settings: Symbol
   with three waves 70 to 92; own rings 63 to 99; Realistic three times larger over 40 s 135 to 265 (it fills more).
-- Type check; build; `npm test` 1,859 pass.
+- Type check; build; `npm test` 1,879 pass (the joined copy taken in).
 
 **Not done, known.** An own picture is laid flat on the globe's ground like the signs. The fireball's colour tints
 the fireball, not the fires that stay. A fault of step 2 seen here: this dense brushed thousand misses the 60 ms mark.
