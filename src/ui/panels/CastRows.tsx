@@ -234,7 +234,7 @@ export const EntityRows = memo(function EntityRows({ section, filter, land, span
       return (
         <div {...asRow} data-looks="" key={`g-${it.g.id}`} className={`row group-head ${s.selection?.kind === 'group' && s.selection.id === it.g.id ? 'sel' : ''}`} data-testid={`entity-group-${it.g.name}`} data-drop={`group:${it.g.id}`}
           title="The group: its members in Properties, its looks in the Looks panel"
-          onClick={() => s.set({ selection: { kind: 'group', id: it.g.id }, multi: null })}
+          onClick={() => { if (!s.inHand?.('group', it.g.id)) s.set({ selection: { kind: 'group', id: it.g.id }, multi: null }); }}
           onContextMenu={(ev) => openMenu(ev, groupMenu(w, it.g.id, it.members), it.g.name)}>
           <span className="twisty" title={folded ? 'Show its members' : 'Fold it away'} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`grp:${it.g.id}`); }} data-testid={`entity-group-fold-${it.g.name}`}><Fold open={!folded} /></span><span className="swatch" style={{ background: it.g.color }} /><b>{it.g.name}</b><span className="muted"> · {it.members.length}</span>
           {it.members.length > 0 && it.members.every((m) => cmd.isLocked(w, m)) && <LockMark testId={`locked-group-${it.g.name}`} />}

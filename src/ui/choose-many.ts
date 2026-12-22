@@ -51,37 +51,48 @@ function touches(l: ArrayLike<number>, x0: number, y0: number, x1: number, y1: n
   return false;
 }
 
-/** Shift and a drag: whether the box was for places or shapes, all of the kind chosen that show in it. */
-export function boxPress(view: View, rect: [number, number, number, number]): boolean {
-  const k = chosenKind(), w = store.world!, r = store.renderer;
-  if (!isPlace(k) && !isShape(k)) return false;
-  const x0 = Math.min(rect[0], rect[2]), x1 = Math.max(rect[0], rect[2]), y0 = Math.min(rect[1], rect[3]), y1 = Math.max(rect[1], rect[3]);
-  const click = x1 - x0 < 4 && y1 - y0 < 4, table = isPlace(k) ? 'entity' as const : 'feature' as const;
-  if (click) return ctrlPress(view, [rect[0], rect[1]]);
+/** The places or the shapes of a kind that show in a box of the screen. */
+export function thingsInBox(view: View, rect: [number, number, number, number], k: ThingKind): string[] {
+  const w = store.world!, r = store.renderer, x0 = Math.min(rect[0], rect[2]), x1 = Math.max(rect[0], rect[2]), y0 = Math.min(rect[1], rect[3]), y1 = Math.max(rect[1], rect[3]), table = isPlace(k) ? 'entity' as const : 'feature' as const;
+  if (x1 - x0 < 4 && y1 - y0 < 4) { const id = isPlace(k) ? placeAt(view, [rect[0], rect[1]]) : shapeAt(view, [rect[0], rect[1]]); return id && thingKind(w, table, id) === k ? [id] : []; }
   const found = isPlace(k)
     ? [...r.lastCharacters, ...r.lastCities].filter((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1; }).map((c) => c.entity)
     : r.lastFeatures.filter((f) => { const at = (x: number, y: number) => rotatePoint(x, y, view.cx, view.cy, view.rotation) as Pt; return f.kind === 'point' ? touches([f.x, f.y], x0, y0, x1, y1, at) : f.lines.some((l) => touches(l, x0, y0, x1, y1, at)); }).map((f) => f.id);
   if (table === 'feature') { const mid = shapeAt(view, [(x0 + x1) / 2, (y0 + y1) / 2]); if (mid) found.push(mid); }
-  const ids = [...new Set(found)].filter((id) => thingKind(w, table, id) === k);
+  return [...new Set(found)].filter((id) => thingKind(w, table, id) === k);
+}
+
+/** Shift and a drag: whether the box was for places or shapes, all of the kind chosen that show in it. */
+export function boxPress(view: View, rect: [number, number, number, number]): boolean {
+  const k = chosenKind();
+  if (!k || !isPlace(k) && !isShape(k)) return false;
+  const click = Math.abs(rect[2] - rect[0]) < 4 && Math.abs(rect[3] - rect[1]) < 4, table = isPlace(k) ? 'entity' as const : 'feature' as const;
+  if (click) return ctrlPress(view, [rect[0], rect[1]]);
+  const ids = thingsInBox(view, rect, k);
   if (!ids.length) return true;
   const now = store.selection?.kind === table ? store.selection.id : '';
   store.set({ multi: ids.length > 1 ? { kind: table, ids } : null, selection: { kind: table, id: ids.includes(now) ? now : ids[ids.length - 1] } });
   return true;
 }
 
-/** Each of several places chosen ringed on the map (one alone has no ring, as before). */
+/** A ring close round a place's dot, so that the name beside it is left free. `off`: that much farther from it. */
+export function ringPlace(ctx: CanvasRenderingContext2D, view: View, c: object, q: Pt, light = '#ffd166', off = 0): void {
+  const reach = off + ('r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2));
+  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], reach, 0, Math.PI * 2); ctx.stroke(); }
+}
+/** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page a little farther off, so that its own look is seen (not drawn alone). */
 export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
-  const m = store.multi, r = store.renderer;
-  if (m?.kind !== 'entity' || m.ids.length < 2 || store.selection?.kind !== 'entity') return;
-  const ids = new Set(m.ids);
+  const m = store.multi, r = store.renderer, sel = store.selection;
+  if (sel?.kind !== 'entity') return;
+  const many = m?.kind === 'entity' && m.ids.length > 1;
+  if (!many && (store.pageNow() !== 'looks' || store.stageAlone)) return;
+  const ids = new Set(many ? m.ids : [sel.id]);
   ctx.save();
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     if (!ids.has(c.entity)) continue;
     const q = lonLatToScreen(view, c.lon, c.lat);
     if (!q) continue;
-    // (Close round the dot, so that the name beside it is left free.)
-    const reach = 'r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2);
-    for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], ['#ffd166', 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], reach, 0, Math.PI * 2); ctx.stroke(); }
+    ringPlace(ctx, view, c, q as Pt, undefined, many ? 0 : 3);
   }
   ctx.restore();
 }

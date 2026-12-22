@@ -2,6 +2,7 @@
 // places (from which date, travelling there or appearing), and offers placing it and taking it off
 // the map; the map itself places (Characters tool) and moves (drag with Select) them.
 import { useStore, store } from '../store.ts';
+import { seenWorld } from '../look-itself.ts';
 import { editLook } from '../look-edit.ts';
 import * as cmd from '../../domain/commands.ts';
 import { fromStore, compare, type Instant } from '../../core-time/index.ts';
@@ -136,7 +137,7 @@ function CityImportance({ id }: { id: string }) {
 /** A city shown however far out the map is seen (D229), where cities are otherwise left out zoomed out. */
 export function CityAlwaysShown({ id }: { id: string }) {
   const s = useStore();
-  const ent = s.lookWorld!.get('entity', id);
+  const ent = seenWorld(s)!.get('entity', id);
   if (!ent) return null;
   const on = cmd.entityStyle(ent).alwaysShown === true;
   return (

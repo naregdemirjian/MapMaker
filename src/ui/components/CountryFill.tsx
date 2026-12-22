@@ -1,6 +1,6 @@
 // How a country's territory is filled: its colour, a picture (a flag or your own), or a video.
 import { RangeReset } from '../shell/Reset.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { IconPicture } from './CharacterIcons.tsx';
@@ -74,7 +74,7 @@ const KINDS = (color: string): Array<{ id: 'color' | 'flag' | 'image' | 'video';
  * The editor of a fill: the colour, a flag, a picture or a video, and how it covers the land. `many`: of a group's
  * members, or of several countries; `change`: the change that keeps a fill (null: the colour).
  */
-export function FillEditor({ fill, color, change, many }: { fill: cmd.CountryFill | undefined; color: string; change: (next: cmd.CountryFill | null) => LookChange; many?: boolean }) {
+export function FillEditor({ fill, color, change, many, yours }: { yours?: ReactNode; fill: cmd.CountryFill | undefined; color: string; change: (next: cmd.CountryFill | null) => LookChange; many?: boolean }) {
   const s = useStore();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,6 +95,7 @@ export function FillEditor({ fill, color, change, many }: { fill: cmd.CountryFil
   return (
     <div className="lk-fields" data-testid="country-fill">
       <ReadyRow testId="fill" items={KINDS(color).map((k) => ({ id: k.id, name: k.name, picture: k.picture, on: k.id === kind, testId: k.id === 'flag' ? 'choose-flag' : undefined, ...(k.id === 'color' ? { edit: change(null) } : { run: run[k.id] }) }))} />
+      {yours}
       <input ref={image} type="file" accept="image/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'image'); ev.target.value = ''; }} data-testid="fill-upload-picture" />
       <input ref={video} type="file" accept="video/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'video'); ev.target.value = ''; }} data-testid="fill-upload-video" />
       {busy && <p className="muted">Adding the file to the project…</p>}
