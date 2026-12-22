@@ -1162,6 +1162,8 @@ export class MapRenderer {
       ctx.rotate((view.rotation * Math.PI) / 180);
       ctx.translate(-view.cx, -view.cy);
     }
+    // (D7003) Not beside the planet, where prepared geometry runs on: a map seen from far away.
+    if (outlineInView(view)) { const edge = new Path2D(); geoPath(view.projection, edge as unknown as CanvasRenderingContext2D)({ type: 'Sphere' }); ctx.clip(edge); }
     ctx.transform(k, 0, 0, k, e, f);
     draw(solid(shape.path), 1 / k);
     ctx.restore();

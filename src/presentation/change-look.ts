@@ -75,6 +75,13 @@ export function eventChangeLook(presentation: string | null | undefined): (Chang
 /** Whether a shot has no look of its own: the clean one it starts with, never chosen for it. */
 export const followsProject = (tr: Pick<ShotTransitions, 'look' | 'lookOwn'>): boolean => !tr.lookOwn && (tr.look === undefined || tr.look === 'clean');
 
+/** A look chosen for one shot, where it was not the whole project's: marked its own; a ready-made one brings nothing over of what was set before. */
+export function shotOwnLook(tr: ShotTransitions): ShotTransitions {
+  if (tr.look === 'custom') return { ...tr, lookOwn: true };
+  const { dash: _d, glowColor: _g, ...front } = tr.front, { wakeColor: _w, wakeLong: _l, ...rest } = tr;
+  return { ...rest, front, lookOwn: true };
+}
+
 /** A shot's changes with the project's look laid in where the shot has none of its own. */
 export function withProjectLook<T extends ShotTransitions>(world: World, tr: T): T {
   if (!followsProject(tr)) return tr;

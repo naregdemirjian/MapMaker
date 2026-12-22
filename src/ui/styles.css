@@ -2523,6 +2523,7 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .stage-ground.on { box-shadow: 0 0 0 2px var(--accent); }
 .change-picture { display: block; width: 100%; height: 100%; }
 .lk-changes .lk-card-name { white-space: normal; min-height: 34px; display: flex; align-items: center; justify-content: center; }
+.lk-changes-name { display: none; margin: 0 0 12px; font-size: 12px; text-align: center; color: var(--muted); }
 .loop-bar { position: absolute; z-index: 3; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-small); }
 .loop-bar input[type=range] { width: 200px; }
 .loop-bar select { width: auto; margin: 0; }
@@ -2598,6 +2599,8 @@ body.effect-dragging .drop-while-dragging { display: block; }
 @container (max-width: 330px) { .lk-strip button { font-size: 11px; letter-spacing: 0; padding: 4px 0 8px; } }
 @container (max-width: 345px) { .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 270px) { .lk-row { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* (D7003) The ten looks of border changes: five in a row in a narrow panel too, their names in one line under them. */
+@container (max-width: 345px) { .lk-ready.five.lk-changes { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; } .lk-changes .lk-card-name { display: none; } .lk-changes-name { display: block; } }
 /* ---- History page, stage 3b (D537 to D539) ---- */
 .fold-out { position: fixed; z-index: 400; min-width: 220px; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
 .fold-out label { display: flex; align-items: center; gap: 8px; justify-content: space-between; color: var(--text); }

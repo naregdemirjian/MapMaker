@@ -9,6 +9,9 @@ import { sampleScene, sceneAt } from '../look-samples.ts';
 let renderer: MapRenderer | null = null;
 const still = new Map<string, HTMLCanvasElement>();
 
+/** When a look's front is about half way across: one that sets off fast is there early. */
+const halfWay = (look: string): number => { const e = fullLook({ look, set: {} }).easing; return e === 'out' ? 0.22 : e === 'in' ? 0.72 : 0.5; };
+
 function draw(ctx: CanvasRenderingContext2D, look: string, W: number, H: number, dpr: number, share: number): void {
   const sc = sampleScene('line'), seconds = fullLook({ look, set: {} }).seconds;
   // (Lines as wide as they must be to be seen on a card.)
@@ -30,7 +33,7 @@ export function ChangePicture({ look }: { look: string }) {
       let pic = still.get(key);
       if (!pic) {
         pic = document.createElement('canvas'); pic.width = c.width; pic.height = c.height;
-        try { draw(pic.getContext('2d')!, look, W, H, dpr, 0.5); } catch { return; }
+        try { draw(pic.getContext('2d')!, look, W, H, dpr, halfWay(look)); } catch { return; }
         if (still.size > 60) still.clear();
         still.set(key, pic);
       }

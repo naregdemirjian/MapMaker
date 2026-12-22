@@ -4,7 +4,7 @@
 import { store, type AppStore } from './store.ts';
 import * as cl from '../domain/change-look-commands.ts';
 import { setEventScreenSeconds } from '../domain/commands.ts';
-import { fullLook, projectChangeLook, withSet, type ChangeLook, type ChangeSet } from '../presentation/change-look.ts';
+import { projectChangeLook, withSet, type ChangeLook, type ChangeSet } from '../presentation/change-look.ts';
 import { isSpaceMap } from '../world-model/world-settings.ts';
 import { stageClock } from './stage-clock.ts';
 import { editAll } from './look-edit.ts';
@@ -88,4 +88,3 @@ export function worldPlayed(s: AppStore, w: World): World {
   if (shown?.key !== key) shown = { key, world: worldWithLook(w, id, look) };
   return shown.world;
 }
-export const plainLook = (event: string | null) => fullLook(lookNow(store.world!, event).look);

@@ -216,6 +216,6 @@ export function ChangeStage() {
   const under = useRef<ReturnType<typeof underChange>>(null!), kept = useRef<{ key: string; scene: Scene | null }>({ key: '', scene: null });
   under.current ??= underChange();
   const sub = changeSubject(s), key = `${sub?.event ?? ''}|${s.spaceId}`;
-  useEffect(() => { stageClock.restart(); }, [key]);
+  useEffect(() => { stageClock.play(true); stageClock.restart(); }, [key]);
   return <SampleStage example={() => changeExample(under.current, kept.current)} clock={stageClock} testId="change-stage" />;
 }

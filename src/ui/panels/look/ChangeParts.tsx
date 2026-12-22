@@ -1,7 +1,7 @@
 // The parts of a border change's look (D7003): Movement, Front line, Edge, Land behind, for the whole project or for one
 // event. On top of each the ten ready-made looks as pictures; under them only the settings of the part that is open, and
 // only those that do something in the movement chosen. The stage shows every one as it is dragged.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../../store.ts';
 import { TRANSITION_LOOKS, eventScreenSeconds, type ShotTransitions, type TransitionEasing } from '../../../presentation/sequence.ts';
 import { fullLook, projectChangeLook, type FullLook } from '../../../presentation/change-look.ts';
@@ -16,18 +16,24 @@ import { DEFAULT_TRANSITIONS } from '../../../presentation/sequence.ts';
 /** The ready-made looks: pointed at, shown on the stage; pressed, given. */
 function Cards({ event, on }: { event: string | null; on: string | null }) {
   const s = useStore();
-  const look = (id: string | null) => { lookedAt.look = id ? { look: id, set: {} } : null; if (id && changeSubject(s) && stageClock.playing) stageClock.restart(); if (s.changeOnMap) s.notifyLive(); };
+  const [pointed, setPointed] = useState<string | null>(null), named = TRANSITION_LOOKS.find((l) => l.id === (pointed ?? on));
+  const look = (id: string | null) => {
+    setPointed(id);
+    lookedAt.look = id ? { look: id, set: {} } : null; if (id && changeSubject(s) && stageClock.playing) stageClock.restart(); if (s.changeOnMap) s.notifyLive();
+  };
   useEffect(() => () => { lookedAt.look = null; }, []);
-  return (
+  return <>
     <div className="lk-ready five lk-changes" data-testid="change-looks">
       {TRANSITION_LOOKS.map((l) => (
-        <button key={l.id} type="button" className={`lk-card ${on === l.id ? 'on' : ''}`} aria-pressed={on === l.id} title={l.note} onPointerEnter={() => look(l.id)} onPointerLeave={() => look(null)}
+        <button key={l.id} type="button" className={`lk-card ${on === l.id ? 'on' : ''}`} aria-pressed={on === l.id} title={`${l.name}: ${l.note}`} aria-label={l.name} onPointerEnter={() => look(l.id)} onPointerLeave={() => look(null)}
           onClick={() => { const { seconds } = projectChangeLook(s.world!)?.set ?? {}; setLook(event, { look: l.id, set: !event && seconds ? { seconds } : {} }); }} data-testid={`change-look-${l.id}`}>
           <span className="lk-pic" aria-hidden="true"><ChangePicture look={l.id} /></span><span className="lk-card-name">{l.name}</span>
         </button>
       ))}
     </div>
-  );
+    {/* (A narrow panel has the pictures without their names: the one pointed at, or chosen, is named under them.) */}
+    <p className="lk-changes-name" aria-hidden="true">{named?.name ?? 'Changed by hand'}</p>
+  </>;
 }
 
 /** A colour of its own, or the one it follows. */
@@ -50,7 +56,7 @@ function Settings({ event, part, f, d }: { event: string | null; part: string; f
     return <>
       <Row label="How"><select value={f.style} onChange={(e) => set({ style: e.target.value as ShotTransitions['style'] })} data-testid="change-style">{MOVES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
       <Row label="Pace"><select value={f.easing} onChange={(e) => set({ easing: e.target.value as TransitionEasing })} data-testid="change-easing">{PACES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Row>
-      <Row label="Seconds in a film" title="How long a change takes on screen, where it was recorded without a length of its own"><Num value={seconds} min={0.1} max={event ? 600 : 120} top={6} step={0.1} def={event ? undefined : DEFAULT_TRANSITIONS.seconds} onCommit={(n) => changeSeconds(event, n)} testId="change-seconds" /></Row>
+      <Row label="Seconds in a film" title="How long a change takes on screen, where it was recorded without a length of its own"><Num value={seconds} min={0.1} max={event ? 600 : 120} top={6} step={0.1} def={event ? fullLook(projectChangeLook(s.world!)).seconds : DEFAULT_TRANSITIONS.seconds} onCommit={(n) => changeSeconds(event, n)} testId="change-seconds" /></Row>
       {event && own !== null && <div className="lk-foot"><button className="small link" onClick={() => changeSeconds(event, null)} data-testid="change-seconds-clear">As long as the whole project's</button></div>}
       {f.style !== 'fade' && f.style !== 'dissolve' && <Row label="Slowed by mountains" title="And by water to cross. On a map with heights"><Percent value={f.terrain} def={d.terrain} onCommit={(n) => set({ terrain: n })} testId="change-terrain" /></Row>}
     </>;

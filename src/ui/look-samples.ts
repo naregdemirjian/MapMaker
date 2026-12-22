@@ -2,7 +2,8 @@
 // world of their own, on which one takes the other's; and an event's own change, in the project's own world. All are
 // drawn by the map's own renderer, so that the stage shows what a film shows.
 import { World } from '../world-model/world.ts';
-import { Engine, type Assignment, type FaceState } from '../temporal-engine/engine.ts';
+import type { Rows, TableName } from '../world-model/schema.ts';
+import { Engine, type FaceState } from '../temporal-engine/engine.ts';
 import * as cmd from '../domain/commands.ts';
 import { eventLookIn } from '../domain/change-look-commands.ts';
 import { lonLatToVec } from '../geo-kernel/vec.ts';
@@ -161,36 +162,42 @@ export function eventChange(world: World, engine: Engine, spaceId: string, event
   if (changes.key !== key) changes = { key, of: new Map() };
   const had = changes.of.get(eventId);
   if (had !== undefined) return had;
-  const layers = new Set<string>(), dates: Instant[] = [], gainers = new Set<string>(), kept = new Set<string>(), points: P[] = [];
-  const list: Array<{ a: Assignment; layer: string }> = [];
+  const layers = new Set<string>(), dates: Instant[] = [], gainers = new Set<string>(), kept = new Set<string>(), points: P[] = [], faces = new Set<number>();
+  const days = new Map<string, Instant[]>();
   for (const f of world.all('effect')) {
     if (f.event_id !== eventId || f.space_id !== spaceId || !f.layer_id || !isDrawnWith(world, f.layer_id)) continue;
-    for (const a of engine.assignmentsOf(f.id)) if (Number.isFinite(a.t.day)) list.push({ a, layer: f.layer_id });
+    const list = days.get(f.layer_id) ?? days.set(f.layer_id, []).get(f.layer_id)!;
+    for (const a of engine.assignmentsOf(f.id)) if (Number.isFinite(a.t.day) && !list.some((d) => compare(d, a.t) === 0)) list.push(a.t);
   }
-  const arr = list.length ? world.arrangement(spaceId) : null, step = Math.max(1, Math.ceil(list.length / 1500));
-  for (let i = 0; i < list.length; i++) {
-    const { a, layer } = list[i], was = engine.latest(spaceId, layer, a.face, a.t, a)?.value ?? null;
+  // (Asked of the map as it stands on the day, not of the event's own list: that names parcels later borders have cut.)
+  for (const [layer, list] of days) for (const t of list) for (const [face, { assignment: a }] of engine.partitionState(spaceId, layer, t)) {
+    if (!a || a.eventId !== eventId || compare(a.t, t) !== 0) continue;
+    const was = engine.latest(spaceId, layer, face, t, a)?.value ?? null;
     if (was === a.value) continue;
     layers.add(layer);
     if (a.value) { gainers.add(a.value); kept.add(a.value); }
     if (was) kept.add(was);
-    if (!dates.some((d) => compare(d, a.t) === 0)) dates.push(a.t);
-    if (i % step === 0) for (const ring of arr!.faceRingsLonLat(a.face)) for (let k = 0; k < ring.length; k += Math.max(1, Math.floor(ring.length / 24))) points.push([ring[k][0], ring[k][1]]);
+    if (!dates.some((d) => compare(d, t) === 0)) dates.push(t);
+    faces.add(face);
   }
+  const arr = faces.size ? world.arrangement(spaceId) : null, step = Math.max(1, Math.ceil(faces.size / 1500));
+  [...faces].forEach((face, i) => { if (i % step === 0) for (const ring of arr!.faceRingsLonLat(face)) for (let k = 0; k < ring.length; k += Math.max(1, Math.floor(ring.length / 24))) points.push([ring[k][0], ring[k][1]]); });
   dates.sort(compare);
   const out = dates.length && points.length ? { layerIds: [...layers], dates, gainers, kept, points } : null;
   changes.of.set(eventId, out);
   return out;
 }
 
-/** The world with another look given to an event, or to the project, for as long as it is only looked at. */
+/** The world with another look given to an event for as long as it is only looked at. */
 export function worldWithLook(world: World, eventId: string, look: ChangeLook): World {
-  const e = world.get('event', eventId);
-  if (!e) return world;
-  const w = world.lookCopy();
-  w.applyDiffs([{ table: 'event', before: e, after: { ...e, presentation: eventLookIn(e.presentation, look) } }]);
-  w.revision = world.revision + ((++looked % 1000) + 1) / 4096;
-  return w;
+  if (!world.get('event', eventId)) return world;
+  // (A view over the world, itself perhaps one over another (shotWorld): only this event's row is other.)
+  const over = (e: Rows['event']) => (e.id === eventId ? { ...e, presentation: eventLookIn(e.presentation, look) } : e), view = Object.create(world) as World, tag = ((++looked % 1000) + 1) / 4096;
+  view.get = ((table: TableName, k: string | number) => { const r = world.get(table, k); return r && table === 'event' ? over(r as Rows['event']) : r; }) as World['get'];
+  view.all = ((table: TableName) => (table === 'event' ? world.all('event').map(over) : world.all(table))) as World['all'];
+  view.rows = ((table: TableName) => (table === 'event' ? view.all('event') : world.rows(table))) as World['rows'];
+  Object.defineProperty(view, 'revision', { get: () => world.revision + tag, enumerable: true, configurable: true });
+  return view;
 }
 let looked = 0;
 
