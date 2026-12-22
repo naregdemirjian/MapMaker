@@ -35,6 +35,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: step 4 checked in the app by the parent session: it holds (three small things are written at the head of
   step 4b in the plan). **Step 4b is being built** (looks with names for everything, given by pressing). Step 3 still waits
   for area 12.
+- 22 December 2026: **step 4b built** (D7006; pictures: `docs/research/looks/step-4b/`): looks with names for every kind and part, given by
+  pictures, drags and presses, changed for all at once; their pages and the Library. Next: step 4c (names of cities, people,
+  areas, lines, points: `label` in the thing's style, through `TAKES` and `partPaths`; the looks take it in by themselves), then
+  step 5 (the Library whole). A new part or kind: `src/domain/part-looks.ts` and its table in the test.
 
 ## What the user asked for
 

@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7006: looks with names for everything (step 4b, built, 22 December 2026)
+
+**Why.** The user keeps a look once and changes it in one place. Until now only border changes had looks that stay linked (D7004); a
+country's were copies. Step 4b of `docs/research/looks/PLAN.md`; pictures: `docs/research/looks/step-4b/`.
+
+**What.**
+- **A look holds parts** (`src/domain/part-looks.ts`, pure): a country's border, a city's dot and effects, a line... What wears it is marked
+  part by part (`wears` in its style) and keeps a full copy, so the map draws as ever and old builds read it. One store with
+  D7004's (`looks-store.ts`). Held by a table of every kind and part (`test/part-looks.test.ts`).
+- **The same on every part**: *Yours*, one row of pictures, *All 41* for the rest; *+ New look*, named in place, worn at once by all
+  chosen; the list in the head. **Change**: only this one first, *The look itself: all 6 that wear it* on the same page.
+- **Given** by its picture, the list, a drag onto the map or a list's row, or *Give it to...*: press, press again to take off (as it was before),
+  Shift and a drag for many, Escape.
+- **By hand stays**: "changed", *As the look again*, *Change the look to this*. A look changed leaves such settings alone.
+- **The Library**: every kind under its heading; a look's own page (parts added, taken out), its wearers lit until it is changed,
+  *Where it is used*; rename, copy, delete (what wore it looks the same). Border changes as in D7004.
+- **Whole layers, all names, all cities** wear looks too. **The saved looks of before** are listed as looks from the start and
+  become one when first used; no map changes by itself. A design saved from the Effects window is such a look now.
+
+**Chosen, the plainer way each time.** What a look does not say stays as each thing has it (a flag stays under a 40 % look). Pictures, the
+letters of a country's name and lists of effects are replaced whole. Whether a name shows is each one's own. A colour is not
+ticked beforehand for countries and people. In "This shot only" a look can be given or made, not changed itself; making one there is
+two undo steps. A look changed everywhere does not reach a shot's own copy. No looks for one pair's border, drawings or mixed kinds.
+A part added to a look goes to those that wore all of it.
+
+**Measured** (1,916 x 1,118, no graphics card). A look worn by 300 changed until seen: countries 0.20 to 0.25 s, cities 0.27, areas 0.05; a slider on it
+0.14 s a move for countries and for cities, 0.05 for areas (with 300 chosen, D7005: countries 0.12, areas 0.04). The Mongols
+example without looks: nine views, the same to the pixel as the build before.
+
+**Found by looking, mended.** In *Change* the look's name pushed "all 6 that wear it" out of sight: the name now stands in the row below only.
+The outline of the lit wearers hid the border being judged: a wash alone. "Changed" was said of a look just made from all cities.
+
+**The long test.** A step of its own (D7006). "Looks of countries", "A design saved as an effect" and one line of "The Effects panel" follow the
+new page. Alone, "Looks of countries", "The Looks panel", "Groups' looks" and "The Effects panel" fail for want of the steps before them, before this
+change too. Run in a scratch copy with what they lack put in, all pass but "The Looks panel": it passed up to its event, which
+was missing; **its last part is not run**.
+
 ## D7005: many at once (step 4, built, 22 December 2026)
 
 **Why.** "Ease of access for changing the looks for a lot of stuff at once." Until now only countries could be designed together, and a
