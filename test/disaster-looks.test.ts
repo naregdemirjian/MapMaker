@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planDisaster, DISASTERS, defaultLook, lookBefore, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
-import { appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
+import { signWords, appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
 import { disasterThings, disasterAt, strikesOn, burntKm } from '../src/domain/disaster-things.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
 
@@ -428,4 +428,15 @@ test('a look taken off a strike is off in every one of its conditions, the two o
   cmd.setDisasterLooks(world, [id], { appearance: 'symbol', extras: { fallout: true } });
   assert.equal(tags().length, 12, 'no condition twice');
   assert.deepEqual(shown(id), ['fallout']);
+});
+
+test('the words under a sign say its size once: one with no name of its own is named by its size (D13006)', () => {
+  const w = (o: Partial<Parameters<typeof signWords>[0]>) => signWords({ size: '1 Mt', sizeShown: true, nameShown: false, ownName: null, day: '14 March 2031', ...o });
+  assert.deepEqual(w({}), ['1 Mt']);
+  assert.deepEqual(w({ sizeShown: false }), []);
+  assert.deepEqual(w({ nameShown: true }), ['1 Mt · 14 March 2031'], 'not "1 Mt" and under it "1 Mt · 14 March 2031"');
+  assert.deepEqual(w({ nameShown: true, sizeShown: false }), ['1 Mt · 14 March 2031'], 'its name is its size, shown as its name');
+  assert.deepEqual(w({ nameShown: true, ownName: 'The fall of Lyon' }), ['1 Mt', 'The fall of Lyon · 14 March 2031']);
+  assert.deepEqual(w({ nameShown: true, ownName: 'The fall of Lyon', sizeShown: false, day: null }), ['The fall of Lyon']);
+  assert.deepEqual(w({ nameShown: true, size: 'Magnitude 7.0' }), ['Magnitude 7.0 · 14 March 2031']);
 });

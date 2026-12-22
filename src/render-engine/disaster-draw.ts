@@ -24,7 +24,7 @@ import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../
 import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
 import { daysBetween } from '../domain/fields.ts';
 import { nuclearRings, dangerZones, strikeLookAfter, natureOf, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
-import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
+import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, signWords, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
 import { imageNow } from './assets.ts';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -796,8 +796,9 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       for (let q = 0; q < n; q++) if (share[q] > 0.3) own.set(q, pi++);
       for (const q of full.sort((a, b) => sz[b] - sz[a])) {
         const i = signs[q], G = groups[vgroup[i]], look = G.look, fs = 12 * u, lines: string[] = [], sec = vsec[i];
-        if (look.style?.yieldText !== false && sz[q] >= 15 * u) lines.push(G.other ? sizeText(G.th.kind, sizeOf(G.th, vj[i])) : yieldText(kts[q]));
-        if (look.extras?.name && !G.th.set) lines.push(nameOf(world, G.th, cal));
+        // (D13006: one with no name of its own is named by its size, said once.)
+        const named = !!look.extras?.name && !G.th.set;
+        lines.push(...signWords({ size: G.other ? sizeText(G.th.kind, sizeOf(G.th, vj[i])) : yieldText(kts[q]), sizeShown: look.style?.yieldText !== false && sz[q] >= 15 * u, nameShown: named, ownName: named ? ownNameOf(world, G.th) : null, day: named && G.th.t ? cal.format(G.th.t, 'day') : null }));
         lines.forEach((text, li) => {
           const y = sy[q] + sz[q] / 2 + (0.75 + 1.25 * li) * fs, half = 0.3 * fs * text.length + 2;
           const rect: [number, number, number, number] = [sx[q] - half, y - 0.6 * fs, sx[q] + half, y + 0.6 * fs];
@@ -901,9 +902,13 @@ function ringKm(kt: number, ground: boolean): number[] {
 const RING_NAMES: Record<string, string> = { light: 'Light damage', burns: 'Burns', houses: 'Houses fall', heavy: 'Heavy damage', fireball: 'Fireball' };
 
 /** A strike's name and date as written under it: its own event's name where that was given one, else its yield, and the day it struck. */
-function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>): string {
+/** The name a disaster's own event was given (null: none but the one it was planned with). */
+function ownNameOf(world: World, th: DisasterThing): string | null {
   const ev = th.ownEvent && th.eventId ? world.get('event', th.eventId) : undefined;
-  const name = ev && ev.name !== th.name ? ev.name : th.kind === 'nuclear' ? yieldText(th.size) : th.name;
+  return ev && ev.name !== th.name ? ev.name : null;
+}
+function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>): string {
+  const name = ownNameOf(world, th) ?? (th.kind === 'nuclear' ? yieldText(th.size) : th.name);
   return th.t ? `${name} · ${cal.format(th.t, 'day')}` : name;
 }
 
