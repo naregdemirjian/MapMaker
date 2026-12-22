@@ -773,6 +773,11 @@ export function reframeStarMap(world: World, spaceId: string, rf: Reframe, o: { 
         const c = k.camera;
         if (!c || typeof c.lon !== 'number' || typeof c.lat !== 'number') return k;
         const [lon, lat] = lonLat(c.lon, c.lat);
+        // (D6000) A camera in 3D circles a point in space, which moves as a star there would.
+        if (typeof c.eye === 'number' || typeof c.height === 'number') {
+          const [x, y, z] = reframePoint(rf, [...lonLatToPlane(c.lon, c.lat), typeof c.height === 'number' ? c.height : 0]), at = planeToLonLat(x, y);
+          return { ...k, camera: { ...c, lon: at[0], lat: at[1], height: r3(z), rotation: Math.round(wrapDeg((typeof c.rotation === 'number' ? c.rotation : 0) + turn) * 1e6) / 1e6 } };
+        }
         return { ...k, camera: { ...c, lon, lat, rotation: Math.round(wrapDeg((typeof c.rotation === 'number' ? c.rotation : 0) + turn) * 1e6) / 1e6 } };
       });
       const cues = Array.isArray(shot.cues) ? (shot.cues as Array<Record<string, unknown>>).map((c) => {
@@ -2743,7 +2748,9 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   const l = look === null ? null : TRANSITION_LOOKS.find((x) => x.id === look);
   if (look !== null && !l) throw new Error('There is no look of that name.');
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
-  if (!l) delete p.look; else p.look = l.id;
+  // (D7003: `lookSet`, what is set by hand over it; none of it left by a look given whole.)
+  delete p.lookSet;
+  if (!l) delete p.look; else { p.look = l.id; p.lookSet = {}; }
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
 

@@ -428,7 +428,7 @@ function CategoryHead({ cat }: { cat: CategoryId }) {
       <label className="check" title="A line from each star to its real height; dashed if below the plane">
         <input type="checkbox" data-testid="star-stalks-toggle" checked={cfg.stalks} onChange={(e) => opt({ stalks: e.target.checked })} /> Height stalks
       </label>
-      <label title="Also the stars on stalks in Tilt view">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
+      <label title="Also the stars on stalks in 3D">Heights and stalks for<select data-testid="star-depth-for" value={cfg.depthFor} onChange={(e) => opt({ depthFor: e.target.value })}>
         {DEPTH_FOR.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         {scene.groups.map((g) => <option key={g.id} value={g.id}>Only “{g.name}” ({g.members.size})</option>)}
       </select></label>

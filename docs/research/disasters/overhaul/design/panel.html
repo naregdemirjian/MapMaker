@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; background: #111; }
+  #shot { position: absolute; left: 0; top: 0; width: 2552px; height: 1308px; }
+  #map { position: absolute; }
+  #dock { position: absolute; background: #1f2023; color: #d9d7d0; font: 12.5px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif; box-sizing: border-box; padding: 0; overflow: hidden; border-left: 1px solid #2c2d31; }
+  .tabs { display: flex; gap: 14px; padding: 7px 12px 6px; border-bottom: 1px solid #2c2d31; color: #9d9b94; }
+  .tabs b { color: #f0eee7; font-weight: 600; border-bottom: 2px solid #3d8bf2; padding-bottom: 5px; margin-bottom: -7px; }
+  .head { padding: 10px 12px 8px; border-bottom: 1px solid #2c2d31; }
+  h3 { margin: 0; font-size: 15px; font-weight: 600; color: #f0eee7; }
+  .muted { color: #9d9b94; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .row > span:first-child { width: 52px; color: #9d9b94; flex: none; }
+  .seg { display: flex; border: 1px solid #3a3b40; border-radius: 4px; overflow: hidden; }
+  .seg span { padding: 3px 7px; border-left: 1px solid #3a3b40; white-space: nowrap; }
+  .seg span:first-child { border-left: 0; }
+  .seg .on { background: #2f6fd0; color: #fff; }
+  .looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .look { border: 1px solid #3a3b40; border-radius: 4px; overflow: hidden; background: #17181a; }
+  .look.on { border-color: #3d8bf2; box-shadow: 0 0 0 1px #3d8bf2; }
+  .look canvas { display: block; width: 100%; height: 62px; }
+  .look div { padding: 3px 6px 4px; font-size: 12px; }
+  .strip { display: flex; gap: 0; padding: 0 12px; border-bottom: 1px solid #2c2d31; }
+  .strip span { padding: 7px 10px 6px; color: #9d9b94; }
+  .strip .on { color: #f0eee7; border-bottom: 2px solid #3d8bf2; }
+  .part { padding: 4px 12px 12px; }
+  .signs { display: flex; gap: 6px; }
+  .signs canvas { width: 34px; height: 34px; border: 1px solid #3a3b40; border-radius: 4px; background: #17181a; }
+  .signs canvas.on { border-color: #3d8bf2; box-shadow: 0 0 0 1px #3d8bf2; }
+  .slider { flex: 1; height: 4px; background: #3a3b40; border-radius: 2px; position: relative; }
+  .slider i { position: absolute; left: 0; top: 0; height: 4px; background: #3d8bf2; border-radius: 2px; }
+  .slider b { position: absolute; top: -5px; width: 12px; height: 12px; border-radius: 6px; background: #e8e6df; }
+  .box { width: 13px; height: 13px; border: 1px solid #5a5b60; border-radius: 2px; display: inline-block; vertical-align: -2px; margin-right: 6px; }
+  .box.on { background: #2f6fd0; border-color: #2f6fd0; }
+  .sw { width: 22px; height: 14px; border-radius: 2px; border: 1px solid #5a5b60; background: #ffd23c; }
+  .sel { border: 1px solid #3a3b40; border-radius: 4px; padding: 2px 22px 2px 8px; background: #17181a; position: relative; }
+  .sel::after { content: "▾"; position: absolute; right: 7px; color: #9d9b94; }
+  h4 { margin: 14px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #9d9b94; }
+  .also { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px; }
+  .btn { border: 1px solid #3a3b40; border-radius: 4px; padding: 3px 9px; background: #26272b; }
+  .note { position: absolute; background: rgba(16,17,20,.9); color: #f2f0ea; font: 600 15px "Segoe UI", Arial, sans-serif; padding: 7px 12px; border-radius: 3px; }
+  .note small { color: #ffd23c; font-weight: 600; margin-left: 14px; }
+  .call { position: absolute; background: #ffd23c; color: #15161a; font: 600 12.5px "Segoe UI", Arial, sans-serif; padding: 3px 8px; border-radius: 3px; }
+</style></head><body>
+<img id="shot" src="edit-0-clean.png"><canvas id="map"></canvas><div id="dock"></div>
+<script src="page.js"></script>
+<script>
+window.build = async (r) => {
+  const K = window.kit, [cx, cy, cw, ch] = r.canvas, m = document.getElementById('map');
+  m.width = cw; m.height = ch; m.style.left = cx + 'px'; m.style.top = cy + 'px';
+  const g = m.getContext('2d');
+  // The strike chosen, in the Symbol look, and a few others of the same war around it: all change together.
+  const list = [{ x: cw / 2, y: ch / 2, kt: 1000, seed: 1, sel: true }];
+  const rr = K.rng(31); for (let i = 0; i < 26; i++) list.push({ x: cw * (0.08 + 0.84 * rr()), y: ch * (0.12 + 0.8 * rr()), kt: 100 * 10 ** rr(), seed: 50 + i });
+  K.drawSymbols(g, { at: (lon, lat) => [lon, lat] }, list.map((s) => ({ ...s, lon: s.x, lat: s.y })), { mode: 'near', names: true, zoom: 1.25 });
+  g.strokeStyle = '#3d8bf2'; g.lineWidth = 2; g.beginPath(); g.arc(cw / 2, ch / 2, 34, 0, 7); g.stroke();
+  K.tag(g, 'Nuclear strike · 1 Mt · pressed', cw / 2 + 42, ch / 2 - 13);
+  const [dx, dy, dw, dh] = r.dock, d = document.getElementById('dock');
+  d.style.left = dx + 'px'; d.style.top = dy + 'px'; d.style.width = dw + 'px'; d.style.height = dh + 'px';
+  d.innerHTML = `
+  <div class="tabs"><span>Properties</span><b>Looks</b></div>
+  <div class="head">
+    <h3>Nuclear strike · 1 Mt</h3><div class="muted">45.20° N, 4.90° E · 14 March 2031 · one of 27 strikes on this map</div>
+    <div class="row"><span>Change</span><div class="seg"><span>This one</span><span class="on">All 27 strikes</span><span>Chosen</span></div></div>
+    <div class="row" style="align-items:flex-start"><span style="margin-top:4px">Look</span><div style="flex:1">
+      <div class="looks" id="looks"></div>
+      <div class="row" style="margin-top:6px"><span class="btn">Save as a look…</span><span class="muted">pointing at a picture shows it on the map</span></div>
+    </div></div>
+  </div>
+  <div class="strip"><span class="on">Symbol</span><span>Animation</span><span>Afterwards</span><span>Rings</span></div>
+  <div class="part">
+    <div class="row"><span>Sign</span><div class="signs" id="signs"></div></div>
+    <div class="row"><span>Size</span><div class="slider"><i style="width:46%"></i><b style="left:44%"></b></div><span class="muted">28 px</span></div>
+    <div class="row"><span></span><span><i class="box on"></i>Larger for a larger yield</span></div>
+    <div class="row"><span>Colour</span><span class="sw"></span><span class="muted">on a dark disc</span></div>
+    <div class="row"><span>Arrives</span><span class="sel">with a flash and a ring</span></div>
+    <div class="row"><span>Stays</span><span class="sel">for good</span></div>
+    <div class="row"><span>Far out</span><span class="sel">points of light that add up</span></div>
+    <h4>Also shown, with any look</h4>
+    <div class="also"><span><i class="box"></i>Smoke</span><span><i class="box"></i>Fallout on the ground</span><span><i class="box"></i>Danger zone</span><span><i class="box on"></i>Its yield under it</span><span><i class="box"></i>Radiation in the air</span><span><i class="box"></i>Its name and date</span></div>
+    <div class="row" style="margin-top:14px"><span class="muted" style="width:auto">More ▸</span></div>
+  </div>`;
+  // The ready-made pictures: each drawn by the look itself on a piece of this map.
+  const site = await K.scene('site'), R = 1.1 * site.k;
+  const looks = [['Symbol', true, (c, x, y) => K.drawSymbols(c, { at: () => [x, y] }, [{ lon: 0, lat: 0, kt: 1000, seed: 1 }], { mode: 'near', zoom: 2.4 })], ['Realistic', false, (c, x, y) => K.drawStrike(c, x, y, 1.5 * R, 6.5, 3)], ['Rings', false, (c, x, y) => { for (const [km, col] of [[15.6, '#7fb5e6'], [11.2, '#f39c34'], [5.9, '#c9c9c9'], [2.9, '#e0453a'], [1.1, '#f5d547']]) { c.beginPath(); c.arc(x, y, km * site.k * 0.42, 0, 7); c.fillStyle = col + '22'; c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); } }], ['My look', false, (c, x, y) => { K.drawStrike(c, x, y, 1.5 * R, 34, 3); K.stamp(c, K.signSprite('nuclear'), x, y, 44); }]];
+  const host = document.getElementById('looks');
+  for (const [name, on, draw] of looks) { const el = document.createElement('div'); el.className = 'look' + (on ? ' on' : ''); const c = document.createElement('canvas'); c.width = 220; c.height = 140; const x = c.getContext('2d'); x.drawImage(site.bg, 958 - 110, 559 - 70, 220, 140, 0, 0, 220, 140); draw(x, 110, 70); el.appendChild(c); const t = document.createElement('div'); t.textContent = name; el.appendChild(t); host.appendChild(el); }
+  const signs = document.getElementById('signs');
+  ['nuclear', 'cloud', 'bombardment', 'target', 'dot'].forEach((k, i) => { const c = document.createElement('canvas'); c.width = 68; c.height = 68; if (!i) c.className = 'on'; const x = c.getContext('2d'); if (k === 'nuclear' || k === 'bombardment') K.stamp(x, K.signSprite(k), 34, 34, 54); else { x.translate(34, 34); x.fillStyle = 'rgba(18,19,22,0.94)'; x.strokeStyle = '#ffd23c'; x.lineWidth = 2.5; x.beginPath(); x.arc(0, 0, 23, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#ffd23c'; if (k === 'cloud') { for (const [a, b2, r2] of [[0, -7, 8], [-8, -3, 6], [8, -3, 6]]) { x.beginPath(); x.arc(a, b2, r2, 0, 7); x.fill(); } x.fillRect(-3, 0, 6, 12); x.fillRect(-8, 11, 16, 3); } else if (k === 'target') { x.beginPath(); x.arc(0, 0, 12, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 4, 0, 7); x.fill(); } else { x.beginPath(); x.arc(0, 0, 7, 0, 7); x.fill(); } } signs.appendChild(c); });
+  const note = (cls, text, x, y) => { const n = document.createElement('div'); n.className = cls; n.innerHTML = text; n.style.left = x + 'px'; n.style.top = y + 'px'; document.body.appendChild(n); };
+  note('note', 'The editing place: press a disaster on the map, pick a ready-made picture, see it at once on the map <small>DESIGN, not the app</small>', cx + 14, cy + 14);
+  note('call', '1 press: the strike', cx + cw / 2 - 150, cy + ch / 2 + 46);
+  note('call', '2nd press: a look, for all 27', dx - 232, dy + 150);
+};
+</script></body></html>

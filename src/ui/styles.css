@@ -1535,6 +1535,17 @@ body.number-scrubbing, body.number-scrubbing * { cursor: ns-resize !important; u
 .pp-count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; }
 .pp-folder { margin-top: auto; align-self: flex-start; padding: 4px 12px; border: none; background: none; color: var(--muted); font-size: 12px; }
 .pp-folder:hover:not(:disabled) { background: none; color: var(--text); }
+.pp-online { margin-top: auto; display: flex; align-items: center; gap: 8px; text-align: left; }
+.pp-online svg { flex: none; }
+.pp-online + .pp-folder { margin-top: 2px; }
+.pp-online.warn { color: var(--text); }
+.pp-cloud { display: flex; align-items: center; color: var(--muted); flex: none; }
+.pp-cloud.same { opacity: .55; }
+.pp-cloud.both, .pp-cloud.gone-online, .pp-cloud.newer-app { color: var(--danger-text); }
+.pp-online-note { display: flex; align-items: center; gap: 16px; padding: 12px; margin: 0 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; line-height: 1.45; }
+.pp-online-note > div { flex: 1; min-width: 0; }
+.pp-online-drives { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pp-online-drives button { display: flex; align-items: center; gap: 8px; }
 .pp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pp-bar { display: flex; align-items: center; gap: 16px; padding: 24px 24px 16px 24px; flex: none; }
 .pp-bar h1 { margin: 0; font-size: 20px; font-weight: 600; }
@@ -2507,6 +2518,29 @@ body.effect-dragging .drop-while-dragging { display: block; }
 .dock-panel-host > .looks-panel { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .looks-panel > * { flex: none; }
 .looks-panel > .panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+/* (D7003) The stage: an example alone on a plain background, over the map under its bar; and the bar that plays it. */
+.viewer-panel { position: relative; }
+.stage-bar { position: relative; z-index: 3; min-height: 34px; }
+.sample-stage { position: absolute; inset: 34px 0 0; z-index: 5; overflow: hidden; background: var(--input-bg); }
+.viewer-panel:has(> .sample-stage) .quiet-menu, .viewer-panel:has(> .sample-stage) .hud-corner { visibility: hidden; }
+.sample-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.sample-stage > .sample-lit { pointer-events: none; filter: blur(1px); }
+.stage-bar select { width: auto; margin: 0; }
+.stage-colours, .stage-grounds { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.stage-colours input[type=color] { width: 32px; height: 24px; padding: 2px; margin: 0; }
+.stage-grounds { font-size: 12px; }
+.stage-grounds > .muted { margin-right: 4px; }
+.stage-ground { width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 0; margin: 0; border-radius: 3px; border: 1px solid var(--line-strong); }
+.stage-ground.on { box-shadow: 0 0 0 2px var(--accent); }
+.change-picture { display: block; width: 100%; height: 100%; }
+.lk-changes .lk-card-name { white-space: normal; min-height: 34px; display: flex; align-items: center; justify-content: center; }
+.lk-changes-name { display: none; margin: 0 0 12px; font-size: 12px; text-align: center; color: var(--muted); }
+.loop-bar { position: absolute; z-index: 3; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-small); }
+.loop-bar input[type=range] { width: 200px; }
+.loop-bar select { width: auto; margin: 0; }
+.loop-bar button { margin: 0; white-space: nowrap; }
+.loop-ready { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 8px; display: flex; justify-content: center; font-size: 12px; color: var(--muted); }
+.loop-time { min-width: 72px; font-size: 12px; white-space: nowrap; }
 .look-hover { position: absolute; left: 0; top: 0; pointer-events: none; }
 .look-hover-tag { position: absolute; left: 0; top: 0; pointer-events: none; padding: 2px 8px; border-radius: 3px; background: var(--panel); border: 1px solid var(--line-strong); color: var(--text); font-size: 12px; white-space: nowrap; }
 .lk-headbox { padding: 12px 12px 0; border-bottom: 1px solid var(--line); }
@@ -2577,6 +2611,8 @@ body.effect-dragging .drop-while-dragging { display: block; }
 @container (max-width: 330px) { .lk-strip button { font-size: 11px; letter-spacing: 0; padding: 4px 0 8px; } }
 @container (max-width: 345px) { .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 270px) { .lk-row { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 4px; } .lk-ready, .lk-ready.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* (D7003) The ten looks of border changes: five in a row in a narrow panel too, their names in one line under them. */
+@container (max-width: 345px) { .lk-ready.five.lk-changes { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; } .lk-changes .lk-card-name { display: none; } .lk-changes-name { display: block; } }
 /* ---- History page, stage 3b (D537 to D539) ---- */
 .fold-out { position: fixed; z-index: 400; min-width: 220px; max-width: 460px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
 .fold-out label { display: flex; align-items: center; gap: 8px; justify-content: space-between; color: var(--text); }
