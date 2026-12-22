@@ -55,6 +55,7 @@ function onEach(event: string, one: (w: World, id: string) => CommandResult): vo
 
 /** Whether the stage shows them alone, the map out of sight and not drawn. */
 export const stageShown = (s: AppStore): boolean => !s.changeOnMap && !!(changeSubject(s) || strikeSubject(s));
+store.onStage = () => !!(changeSubject(store) || strikeSubject(store));
 /** Escape's: the stage left for the map. */
 export function leaveStage(): boolean { if (!stageShown(store)) return false; store.set({ changeOnMap: true }); return true; }
 

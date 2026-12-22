@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4009. Satellite colours: an invented planet's detailed land and close-ups by the Earth's close-in rule (22 December 2026)
+
+**Why.** D4005 coloured a simulated planet from its climate at 40 km: no snow by height, no woods by slope.
+
+**What.**
+- **The planet's climate as a picture** (512 × 256; `mapcolour-source.ts`, `mapcolour-climate.ts`), read widely
+  from its foundation: each month's warmth brought to sea level by the planet's own lapse rate, the year's rain,
+  where ice lasts, the tone of its rock. Made once a planet, in slices.
+- **Every cell of its detailed land** (the whole planet at 10 km, its relief at 5 km, its close-ups to 150 m) goes
+  through the Earth's own routine (`gridColourer`): the cell's warmth is the sea level's less the lapse rate times
+  its height; what grows comes from the far rule's kinds of land (a table by warmth and moisture, so near and far
+  agree); the tree line is where the growing season's mean falls to 6.5 °C (Körner and Paulsen); the snow line is
+  where a year's snow no longer melts, from the twelve months (`snowLineOf`: a month's fall is snow by its days
+  under 1 °C, melt is 3.5 mm a day and degree; within 1.3 °C of Ohmura's 70 glaciers where there are seasons, near
+  the freezing level in the wet tropics, none where nothing falls). Under lasting ice the line lies at the ground.
+  Slopes by the planet's own size. A lifeless or airless planet: bare ground only.
+- **From afar**, a planet with detailed land gets its picture from those heights by the same rule (5 s, once; the
+  climate's picture meanwhile; while land is painted by hand the last one stays until the next is made).
+- **Posters and exports** are handed the same pictures (photographed with the last proofs, not yet here). Colours
+  are not kept (D341); no stage's version changes.
+
+**Two mends after the first pictures (both kept).** Deserts' high plateaus turned green (the far rule's moisture
+calls any cold place wet) and grey: with height the air takes back less, and the bare ground goes from sand to cold
+stone, only half as fast as the cold alone says.
+
+**Seen, in the app at 1,916 × 1,118** (`pictures/planets/`; `kit/planet-close.e2e.ts`): planet 11 at Standard,
+nine views (`full-1` to `full-9`), each beside the present satellite colours and the choice before (`sheet-1` to
+`sheet-3`); a second planet once (`sheet-4`); land painted by hand (`painted-by-hand.jpg`). Snow lies where the
+planet's own present look has it, woods climb the wet ranges, deserts stay bare to the snow. Seven new tests
+(`test/mapcolour-climate.test.ts`, `mapcolour-source.test.ts`); `npm test` 1,891 of 1,891, type check, build.
+
+**Said plainly.** Polar land without an ice sheet is bare tundra now beside the white frozen sea (as the planet's
+present look has it; before, white wherever the year's mean was under −16 °C). Smooth high ground gives soft-edged
+snow. A month is taken as 30 days. **Not built.** A quick planet has no heights finer than 20 km: nothing closer to
+colour. A history's earlier pictures have no detailed land: they keep the climate's picture. A planet with painted
+strokes shows no finer land close in, in any look. Other stars' plants are Earth-green. The whole picture's
+arrival after opening is seen once.
+
+**Shared files touched** (new lines beside related ones): `src/ui/components/MapView.tsx` (a planet's close-in
+grids wear these colours), `src/ui/store.ts` (`coverOf`), `src/presentation/export-driver.ts` (three places).
+
 ### D4008. Satellite colours: the Earth's last small round (22 December 2026)
 
 **Why.** The parent's second review, and the second build's exact lines: the far north's olive, Tibet's white

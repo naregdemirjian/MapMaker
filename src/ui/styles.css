@@ -2628,7 +2628,9 @@ body.effect-dragging .drop-while-dragging { display: block; }
 html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-corner) { visibility: hidden; }
 .sample-stage > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .sample-stage > .sample-lit { pointer-events: none; filter: blur(1px); }
-.stage-bar select { width: auto; margin: 0; }
+/* (In a narrower window the lists give way first, and "Background" goes: nothing of the bar is cut off.) */
+.stage-bar select { width: auto; margin: 0; min-width: 80px; flex: 0 1 auto; }
+@media (max-width: 1700px) { .stage-grounds > .muted { display: none; } }
 .stage-colours, .stage-grounds { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .stage-colours input[type=color] { width: 32px; height: 24px; padding: 2px; margin: 0; }
 .stage-grounds { font-size: 12px; }

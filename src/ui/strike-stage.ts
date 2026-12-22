@@ -7,7 +7,7 @@ import { changeNamedLook, lookNamed, makeLook, ownWay, wearLook, wearersOf, type
 import { setDisasterLooks } from '../domain/commands.ts';
 import { strikeLookAfter, type LookChange } from '../domain/disasters.ts';
 import { strikeCount, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
-import type { Appearance } from '../domain/disaster-looks.ts';
+import { RINGS, type Appearance } from '../domain/disaster-looks.ts';
 import { looksUi, setLookScope, strikesInScope } from './disaster-looks-ui.ts';
 import { SAMPLE_YIELDS, STRIKE_SAMPLES, timesOfThing, type StrikeSample } from './strike-samples.ts';
 import { BACKGROUNDS, type BackgroundId } from './stage-grounds.ts';
@@ -15,7 +15,7 @@ import { isSpaceMap } from '../world-model/world-settings.ts';
 import { compare, type Instant } from '../core-time/index.ts';
 import { stageClock } from './stage-clock.ts';
 import { editAll } from './look-edit.ts';
-import { partOpen } from './looks-parts.ts';
+import { partOpen, partTabs } from './looks-parts.ts';
 import type { ShotTransitionOptions } from '../render-engine/map-renderer.ts';
 import type { World } from '../world-model/world.ts';
 import { strikesOfThing } from '../render-engine/disaster-draw.ts';
@@ -88,6 +88,17 @@ export function strikeShown(w: World, sub: StrikeSubject): StrikeShown {
   if (mine) return { look: mine.value, before: false, worn: null, changed: false };
   const th = sub.strike ? strikeOf(w, sub.strike) : null, has = th ? strikeLookOf(th.look) : projectStrikeLook(w), worn = lookNamed<StrikeLook>(w, wornStrikeLook(w, sub.strike)) ?? null;
   return { look: has ?? (th ? strikeLookOf(strikeLookAfter(th, {}))! : USUAL_STRIKE), before: !!th && !has, worn, changed: !!worn && !!has && ownWay(STRIKE_LOOK, worn.value, has) };
+}
+/** The settings each part holds; *Coming* and *What stays* hold others in a Symbol than in Rings or Realistic. */
+const STRIKE_PATHS: Record<string, string[]> = {
+  sign: ['sign', 'image', 'size', 'byYield', 'colour', 'disc', 'yieldText'], come: ['arrive', 'arriveSeconds', 'shake', 'flash'], waves: ['waves', 'waveReach', 'waveColour'], play: ['playSeconds', 'larger', 'trueSize'], ball: ['parts.flash', 'parts.fireball', 'fireColour'], shock: ['parts.shock'],
+  cloud: ['parts.cloud', 'cloudColour'], ground: ['parts.ground', 'parts.fires'], rings: [...RINGS.flatMap((r) => [`ringsShown.${r.id}`, `ringColours.${r.id}`]), 'ringNames'], line: ['ringWidth', 'ringTint', 'trueSize'], stays: ['stays', 'smoke', 'fallout', 'zone', 'name'],
+};
+export const strikePaths = (a: Appearance, part: string): string[] => (part === 'come' && a === 'rings' ? ['ringSeconds'] : part === 'stays' && a === 'symbol' ? ['glow', 'faint', ...STRIKE_PATHS.stays] : STRIKE_PATHS[part] ?? []);
+/** Whether anything is set by hand in the parts it has: what was set of another ready-made look is kept, and does not count. */
+export function strikeByHand(l: StrikeLook): boolean {
+  const has = { ...l.extras, ...l.style } as Record<string, unknown>;
+  return partTabs(strikeKind(l)).some((p) => strikePaths(l.appearance, p.id).some((path) => { const [k, n] = path.split('.'), v = n ? (has[k] as Record<string, unknown> | undefined)?.[n] : has[k]; return v !== undefined; }));
 }
 /** What is designed as the head and the strip name it: its look's kind. */
 export const strikeKind = (l: StrikeLook) => `strike-${l.appearance}` as const;
@@ -230,8 +241,8 @@ export function strikeWorld(s: AppStore, w: World): World | null {
 
 // ---- Strikes pressed, drawn a box round, and those that wear a look
 
-/** The moment whose strikes are seen on the map: the date viewed, or a later one a chosen strike plays at. */
-export const strikeDate = (): Instant => { const th = store.changeOnMap && store.selection?.kind === 'disaster' ? strikeOf(store.world!, store.selection.id) : null; return th?.t && compare(th.t, store.time) > 0 ? th.t : store.time; };
+/** The moment whose strikes are seen on the map: the one played there (of a brushed attack, those fallen by then), else the date viewed. */
+export const strikeDate = (): Instant => { const at = store.world ? strikeOnMap(store)?.t : null; return at && compare(at, store.time) > 0 ? at : store.time; };
 /** Every strike of the map that has struck by then with a place in the box (a brushed attack: one of its strikes). */
 export function strikesInBox(view: View, rect: [number, number, number, number]): string[] {
   const x0 = Math.min(rect[0], rect[2]) - 6, x1 = Math.max(rect[0], rect[2]) + 6, y0 = Math.min(rect[1], rect[3]) - 6, y1 = Math.max(rect[1], rect[3]) + 6, t = strikeDate();

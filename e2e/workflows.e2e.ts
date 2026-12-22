@@ -9042,7 +9042,45 @@ try {
     await page.getByTestId('stage-on-map').click();
     await stage.waitFor({ state: 'detached' });
     await page.getByTestId('loop-bar').waitFor();
+    // An attack brushed, played on the map and held at its end: a strike of it is pressed where it has fallen, though the date viewed is its first moment.
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-place').selectOption('many');
+    for (const [id, v] of [['disaster-count', '12'], ['disaster-brush-km', '100'], ['disaster-least', '1000'], ['disaster-most', '1000'], ['disaster-over', '6']] as const) await page.getByTestId(id).fill(v);
+    await page.getByTestId('disaster-over-unit').selectOption('hours');
+    const [p0, p1] = [await h.toPage([57, 50]), await h.toPage([63, 50])], was = await steps();
+    await page.mouse.move(p0[0], p0[1]); await page.mouse.down(); await page.mouse.move(p1[0], p1[1], { steps: 12 }); await page.mouse.up(); await h.saved();
+    assert.equal(await steps(), was + 1, 'the attack brushed');
+    const attack = await store('s.selection.id') as string;
+    await page.getByTestId('disaster-place').selectOption('one');
+    // And an earthquake: its sign pressed on the Looks page opens its look.
+    await page.getByTestId('disaster-kind').selectOption('earthquake');
+    const quake = await h.toPage([60, 55]); await page.mouse.click(quake[0], quake[1]); await h.saved();
+    const shake = await store('s.selection.id') as string;
+    await page.getByTestId('disaster-kind').selectOption('nuclear');
+    await page.getByTestId('tool-select').click();
+    await page.getByTestId('studio-looks').click();
+    await page.evaluate((id) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'disaster', id }, multi: null, designAll: null, changeOnMap: true }); }, attack);
+    await page.getByTestId('loop-bar').waitFor();
+    await page.getByTestId('loop-play').click();
+    const slider = page.getByTestId('loop-slider'), step = Number(await slider.getAttribute('step')), most = Number(await slider.getAttribute('max'));
+    await slider.fill(String(Number((Math.floor(most / step) * step).toFixed(6))));
+    const tag = () => page.evaluate(() => document.querySelector('.look-hover-tag')?.textContent ?? '');
+    let met = false;
+    for (let y = p0[1] - 110; y < p0[1] + 110 && !met; y += 12) for (let x = p0[0] - 60; x < p1[0] + 60 && !met; x += 12) { await page.mouse.move(x, y); met = /12 × nuclear/.test(await tag()); }
+    assert.ok(met, 'a strike of the attack is there to press');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null, designAll: null }));
+    const q = await h.toPage([60, 55]); await page.mouse.click(q[0], q[1]);
+    await page.getByTestId('looks-disaster').waitFor();
+    assert.equal(await store('s.selection.id'), shake);
+    // From the globe view too: it gives way to the stage, and is back after it.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.chooseView('globe'); });
+    await stage.waitFor({ state: 'detached' });
+    await page.getByTestId('library-strikes').click();
+    await stage.waitFor();
+    await page.getByTestId('look-back').click();
+    assert.equal(await store('s.globeShown()'), true);
+    await page.evaluate(() => (window as any).__mapmaker.store.leaveGlobe());
     while ((await steps()) > before) { const n = await steps(); await page.getByTestId('undo').click(); for (let i = 0; i < 50 && (await steps()) === n; i++) await page.waitForTimeout(50); await h.saved(); }
     assert.equal((await looks()).length, others);
     await page.getByTestId('studio-history').click();
