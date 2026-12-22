@@ -54,6 +54,8 @@ export interface WorldSettings {
   paleo?: boolean;
   /** A simulated planet (D156): its definition; its land and sea at the moment shown come from its simulated history. */
   sim?: { definition: unknown };
+  /** (D9004, border moves) The project's word on lengths set by hand: `keepLengths` false lets a later change speed them up (domain/border-moves.ts `keepsLength`). */
+  borderMoves?: { keepLengths?: boolean };
   /** The world's own calendar (D149); absent: the Gregorian. */
   calendar?: CalendarDef;
   /** Numbers kept over time (D171), shown in shots' texts by their names in braces. */

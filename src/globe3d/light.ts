@@ -1,0 +1,251 @@
+// Light in true amounts (D1001): how much light a world gets from its star, how large and what colour that star is in
+// its sky, what its face looks like, and what the camera makes of it (as the eye, adapted most of the way; at one fixed
+// setting; or with everything visible, as the globe drew before). Numbers only, no drawing: scene.ts makes the frame
+// from them.
+//
+// The scale: 1 is the Earth's sunlight (white ground under it sends back 1/pi, about 40,000 candelas a square metre).
+// Everything the globe draws in true amounts is on it: the star's face, lit ground, the corona, city lights, the
+// sky's stars. The camera's gain is laid on before the scene is written, so that the numbers hold in the picture's
+// half floats (to 65,504) whatever the star.
+import * as A from './astro.ts';
+import type { Vec3 } from './astro.ts';
+
+/** The Sun's temperature (kelvin): a star as hot is white. */
+export const SUN_TEFF = 5772;
+
+export type { CameraKind } from './settings.ts';
+
+/** A world's own star, as the globe draws it: its radius (km), temperature (kelvin), light (the Sun's 1) and the lot its face's fine shapes are drawn by. */
+export interface Star { R: number; teffK: number; lightSun: number; seed: number }
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const LUM: Vec3 = [0.2126, 0.7152, 0.0722];
+const lum = (c: Vec3) => c[0] * LUM[0] + c[1] * LUM[1] + c[2] * LUM[2];
+
+/**
+ * A star's radius (km) from its light (the Sun's 1) and its temperature: the two the planet model keeps to. Its own
+ * size for a star does not agree with them (D1000), so it is not used.
+ */
+export const starRadiusKm = (lightSun: number, teffK: number): number =>
+  Math.sqrt(Math.max(lightSun, 1e-12)) * (SUN_TEFF / clamp(teffK, 1000, 100000)) ** 2 * A.R_SUN;
+
+/**
+ * A star's colour by its temperature, as bright as white (its luminance 1): Planck's law at 610, 550 and 465 nm
+ * against the Sun's, so that a star as hot as the Sun is white as the Earth's Sun is drawn.
+ */
+export function starColour(teffK: number): Vec3 {
+  const T = clamp(teffK, 1000, 100000);
+  const c = [23587, 26160, 30942].map((k) => (Math.exp(k / SUN_TEFF) - 1) / (Math.exp(k / T) - 1)) as Vec3;
+  const l = lum(c);
+  return [c[0] / l, c[1] / l, c[2] / l];
+}
+
+/** The light at a distance (km) from a star (the Sun's light 1): the Earth's sunlight 1. */
+export const lightAt = (lightSun: number, km: number): number => lightSun * (A.AU_KM / Math.max(km, 1)) ** 2;
+
+// ---------------------------------------------------------------- the camera
+/**
+ * As the eye: how far it adapts to the light of a world's day. Most of the way, not all (on the logarithm: 0.85 of the
+ * way to more light, 0.9 to less): a world with 300,000 times the Earth's light is drawn seven times as bright as the
+ * Earth by day, dazzling; one with a thousandth, half as bright. The Earth's own (1) exactly as it was.
+ */
+export const EYE_ADAPTS = { bright: 0.9, dim: 0.9 };
+export const eyeGain = (S: number): number => { const s = clamp(S, 1e-12, 1e12); return Math.pow(s, -(s > 1 ? EYE_ADAPTS.bright : EYE_ADAPTS.dim)); };
+/**
+ * ...and its colour: the eye takes the light it lives in half way to white (on the logarithm), so a red star's world
+ * is warm and not red all over. `k` 0 leaves the colour as it is (the camera of true brightness).
+ */
+export function adaptedColour(c: Vec3, k = 0.5): Vec3 {
+  const a = c.map((v) => Math.pow(Math.max(v, 1e-6), 1 - k)) as Vec3, l = lum(a);
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+/**
+ * The eye in the dark: with nothing lit in view (the brightest thing the meter finds, in the picture's numbers at the
+ * day's setting, under DARK_BELOW) it opens up, nine tenths of the way to what is there: by 8 stops at most while the
+ * sky's stars and the night's lights are drawn as the look has them (they need no more), by 18 with them at their
+ * true brightness (the stars come out as they do for an eye in the dark). With anything sunlit in view it stays at
+ * the day's setting: the Earth by day is drawn as it always was.
+ */
+export const DARK_BELOW = 0.05, DARK_STOPS = { look: 8, trueSky: 18 };
+/**
+ * The most the eye may open in the dark (stops): by the sky asked for, and not at all where the solar system's map
+ * shows (`solar`, 0 to 1: how far that map has come in, beyond the Moon). Its lines and names are to be read there,
+ * and an eye opened to the dark would lay the Sun's glare over the inner planets (D1005).
+ */
+export function darkMost(trueSky: boolean, solar: number): number {
+  return (trueSky ? DARK_STOPS.trueSky : DARK_STOPS.look) * (1 - clamp(solar, 0, 1));
+}
+/** How far the eye should open (stops) for a meter's reading `peak` taken with the eye open by `used` stops. */
+export function darkTarget(peak: number, used: number, most: number): number {
+  const p0 = Math.max(peak, 0) / Math.pow(2, used);
+  if (!(p0 < DARK_BELOW)) return 0;
+  return clamp(EYE_ADAPTS.dim * Math.log2(DARK_BELOW / Math.max(p0, 1e-12)), 0, most);
+}
+/** How fast the eye follows (seconds to cover about two thirds of the way): quickly to more light, slowly into the dark. */
+export const EYE_SECONDS = { down: 0.3, up: 1.1 };
+/** The eye's setting (stops over the day's) a moment `dt` (s) later on its way to `target`; there, once within a fiftieth of a stop. */
+export function easeEye(now: number, target: number, dt: number): number {
+  const d = target - now;
+  if (Math.abs(d) < 0.02) return target;
+  return now + d * (1 - Math.exp(-Math.max(0, dt) / (d < 0 ? EYE_SECONDS.down : EYE_SECONDS.up)));
+}
+/** A new reading moves the eye only when it asks for this much more or less (stops): a frame drawn sharper reads a little otherwise. */
+export const EYE_HOLDS = 0.3;
+
+/**
+ * The most a star's face is drawn at (the picture's numbers), so that its shapes show: twice as bright as white ground
+ * in the Earth's daylight (the film curve flattens all above it: at 1 a face shows no shape at all; at 0.4 it shows
+ * them well and looks grey). Its true light is in its glare (a star small in the picture) and in what it lights.
+ */
+export const FACE_SHOWN = 0.6;
+/** ...and with the camera of true brightness: as bright as it is, to well past white. */
+export const FACE_TRUE = 12;
+/**
+ * ...and its own light and shade are drawn this much stronger (a power): near white the film curve takes most of them
+ * away, and so they show about as on a face rightly exposed (its edge at 0.6 of its middle is drawn at 0.28).
+ */
+export const FACE_CONTRAST = 2.5;
+/**
+ * With a large star in the picture the eye closes a little: until white ground under its light is no brighter than
+ * the star's face is shown (the star is the brightest thing there, and its world still as bright as the Earth by
+ * day: never darker). By the share of the picture the star covers (begins, wholly). Away from the star the world
+ * dazzles again.
+ */
+export const BIG_STAR_SHARE: [number, number] = [0.02, 0.2];
+/**
+ * The eye looking at a star through a long lens (D446's Sun filter, kept for what it was made for: the Sun in an
+ * eclipse, the Moon's bite out of it): it closes until the star's face is at FACE_SHOWN, and all else is as dark
+ * beside it as it truly is. From a lens this narrow (degrees: wholly, not at all), and the star's disc this share of
+ * the picture across (begins, wholly: D446's own). In an ordinary wide view nothing closes: D446's filter went by the
+ * disc's share alone, and a red dwarf's sun, two or three times the Sun's size in its planet's sky, blacked its
+ * planet out.
+ */
+export const SQUINT_LENS: [number, number] = [18, 35], SQUINT_FROM: [number, number] = [0.015, 0.03];
+/**
+ * The star's glare (a core, a veil and streaks about a point) is for a star small in the picture: all of it up to the
+ * first share of the picture across, none from the second. A star larger than that has a halo along its edge instead.
+ */
+export const GLARE_UNTIL: [number, number] = [0.08, 0.25];
+/**
+ * A large star's halo: just past its edge the sky glows with a tenth of its face's light (`edge`), falling off within
+ * `near` radians, and with a thirtieth (`wide`) falling off within `far`: about the veil a wall of light lays in the
+ * eye beside it (the CIE's rule gives 4 % one degree from the edge), less far off. Reckoned from its true light, but
+ * no more than `most` times what its face is shown at: the halo is never brighter than the face's own edge.
+ */
+export const HALO = { edge: 0.1, near: 0.012, wide: 0.03, far: 0.06, most: 2.5 };
+
+/**
+ * The sky's and the night's true light against the pictures' own units: the star map's glow (its brightest Milky Way
+ * 0.16, truly about 20.5 magnitudes a square arcsecond) and a city's lights (the night picture's brightest 1, truly
+ * about 2 candelas a square metre from above): each right within a factor of two or three.
+ */
+export const TRUE_GLOW = 4e-8, TRUE_LIGHTS = 1.5e-5;
+/**
+ * A star of the star map in true light: the map draws faint stars far brighter against bright ones than they are
+ * (measured on 26 named stars of magnitude 0 to 5.7: within 0.65 magnitudes), so a star's true light is its light on
+ * the map (`e`: the map's units times the sky it covers) times `k` (e / at)^power. (The ten brightest are cut short
+ * on the map itself: Sirius is drawn no brighter than Vega.)
+ */
+export const TRUE_STAR = { k: 3.864e-7, at: 4.33e-5, power: 0.592 };
+
+// ---------------------------------------------------------------- the star's face
+/** How a star's face is drawn (D1001): by rule from its temperature, its fine shapes by lot from its seed. */
+export interface StarFace {
+  /** How much darker its edge is than its middle (0 none, 1 black), and the edge's colour against the middle's. */
+  limb: number; limbTint: Vec3;
+  /** Its grain: cells across its face and how strong; its mottle (larger patches): across, how strong. */
+  grain: [number, number, number, number];
+  /** Its spots: where (a direction on the star) and how large (radians on its sphere); at most six. */
+  spots: Array<[number, number, number, number]>;
+  /** Where its noise is read (so that no two stars' grain is alike). */
+  offset: Vec3;
+}
+
+/** A small lot: the same numbers for the same seed, always. */
+function lot(seed: number): () => number {
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A star's face. By rule: the cooler the star, the darker and redder its edge (the Sun's edge 0.4 of its middle; a
+ * red dwarf's a fifth; a hot white star's two thirds); stars cooler than about 7,500 K have a boiling skin, so grain
+ * and spots, larger and more of them the cooler; hotter ones are smooth, with a faint mottle only. By lot (knowingly:
+ * no one knows a made-up star's spots): where the spots are and how large, and the grain's own pattern.
+ */
+export function starFace(teffK: number, seed: number): StarFace {
+  const T = clamp(teffK, 2000, 50000), r = lot(seed * 2654435761 + Math.round(T));
+  const limb = T <= SUN_TEFF ? clamp(0.6 + 0.2 * ((SUN_TEFF - T) / 2772), 0.35, 0.82) : clamp(0.6 - 0.2 * ((T - SUN_TEFF) / 6228), 0.35, 0.82);
+  const edge = starColour(0.8 * T), mid = starColour(T), tint = edge.map((v, i) => v / mid[i]) as Vec3, tl = lum(tint);
+  const cool = 1 - smooth(6500, 7800, T);                   // (1: a boiling skin; 0: none)
+  const red = 1 - smooth(3300, 4600, T);                    // (1: a red dwarf)
+  const spots: StarFace['spots'] = [];
+  const n = cool <= 0 ? 0 : Math.round((2 + 3 * r()) * cool + 2 * red);
+  for (let i = 0; i < Math.min(6, n); i++) {
+    // (In two belts either side of its equator, as the Sun's; a red dwarf's anywhere, and larger.)
+    const lat = (red > 0.5 ? (r() - 0.5) * 2.4 : (r() < 0.5 ? -1 : 1) * (0.14 + 0.42 * r())), lon = 2 * Math.PI * r();
+    const size = (0.018 + 0.05 * r() * r()) * (1 + 2.2 * red);
+    spots.push([Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat), size]);
+  }
+  return {
+    limb, limbTint: [tint[0] / tl, tint[1] / tl, tint[2] / tl],
+    // (A hot star's skin does not boil: faint grain only. The Sun's and cooler: grain, coarser the cooler.)
+    grain: [90 - 50 * red, 0.1 + 0.2 * cool, 7, 0.12 + 0.08 * cool],
+    spots, offset: [17 * r(), 17 * r(), 17 * r()],
+  };
+}
+
+// ---------------------------------------------------------------- the air between the camera and the star
+export interface AirColumn { on: boolean; Rg: number; Rt: number; rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; ozone: Vec3; ozoneC: number; ozoneW: number }
+/**
+ * How much of a star's light comes through a world's air to a camera at `eye` (km from the world's middle) looking
+ * along `dir` (as the shader's own air: its three layers). For the glare, which is drawn over the picture and so does
+ * not pass through the drawn air. A ray that meets the ground comes through as its lowest reach above it would.
+ */
+export function throughAir(a: AirColumn, eye: Vec3, dir: Vec3, ozone = true): Vec3 {
+  if (!a.on) return [1, 1, 1];
+  const b = A.dot(eye, dir), c = A.dot(eye, eye) - a.Rt * a.Rt, disc = b * b - c;
+  if (disc <= 0) return [1, 1, 1];
+  const t0 = Math.max(0, -b - Math.sqrt(disc)), t1 = -b + Math.sqrt(disc);
+  if (t1 <= t0) return [1, 1, 1];
+  const N = 48, dt = (t1 - t0) / N, od: Vec3 = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    const t = t0 + (i + 0.5) * dt, p = A.add(eye, A.scale(dir, t)), h = Math.max(0, A.len(p) - a.Rg);
+    const dR = Math.exp(-h / a.rayleighH), dM = Math.exp(-h / a.mieH), dO = Math.max(0, 1 - Math.abs(h - a.ozoneC) / a.ozoneW);
+    for (let k = 0; k < 3; k++) od[k] += (a.rayleigh[k] * dR + (a.mieScat[k] + a.mieAbs[k]) * dM + (ozone ? a.ozone[k] * dO : 0)) * dt;
+  }
+  return [Math.exp(-od[0]), Math.exp(-od[1]), Math.exp(-od[2])];
+}
+
+/**
+ * How much of a star's light reaches a camera past its world: the star's disc (`rs` radians round, toward `toStar`)
+ * taken at five heights, each ray through the air, or lost where it meets the ground. For the glare: a low star's is
+ * that of the part of it still up, dimmer and redder. Without the ozone's part: its three numbers (red far from where
+ * ozone takes most) turn light that grazes the ozone layer magenta, which the real Sun's glare at the Earth's edge is not.
+ */
+export function starThrough(a: AirColumn, eye: Vec3, toStar: Vec3, rs: number): Vec3 {
+  const d = A.len(eye), s = A.normalize(toStar);
+  // (Up, as seen toward the star: away from the world's middle.)
+  const b = A.dot(eye, s), per = A.sub(eye, A.scale(s, b)), pr = A.len(per);
+  const up: Vec3 = pr > 1e-9 ? A.scale(per, 1 / pr) : [0, 0, 0];
+  const out: Vec3 = [0, 0, 0];
+  let sum = 0;
+  for (const o of [-0.8, -0.4, 0, 0.4, 0.8]) {
+    const w = Math.sqrt(1 - o * o), ang = o * rs;
+    const dir = A.normalize(A.add(A.scale(s, Math.cos(ang)), A.scale(up, Math.sin(ang))));
+    sum += w;
+    const bb = A.dot(eye, dir);
+    if (bb < 0 && d * d - bb * bb < a.Rg * a.Rg && d > a.Rg) continue;          // (behind the ground)
+    const T = throughAir(a, eye, dir, false);
+    for (let k = 0; k < 3; k++) out[k] += w * T[k];
+  }
+  return [out[0] / sum, out[1] / sum, out[2] / sum];
+}

@@ -14,15 +14,18 @@ export const isInventedMap = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' |
   return !!space && space.kind === 'sphere' && (s === 'sim' || s === 'planet');
 };
 
-/** The planet's size, day, year, tilt and air from its settings; a generated planet (which has only a size) the Earth's. */
+/** The planet's size, day, year, tilt, air and star from its settings; a generated planet (which has only a size) the Earth's. */
 export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): InventedSpec {
   const def = simOf(space);
   const R = def?.body.radiusKm ?? (space.radius_m ?? 6371008.8) / 1000;
-  if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 };
-  const d = derive(def);
+  // (D1001) Its star: a generated planet's as the Sun; a simulated one's main star (a second star's light is counted in
+  // what the planet gets, but one star is drawn), its face's fine shapes by the planet's own seed.
+  if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } };
+  const d = derive(def), main = d.stars[0];
   return {
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
     locked: d.tidallyLocked, pressureBar: def.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
+    star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed },
   };
 }
 

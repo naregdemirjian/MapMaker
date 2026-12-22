@@ -58,7 +58,7 @@ export function eventSets(s: AppStore, id: string): LookSet[] {
   for (const m of w.all('event_group_member')) {
     if (m.event_id !== id) continue;
     const ids = new Set(w.all('event_group_member').filter((x) => x.group_id === m.group_id).map((x) => x.event_id)), of = all.filter((e) => ids.has(e));
-    if (of.length > 1) out.push({ v: `group:${m.group_id}`, name: `Its group of events: ${w.get('event_group', m.group_id)?.name} (${of.length})`, ids: of });
+    if (of.length > 1) out.push({ v: `group:${m.group_id}`, name: `Its chapter: ${w.get('event_group', m.group_id)?.name} (${of.length})`, ids: of });
   }
   if (all.length > 1) out.push({ v: 'every', name: `All ${all.length} changes of borders`, ids: all });
   kept = { key, list: out };

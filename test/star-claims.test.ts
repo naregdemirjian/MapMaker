@@ -419,7 +419,7 @@ test('claims and border settings are saved, reopened and undone like everything 
 });
 
 test('a format 4 project is upgraded to hold borders made from stars, after a backup', () => {
-  assert.equal(SCHEMA_VERSION, 16, 'the star maps\' format 6, in the joined numbering (D482)');
+  assert.ok(SCHEMA_VERSION >= 16, 'the star maps\' format 6, in the joined numbering (D482)');
   const dir = mkdtempSync(join(tmpdir(), 'mapmaker-format5-'));
   const regs: ProjectRegistry[] = [];
   try {

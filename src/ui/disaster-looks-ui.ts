@@ -10,14 +10,16 @@ import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../do
 import { daysBetween } from '../domain/fields.ts';
 import type { LookChange } from '../domain/disasters.ts';
 import type { World } from '../world-model/world.ts';
-import type { Appearance, LookExtras, LookStyle } from '../domain/disaster-looks.ts';
+import { playLength, type Appearance, type LookExtras, type LookStyle } from '../domain/disaster-looks.ts';
 
 export type LookScope = 'one' | 'all' | 'chosen';
-export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle }; scope: LookScope; chosen: Set<string> } = {
+export const looksUi: { place: { appearance: Appearance; extras: LookExtras; style: LookStyle; wears?: string }; scope: LookScope; chosen: Set<string>; more: boolean } = {
   // (A new disaster's usual look is Symbol: the user's choice of 22 December 2026.)
   place: { appearance: 'symbol', extras: {}, style: {} },
   scope: 'one',
   chosen: new Set(),
+  // (D13003: whether the settings of how a look plays are open in the panel.)
+  more: false,
 };
 
 /** What the Disasters tool places a strike with, changed. */
@@ -105,9 +107,10 @@ export function playStrikes(ids: Iterable<string>): void {
     if (!th?.set || !th.t) { singles.push(id); continue; }
     // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment, those yet to strike by the date viewed left out.
     const s = setStrikes(th.set), age = daysBetween(th.t, store.time), over = s.span > 0 ? Math.min(7, 2.5 + s.n / 150) : 0;
-    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN));
+    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
   }
-  playLooks(singles);
+  // (D13003: a look made longer plays longer.)
+  playLooks(singles, undefined, (id) => playLength(all?.get(id)?.look?.style));
   if (running || typeof requestAnimationFrame === 'undefined') return;
   running = true;
   const step = () => {
@@ -154,7 +157,7 @@ function watch(): void {
       const s = setStrikes(th.set), a0 = daysBetween(th.t, was.t), a1 = daysBetween(th.t, t);
       if (a1 < 0 || a0 >= s.span || !(flowing || a1 - s.span <= 2)) continue;
       if (!flowing && a0 < 0 && a1 >= s.span) { ids.push(th.id); continue; }
-      playSetLooks(th.id, s.n, (j) => (s.delay[j] > a0 && s.delay[j] <= a1 ? 0 : NaN));
+      playSetLooks(th.id, s.n, (j) => (s.delay[j] > a0 && s.delay[j] <= a1 ? 0 : NaN), undefined, playLength(th.look.style));
       sets = true;
     } else if (compare(th.t, was.t) > 0 && compare(th.t, t) <= 0 && (flowing || daysBetween(th.t, t) <= 2)) ids.push(th.id);
   }

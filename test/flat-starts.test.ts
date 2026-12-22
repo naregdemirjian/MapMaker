@@ -21,7 +21,8 @@ test('every start makes ground; the same seed the same land, another seed anothe
     const ha = heightsOf(a.world, a.id)!, hb = heightsOf(b.world, b.id)!, hc = heightsOf(c.world, c.id)!;
     assert.ok(ha.max - ha.min > 5, `${s.id} has relief`);
     assert.deepEqual(Array.from(ha.h.slice(0, 500)), Array.from(hb.h.slice(0, 500)), `${s.id} same seed`);
-    assert.notDeepEqual(Array.from(ha.h.slice(0, 5000)), Array.from(hc.h.slice(0, 5000)), `${s.id} other seed`);
+    // (The whole map: an island's top rows are open sea of one depth, whatever the seed, D8020.)
+    assert.ok(ha.h.some((v, i) => v !== hc.h[i]), `${s.id} other seed`);
   }
 });
 

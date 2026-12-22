@@ -41,6 +41,8 @@ export class World {
    * off, into the timeline it shares that date with (see temporal-engine/branches.ts branchAt).
    */
   branch: string = MAIN_BRANCH;
+  /** (D673) The chapters an event made goes into when nothing else is said: where the user is working. Not kept in the project. */
+  newEventsIn: string[] = [];
 
   /**
    * What lay behind each step of historyRevision (the last few thousand), so that the temporal

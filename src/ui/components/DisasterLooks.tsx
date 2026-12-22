@@ -10,7 +10,9 @@ import * as cmd from '../../domain/commands.ts';
 import { compare } from '../../core-time/index.ts';
 import { strikesOn, strikeCount, type DisasterThing } from '../../domain/disaster-things.ts';
 import type { LookChange } from '../../domain/disasters.ts';
-import { APPEARANCES, EXTRAS, STRIKE_SIGNS, SIGN_COLOUR, SIGN_SIZE, SIGN_SIZES, STAYS, type Appearance, type ExtraId, type LookStyle, type StrikeSign } from '../../domain/disaster-looks.ts';
+import { APPEARANCES, EXTRAS, STRIKE_SIGNS, SIGN_COLOUR, SIGN_SIZE, SIGN_SIZES, STAYS, SIGN_ARRIVES, ARRIVE_SECONDS, ARRIVE_SECONDS_RANGE, WAVES, WAVES_MOST, WAVE_REACH, WAVE_REACH_RANGE, GLOW_MOST, FAINT_LEAST, PLAY_SECONDS, PLAY_SECONDS_RANGE, PART_MOST, LARGER_MOST, REAL_PARTS, RINGS, RING_WIDTH, RING_WIDTH_RANGE, RING_TINT_MOST, RING_SECONDS, RING_SECONDS_MOST, FIRE_COLOUR, CLOUD_COLOUR, type Appearance, type ExtraId, type LookStyle, type StrikeSign } from '../../domain/disaster-looks.ts';
+import { Api } from '../api.ts';
+import { assetUrl } from '../../render-engine/assets.ts';
 import { drawLookPicture, drawSignPicture } from '../../render-engine/disaster-draw.ts';
 import { looksUi, setLookScope, clearChosen, chosenStrikes, strikesInScope, playStrikes, tryLook, setPlaceLook } from '../disaster-looks-ui.ts';
 
@@ -28,14 +30,14 @@ export function LookPicture({ look, kt, style, width = 62, height = 54 }: { look
   return <canvas ref={ref} className="dlook-picture" style={{ width, height }} aria-hidden="true" />;
 }
 
-function SignPicture({ sign, colour }: { sign: StrikeSign; colour: string }) {
+function SignPicture({ sign, colour, disc = true }: { sign: StrikeSign; colour: string; disc?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current, ctx = c?.getContext('2d');
     if (!c || !ctx) return;
     c.width = c.height = 52;
-    drawSignPicture(ctx, 52, sign, colour);
-  }, [sign, colour]);
+    drawSignPicture(ctx, 52, sign, colour, disc);
+  }, [sign, colour, disc]);
   return <canvas ref={ref} style={{ width: 22, height: 22 }} aria-hidden="true" />;
 }
 
@@ -111,7 +113,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
           <div className="dlook-line">
             <span className="dlook-label">Sign</span>
             <span className="dlook-signs" onMouseLeave={() => tryOn(null)}>
-              {STRIKE_SIGNS.map((g) => <button key={g.id} className={`dlook-sign ${(style.sign ?? 'trefoil') === g.id ? 'on' : ''}`} onMouseEnter={() => tryOn({ style: { sign: g.id } })} onClick={() => tune({ style: { sign: g.id } })} title={g.name} aria-label={g.name} aria-pressed={(style.sign ?? 'trefoil') === g.id} data-testid={`disaster-sign-${g.id}`}><SignPicture sign={g.id} colour={style.colour ?? SIGN_COLOUR} /></button>)}
+              {STRIKE_SIGNS.map((g) => <button key={g.id} className={`dlook-sign ${(style.sign ?? 'trefoil') === g.id ? 'on' : ''}`} onMouseEnter={() => tryOn({ style: { sign: g.id } })} onClick={() => tune({ style: { sign: g.id } })} title={g.name} aria-label={g.name} aria-pressed={(style.sign ?? 'trefoil') === g.id} data-testid={`disaster-sign-${g.id}`}><SignPicture sign={g.id} colour={style.colour ?? SIGN_COLOUR} disc={style.disc !== false} /></button>)}
             </span>
           </div>
           <Tried label="Size" title="The sign's width on the screen for a megaton; it stays that size however far the map is zoomed" value={style.size ?? SIGN_SIZE} onTry={(v) => tryOn({ style: { size: v } })} onKeep={(v) => tune({ style: { size: v } })}>
@@ -153,7 +155,120 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
             <input type="checkbox" checked={!!th.look?.air} onChange={(e) => { const on = e.target.checked; s.execute((wd) => cmd.updateDisaster(wd, th.id, { air: on })); }} data-testid="disaster-look-air" /> Radiation in the air
           </label>}
         </div>
+        <div className="dlook-line">
+          <button className="small dlook-more" onClick={() => { looksUi.more = !looksUi.more; s.notify(); }} aria-expanded={looksUi.more} title={`How the ${APPEARANCES.find((a) => a.id === look)!.name} look plays, part by part`} data-testid="disaster-look-more"><Icon name={looksUi.more ? 'down' : 'right'} size={12} /> More</button>
+          {looksUi.more && PLAY_KEYS[look].some((k) => style[k] !== undefined) && <button className="small" onClick={() => tune({ style: Object.fromEntries(PLAY_KEYS[look].map((k) => [k, undefined])) })} title="Every setting below back to its usual value; one undo takes it back" data-testid="disaster-look-usual">Back to the usual</button>}
+        </div>
+        {looksUi.more && <MoreLook look={look} style={style} tune={tune} tryOn={tryOn} />}
       </>}
+    </div>
+  );
+}
+
+/** (D13003) The settings of how each look plays: the ones "Back to the usual" puts back. */
+const PLAY_KEYS: Record<Appearance, Array<keyof LookStyle>> = {
+  symbol: ['arrive', 'arriveSeconds', 'shake', 'waves', 'waveReach', 'waveColour', 'flash', 'glow', 'disc', 'faint', 'image'],
+  realistic: ['playSeconds', 'parts', 'fireColour', 'cloudColour', 'larger'],
+  rings: ['ringsShown', 'ringColours', 'ringWidth', 'ringTint', 'ringSeconds'],
+};
+
+/**
+ * (D13003) How a look plays, behind "More" so that the main settings stay few: the sign's coming, the parts of the play
+ * from above, the rings one by one. Each is tried on the map while it is dragged and kept as one step when let go.
+ */
+function MoreLook({ look, style, tune, tryOn }: { look: Appearance; style: LookStyle; tune: (c: LookChange) => void; tryOn: (c: LookChange | null) => void }) {
+  const s = useStore();
+  const slider = (label: string, title: string, key: 'arriveSeconds' | 'shake' | 'waveReach' | 'flash' | 'glow' | 'faint' | 'playSeconds' | 'larger' | 'ringWidth' | 'ringTint' | 'ringSeconds', usual: number, min: number, max: number, step: number, words: (v: number) => string) => (
+    <Tried label={label} title={title} value={style[key] ?? usual} onTry={(v) => tryOn({ style: { [key]: v } })} onKeep={(v) => tune({ style: { [key]: v } })}>
+      {(v, on) => <><input type="range" min={min} max={max} step={step} value={v} {...on} data-testid={`disaster-more-${key}`} /><span className="dlook-value">{words(v)}</span></>}
+    </Tried>
+  );
+  const pct = (v: number) => `${Math.round(v * 100)} %`, secs = (v: number) => `${+v.toFixed(v < 10 ? 1 : 0)} s`;
+  const colour = (label: string, title: string, value: string, set: (v: string | undefined) => LookChange, usual: boolean, note: string) => (
+    <Tried label={label} title={title} value={value} onTry={(v) => tryOn(set(v))} onKeep={(v) => tune(set(v))}>
+      {(v, on) => <><input type="color" value={v} {...on} data-testid={`disaster-more-${label.toLowerCase().replace(/\W+/g, '-')}`} />{usual ? <span className="muted dlook-note">{note}</span> : <button className="small" onClick={(e) => { e.preventDefault(); tune(set(undefined)); }} title="Back to its usual colour">Usual</button>}</>}
+    </Tried>
+  );
+  if (look === 'symbol') {
+    const pick = async (files: FileList | null) => {
+      const file = files?.[0];
+      if (!file || !s.projectId) return;
+      if (!file.type.startsWith('image/')) { s.toast(`${file.name} is not a picture.`, 'error'); return; }
+      try { const up = await Api.uploadAsset(s.projectId, file); tune({ style: { image: up.file } }); } catch (e) { s.toast((e as Error).message, 'error'); }
+    };
+    return (
+      <div className="dlook-more-body" data-testid="disaster-more-symbol">
+        <div className="dlook-line" title="How the sign comes when it strikes">
+          <span className="dlook-label">Comes</span>
+          <select value={style.arrive ?? 'grow'} onChange={(e) => tune({ style: { arrive: e.target.value === 'grow' ? undefined : e.target.value as LookStyle['arrive'] } })} data-testid="disaster-more-arrive">
+            {SIGN_ARRIVES.map((a) => <option key={a.id} value={a.id} title={a.about}>{a.name}</option>)}
+          </select>
+        </div>
+        {(style.arrive ?? 'grow') !== 'once' && slider('in', 'In how many seconds it comes', 'arriveSeconds', ARRIVE_SECONDS, ARRIVE_SECONDS_RANGE[0], ARRIVE_SECONDS_RANGE[1], 0.05, secs)}
+        {slider('Shake', 'How hard it trembles as it comes', 'shake', 0, 0, 1, 0.05, pct)}
+        <div className="dlook-line" title="Rings running out from it as it comes, one after another">
+          <span className="dlook-label">Waves</span>
+          <span className="seg" role="group" aria-label="How many waves run out">
+            {Array.from({ length: WAVES_MOST + 1 }, (_, n) => <button key={n} className={`small ${(style.waves ?? WAVES) === n ? 'on' : ''}`} onClick={() => tune({ style: { waves: n } })} data-testid={`disaster-more-waves-${n}`}>{n === 0 ? 'None' : n}</button>)}
+          </span>
+        </div>
+        {(style.waves ?? WAVES) > 0 && <>
+          {slider('reach', 'How far the waves run out, in widths of the sign', 'waveReach', WAVE_REACH, WAVE_REACH_RANGE[0], WAVE_REACH_RANGE[1], 0.1, (v) => `${+v.toFixed(1)} ×`)}
+          {colour('colour', "The waves' colour", style.waveColour ?? style.colour ?? SIGN_COLOUR, (v) => ({ style: { waveColour: v } }), !style.waveColour, "the sign's")}
+        </>}
+        {slider('Flash', 'A white flash first, as it comes', 'flash', 0, 0, 1, 0.05, pct)}
+        {slider('Glow', "Its glow's strength", 'glow', 1, 0, GLOW_MOST, 0.05, pct)}
+        {slider('Fainter', 'How much of it is left once it has come', 'faint', 1, FAINT_LEAST, 1, 0.05, pct)}
+        <label className="check dlook-check" title="Its dark disc with a thin edge of its colour. Off: the mark alone.">
+          <input type="checkbox" checked={style.disc !== false} onChange={(e) => tune({ style: { disc: e.target.checked ? undefined : false } })} data-testid="disaster-more-disc" /> Its dark disc
+        </label>
+        <div className="dlook-line" title="A picture of your own as the sign, in place of the mark">
+          <span className="dlook-label">Picture</span>
+          {style.image && <img className="dlook-own" src={assetUrl(style.image)} alt="" />}
+          <label className="file-button small">{style.image ? 'Another…' : 'Your own…'}<input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} data-testid="disaster-more-image" /></label>
+          {style.image && <button className="small" onClick={() => tune({ style: { image: undefined } })} title="The mark again" data-testid="disaster-more-image-off">Remove</button>}
+        </div>
+      </div>
+    );
+  }
+  if (look === 'realistic') {
+    return (
+      <div className="dlook-more-body" data-testid="disaster-more-realistic">
+        {slider('Plays', 'How long the whole play lasts on the screen: flash, fireball, shock wave and cloud', 'playSeconds', PLAY_SECONDS, PLAY_SECONDS_RANGE[0], PLAY_SECONDS_RANGE[1], 0.5, secs)}
+        {REAL_PARTS.map((p) => {
+          const v = style.parts?.[p.id] ?? 1;
+          return (
+            <Tried key={p.id} label="" title={`${p.name}: on or off, and how strong`} value={v} onTry={(x) => tryOn({ style: { parts: { [p.id]: x } } })} onKeep={(x) => tune({ style: { parts: { [p.id]: x } } })}>
+              {(x, on) => <>
+                <span className="check dlook-part"><input type="checkbox" checked={x > 0} onChange={(e) => tune({ style: { parts: { [p.id]: e.target.checked ? undefined : 0 } } })} data-testid={`disaster-more-part-${p.id}`} /> {p.name}</span>
+                <input type="range" min={0} max={PART_MOST} step={0.05} value={x} {...on} data-testid={`disaster-more-strength-${p.id}`} /><span className="dlook-value">{pct(x)}</span>
+              </>}
+            </Tried>
+          );
+        })}
+        {colour('Fireball', "The fireball's colour (white at its heart)", style.fireColour ?? FIRE_COLOUR, (v) => ({ style: { fireColour: v } }), !style.fireColour, 'usual')}
+        {colour('Cloud', "The cloud's colour", style.cloudColour ?? CLOUD_COLOUR, (v) => ({ style: { cloudColour: v } }), !style.cloudColour, 'usual')}
+        {slider('Larger', 'So many times larger than life, so that it is seen from farther out', 'larger', 1, 1, LARGER_MOST, 0.5, (v) => `${+v.toFixed(1)} ×`)}
+      </div>
+    );
+  }
+  return (
+    <div className="dlook-more-body" data-testid="disaster-more-rings">
+      {RINGS.map((r) => {
+        const on = style.ringsShown?.[r.id] !== false, c = style.ringColours?.[r.id] ?? r.colour;
+        return (
+          <Tried key={r.id} label="" title={`${r.name}: shown or not, and its colour`} value={c} onTry={(v) => tryOn({ style: { ringColours: { [r.id]: v } } })} onKeep={(v) => tune({ style: { ringColours: { [r.id]: v } } })}>
+            {(v, h) => <>
+              <span className="check dlook-part wide"><input type="checkbox" checked={on} onChange={(e) => tune({ style: { ringsShown: { [r.id]: e.target.checked ? undefined : false } } })} data-testid={`disaster-more-ring-${r.id}`} /> {r.name}</span>
+              <input type="color" value={v} {...h} data-testid={`disaster-more-ring-colour-${r.id}`} />
+              {style.ringColours?.[r.id] && <button className="small" onClick={(e) => { e.preventDefault(); tune({ style: { ringColours: { [r.id]: undefined } } }); }} title="Back to its usual colour">Usual</button>}
+            </>}
+          </Tried>
+        );
+      })}
+      {slider('Line', "The rings' line width", 'ringWidth', RING_WIDTH, RING_WIDTH_RANGE[0], RING_WIDTH_RANGE[1], 0.1, (v) => `${+v.toFixed(1)} px`)}
+      {slider('Tint', "How strongly each ring's reach is tinted on the land", 'ringTint', 1, 0, RING_TINT_MOST, 0.05, pct)}
+      {slider('Run out', 'In how many seconds the rings run out from the middle when it strikes', 'ringSeconds', RING_SECONDS, 0, RING_SECONDS_MOST, 0.1, secs)}
     </div>
   );
 }

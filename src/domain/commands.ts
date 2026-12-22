@@ -37,6 +37,7 @@ import { DEFAULT_FEATURE_STYLE, isFeatureKind, type FeatureKind, type FeatureSty
 import { relationKind, isRelationKind, type RelationKind } from './relations.ts';
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
+import { UNSORTED, chapterNode, chapterSettings, chapterTree, chapterWithin, chaptersOfEvent, homeChapter, isTheme, type ChapterSettings, type ChapterStatus } from './chapters.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
 import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, strikeLookAfter, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
 import { disasterThings, disasterTagOf, strikeCount, type DisasterTag, type DisasterThing } from './disaster-things.ts';
@@ -63,7 +64,7 @@ import {
   type RouteStop, type RoutePath, type Traveller, type PlaceKind, type RegionKind, type NetworkHow,
 } from '../world-model/routes.ts';
 import { decodeStar } from '../world-model/stars.ts';
-import type { StarRouteRow, StarPlaceRow, StarRegionRow } from '../world-model/schema.ts';
+import type { StarRouteRow, StarPlaceRow, StarRegionRow, EventGroupMemberRow } from '../world-model/schema.ts';
 import { seedToRow, isStarClass, starGroupStyle, type StarSeed } from '../world-model/stars.ts';
 import { ZONE_ENTITY_TYPE } from '../world-model/star-upgrade.ts';
 import {
@@ -2254,6 +2255,8 @@ export function purgeDeletedOwners(world: World): CommandResult<number> {
 
 export interface EventInput {
   name: string; type_id?: string; start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
+  /** Its chapters, the first its own (not said: where the user is working, `World.newEventsIn`; none: Unsorted). */
+  groups?: string[];
 }
 
 /** A new event, within a change being made (also by a plan put into the project, D670). */
@@ -2268,16 +2271,16 @@ export function insertEventIn(tx: Tx, e: EventInput): string {
     end_day: end ? end[0] : null, end_ms: end ? end[1] : null, precision: e.precision ?? 'day', precedence: e.precedence ?? 0,
     description: e.description ?? '', fields: '{}', presentation: '{}', created_seq: tx.world.nextSeq('event'), variant_group: null, variant_active: 1,
   });
+  for (const g of e.groups ?? tx.world.newEventsIn) if (tx.world.get('event_group', g)) insertMember(tx, g, id);
   return id;
 }
 
-/** Create an event; `groups` puts it in those event groups in the same step; (D629) `presentation`, its settings there. */
-export function createEvent(world: World, e: EventInput & { groups?: string[]; presentation?: string }): CommandResult<string> {
-  for (const g of e.groups ?? []) if (!world.get('event_group', g)) throw new Error('That group no longer exists.');
+/** Create an event; `groups` puts it in those chapters in the same step; (D629) `presentation`, its settings there. */
+export function createEvent(world: World, e: EventInput & { presentation?: string }): CommandResult<string> {
+  for (const g of e.groups ?? []) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.');
   return run(world, `Create event "${e.name}"`, (tx) => {
     const id = insertEventIn(tx, e);
     if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
-    for (const g of e.groups ?? []) insertMember(tx, g, id);
     return id;
   });
 }
@@ -2378,18 +2381,14 @@ export function importEvents(world: World, list: Array<{ name: string; start: In
   if (!list.length) throw new Error('There are no events in that list.');
   const types = new Map(world.all('event_type').map((t) => [t.name.toLowerCase(), t.id]));
   return run(world, list.length === 1 ? `Add "${list[0].name}" from a list` : `Add ${list.length} events from a list`, (tx) => {
-    const groups = new Map(tx.world.all('event_group').map((g) => [g.name.toLowerCase(), g.id]));
+    // (The first of a name, where chapters inside others share it.)
+    const groups = new Map([...chapterTree(tx.world)].reverse().map((n) => [n.row.name.toLowerCase(), n.id]));
     const ids: string[] = [];
     for (const e of list) {
-      const id = insertEventIn(tx, { name: e.name, start: e.start, end: e.end, precision: e.precision, type_id: (e.type && types.get(e.type.toLowerCase())) || undefined });
+      const id = insertEventIn(tx, { name: e.name, start: e.start, end: e.end, precision: e.precision, type_id: (e.type && types.get(e.type.toLowerCase())) || undefined, groups: e.groups?.length ? [] : undefined });
       for (const name of e.groups ?? []) {
         let g = groups.get(name.toLowerCase());
-        if (!g) {
-          const all = tx.world.all('event_group');
-          g = newId('grp');
-          tx.insert('event_group', { id: g, name, color: GROUP_COLORS[all.length % GROUP_COLORS.length], sort_order: all.reduce((m, x) => Math.max(m, x.sort_order), -1) + 1, created_seq: tx.world.nextSeq('event_group') });
-          groups.set(name.toLowerCase(), g);
-        }
+        if (!g) groups.set(name.toLowerCase(), (g = insertChapter(tx, { name })));
         insertMember(tx, g, id);
       }
       ids.push(id);
@@ -2650,8 +2649,8 @@ export function createVariant(world: World, eventId: string, name: string): Comm
     const id = newId('evt');
     tx.insert('event', { ...ev, id, name, variant_group: group, variant_active: 1, created_seq: world.nextSeq('event') });
     for (const ef of world.all('effect').filter((f) => f.event_id === ev.id)) tx.insert('effect', { ...ef, id: newId('eff'), event_id: id });
-    // The alternative belongs to the same groups as the original.
-    for (const m of world.all('event_group_member').filter((g) => g.event_id === ev.id)) insertMember(tx, m.group_id, id);
+    // The alternative belongs to the same chapters as the original.
+    for (const m of world.all('event_group_member').filter((g) => g.event_id === ev.id)) insertMember(tx, m.group_id, id, m.home);
     return id;
   });
 }
@@ -2664,30 +2663,38 @@ export function activateVariant(world: World, eventId: string): CommandResult {
   });
 }
 
-// ---------------------------------------------------------------- event groups
-// Events belong to the project; the user groups them (by country, by world, or groups of their own)
-// and chooses which groups the timeline shows (DECISIONS D8). An event can be in several groups.
+// ---------------------------------------------------------------- chapters (event groups)
+// Events belong to the project; the user keeps them in chapters (a reign, a war, a world of their own; event groups,
+// D8, until D673) and chooses which the timeline shows. An event can be in several: one is its home. A chapter can hold
+// chapters; a theme is a label across them. What is only read from them: domain/chapters.ts.
 
 const GROUP_COLORS = ['#4f9bd9', '#e0a458', '#7bc47f', '#d1495b', '#a77dc2', '#5fb7b0', '#c9b458', '#e07a9a'];
 
-function insertMember(tx: Tx, groupId: string, eventId: string): void {
-  const id = `${groupId}|${eventId}`;
-  if (!tx.world.get('event_group_member', id)) tx.insert('event_group_member', { id, group_id: groupId, event_id: eventId });
+function insertMember(tx: Tx, groupId: string, eventId: string, home = 0): void {
+  const id = `${groupId}|${eventId}`, was = tx.world.get('event_group_member', id);
+  if (!was) tx.insert('event_group_member', { id, group_id: groupId, event_id: eventId, home });
+  else if (home && !was.home) tx.patch('event_group_member', id, { home });
 }
 
-export function createEventGroup(world: World, name: string, color?: string): CommandResult<string> {
-  const n = name.trim();
-  if (!n) throw new Error('Give the group a name.');
-  if (world.all('event_group').some((g) => g.name.toLowerCase() === n.toLowerCase())) throw new Error(`There is already a group called "${n}".`);
-  return run(world, `Create event group "${n}"`, (tx) => {
-    const id = newId('grp');
-    const groups = world.all('event_group');
-    const count = groups.length;
-    // After the last group (D209): with groups taken away, their count could tie with one still there.
-    const last = groups.reduce((m, g) => Math.max(m, g.sort_order), -1);
-    tx.insert('event_group', { id, name: n, color: color ?? GROUP_COLORS[count % GROUP_COLORS.length], sort_order: last + 1, created_seq: world.nextSeq('event_group') });
-    return id;
-  });
+/** Whether a chapter of that name is there already, beside where one would be (inside the same one, or on top). */
+function nameTaken(world: World, name: string, parent: string, but = ''): void {
+  if (world.all('event_group').some((g) => g.id !== but && (g.parent_id || '') === parent && g.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a chapter called "${name}"${parent ? ' there' : ''}.`);
+}
+function insertChapter(tx: Tx, c: { name: string; color?: string; parent?: string; theme?: boolean }): string {
+  const id = newId('grp'), all = tx.world.all('event_group'), parent = c.theme ? '' : c.parent ?? '';
+  // After the last (D209): with some taken away, their count could tie with one still there.
+  const last = all.reduce((m, g) => Math.max(m, g.sort_order), -1);
+  tx.insert('event_group', { id, name: c.name, color: c.color ?? GROUP_COLORS[all.length % GROUP_COLORS.length], sort_order: last + 1, created_seq: tx.world.nextSeq('event_group'), parent_id: parent, kind: c.theme ? 'theme' : '', settings: '{}' });
+  return id;
+}
+
+/** A new chapter, inside another where one is given (D673), or a theme. */
+export function createEventGroup(world: World, name: string, color?: string, more: { parent?: string; theme?: boolean } = {}): CommandResult<string> {
+  const n = name.trim(), parent = more.theme ? '' : more.parent ?? '';
+  if (!n) throw new Error(more.theme ? 'Give the theme a name.' : 'Give the chapter a name.');
+  if (parent && (!world.get('event_group', parent) || isTheme(world.get('event_group', parent)))) throw new Error('That chapter no longer exists.');
+  nameTaken(world, n, parent);
+  return run(world, `New ${more.theme ? 'theme' : 'chapter'} "${n}"`, (tx) => insertChapter(tx, { name: n, color, parent, theme: more.theme }));
 }
 
 /**
@@ -2737,7 +2744,7 @@ export function groupsApart(world: World): Set<string> {
 /** (D604, scale-2) A group's events kept apart from one another (`true`), or drawn inside longer ones again. */
 export function setGroupApart(world: World, groupId: string, apart: boolean): CommandResult {
   const g = world.get('event_group', groupId);
-  if (!g) throw new Error('That group no longer exists.');
+  if (!g) throw new Error('That chapter no longer exists.');
   const ids = groupsApart(world);
   if (apart) ids.add(groupId); else ids.delete(groupId);
   const value = JSON.stringify([...ids]);
@@ -2759,101 +2766,167 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
 
-export function updateEventGroup(world: World, id: string, patch: { name?: string; color?: string }): CommandResult {
+/** A chapter's name, colour, years, summary, status, cover; or made a theme (`theme`), or a chapter again. Undefined: as it was; null: not set. */
+export interface ChapterPatch {
+  name?: string; color?: string; theme?: boolean;
+  from?: Instant | null; to?: Instant | null; summary?: string | null; status?: ChapterStatus | null; cover?: ChapterSettings['cover'] | null;
+}
+export function updateEventGroup(world: World, id: string, patch: ChapterPatch): CommandResult {
   const g = world.get('event_group', id);
-  if (!g) throw new Error('That group no longer exists.');
-  const name = patch.name?.trim();
-  if (patch.name !== undefined && !name) throw new Error('Give the group a name.');
-  if (name && world.all('event_group').some((o) => o.id !== id && o.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a group called "${name}".`);
-  return run(world, `Change event group "${g.name}"`, (tx) => { tx.patch('event_group', id, { ...(name ? { name } : {}), ...(patch.color ? { color: patch.color } : {}) }); });
-}
-
-/** Put the event groups in this order (D209: the timeline's tracks, top to bottom); groups not named keep their places after. */
-export function orderEventGroups(world: World, ids: string[]): CommandResult {
-  const all = world.all('event_group').sort((a, b) => a.sort_order - b.sort_order || a.created_seq - b.created_seq);
-  const order = [...ids.filter((id) => all.some((g) => g.id === id)), ...all.map((g) => g.id).filter((id) => !ids.includes(id))];
-  return run(world, 'Reorder event groups', (tx) => { order.forEach((id, i) => { if (world.get('event_group', id)!.sort_order !== i) tx.patch('event_group', id, { sort_order: i }); }); });
-}
-
-/** Move an event from one group to another (D209: dragged onto another track); `to` null: into no group but those it has besides. */
-export function moveEventToGroup(world: World, eventId: string, from: string | null, to: string | null): CommandResult {
-  const ev = world.get('event', eventId);
-  if (!ev || isBaseEvent(ev.id)) throw new Error('Choose an event first.');
-  if (to && !world.get('event_group', to)) throw new Error('That group no longer exists.');
-  const now = groupsOfEvent(world, eventId);
-  const next = [...new Set([...(to ? [to] : []), ...now.filter((g) => g !== from)])];
-  const name = to ? world.get('event_group', to)!.name : 'no group';
-  return run(world, `"${ev.name}" to ${to ? `"${name}"` : name}`, (tx) => {
-    for (const m of world.all('event_group_member').filter((x) => x.event_id === eventId)) if (!next.includes(m.group_id)) tx.remove('event_group_member', m.id);
-    for (const g of next) insertMember(tx, g, eventId);
+  if (!g) throw new Error('That chapter no longer exists.');
+  const name = patch.name?.trim(), was = isTheme(g), theme = patch.theme ?? was;
+  if (patch.name !== undefined && !name) throw new Error(was ? 'Give the theme a name.' : 'Give the chapter a name.');
+  if (name) nameTaken(world, name, theme ? '' : g.parent_id || '', id);
+  const next: ChapterSettings = { ...chapterSettings(g) };
+  if (patch.from !== undefined) { if (patch.from) next.from = toStore(patch.from); else delete next.from; }
+  if (patch.to !== undefined) { if (patch.to) next.to = toStore(patch.to); else delete next.to; }
+  if (next.from && next.to && compare(fromStore(...next.to), fromStore(...next.from)) < 0) throw new Error('A chapter cannot end before it starts.');
+  if (patch.summary !== undefined) { if (patch.summary?.trim()) next.summary = patch.summary; else delete next.summary; }
+  if (patch.status !== undefined) { if (patch.status) next.status = patch.status; else delete next.status; }
+  if (patch.cover !== undefined) { if (patch.cover) next.cover = patch.cover; else delete next.cover; }
+  const word = was ? 'theme' : 'chapter', settings = JSON.stringify(next);
+  const label = name && name !== g.name ? `Rename the ${word} "${g.name}" to "${name}"` : theme !== was ? `"${g.name}" ${theme ? 'as a theme' : 'as a chapter'}` : `Change the ${word} "${g.name}"`;
+  return run(world, label, (tx) => {
+    // (A theme holds no chapters and is in none: those inside it take its place.)
+    if (theme && !was) for (const x of world.all('event_group')) if (x.parent_id === id) tx.patch('event_group', x.id, { parent_id: g.parent_id });
+    tx.patch('event_group', id, { ...(name ? { name } : {}), ...(patch.color ? { color: patch.color } : {}), ...(theme !== was ? { kind: theme ? 'theme' : '', parent_id: '' } : {}), ...(settings !== (g.settings || '{}') ? { settings } : {}) });
   });
 }
 
-/** Delete a group. Its events stay; they only leave the group. */
+/** Put the chapters in this order (D209: the timeline's tracks, top to bottom); those not named keep their places after. */
+export function orderEventGroups(world: World, ids: string[]): CommandResult {
+  const all = chapterTree(world).map((n) => n.id);
+  const order = [...ids.filter((id) => all.includes(id)), ...all.filter((id) => !ids.includes(id))];
+  return run(world, 'Reorder chapters', (tx) => { order.forEach((id, i) => { if (world.get('event_group', id)!.sort_order !== i) tx.patch('event_group', id, { sort_order: i }); }); });
+}
+
+/** (D673) A chapter put inside another (`parent`; '' for the top), before one that is there already or after them all. */
+export function moveChapter(world: World, id: string, parent: string, before: string | null = null): CommandResult {
+  const g = world.get('event_group', id), p = parent ? world.get('event_group', parent) : null;
+  if (!g || (parent && !p)) throw new Error('That chapter no longer exists.');
+  if (parent && (isTheme(g) || isTheme(p))) throw new Error('A theme goes across the chapters: it is inside none and holds none.');
+  if (parent && chapterWithin(world, id).has(parent)) throw new Error('A chapter cannot go inside itself.');
+  if ((g.parent_id || '') !== parent) nameTaken(world, g.name, parent, id);
+  // (With all inside it, so that the kept order is always the one seen.)
+  const all = chapterTree(world).map((n) => n.id), its = all.filter((x) => chapterWithin(world, id).has(x)), order = all.filter((x) => !its.includes(x)), at = before ? order.indexOf(before) : -1;
+  order.splice(at < 0 ? order.length : at, 0, ...its);
+  return run(world, parent ? `"${g.name}" into "${p!.name}"` : g.parent_id ? `"${g.name}" out of "${world.get('event_group', g.parent_id)?.name ?? 'its chapter'}"` : `Move the ${isTheme(g) ? 'theme' : 'chapter'} "${g.name}"`, (tx) => {
+    if ((g.parent_id || '') !== parent) tx.patch('event_group', id, { parent_id: parent });
+    order.forEach((x, i) => { if (world.get('event_group', x)!.sort_order !== i) tx.patch('event_group', x, { sort_order: i }); });
+  });
+}
+
+/** Move an event from one chapter to another (D209: dragged onto another track); `to` null: into none but those it has besides. */
+export function moveEventToGroup(world: World, eventId: string, from: string | null, to: string | null): CommandResult {
+  const ev = world.get('event', eventId);
+  if (!ev || isBaseEvent(ev.id)) throw new Error('Choose an event first.');
+  if (to && !world.get('event_group', to)) throw new Error('That chapter no longer exists.');
+  const now = groupsOfEvent(world, eventId), home = homeChapter(world, eventId);
+  const next = [...new Set([...(to ? [to] : []), ...now.filter((g) => g !== from)])];
+  const name = to ? `"${world.get('event_group', to)!.name}"` : 'no chapter';
+  return run(world, `"${ev.name}" to ${name}`, (tx) => {
+    for (const m of world.all('event_group_member').filter((x) => x.event_id === eventId)) if (!next.includes(m.group_id)) tx.remove('event_group_member', m.id);
+    for (const g of next) insertMember(tx, g, eventId);
+    // (Its home moves with it; where it is in several, the one it went to is said to be its home.)
+    if (to && home === from && !isTheme(world.get('event_group', to))) sayHome(tx, eventId, to);
+  });
+}
+
+/** The chapter said to be an event's home, where it is in more than one (else the only one is). `mine`: its rows, where they are known. */
+function sayHome(tx: Tx, eventId: string, chapter: string, mine = tx.world.all('event_group_member').filter((m) => m.event_id === eventId)): void {
+  const in_ = mine.filter((m) => !isTheme(tx.world.get('event_group', m.group_id)));
+  for (const m of in_) { const home = in_.length > 1 && m.group_id === chapter ? 1 : 0; if ((m.home ? 1 : 0) !== home) tx.patch('event_group_member', m.id, { home }); }
+}
+
+/**
+ * (D673) Events given a home chapter: out of the one that was, into this one (null: they wait, unsorted). The chapters
+ * they only show in, and their themes, stay. One undo step.
+ */
+export function moveToChapter(world: World, eventIds: string[], chapter: string | null): CommandResult {
+  const c = chapter ? world.get('event_group', chapter) : null, ids = eventIds.filter((id) => !isBaseEvent(id) && world.get('event', id));
+  if (chapter && !c) throw new Error('That chapter no longer exists.');
+  if (!ids.length) throw new Error('Choose an event first.');
+  if (c && isTheme(c)) return addEventsToGroup(world, ids, c.id);
+  const what = ids.length === 1 ? `"${world.get('event', ids[0])!.name}"` : `${ids.length} events`;
+  return run(world, c ? `${what} to "${c.name}"` : `${what} out of ${ids.length === 1 ? 'its chapter' : 'their chapters'}`, (tx) => {
+    const homes = new Map(ids.map((id) => [id, homeChapter(world, id)])), rows = memberRows(world, new Set(ids));
+    for (const id of ids) {
+      const home = homes.get(id), mine = (rows.get(id) ?? []).filter((m) => !isTheme(world.get('event_group', m.group_id)));
+      // (Out of its chapter: out of all it is in, else the next would be its home unasked.)
+      const out = c ? mine.filter((m) => m.group_id === home && home !== c.id) : mine;
+      for (const m of out) tx.remove('event_group_member', m.id);
+      if (!c) continue;
+      insertMember(tx, c.id, id);
+      sayHome(tx, id, c.id, [...mine.filter((m) => !out.includes(m) && m.group_id !== c.id), world.get('event_group_member', `${c.id}|${id}`)!]);
+    }
+  });
+}
+/** Some events' rows in chapters and themes, by event. */
+function memberRows(world: World, ids: ReadonlySet<string>): Map<string, EventGroupMemberRow[]> {
+  const out = new Map<string, EventGroupMemberRow[]>();
+  for (const m of world.rows('event_group_member')) if (ids.has(m.event_id)) { const l = out.get(m.event_id); if (l) l.push(m); else out.set(m.event_id, [m]); }
+  return out;
+}
+
+/** Delete a chapter. Its events stay, and the chapters inside it: they go up into the one it was in, if it was in one. */
 export function deleteEventGroup(world: World, id: string): CommandResult {
   const g = world.get('event_group', id);
-  if (!g) throw new Error('That group no longer exists.');
-  return run(world, `Delete event group "${g.name}"`, (tx) => {
-    for (const m of world.all('event_group_member').filter((x) => x.group_id === id)) tx.remove('event_group_member', m.id);
+  if (!g) throw new Error('That chapter no longer exists.');
+  const up = chapterNode(world, id)?.parent ?? '';
+  return run(world, `Delete the ${isTheme(g) ? 'theme' : 'chapter'} "${g.name}"`, (tx) => {
+    const mine = world.all('event_group_member').filter((x) => x.group_id === id), rows = memberRows(world, new Set(mine.map((m) => m.event_id)));
+    const homes = new Set(mine.filter((m) => homeChapter(world, m.event_id) === id).map((m) => m.event_id));
+    for (const m of mine) {
+      tx.remove('event_group_member', m.id);
+      if (!up || isTheme(g)) continue;
+      insertMember(tx, up, m.event_id);
+      if (homes.has(m.event_id)) sayHome(tx, m.event_id, up, [...rows.get(m.event_id)!.filter((x) => x.group_id !== id && x.group_id !== up), world.get('event_group_member', `${up}|${m.event_id}`)!]);
+    }
+    for (const x of world.all('event_group')) if (x.parent_id === id) tx.patch('event_group', x.id, { parent_id: up });
     tx.remove('event_group', id);
   });
 }
 
-/** Put an event in exactly these groups (taking it out of any others). */
+/** Put an event in exactly these chapters and themes (taking it out of any others); its home stays while it is among them. */
 export function setEventGroups(world: World, eventId: string, groupIds: string[]): CommandResult {
   const ev = world.get('event', eventId);
   if (!ev || isBaseEvent(ev.id)) throw new Error('Choose an event first.');
-  for (const g of groupIds) if (!world.get('event_group', g)) throw new Error('That group no longer exists.');
-  const want = new Set(groupIds);
-  return run(world, `Change the groups of "${ev.name}"`, (tx) => {
+  for (const g of groupIds) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.');
+  const want = new Set(groupIds), home = homeChapter(world, eventId);
+  return run(world, `Change the chapters of "${ev.name}"`, (tx) => {
     for (const m of world.all('event_group_member').filter((x) => x.event_id === eventId)) if (!want.has(m.group_id)) tx.remove('event_group_member', m.id);
     for (const g of want) insertMember(tx, g, eventId);
+    if (home && want.has(home) && homeChapter(world, eventId) !== home) sayHome(tx, eventId, home);
   });
 }
 
-/** Add many events to one event group (one undo step); events already in it are left as they are. */
+/** Add many events to one chapter or theme (one undo step); events already in it are left as they are, and a home stays a home. */
 export function addEventsToGroup(world: World, eventIds: string[], groupId: string): CommandResult {
   const g = world.get('event_group', groupId);
-  if (!g) throw new Error('That group no longer exists.');
+  if (!g) throw new Error('That chapter no longer exists.');
   return run(world, `Add to "${g.name}"`, (tx) => {
-    for (const id of eventIds) if (!isBaseEvent(id) && world.get('event', id)) insertMember(tx, groupId, id);
+    const place = new Map(chapterTree(world).map((n, i) => [n.id, i])), ids = eventIds.filter((id) => !isBaseEvent(id) && world.get('event', id)), homes = new Map(ids.map((id) => [id, homeChapter(world, id)]));
+    for (const id of ids) {
+      const home = homes.get(id);
+      insertMember(tx, groupId, id);
+      // (Shown in one that comes before its home: its home is said, so that it stays.)
+      if (home && !isTheme(g) && place.get(groupId)! < place.get(home)!) tx.patch('event_group_member', `${home}|${id}`, { home: 1 });
+    }
   });
 }
 
-/** The groups an event belongs to, in display order. */
-export function groupsOfEvent(world: World, eventId: string): string[] {
-  return eventGroupIndex(world).get(eventId) ?? [];
-}
-
-/** The groups of every event that is in any (in the groups' order), kept until groups or memberships change. */
-const groupIndexes = new WeakMap<World, { key: string; index: Map<string, string[]> }>();
-function eventGroupIndex(world: World): Map<string, string[]> {
-  const key = `${world.tableRevision('event_group')}|${world.tableRevision('event_group_member')}`;
-  let kept = groupIndexes.get(world);
-  if (!kept || kept.key !== key) {
-    const order = new Map(world.rows('event_group').map((g) => [g.id, g.sort_order]));
-    const index = new Map<string, string[]>();
-    for (const m of world.rows('event_group_member')) {
-      const l = index.get(m.event_id);
-      if (l) l.push(m.group_id); else index.set(m.event_id, [m.group_id]);
-    }
-    for (const l of index.values()) l.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-    groupIndexes.set(world, (kept = { key, index }));
-  }
-  return kept.index;
-}
+/** The chapters and themes an event is in, in their order. */
+export const groupsOfEvent = (world: World, eventId: string): string[] => chaptersOfEvent(world, eventId);
 
 /**
- * Whether an event is shown under a group filter: null shows every event; otherwise the event shows
- * if it is in a chosen group, or if it is in no group and 'ungrouped' is chosen.
+ * Whether an event is shown under a choice of chapters: null shows every event; otherwise the event shows if it is in
+ * one of them, or if it is in no chapter and 'ungrouped' is chosen.
  */
-export function eventShown(world: World, eventId: string, filter: Set<string> | null): boolean {
+export function eventShown(world: World, eventId: string, filter: ReadonlySet<string> | null): boolean {
   if (!filter) return true;
-  const groups = eventGroupIndex(world).get(eventId);
-  if (!groups || !groups.length) return filter.has(UNGROUPED);
-  return groups.some((g) => filter.has(g));
+  return chaptersOfEvent(world, eventId).some((g) => filter.has(g)) || (filter.has(UNGROUPED) && !homeChapter(world, eventId));
 }
-export const UNGROUPED = '__ungrouped';
+export const UNGROUPED = UNSORTED;
 
 // ---------------------------------------------------------------- today's countries
 
@@ -4439,7 +4512,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style, wears: base.wears } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;

@@ -5,8 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { planDisaster, DISASTERS, defaultLook, oldLook, lookChecked, strikeLook, strikeLookAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
-import { appearanceChecked, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, yieldText, SIGN_SIZE, STRIKE_SECONDS } from '../src/domain/disaster-looks.ts';
+import { planDisaster, DISASTERS, defaultLook, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
+import { appearanceChecked, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
 import { disasterThings, disasterAt, strikesOn, burntKm } from '../src/domain/disaster-things.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
 
@@ -197,7 +197,141 @@ test('the seconds of the Realistic look and each strike\'s lot: the same wheneve
   assert.equal(signSize(undefined, 1000), SIGN_SIZE);
   assert.ok(signSize(undefined, 15) < signSize(undefined, 1000) && signSize(undefined, 50000) > SIGN_SIZE && signSize(undefined, 50000) <= 2.1 * SIGN_SIZE);
   assert.equal(signSize({ size: 40, byYield: false }, 15), 40);
-  assert.deepEqual(signArrival(Infinity), { scale: 1, glow: 1, ring: null });
+  assert.deepEqual(signArrival(Infinity), { scale: 1, glow: 1, ring: null, alpha: 1, lift: 0, shift: null, waves: null, flash: null });
   assert.ok(signArrival(0.05).scale < 1 && signArrival(0.3).ring && signArrival(2).ring === null);
   assert.deepEqual([yieldText(15), yieldText(1000), yieldText(1500), yieldText(50000), yieldText(0.01)], ['15 kt', '1 Mt', '1.5 Mt', '50 Mt', '0.01 kt']);
+});
+
+// ---- D13003: the settings of how a look plays.
+
+test('with no setting of how it plays chosen, a sign comes and a strike plays exactly as before them (the arithmetic of D13001, copied here)', () => {
+  const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); }, lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  // (The two functions as they stood before D13003.)
+  const signBefore = (sec: number) => {
+    if (!(sec >= 0) || !Number.isFinite(sec) || sec >= 1.2) return { scale: 1, glow: 1, ring: null };
+    const k = smooth(sec / 0.32), f = sec / 0.9;
+    return { scale: 0.55 + 0.45 * k + 0.12 * Math.sin(Math.PI * clamp(sec / 0.5)) * (1 - clamp(sec / 0.5)), glow: 1 + 1.6 * (1 - smooth(sec / 1.2)), ring: f < 1 ? { radius: lerp(0.6, 3.2, Math.sqrt(f)), alpha: 0.8 * (1 - f) ** 1.6 } : null };
+  };
+  const momentBefore = (sec: number, lot: { pace: number; reach: number; stretch: number }) => {
+    if (!(sec >= 0)) return { flash: null, fireball: null, shock: null, cloud: null, ground: 0, fires: 0 };
+    const t = sec * lot.pace;
+    if (!Number.isFinite(t) || t >= 20) return { flash: null, fireball: null, shock: null, cloud: null, ground: 1, fires: 1 };
+    let cloud: unknown = null;
+    if (t > 1.5) {
+      const grow = smooth((t - 1.5) / 4.5), fade = 1 - smooth((t - 10) / 10);
+      if (fade > 0.01) cloud = { alpha: fade * clamp(grow * 1.6), radius: lerp(1.1, lot.reach, grow), drift: 0.25 * Math.max(0, t - 6), stretch: 1 + 0.45 * lot.stretch * clamp((t - 4) / 8), shadow: 0.4 * fade * grow };
+    }
+    const shockF = (t - 0.3) / 3.7;
+    return {
+      flash: t < 0.5 ? { alpha: (1 - t / 0.5) ** 1.3, radius: lerp(6, 15, t / 0.5) } : null,
+      fireball: t < 3.2 ? { alpha: (1 - t / 3.2) ** 0.8, radius: lerp(0.5, 1.25, Math.sqrt(t / 3.2)) } : null,
+      shock: t > 0.3 && t < 4 ? { alpha: 0.75 * (1 - shockF) ** 1.5, radius: lerp(1.2, 14, Math.sqrt(shockF)), width: 0.22 * (1 - 0.5 * shockF) } : null,
+      cloud, ground: clamp((t - 0.4) / 2), fires: clamp((t - 1.2) / 2),
+    };
+  };
+  const secs = [-1, 0, NaN, Infinity];
+  for (let i = 1; i <= 600; i++) secs.push(i * 0.0471);
+  // A look with only the settings of before is one with none of the new ones.
+  for (const style of [undefined, {}, { sign: 'cloud', size: 40, colour: '#ff0000', stays: 7, byYield: false, yieldText: false, trueSize: true, ringNames: false }] as LookStyle[]) {
+    for (const sec of secs) {
+      const now = signArrival(sec, style, 0.37), was = signBefore(sec);
+      assert.deepEqual([now.scale, now.glow, now.ring], [was.scale, was.glow, was.ring], `a sign at ${sec} s`);
+      assert.deepEqual([now.alpha, now.lift, now.shift, now.flash, now.waves?.length ?? (was.ring ? -1 : 0)], [1, 0, null, null, was.ring ? 1 : 0]);
+      for (const seed of [1, 77, 4242]) { const lot = strikeLot(seed); assert.deepEqual(strikeMoment(sec, lot, style), momentBefore(sec, lot), `a strike at ${sec} s`); }
+    }
+    assert.equal(playLength(style), STRIKE_SECONDS);
+    assert.equal(arrivalSeconds(style), 1.2);
+  }
+  // And such a look is stored as before: not one key more.
+  assert.deepEqual(Object.keys(appearanceChecked({ appearance: 'symbol', style: { arrive: 'grow', arriveSeconds: 0.32, shake: 0, waves: 1, waveReach: 1.6, flash: 0, glow: 1, disc: true, faint: 1, playSeconds: 20, parts: { flash: 1, cloud: 1 }, fireColour: '#FF8219', cloudColour: '#ffffff', larger: 1, ringsShown: { light: true }, ringColours: { light: '#7FB5E6', fireball: '#f5d547' }, ringWidth: 1.5, ringTint: 1, ringSeconds: 0.5 } })), ['appearance'], 'every setting at its usual value: nothing stored');
+});
+
+test('the settings of how a look plays are checked, kept only where they differ, and changed name by name', () => {
+  const st = appearanceChecked({ appearance: 'symbol', style: { arrive: 'drop', arriveSeconds: 99, shake: 2, waves: 3.4, waveReach: 0.1, waveColour: '#00FF00', flash: 0.5, glow: 5, disc: false, faint: 0.01, image: 'sign.png', playSeconds: 1, parts: { flash: 0, cloud: 9, nothing: 1 }, fireColour: '#3366ff', cloudColour: 'grey', larger: 50, ringsShown: { burns: false, heavy: 'no' }, ringColours: { light: '#112233', burns: 'red' }, ringWidth: 40, ringTint: 9, ringSeconds: 99 } }).style!;
+  assert.deepEqual(st, { arrive: 'drop', arriveSeconds: 5, shake: 1, waves: 3, waveReach: 0.5, waveColour: '#00ff00', flash: 0.5, glow: 2, disc: false, faint: 0.15, image: 'sign.png', playSeconds: 4, parts: { flash: 0, cloud: 2 }, fireColour: '#3366ff', larger: 20, ringsShown: { burns: false }, ringColours: { light: '#112233' }, ringWidth: 5, ringTint: 3, ringSeconds: 10 });
+  for (const bad of ['../secret.png', 'a/b.png', 'data:image/png;base64,xx', '', 7]) assert.equal(appearanceChecked({ appearance: 'symbol', style: { image: bad } }).style, undefined, `not a picture of the project: ${bad}`);
+  assert.equal(appearanceChecked({ appearance: 'symbol', style: { arrive: 'explode' } }).style, undefined);
+  // Changed name by name: one part switched off leaves the others; back to usual drops it; the last one gone drops the list.
+  const a = strikeLookAfter({ kind: 'nuclear', look: strikeLook(staged, 'realistic', undefined, { parts: { flash: 0, cloud: 0.5 }, larger: 3 }) }, { style: { parts: { fires: 0 } } });
+  assert.deepEqual(a.style, { parts: { flash: 0, cloud: 0.5, fires: 0 }, larger: 3 });
+  const b = strikeLookAfter({ kind: 'nuclear', look: a }, { style: { parts: { flash: undefined, cloud: undefined, fires: undefined }, larger: undefined } });
+  assert.equal(b.style, undefined);
+  const c = strikeLookAfter({ kind: 'nuclear', look: strikeLook(staged, 'rings', undefined, { ringColours: { light: '#112233' } }) }, { style: { ringColours: { heavy: '#445566' }, ringsShown: { burns: false } } });
+  assert.deepEqual(c.style, { ringsShown: { burns: false }, ringColours: { light: '#112233', heavy: '#445566' } });
+  assert.deepEqual(styleAfter({ size: 40, parts: { flash: 0 } }, { size: undefined, parts: { cloud: 0 } }), { size: undefined, parts: { flash: 0, cloud: 0 } });
+});
+
+test('a sign comes as chosen: growing slower, at once, dropping in, fading in, flashing; with waves, a flash, trembling; fainter once it has come', () => {
+  // Slower: the same growth, stretched.
+  assert.equal(signArrival(1, { arriveSeconds: 3.2 }).scale, signArrival(0.1).scale);
+  assert.equal(signArrival(0, { arrive: 'once' }).scale, 1);
+  // Dropping in: above its place, falling ever faster, landed after its seconds; its wave goes out when it lands.
+  const drop = (sec: number) => signArrival(sec, { arrive: 'drop', arriveSeconds: 1 });
+  assert.ok(Math.abs(drop(0).lift - 1.8) < 1e-9 && drop(0).alpha === 0 && drop(0.5).lift > 1.2 && drop(0.9).lift < 0.5 && drop(1).lift === 0);
+  assert.equal(drop(0.9).waves, null);
+  assert.equal(drop(1.2).waves!.length, 1);
+  assert.deepEqual([signArrival(0, { arrive: 'fade', arriveSeconds: 2 }).alpha, signArrival(2, { arrive: 'fade', arriveSeconds: 2 }).alpha], [0, 1]);
+  const blink = [0, 0.16, 0.32].map((sec) => signArrival(sec, { arrive: 'flash' }).glow);
+  assert.ok(blink[0] > 3 && blink[1] < blink[0] && blink[2] > blink[1], 'a blinking glow');
+  // Waves: as many as chosen, one after another, as far as chosen; none.
+  assert.equal(signArrival(0.7, { waves: 3 }).waves!.length, 3);
+  assert.equal(signArrival(0.2, { waves: 3 }).waves!.length, 1);
+  assert.equal(signArrival(0.2, { waves: 0 }).waves, null);
+  assert.equal(signArrival(0.2, { waves: 0 }).ring, null);
+  assert.ok(signArrival(0.89, { waveReach: 4 }).ring!.radius > 7.9, 'a wave runs out to its reach (in half sign widths)');
+  // A flash first; trembling that dies away, each sign its own, the same whenever asked.
+  assert.ok(Math.abs(signArrival(0, { flash: 0.5 }).flash!.alpha - 0.5) < 1e-9);
+  assert.equal(signArrival(0.5, { flash: 0.5 }).flash, null);
+  const sh = signArrival(0.1, { shake: 1 }, 0.2).shift!, sh2 = signArrival(0.1, { shake: 1 }, 0.7).shift!;
+  assert.ok(Math.hypot(...sh) > 0.01 && Math.hypot(...sh) <= 0.16 && (sh[0] !== sh2[0] || sh[1] !== sh2[1]));
+  assert.deepEqual(signArrival(0.1, { shake: 1 }, 0.2).shift, sh);
+  assert.equal(signArrival(0.8, { shake: 1 }).shift, null);
+  // Fainter once it has come: whole while it comes, then what is left of it, also where no clock runs.
+  const faint = { faint: 0.4 };
+  assert.equal(signArrival(0.5, faint).alpha, 1);
+  assert.ok(Math.abs(signArrival(arrivalSeconds(faint), faint).alpha - 0.4) < 1e-9 && signArrival(Infinity, faint).alpha === 0.4 && arrivalSeconds(faint) === 2);
+  // A look that comes for longer plays for longer.
+  assert.ok(arrivalSeconds({ arrive: 'drop', arriveSeconds: 5, waves: 5 }) > 7);
+});
+
+test('the Realistic look plays as long as chosen, each part as strong as chosen; off is not there', () => {
+  const lot = strikeLot(9);
+  // Twice as long: the same picture at twice the seconds.
+  assert.deepEqual(strikeMoment(8, lot, { playSeconds: 40 }), strikeMoment(4, lot));
+  assert.equal(playLength({ playSeconds: 40 }), 2 * STRIKE_SECONDS);
+  assert.equal(strikeMoment(20 / lot.pace + 0.1, lot, { playSeconds: 40 }).cloud !== null, true, 'still playing where the usual one has ended');
+  // Parts off: not there, while it plays and after; the others as they were.
+  const off = { parts: { flash: 0, fireball: 0, shock: 0, cloud: 0, ground: 0, fires: 0 } };
+  for (const sec of [0.1, 1, 3, 8, Infinity]) assert.deepEqual(strikeMoment(sec, lot, off), { flash: null, fireball: null, shock: null, cloud: null, ground: 0, fires: 0 });
+  const some = strikeMoment(0.2, lot, { parts: { flash: 0 } }), usual = strikeMoment(0.2, lot);
+  assert.deepEqual([some.flash, some.fireball], [null, usual.fireball]);
+  // Stronger: brighter and a little larger; weaker: fainter, the same size.
+  const strong = strikeMoment(1, lot, { parts: { fireball: 2, cloud: 0.5 } }), u1 = strikeMoment(1, lot);
+  assert.ok(Math.abs(strong.fireball!.alpha - 2 * u1.fireball!.alpha) < 1e-9 && Math.abs(strong.fireball!.radius - 1.3 * u1.fireball!.radius) < 1e-9);
+  const weak = strikeMoment(8, lot, { parts: { cloud: 0.5 } }), u8 = strikeMoment(8, lot);
+  assert.ok(Math.abs(weak.cloud!.alpha - 0.5 * u8.cloud!.alpha) < 1e-9 && weak.cloud!.radius === u8.cloud!.radius);
+  assert.deepEqual([strikeMoment(Infinity, lot, { parts: { ground: 0.5, fires: 2 } }).ground, strikeMoment(Infinity, lot, { parts: { ground: 0.5, fires: 2 } }).fires], [0.5, 2]);
+});
+
+test("a named look's mark is let through where a look is checked, and handed on when a look is changed", async () => {
+  assert.equal(appearanceChecked({ appearance: 'symbol', wears: 'look:abc' }).wears, 'look:abc');
+  assert.equal(appearanceChecked({ wears: 'look:abc' }).wears, undefined, 'no look named: nothing');
+  assert.equal(appearanceChecked({ appearance: 'symbol', wears: 7 }).wears, undefined);
+  assert.equal(lookChecked({ ...staged, appearance: 'rings', wears: 'look:abc' })!.wears, 'look:abc');
+  assert.equal(strikeLook(staged, 'symbol', undefined, undefined, 'look:abc').wears, 'look:abc');
+  const { world, cmd, invertDiffs, spaceId, t } = await project();
+  cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, at: [5, 45], t, seed: 3, look: strikeLook(staged) });
+  const id = [...disasterThings(world).values()].at(-1)!.id, look = () => disasterThings(world).get(id)!.look!;
+  assert.equal(look().wears, undefined);
+  const worn = cmd.setDisasterLooks(world, [id], { appearance: 'realistic', style: { larger: 4, parts: { cloud: 0 } }, wears: 'look:abc' });
+  assert.deepEqual([look().appearance, look().style, look().wears], ['realistic', { parts: { cloud: 0 }, larger: 4 }, 'look:abc']);
+  // Another change keeps the mark (the Looks page's store says whether it still fits); its size changed keeps it; null takes it off.
+  cmd.setDisasterLooks(world, [id], { style: { larger: 2 } });
+  cmd.updateDisaster(world, id, { size: 300 });
+  assert.deepEqual([look().style, look().wears], [{ parts: { cloud: 0 }, larger: 2 }, 'look:abc']);
+  cmd.setDisasterLooks(world, [id], { wears: null });
+  assert.equal(look().wears, undefined);
+  cmd.setDisasterLooks(world, [id], { wears: 'look:def' });
+  assert.equal(look().wears, 'look:def');
+  world.applyDiffs(invertDiffs(worn.diffs));
 });

@@ -40,8 +40,48 @@ const isSign = (v: unknown): v is StrikeSign => STRIKE_SIGNS.some((s) => s.id ==
  * how many days the look stays on the map after it strikes (absent: for good); `yieldText` false: no yield under the
  * sign; `trueSize`: never drawn larger than it is (far out it may then be too small to see); `ringNames` false: the
  * rings without their names.
+ *
+ * How it plays (D13003; all absent: as before them). **Symbol**: `arrive` how the sign comes (usual: it grows) in
+ * `arriveSeconds`; `shake` how hard it trembles as it comes (0 to 1; usual none); `waves` how many rings run out from it
+ * (usual one), `waveReach` how far (sign widths), `waveColour` (usual: the sign's); `flash` a white flash first (0 to 1;
+ * usual none); `glow` its glow's strength (0 to 2; usual 1); `disc` false: the mark alone, without its dark disc;
+ * `faint` how much of it is left once it has come (usual all); `image` the user's own picture as the sign (a picture of
+ * the project). **Realistic**: `playSeconds` how long the whole play lasts on the screen (usual 20); `parts` each
+ * part's strength (0: off; usual 1; to 2); `fireColour`, `cloudColour`; `larger` so many times larger than life.
+ * **Rings**: `ringsShown` (false: that ring left out), `ringColours`, `ringWidth` the line's (design pixels),
+ * `ringTint` the tint's strength (0 to 3; usual 1), `ringSeconds` in how long they run out from the middle.
  */
-export interface LookStyle { sign?: StrikeSign; size?: number; byYield?: false; colour?: string; stays?: number; yieldText?: false; trueSize?: true; ringNames?: false }
+export interface LookStyle {
+  sign?: StrikeSign; size?: number; byYield?: false; colour?: string; stays?: number; yieldText?: false; trueSize?: true; ringNames?: false;
+  arrive?: Exclude<SignArrive, 'grow'>; arriveSeconds?: number; shake?: number; waves?: number; waveReach?: number; waveColour?: string; flash?: number; glow?: number; disc?: false; faint?: number; image?: string;
+  playSeconds?: number; parts?: Partial<Record<RealPart, number>>; fireColour?: string; cloudColour?: string; larger?: number;
+  ringsShown?: Partial<Record<RingKey, false>>; ringColours?: Partial<Record<RingKey, string>>; ringWidth?: number; ringTint?: number; ringSeconds?: number;
+}
+/** How a sign comes. */
+export type SignArrive = 'grow' | 'once' | 'drop' | 'fade' | 'flash';
+export const SIGN_ARRIVES: Array<{ id: SignArrive; name: string; about: string }> = [
+  { id: 'grow', name: 'Grows', about: 'It grows to its size' }, { id: 'once', name: 'At once', about: 'It is there at once' }, { id: 'drop', name: 'Drops in', about: 'It falls into its place from above' },
+  { id: 'fade', name: 'Fades in', about: 'It comes out of nothing' }, { id: 'flash', name: 'Flashes', about: 'It is there at once and blinks brightly three times' },
+];
+/** The usual values of how a look plays, and the range of each (least, most). */
+export const ARRIVE_SECONDS = 0.32, ARRIVE_SECONDS_RANGE: [number, number] = [0.1, 5];
+export const WAVES = 1, WAVES_MOST = 5, WAVE_REACH = 1.6, WAVE_REACH_RANGE: [number, number] = [0.5, 8];
+export const GLOW_MOST = 2, FAINT_LEAST = 0.15;
+export const PLAY_SECONDS = 20, PLAY_SECONDS_RANGE: [number, number] = [4, 90];
+export const PART_MOST = 2, LARGER_MOST = 20;
+export const RING_WIDTH = 1.5, RING_WIDTH_RANGE: [number, number] = [0.5, 5], RING_TINT_MOST = 3, RING_SECONDS = 0.5, RING_SECONDS_MOST = 10;
+/** The parts of the Realistic look, in the order they play. */
+export type RealPart = 'flash' | 'fireball' | 'shock' | 'cloud' | 'ground' | 'fires';
+export const REAL_PARTS: Array<{ id: RealPart; name: string }> = [
+  { id: 'flash', name: 'Flash' }, { id: 'fireball', name: 'Fireball' }, { id: 'shock', name: 'Shock wave' }, { id: 'cloud', name: 'Cloud' }, { id: 'ground', name: 'Burnt ground' }, { id: 'fires', name: 'Fires' },
+];
+/** The rings of the Rings look, from the outermost in, each with its usual colour (those of `nuclearRings`). */
+export type RingKey = 'light' | 'burns' | 'houses' | 'heavy' | 'fireball';
+export const RINGS: Array<{ id: RingKey; name: string; colour: string }> = [
+  { id: 'light', name: 'Light damage', colour: '#7fb5e6' }, { id: 'burns', name: 'Burns', colour: '#f39c34' }, { id: 'houses', name: 'Houses fall', colour: '#c9c9c9' }, { id: 'heavy', name: 'Heavy damage', colour: '#e0453a' }, { id: 'fireball', name: 'Fireball', colour: '#f5d547' },
+];
+/** The usual colours of the Realistic look's fireball and cloud (what the colour pickers start from). */
+export const FIRE_COLOUR = '#ff8219', CLOUD_COLOUR = '#ffffff';
 export const SIGN_SIZE = 28;
 export const SIGN_SIZES: [number, number] = [12, 72];
 export const SIGN_COLOUR = '#ffd23c';
@@ -49,7 +89,7 @@ export const SIGN_COLOUR = '#ffd23c';
 export const STAYS: Array<[number | null, string]> = [[null, 'for good'], [3652.5, 'ten years'], [365.25, 'a year'], [30.44, 'a month'], [7, 'a week'], [1, 'a day']];
 
 /** A look's part of a stored look, checked: nothing for a disaster kept from before (no look named). */
-export function appearanceChecked(o: Record<string, unknown>): { appearance?: Appearance; extras?: LookExtras; style?: LookStyle } {
+export function appearanceChecked(o: Record<string, unknown>): { appearance?: Appearance; extras?: LookExtras; style?: LookStyle; wears?: string } {
   if (!isAppearance(o.appearance)) return {};
   const e = (o.extras && typeof o.extras === 'object' ? o.extras : {}) as Record<string, unknown>, s = (o.style && typeof o.style === 'object' ? o.style : {}) as Record<string, unknown>;
   const extras: LookExtras = {};
@@ -63,7 +103,44 @@ export function appearanceChecked(o: Record<string, unknown>): { appearance?: Ap
   if (s.yieldText === false) style.yieldText = false;
   if (s.trueSize === true) style.trueSize = true;
   if (s.ringNames === false) style.ringNames = false;
-  return { appearance: o.appearance, ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}) };
+  // (D13003) How it plays: each kept only where it is not its usual value.
+  const num = (v: unknown, usual: number, least: number, most: number, step = 0.01): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+    const x = Math.round(Math.max(least, Math.min(most, v)) / step) * step, r = Number(x.toFixed(4));
+    return r === usual ? undefined : r;
+  };
+  const colour = (v: unknown, usual?: string): string | undefined => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && v.toLowerCase() !== usual ? v.toLowerCase() : undefined);
+  const put = <K extends keyof LookStyle>(k: K, v: LookStyle[K] | undefined) => { if (v !== undefined) style[k] = v; };
+  if (s.arrive !== 'grow' && SIGN_ARRIVES.some((a) => a.id === s.arrive)) style.arrive = s.arrive as LookStyle['arrive'];
+  put('arriveSeconds', num(s.arriveSeconds, ARRIVE_SECONDS, ...ARRIVE_SECONDS_RANGE));
+  put('shake', num(s.shake, 0, 0, 1));
+  put('waves', num(s.waves, WAVES, 0, WAVES_MOST, 1));
+  put('waveReach', num(s.waveReach, WAVE_REACH, ...WAVE_REACH_RANGE, 0.1));
+  put('waveColour', colour(s.waveColour));
+  put('flash', num(s.flash, 0, 0, 1));
+  put('glow', num(s.glow, 1, 0, GLOW_MOST));
+  if (s.disc === false) style.disc = false;
+  put('faint', num(s.faint, 1, FAINT_LEAST, 1));
+  if (typeof s.image === 'string' && s.image && s.image.length <= 200 && !/[\\/]|^data:/.test(s.image)) style.image = s.image;
+  put('playSeconds', num(s.playSeconds, PLAY_SECONDS, ...PLAY_SECONDS_RANGE, 0.5));
+  const record = <T,>(v: unknown, keys: readonly string[], one: (x: unknown, k: string) => T | undefined): Record<string, T> | undefined => {
+    if (!v || typeof v !== 'object') return undefined;
+    const out: Record<string, T> = {};
+    for (const k of keys) { const x = one((v as Record<string, unknown>)[k], k); if (x !== undefined) out[k] = x; }
+    return Object.keys(out).length ? out : undefined;
+  };
+  put('parts', record(s.parts, REAL_PARTS.map((p) => p.id), (x) => num(x, 1, 0, PART_MOST)));
+  put('fireColour', colour(s.fireColour, FIRE_COLOUR));
+  put('cloudColour', colour(s.cloudColour, CLOUD_COLOUR));
+  put('larger', num(s.larger, 1, 1, LARGER_MOST, 0.1));
+  put('ringsShown', record(s.ringsShown, RINGS.map((r) => r.id), (x) => (x === false ? false as const : undefined)));
+  put('ringColours', record(s.ringColours, RINGS.map((r) => r.id), (x, k) => colour(x, RINGS.find((r) => r.id === k)!.colour)));
+  put('ringWidth', num(s.ringWidth, RING_WIDTH, ...RING_WIDTH_RANGE, 0.1));
+  put('ringTint', num(s.ringTint, 1, 0, RING_TINT_MOST));
+  put('ringSeconds', num(s.ringSeconds, RING_SECONDS, 0, RING_SECONDS_MOST, 0.1));
+  // (A look with a name: the mark of whose it is, kept by the Looks page's store; nothing here reads it.)
+  const wears = typeof o.wears === 'string' && o.wears && o.wears.length <= 120 ? o.wears : undefined;
+  return { appearance: o.appearance, ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
 }
 
 /** A yield in words ("1 Mt", "150 kt"). */
@@ -120,8 +197,16 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** Seconds on the screen after which a strike's Realistic look shows only what stays (at the slowest pace). */
+/** Seconds on the screen after which a strike's Realistic look shows only what stays (at the slowest pace, at its usual length). */
 export const STRIKE_SECONDS = 26;
+/** How long a look plays on the screen, seconds: the Realistic look's whole play at the slowest pace (longer or shorter as chosen), or a sign's coming. */
+export function playLength(style?: LookStyle): number {
+  return Math.max(STRIKE_SECONDS * ((style?.playSeconds ?? PLAY_SECONDS) / PLAY_SECONDS), arrivalSeconds(style));
+}
+
+/** A part's strength (0: off; usual 1), and how much larger a part stronger than usual is drawn. */
+export const partOf = (style: LookStyle | undefined, part: RealPart) => style?.parts?.[part] ?? 1;
+export const partSize = (strength: number) => (strength > 1 ? 1 + 0.3 * (strength - 1) : 1);
 
 /**
  * The Realistic look of a strike `sec` seconds on the screen after it struck (at its own pace): each part's share
@@ -129,40 +214,91 @@ export const STRIKE_SECONDS = 26;
  * fireball: white through yellow and orange to dark red, gone by 3 s. The shock wave: a thin ring running out once, as
  * far as windows break, gone by 4 s. The cloud from above: rising from 1.5 s, full at 6 s, drifting and thinning from
  * 10 s, gone by 20 s. The burnt ground comes in under them and stays; its fires light up after a second. Past the end
- * (and where no clock runs: `sec` infinite) only what stays is left.
+ * (and where no clock runs: `sec` infinite) only what stays is left. With a `style` (D13003): the whole play in
+ * `playSeconds` instead of 20; each part as strong as chosen (off at 0: not there; stronger than usual: brighter and
+ * a little larger).
  */
 export interface StrikeMoment {
   flash: { alpha: number; radius: number } | null;
   fireball: { alpha: number; radius: number } | null;
   shock: { alpha: number; radius: number; width: number } | null;
   cloud: { alpha: number; radius: number; drift: number; stretch: number; shadow: number } | null;
-  /** The burnt ground and its fires: how far they have come in (1 once there). */
+  /** The burnt ground and its fires: how far they have come in (1 once there; times their strength where one is chosen). */
   ground: number; fires: number;
 }
-export function strikeMoment(sec: number, lot: Pick<StrikeLot, 'pace' | 'reach' | 'stretch'>): StrikeMoment {
+export function strikeMoment(sec: number, lot: Pick<StrikeLot, 'pace' | 'reach' | 'stretch'>, style?: LookStyle): StrikeMoment {
+  const p = style?.parts, sFlash = p?.flash ?? 1, sFire = p?.fireball ?? 1, sShock = p?.shock ?? 1, sCloud = p?.cloud ?? 1, sGround = p?.ground ?? 1, sFires = p?.fires ?? 1;
   if (!(sec >= 0)) return { flash: null, fireball: null, shock: null, cloud: null, ground: 0, fires: 0 };
-  const t = sec * lot.pace;
-  if (!Number.isFinite(t) || t >= 20) return { flash: null, fireball: null, shock: null, cloud: null, ground: 1, fires: 1 };
+  const t = sec * lot.pace * (style?.playSeconds ? PLAY_SECONDS / style.playSeconds : 1);
+  if (!Number.isFinite(t) || t >= 20) return { flash: null, fireball: null, shock: null, cloud: null, ground: sGround, fires: sFires };
   let cloud: StrikeMoment['cloud'] = null;
-  if (t > 1.5) {
+  if (t > 1.5 && sCloud > 0) {
     const grow = smooth((t - 1.5) / 4.5), fade = 1 - smooth((t - 10) / 10);
-    if (fade > 0.01) cloud = { alpha: fade * clamp(grow * 1.6), radius: lerp(1.1, lot.reach, grow), drift: 0.25 * Math.max(0, t - 6), stretch: 1 + 0.45 * lot.stretch * clamp((t - 4) / 8), shadow: 0.4 * fade * grow };
+    if (fade > 0.01) cloud = { alpha: fade * clamp(grow * 1.6) * sCloud, radius: lerp(1.1, lot.reach, grow) * partSize(sCloud), drift: 0.25 * Math.max(0, t - 6), stretch: 1 + 0.45 * lot.stretch * clamp((t - 4) / 8), shadow: 0.4 * fade * grow * Math.min(1, sCloud) };
   }
   const shockF = (t - 0.3) / 3.7;
   return {
-    flash: t < 0.5 ? { alpha: (1 - t / 0.5) ** 1.3, radius: lerp(6, 15, t / 0.5) } : null,
-    fireball: t < 3.2 ? { alpha: (1 - t / 3.2) ** 0.8, radius: lerp(0.5, 1.25, Math.sqrt(t / 3.2)) } : null,
-    shock: t > 0.3 && t < 4 ? { alpha: 0.75 * (1 - shockF) ** 1.5, radius: lerp(1.2, 14, Math.sqrt(shockF)), width: 0.22 * (1 - 0.5 * shockF) } : null,
-    cloud, ground: clamp((t - 0.4) / 2), fires: clamp((t - 1.2) / 2),
+    flash: t < 0.5 && sFlash > 0 ? { alpha: (1 - t / 0.5) ** 1.3 * sFlash, radius: lerp(6, 15, t / 0.5) * partSize(sFlash) } : null,
+    fireball: t < 3.2 && sFire > 0 ? { alpha: (1 - t / 3.2) ** 0.8 * sFire, radius: lerp(0.5, 1.25, Math.sqrt(t / 3.2)) * partSize(sFire) } : null,
+    shock: t > 0.3 && t < 4 && sShock > 0 ? { alpha: 0.75 * (1 - shockF) ** 1.5 * sShock, radius: lerp(1.2, 14, Math.sqrt(shockF)), width: 0.22 * (1 - 0.5 * shockF) * partSize(sShock) } : null,
+    cloud, ground: clamp((t - 0.4) / 2) * sGround, fires: clamp((t - 1.2) / 2) * sFires,
   };
 }
 
 /**
  * A sign arriving, `sec` seconds on the screen after its strike: it grows to its size in a third of a second, with a
  * ring running out from it and its glow brighter for a second. Where no clock runs (`sec` infinite): the sign as it stays.
+ *
+ * With a `style` (D13003) it comes as chosen, in `arriveSeconds`: growing (the usual), at once, dropping in from above
+ * (`lift`: how far above its place it still is, in sign widths), fading in (`alpha`), or at once and blinking three
+ * times; trembling as it comes (`shift`, sign widths; `phase`, 0 to 1, from its own lot, so no two tremble alike);
+ * with so many waves running out so far (`waves`, radii in half sign widths; `ring` is the first), a white flash first
+ * (`flash`: its share and width in sign widths), and fainter once it has come (`alpha`). What lands (a sign dropping
+ * in) sends its waves, flash and trembling out when it lands.
  */
-export function signArrival(sec: number): { scale: number; glow: number; ring: { radius: number; alpha: number } | null } {
-  if (!(sec >= 0) || !Number.isFinite(sec) || sec >= 1.2) return { scale: 1, glow: 1, ring: null };
-  const k = smooth(sec / 0.32), f = sec / 0.9;
-  return { scale: 0.55 + 0.45 * k + 0.12 * Math.sin(Math.PI * clamp(sec / 0.5)) * (1 - clamp(sec / 0.5)), glow: 1 + 1.6 * (1 - smooth(sec / 1.2)), ring: f < 1 ? { radius: lerp(0.6, 3.2, Math.sqrt(f)), alpha: 0.8 * (1 - f) ** 1.6 } : null };
+export interface SignMoment { scale: number; glow: number; ring: { radius: number; alpha: number } | null; alpha: number; lift: number; shift: [number, number] | null; waves: Array<{ radius: number; alpha: number }> | null; flash: { alpha: number; size: number } | null }
+/** When a sign has come to its place, seconds (one dropping in: when it lands; else at once). */
+const landsAt = (style?: LookStyle) => (style?.arrive === 'drop' ? style.arriveSeconds ?? ARRIVE_SECONDS : 0);
+/** Seconds on the screen after which a sign shows only as it stays. */
+export function arrivalSeconds(style?: LookStyle): number {
+  if (!style) return 1.2;
+  const T = style.arriveSeconds ?? ARRIVE_SECONDS, land = landsAt(style), waves = style.waves ?? WAVES;
+  const own = style.arrive === 'flash' ? Math.max(0.6, 3 * T) : style.arrive === undefined ? T * (0.5 / ARRIVE_SECONDS) : T;
+  const end = Math.max(land + 1.2, own, waves > 0 ? land + 0.9 + 0.3 * (waves - 1) : 0, style.shake ? land + 0.7 : 0, style.flash ? land + 0.4 : 0);
+  return end + ((style.faint ?? 1) < 1 ? 0.8 : 0);
+}
+export function signArrival(sec: number, style?: LookStyle, phase = 0): SignMoment {
+  const faint = style?.faint ?? 1;
+  if (!(sec >= 0) || !Number.isFinite(sec)) return { scale: 1, glow: 1, ring: null, alpha: faint, lift: 0, shift: null, waves: null, flash: null };
+  const end = arrivalSeconds(style);
+  if (sec >= end) return { scale: 1, glow: 1, ring: null, alpha: faint, lift: 0, shift: null, waves: null, flash: null };
+  const mode: SignArrive = style?.arrive ?? 'grow', T = style?.arriveSeconds ?? ARRIVE_SECONDS, land = landsAt(style), since = sec - land;
+  let scale = 1, alpha = 1, lift = 0, glow = since >= 0 ? 1 + 1.6 * (1 - smooth(since / 1.2)) : 1;
+  if (mode === 'grow') { const s = sec * (ARRIVE_SECONDS / T), k = smooth(s / 0.32); scale = 0.55 + 0.45 * k + 0.12 * Math.sin(Math.PI * clamp(s / 0.5)) * (1 - clamp(s / 0.5)); }
+  else if (mode === 'drop') {
+    // (It falls ever faster, and gives a little as it lands.)
+    const f = clamp(sec / T);
+    lift = 1.8 * (1 - f * f); alpha = smooth(f / 0.25);
+    if (since >= 0) scale = 1 + 0.14 * Math.sin(Math.PI * clamp(since / 0.3)) * (1 - clamp(since / 0.3));
+  } else if (mode === 'fade') alpha = smooth(sec / T);
+  else if (mode === 'flash') {
+    const D = Math.max(0.6, 3 * T), f = clamp(sec / D), blink = (0.5 + 0.5 * Math.cos(2 * Math.PI * 3 * f)) * (1 - f);
+    glow = 1 + 2.2 * blink; scale = 1 + 0.08 * blink;
+  }
+  // Waves running out, one after another, from when it has come.
+  const n = Math.round(style?.waves ?? WAVES), reach = 2 * (style?.waveReach ?? WAVE_REACH);
+  let waves: SignMoment['waves'] = null;
+  for (let i = 0; i < n; i++) {
+    const f = (since - 0.3 * i) / 0.9;
+    if (f >= 0 && f < 1) (waves ??= []).push({ radius: lerp(0.6, reach, Math.sqrt(f)), alpha: 0.8 * (1 - f) ** 1.6 });
+  }
+  let shift: SignMoment['shift'] = null;
+  if (style?.shake && since >= 0 && since < 0.7) {
+    const u = since / 0.7, amp = 0.16 * style.shake * (1 - u) * (1 - u), ph = 2 * Math.PI * phase;
+    shift = [amp * Math.sin(2 * Math.PI * 9 * u + ph), amp * Math.cos(2 * Math.PI * 7 * u + 1.7 * ph)];
+  }
+  const flash = style?.flash && since >= 0 && since < 0.4 ? { alpha: style.flash * (1 - since / 0.4) ** 1.3, size: 4 + 5 * (since / 0.4) } : null;
+  // (Fainter once it has come: over the last part of its coming.)
+  if (faint < 1) alpha *= lerp(1, faint, smooth((sec - (end - 0.8)) / 0.8));
+  return { scale, glow, ring: waves?.[0] ?? null, alpha, lift, shift, waves, flash };
 }
