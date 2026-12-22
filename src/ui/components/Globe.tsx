@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -15,6 +15,11 @@ import { ResetButton } from '../shell/Reset.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import { Icon } from './Icon.tsx';
 import { useMapBox, useSides } from '../plan/turn.ts';
+import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame } from '../plan/map-hand.ts';
+import { globePicture } from '../plan/picture.ts';
+import { useGuiding } from '../plan/guide.ts';
+import { PlanOnMap } from '../plan/PlanOnMap.tsx';
+import { PlanGuide } from '../plan/PlanGuide.tsx';
 
 const FRAME_MS = 1000 / 60;
 
@@ -132,7 +137,7 @@ export function GlobePanel() {
             {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
             {/* (D548, planets-14) The help line on the first few visits; then behind a small ?. */}
-            {helpFull ? <div className="globe-hint">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help">{moveHelp}</Help>}
+            {helpFull ? <div className="globe-hint plan-away">{moveHelp}</div> : <Help label="How to move round the globe" className="globe-help plan-away">{moveHelp}</Help>}
           </div>
           <div className="globe-hud globe-top-right">
             <div className="globe-presets globe-sheet-buttons plan-away">
@@ -148,6 +153,7 @@ export function GlobePanel() {
       <div className="globe-main">
         <div className="globe-panel" ref={panel} data-testid="globe-panel" data-ready={g.ready ? 'yes' : 'no'} data-kind={st?.kind ?? 'none'} data-drawn={st?.drawn ?? 0} data-world={g.settings.world}>
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
+          {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -179,6 +185,20 @@ export function GlobePanel() {
       {!quiet && <GlobeTimePanel />}
     </div>
   );
+}
+
+/** (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working, where that is asked for. */
+function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: boolean }) {
+  const plan = useSides().on, guide = useGuiding(), on = draws && (plan || guide), seen = useGlobeSeen(on), me = useRef(null);
+  const pic = seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
+  useEffect(() => {
+    if (!on || !plan) return;
+    globeHand({ down: (x, y) => handDown([x, y]), move: (x, y) => handMove([x, y]), up: (x, y) => handUp([x, y]), still: (e, x, y) => handMenu(e, [x, y]), leaves: handLeaves, stops: handStops, cursor: cursorNow });
+    return () => globeHand(null);
+  }, [on, plan]);
+  useLayoutEffect(() => { planFrame(on && plan && pic ? { pic, moves: 'turns' } : null, me); });
+  useEffect(() => () => planFrame(null, me), []);
+  return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><PlanOnMap pic={pic} w={pic.width} h={pic.height} /><PlanGuide pic={pic} w={pic.width} h={pic.height} /></div>;
 }
 
 /**

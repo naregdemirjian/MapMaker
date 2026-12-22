@@ -341,7 +341,7 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | 1 | done, 22 December (D7001) | `step-1/`; `effectsFor` is beside `EFFECTS`, ready for 1b; the rows "Change" and "Look" stand in `panels/look/Head.tsx`, every change goes through `look-edit.ts` |
 | 1b | done, 22 December (D7002) | `step-1b/`; new effects carry `strong: true`; what wears effects: `src/domain/thing-looks.ts`; the list for all: `ThingEffects.tsx`. Left: a city's own name, points squeezed on the round Earth |
 | 2 | done, 22 December (D7003), checked in the app | `step-2/`; the stage for any `Example`: `SampleStage.tsx`, `LoopBar.tsx`, `stage-clock.ts`, slow ones `kept-frames.ts`; looks of changes: `change-look.ts`. Left out: direction, a double front line |
-| 2b | being built, 22 December | |
+| 2b | done, 22 December (D7004) | `step-2b/`; the ground for named looks of any kind: `src/domain/looks-store.ts` (a `LookKind` each); the Library: `LooksLibrary.tsx`, `library-rows.ts`. Left: a number beside Borders, several events at once (step 4), folders (step 5) |
 | 3 | waits for area 12's step 1 | it draws the strikes' looks; this step puts them on the stage (22 December) |
 | 4 | – | |
 | 5 | – | |

@@ -9,29 +9,20 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 
 ## Where things stand
 
-- 22 December 2026: the streams set up. Before them this line planned, and has not built: the tidy-up (D654),
-  the workflow (D656), ideas and the plan (D660; a second draft in hand). The timeline overhaul (D657 to D659) is
-  area 10's to build.
-- 22 December 2026: that second draft is done: **the sketchbook** (D661, `docs/IDEAS_PLAN.md` part 2; to try:
-  `docs/research/ideas/second/try-it.html`). Designed, nothing built; 4 decisions wait for the user. It is to be built
-  before D660's Plan. When built it touches the frame (a paper in every room's corner, the key J) and the start window.
-- 22 December 2026: the user did not want the sketchbook's look nor drawing as its form. **Plan mode** takes its place
-  (D662, `docs/IDEAS_PLAN.md` part 3; to try: `docs/research/ideas/third/try-it.html`): every room's second side, turned
-  over by `\` or a switch at the top right, in the software's own look. Designed, nothing built; 3 decisions wait for the
-  user. When built it touches the frame (top bar, panels, keys), the map view and the start window; its planned events
-  touch the Timeline page, which is area 10's: agree with it first.
-- 22 December 2026, **being built** ("Ok I want you to implement all of them"): the tidy-up (D654), then Plan mode
-  (D662), the workflow (D656), the timeline (D659). **The tidy-up is in** (D663 to D665): sizes, room and colours only from
-  the sets at the top of `src/ui/styles.css`, icons only drawn (`src/ui/components/Icon.tsx`), both held by
-  `test/ui-style.test.ts`; how a button, a field, a section and a form look: the blocks marked D664 and D665 there. The
-  frame changes under every area: take in the joined copy before starting.
-- 22 December 2026: **Plan mode, stages 1 and 2 are in** (D666, D667): the two sides and the notes. What every area must
-  know: a control that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there,
-  where only what is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
+- 22 December 2026, **being built** ("Ok I want you to implement all of them"), in this order: the tidy-up (D654), Plan mode
+  (D662), the workflow (D656), the timeline (D659). The frame changes under every area: take in the joined copy before
+  starting, and join often.
+- **The tidy-up is in** (D663 to D665): sizes, room and colours only from the sets at the top of `src/ui/styles.css`, icons
+  only drawn (`src/ui/components/Icon.tsx`), both held by `test/ui-style.test.ts`; how a button, a field, a section and a
+  form look: the blocks marked D664 and D665 there.
+- **Plan mode is in but for borders on star maps** (D666 to D671; the design: `docs/IDEAS_PLAN.md` part 3; `src/ui/plan/`): the two sides
+  and the turn, the notes, drawing on a note's own map, planned events in rows of their own under the timeline's tracks,
+  a plan put into the project and as a guide while working, writing and arrows on every kind of map and on shots. Next: borders
+  on star maps. What every area must know: a control
+  that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there, where only what
+  is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
   (`src/ui/plan/turn.ts`), so that it stands still at the turn.
-- 22 December 2026: **stage 3 is in** (D668): words, arrows, borders and countries on a note's own map. It touches the map's
-  renderer, the map view, the camera, the parcels and the menus. Next: planned events (4), into the project (5), the other
-  rooms (6).
+- The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for
 

@@ -38,6 +38,27 @@ export function widerSpace<V extends SpaceView>(v: V, room: Room): V {
   return { ...v, width: v.width + left + right, height: v.height + top + bottom, own: { x: left, y: top, w: v.width, h: v.height }, project };
 }
 
+/**
+ * (D671) The place under a point of the picture that is as far in as `by` is (as what the camera circles): on the plane
+ * through it that faces the camera; on a chart, at its height. The same for every kind of view: the stars, a chart, a
+ * galaxy's own picture. (Null: `by` is behind the camera.)
+ */
+export function facingPoint(v: SpaceView, x: number, y: number, by: Vec3 = v.target): Vec3 | null {
+  const d = 1 / v.scale, at = (i: number, j: number): Vec3 => [0, 1, 2].map((n) => by[n] + (v.right[n] * i + v.up[n] * j) * d) as Vec3;
+  const o = v.project(by), a = v.project(at(1, 0)), b = v.project(at(0, 1));
+  if (!o || !a || !b) return null;
+  const ax = a[0] - o[0], ay = a[1] - o[1], bx = b[0] - o[0], byy = b[1] - o[1], k = ax * byy - ay * bx, dx = x - o[0], dy = y - o[1];
+  return at((dx * byy - dy * bx) / k, (ax * dy - ay * dx) / k);
+}
+/** (D671) The place under a point of the picture on the disc itself (the planets' plane, a galaxy's), or null: there is none, or it is further than `reach` from the middle. */
+export function discPoint(v: SpaceView, x: number, y: number, reach: number): Vec3 | null {
+  const f = facingPoint(v, x, y), e = v.eye;
+  if (!f) return null;
+  if (!e || v.chart) return [f[0], f[1], 0];
+  const s = e[2] / (e[2] - f[2]), p: Vec3 = [e[0] + s * (f[0] - e[0]), e[1] + s * (f[1] - e[1]), 0];
+  return s > 0 && Math.hypot(p[0], p[1]) <= reach ? p : null;
+}
+
 /** How far the camera stands from what it circles, in radii of the space shown. */
 export const CAMERA_DISTANCE = 3;
 

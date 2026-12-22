@@ -8,12 +8,13 @@ import { linkOf } from '../domain/links.ts';
 import type { World } from '../world-model/world.ts';
 import { cornerReach, type View } from './camera.ts';
 import { paintRegionNow } from './blocks.ts';
-import { flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
+import { FLAT_TILE, flatOf, flatIn, seaIn, thingsOf, shownThing, standsIn, hasYears, mapYears, radiusOf, roundLength, fieldUnit, formatLength, SHEET_MARGIN, SHEET_TOP, SHEET_BOTTOM, indexWidth, type FlatSettings, type Thing, type FlatLookId } from '../domain/flat.ts';
 import { CHUNK_M, chunksIn, chunksOf, chunkThings, chunkFar, chunkYears, yearBand, headOf, packedCounts, isPackedId } from '../domain/flat-chunks.ts';
 import type { FlatChunkRow } from '../world-model/schema.ts';
-import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, type Heights } from '../domain/flat-ground.ts';
+import { heightsOf, groundIn, contourLines, seaDistance, contourIntervalOf, spotHeights, heightAt, heightScale, strokeEpoch, strokeKept, type Heights } from '../domain/flat-ground.ts';
 import { roadClass, coverOf, buildingClass, nameKind, smoothRoad, riverOutline, isWaterAt, waterIndex, scatterInArea, fieldRows, ringArea, pointInRing, bboxOf, type BBox } from '../domain/flat-things.ts';
 import { myLook } from '../domain/flat-looks.ts';
+import { surfaceField, surfaceAt, gridLines, type SurfaceField } from '../domain/flat-surface.ts';
 import { gridStep } from '../domain/flat-marks.ts';
 import { indexOf, colLetter, type IndexEntry } from '../domain/flat-index.ts';
 import { slopeField, hachuresIn, hachureSpacing, hachureBlur, type SlopeField } from '../domain/flat-hachures.ts';
@@ -185,8 +186,35 @@ function riverToShore(t: Thing, hs: Heights, sea: number): number[] {
   return out;
 }
 
+let fineField: SurfaceField | null = null;
+/** (D8015) The side of a near picture, pixels; and how far apart its height lines are worked out, pixels. */
+const FINE = 256, FINE_STEP = 2;
+type CellBox = [number, number, number, number];
+interface FineLine { level: number; path: Path2D; index: boolean }
+/** A part of the ground for the screen's pixels: `L` its fineness (2^(L/2) pixels a cell), `I`, `J` its place from the map's north-west corner. */
+interface FineTile { L: number; I: number; J: number; canvas: HTMLCanvasElement | OffscreenCanvas | null; made: boolean; /** Pixels of it to draw again. */ dirty: CellBox | null; nodes: Float32Array | null; nodesOld: boolean; lines: Map<number, FineLine[]>; used: number }
+/** The near pictures of one map's ground in one look, kept while the look stays: where the heights change they are drawn again in part. */
+interface FineSet { rest: string; gp: GroundPicture; h: Float32Array; /** (D8017) The finer heights it was drawn from. */ finer: Map<string, Float32Array> | null; liveN: number; wasLive: boolean; interval: number; sea: number; tiles: Map<string, FineTile>; wanted: Set<string>; /** Those just outside the view: made when the view rests. */ ring: Set<string>; drawn: number; timer: ReturnType<typeof setTimeout> | null; L: number; before: number; clock: number; work: ((t: FineTile) => void) | null; told: number }
+const boxJoin = (a: CellBox | null, b: CellBox | null): CellBox | null => (!a || a[0] > a[2] || a[1] > a[3] ? b : !b || b[0] > b[2] || b[1] > b[3] ? a : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+/** The cells in which two grounds of the same size differ (null: none). */
+function differing(a: Float32Array, b: Float32Array, cols: number): CellBox | null {
+  if (a === b || a.length !== b.length) return null;
+  let c0 = Infinity, c1 = -1, r0 = -1, r1 = -1;
+  const rows = a.length / cols;
+  for (let r = 0; r < rows; r++) {
+    const o = r * cols;
+    let lo = -1, hi = -1;
+    for (let c = 0; c < cols; c++) if (a[o + c] !== b[o + c]) { lo = c; break; }
+    if (lo < 0) continue;
+    for (let c = cols - 1; c >= lo; c--) if (a[o + c] !== b[o + c]) { hi = c; break; }
+    if (r0 < 0) r0 = r;
+    r1 = r; if (lo < c0) c0 = lo; if (hi > c1) c1 = hi;
+  }
+  return r0 < 0 ? null : [c0, r0, c1, r1];
+}
+
 /** What the painter keeps between frames, per map. */
-interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
+interface GroundPicture { /** (D8013) A part of it drawn again (a stroke under way). */ repaint?: (box: [number, number, number, number]) => void; liveN?: number; /** (D8015) A part of it for the screen's pixels, seen from near. */ fine?: (dd: Uint8ClampedArray, n: number, X0: number, Y0: number, res: number, sub?: [number, number, number, number] | null) => void; /** The key without the heights': the same look on other heights. */ rest: string; /** How far a changed height changes the picture round it, cells. */ reach: number; /** What it was painted from, kept to hand it on to the next heights in the same look. */ h?: Float32Array; live?: boolean; img?: ImageData; sky?: Float32Array | null; off?: Float32Array | null; key: string; canvas: HTMLCanvasElement | OffscreenCanvas | null; contours: Map<string, Array<{ level: number; path: Path2D; index: boolean; lines: number[][] }>>; spots: Array<{ x: number; y: number; h: number }> | null }
 
 /** The content of a flat map that its pictures depend on (kept pictures are drawn again when it changes). */
 export function flatContentKey(world: World, spaceId: string): string {
@@ -222,6 +250,10 @@ function ghostOf(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
 
 export class FlatPainter {
   private ground = new Map<string, GroundPicture>();
+  private fineSets = new Map<string, FineSet>();
+  private fineScratch: ImageData | null = null;
+  /** (D8015) The near pictures of the last drawing: how many it showed, how many were still to be made, how many it made and in what time. */
+  lastFine = { shown: 0, pending: 0, made: 0, ms: 0, level: 0 };
   private groundKept = new Map<string, GroundPicture>();
   /** (D639) The hachures of the ground drawn: its steep slope, and its strokes by tile (a Path2D of wedges), made as seen. */
   private hach: { key: string; fields: Map<number, SlopeField>; tiles: Map<string, { path: Path2D; used: number }>; stale: Map<string, { path: Path2D; used: number }>; wanted: Map<string, () => void>; timer: ReturnType<typeof setTimeout> | null; clock: number } | null = null;
@@ -575,29 +607,42 @@ export class FlatPainter {
    */
   private groundPicture(world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, hs: Heights, part: 'both' | 'colours' | 'shading' = 'both'): GroundPicture {
     const g = f.ground!;
-    const key = `${hs.key}|${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`;
+    const rest = `${lookKey(world, f)}|${g.colours}|${g.shading}|${g.sea}|${g.light}|${part}|${f.view}|${f.width * f.height}`, key = `${hs.key}|${rest}`;
     const slot = part === 'both' ? spaceId : `${spaceId}|${part}`;
     let gp = this.ground.get(slot);
     if (gp && gp.key === key) {
       // (D8013) A stroke under way: only the cells it changed are drawn again.
-      if (hs.live && gp.repaint && gp.liveN !== hs.live.n) { gp.repaint(hs.live.box); gp.liveN = hs.live.n; }
+      if (hs.live && gp.repaint && gp.liveN !== hs.live.n) { gp.repaint(gp.liveN === hs.live.n - 1 ? hs.live.box : hs.live.all); gp.liveN = hs.live.n; }
       return gp;
     }
     // (The pictures before are kept, three of them: going back and forth between years of another ground, D426,
     // or another sea, D424, shows each at once after its first time. Not for the largest grounds: their memory.)
     const back = this.groundKept.get(key);
-    if (gp && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
+    const prev = gp;
+    if (gp && !gp.live && hs.cols * hs.rows <= 3e6) { this.groundKept.set(gp.key, gp); while (this.groundKept.size > 3) this.groundKept.delete(this.groundKept.keys().next().value!); }
     if (back) { this.groundKept.delete(key); this.ground.set(slot, back); return back; }
     // (Contours and tops depend on the heights alone: kept when only the colours change.)
     const same = gp && (gp.key.startsWith(`${hs.key}|`) || (!!hs.live && gp.key.startsWith(`${hs.key.replace(/\|live$/, '')}|`)));
-    gp = { key, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
+    gp = { key, rest: `${rest}|${hs.cols}x${hs.rows}|${hs.cell}`, reach: 2, h: hs.h, live: !!hs.live, canvas: null, contours: same ? gp!.contours : new Map(), spots: same ? gp!.spots : null };
     this.ground.set(slot, gp);
     if (!g.colours && (!g.shading || f.view === 'flat') && hs.min >= g.sea && part === 'both') return gp;
     const { cols, rows } = hs;
-    const cv: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cols, rows) : Object.assign(document.createElement('canvas'), { width: cols, height: rows });
+    // (D8015) Other heights in the same look (a stroke begun, kept or undone): the picture before is handed on and
+    // only the cells that differ are painted again, with those round them (before, the whole picture: 0.1 s on a
+    // region at each end of every stroke). A stroke's own picture is taken as it is; another's is copied.
+    let again: CellBox | null = null, handed = false;
+    if (prev && prev.img && prev.canvas && prev.h && prev.rest === gp.rest) {
+      const kept = strokeKept();
+      again = boxJoin(differing(prev.h, hs.h, cols), prev.live && !hs.live && kept && kept.h === prev.h ? kept.box : null);
+      handed = !again || (again[2] - again[0] + 1) * (again[3] - again[1] + 1) < 0.3 * cols * rows;
+    }
+    const taken = handed && !!prev!.live;
+    const cv: HTMLCanvasElement | OffscreenCanvas = taken ? prev!.canvas! : typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cols, rows) : Object.assign(document.createElement('canvas'), { width: cols, height: rows });
     const cc = cv.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!cc) return gp;
-    const img = cc.createImageData(cols, rows), d = img.data;
+    const img = taken ? prev!.img! : handed ? new ImageData(new Uint8ClampedArray(prev!.img!.data), cols, rows) : cc.createImageData(cols, rows), d = img.data;
+    if (taken) { prev!.canvas = null; prev!.img = undefined; }
+    gp.img = img;
     const rgb = (h: string) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
     const ramp = pal.land.map(rgb), paper = rgb(pal.paper.startsWith('#') ? pal.paper : '#f4f0e4'), shallow = rgb(pal.sea[0]), deep = rgb(pal.sea[1]);
     // (D8001) Colours by real heights above the sea, on a scale that the map's size alone sets (a region to 3,000 m, a
@@ -620,52 +665,108 @@ export class FlatPainter {
     const shadeOn = (g.shading || part === 'shading') && (view !== 'flat');
     const strength = Math.min(1.4, pal.shade / 0.55) * (view === 'light' ? 0.45 : 1);
     const H = hs.h, n = cols * rows;
-    let sky: Float32Array | null = null;
-    if (shadeOn && n <= 6e6) {
+    // (While a stroke is under way the hollows' shade and the sea's glow stay those of its start, D8013.)
+    const frozen = handed && !!hs.live;
+    let sky: Float32Array | null = frozen ? prev!.sky ?? null : null;
+    if (!frozen && shadeOn && n <= 6e6) {
       // The mean height around each cell (a box of 15 cells, by running sums).
       const R = 7, tmp = new Float32Array(n); sky = new Float32Array(n);
       for (let r = 0; r < rows; r++) { let sum = 0; const o = r * cols; for (let q = -R; q <= R; q++) sum += H[o + Math.max(0, Math.min(cols - 1, q))]; for (let q = 0; q < cols; q++) { tmp[o + q] = sum; sum += H[o + Math.min(cols - 1, q + R + 1)] - H[o + Math.max(0, q - R)]; } }
       for (let q = 0; q < cols; q++) { let sum = 0; for (let r = -R; r <= R; r++) sum += tmp[Math.max(0, Math.min(rows - 1, r)) * cols + q]; for (let r = 0; r < rows; r++) { sky[r * cols + q] = sum / ((2 * R + 1) * (2 * R + 1)); sum += tmp[Math.min(rows - 1, r + R + 1) * cols + q] - tmp[Math.max(0, r - R) * cols + q]; } }
     }
     const skyScale = (7 * hs.cell * 0.6) / ex + 1;
+    if (sky) gp.reach = 9;
     const seaDeep = top / 4;
     // (D8004) The sea lighter at the shore, fading out over some six cells.
-    const off = hs.min < g.sea && hs.max >= g.sea && n <= 6e6 && part === 'both' ? seaDistance(hs, g.sea).h : null;
+    const off = frozen ? prev!.off ?? null : hs.min < g.sea && hs.max >= g.sea && n <= 6e6 && part === 'both' ? seaDistance(hs, g.sea).h : null;
+    gp.sky = sky; gp.off = off;
     const lightSea = shallow[0] + shallow[1] + shallow[2] > 380;
-    const paint = (ra: number, rb: number, ca: number, cb: number) => { for (let r = ra; r <= rb; r++) for (let cI = ca; cI <= cb; cI++) {
-      const i = r * cols + cI, v = H[i], o = i * 4;
+    if (off) gp.reach = 40;
+    // (D8015) The land's colour by its height above the sea, worked out once for 2,048 heights up to the scale's top.
+    const NT = 2048, lut = new Float32Array((NT + 1) * 3);
+    for (let i = 0; i <= NT; i++) {
+      const t = Math.min(0.9999, Math.log(1 + ((i / NT) * top) / k0) * lg) * nR, k = Math.floor(t), u = t - k, A = ramp[k], B = ramp[k + 1];
+      for (let j = 0; j < 3; j++) lut[i * 3 + j] = calm[j] + (A[j] + (B[j] - A[j]) * u - calm[j]) * tint;
+    }
+    // One place of the picture: its colour by height, lit by its slope (`sx`, `sy`: the rise per metre east and north).
+    const pix = (d: Uint8ClampedArray, o: number, v: number, sx: number, sy: number, skyV: number, offV: number) => {
       let c0: number, c1: number, c2: number;
       if (v < g.sea) {
         const t = view === 'flat' ? 0.2 : Math.sqrt(Math.min(1, (g.sea - v) / seaDeep));
         c0 = shallow[0] + (deep[0] - shallow[0]) * t; c1 = shallow[1] + (deep[1] - shallow[1]) * t; c2 = shallow[2] + (deep[2] - shallow[2]) * t;
-        if (off) { const gl = Math.exp(-off[i] / (6 * hs.cell)) * (view === 'flat' ? 0.3 : 0.45); if (lightSea) { c0 += (255 - c0) * gl; c1 += (255 - c1) * gl; c2 += (255 - c2) * gl; } else { c0 *= 1 + 0.4 * gl; c1 *= 1 + 0.4 * gl; c2 *= 1 + 0.4 * gl; } }
+        if (off) { const gl = Math.exp(-offV / (6 * hs.cell)) * (view === 'flat' ? 0.3 : 0.45); if (lightSea) { c0 += (255 - c0) * gl; c1 += (255 - c1) * gl; c2 += (255 - c2) * gl; } else { c0 *= 1 + 0.4 * gl; c1 *= 1 + 0.4 * gl; c2 *= 1 + 0.4 * gl; } }
       } else if (coloured) {
-        c0 = calm[0]; c1 = calm[1]; c2 = calm[2];
-        if (tint > 0) {
-          const t = Math.min(0.9999, Math.log(1 + (v - g.sea) / k0) * lg) * nR, k = Math.floor(t), u = t - k, A = ramp[k], B = ramp[k + 1];
-          const t0 = A[0] + (B[0] - A[0]) * u, t1 = A[1] + (B[1] - A[1]) * u, t2 = A[2] + (B[2] - A[2]) * u;
-          c0 += (t0 - c0) * tint; c1 += (t1 - c1) * tint; c2 += (t2 - c2) * tint;
-        }
+        const q = (v - g.sea >= top ? NT : (((v - g.sea) / top) * NT + 0.5) | 0) * 3;
+        c0 = lut[q]; c1 = lut[q + 1]; c2 = lut[q + 2];
       } else { c0 = paper[0]; c1 = paper[1]; c2 = paper[2]; }
       let s = 0;
       if (shadeOn && v >= g.sea) {
-        const l = H[r * cols + Math.max(0, cI - 1)], rr = H[r * cols + Math.min(cols - 1, cI + 1)], up = H[Math.max(0, r - 1) * cols + cI], dn = H[Math.min(rows - 1, r + 1) * cols + cI];
-        let gx = ((rr - l) / (2 * hs.cell)) * ex, gy = ((up - dn) / (2 * hs.cell)) * ex;
-        const m = Math.hypot(gx, gy), sq = 1 / (1 + m / 3); gx *= sq; gy *= sq;
+        let gx = sx * ex, gy = sy * ex;
+        const m = Math.sqrt(gx * gx + gy * gy), sq = 1 / (1 + m / 3); gx *= sq; gy *= sq;
         const lam = (-gx * lx - gy * ly + lz) / Math.sqrt(gx * gx + gy * gy + 1);
         s = ((lam - lz) / lz) * 1.25;
-        if (sky) s += Math.max(-1, Math.min(1, (v - sky[i]) / skyScale)) * 0.12;
+        if (sky) s += Math.max(-1, Math.min(1, (v - skyV) / skyScale)) * 0.12;
         s = Math.max(-1, Math.min(1, s)) * strength;
       }
       // (Lit: up to a fifth lighter, less in blue; shaded: to 0.4 of the colour, blue kept most.)
       const lit = s > 0 ? s : 0, dk = s < 0 ? -s : 0;
       const m0 = (1 + 0.40 * lit) * (1 - 0.60 * dk), m1 = (1 + 0.36 * lit) * (1 - 0.56 * dk), m2 = (1 + 0.22 * lit) * (1 - 0.46 * dk);
-      if (part === 'shading') { const k = Math.min(1, (m0 + m1 + m2) / 3) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; continue; }
-      if (part === 'colours') { d[o] = c0 * Math.max(1, m0); d[o + 1] = c1 * Math.max(1, m1); d[o + 2] = c2 * Math.max(1, m2); d[o + 3] = 255; continue; }
+      if (part === 'shading') { const k = Math.min(1, (m0 + m1 + m2) / 3) * 255; d[o] = k; d[o + 1] = k; d[o + 2] = k; d[o + 3] = 255; return; }
+      if (part === 'colours') { d[o] = c0 * Math.max(1, m0); d[o + 1] = c1 * Math.max(1, m1); d[o + 2] = c2 * Math.max(1, m2); d[o + 3] = 255; return; }
       d[o] = c0 * m0; d[o + 1] = c1 * m1; d[o + 2] = c2 * m2; d[o + 3] = 255;
+    };
+    const paint = (ra: number, rb: number, ca: number, cb: number) => { for (let r = ra; r <= rb; r++) for (let cI = ca; cI <= cb; cI++) {
+      const i = r * cols + cI, v = H[i];
+      let sx = 0, sy = 0;
+      if (shadeOn && v >= g.sea) {
+        const l = H[r * cols + Math.max(0, cI - 1)], rr = H[r * cols + Math.min(cols - 1, cI + 1)], up = H[Math.max(0, r - 1) * cols + cI], dn = H[Math.min(rows - 1, r + 1) * cols + cI];
+        sx = (rr - l) / (2 * hs.cell); sy = (up - dn) / (2 * hs.cell);
+      }
+      pix(d, i * 4, v, sx, sy, sky ? sky[i] : 0, off ? off[i] : 0);
     } };
-    paint(0, rows - 1, 0, cols - 1);
-    cc.putImageData(img, 0, 0);
+    // (D8015) Seen from near: a part of the picture for the screen's pixels, from the smooth surface through the heights
+    // (`flat-surface.ts`): `n` pixels a side into `dd`, the first's corner at plan (`X0`, `Y0`), each `res` metres; `sub`: only
+    // these pixels of it. Outside the map nothing.
+    const xE = hs.x0 + cols * hs.cell, yS = hs.y0 - rows * hs.cell;
+    gp.fine = (dd, n, X0, Y0, res, sub) => {
+      const pa = sub ? sub[0] : 0, qa = sub ? sub[1] : 0, w = (sub ? sub[2] : n - 1) - pa + 1, h = (sub ? sub[3] : n - 1) - qa + 1;
+      if (w <= 0 || h <= 0) return;
+      if (!fineField || fineField.v.length < w * h) fineField = { v: new Float32Array(w * h), sx: new Float32Array(w * h), sy: new Float32Array(w * h) };
+      const fx0 = X0 + (pa + 0.5) * res, fy0 = Y0 - (qa + 0.5) * res;
+      surfaceField(hs, fx0, fy0, res, w, h, fineField);
+      const V = fineField.v, SX = fineField.sx!, SY = fineField.sy!, lastC = cols - 1, lastR = rows - 1;
+      // (The pixels whose middles lie on the map.)
+      const ia = Math.max(0, Math.ceil((hs.x0 - fx0) / res)), ib = Math.min(w - 1, Math.floor((xE - fx0) / res)), ja = Math.max(0, Math.ceil((fy0 - hs.y0) / res)), jb = Math.min(h - 1, Math.floor((fy0 - yS) / res));
+      const wantSky = !!sky && shadeOn, cellPx = res / hs.cell, cx0 = (fx0 - hs.x0) / hs.cell - 0.5;
+      for (let j = 0; j < h; j++) {
+        const o0 = ((qa + j) * n + pa) * 4;
+        if (j < ja || j > jb) { for (let i = 0; i < w; i++) dd[o0 + i * 4 + 3] = 0; continue; }
+        for (let i = 0; i < ia; i++) dd[o0 + i * 4 + 3] = 0;
+        for (let i = ib + 1; i < w; i++) dd[o0 + i * 4 + 3] = 0;
+        const fy = Math.max(0, Math.min(lastR, (hs.y0 - (fy0 - j * res)) / hs.cell - 0.5)), r = Math.floor(fy), t = fy - r, ro = r * cols, rs = r < lastR ? cols : 0;
+        for (let i = ia, k = j * w + ia; i <= ib; i++, k++) {
+          const v = V[k];
+          let skyV = 0, offV = 0;
+          if (v < g.sea ? !!off : wantSky) {
+            const fx = Math.max(0, Math.min(lastC, cx0 + i * cellPx)), c = Math.floor(fx), u = fx - c, a = v < g.sea ? off! : sky!, q = ro + c, e = c < lastC ? 1 : 0;
+            const b = (a[q] * (1 - u) + a[q + e] * u) * (1 - t) + (a[q + rs] * (1 - u) + a[q + rs + e] * u) * t;
+            if (v < g.sea) offV = b; else skyV = b;
+          }
+          pix(dd, o0 + i * 4, v, SX[k], SY[k], skyV, offV);
+        }
+      }
+    };
+    if (handed) {
+      if (again) {
+        const m = hs.live ? 1 : gp.reach, ca = Math.max(0, again[0] - m), ra = Math.max(0, again[1] - m), cb = Math.min(cols - 1, again[2] + m), rb = Math.min(rows - 1, again[3] + m);
+        paint(ra, rb, ca, cb);
+        if (taken) cc.putImageData(img, 0, 0, ca, ra, cb - ca + 1, rb - ra + 1);
+      }
+      if (!taken) cc.putImageData(img, 0, 0);
+    } else {
+      paint(0, rows - 1, 0, cols - 1);
+      cc.putImageData(img, 0, 0);
+    }
     if (hs.live) {
       gp.liveN = hs.live.n;
       gp.repaint = (b) => { const ca = Math.max(0, b[0] - 1), ra = Math.max(0, b[1] - 1), cb = Math.min(cols - 1, b[2] + 1), rb = Math.min(rows - 1, b[3] + 1); if (ca > cb || ra > rb) return; paint(ra, rb, ca, cb); cc.putImageData(img, 0, 0, ca, ra, cb - ca + 1, rb - ra + 1); };
@@ -767,6 +868,209 @@ export class FlatPainter {
     c.restore();
   }
 
+  /** (D8015) A near picture's height lines at an interval: from its own heights, kept with it. */
+  private fineLines(t: FineTile, hs: Heights, interval: number, sea: number): FineLine[] {
+    let ls = t.lines.get(interval);
+    if (!ls) {
+      const res = hs.cell / 2 ** (t.L / 2);
+      ls = [...gridLines(t.nodes!, FINE / FINE_STEP, hs.x0 + t.I * FINE * res, hs.y0 - t.J * FINE * res, FINE_STEP * res, interval, sea)].map(([level, sg]) => {
+        const p = new Path2D();
+        for (let i = 0; i < sg.length; i += 4) { p.moveTo(sg[i], sg[i + 1]); p.lineTo(sg[i + 2], sg[i + 3]); }
+        return { level, path: p, index: Math.abs(level / (interval * 5) - Math.round(level / (interval * 5))) < 1e-6 };
+      });
+      t.lines.set(interval, ls);
+    }
+    return ls;
+  }
+
+  /** (D8015) Near pictures that hold cells of `box` (grown by `reach` cells) are to be drawn again there. */
+  private fineDirty(fs: FineSet, hs: Heights, box: CellBox | null, reach: number): void {
+    if (!box || box[0] > box[2] || box[1] > box[3]) return;
+    // (Plan metres from the map's north-west corner, east and south.)
+    const xa = (box[0] - reach) * hs.cell, xb = (box[2] + 1 + reach) * hs.cell, ya = (box[1] - reach) * hs.cell, yb = (box[3] + 1 + reach) * hs.cell;
+    for (const t of fs.tiles.values()) {
+      const res = hs.cell / 2 ** (t.L / 2), X = t.I * FINE * res, Y = t.J * FINE * res;
+      const pa = Math.max(0, Math.floor((xa - X) / res)), pb = Math.min(FINE - 1, Math.ceil((xb - X) / res)), qa = Math.max(0, Math.floor((ya - Y) / res)), qb = Math.min(FINE - 1, Math.ceil((yb - Y) / res));
+      if (pa > pb || qa > qb) continue;
+      t.dirty = boxJoin(t.dirty, [pa, qa, pb, qb]); t.nodesOld = true;
+    }
+  }
+
+  /**
+   * (D8015) The ground seen from near. Where a cell is wider than some two and a half of the screen's pixels, the
+   * picture of a pixel a cell, enlarged, is a blur: here the view is laid with pictures made for the screen's pixels
+   * from the smooth surface through the heights (256 pixels a side, at 2^(L/2) pixels a cell). They are kept between drawings; one not made yet is made now if there is time left in
+   * this drawing (6 ms), else soon after (`onTiles` then says so), the picture under them and the near pictures of
+   * other finenesses standing in meanwhile. Where the heights change, only the pixels round the change are made again.
+   * For a picture made of the map: all at once. Gives the pictures in view (null: the map is not seen from near).
+   */
+  private drawFine(c: CanvasRenderingContext2D, x: PlanXform, vb: BBox, hs: Heights, gp: GroundPicture, slot: string, pixels: boolean, under?: (fine: boolean) => void): { L: number; list: FineTile[]; fs: FineSet } | null {
+    const m = typeof c.getTransform === 'function' ? c.getTransform() : null, dev = m ? Math.hypot(m.a, m.b) || 1 : 1;
+    const ppc = hs.cell * x.a * dev;
+    let fs = this.fineSets.get(slot);
+    if (!(ppc > 2.5)) { if (fs) { fs.wanted.clear(); this.lastFine.pending = 0; } return null; }
+    // (Up to four pixels a cell at the screen's fineness; nearer than that at half of it, enlarged smoothly: the surface
+    // bends so slowly over a cell of eight pixels and more that nothing is lost, and a view is made four times sooner.)
+    const Ls = Math.max(3, Math.ceil(2 * Math.log2(ppc) - 1e-6)), L = Ls <= 4 ? Ls : Math.max(4, Ls - 2);
+    if (!fs || fs.rest !== gp.rest) {
+      if (fs?.timer) clearTimeout(fs.timer);
+      fs = { rest: gp.rest, gp, h: hs.h, finer: hs.fine?.tiles ?? null, liveN: -1, wasLive: !!hs.live, interval: 0, sea: 0, tiles: new Map(), wanted: new Set(), ring: new Set(), drawn: 0, timer: null, L, before: L, clock: 0, work: null, told: 0 };
+      this.fineSets.set(slot, fs);
+    } else if (fs.gp !== gp) {
+      // Other heights in the same look (a stroke begun or kept, Undo, another year): only where they differ, and where
+      // the stroke kept went (its hollows' shade and the sea's glow are worked out anew when it is kept).
+      const d = differing(fs.h, hs.h, hs.cols);
+      if (d && (d[2] - d[0] + 1) * (d[3] - d[1] + 1) > 0.6 * hs.cols * hs.rows) fs.tiles.clear();
+      else { const kept = strokeKept(); this.fineDirty(fs, hs, d, hs.live ? 2 : gp.reach); if (fs.wasLive && !hs.live && kept && kept.h === fs.h) this.fineDirty(fs, hs, kept.box, gp.reach); }
+      // (D8017) And where the finer heights differ: within each of their tiles, the part that changed.
+      const fa = fs.finer, fb = hs.fine?.tiles ?? null;
+      if (fa !== fb && fs.tiles.size) {
+        const F = hs.fine?.f ?? 8, T = FLAT_TILE, none = new Float32Array(T * T);
+        for (const k of new Set([...(fa?.keys() ?? []), ...(fb?.keys() ?? [])])) {
+          const a = fa?.get(k) ?? none, b = fb?.get(k) ?? none, df = differing(a, b, T);
+          if (!df) continue;
+          const [i, j] = k.split(':').map(Number);
+          this.fineDirty(fs, hs, [(i * T + df[0]) / F, (j * T + df[1]) / F, (i * T + df[2] + 1) / F - 1, (j * T + df[3] + 1) / F - 1], 0.5);
+        }
+      }
+      fs.gp = gp; fs.h = hs.h; fs.finer = fb; fs.wasLive = !!hs.live; fs.liveN = -1;
+    }
+    if (hs.live && fs.liveN !== hs.live.n) {
+      this.fineDirty(fs, hs, fs.liveN === hs.live.n - 1 ? hs.live.box : hs.live.all, 2);
+      fs.liveN = hs.live.n;
+    }
+    const set = fs, cell = hs.cell, nodesN = FINE / FINE_STEP;
+    const work = (t: FineTile) => {
+      const res = cell / 2 ** (t.L / 2), X0 = hs.x0 + t.I * FINE * res, Y0 = hs.y0 - t.J * FINE * res;
+      if (gp.fine) {
+        if (!t.canvas) t.canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(FINE, FINE) : Object.assign(document.createElement('canvas'), { width: FINE, height: FINE });
+        const cc = t.canvas.getContext('2d') as CanvasRenderingContext2D | null;
+        if (cc) {
+          const im = (this.fineScratch ??= cc.createImageData(FINE, FINE)), sub = t.made ? t.dirty : null;
+          gp.fine(im.data, FINE, X0, Y0, res, sub);
+          if (sub) cc.putImageData(im, 0, 0, sub[0], sub[1], sub[2] - sub[0] + 1, sub[3] - sub[1] + 1); else cc.putImageData(im, 0, 0);
+        }
+      }
+      t.made = true; t.dirty = null;
+      // (D8013) While a stroke is under way the height lines stay as they were.
+      if (!hs.live || !t.nodes) {
+        t.nodes ??= new Float32Array((nodesN + 1) * (nodesN + 1));
+        surfaceField(hs, X0, Y0, FINE_STEP * res, nodesN + 1, nodesN + 1, { v: t.nodes, sx: null, sy: null });
+        t.lines.clear(); t.nodesOld = false;
+        if (set.interval > 0) this.fineLines(t, hs, set.interval, set.sea);
+      }
+      this.lastFine.made++;
+    };
+    fs.work = work;
+    const res = cell / 2 ** (L / 2), T = FINE * res, x0 = hs.x0, y0 = hs.y0;
+    const i0 = Math.max(0, Math.floor((vb[0] - x0) / T)), i1 = Math.min(Math.ceil((hs.cols * cell) / T) - 1, Math.floor((vb[2] - x0) / T));
+    const j0 = Math.max(0, Math.floor((y0 - vb[3]) / T)), j1 = Math.min(Math.ceil((hs.rows * cell) / T) - 1, Math.floor((y0 - vb[1]) / T));
+    const exact = this.mediaChannel === 'export' && !this.sketch, stamp = ++fs.clock, t0 = performance.now();
+    // (While the view is being zoomed nothing is made within a drawing: zooming stays as quick as it was, and the view
+    // turns sharp a moment after the wheel rests.)
+    const zooming = fs.L !== L;
+    if (zooming) { fs.before = fs.L; fs.L = L; }
+    this.lastFine.level = L;
+    const list: FineTile[] = [];
+    if (i1 < i0 || j1 < j0 || (i1 - i0 + 1) * (j1 - j0 + 1) > 20000) { under?.(true); return { L, list, fs }; }
+    // (The middle of the view first.)
+    const mi = (i0 + i1) / 2, mj = (j0 + j1) / 2, order: Array<[number, number]> = [];
+    for (let J = j0; J <= j1; J++) for (let I = i0; I <= i1; I++) order.push([I, J]);
+    order.sort((p, q) => Math.hypot(p[0] - mi, p[1] - mj) - Math.hypot(q[0] - mi, q[1] - mj));
+    let missing = false;
+    for (const [I, J] of order) {
+      const id = `${L}|${I}|${J}`;
+      let t = set.tiles.get(id);
+      if (!t) set.tiles.set(id, (t = { L, I, J, canvas: null, made: false, dirty: null, nodes: null, nodesOld: false, lines: new Map(), used: stamp }));
+      if (!t.made || t.dirty) { if (exact || (!zooming && performance.now() - t0 < 6)) work(t); else set.wanted.add(id); }
+      if (!t.made) missing = true;
+      t.used = stamp; list.push(t);
+    }
+    // (Those just outside the view are made after them, between drawings: moving the map then finds them made.)
+    set.ring.clear();
+    if (!exact && !zooming) {
+      const iN = Math.ceil((hs.cols * cell) / T) - 1, jN = Math.ceil((hs.rows * cell) / T) - 1;
+      for (let J = Math.max(0, j0 - 1); J <= Math.min(jN, j1 + 1); J++) for (let I = Math.max(0, i0 - 1); I <= Math.min(iN, i1 + 1); I++) {
+        if (I >= i0 && I <= i1 && J >= j0 && J <= j1) continue;
+        const id = `${L}|${I}|${J}`;
+        let t = set.tiles.get(id);
+        if (!t) set.tiles.set(id, (t = { L, I, J, canvas: null, made: false, dirty: null, nodes: null, nodesOld: false, lines: new Map(), used: stamp }));
+        t.used = stamp;
+        if (!t.made || t.dirty) set.ring.add(id);
+      }
+    }
+    set.drawn = performance.now();
+    this.lastFine.ms += performance.now() - t0; this.lastFine.pending = set.wanted.size; this.lastFine.shown = list.length;
+    // (The picture of a pixel a cell lies under them only while some are not made: enlarging it is the dearest part of
+    // a drawing from near, and under pictures all made it is not seen.)
+    if (!(pixels && gp.fine)) under?.(false);
+    if (pixels && gp.fine) {
+      const turned = !!m && Math.abs(m.b) > 1e-6, edge = (v: number) => (turned ? v : Math.round(v * dev) / dev), grow = turned ? 0.5 / dev : 0;
+      const lay = (t: FineTile) => {
+        if (!t.canvas || !t.made) return;
+        const r = cell / 2 ** (t.L / 2), X0 = x0 + t.I * FINE * r, Y0 = y0 - t.J * FINE * r;
+        const pa = edge(x.e + X0 * x.a) - grow, pb = edge(x.e + (X0 + FINE * r) * x.a) + grow, qa = edge(x.f - Y0 * x.a) - grow, qb = edge(x.f - (Y0 - FINE * r) * x.a) + grow;
+        c.drawImage(t.canvas as CanvasImageSource, pa, qa, pb - pa, qb - qa);
+      };
+      c.save();
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low';
+      // Until all are made: the near pictures of other finenesses that lie in the view, the coarser under the finer.
+      if (missing) {
+        const others: FineTile[] = [];
+        for (const t of set.tiles.values()) {
+          if (t.L === L || !t.made || !t.canvas) continue;
+          const r = cell / 2 ** (t.L / 2), X0 = x0 + t.I * FINE * r, Y0 = y0 - t.J * FINE * r;
+          if (X0 <= vb[2] && X0 + FINE * r >= vb[0] && Y0 >= vb[1] && Y0 - FINE * r <= vb[3]) others.push(t);
+        }
+        // (Of one other fineness only, the nearest to this one: every layer more is the whole view drawn once more.)
+        let best = -1;
+        for (const t of others) if (best < 0 || Math.abs(t.L - L) < Math.abs(best - L) || (Math.abs(t.L - L) === Math.abs(best - L) && t.L < best)) best = t.L;
+        let k = 0;
+        for (const t of others) if (t.L === best) k++;
+        // (Do they cover the view, as the pictures of a view just zoomed into do? Then nothing need lie under them.)
+        let covered = best >= 0 && k <= 600;
+        if (covered) {
+          const Tb = FINE * (cell / 2 ** (best / 2));
+          const a0 = Math.max(0, Math.floor((vb[0] - x0) / Tb)), a1 = Math.min(Math.ceil((hs.cols * cell) / Tb) - 1, Math.floor((vb[2] - x0) / Tb)), b0 = Math.max(0, Math.floor((y0 - vb[3]) / Tb)), b1 = Math.min(Math.ceil((hs.rows * cell) / Tb) - 1, Math.floor((y0 - vb[1]) / Tb));
+          if ((a1 - a0 + 1) * (b1 - b0 + 1) > k) covered = false;
+          else for (let J = b0; J <= b1 && covered; J++) for (let I = a0; I <= a1; I++) if (!set.tiles.get(`${best}|${I}|${J}`)?.made) { covered = false; break; }
+        }
+        c.restore();
+        if (!covered) under?.(false);
+        c.save();
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'low';
+        if (k <= 600) for (const t of others) if (t.L === best) lay(t);
+      }
+      for (const t of list) lay(t);
+      c.restore();
+    }
+    // Those not made in time: some 12 ms of making at a time between drawings, the view drawn again as they come.
+    if (zooming && set.timer) { clearTimeout(set.timer); set.timer = null; }
+    if ((set.wanted.size || set.ring.size) && !set.timer && typeof setTimeout === 'function') {
+      const step = () => {
+        set.timer = null;
+        if (this.fineSets.get(slot) !== set || !set.work) return;
+        const s0 = performance.now();
+        let any = false;
+        // (Those in view first; those round it only once the view has rested a moment, so moving the map is not held up.)
+        const rested = s0 - set.drawn > 70, from = set.wanted.size ? set.wanted : rested ? set.ring : null;
+        while (from && from.size && performance.now() - s0 < 12) { const id = from.values().next().value!; from.delete(id); const t = set.tiles.get(id); if (t && t.used >= set.clock - 3 && (!t.made || t.dirty)) { set.work(t); any = true; } }
+        this.lastFine.pending = set.wanted.size;
+        if (any && from === set.wanted) {
+          this.tilesEpoch++;
+          if (!set.wanted.size || performance.now() - set.told > 240) { set.told = performance.now(); this.onTiles?.(); }
+        }
+        if ((set.wanted.size || set.ring.size) && !set.timer) set.timer = setTimeout(step, set.wanted.size ? 0 : rested ? 4 : 40);
+      };
+      set.told = performance.now();
+      set.timer = setTimeout(step, zooming ? 170 : 0);
+    }
+    // (The pictures longest unused go when there are many: each is a quarter of a megabyte.)
+    const most = Math.max(260, list.length * 4);
+    if (set.tiles.size > most) { const old = [...set.tiles].filter((e) => e[1].used !== stamp).sort((p, q) => p[1].used - q[1].used); for (const [k] of old.slice(0, set.tiles.size - Math.floor(most * 0.8))) set.tiles.delete(k); }
+    return { L, list, fs };
+  }
+
   private drawGround(c: CanvasRenderingContext2D, view: View, world: World, spaceId: string, f: FlatSettings, pal: FlatPalette, x: PlanXform, vb: BBox): void {
     const g = f.ground;
     if (!g) return;
@@ -774,16 +1078,24 @@ export class FlatPainter {
     if (!hs) return;
     const part = this.only?.part;
     const gp = this.groundPicture(world, spaceId, f, pal, hs, part === 'colours' || part === 'shading' ? part : 'both');
+    // (D8015) Seen from near: pictures for the screen's pixels over it, and the height lines from the same surface.
+    const slot = part === 'colours' || part === 'shading' ? `${spaceId}|${part}` : spaceId;
+    let near: { L: number; list: FineTile[]; fs: FineSet } | null = null;
     if (gp.canvas && (!part || part === 'colours' || part === 'shading')) {
       c.save();
-      c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(gp.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      const base = (fine: boolean) => {
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = fine ? 'high' : 'low';
+        c.drawImage(gp!.canvas as CanvasImageSource, x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a);
+      };
+      near = this.drawFine(c, x, vb, hs, gp, slot, true, base);
+      if (!near) base(true);
       // (D8010) A mild paper grain, in the screen's pixels (it holds to the map as it is moved).
       if (f.marks.grain && !part) { const pt = c.createPattern(grainTile() as CanvasImageSource, 'repeat'); if (pt) { pt.setTransform(new DOMMatrix([1, 0, 0, 1, x.e, x.f])); c.fillStyle = pt; c.fillRect(x.e + hs.x0 * x.a, x.f - hs.y0 * x.a, hs.cols * hs.cell * x.a, hs.rows * hs.cell * x.a); } }
       c.restore();
     }
     if (part === 'colours' || part === 'shading') return;
+    if (!near) near = this.drawFine(c, x, vb, hs, gp, slot, false);
     // Contours: at the interval set (or one for the map's relief), fewer lines when they would crowd.
     const relief = hs.max - hs.min;
     if (!(relief > 0.01)) return;
@@ -798,6 +1110,15 @@ export class FlatPainter {
     let lines = gp.contours.get(ck);
     // (D8013) While a stroke is under way the lines and tops stay as they were (they are worked out again when it is kept).
     if (!lines && hs.live) lines = [];
+    // (D8015) From near the lines drawn are the near pictures' own: of the cells' lines only every fifth is worked out,
+    // for the numbers' places (a fifth of the work after every stroke), unless all of them are there already.
+    let whole = true;
+    if (!lines && near) {
+      whole = false;
+      const ik = `${ck}|numbers`;
+      lines = gp.contours.get(ik);
+      if (!lines) gp.contours.set(ik, (lines = contourLines(hs, interval * 5, stride).map((l) => ({ level: l.level, path: new Path2D(), index: true, lines: l.lines }))));
+    }
     if (!lines) {
       lines = contourLines(hs, interval, stride).map((l) => {
         const p = new Path2D();
@@ -814,21 +1135,46 @@ export class FlatPainter {
     // (D8003) The Flat view has no heights; the Light terrain view has its lines faint and without numbers.
     const seen = part ? 'terrain' : f.view;
     const contoursOn = (g.contours && seen !== 'flat') || part === 'contours';
-    if (part !== 'heights') for (const l of lines) {
+    const line = (l: { level: number; path: Path2D; index: boolean }) => {
       const k = Math.round(l.level / interval);
-      if (every > 1 && k % every) continue;
+      if (every > 1 && k % every) return;
       const sea = l.level <= g.sea;
-      if (Math.abs(l.level - g.sea) < 1e-6) continue; // the coast is drawn as a coast
-      if (!contoursOn && !sea) continue;
-      if (sea && seen === 'flat') continue;
+      if (Math.abs(l.level - g.sea) < 1e-6) return; // the coast is drawn as a coast
+      if (!contoursOn && !sea) return;
+      if (sea && seen === 'flat') return;
       c.strokeStyle = sea ? pal.depth : pal.contour;
       c.globalAlpha = seen === 'light' ? 0.45 : 1;
       c.lineWidth = (l.index || every > 1 ? 1.1 : 0.55) / x.a;
       c.stroke(l.path);
+    };
+    // (D8015) From near: each near picture's own lines, from the surface it is shaded by (worked out every few pixels,
+    // so they are smooth and sit where the shading bends); where a near picture is not made yet, the cells' lines.
+    const nearLines = (t: FineTile): FineLine[] => this.fineLines(t, hs, interval, g.sea);
+    if (near) { near.fs.interval = interval; near.fs.sea = g.sea; }
+    let cellsToo = !near, cellsIn: Path2D | null = null;
+    if (near) {
+      for (const t of near.list) {
+        if (t.nodes) continue;
+        const res = hs.cell / 2 ** (t.L / 2);
+        cellsIn ??= new Path2D(); cellsIn.rect(hs.x0 + t.I * FINE * res, hs.y0 - (t.J + 1) * FINE * res, FINE * res, FINE * res); cellsToo = whole;
+      }
+      c.save();
+      c.beginPath(); c.rect(hs.x0, hs.y0 - hs.rows * hs.cell, hs.cols * hs.cell, hs.rows * hs.cell); c.clip();
+      if (part !== 'heights') {
+        for (const t of near.list) if (t.nodes) for (const l of nearLines(t)) line(l);
+        c.globalAlpha = 1;
+        if (hs.min < g.sea && hs.max > g.sea) {
+          c.strokeStyle = pal.coast; c.lineWidth = 1.3 / x.a;
+          for (const t of near.list) if (t.nodes) for (const l of nearLines(t)) if (Math.abs(l.level - g.sea) < 1e-6) c.stroke(l.path);
+        }
+      }
+      c.restore();
     }
+    if (cellsIn) { c.save(); c.clip(cellsIn); }
+    if (part !== 'heights' && cellsToo) for (const l of lines) line(l);
     c.globalAlpha = 1;
     // The coast.
-    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights' && !hs.live) {
+    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights' && !hs.live && cellsToo) {
       const ck2 = `coast|${g.sea}|${stride}`;
       let cl = gp.contours.get(ck2);
       if (!cl) {
@@ -841,6 +1187,9 @@ export class FlatPainter {
       c.strokeStyle = pal.coast;
       c.lineWidth = 1.3 / x.a;
       c.stroke(cl[0].path);
+    }
+    if (cellsIn) c.restore();
+    if (hs.min < g.sea && hs.max > g.sea && part !== 'heights' && !hs.live) {
       // (D631) Lines along the shore in the sea, each a step farther out and fainter, as on old charts.
       if (f.marks.lining && !part) {
         const cell = hs.cell, d = cell * 2 ** Math.max(1, Math.ceil(Math.log2((7 * mpp) / cell))), lk = `lining|${g.sea}|${d}|${stride}`;
@@ -874,14 +1223,22 @@ export class FlatPainter {
             const seg = Math.hypot(bx - ax, by - ay);
             run += seg;
             if (run < spacing || seg < 0.5) continue;
-            const mx = (ax + bx) / 2, my = (ay + by) / 2;
+            let mx = (ax + bx) / 2, my = (ay + by) / 2;
             if (mx < 0 || my < 0 || mx > view.width || my > view.height) continue;
             run = 0;
             let ang = Math.atan2(by - ay, bx - ax);
             // Uphill is where the text's top points: turn it half round when the ground rises the other way.
-            const px = (ln[i - 2] + ln[i]) / 2, py = (ln[i - 1] + ln[i + 1]) / 2, nx = -Math.sin(ang), ny = Math.cos(ang);
+            let px = (ln[i - 2] + ln[i]) / 2, py = (ln[i - 1] + ln[i + 1]) / 2;
+            const nx = -Math.sin(ang), ny = Math.cos(ang);
             const up = heightAt(hs, px - (nx * 4) / x.a, py + (ny * 4) / x.a) > heightAt(hs, px + (nx * 4) / x.a, py - (ny * 4) / x.a);
             if (!up) ang += Math.PI;
+            if (near && !hs.live) {
+              // (D8015) From near the line drawn is the smooth surface's: the number is moved onto it (the cells' line
+              // lies up to a part of a cell beside it) and set along it there.
+              let qx = px, qy = py, ok = false, sx = 0, sy = 0;
+              for (let k = 0; k < 3; k++) { const [v, ex, ey] = surfaceAt(hs, qx, qy), m2 = ex * ex + ey * ey; if (!(m2 > 1e-12)) break; sx = ex; sy = ey; ok = true; qx += ((l.level - v) * ex) / m2; qy += ((l.level - v) * ey) / m2; }
+              if (ok && Math.hypot(qx - px, qy - py) < 1.5 * hs.cell) { px = qx; py = qy; mx = x.e + px * x.a; my = x.f - py * x.a; ang = Math.atan2(sx, sy); }
+            }
             const txt = `${Math.round(l.level / fu.metres)}`;
             c.save(); c.translate(mx, my); c.rotate(ang);
             c.fillStyle = pal.paper; const w = c.measureText(txt).width + 4; c.fillRect(-w / 2, -5.5, w, 11);

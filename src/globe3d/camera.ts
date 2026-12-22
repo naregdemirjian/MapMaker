@@ -100,7 +100,13 @@ export function rayThrough(v: View, W: number, H: number, x: number, y: number):
  * edge-on, below 0 turned away: on the far side of the sphere), or null when it is behind the camera. `on` says
  * whether a point of the picture shows the globe (rather than the sky).
  */
-export type Projector = ((lonDeg: number, latDeg: number, altKm?: number) => [number, number, number] | null) & { on: (x: number, y: number) => boolean };
+export type Projector = ((lonDeg: number, latDeg: number, altKm?: number) => [number, number, number] | null) & {
+  on: (x: number, y: number) => boolean;
+  /** (D671) The place under a point (degrees; null: the sky; `near`: the place of the rim nearest to it instead). */
+  under: (x: number, y: number, near?: boolean) => [number, number] | null;
+  /** (D671) Another one for another picture. */
+  key: string;
+};
 export function projector(v: View, W: number, H: number): Projector {
   const right = rightOf(v), t = Math.tan((v.fov * RAD) / 2), half = W / 2;
   const at = ((lonDeg: number, latDeg: number, altKm = 0) => {
@@ -116,6 +122,14 @@ export function projector(v: View, W: number, H: number): Projector {
     const d = rayThrough(v, W, H, x, y), b = dot(v.pos, d);
     return b < 0 && b * b - c >= 0;
   };
+  at.under = (x, y, near = false) => {
+    const on = at.on(x, y);
+    if (!on && !near) return null;
+    // (Of the rim, a little within it: what is there is seen.)
+    const p = grabPoint(v.pos, rayThrough(v, W, H, x, y)), q = on ? p : normalize(add(p, scale(normalize(v.pos), 0.02)));
+    return [Math.atan2(q[1], q[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, q[2]))) / RAD];
+  };
+  at.key = [v.pos, v.fwd, v.up, v.fov, W, H].join();
   return at;
 }
 

@@ -7,12 +7,28 @@ Branch `claude/galaxy` · decisions in `docs/streams/galaxy-decisions.md`, D3000
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: **the look is to be made anew** (the user's wish below). First a study and a plan, with
+  trial pictures, by a sub-session ("Galaxy · the new look: study and plan"); its folder is
+  `docs/research/galaxy-look/`. Nothing in the app is changed yet; building waits for the user's go on the plan.
+- 22 December 2026: **the study and the plan are done (D3000)**: `docs/research/galaxy-look/PLAN.md`, pictures
+  first. A new way (the galaxy is made by a short history of its gas, then photographed through its dust) reads
+  as a photograph by eye; **a fresh judge still tells it from photographs every time** (two blind tests, `BLIND.md`). **Not ready to build.** Next: a second round of the study in a fresh session (what to try: `PLAN.md`
+  section 8, "The next round"; `LOG.md` section 5), until a Milky Way from above and at 55° stands beside the
+  reference. The first round's last trial already cured the brown colour (`trials/C-…`).
 
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
 
 - 22 December 2026, the list of areas: "The galaxy maps, and the Galaxy Studio."
+- 22 December 2026, the look (whole words and the picture sent: `docs/research/galaxy-look/THE_WISH.md`): the
+  galaxies, the Milky Way and one's own, "look absolutely horrible" since the Galaxy Studio overhaul: "generated,
+  with some very hard spots", "artistic lines instead of dust and stars floating through space". Wanted: "the same
+  quality as the photo I just showed", "hyper realistic. Whilst also being 3d", "at all angles"; "nothing should
+  look like it is generated using patterns"; "the lighting through the dust" matters as much. Not a copy of any
+  picture ("I want to sell this eventually"). "Quality and aesthetic is #1 priority. Performance is second", after
+  beauty. The studio may edit "the foundation" and make "the fully fledged galaxy" at the end, "taking as long as
+  it needs". First: "plan, design, experiment", "analyse many photos".
 
 ## What is yours
 
@@ -39,4 +55,12 @@ kept in a project never change shape; looks follow the app (D908).
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The new look's study** is `docs/research/galaxy-look/`: `PLAN.md` (the plan, build steps in section 7, the
+  builder's numbers in its appendix), `LOG.md` (every trial), `BLIND.md` (the blind tests and their tells), `kit/`
+  (Python: `hist.py` the history, `glx.py` the rest; `README.md` says how to draw every picture again).
+- Lessons paid for there: whatever is drawn or made by bending a pattern shows; draw each layer alone before
+  mending (the "plates" were holes in the dust, not stars); the blind judge sees tidiness first (round, centred,
+  even), then stamped spots, then a missing foreground sky.
+- The kit's times are on a processor; nothing of the new look has run on a graphics card.

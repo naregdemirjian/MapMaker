@@ -262,3 +262,31 @@ test('a dissolve goes at an even pace whatever its pattern (D147): the share of 
   const f = buildFrontField(rings, { kind: 'scatter' }, { roughness: 0, seed: 7 })!;
   assert.ok(frontRings(f, 0.5).length >= 3, `${frontRings(f, 0.5).length} pieces at half time`);
 });
+
+// ---- (D9003) a front that leaves from where its owner stands
+test('seeds: land its owner still stands on is its from the first moment, and the front goes on from there', () => {
+  const f = buildFrontField([box(0, 0, 10, 10)], { kind: 'seeds', lonlat: [0, 0, 0, 10], held: (lon) => lon < 4 }, { roughness: 0, seed: 1 })!;
+  assert.ok(f.still, 'the field says that some of it is held from the start');
+  for (const y of [1, 5, 9]) {
+    assert.equal(timeAt(f, 1, y), 0); assert.equal(timeAt(f, 3, y), 0);
+    assert.ok(timeAt(f, 6, y) > 0.2 && timeAt(f, 9, y) > timeAt(f, 6, y), `beyond it: later the farther (${timeAt(f, 6, y)}, ${timeAt(f, 9, y)})`);
+  }
+  assert.ok(timeAt(f, 9.8, 5) > 0.9, 'the far side last');
+});
+
+test('seeds with times: the front waits where the land beside it is reached late, and still arrives at 1', () => {
+  // The border's lower half is reached at 0, its upper half at 0.5.
+  const f = buildFrontField([box(0, 0, 10, 10)], { kind: 'seeds', lonlat: [0, 0, 0, 5, 0, 5, 0, 10], times: [0, 0, 0.5, 0.5] }, { roughness: 0, seed: 1 })!;
+  assert.ok(timeAt(f, 0.5, 1) < 0.1, `beside the early stretch: at once (${timeAt(f, 0.5, 1)})`);
+  assert.ok(timeAt(f, 0.5, 9) >= 0.3, `beside the late stretch: it waits (${timeAt(f, 0.5, 9)})`);
+  let last = 0;
+  for (let k = 0; k < f.at.length; k++) if (f.inside[k] && f.at[k] > last) last = f.at[k];
+  assert.ok(last > 0.97 && last <= 1.0001, `the last place at 1 (${last})`);
+});
+
+test('seeds: a piece across a gap is landed on all along the coast facing the front, not at one point', () => {
+  const f = buildFrontField([box(0, 0, 10, 10), box(11, 2, 14, 8)], { kind: 'seeds', lonlat: [0, 0, 0, 10] }, { roughness: 0, seed: 1 })!;
+  const a = timeAt(f, 11.2, 3), b = timeAt(f, 11.2, 5), c = timeAt(f, 11.2, 7);
+  assert.ok(Math.abs(a - b) < 0.05 && Math.abs(c - b) < 0.05, `the near coast together (${a}, ${b}, ${c})`);
+  assert.ok(timeAt(f, 13.8, 5) > b, 'the far coast later');
+});
