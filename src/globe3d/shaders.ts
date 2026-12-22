@@ -101,6 +101,16 @@ float aboveHorizon(float r, float mu) {
   float elev = asin(clamp(mu, -1.0, 1.0)) - asin(clamp(muH, -1.0, 1.0));
   return smoothstep(-u_sunAng, u_sunAng, elev);
 }
+// (D1001) A star large in its world's sky (over about 6 degrees across; the Sun is half a degree): its light comes
+// through the air, and falls on the ground, from the part of its disc above the horizon, not from its middle. The
+// cosine toward that part's middle (the Sun's own: its middle, as before).
+float sunMu(float r, float mu) {
+  if (u_sunAng < 0.05) return mu;
+  float eH = -acos(clamp(u_Rg / r, 0.0, 1.0));
+  float e = asin(clamp(mu, -1.0, 1.0));
+  float lo = max(e - u_sunAng, eH), hi = e + u_sunAng;
+  return hi > lo ? sin(0.5 * (lo + hi)) : mu;
+}
 `;
 
 export const MULTISCAT_FS = `#version 300 es
@@ -134,7 +144,7 @@ void main() {
       vec3 sR, sM, ext; medium(rr - u_Rg, sR, sM, ext);
       vec3 sc = sR + sM;
       float muS = dot(p, sun) / rr;
-      vec3 sunT = transmittance(rr, muS) * aboveHorizon(rr, muS);
+      vec3 sunT = transmittance(rr, sunMu(rr, muS)) * aboveHorizon(rr, muS);
       vec3 st = exp(-ext * dt);
       vec3 S = sc * sunT / (4.0 * PI);
       L += T * (S - S * st) / max(ext, vec3(1e-9));
@@ -143,8 +153,8 @@ void main() {
     }
     if (tG > 0.0) {
       vec3 p = pos + dir * tG; vec3 n = normalize(p);
-      float muS = dot(n, sun);
-      L += T * transmittance(u_Rg, muS) * aboveHorizon(u_Rg + 0.01, muS) * max(muS, 0.0) * u_groundAlbedo / PI;
+      float muS = dot(n, sun), muT = sunMu(u_Rg + 0.01, muS);
+      L += T * transmittance(u_Rg, muT) * aboveHorizon(u_Rg + 0.01, muS) * max(muT, 0.0) * u_groundAlbedo / PI;
     }
     lum += L / float(SQ * SQ);
     fms += F / float(SQ * SQ);
@@ -194,6 +204,19 @@ uniform int u_kind;            // 0 textures, 1 terrestrial (made up), 2 giant, 
 uniform float u_atmo;          // 1: has an atmosphere
 // The Sun: centre relative to camera, relative to the planet and to the moon; its light at the planet; its surface's light.
 uniform vec3 u_sC, u_sP, u_sM; uniform float u_Rs; uniform vec3 u_sunE; uniform vec3 u_sunL;
+// (D1001) The most its face is shown at, once the air before it has dimmed it (0: as bright as it is): held there,
+// its shapes show; its true light (u_sunL) is in its glare and in what it lights.
+uniform float u_sunCap;
+// (D1001) A large star's halo: the light it is reckoned from, and the star's radius as seen from here (radians).
+uniform vec4 u_starHalo;
+// (D1001) An invented star's face, by rule: how dark its edge (x) and whether it is drawn so (w; else the Sun's
+// photograph); its edge's colour; its grain and mottle (cells across, strength, each); where its noise is read; its spots.
+// And for any star's face (y): its light and shade this much stronger (1: as they are). A face held down from far
+// past white lies where the film curve flattens everything; stronger, its shapes show as on a face rightly exposed.
+uniform vec4 u_starFace; uniform vec3 u_starLimb; uniform vec4 u_starGrain; uniform vec3 u_starOff;
+uniform int u_starSpotN; uniform vec4 u_starSpots[6];
+// (D1001) The sky's own light in this pixel (the star map's glow and its stars): left out of the eye's meter.
+vec3 g_sky = vec3(0.0);
 // The moon; whether its shadow can fall on the planet now, or the planet's on it (worked out on the CPU: eclipses are rare).
 uniform float u_hasMoon; uniform vec3 u_mC, u_mP, u_pM; uniform float u_Rm; uniform mat3 u_mFrame; uniform float u_moonAlbedo;
 uniform float u_moonRelief, u_solarEcl, u_lunarEcl;
@@ -486,7 +509,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   }
   float muS = dot(n, l), muN = dot(nrm, l);
   float r = length(x);
-  vec3 sunT = u_atmo > 0.5 ? transmittance(r, muS) : vec3(1.0);
+  // (D1001) A star large in the sky lights from the part of it that is up (the Sun: muT is muS, as before).
+  float muT = sunMu(r + 0.01, muS);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(r, muT) : vec3(1.0);
   float vis = aboveHorizon(r + 0.01, muS) * moonEclipse(x);
   // Ring shadow on the planet.
   if (u_ring.w > 0.5) {
@@ -501,7 +526,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     shadow = 1.0 - u_cloudShadow * cloudAt(u_pFrame * normalize(xs));
   }
   vec3 E = u_sunE * sunT * vis * shadow;
-  vec3 diffuse = albedo / PI * E * max(muN, 0.0);
+  vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
   // Sky light (a share of the scattered light) and a fill for stylised looks.
   float day = smoothstep(-0.25, 0.35, muS);
   vec3 sky = u_atmo > 0.5 ? albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis : vec3(0.0);
@@ -545,7 +570,7 @@ float ringDensity(float r) {
 vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c) {
   vec3 n = normalize(xc);
   float r = length(xc), mu = dot(n, l);
-  vec3 sunT = u_atmo > 0.5 ? transmittance(r, mu) : vec3(1.0);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(r, sunMu(r, mu)) : vec3(1.0);
   float vis = aboveHorizon(r, mu) * moonEclipse(xc);
   float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
@@ -583,12 +608,44 @@ vec3 shadeMoon(vec3 y, vec3 rd) {
   return col;
 }
 
+// (D1001) An invented star's face, drawn by rule: darker and redder toward its edge, the more the cooler it is; a cool
+// star's skin boils, so grain and spots (where they are is by lot, the same for a star always); a hot one is smooth,
+// faintly mottled. The fine shapes only where they are larger than a pixel: a star small in the picture is plain.
+vec3 shadeStar(vec3 s, vec3 rd) {
+  vec3 n = normalize(s);
+  float mu = max(dot(n, -rd), 0.0);
+  float ld = 1.0 - u_starFace.x * (1.0 - mu);
+  vec3 limb = mix(u_starLimb, vec3(1.0), pow(mu, 0.6));
+  float f = 1.0;
+  vec3 q = n * u_starGrain.x + u_starOff;
+  float fine = u_starGrain.y * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(q)), length(dFdy(q)))));
+  // (Its grain: bright cells with darker lanes between them, as a boiling skin's.)
+  if (fine > 0.0) f *= 1.0 + fine * (smoothstep(0.0, 0.35, abs(gnoise(q))) - 0.7 + 0.5 * gnoise(q * 0.41 + 7.0));
+  vec3 qm = n * u_starGrain.z + u_starOff.zxy;
+  float coarse = u_starGrain.w * (1.0 - smoothstep(0.3, 0.7, max(length(dFdx(qm)), length(dFdy(qm)))));
+  if (coarse > 0.0) f *= 1.0 + coarse * (gnoise(qm) + 0.5 * gnoise(qm * 2.1 + 3.0));
+  for (int i = 0; i < 6; i++) {
+    if (i >= u_starSpotN) break;
+    vec4 sp = u_starSpots[i];
+    float d = length(n - sp.xyz);
+    if (d < sp.w * 1.6) {
+      d += 0.22 * sp.w * gnoise(n * (2.5 / sp.w) + u_starOff);
+      f *= 1.0 - 0.38 * smoothstep(sp.w, 0.72 * sp.w, d) - 0.37 * smoothstep(0.5 * sp.w, 0.36 * sp.w, d);
+    }
+  }
+  float sh = ld * f;
+  if (u_starFace.y != 1.0) sh = pow(max(sh, 0.0), u_starFace.y);
+  return u_sunL * sh * limb;
+}
+
 vec3 shadeSun(vec3 s, vec3 rd) {
+  if (u_starFace.w > 0.5) return shadeStar(s, rd);
   vec3 n = normalize(s);
   float mu = max(dot(n, -rd), 0.0);
   float ld = (1.0 - 0.6 * (1.0 - mu)) / 0.8;
   vec3 limb = mix(vec3(1.0, 0.78, 0.55), vec3(1.0), pow(mu, 0.4));
   float g = dot(texture(u_sunTex, lonlatUV(n)).rgb, vec3(0.333));
+  if (u_starFace.y != 1.0) return u_sunL * limb * pow(ld * mix(0.82, 1.18, g), u_starFace.y);
   return u_sunL * ld * limb * mix(0.82, 1.18, g);
 }
 
@@ -604,7 +661,12 @@ vec3 starsAt(vec3 rd) {
 
 vec3 background(vec3 rd) {
   vec3 col = vec3(0.0);
-  if (u_hasStars > 0.5 && u_starGain > 0.0) col += starsAt(rd) * u_starGain;
+  if (u_hasStars > 0.5 && u_starGain > 0.0) { vec3 st = starsAt(rd) * u_starGain; col += st; g_sky += st; }
+  // (D1001) A large star's halo: the sky just past its edge glows with a tenth of its face's light, a thirtieth farther off.
+  if (u_starHalo.r + u_starHalo.g + u_starHalo.b > 0.0) {
+    float e = angleBetween(rd, normalize(u_sC)) - u_starHalo.a;
+    if (e < 0.6) col += u_starHalo.rgb * (0.1 * exp(-max(e, 0.0) / 0.012) + 0.03 * exp(-max(e, 0.0) / 0.06));
+  }
   if (u_coronaGain > 0.0) {
     vec3 s = normalize(u_sC);
     float ang = angleBetween(rd, s) / u_sunAng;
@@ -691,7 +753,7 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
     float r = length(x);
     vec3 sR, sM, ext; medium(r - u_Rg, sR, sM, ext);
     float muS = dot(x, l) / r;
-    vec3 sunT = transmittance(r, muS) * aboveHorizon(r, muS);
+    vec3 sunT = transmittance(r, sunMu(r, muS)) * aboveHorizon(r, muS);
     vec3 ms = multiScat(r, muS);
     vec3 inSc = ((sR * pR + sM * pM) * sunT + (sR + sM) * ms) * moonEclipse(x);
     vec3 st = exp(-ext * dt);
@@ -747,7 +809,7 @@ vec3 lightOf(Hit h, vec3 rd) {
   else {
     Lb = background(rd);
     // (The stars as points, where nothing stands before the sky.)
-    if (u_hasStarPts > 0.5) Lb += texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain;
+    if (u_hasStarPts > 0.5) { vec3 pts = texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain; Lb += pts; g_sky += pts; }
   }
   // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
   // front of it are laid over the air after (D447: else the haze of the limb hid them where they cross the planet).
@@ -841,10 +903,22 @@ void main() {
     }
     if (march) marchAir(h, rd, p, S, T);
   }
+  // (D1001) The star's face, held where its shapes show: by how bright it is here through the air.
+  if (h.what == 3 && u_sunCap > 0.0) {
+    vec3 lv = u_sunL * T;
+    float level = max(lv.r, max(lv.g, lv.b));
+    if (level > u_sunCap) Lb *= u_sunCap / level;
+  }
   vec3 col = S + T * Lb;
   // (D447) Rings in front of the air, over it.
   if (inAir(h)) { float tr; vec4 ring = ringAt(h, rd, normalize(u_sP), tr); if (ring.a > 0.0 && tr < h.ta.x) col = mix(col, ring.rgb, ring.a); }
-  o = vec4(col, 1.0);
+  // (D1001) Held within what the picture's numbers hold (half floats, to 65,504), its colour kept.
+  float top = max(col.r, max(col.g, col.b));
+  if (top > 60000.0) col *= 60000.0 / top;
+  // (D1001) Beside the colour, for the eye's meter: how bright what is lit here is (the sky's own stars left out),
+  // 1,024 times over so that the dark keeps its figures.
+  float lit = max(dot(col - T * g_sky, vec3(0.2126, 0.7152, 0.0722)), 0.0);
+  o = vec4(col, min(lit * 1024.0, 60000.0));
 }`;
 }
 
@@ -860,6 +934,7 @@ layout(location = 1) in vec3 a_light;
 uniform mat3 u_celestial;
 uniform vec3 u_right, u_up, u_fwd;
 uniform float u_tanHalf, u_sigma, u_size, u_texelSr;
+uniform vec4 u_starTrue;   // (D1001) in true light: k, 1 / at, power, the least (x 0: as the map has them)
 uniform vec2 u_res;
 out vec3 v_light; out vec2 v_at;
 const float PI = 3.14159265358979;
@@ -873,6 +948,11 @@ void main() {
   float pixelSr = k * k * z * z * z;               // (a pixel's share of the sky, smaller away from the middle)
   float texelSr = u_texelSr * max(sqrt(max(0.0, 1.0 - a_dir.z * a_dir.z)), 1e-3);
   v_light = a_light * (texelSr / pixelSr) / (2.0 * PI * u_sigma * u_sigma);
+  // (D1001) In true light: the map draws the faint stars brighter against the bright ones than they are.
+  if (u_starTrue.x > 0.0) {
+    float e = dot(a_light, vec3(0.2126, 0.7152, 0.0722)) * texelSr;
+    v_light *= max(u_starTrue.w, u_starTrue.x * pow(e * u_starTrue.y, u_starTrue.z));
+  }
   v_at = p;
   gl_Position = vec4(p / u_res * 2.0 - 1.0, 0.0, 1.0);
   gl_PointSize = u_size;
@@ -891,8 +971,12 @@ void main() {
 export const DOWN_FS = `#version 300 es
 precision highp float;
 uniform sampler2D u_src; uniform vec2 u_texel; uniform float u_clampMax;
+// (D1001) The eye's meter, carried down beside the glow: the brightest lit thing in each pixel's patch (0: not kept;
+// 1: from the scene, the taps' own; 2: from a level before, each of its four pixels as it is).
+uniform int u_meter;
 out vec4 o;
-vec3 s(vec2 uv) { return min(texture(u_src, uv).rgb, vec3(u_clampMax)); }
+float mx = 0.0;
+vec3 s(vec2 uv) { vec4 t = texture(u_src, uv); mx = max(mx, t.a); return min(t.rgb, vec3(u_clampMax)); }
 void main() {
   vec2 uv = gl_FragCoord.xy * 2.0 * u_texel;
   vec2 t = u_texel;
@@ -902,7 +986,27 @@ void main() {
   vec3 i = s(uv + t * vec2(-1, 1)), j = s(uv + t * vec2(1, 1));
   vec3 k = s(uv + t * vec2(-2, 2)), l = s(uv + t * vec2(0, 2)), m = s(uv + t * vec2(2, 2));
   vec3 r = (d + e + i + j) * 0.125 + (a + c + k + m) * 0.03125 + (b + f + h + l) * 0.0625 + g * 0.125;
-  o = vec4(r, 1.0);
+  float top = 1.0;
+  if (u_meter == 1) top = mx;
+  else if (u_meter == 2) {
+    ivec2 q = 2 * ivec2(gl_FragCoord.xy), hi = textureSize(u_src, 0) - 1;
+    top = max(max(texelFetch(u_src, min(q, hi), 0).a, texelFetch(u_src, min(q + ivec2(1, 0), hi), 0).a),
+              max(texelFetch(u_src, min(q + ivec2(0, 1), hi), 0).a, texelFetch(u_src, min(q + ivec2(1, 1), hi), 0).a));
+  }
+  o = vec4(r, top);
+}`;
+/**
+ * (D1001) The eye's meter, for reading back: the smallest picture's brightest lit thing, each pixel's as the
+ * logarithm of its light (2^-40 to 2^24) in two bytes.
+ */
+export const METER_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+out vec4 o;
+void main() {
+  float a = texelFetch(u_src, ivec2(gl_FragCoord.xy), 0).a / 1024.0;
+  float v = clamp((log2(max(a, 1e-12)) + 40.0) / 64.0, 0.0, 1.0) * 255.0;
+  o = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0);
 }`;
 export const UP_FS = `#version 300 es
 precision highp float;
@@ -929,6 +1033,9 @@ uniform float u_exposure, u_bloomK, u_vignette, u_grain;
 uniform int u_curve;
 uniform vec3 u_sunScreen; uniform float u_spikes;
 uniform float u_lookPower, u_lookSat;   // AgX's 'look' (Punchy: 1.35, 1.4)
+// (D1001) The star's glare: where it is (pixels), its light as shown (0: none), a pixel's angle (radians) and the
+// square of its disc's radius (radians).
+uniform vec2 u_glareAt; uniform vec3 u_glareE; uniform vec2 u_glareK;
 out vec4 o;
 // AgX (T. Sobotka's display transform, in the widely used polynomial form).
 vec3 agx(vec3 c) {
@@ -955,6 +1062,21 @@ vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
+// (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
+// light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
+vec3 glare(vec2 p) {
+  vec2 d = (p - u_glareAt) * u_glareK.x;
+  float r2 = dot(d, d), rc = max(r2 - u_glareK.y, 0.0) + 1.6e-5;
+  float g = 1.2e-5 / (rc * sqrt(rc)) + 3.0e-4 / (r2 + 9.0e-4);
+  float w = 0.0007 * u_outRes.x * u_glareK.x, r = sqrt(r2) + 2e-4, st = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float a = 0.3 + float(i) * 1.0471976;
+    float x = dot(d, vec2(-sin(a), cos(a))) / w;
+    st += exp(-0.5 * x * x);
+  }
+  g += st * 2.6e-3 / (r * sqrt(r)) * exp(-r / 0.16);
+  return u_glareE * g;
+}
 void main() {
   vec2 p = gl_FragCoord.xy;
   vec3 bl = texture(u_bloom, p / u_outRes).rgb;
@@ -966,6 +1088,7 @@ void main() {
     float s6 = pow(abs(cos(3.0 * a + 0.3)), 400.0) + 0.5 * pow(abs(cos(3.0 * a + 0.3 + 1.5708)), 900.0);
     spike = vec3(1.0, 0.95, 0.88) * u_spikes * u_sunScreen.z * s6 * 0.002 / (r * r * 60.0 + r);
   }
+  if (u_glareE.r + u_glareE.g + u_glareE.b > 0.0) spike += glare(p);
   vec3 c;
   if (u_ss < 1.5) {
     c = graded(texture(u_hdr, p / u_outRes).rgb + bl * u_bloomK + spike);

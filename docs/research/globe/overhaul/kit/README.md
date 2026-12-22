@@ -41,3 +41,20 @@ overhaul's folder>` (the trial's shots named as the script names them).
 
 **What the trial is not**: nothing of it is in the app. Its clouds are the Earth's; its heat is given by hand; it
 has no settings; the star's face is the Sun's photograph in another colour.
+
+**A step's pictures, before and after** (from step 1 on; each run starts a server and a test browser of its own,
+at 1,916 × 1,118, 21 June 2026 at noon; the last argument is the camera: `eye`, `true` or `visible`):
+
+    node docs/research/globe/overhaul/kit/earth-views.mjs <out> 4801 eye
+    node docs/research/globe/overhaul/kit/solar-views.mjs <out> 4811 eye
+    node docs/research/globe/overhaul/kit/planet-views.mjs <out> 4814 giantstar - '{"starMass":1000,"distance":0}' visible,eye,true
+    python3 docs/research/globe/overhaul/kit/step1-sheets.py <shots before> <shots now> docs/research/globe/overhaul/step1
+
+`earth-views.mjs`: the Earth's six views of "Go to", city lights at night, an eclipse of the Sun (from space, from
+the ground, before totality) and of the Moon. `solar-views.mjs`: six real planets and five views far out.
+`planet-views.mjs`: a planet made in the Planet Studio as `planet.mjs` makes it, whole, from low orbit, looking down
+and at sunrise, under each camera named. They wait for the eye to settle (`window.__globe.settled()`). Two runs at
+once went well here; a run takes three to five minutes. `step1-sheets.py` cuts the globe's own picture out of each
+shot and lays before and now side by side with captions (sheets 2,000 dots wide, single pictures 1,000): a later
+step copies it and names its own shots.
+
