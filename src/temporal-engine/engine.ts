@@ -7,7 +7,7 @@ import { MAIN_BRANCH, isBaseEvent, type EffectRow, type EventRow } from '../worl
 import { branchCuts, seenAt, eventSeen } from './branches.ts';
 import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { inTurn, keepsLength, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
+import { inTurn, keepsLength, nextFollowing, nextStep, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -49,7 +49,7 @@ export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
 
 export interface CompiledTransition {
-  style: TransitionStyle; origin: Vec3 | null; maxDist: number; easing: 'linear' | 'smooth' | 'in' | 'out';
+  style: TransitionStyle; origin: Vec3 | null; maxDist: number; easing: 'linear' | 'smooth' | 'in' | 'out' | /* (D9006) a run's first and last step */ 'setOff' | 'arrive';
   /** Every starting point of an expansion, the first being `origin` (D91); absent when there is one. */
   origins?: Vec3[];
   /** Wipe direction in degrees (shot-level wipes). */ angle?: number; /** Made by a shot's transition settings, not recorded. */ shot?: boolean;
@@ -1312,6 +1312,64 @@ export class Engine {
       this.followers.set(key, next);
     }
     return next;
+  }
+
+  /** (D9006) For each gainer of each change asked about: the next step of its advance, and the step before. Kept for one state of history. */
+  private steps = new Map<string, { after: Assignment | null; before?: Assignment | null }>();
+  private stepsFor = -1;
+  private stepsOf(spaceId: string, layerId: string, a: Assignment): { after: Assignment | null; before?: Assignment | null } {
+    this.ensure();
+    if (this.stepsFor !== this.compiledRevision) { this.steps.clear(); this.stepsFor = this.compiledRevision; }
+    const key = `${a.effectId}|${a.value ?? ''}`;
+    let st = this.steps.get(key);
+    if (!st) {
+      const faces = Number.isFinite(a.t.day) ? this.landOf(spaceId, layerId, a) : [];
+      st = { after: faces.length ? nextStep(this.moveRecord(spaceId, layerId), faces, a.t, a.value) : null };
+      this.steps.set(key, st);
+    }
+    return st;
+  }
+  /**
+   * (D9006, the pace of a run) The next step of a change's advance: the same owner's later change beside its land,
+   * when nothing else follows on from it sooner (border-moves.ts `nextStep`). Null: none.
+   */
+  stepAfter(spaceId: string, layerId: string, a: Assignment): Assignment | null { return this.stepsOf(spaceId, layerId, a).after; }
+  /** (D9006) The step of the same advance that this change is the next step of: the latest such. Null: none. */
+  stepBefore(spaceId: string, layerId: string, a: Assignment): Assignment | null {
+    const st = this.stepsOf(spaceId, layerId, a);
+    if (st.before !== undefined) return st.before;
+    let best: Assignment | null = null;
+    const faces = Number.isFinite(a.t.day) ? this.landOf(spaceId, layerId, a) : [];
+    const own = new Set(faces), seen = new Set<number>(), tried = new Set<string>(), rec = this.moveRecord(spaceId, layerId);
+    for (const f of faces) for (const n of rec.beside(f)) {
+      if (own.has(n) || seen.has(n)) continue;
+      seen.add(n);
+      const p = this.latest(spaceId, layerId, n, a.t);
+      if (!p || (p.value ?? '') !== (a.value ?? '') || !Number.isFinite(p.t.day) || compare(p.t, a.t) >= 0 || tried.has(p.effectId)) continue;
+      tried.add(p.effectId);
+      const next = this.stepAfter(spaceId, layerId, p);
+      if (next && next.effectId === a.effectId && (!best || orderCmp(best, p) < 0)) best = p;
+    }
+    return (st.before = best);
+  }
+  /** (D9006) One record for each gainer of each change of a layer, in time order (the starting map left out). Kept for one state of history. */
+  private changes = new Map<string, Assignment[]>();
+  private changesFor = -1;
+  changesOf(layerId: string): readonly Assignment[] {
+    this.ensure();
+    if (this.changesFor !== this.compiledRevision) { this.changes.clear(); this.changesFor = this.compiledRevision; }
+    let list = this.changes.get(layerId);
+    if (!list) {
+      list = [];
+      for (const [id, as] of this.effectAssignments) {
+        if (!as.length || !Number.isFinite(as[0].t.day) || this.effectLayer.get(id) !== layerId) continue;
+        const seen = new Set<string>();
+        for (const a of as) { const k = a.value ?? ''; if (!seen.has(k)) { seen.add(k); list.push(a); } }
+      }
+      list.sort(orderCmp);
+      this.changes.set(layerId, list);
+    }
+    return list;
   }
 
   /** (D9003) The parcels each gainer of each change asked about takes. Kept for one state of history. */

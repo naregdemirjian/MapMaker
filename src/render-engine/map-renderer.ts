@@ -47,7 +47,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, FLOWS_ON, TOO_FAST, type Lag } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -390,6 +390,12 @@ export interface ShotTransitionOptions {
   secondsToEnd?: number;
   /** (D9003) Names the film's clock (which frame shows which moment): fronts are kept for it. Absent: told from the settings above alone. */
   clockKey?: string;
+  /** (D9006) Steps too quick for the eye: in one steady flow a little behind the dates (the default of a film timed in turn), or each exactly on its date. */
+  fast?: 'flow' | 'dates';
+  /** (D9006) Only this change is moved ("Play this move" for a change that arrives on its date). */
+  only?: string;
+  /** (D9006) The same clock so many seconds earlier: the moment it showed then, and its seconds from there. A flow is drawn by it; absent: no flow. */
+  earlier?: (seconds: number) => { t: Instant; secondsSince: (t: Instant) => number; secondsToEnd?: number };
 }
 
 type OwnLook = ChangeLook & { whole: boolean };
@@ -442,6 +448,9 @@ function ease(kind: string | undefined, p: number): number {
   if (kind === 'smooth') return x * x * (3 - 2 * x);
   if (kind === 'in') return x * x;
   if (kind === 'out') return 1 - (1 - x) * (1 - x);
+  // (D9006) A run's first and last step.
+  if (kind === 'setOff') return easeSetOff(x);
+  if (kind === 'arrive') return easeArrive(x);
   return x;
 }
 
@@ -816,7 +825,9 @@ export class MapRenderer {
    * (D9003) What the last picture's border moves say of how they started: 'at once' (no front could be made: shown on
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
-  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | LayerNote['note']; by?: string }> = [];
+  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | LayerNote['note']; by?: string }> = [];
+  /** (D9006) How far behind the dates the last picture's borders were shown (a fast film's steady flow), in seconds. */
+  lastBehind = 0;
   /** (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on a moving border finds its change. */
   lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
@@ -2772,31 +2783,50 @@ export class MapRenderer {
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
+    this.lastBehind = 0;
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
     for (const layerId of drawsLayers ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
-      let states = engine.partitionState(spaceId, layerId, t);
-      let changing = engine.partitionChanging(spaceId, layerId, t);
+      // (D9006) A fast film's steady flow: this layer's borders are drawn as the film's clock showed them a little
+      // earlier, all of them alike, so what holds on the dates holds in the flow.
+      let tl = t, trl = tr;
+      if (tr && tr.earlier && this.pacing) {
+        const behind = this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], tr, eventSecondsOf(world), eventLooks, arr, true).behind ?? 0;
+        if (behind > 1e-3) {
+          const e = tr.earlier(behind);
+          tl = e.t; trl = { ...tr, secondsSince: e.secondsSince, secondsToEnd: e.secondsToEnd };
+          if (behind > this.lastBehind) this.lastBehind = behind;
+          this.lastMoveNotes.push({ effectId: '', note: 'behind' });
+        }
+      }
+      let states = engine.partitionState(spaceId, layerId, tl);
+      let changing = engine.partitionChanging(spaceId, layerId, tl);
       let sig = '';
       // (D9003) The picture's clock, for where new border moves start: history's own dates, or the film's.
       let clock: MoveClock = RECORDED_CLOCK;
-      if (tr) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, t, states, changing, tr, eventSecondsOf(world), eventLooks));
+      if (trl) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, tl, states, changing, trl, eventSecondsOf(world), eventLooks, arr));
       // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
       if ((project || eventLooks.size) && changing.length) {
         const plain = states, moved = tr && tr === opts.transitions ? null : project;
         ({ states, sig } = movedStates(states, changing, sig, eventLooks, moved));
         if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
       }
+      // (D9006) A run of steps keeps a steady pace: a step eases only at its run's ends.
+      if (this.pacing && changing.length) {
+        const got = pacedStates(engine, spaceId, layerId, states, changing, sig, clock);
+        ({ states, sig, clock } = got);
+        for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });
+      }
       // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
       if (this.layering && (changing.length || engine.handMoves(layerId).length)) {
-        const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, t, states, changing, sig);
+        const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, tl, states, changing, sig);
         ({ states, changing, sig } = got);
         clock = got.clock;
         for (const n of got.notes) this.lastMoveNotes.push(n);
       }
-      const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(t)}|${sig}`, arr, states, changing, engine, spaceId, layerId);
+      const snap = this.snapFor(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${engine.stretchOf(tl)}|${sig}`, arr, states, changing, engine, spaceId, layerId);
       const ls = parseJSON<LayerStyle>(layer.style, {});
       // Coastline clipping: territory ends at the coast unless the layer is set to cover the sea.
       // Away from any coast there is nothing to trim (all land), or nothing to see (all sea).
@@ -4448,10 +4478,10 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map()): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
-    if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK };
+    if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
     // (D9003) A film timed in turn is new work: its changes' fronts start by the new routine (the marker `inTurn`).
     const spec: CompiledTransition = { style: o.style, origin: null, maxDist: 0, easing: o.easing, angle: o.angle, shot: true, ...(inTurn(o.inTurn) ? { inTurn: true } : {}) };
     // An event with a look of its own (D137): the changes the shot animates take that look's style and easing.
@@ -4477,9 +4507,79 @@ export class MapRenderer {
       if (!m) marked.set(sp, (m = { ...sp, inTurn: true }));
       return m;
     };
+    // (D9006) The pace of a run, and a fast film's flow: for a film timed in turn (the renderer's `pacing` off: as before them).
+    const pacing = turn && this.pacing;
+    const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}` : ''}`;
+    const paced = new Map<string, number>(), landOf = new Map<string, number>();
+    const land = (a: Assignment): number => {
+      const k = `${a.effectId}|${a.value ?? ''}`;
+      let v = landOf.get(k);
+      if (v === undefined) { v = 0; if (arr) for (const f of engine.landOf(spaceId, layerId, a)) v += arr.faceArea(f); landOf.set(k, v); }
+      return v;
+    };
+    /** Whether a step arrives just as the next step of its advance sets off, in this film. */
+    const flows = (p: Assignment, n: Assignment): boolean => {
+      const hp = how(p), hn = how(n);
+      if (!hp || !hn) return false;
+      if (hp.end) return compare(hp.end, n.t) === 0;
+      if (!pacing) return false;
+      const gap = o.secondsSince(p.t) - o.secondsSince(n.t);
+      return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
+    };
+    /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
+    const secondsOf = (a: Assignment, seconds: number): number => {
+      if (!pacing) return seconds;
+      const k = `${a.effectId}|${a.value ?? ''}|${seconds}`;
+      let v = paced.get(k);
+      if (v === undefined) {
+        v = seconds;
+        if (how(a)?.spec.style === 'border') {
+          const next = engine.stepAfter(spaceId, layerId, a);
+          if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, o.secondsSince(a.t) - o.secondsSince(next.t));
+          else {
+            const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
+            if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
+              const took = o.secondsSince(prev.t) - o.secondsSince(a.t);
+              if (Number.isFinite(took) && took >= TOO_FAST) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+            }
+          }
+        }
+        paced.set(k, v);
+      }
+      return v;
+    };
+    // A fast film's steady flow: the borders are shown through a clock this far behind the film's own (asked for
+    // before the picture, `probe`; the picture is then drawn by that clock: see `render`).
+    if (probe) {
+      let behind = 0, lag: Lag = [], anchor: Instant | null = null;
+      if (!(pacing && inFlow(o.fast) && o.mode !== 'instant')) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
+      const key = `${engine.revision}|${layerId}|${key0}`;
+      let kept = this.flowLags.get(key);
+      if (!kept) {
+        const fast: Array<{ at: number; len: number }> = [];
+        let first: Instant | null = null, origin = 0;
+        for (const a of engine.changesOf(layerId)) {
+          const sa = o.secondsSince(a.t);
+          if (!Number.isFinite(sa)) continue;
+          const h = how(a);
+          if (!h || h.end) continue;
+          if (!first) { first = a.t; origin = sa; }
+          const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : NaN;
+          if (!Number.isFinite(sn)) continue;
+          const len = Math.min(secondsOf(a, h.seconds), sa - sn);
+          if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
+        }
+        kept = { anchor: first, lag: first && fast.length ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd) : [] };
+        if (this.flowLags.size >= 8) this.flowLags.delete(this.flowLags.keys().next().value!);
+        this.flowLags.set(key, kept);
+      }
+      ({ anchor, lag } = kept);
+      if (anchor && lag.length) behind = lagAt(lag, o.secondsSince(anchor));
+      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind };
+    }
     const planned = (a: Assignment, seconds: number): number => {
       const next = engine.followerOf(spaceId, layerId, a);
-      return filmProgress(seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+      return filmProgress(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     const progressOf = (a: Assignment): number => {
       if (!turn) return shotProgress(a, t, o, own(a));
@@ -4544,6 +4644,7 @@ export class MapRenderer {
       }
       for (const [id, e] of index) {
         if (o.mode !== 'all' && !own(e.a)) continue;
+        if (o.only && id !== o.only) continue;
         // (D9005) A change told never to move ("at once") is not moved by a film either.
         if (engine.neverMoves(id)) continue;
         // (D9004, new work) A change recorded as moving that the film shows as recorded has had its move when that is
@@ -4579,7 +4680,7 @@ export class MapRenderer {
     }
     // (D9003) The film's clock as a border move's start needs it: how far any change had come when any instant shows,
     // told as the lines above tell it for the frame being drawn.
-    const how = (a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null => {
+    function how(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null {
       if (o.mode === 'instant') return null;
       const ownS = own(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
       const byShot = (sp: CompiledTransition) => {
@@ -4595,11 +4696,12 @@ export class MapRenderer {
         if (ownS) return ownS > 0 ? { spec: mark(a.transition!), seconds: ownS, end: null } : null;
         return o.restyleRecorded ? byShot(specOf(a)) : { spec: a.transition!, seconds: 0, end: a.end };
       }
-      if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS)) return null;
+      if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS) || (o.only && a.effectId !== o.only)) return null;
       return byShot(ownS && a.transition ? mark(a.transition) : specOf(a));
     };
     const clock: MoveClock = {
-      key: `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}`,
+      key: key0,
+      flows,
       specOf: (a) => how(a)?.spec ?? null,
       progressAt: (a, at) => {
         const h = how(a);
@@ -4611,20 +4713,31 @@ export class MapRenderer {
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
         if (!turn) return (sa - s0) / h.seconds;
         const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : null;
-        return filmProgress(h.seconds, { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
+        return filmProgress(secondsOf(a, h.seconds), { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
       },
       lengthKey: (a) => {
         const h = how(a);
         if (!h) return 'x';
         if (h.end) return `h${h.end.day}:${h.end.ms}`;
         if (!turn) return `s${h.seconds}`;
-        const next = engine.followerOf(spaceId, layerId, a), len = filmLength(h.seconds, { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+        const next = engine.followerOf(spaceId, layerId, a), len = filmLength(secondsOf(a, h.seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
         return Number.isFinite(len) ? `s${Math.round(len * 1e4)}` : 'x';
       },
       whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
     };
+    if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
     return { states: out ?? states, changing: now, sig: `${o.mode}|${o.restyleRecorded ? 1 : 0}|${now.length}|${[...active].sort().join(',')}`, clock };
   }
+  /** (D9006) How far behind the film's own clock a layer's borders are drawn with these settings (seconds; 0: on the dates). For tests and measures. */
+  flowBehindAt(world: World, engine: Engine, spaceId: string, layerId: string, opts: ShotTransitionOptions): number {
+    const tr = withProjectLook(world, opts);
+    if (!tr.earlier || !this.pacing) return 0;
+    return this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], tr, eventSecondsOf(world), eventLooksOf(world), world.arrangements.get(spaceId) ?? null, true).behind ?? 0;
+  }
+  /** (D9006) How far behind the dates each film's flow is: by the history's state, the layer and the film's clock. */
+  private flowLags = new Map<string, { anchor: Instant | null; lag: Lag }>();
+  /** (D9006) A run of steps keeps a steady pace, and a fast film flows. Off: as step 4 drew (for pictures and tests). */
+  pacing = true;
 
   /** The animated changes at this moment: the parcels of each (from the snapshot) and how far each has come. */
   private transitionGroups(view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, lookOf: (a: Assignment) => FrontLookOptions, history: { engine: Engine; spaceId: string; layerId: string; clock: MoveClock } | null = null): { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> } {
@@ -7778,6 +7891,7 @@ const wakeSpan = (l: FrontLookOptions): number => l.wake * 0.35 * (l.wakeLong ??
 /** How many cells across a change's longer side its front's field may have (D136): the coarsest that suits its size on screen. */
 const FIELD_CELLS = [32, 48, 72, 108, 160];
 
+const NO_STATES = new Map<number, FaceState>(), START_OF_TIME: Instant = { day: -Infinity, ms: 0 };
 /** (D9003) The clock of the working view and of a film that shows changes as recorded: history's own dates. */
 const RECORDED_CLOCK: MoveClock = {
   key: 'recorded',
@@ -7785,7 +7899,41 @@ const RECORDED_CLOCK: MoveClock = {
   progressAt: (a, t) => (!a.transition || compare(a.end, a.t) <= 0 ? 1 : compare(t, a.t) < 0 ? -1 : Math.max(compare(t, a.end) < 0 ? 0 : 1, diffMs(a.t, t) / Math.max(1, diffMs(a.t, a.end)))),
   lengthKey: (a) => `h${a.end.day}:${a.end.ms}`,
   whenAt: (a, raw) => addMs(a.t, Math.round(raw * diffMs(a.t, a.end))),
+  flows: (p, n) => !!p.transition && !!n.transition && compare(p.end, p.t) > 0 && compare(n.end, n.t) > 0 && compare(p.end, n.t) === 0,
 };
+
+/**
+ * (D9006) The changes under way eased as parts of their runs: a step whose advance goes straight on eases only where
+ * its run sets off or comes to rest (border-moves.ts `pacedEase`). New work with an advancing front only.
+ */
+function pacedStates(engine: Engine, spaceId: string, layerId: string, states: Map<number, FaceState>, changing: number[], sig: string, clock: MoveClock): { states: Map<number, FaceState>; sig: string; clock: MoveClock; paced: string[] } {
+  if (!clock.flows) return { states, sig, clock, paced: [] };
+  const as = new Map<string, CompiledTransition | null>(), flows = clock.flows;
+  const base = (a: Assignment) => clock.specOf(a);
+  const fronted = (a: Assignment | null): boolean => { const sp = a && base(a); return !!sp && sp.style === 'border' && inTurn(sp.inTurn); };
+  const pace = (a: Assignment, sp: CompiledTransition | null): CompiledTransition | null => {
+    if (!sp || sp.style !== 'border' || !inTurn(sp.inTurn) || sp.easing !== 'smooth') return sp;
+    const k = `${a.effectId}|${a.value ?? ''}`;
+    let got = as.get(k);
+    if (got === undefined) {
+      const next = engine.stepAfter(spaceId, layerId, a), prev = engine.stepBefore(spaceId, layerId, a);
+      const e = pacedEase(sp.easing, !!prev && fronted(prev) && flows(prev, a), !!next && fronted(next) && flows(a, next));
+      got = e === sp.easing ? null : { ...sp, easing: e };
+      as.set(k, got);
+    }
+    return got ?? sp;
+  };
+  let out: Map<number, FaceState> | null = null;
+  const paced = new Set<string>();
+  for (const f of changing) {
+    const st = states.get(f), a = st?.assignment, was = st?.transition;
+    if (!a || !was) continue;
+    const sp = pace(a, was.spec);
+    if (sp && sp !== was.spec) { (out ??= new Map(states)).set(f, { ...st, transition: { ...was, spec: sp } }); paced.add(a.effectId); }
+  }
+  // (The clock answers for every change alike, also one not under way in this picture: a move that leans on it asks.)
+  return { states: out ?? states, sig: out ? `${sig}|pace:${[...paced].sort().join(',')}` : sig, clock: { ...clock, key: `${clock.key}|paced`, specOf: (a) => pace(a, base(a)) }, paced: [...paced] };
+}
 
 /** (D9003) A clock whose recorded changes move as a look says (see `movedStates`). */
 function movedClock(clock: MoveClock, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null, sig: string): MoveClock {
