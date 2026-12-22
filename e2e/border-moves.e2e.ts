@@ -11,6 +11,11 @@
 //                    (`border-moves.old-work.json.gz`; with --keep: kept anew). It fails when old work is drawn otherwise.
 //                    Points on an edge in the picture (a border at rest, a front's own line) are left out: a pixel
 //                    there is two owners' at once. Dissolves are left out: their patches are drawn by lot anew each run.
+//   ... --new        the pin of new work (D9004): the same pictures of every scenario made the new way, compared with
+//                    the kept ones of step 2 (`border-moves.new-work.json.gz`). A scenario may be drawn otherwise only
+//                    when one of its pictures says two moves were under way on the same land, or one waited for another
+//                    (the renderer's `lastMoveNotes`: 'over', 'again', 'waits long'): what step 3 is for. Any other
+//                    scenario drawn otherwise fails. With --keep: kept anew.
 //
 // It fails when a scenario breaks a rule that the kept score (`border-moves.score.json`) says it kept, and when a
 // pinned scenario (nothing in it follows on closely) is not drawn to the pixel as with the timing of before. Written to
@@ -36,9 +41,10 @@ import { named, byLot, OWNERS, type Scenario } from './border-moves.scenarios.ts
 const here = dirname(fileURLToPath(import.meta.url));
 const KEPT = join(here, 'border-moves.score.json');
 const keep = process.argv.includes('--keep');
-const oldWork = process.argv.includes('--old');
-const asBefore = process.argv.includes('--before') || oldWork;
-const OLD = join(here, 'border-moves.old-work.json.gz');
+const newWork = process.argv.includes('--new');
+const oldWork = process.argv.includes('--old') || newWork;
+const asBefore = process.argv.includes('--before') || (oldWork && !newWork);
+const OLD = join(here, newWork ? 'border-moves.new-work.json.gz' : 'border-moves.old-work.json.gz');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
 let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
@@ -66,7 +72,7 @@ try {
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
   };
 
-  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]> };
+  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]>; layered?: string[] };
   const out: Out = { rows: [], sheet: '', seconds: 0, film: null };
   // The named ones together (the sheet of the worst cases and the film's timing are made in their project), then those by lot, fifty at a time.
   const batches: Scenario[][] = [scenarios.filter((x) => x.kind !== 'By lot')];
@@ -189,8 +195,9 @@ try {
       const RULES = 7;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
-      let atOnce = new Set<string>(), heldUp = new Set<string>();
-      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); };
+      let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
+      const LAYERED = ['over', 'again', 'waits long'];
+      const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); else if (LAYERED.includes(n.note)) layered.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
         // 0 not judged, 1 kept, 2 broken
@@ -596,6 +603,7 @@ try {
             cx.clearRect(0, 0, W, H);
             if (isFilm) B.renderFrame(cx, r, s.world, s.engine, shot, pos, fills, W, H, null);
             else r.render(cx, b.view, s.world, s.engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            noted(r);
             const own = read().own;
             let line = '', run = 0, last = '';
             for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
@@ -616,8 +624,9 @@ try {
       if (oldWork) {
         const old: Record<string, string[]> = {};
         const lot = (sc: any) => sc.changes.some((c: any) => c.tr?.style === 'dissolve') || sc.plays.some((p: any) => p.style === 'dissolve');
-        for (const b of built) if (!lot(b.sc)) old[b.sc.name] = oldWorkOf(b);
-        return { rows: [], sheet: '', seconds: (performance.now() - started) / 1000, film: null, old };
+        const over: string[] = [];
+        for (const b of built) if (!lot(b.sc)) { layered = new Set(); old[b.sc.name] = oldWorkOf(b); if (layered.size) over.push(b.sc.name); }
+        return { rows: [], sheet: '', seconds: (performance.now() - started) / 1000, film: null, old, layered: over };
       }
       const rows: any[] = [], all: Array<{ b: Built; c: Case }> = [];
       for (const b of built) {
@@ -716,6 +725,7 @@ try {
     const first = bi === 0, got = await measured(batch, first);
     out.rows.push(...got.rows); out.seconds += got.seconds;
     if (got.old) out.old = { ...(out.old ?? {}), ...got.old };
+    if (got.layered) out.layered = [...(out.layered ?? []), ...got.layered];
     if (first) { out.sheet = got.sheet; out.film = got.film; }
     if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
   });
@@ -725,7 +735,8 @@ try {
   if (oldWork) {
     const now = out.old ?? {};
     const expand = (line: string): string => line.slice(line.indexOf(':') + 1).replace(/(\d+)(.)/g, (_, n, ch) => ch.repeat(Number(n)));
-    await h.step(`Old work is drawn as it was (${Object.keys(now).length} scenarios, ${Object.values(now).reduce((n, l) => n + l.length, 0)} pictures)`, async () => {
+    const layered = new Set(newWork ? out.layered ?? [] : []);
+    await h.step(`${newWork ? 'New work with no two moves on the same land is drawn as step 2 drew it' : 'Old work is drawn as it was'} (${Object.keys(now).length} scenarios, ${Object.values(now).reduce((n, l) => n + l.length, 0)} pictures)`, async () => {
       writeFileSync(join(h.out, 'old-work.json'), JSON.stringify(now, null, 0).replace(/"\],"/g, '"],\n"') + '\n');
       if (keep || !existsSync(OLD)) { if (!only) writeFileSync(OLD, gzipSync(Buffer.from(JSON.stringify(now)), { level: 9 })); return; }
       const was = JSON.parse(gunzipSync(readFileSync(OLD)).toString('utf8')) as Record<string, string[]>;
@@ -733,6 +744,7 @@ try {
       let points = 0, told = 0;
       for (const [name, lines] of Object.entries(now)) {
         const kept = was[name];
+        if (layered.has(name)) continue;
         if (!kept) { if (!only) off.push(`${name}: not among the kept ones`); continue; }
         if (kept.length !== lines.length) { off.push(`${name}: ${lines.length} pictures, ${kept.length} kept`); continue; }
         let worst = 0, where = '', fewer = 0;
@@ -752,7 +764,8 @@ try {
       }
       for (const name of Object.keys(was)) if (!only && !(name in now)) off.push(`${name}: kept, not drawn now`);
       console.log(`${told} of ${points} points compared (the rest on an edge in one of the two pictures).`);
-      if (off.length) throw new Error(`Old work is drawn otherwise than kept, in ${off.length} scenarios:\n${off.slice(0, 40).join('\n')}`);
+      if (newWork) console.log(`${layered.size} scenarios left out, two moves on the same land in one of their pictures: ${[...layered].join('; ')}`);
+      if (off.length) throw new Error(`${newWork ? 'New' : 'Old'} work is drawn otherwise than kept, in ${off.length} scenarios:\n${off.slice(0, 40).join('\n')}`);
     });
     await h.finish();
     process.exit(Number(process.exitCode ?? 0));
