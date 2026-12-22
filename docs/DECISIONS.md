@@ -61,6 +61,30 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D680. The workflow, stage 7b: when a thing was made and changed, and the diary (22 December 2026)
+
+**Files of other areas touched:** `Features.tsx` (one line at the foot of an area's page).
+
+**Why.** D656, ideas 32 and 33: after weeks away nobody knows what was last worked on. A project is "several dozen projects in one"; the user asked for "being able to remember stuff".
+
+**What.** At the foot of every page (country, city, person, event, area, chapter, map) one line: "Diary · changed 3 weeks ago". Opened: its own steps by day, a chapter's with those of its
+events. File › Diary…: the whole project by day, the newest first; all of it, or only drawing, events, countries and people, looks, shots, maps; a click goes to the thing, on its map and at
+its date. A shot's and a map's from their right-click menu.
+Steps about one thing within one sitting (no half hour between two) are one line; events made one after the other are one line with their names; what an example began with is one line.
+
+**It reaches back to the first day.** The plan was to begin the diary on the day it was built. The project file has kept every step since its first (what Undo goes back through), so it is read out
+of those. Beside each step the file now keeps the short list of what it touched (table `touched`): worked out once, never the only copy of anything, so no new file format; an older version
+leaves it alone. An older project's steps are read when it is first opened, in the background, in parts of 60 ms: 674 steps 0.4 s, 1,647 steps 0.3 s; from then on all of them in 5 ms.
+
+**What counts.** Undone steps count for nothing until Redo. A status said is shown in the diary but is no change of the thing. A chapter changes when it, a chapter inside it or one of its
+events does. The starting map is no event.
+
+**Better names of steps**, for Undo too: "Change the dates of …", "the notes of", "the type of" an event; "the years of", "the text of", "the cover of" a chapter (before: "Change the event").
+
+**Checked.** In the app: a copy of the example with three weeks of work on five days, every kind of page, Undo and Redo, Plan (nothing of it there but the window), 1,000 × 640, a city, a star
+map; the project of 1,000 events: pages and dates as fast as before. New `test/diary.test.ts` and a step in `e2e/workflows.e2e.ts`, run alone; all 1,821 ordinary tests.
+**Not checked:** a history of hundreds of megabytes (a very large city): its first reading takes a while, in the background.
+
 ### D679. The workflow, stage 7a: how far a thing is, and names that link (22 December 2026)
 
 **Files of other areas touched:** `Features.tsx` (the head of an area's page as every page's; its mark), the timelines' rule for "still to draw" (`Timeline.tsx`, `EventTable.tsx`, `EventOutline.tsx`).

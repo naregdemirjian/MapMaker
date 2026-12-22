@@ -444,3 +444,29 @@ test('the words under a sign say its size once: one with no name of its own is n
   assert.deepEqual(w({ nameShown: true, ownName: 'The fall of Lyon', sizeShown: false, day: null }), ['The fall of Lyon']);
   assert.deepEqual(w({ nameShown: true, size: 'Magnitude 7.0' }), ['Magnitude 7.0 · 14 March 2031']);
 });
+
+test('a strike\'s look taken off: no condition keeps it in its tag, and the look\'s own smoke and fallout are not left drawn (D13005)', async () => {
+  const { world, cmd, invertDiffs, spaceId, t, shown } = await project();
+  const { disasterTagOf } = await import('../src/domain/disaster-things.ts');
+  cmd.addDisaster(world, { spaceId, disaster: 'nuclear', size: 1000, windDeg: 60, at: [5, 45], t, look: strikeLook(defaultLook('nuclear'), 'realistic', { smoke: true, fallout: true }) });
+  const id = [...disasterThings(world).keys()].at(-1)!, thing = () => disasterThings(world).get(id)!;
+  const tags = () => [...new Set(thing().parts.map((p) => disasterTagOf(world.get('feature', p.featureId)!.style)?.look?.appearance ?? 'none'))];
+  const own = () => thing().parts.filter((p) => /fallout on the ground|thin smoke/i.test(p.name)).map((p) => !p.source.hidden);
+  assert.deepEqual([thing().parts.length, tags(), own(), shown(id)], [12, ['realistic'], [true, true], ['fallout', 'haze']]);
+  const step = cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.equal(thing().look?.appearance, undefined, 'the thing says it has no look');
+  assert.deepEqual(tags(), ['none'], 'and so does every one of its conditions');
+  assert.deepEqual(own(), [false, false], 'the look\'s own two are not left drawn beside the strike\'s fallout and smoke');
+  assert.equal(thing().parts.filter((p) => !p.source.hidden).length, 9, 'its conditions as one placed without a look');
+  world.applyDiffs(invertDiffs(step.diffs));
+  assert.deepEqual([tags(), own()], [['realistic'], [true, true]], 'one undo');
+  // Off and on again: the look's own two are planned and shown again.
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  cmd.setDisasterLooks(world, [id], { appearance: 'realistic', extras: { smoke: true, fallout: true } });
+  assert.deepEqual([tags(), own(), shown(id)], [['realistic'], [true, true], ['fallout', 'haze']]);
+  // As a Symbol (nothing of it drawn as colours), taken off: the same.
+  cmd.setDisasterLooks(world, [id], { appearance: 'symbol', extras: { smoke: false, fallout: false } });
+  assert.deepEqual([tags(), shown(id)], [['symbol'], []]);
+  cmd.setDisasterLooks(world, [id], { appearance: null });
+  assert.deepEqual([thing().look?.appearance, tags(), own()], [undefined, ['none'], [false, false]]);
+});

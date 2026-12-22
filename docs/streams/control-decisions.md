@@ -3,6 +3,24 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12003. Four main sessions out until Thursday (22 December 2026)
+
+**Why.** The allowance the main sessions ran on was used up at 18:51 UTC, until Thursday 24 December 08:00 UTC. The
+user had every sub-session go on with another model at max effort and wants no loss of quality. The main sessions
+of Star maps, Map Studio, the globe and disasters stay as they are: when they are back they judge the work made
+meanwhile and start the next hard steps (the globe's clouds and air, deep space).
+
+**What.** Their reminders moved from tonight to Thursday, 08:20 to 08:32 UTC. Until then the control room stands
+in: their sub-sessions report to it too, it looks at their pictures (noted below), and nobody starts a next step.
+A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
+
+**Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
+19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
+
+**Looked at in their place** (for the main sessions to look at again):
+
+- nothing yet.
+
 ### D12002. A twelfth area: disasters and effects on a map (22 December 2026)
 
 The user asked for one more area: "disasters and that sort of stuff, like nuclear bombs and those kind of

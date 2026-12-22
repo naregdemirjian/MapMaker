@@ -158,6 +158,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   coast nor heights. `domain/fields.ts` is the reference for the shaders of `fields-gl.ts`: change both alike.
 - **After the join of 22 December (evening)** the map is 1,916 × 868 in `lib.mjs`'s window (a strip below the map
   came in with the joined copy): make the window 250 points taller there before the next photographs.
+- **The long test's steps of ours** (8 in `e2e/workflows.e2e.ts`; list them by `tool-disaster`): run alone or together with
+  `MAPMAKER_E2E_FROM=none MAPMAKER_E2E_ALSO="<how a name begins>|<another>"`. Several at once: each from a scratch copy
+  `e2e/_wN.e2e.ts` with a harness name and port of its own. A kept disaster is made by the command with the look before.
 - **Photograph with one test browser at a time**: two starve each other and frames are photographed before they are
   drawn. A build before D13005 does not know the new look words (`BEFORE=1` in `step-4/spread.mjs`).
 - **A brushed attack (D13002)** is three conditions for all its strikes, with one `disaster` tag that names the set
@@ -214,7 +217,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Faults known after step 4**, still there after D13006: a new moment of 300 brushed droughts takes 1.0 s to sum in
   software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is plain, the dashed way is in
   the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`); a strait truly narrower than 1.2 km
-  still lets a fire over. (Mended in D13006: fires over wide water, no front on a Symbol's fire.)
-- **The long test's disaster steps** can be run alone from a scratch copy of `e2e/workflows.e2e.ts` whose `step` skips
-  the others by name (never committed); "Conditions: a radiation layer" needs a shot made by an earlier step. What is drawn the old way is proved there on disasters kept
-  from before (`keptDisaster`), what is placed and edited on new ones.
+  still lets a fire over; a large meteor's crater (4 km deep) is drawn as a lake from the moment it strikes, as before
+  step 4, and its burnt land stops at that shore. (Mended in D13006: fires over wide water, no front on a Symbol's fire.)
+- **What the long test's disaster steps prove**: what is drawn the old way, on disasters kept from before
+  (`keptDisaster`); what is placed and edited, on new ones. "Conditions: a radiation layer" needs a shot made by an
+  earlier step, so it fails when run alone.
