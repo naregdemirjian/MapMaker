@@ -44,6 +44,17 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   bare rock keeps its own colours) and D4018 (no green tints on a dead or frozen world as it opens): good. For the main session,
   four points on the area's page (the frozen sea's straight end, smooth tubes on high dry land, a dry world's land in steps
   and flat greys in detail, a lava world's wavy edge), and the app's own look has the same brown pole (D261, a planet's stage).
+- **Globe, D1015 and D1016** (22 December, 23:55 UTC): airless worlds grey, borders moving on the globe as on the flat map:
+  both good. **Sent back: which own planets open in "Photo"** (D1013). The control room had agreed to all bare ones (22:14)
+  without having seen them large; seen large, wrong for now. Seven worlds in both looks beside the Earth by day
+  (`docs/research/control-room/globe-opens.jpg`, `.mjs` beside it): with air and no glow, "Photo" loses rivers, shallows and
+  relief, a third is dark, the frozen world opens brown and green, the gas giant's brown bands purple. The air is right (the
+  real Earth's sea is as pale); the Earth is rich by its clouds and its ground. Asked for: "Photo" only where the ground may
+  glow or there is no air, "Your map" for the rest as before, until step 3's clouds are in; then judged again on that sheet.
+  For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
+- **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
+  blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
+  climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
