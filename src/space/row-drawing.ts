@@ -6,8 +6,8 @@ import type { SpaceView } from './space-view.ts';
 import type { Star, StarCatalogue } from './catalogue.ts';
 import type { DrawnStar, Holding, Lane, SpaceDrawOptions } from './space-renderer.ts';
 import { gregorian } from '../core-time/index.ts';
-import { imageNow } from '../render-engine/assets.ts';
-import { PHOTO_TEXTURES, RING_TEXTURE, ballImage, ringStops, type Pixels } from './planet-photos.ts';
+import { imageNow, noteAssetArrived } from '../render-engine/assets.ts';
+import { PHOTO_TEXTURES, RING_TEXTURE, ballRows, ringStops, type Pixels } from './planet-photos.ts';
 import { NAME_FONTS, hexRgb, starColourIn, type SkyLook } from './sky-look.ts';
 import { placeRowNames, type RowDisc, type RowName } from './row-names.ts';
 import { RINGS, rowReach, rowRise } from './solar-row.ts';
@@ -50,7 +50,7 @@ export function drawRow(ctx: CanvasRenderingContext2D, view: SpaceView, cat: Sta
     for (const b of [...seen].sort((p, q) => q.r - p.r)) {
       const { s, x, y } = b;
       if (s.id === 0 && look.sunAsStar && !s.limb) { b.r = pens.sun(x, y); continue; }
-      if (look.photo) { photographed(ctx, b, sun && s.id ? [sun.x - x, sun.y - y] : null, turn, look, u, device); continue; }
+      if (look.photo) { photographed(ctx, b, sun && s.id ? [sun.x - x, sun.y - y] : null, turn, look, u, device, !!o.live); continue; }
       const colour = s.color && look.colours === 'temperature' ? s.color : starColourIn(look, s.color ?? '#fff1c9', s.spect, heldBy(s.id)?.color ?? null);
       // (A look's glow, rays and halo grow with a star: round a large planet they are kept off its neighbours.)
       const weight = 0.55, r = b.r;
@@ -70,8 +70,9 @@ export function drawRow(ctx: CanvasRenderingContext2D, view: SpaceView, cat: Sta
 
 // ---------------------------------------------------------------- bodies as photographed
 
-/** Pictures of the bodies (by picture and size), and the rings' colours: made once. */
-const balls = new Map<string, OffscreenCanvas>();
+/** Pictures of the bodies (by picture and size), and the rings' colours: made once. `more`: makes so many more of its rows (null: it is whole). */
+interface Ball { canvas: OffscreenCanvas; more: ((rows: number) => void) | null; coming?: boolean }
+const balls = new Map<string, Ball>();
 let ringColours: Array<[number, string]> | null = null;
 
 /** A picture's pixels, `wide` across (as it is when it is no wider), once loaded. */
@@ -87,29 +88,47 @@ function pixelsOf(file: string, wide: number): Pixels | null {
 
 /** A poster's Sun, of which only the edge is seen: the face it shows there, and how much of it is made larger still (from so far out from its middle, in its radii). */
 const EDGE_TURN = 2.2, EDGE = 0.6;
+/** The sizes the pictures are made at, and how many rows of one between two frames. */
+const SIZES = [1024, 512, 256, 128], ROWS = 64;
 /**
  * A body's picture for a disc `across` pixels wide: of a few sizes, the next larger one (the largest as large as shows all
- * its texture holds). `turned`: the face it shows; `edge`: its right-hand edge alone, twice as large. Null while its
- * texture loads.
+ * its texture holds). `turned`: the face it shows; `edge`: its right-hand edge alone, twice as large. `live`: while the
+ * view is worked in, one of another size is shown until this one is made, a few rows at a time (zooming never waits for
+ * it). Null while its texture loads.
  */
-function ballOf(id: number, across: number, turned = 0, edge = false): OffscreenCanvas | null {
+function ballOf(id: number, across: number, turned: number, edge: boolean, live: boolean): OffscreenCanvas | null {
   const file = PHOTO_TEXTURES[id];
   if (!file) return null;
   const d = edge ? 2048 : across <= 120 ? 128 : across <= 256 ? 256 : across <= 512 ? 512 : 1024, key = `${id}|${d}|${turned}`;
-  let c = balls.get(key);
-  if (!c) {
+  let ball = balls.get(key);
+  if (!ball) {
     const tex = pixelsOf(file, d * 4);
     if (!tex) return null;
-    const image = ballImage(tex, d, turned, edge ? EDGE : 0), w = image.length / 4 / d;
-    c = new OffscreenCanvas(w, d);
-    (c.getContext('2d') as unknown as CanvasRenderingContext2D).putImageData(new ImageData(image as unknown as Uint8ClampedArray<ArrayBuffer>, w, d), 0, 0);
-    balls.set(key, c);
+    const { wide, rows } = ballRows(tex, d, turned, edge ? EDGE : 0), canvas = new OffscreenCanvas(wide, d), g = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
+    let done = 0;
+    const made: Ball = {
+      canvas,
+      more: (n) => {
+        const to = Math.min(d, done + n);
+        g.putImageData(new ImageData(rows(done, to) as unknown as Uint8ClampedArray<ArrayBuffer>, wide, to - done), 0, done);
+        if ((done = to) === d) made.more = null;
+      },
+    };
+    balls.set(key, (ball = made));
   }
-  return c;
+  if (!ball.more) return ball.canvas;
+  const other = edge ? undefined : SIZES.map((n) => balls.get(`${id}|${n}|${turned}`)).find((b) => b && !b.more);
+  if (!live || (!edge && !other)) { ball.more(d); return ball.canvas; }
+  if (!ball.coming) {
+    ball.coming = true;
+    const b = ball, on = () => { b.more?.(ROWS); if (b.more) setTimeout(on); else noteAssetArrived(); };
+    setTimeout(on);
+  }
+  return other?.canvas ?? null;
 }
 
 /** A body as photographed (D191): its picture on a ball lit from the Sun's side, Saturn inside its rings, the Sun with its glow; one without a picture a ball of its own colour. */
-function photographed(ctx: CanvasRenderingContext2D, { s, x, y, r }: Drawn, sun: [number, number] | null, turn: number, look: SkyLook, u: number, device: number): void {
+function photographed(ctx: CanvasRenderingContext2D, { s, x, y, r }: Drawn, sun: [number, number] | null, turn: number, look: SkyLook, u: number, device: number, live: boolean): void {
   const colour = s.color ?? '#cfd4da';
   // (Too small to show anything of itself: a dot.)
   if (r * device < 2.2) { ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); return; }
@@ -122,14 +141,14 @@ function photographed(ctx: CanvasRenderingContext2D, { s, x, y, r }: Drawn, sun:
   const strip = s.id === 6 && !ringColours ? pixelsOf(RING_TEXTURE, 4096) : null;
   if (strip) ringColours = ringStops(strip);
   if (s.id === 6) rings(ctx, x, y, r, turn, false);
-  const across = 2 * r * device, ball = ballOf(s.id, across, s.limb ? EDGE_TURN : 0);
+  const across = 2 * r * device, ball = ballOf(s.id, across, s.limb ? EDGE_TURN : 0, false, live);
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
   // (The row turned: the bodies turn with it, as one picture.)
   ctx.translate(x, y); ctx.rotate(turn);
   if (ball) {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ball as unknown as CanvasImageSource, -r, -r, 2 * r, 2 * r);
-    const edge = s.limb && across > 1024 ? ballOf(s.id, across, EDGE_TURN, true) : null;
+    const edge = s.limb && across > 1024 ? ballOf(s.id, across, EDGE_TURN, true, live) : null;
     if (edge) { const w = (2 * r * edge.width) / edge.height; ctx.drawImage(edge as unknown as CanvasImageSource, r - w, -r, w, 2 * r); }
   } else { ctx.fillStyle = colour; ctx.fillRect(-r, -r, 2 * r, 2 * r); }
   if (s.id) {

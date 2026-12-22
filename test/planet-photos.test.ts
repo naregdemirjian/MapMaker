@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { sphereImage, ballImage, ringImage, ringStops, photoSize, PHOTO_TEXTURES, RING_TEXTURE } from '../src/space/planet-photos.ts';
+import { sphereImage, ballImage, ballRows, ringImage, ringStops, photoSize, PHOTO_TEXTURES, RING_TEXTURE } from '../src/space/planet-photos.ts';
 import { skyLookOf, presetLook } from '../src/space/sky-look.ts';
 
 /** A picture 8 x 4: the left half (west of longitude 0) red, the right half blue; the top row (the north) white. */
@@ -63,6 +63,12 @@ test('the row\'s pictures (D5000): a ball seen straight on, its colours carried 
   }
   assert.ok(Math.abs(sumA - sumB) / n < 6, `as bright on the whole (${(sumA / n).toFixed(1)}, ${(sumB / n).toFixed(1)})`);
   assert.ok(fineB > fineA * 1.5, `finer (${(fineB / n).toFixed(2)} against ${(fineA / n).toFixed(2)})`);
+  // Made a few rows at a time: the same picture as at once.
+  for (const rim of [0, 0.6]) {
+    const { wide, rows } = ballRows(mottled, 100, 0.4, rim), parts = [rows(0, 33), rows(33, 34), rows(34, 100)];
+    assert.deepEqual(Uint8ClampedArray.from(parts.flatMap((p) => Array.from(p))), ballImage(mottled, 100, 0.4, rim));
+    assert.equal(wide, 100 - (rim ? 80 : 0));
+  }
   // Rings: clear where the strip is, its colours where it is not, from the inner edge to the outer.
   const strip = { data: new Uint8ClampedArray(100 * 4), width: 100, height: 1 };
   for (let x = 50; x < 100; x++) strip.data.set([200, 180, 150, 128], x * 4);

@@ -86,6 +86,8 @@ export interface SpaceDrawOptions {
   wars?: Array<[string, string]>;
   /** Side by side (the solar system, D133): names in their places over and beside the bodies, each held body's holder over it, lanes curving over the row. */
   row?: boolean;
+  /** Side by side in the view being worked in (D5000): a planet's sharper picture is made a little at a time as it is come close to, never holding up a frame. */
+  live?: boolean;
 }
 
 export interface DrawnStar { id: number; x: number; y: number; r: number }
