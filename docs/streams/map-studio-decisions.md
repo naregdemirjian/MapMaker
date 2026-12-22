@@ -41,6 +41,7 @@ cores are its palest ground, the red lies at their edges.
 
 **Left.** Australia's strong reds (old weathered ground, which the engine does not know). It rains far too little on
 the engine's high ranges: a dry planet's have less snow than the Himalaya, and their gentler slopes stay smoother.
+Another area's file: `test/flat-linked.test.ts` waits for a helper's words, not its empty file (a busy machine's false alarm).
 
 ### D4014. Satellite colours: the last proofs; a planet's large posters close in mended (22 December 2026)
 
