@@ -211,3 +211,43 @@ made again (198 s, a picture 40 s).
   (156/136/143 and 80/76/91 against 134/118/123 and 76/75/93).
 - **S5. The camera (kept).** A tone curve with a long shoulder (asinh, knee 0.15, white 9): no pixel is white; the
   bar's light mended in the march (round 2's stood out of the disc as a pillar: its height now falls as the disc's).
+- **S6. The older generations as points (kept), and what did not work first.** The history holds only 270 Myr of
+  stars; the light of those before (0.3 to 1 billion years) was first added as a smooth share of the old disc (a
+  haze with thin arms, `trials/R3-03`), then as 12 million even points spread 0.22 kpc round the history's oldest
+  members (broad pale bands with dark gaps, but airbrushed, `trials/R3-04`), then as 400,000 groups of very unequal
+  size grown from old members and drawn out by the turning, with a third of their stars loose (`trials/R3-05`:
+  bands with body, still soft, a combed look in the gaps). Kept: the groups, with a steeper brightness law and
+  half the points (slope 1.35: few bright points carry the light, so the bands are speckled, not fogged).
+- **S7. Gas that is colder where it is denser (kept; the round's largest gain).** With one temperature the fine
+  gas is smooth sheets behind sharp fronts (`trials/R3-01`, right). Pressure rising as density to the 0.6, and
+  stirring down to 50 pc: the whole disc becomes a web of ragged threads and knots, no beads
+  (`trials/R3-06-gas-colder-when-denser.jpg`). 8 million parcels, h 40 pc, 18 minutes alone on 4 cores (an hour
+  beside other jobs).
+- **S8. Dust strength, pink, rim.** Real dust strength (0.055) on this gas is hardly seen from above; doubled
+  (0.11: the threads are denser than the mesh shows). Pink: power as mass to the 1.3, size as power to the 0.33,
+  glow for 10 Myr, shape the gas's own (power 2.6): unequal and ragged; before that round balls ("Christmas
+  lights"). Star birth thinned outward and the young light faded beyond 9.5 kpc: the two rim tubes are weaker, not
+  gone.
+- **S9. The first fresh critic (on `trials/R3-07-whole.jpg` and `R3-07-pieces.jpg`), worst first, its words**:
+  "Core: a blown-out white oval with odd dark squiggles inside, like a smudged thumbprint." "Pink nebulae: round,
+  same-sized glowing dots strung like beads on thin lines." "Arm shape: near-circular rings of even width, like
+  grooves on a record." "Dust: thin brown hairlines drawn along the arms; the reference has broad, billowing,
+  mottled dust banks." "Colour: one lavender-grey from the middle to the edge." "Outer edge: a hard rim against
+  pure black on the right." "A soft white fog patch and an orange-brown smudge at the bottom; the even salt-grain
+  speckle looks procedural." Equal or better: "individual stars are crisper", "the surface is sharp, where the
+  reference looks painted", "the star-forming ridge on the lower-right arm is convincing". Verdict: "No: the core,
+  the bead-string nebulae and the ring-like arms give it away at a glance."
+- **S10. One mend after the critic (kept; not seen by a critic).** No dust inside 2.5 kpc (the squiggles were the
+  gas ring inside the bar), a warmer narrower bar and old light (gold middle, blue rim), dark bays beside the
+  bar, ragged pink, a farther fading old disc. `r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`.
+  Ring colours now 234/209/201, 158/132/136, 86/78/91 (the reference 221/194/176, 134/118/123, 76/75/93); no
+  pixel white.
+- **Not done in this session** (it ran out of room): the run at h 20 pc with 32 million parcels (estimated 3 to 5
+  hours here); a critic on the last mend; the blind test; the close view beside M51 and M83 (only beside round 2's:
+  finer threads, an even salt of stars, pink still strung on the lanes); a fluid on a grid (not needed: parcels
+  make threads).
+- **Still wrong, by my own eye, worst first**: the middle is a pale oval, not a long bar with arms from its tips;
+  the arms read as rings (the courses; the two strong arms help less than hoped); pink sits on the lane like a
+  necklace (star birth happens only in the shock); the dust is hairlines, not banks with body (the dense gas is
+  thin threads: it needs the cold clouds' width, or a thicker layer); two bright tubes at the rim where the
+  pattern turns with the stars; the rim on the right is cut.

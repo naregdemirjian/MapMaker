@@ -38,6 +38,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   stay (no star system moves); **nothing is built yet**. **Round 3** (a sub-session, "Galaxy · the new look:
   round 3") works on the Milky Way from above alone: a finer history, the arms' light from points, pink of very
   unequal size, the bar, the colour, the rim, with a fresh critic after every kept change.
+- 22 December 2026: **round 3, first part (D3002)**; nothing in the app changed. Kit `kit3/`. The beads are gone
+  (a torn cloud's life; gas colder where denser: a web of threads), the dust is brown and see-through, the arms'
+  light comes from points the history itself moved, pink is unequal, no white pixel, colours in the reference's
+  family. Pictures: `docs/research/galaxy-look/r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`. **A fresh
+  critic still says no** (the middle, pink strung like beads, arms as rings; `LOG.md` S9). The sub-session stopped
+  for want of room. **Next, a fresh sub-session**: the list under "Still wrong" in `LOG.md` section 7, worst first;
+  then a critic, the 20 pc level, the blind test, the close view beside M51 and M83.
 
 ## What the user asked for
 
@@ -91,3 +98,10 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   judging edge on; one kit trial costs four minutes, so tune the look only once the photograph runs on a graphics
   card. Round 2's kit is `kit2/` (`dyn.py` the history, `make2.py` the rest).
 - The kit's times are on a processor; nothing of the new look has run on a graphics card.
+- Round 3's kit is `kit3/` (set `GLX_OUT` to a scratch folder; run inside `kit3/`):
+  `python3 found3.py g 0.04 8e6 h.gamma=0.6 h.stir_fine=0.3` (the history, 18 minutes; `c 0.08 2e6` for a coarse
+  one in 2), `python3 make3.py g g [key=value]` (dust, stars, pink from the kept history, 1 minute),
+  `python3 look.py g <tag>` (the whole picture and its values, 40 s), `python3 ../kit2/pieces.py`, `python3
+  sheets3.py`. Lessons: light and dust settings need no new history; a law that marks gas (torn, spent) must be
+  checked for how much gas it marks; one-temperature gas makes sheets, colder-when-denser gas makes threads.
+

@@ -6,7 +6,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'kit')); sys.path.insert(0, os.path.join(HERE, '..', 'kit2'))
 import glx3 as glx, found3
 glx.KAPPA[:] = (0.78, 1.0, 1.30)
-glx.HIICOL[:] = (1.0, 0.30, 0.50)
+glx.HIICOL[:] = (1.0, 0.28, 0.50)
+glx.OLDCOL[:] = (1.0, 0.88, 0.72)
+glx.BULGECOL[:] = (1.0, 0.80, 0.55)
 OUT = found3.OUT
 CAM = dict(ex=2.0, wb=(0.98, 0.94, 1.10), knee=0.15, white=9.0, toe=0.012, sat=1.0, hl=0.75, noise=0.006, psf=0.7, front=True,
            star_gain=1.0, hii_gain=1.0, old_gain=1.6, sharp_over=6.0, soft_kpc=0.03)

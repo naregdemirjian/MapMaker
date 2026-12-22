@@ -8,10 +8,10 @@ sys.path.insert(0, os.path.join(HERE, '..', 'kit')); sys.path.insert(0, os.path.
 import glx3 as glx, found, dyn3, found3
 OUT = found3.OUT
 EXT = 20.0
-DEF = dict(N=2048, nz=24, zrms=0.045, puff=0.42, kappa=0.055, zgrad=0.05, kids=4, knn=10, aniso=0.85, across=0.7, nmin=6.0,
-           npts=12_000_000, age_pow=0.75, age_flat=6.0, mid_dust_r=2.4, old_arm=0.32, mid_disc=0.0, gen_from=80.0, gen_slope=1.35, gen_pts=6_000_000, gen_spread=0.035, gen_time=150.0, gen_groups=400_000, gen_loose=0.35, gen_lum=1.0, gen_col=(0.90, 0.92, 1.0), outer=0.03, nold=2_000_000, old_slope=2.2, old_lum=1.0,
-           hii=2.0, hii_least=1.0, hii_pow=1.3, hii_r=0.010, hii_gas=1.5,
-           bar_axis=0.22, bar_reach=1.1, bar_light=1.5, bulge=0.3, bulge_r=0.45, bulge_q=0.7, hz_old=0.30, warp=0.3, star_lum=1.0)
+DEF = dict(N=2048, nz=24, zrms=0.045, puff=0.42, kappa=0.11, zgrad=0.05, kids=4, knn=10, aniso=0.85, across=0.7, nmin=6.0,
+           npts=12_000_000, age_pow=0.75, age_flat=6.0, mid_dust_r=2.5, rim_out=14.5, rim_fade=5.0, bay=0.6, old_arm=0.2, mid_disc=0.15, gen_from=80.0, gen_slope=1.35, gen_pts=6_000_000, gen_spread=0.035, gen_time=150.0, gen_groups=400_000, gen_loose=0.35, gen_lum=1.0, gen_col=(0.90, 0.92, 1.0), outer=0.07, nold=2_000_000, old_slope=2.2, old_lum=1.0,
+           hii=1.0, hii_least=1.0, hii_pow=1.3, hii_r=0.010, hii_gas=2.6,
+           bar_axis=0.2, bar_reach=1.15, bar_light=1.6, bulge=0.15, bulge_r=0.4, bulge_q=0.7, hz_old=0.30, warp=0.3, star_lum=1.0)
 
 def heights(P, K, seed):
     """The parcels' heights as the dust layer: the history's own, scaled to the real layer (about 0.1 kpc thick), uneven."""
@@ -58,7 +58,7 @@ def dust3(P, z, K, box, N=None, kids=None, log=print):
     X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y)
     rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2)
     out *= (P['mpar'] / k / cellpc ** 2 * K['kappa']) / (2 * ZH / NZ) * rich[None]
-    out *= (1 - np.exp(-(R / K['mid_dust_r']) ** 3))[None]               # the gas ring inside the bar (an 'eye') is not drawn
+    out *= (1 - np.exp(-(R / K['mid_dust_r']) ** 4))[None]               # the gas ring inside the bar (an 'eye') is not drawn
     log('dust %.0f s' % (time.time() - t0))
     return out.astype(np.float32), sig.astype(np.float32)
 
@@ -104,6 +104,7 @@ def stars3(C, Sm, K, rng, zc, spin=-1):
     its birth) is a small loose patch of points, spread and sheared by its age. No band is painted."""
     ci = Sm['ci']; age = C['age'][ci].astype(np.float64); nm = ci.size
     L = (np.maximum(age, K['age_flat']) / K['age_flat']) ** -K['age_pow']       # a member's light: steady at first, then fading with its age
+    L = L * found.sm((K['rim_out'] - np.hypot(Sm['x'], Sm['y'])) / K['rim_fade'])      # the outer arms fade and break
     w = L ** 0.7; cnt = rng.multinomial(int(K['npts']), w / w.sum())
     mi = np.repeat(np.arange(nm, dtype=np.int32), cnt); a = age[mi].astype(np.float32); n = mi.size
     lum = (L[mi] / np.maximum(cnt[mi], 1)).astype(np.float32)
@@ -147,7 +148,7 @@ def hii3(C, sig, K, box, N):
     young = C['age'] < 10.0
     ion = np.clip(C['mass'][young] - K['hii_least'], 0, None) ** K['hii_pow'] * np.clip(1.0 - C['age'][young] / 10.0, 0, 1) ** 0.7
     x = (C['x'][young] - cx) * f; y = (C['y'][young] - cy) * f
-    rad = K['hii_r'] * np.maximum(ion, 0.01) ** 0.42                 # kpc
+    rad = K['hii_r'] * np.maximum(ion, 0.01) ** 0.33                 # kpc
     out = np.zeros((N, N), np.float32)
     edges = [0, 0.016, 0.024, 0.036, 0.054, 0.08, 0.12, 9]
     for i in range(7):
@@ -155,10 +156,10 @@ def hii3(C, sig, K, box, N):
         if not s.any(): continue
         r = float(np.median(rad[s])) * pxk
         sp = glx.splat2d(N, x[s], y[s], ion[s])
-        out += ndi.gaussian_filter(sp, max(r, 0.45)) * 0.75 + ndi.gaussian_filter(sp, max(2.2 * r, 0.8)) * 0.25
+        out += ndi.gaussian_filter(sp, max(1.3 * r, 0.45))
     out *= pxk * pxk                                                  # per kpc^2
     fine = sig / (ndi.gaussian_filter(sig, 0.15 * pxk) + 2.0)
-    out = out * np.clip(fine, 0.15, 4.0) ** K['hii_gas']
+    out = out * np.clip(fine, 0.05, 3.0) ** K['hii_gas']        # ragged: the glow is the gas's own shape, not a round ball
     return (K['hii'] * 2.2e-4 * out).astype(np.float32)
 
 def build(H, K, log=print):
@@ -173,6 +174,9 @@ def build(H, K, log=print):
     edge = found.sm((rm * 1.3 - Rw) / (1.0 * rm))
     # with it the stars of 0.3 to 2 billion years: long mixed round the disc (they keep only the swell), reaching further out
     G['old2d'] = ((np.exp(-Rw / hR) + K['mid_disc'] * np.exp(-Rw / (1.8 * hR))) * edge * (1 + K['old_arm'] * np.minimum(Sb, 1.4)) + K['outer'] * np.exp(-Rw / (2.2 * hR)) * found.sm((1.3 * rm - Rw) / (0.7 * rm))).astype(np.float32)
+    # beside a bar the disc is poor in stars (they are in the bar): dark bays on both sides
+    cb, sb = math.cos(bar['angle']), math.sin(bar['angle']); xb = cb * X + sb * Y; yb = -sb * X + cb * Y
+    G['old2d'] *= (1 - K['bay'] * np.exp(-(R / (0.95 * bar['half'])) ** 4) * (1 - np.exp(-(yb / (0.3 * bar['half'])) ** 2))).astype(np.float32)
     z = heights(P, K, seed); G['P'] = dict(x=P['x'], y=P['y'], z=z, mpar=P['mpar'])
     G['dust'], G['sig'] = dust3(G['P'], z, K, (0.0, 0.0, EXT), log=log)
     zs = K['zrms'] / (P['z'][(np.hypot(P['x'], P['y']) > 3) & (np.hypot(P['x'], P['y']) < 10)].std() + 1e-9)

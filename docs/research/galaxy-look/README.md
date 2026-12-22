@@ -57,6 +57,13 @@ The same tools; scratch folder by `GLX_OUT` (galaxies and shots) and `GLX_PHOTOS
 `dyn.py` the history by forces · `found.py` the arms' ridge field · `make2.py` dust, stars, glowing gas, the kinds ·
 `glx2.py` the march · `shot2.py` one view · `pair.py`, `layer.py`, `relight.py`, `sharp.py`, `g1.py` single trials.
 
+## Round 3's kit (`kit3/`)
+
+The Milky Way from above alone (`LOG.md` section 7). `dyn3.py` the history in physical units · `found3.py` the
+foundation and the kept history · `make3.py` dust, stars, glowing gas · `glx3.py`, `shot3.py` the photograph ·
+`look.py` one whole picture with its values · `sheets3.py` the sheets `r3-1`, `r3-3` and `full/r3-*` (`r3-2` is
+`kit2/pieces.py`'s sheet). How to run: the notes on `docs/streams/galaxy.md`.
+
 ## Photographs: credits
 
 Public pictures, used here only as small pieces on study sheets, for study. Whole downloads were not committed.
