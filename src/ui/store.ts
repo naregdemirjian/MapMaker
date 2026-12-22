@@ -70,7 +70,7 @@ import { isStarMap, starMapSettings } from '../world-model/star-map.ts';
 import { starScene, EMPTY_SCENE, type Star, type StarClass, type StarScene } from '../world-model/stars.ts';
 import { ensureFonts } from '../render-engine/fonts.ts';
 import { mapLook, findTheme, themeLibrary, type MapLook } from '../star-look/look.ts';
-import { DEPTH_ANGLE, to3D, toFlat, seenIn3D, keepSeen, glide } from './star/depth-view.ts';
+import { DEPTH_ANGLE, to3D, toFlat, opensIn3D, keepSeen, glide } from './star/depth-view.ts';
 import type { CategoryId, LookValues } from '../star-look/fields.ts';
 import type { RouteStop, RoutePath, PlaceKind, RegionKind } from '../world-model/routes.ts';
 import type { StrokeSettings } from '../render-engine/stroke.ts';
@@ -1963,7 +1963,7 @@ export class AppStore {
       const flat = this.mapSize ? fitStarCamera(cfg.radiusLy, this.mapSize[0], this.mapSize[1]) : defaultStarCamera(cfg.radiusLy);
       // (D6000) Seen in 3D, the whole of it in 3D.
       const now = this.cameras.get(this.cameraKey());
-      return (now?.projection === 'starPlane' ? in3D(now) : seenIn3D(this.spaceId)) ? to3D(flat, cfg.radiusLy, this.starAngle()) : flat;
+      return (now?.projection === 'starPlane' ? in3D(now) : opensIn3D(this.spaceId)) ? to3D(flat, cfg.radiusLy, this.starAngle()) : flat;
     }
     return { ...defaultCamera(), projection: this.cameras.get(this.spaceId)?.projection ?? 'equirectangular' };
   }

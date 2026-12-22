@@ -250,7 +250,8 @@ function HintBar() {
     : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).hint
     : 'Drag to move the map, wheel to zoom; click empty space for the map’s own settings.';
   // (D6000) In 3D the mouse has more to do: said beside what the tool does.
-  const deep = s.mode === 'world' && in3D(s.camera) ? 'Drag turns · Right-drag moves · Scroll zooms · Middle-drag flies' : '';
+  const draws = s.starMode === 'territory' && (s.tool === 'lasso' || s.tool === 'polygon');
+  const deep = s.mode === 'world' && in3D(s.camera) ? `${draws ? 'Alt+Right-drag' : 'Drag'} turns · Right-drag moves · Scroll zooms · Middle-drag flies` : '';
   const quiet = !useHelp().on;
   const name = s.starMode === 'stars' ? STAR_TOOLS.find((t) => t.id === s.starTool)!.name : s.starMode === 'territory' ? (TERRITORY_TOOLS.find((t) => t.id === s.tool) ?? TERRITORY_TOOLS[0]).name : 'Style';
   return (
