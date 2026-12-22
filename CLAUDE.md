@@ -12,11 +12,11 @@ change it when the user changes a wish.
 - **The interface review** (D485, D486, D493, `docs/research/ui-review/`): all 2,017 points built (to D622). Check a
   screen there first.
 - **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`), the workflow (D656,
-  `docs/WORKFLOW_PLAN.md`, 5 open), the timeline overhaul (D657 to D659, `docs/TIMELINE_PLAN.md`, 5 open), the
-  sketchbook for ideas (D661, `docs/IDEAS_PLAN.md`, 4 open).
+  `docs/WORKFLOW_PLAN.md`, 5 open), the timeline overhaul (D657 to D659, `docs/TIMELINE_PLAN.md`, 5 open), Plan
+  mode for ideas (D662, `docs/IDEAS_PLAN.md` part 3, 3 open).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D662.**
+  trying a thing again. **The next number is D663.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 
@@ -73,6 +73,8 @@ temperature; more hotspot groups; the supercontinent event's mark.
   the user imagines, fast and frictionless; no ideas of the software's own (no "drone ports"), nothing made unasked,
   never in the user's way. Templates only for the makers, of common real parts (a beach, row houses), as starting
   points (D388). Judge every feature by this (D387).
+- **Looks (the user, 22 December): every tool in the software's own plain, neutral, working look.** Nothing playful,
+  handmade or with a mood of its own: it interrupts the user's own feeling (D662).
 - Interface, Earth maps, tools, presentation, export. Planet work only as the user asks.
 - Find faults by looking, in a test browser (`e2e/_*.mjs`, D353).
 - Posters of own maps: the picture alone, any size, zoomable (D354, D360, D375).

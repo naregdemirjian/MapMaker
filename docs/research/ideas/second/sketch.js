@@ -260,7 +260,7 @@ function syncWords() {
   for (const [id, e] of els) if (!seen.has(id)) { e.remove(); els.delete(id); }
 }
 function size() { const r = sheet.getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1); vw = sheet.clientWidth || r.width; vh = sheet.clientHeight || r.height; sheet.classList.toggle('slim', vw < 600); for (const c of [base, live]) { c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); } }
-function foot() { $('#num').textContent = S.cur + 1; $('#prev').disabled = S.cur === 0; $('#next').disabled = S.cur === S.pages.length - 1; $('#stamp').textContent = page().stamp; const [a, b] = story(); $('#play').style.display = b > a ? '' : 'none'; }
+function foot() { $('#num').textContent = S.cur + 1; $('#prev').disabled = S.cur === 0; $('#next').disabled = S.cur === S.pages.length - 1; $('#stamp').textContent = page().stamp; const [a, b] = story(); $('#play').style.display = b > a ? '' : 'none'; $('#tray').style.setProperty('--halo', page().maps.some((m) => m.full) ? landInk() : 'transparent'); }
 
 // ---- keeping, undoing ------------------------------------------------------------------------------------------------
 const undo = [], redo = []; let saving = 0;

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map Maker: work and plan, to try</title>
+<style>
+/*FONTS*/
+/* The software's own colours and sizes (src/ui/styles.css). Plan mode has none of its own. */
+:root{--bg:#1d1d1d;--panel:#232323;--panel2:#2b2b2b;--panel3:#282828;--line:#3a3a3a;--text:#e0e0e0;--muted:#a0a0a0;--accent:#1473e6;--input:#1a1a1a;--hover:#333;--nw:314px}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#141414;overflow:hidden}
+body{font:13px/1.45 Inter,"Segoe UI",sans-serif;color:var(--text);user-select:none;-webkit-user-select:none}
+#win{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--bg);overflow:hidden}
+#win>*{position:absolute}.ph{pointer-events:none;display:block}
+.work .planonly,.plan .workonly,.history .storyonly,.story .historyonly{display:none!important}
+#top{left:0;top:0;right:0;height:34px;background:var(--panel);border-bottom:1px solid #3a3a3a}#row{left:0;right:0;top:34px;height:36px;background:var(--panel)}
+.room{top:0;height:33px;background:none;border:0;cursor:pointer}
+/* The switch */
+#switch{top:5px;right:12px;height:24px;display:flex;padding:0;background:var(--input);border:1px solid var(--line);border-radius:2px;cursor:pointer;font:inherit;color:var(--muted);overflow:hidden}
+#switch span{width:46px;line-height:22px;text-align:center}#switch:hover{border-color:#555}
+.work #switch .a{background:#3a3a3a;color:var(--text)}.plan #switch .b{background:var(--accent);color:#fff}
+/* The map */
+#map{left:0;top:70px;right:314px;bottom:112px;overflow:hidden;background:#12324b}.plan #map{right:var(--nw)}
+#land{--k:1;position:absolute;left:0;top:0;width:1602px;height:936px;transform-origin:0 0;touch-action:none;cursor:default}.plan #land{cursor:crosshair}
+#land canvas,#land svg{position:absolute;left:0;top:0;width:1602px;height:936px}.work #planned,.plan #real,.work #hot{display:none}
+#land svg{pointer-events:none;overflow:visible}#gp,#live{display:none}.plan #gp,.plan #live{display:inline}.plan #gb{display:none}
+.name{font-weight:600;fill:#f4efe6;stroke:#0a1018;stroke-linejoin:round;paint-order:stroke;text-anchor:middle}
+.name.gone{opacity:0}.city{fill:#fff;stroke:#0a1018;stroke-width:calc(1px/var(--k))}
+.edge{fill:none;stroke:#101820;stroke-width:calc(1.1px/var(--k))}.under{fill:none;stroke:rgba(8,13,20,.78);stroke-width:calc(3.4px/var(--k));stroke-linejoin:round}.dash{fill:none;stroke:#fff;stroke-width:calc(1.5px/var(--k));stroke-dasharray:calc(6px/var(--k)) calc(4px/var(--k))}
+.way{fill:none;stroke:#fff;stroke-width:calc(2px/var(--k));stroke-linecap:round;stroke-linejoin:round}.wayunder{fill:none;stroke:rgba(8,13,20,.78);stroke-width:calc(4.6px/var(--k));stroke-linecap:round;stroke-linejoin:round}.tip{fill:#fff;stroke:rgba(8,13,20,.78);stroke-width:calc(1.3px/var(--k));paint-order:stroke;stroke-linejoin:round}
+.work.guide #gp{display:inline;opacity:.75}.work.guide #gp .name,.work.guide #gp .city{display:none}
+#texts{position:absolute;inset:0;pointer-events:none}.work #texts,.work #events{display:none}.work.guide #texts,.work.guide #events{display:block;opacity:.75}.work.guide .w,.work.guide .ev{pointer-events:none}
+.w{position:absolute;transform-origin:0 0;transform:scale(calc(1/var(--k))) translate(-1px,-50%);max-width:300px;padding:3px 8px;background:rgba(27,27,27,.9);border:1px solid rgba(255,255,255,.17);border-radius:2px;color:var(--text);white-space:pre-wrap;pointer-events:auto;cursor:pointer;line-height:1.4;width:max-content}
+.w:hover{border-color:rgba(255,255,255,.4)}[contenteditable]{cursor:text;outline:0;user-select:text;-webkit-user-select:text;min-width:20px}.w[contenteditable]{border-color:var(--accent)}
+.nm{position:absolute;transform-origin:0 0;transform:scale(calc(1/var(--k))) translate(-50%,-50%);padding:1px 8px;min-width:60px;background:rgba(27,27,27,.9);border:1px solid var(--accent);border-radius:2px;font-weight:600;color:#f4efe6;white-space:pre;text-align:center;pointer-events:auto}
+.nm:empty::before{content:'Name';color:#7d7d7d}.w[contenteditable]:empty::before,.evt[contenteditable]:empty::before{content:'';}
+#carry{position:absolute;transform-origin:0 0;transform:scale(calc(1/var(--k))) translate(-50%,-50%);font-weight:600;color:#f4efe6;-webkit-text-stroke:3px #0a1018;paint-order:stroke;white-space:pre;pointer-events:none;opacity:.85}
+/* The rows of text of the software */
+.bar{background:var(--panel);white-space:nowrap;overflow:hidden}#hint{left:0;right:0;top:34px;height:36px;padding:0 12px;line-height:36px;color:var(--muted)}#hint b,#foot b{color:var(--text);font-weight:600}#hint b{margin-right:10px}
+#foot{left:0;right:0;bottom:0;height:23px;line-height:22px;padding:0 10px;font-size:12px;color:var(--muted);border-top:1px solid #303030}#footmore{left:746px;bottom:0;height:22px;line-height:22px;font-size:12px;color:var(--muted)}
+.patch{background:var(--panel);z-index:1}
+/* Notes: a panel like the others */
+#notes{right:0;top:70px;bottom:112px;width:var(--nw);background:var(--panel);display:flex;flex-direction:column;border-left:4px solid var(--bg)}.story #notes{top:34px;bottom:36px;min-width:324px}
+#tabs{height:24px;display:flex;background:var(--bg);flex:none;border-bottom:1px solid #191919}#tabs span{background:var(--panel);border-top:2px solid var(--accent);padding:0 26px 0 8px;line-height:21px;border-right:1px solid var(--line)}
+#more{width:26px;border:0;background:none;color:var(--muted);font:13px/1 Inter;cursor:pointer}#more:hover{color:var(--text)}
+#find{margin:9px 9px 4px;height:27px;padding:0 8px;background:var(--input);border:1px solid var(--line);border-radius:2px;color:var(--text);font:inherit;outline:0;flex:none}#find:focus{border-color:var(--accent)}#find::placeholder,textarea::placeholder{color:#7d7d7d}
+#list{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a4a4a transparent;padding-bottom:40px;cursor:text}
+.note{position:relative;padding:9px 12px 10px 13px;border-bottom:1px solid #2f2f2f}.note.on{background:var(--panel3)}.note.on::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+.stamp{display:flex;justify-content:space-between;font-size:11px;color:#8c8c8c;margin-bottom:4px}
+.note textarea{display:block;width:100%;resize:none;overflow:hidden;background:none;border:0;padding:0;margin:0;outline:0;color:var(--text);font:13px/1.5 Inter,"Segoe UI",sans-serif;tab-size:3;user-select:text;-webkit-user-select:text}
+.note canvas{display:block;width:100%;max-width:290px;aspect-ratio:290/104;margin:2px 0 7px;border:1px solid var(--line);border-radius:2px;cursor:pointer}.note:not(.on) canvas:hover{border-color:#666}
+.times{margin-top:6px;font-size:12px;line-height:19px}.times div{color:#c4c4c4;cursor:pointer;padding-left:76px;text-indent:-76px}.times span{display:inline-block;width:76px;text-indent:0;color:#8c8c8c;font-variant-numeric:tabular-nums}.times div:hover{color:#fff}
+#pull{top:34px;bottom:36px;width:7px;right:calc(var(--nw) - 5px);cursor:ew-resize;z-index:2}#pull:hover{background:rgba(255,255,255,.07)}.story #pull{right:calc(max(var(--nw),324px) - 5px)}
+/* The timeline's plans */
+#events{left:474px;top:112px;right:324px;bottom:70px;overflow:hidden;cursor:crosshair}.plan #events{right:max(var(--nw),324px)}
+.ev{position:absolute;display:flex;align-items:center;height:20px;gap:7px;transform:translateY(-10px);white-space:pre;cursor:pointer}.ev i{flex:none;width:9px;height:14px;border:1.5px dashed #fff;border-radius:3px;margin-left:-4px;background:rgba(255,255,255,.08)}.ev.long i{margin-left:0;border-radius:2px}
+.evt{background:rgba(29,29,29,.92);padding:0 5px;margin-left:-4px;border-radius:2px;line-height:18px;border:1px solid transparent}.ev:hover .evt{border-color:rgba(255,255,255,.25)}.evt[contenteditable]{border-color:var(--accent)!important}.ev.in i{border-color:#8c8c8c;border-style:solid}.ev.other{opacity:.5}.ev.other:hover{opacity:1}
+#yline{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,255,255,.28);pointer-events:none;display:none}
+/* Menus as the software draws them */
+#menu{display:none;z-index:9;min-width:214px;padding:4px 0;background:var(--panel3);border:1px solid rgba(255,255,255,.14);border-radius:2px;box-shadow:0 10px 30px rgba(0,0,0,.5)}#menu button{display:flex;justify-content:space-between;gap:24px;width:100%;padding:5px 14px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}#menu button:hover{background:var(--accent);color:#fff}#menu button em{font-style:normal;color:var(--muted)}#menu button:hover em{color:#fff}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}#menu .sw{display:flex;flex-wrap:wrap;gap:5px;padding:6px 14px 7px;width:214px}#menu .sw button{width:22px;height:18px;padding:0;border:1px solid rgba(255,255,255,.2);border-radius:2px}#menu .sw button:hover{border-color:#fff}
+#wait{inset:0;display:grid;place-items:center;color:var(--muted);background:var(--bg);z-index:10}
+</style></head>
+<body><div id="win" class="work history">
+  <div id="top"></div><div id="row" class="historyonly"></div>
+  <div id="map" class="historyonly"><div id="land"><canvas id="real" width="3204" height="1872"></canvas><canvas id="planned" width="3204" height="1872"></canvas><canvas id="hot" width="3204" height="1872"></canvas>
+    <svg id="over" viewBox="0 0 1602 936"><g id="gb"></g><g id="gp"></g><g id="live"></g></svg><div id="texts"></div></div></div>
+  <button class="room" id="to-history" style="left:474px;width:74px" title="History"></button><button class="room" id="to-story" style="left:552px;width:80px" title="Timeline"></button>
+  <div id="events" class="storyonly"><div id="yline"></div></div>
+  <div id="hint" class="bar planonly historyonly"><b>Plan</b><span>Nothing here changes the project</span></div>
+  <div class="patch planonly historyonly" style="left:0;bottom:55px;width:296px;height:26px"></div><div class="patch planonly storyonly" style="left:660px;top:61px;width:66px;height:27px"></div><div class="patch planonly storyonly" style="left:1033px;top:61px;width:145px;height:27px"></div>
+  <div id="footmore" class="workonly historyonly">· \: plan</div>
+  <div id="foot" class="bar planonly"></div>
+  <div id="notes" class="planonly"><div id="tabs"><span>Notes</span><button id="more" title="More">≡</button></div><input id="find" placeholder="Find in the notes" spellcheck="false"><div id="list"></div></div>
+  <div id="pull" class="planonly" title="Pull: wider or narrower. Double-click: the whole window"></div>
+  <button id="switch" title="Work or plan (\). Hold the key to look at the other side"><span class="a">Work</span><span class="b">Plan</span></button>
+  <div id="menu"></div><div id="wait">Opening…</div>
+</div>
+<script>const DATA = /*DATA*/;</script>
+<script>/*CODE*/</script>
+</body></html>

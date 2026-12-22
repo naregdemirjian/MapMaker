@@ -15,6 +15,11 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - 22 December 2026: that second draft is done: **the sketchbook** (D661, `docs/IDEAS_PLAN.md` part 2; to try:
   `docs/research/ideas/second/try-it.html`). Designed, nothing built; 4 decisions wait for the user. It is to be built
   before D660's Plan. When built it touches the frame (a paper in every room's corner, the key J) and the start window.
+- 22 December 2026: the user did not want the sketchbook's look nor drawing as its form. **Plan mode** takes its place
+  (D662, `docs/IDEAS_PLAN.md` part 3; to try: `docs/research/ideas/third/try-it.html`): every room's second side, turned
+  over by `\` or a switch at the top right, in the software's own look. Designed, nothing built; 3 decisions wait for the
+  user. When built it touches the frame (top bar, panels, keys), the map view and the start window; its planned events
+  touch the Timeline page, which is area 10's: agree with it first.
 
 ## What the user asked for
 
@@ -23,6 +28,10 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - 22 December 2026, on D660: "planning starts to become more like a whole second thing ... there should also be a system
   for me to just write stuff down, and not only write stuff down but borders as well ... almost like doodling but with
   words and even borders and maps ... that doesn't create any friction or barrier between me and my thoughts."
+- 22 December 2026, on D661: "being able to shift from plan mode to the actual real mode in just a button, maybe like
+  backwards slash ... no new window ... a button maybe in the top right that is an on and off switch ... do not make the
+  planning tool like drawing ... it needs to match the aesthetic of the software where it works for functionality ... If
+  I'm looking at something with an aesthetic of one emotion, then all other emotions will be interrupted."
 
 ## What is yours
 

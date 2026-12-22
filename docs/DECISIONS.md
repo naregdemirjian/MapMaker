@@ -61,6 +61,44 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D662. Plan mode: every room has a second side for ideas, turned over by one key, in the software's own look; planned, with a page to try, nothing built (22 December 2026)
+
+**Why.** The user on D661: "being able to shift from plan mode to the actual real mode in just a button, maybe like
+backwards slash … changes it instantly, no new window … a button maybe in the top right that is an on and off switch …
+do not make the planning tool like drawing … it needs to match the aesthetic of the software where it works for
+functionality … If I'm looking at something with an aesthetic of one emotion, then all other emotions will be interrupted."
+
+**What was wrong with D661.** Paper, pencils and handwriting are a mood ("play"), and it cuts across the user's own. **From
+now on, for every tool: the software's own neutral, working look; no character of its own** (in `CLAUDE.md`).
+
+**Designed** (`docs/IDEAS_PLAN.md` part 3; pictures `docs/research/ideas/third-*.jpg`; **to try:
+`docs/research/ideas/third/try-it.html`**): `\` at any time, also while writing, or Work | Plan at the far right of the top
+bar, turns the window over at once and back; held, `\` only shows the other side. The map, the date and the place stay. What
+changes the project goes out of sight (tool strip, lists, "Record into…"); a column of notes comes at the right, the cursor
+in it. Type: a note. Click the map and type: words there. Drag: a border, a country (a ring) or an arrow, judged while it is
+drawn and said in the bottom line; a wrong guess is changed by a right click. Click a border: two countries are one. Drag a
+name onto a country: it takes it. On the Timeline a click and words, or a drag: a planned event. A note is its words, its
+own version of the map and its planned events. Ctrl+Enter: the next note, on the project's map; Ctrl+Shift+Enter: on this
+one's ("and then?"). Planned is shown by a dashed line alone, the software's own sign. Into the project only on a right
+click: one event, taken back by one Ctrl+Z.
+
+**Looked at** (search summaries): Ableton Live does it (Tab, or a control at the top right); in Figma's Dev Mode and
+Photoshop's Quick Mask people get in by accident and ask how to get out: hence the same key and place both ways.
+
+**Found by using the page** (plan, section 9): lakes must belong to the country round them and water count for nothing, or
+borders end in lakes and arrows divide coasts; one line of undo through words, borders and events.
+
+**Checked**: 60 promises with a driven mouse and keyboard (`third/checks.cjs`), all kept; the turn takes 5 ms on the page; the
+project does not change by a pixel until told. **Not checked**: how it feels to the user; the turn in the real software;
+hundreds of notes; other kinds of map; keyboards without a `\` key of its own (today's shortcut refuses Alt and Option).
+
+**Tried and not kept**: the terrain view as the example's map (bright, a mood of its own); judging a line by its two ends
+(borders begun a little past an edge became arrows); planned events shown only with their own note (they seemed lost).
+
+**Order and decisions**: six stages (a guess: 6 to 9 steps); dividing, joining and giving land exist already. Three
+decisions: `\` for Plan, with "Show the map alone" moved to Shift+`\`; a new note on the project's own map; one plan for each
+project.
+
 ### D661. The sketchbook: paper in every room for words, doodles and borders, which never touches the project; planned, with a page to try, nothing built (22 December 2026)
 
 **Why.** The user on D660: "planning starts to become more like a whole second thing … there should also be a system for

@@ -1,8 +1,9 @@
-# Ideas: the sketchbook and the plan (D660, D661): designs, nothing built
+# Ideas: Plan mode, the sketchbook, the plan (D660 to D662): designs, nothing built
 
-**Read part 2 first (at the end, D661): the sketchbook, for loose thoughts, words, doodles and borders. It is the one
-to build first.** Part 1 (D660) is the first draft, an organised Plan; the user found that it turns planning into a
-second job. What stays of it is in part 2, section 8.
+**Read part 3 first (at the end, D662): Plan mode, the other side of the same window. It is the one to build.** Part 2
+(D661, a sketchbook) is replaced by it: the user did not want its look (paper, pencils, handwriting) nor drawing as its
+form; its research (section 6) stays the ground of part 3. Part 1 (D660, an organised Plan) turned planning into a second
+job and waits. What stays of both: part 3, section 10.
 
 # Part 1: the first draft, an organised Plan (D660)
 
@@ -273,7 +274,7 @@ plain I key only while giving land and in the flat tool. Projects can have their
 of steps; that reading times from words ("about 1259", "after the ceasefire") works well enough in practice (it is
 always shown, never applied silently); how many ideas a big project gathers.
 
-# Part 2: the second draft, a sketchbook (D661)
+# Part 2: the second draft, a sketchbook (D661; replaced by part 3)
 
 The user (22 December 2026): "Make another draft, truly analyse everything, because planning starts to become more like
 a whole second thing when you start organising the plans and it's almost like the plans are it's own sort of mission or
@@ -527,3 +528,179 @@ try-out page the software behind the paper is a photo, and "Make it an event", "
 say what they would do. Not checked: how it feels to the user; a book of hundreds of pages; planets', cities' and star
 maps as drawings. Guessed: the number of steps; that half an hour is the right pause; that a small paper in the corner is
 noticed and does not disturb.
+
+# Part 3: the third draft, Plan mode (D662): the one to build
+
+The user (22 December 2026), on part 2: "being able to shift from plan mode to the actual real mode in just a button,
+maybe like backwards slash or something like that changes it instantly, no new window or anything like that. But also
+just a button maybe in the top right that is an on and off switch from planning mode to work mode. Also do not make the
+planning tool like drawing, do not make it look like a creative little … thing, it needs to match the aesthetic of the
+software where it works for functionality. Like if I am planning on something that looks like a children's app, while I am
+thinking and my creativity is going towards a direction of something for adults, it's really going to hinder and create
+friction … If I'm looking at something with an aesthetic of one emotion, then all other emotions will be interrupted."
+
+**To try it**: `docs/research/ideas/third/try-it.html`, one page, opened in any browser: its Work side is a photo of the
+software, its Plan side works. Pictures: `docs/research/ideas/third-1-work.jpg` to `third-4-timeline.jpg`.
+
+## 1. In short
+
+**Every room has two sides, Work and Plan. `\`, or the switch at the top right, turns the window over at once, and back.**
+The map, the date and the place stay exactly where they are. What changes the project goes out of sight; a column of notes
+comes at the right, the cursor already in it. Nothing done in Plan touches the project.
+
+| In Plan | |
+|---|---|
+| Type | a note |
+| Click the map, type | words at that place |
+| Drag on the map | a border, a country (a ring) or an arrow |
+| Click a border | it goes, the two countries are one |
+| Click a name | another name |
+| Drag a name onto another country | it takes it |
+| On the Timeline: click a time and type, or drag a stretch | a planned event |
+| Right click | the rest, "Put into the project" with it |
+
+## 2. Why the second draft was wrong
+
+Paper, pencil lines and handwriting say "play", whatever is being thought: a massacre, a betrayal, a treaty at two in the
+morning. A tool with a mood of its own cuts across the user's. That what a tool shows acts on the work is also measured: in
+a [study](https://research.adobe.com/publication/affective-computational-priming-and-creativity) (Lewis, Dontcheva and
+Gerber, 2011) a picture placed inside a sketching program changed how good the sketches were. (Known from search summaries
+only. There a cheerful picture helped; it says that a tool's look is not without effect, not that a neutral one is best. No
+study of that was found; the user's own experience decides.)
+
+Three rules, for Plan and for any tool to come:
+
+1. **No look of its own.** The software's panels, letters, colours and wording. The only colours are the map's; the only
+   voice is the user's.
+2. **No character.** No cheerful hints, no examples to inspire, no pictures in empty places, no praise, no movement.
+3. **Planned looks planned by the sign the software has already**, a dashed line, and by nothing else.
+
+## 3. The switch
+
+- **`\` at any time**, also while writing. **Work | Plan** at the far right of the top bar, in every room at the same
+  place; the lit half says where one is, a click anywhere on it turns it over.
+- **At once**: no movement, no loading, no question.
+- **Held, it is a look across**: longer than a third of a second, and `\` shows the other side only while it is held.
+- **Each side is left as it was**: the half-written word, the cursor, the tool in hand, what was chosen, an open window.
+  The place on the map and the date are shared: zoom in Plan, and Work stands there too.
+- **Where one is stands in three places**: the switch, the line above the map ("Plan · Nothing here changes the project")
+  and the line at the bottom, which also says what the hand would do ("Let go: a border here").
+
+Others have it: [Ableton Live](https://www.ableton.com/en/live-manual/12/live-concepts/) turns one window between loose
+ideas and the finished piece with the Tab key or a control at the top right;
+[Figma](https://help.figma.com/hc/en-us/articles/15023124644247) between designing and building with Shift+D or a switch.
+What goes wrong there: people get in by accident and ask how to get out
+([Figma](https://forum.figma.com/t/how-can-i-turn-the-dev-mode-off/47784),
+[Photoshop's Quick Mask](https://community.adobe.com/questions-712/quick-mask-how-to-i-get-rid-of-it-1107395)). Hence the
+same key and the same place in both directions, and that a wrong press costs nothing.
+
+## 4. What is on the screen
+
+**What only looks stays; what changes the project goes. Nothing that stays moves.**
+
+| Room | Goes | Stays | Comes |
+|---|---|---|---|
+| History | tool strip, lists, Properties, "Record into…", "+ Event" | map, date, Play, Compare, the view, zoom | Notes; more of the same map where the lists were |
+| Timeline | the right column, making and changing events | tracks, small map, groups, Find, zoom | Notes; planned events |
+| Looks, Presentation | their controls | the picture | Notes; words on the picture |
+| Map Studio, the globe, star and city maps | their tools | the map | Notes; words and arrows (borders where the map has countries) |
+| The start window | nothing | the projects | Notes that belong to no project |
+
+## 5. Notes
+
+One column, the oldest above, an empty line always waiting at the end. **A note is its words and, if something was done to
+them, its own version of the map (a small picture) and its planned events (a line each).** Click it: its map shows. Small
+and grey above it: when it was written, and the story's date where it is another than the note's before.
+
+- Never asked: title, kind, folder, state, colour, saving. Never shown: counts, reminders.
+- **Ctrl+Enter**: the next note, on the project's own map. **Ctrl+Shift+Enter**: the next note on this one's map ("and
+  then?"). After half an hour away, or on a new day, the cursor waits in a fresh line, the last note right above it.
+- **Ctrl+Z takes back the last thing, whatever it was**: words, a border, an event, a removed note.
+- Find reads the words, the names on the notes' maps and the planned events. The software's own Find reads them too.
+- The column pulls wider; a double click on its tab fills the window, for writing at length.
+
+## 6. The map
+
+- A note's map begins as the project's at the date shown and is its own once changed; what changes in the project later
+  does not alter it. "As in the project again" starts it afresh.
+- **A line is judged while it is drawn, and the bottom line says as what.** From edge to edge of a country: a border; the
+  smaller part becomes a country, in the palette's colour that stands out best there, its name waiting to be typed. A
+  closed ring: a country, also on no one's land. Anything else: an arrow. Guessed wrong: right click, "Make it a border" or
+  "Make it an arrow".
+- Planned borders are dashed; all else looks as in the project. Names keep their places as long as they fit.
+- **Coasts only**: the same map without countries, for a world begun afresh.
+- **Show the plan while working** (the ≡ of the notes): the planned lines, faint, over the real map while the real borders
+  are drawn.
+- Another date (the date bar works in Plan): the project's map at that date; what is planned there is another note. A click
+  on a note leads back to its date and place.
+
+## 7. The timeline
+
+Click a time and type: an event, dashed, with nothing but its words. Drag: a stretch of time. Drag it: another time; click:
+other words. The events of every note stay in sight, those of the other notes greyer; a click on one leads to its note.
+
+## 8. Into the project, only when told
+
+Right click → **Put into the project**. A note's map: its borders, names and countries as one new event at its date, the
+note's words as the event's text; the window turns to Work with it chosen, and one Ctrl+Z takes all of it back. A planned
+event: an ordinary event at its time. The note stays as it is. Nothing is ever offered, counted or marked as done.
+
+## 9. Small rules, found by using it
+
+- Lakes belong to the country round them, or a line that crosses one ends there. A line begun or ended a little past an
+  edge ends on the edge; one that goes far beyond is an arrow.
+- Water counts for nothing in a border, or an arrow over a sea would divide the coasts.
+- Dragging begins on a name: the name is carried. An arrow begins beside it. (The bottom line says which.)
+- A click that leaves no words leaves nothing. Clicking away only closes what is open; the next click writes.
+- A new country's colour must differ from all neighbours', not only from the one it was cut from.
+- The small picture shows only the place where something is planned; when all is taken back it goes.
+- The turn is made on the key's way down, or it feels slow.
+
+## 10. From parts 1 and 2
+
+| Stays | Goes |
+|---|---|
+| Nothing asked before the first mark; one stream by time; no folders, states, counts | Paper, pencils, handwriting, the rubber, the flip-book, any look of its own |
+| The map in view at its own place; borders removed and drawn; an empty earth | Freehand doodles, flags, bubbles, blank pages |
+| There in every room and before a project is open | The paper in the corner, J and Esc |
+| "What happens next" (now Ctrl+Shift+Enter) | The same map drawn over again as a sketch |
+| Into the project on a right click only; never in exports nor in a shared project | One book for everything: a plan is now its project's other side |
+| Loose times and chapters as columns (part 1): wait until missed | Kinds, states, filters |
+
+## 11. For building (a guess: 6 to 9 steps)
+
+1. The two sides of the window, the switch, the key; each side kept as left.
+2. The notes: writing, keeping, undo, Find, the start window.
+3. The map: words, arrows, borders, rings, joining, names, colours, small pictures.
+4. The timeline's planned events (that page is area 10's, and D659 redesigns it: agree on it first).
+5. Into the project; the plan as a guide.
+6. The other rooms.
+
+**There already** (`src/domain/commands.ts`): dividing a land along a line (`splitTerritory`), joining (`mergeTerritory`),
+giving a ring of land (`giveLand`). The plan runs them on a copy; "Put into the project" runs the same ones on the project,
+so what comes is what was seen. Notes are kept like the border pen's drafts (D27): in the project's folder, outside its
+history.
+
+**To be checked then**: the turn within a frame or two at the user's window size, also in the terrain view (both sides must
+be kept ready, the map not made anew); a line's result in under 0.2 s on a map of 200 countries; two windows open at once;
+a border over the date line. `\` stays a letter in a field for a path. A keyboard without a `\` key of its own (German,
+French) writes it with two or three keys, and today's shortcut refuses a key pressed with Alt or Option: there the key at
+the same place should do it.
+
+## 12. Decisions for the user (recommendation first)
+
+1. **`\` for Plan**: today it shows the map alone, without panels. Move that to Shift+`\`? (Yes; nothing else uses it.)
+2. **A new note begins with the project's own map**, or carries on with the one in view? (The project's; Ctrl+Shift+Enter
+   carries on.)
+3. **One plan for each project**, and loose notes on the start window? (Yes.)
+
+## 13. Checked and guessed
+
+Checked on the page to try, with a mouse and a keyboard driven in the test browser (`third/checks.cjs`): 60 promises, all
+kept, among them: the map does not move by a pixel at the turn; a letter typed right after it lands in the notes; the
+project does not change by a pixel until told; everything can be taken back and put forward again. The turn takes 5
+thousandths of a second there (33 with five browsers running at once). The page's map beside a photo of the real software:
+1.5 % of the pixels differ (names, roads, cities, buttons). It also works in five window sizes and inside a strict frame.
+Not checked: how it feels to the user; the turn in the real software; hundreds of notes; other kinds of map. Guessed: the
+number of steps; the third of a second; the half hour; how often a line is judged rightly (the examples tried all are, but
+they are the maker's own).
