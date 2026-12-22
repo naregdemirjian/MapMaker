@@ -78,6 +78,9 @@ export function keptBy(world: World, sel: { kind: string; id?: string | number }
   return null;
 }
 
+/** Whether a layer is one of borders that is shown. */
+export function isDrawnWith(world: World, layerId: string): boolean { const l = world.get('layer', layerId); return !!l && l.kind === 'partition' && !!l.visible; }
+
 export type Framing = 'far' | 'middle' | 'near';
 /** How much of the view the thing takes, far and middle (near: closer than the whole of it, on its middle). */
 export const FILL: Record<Framing, number> = { far: 0.3, middle: 0.75, near: 2.2 };

@@ -573,7 +573,9 @@ export class AppStore {
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | null = null;
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | 'changes' | null = null;
+  /** (D7003) Border changes designed on the map itself; else alone, on the stage (change-stage.ts). */
+  changeOnMap = false;
   /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
   lookPart = 'fill';
   lookBorder: WhichBorder = 'all';
