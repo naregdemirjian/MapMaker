@@ -494,3 +494,57 @@ replaces only what changes), `look6.py` (the picture, its layers apart, the amou
 - **T5. Pink, second try (kept).** Equal glow a square parsec, width by mass: small ragged knots on the lanes.
 - **T6. First judging (a3, b3; `blind-4.jpg`, `BLIND.md`).** Three blind judges named all four of ours. A fresh
   critic on (b): no (below).
+  Critic, worst first: "pale flat plate with a cut-out edge" (the whole inner disc to 10 kpc), "a ring, not a
+  spiral", "hot-pink confetti", "white paint smear" (one patch in the left arm), "no bar", "dust only at the
+  centre"; even speckle strong; tilted "a flat printed dish", pink "smears into short vertical rain streaks".
+  The parent's eye on T1, the same day: pink rules the picture (wants a steep law, fewer, a white heart); no
+  dust along the arms outside 7 kpc (the old glow must reach further out); three like arcs on the left; blue
+  leaning lavender; no edge where the young haze begins.
+- **T7. One round of mends for those, by their causes (kept; drafts, then a4 and b4).** Pink's brightness by a
+  steep law of the cluster's mass (the many all but unseen); the old disc's glow further out and the dust a half
+  stronger (lanes now show along the arms out to 12 kpc); the old arm wave 0.45; the haze weaker, wider, of
+  fainter points (less salt); a longer bar in old light; star birth less steep; Norma–Outer lesser in (a); young
+  blue a little whiter. **The plate**: its cause was that nothing was born inside the first winding of the arms
+  (gas between arms 7 % of the arms'): gas between the inner arms raised to 18 %, lesser arms from 3.8 kpc. In
+  the full pictures arms and dust wind into the middle in both layouts.
+- **T8. Second judging (a4, b4; `blind-5.jpg`).** Three fresh judges: all four named again; the new way 93 %
+  sure in both layouts, A 90 %, today's app 83 %. A fresh critic on (b): **no**, "a neat computer rendering ...
+  closest in the close view". Worst first: "pink sweets scattered on top" (one flat colour, round dots), "a
+  cream plate set in a grey ring" (the warm middle ends at the inner arm), "grey fog between the arms" (the outer
+  disc smooth where the reference is mottled with broken arm pieces), "smeared charcoal dashes" (the middle's
+  dust: short soft strokes of one length and direction), "a white paint patch" (lower left arm), "small and
+  lonely" (fades to black too soon). Good: the colours and the middle's glow, "the fine star dust along the arms
+  in the close view", the lanes on the arms' inner edges. Tilted: "a flat printed disc tipped over", pink "smears
+  into little vertical drips". Close: "the best view: the star grain and the blue arm are nearly believable";
+  pink "cut-out blobs with hard rims", dust "out-of-focus smears beside sharp stars".
+
+**Amounts at the end** (`look6.amounts`; ring means from the middle outward, then gaps to arms): layout (b)
+234/198/184, 141/119/123, 76/67/80, 0.63; layout (a) 237/203/190, 131/110/111, 81/72/86, 0.62; the reference
+222/195/176, 138/121/125, 90/88/105, 0.67. No pixel of the disc white in all three colours.
+
+**Times** (4 cores): a galaxy 1.5 to 2 minutes (ten birth fields add 20 s), a draft 30 s, a picture with its layers
+2 minutes, tilted and close 4.
+
+**Result**: the two causes this round was for are mended, and the pictures did not become harder to tell.
+*Mended, by the layers apart and by every critic since*: the combed streaks and the painted bands are gone (the
+young light is knots and patches on a haze); both layouts read as spirals with arms, not rings. *Not gained*: a
+stranger's eye (93 % against today's 83 %), and the critic's no.
+
+**What is proven and what is a guess**. Proven: births by age remove the smear (T1); the cast and the band's width
+decide arms or rings (both layouts); the plate's cause (T7); three judges agree within a few points; a second
+layout costs two minutes. Guesses, mine: that half of the judges' tells lie outside the galaxy (centred, whole in
+the frame, an empty sky, no sensor grain: named by every judge for every picture of ours, today's app too), so
+that no mend of the galaxy alone reaches today's 80 %; that the pink's roundness and its "drips" when tilted
+come from the camera, which takes the glowing gas as a flat map and blurs it (the camera was not to be changed
+this round); that the middle's "dashes" are the seven dust courses of T3, cut by the detail field into pieces
+of one length.
+
+**Still wrong, worst first**: pink as flat round dots of one colour (camera and rule); dust in the middle as
+soft dashes, dust nowhere a branching web (step 5, the walls lead, **not reached**); the warm middle still ends
+at the first arm; the disc between and beyond the arms is fog (no broken arm pieces, no outer arms past 14 kpc);
+a white patch where much young light piles up; tilted, no thickness and no bulge standing above the disc; the
+framing, the sky and the grain.
+
+**Not tried, for want of room**: step 5 (the dust close in, `lead_walls.py` multiplied into F's dust); a test of
+the framing guess (ours cropped off-centre with a photograph's sky and grain, in the same blind set), which is
+cheap and would say how much of 93 % is not the galaxy; the two together (A's placement, F's fields).
