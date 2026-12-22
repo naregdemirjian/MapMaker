@@ -142,6 +142,7 @@ try {
     await day(1940, 5, 1);
     await page.waitForTimeout(500);
     assert.equal(await shows(111, 59), 'West');
+    await shot('4b-arrived');
     assert.equal(await page.getByTestId('moving-strip').count(), 0, 'the strip is there only while something moves');
   });
 
@@ -256,6 +257,24 @@ try {
     await until(made.south, 's.for === undefined');
     assert.deepEqual((await spec(made.north)).for, { n: 3, unit: 'month' }, 'both back in one step');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ multi: null }));
+  });
+
+  await h.step('The recording bar offers the same, Automatic first', async () => {
+    await page.evaluate((ev) => (window as any).__mapmaker.store.set({ recordEventId: ev, selection: { kind: 'event', id: ev } }), made.ev);
+    await page.getByTestId('recording').waitFor();
+    // (D537: behind "Each change" while recording.)
+    const when = page.getByTestId('record-when');
+    if (!(await when.isVisible())) await page.getByTestId('record-length-more').or(page.getByTestId('timebar-record-length')).first().click();
+    await when.waitFor();
+    assert.deepEqual(await when.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value)), ['instant', 'later', 'for', 'next', 'event', 'never']);
+    assert.match((await when.locator('option').first().textContent()) ?? '', /Automatic/);
+    await when.selectOption('later');
+    await page.getByTestId('record-for-n').waitFor();
+    const r = (await page.getByTestId('record-length').boundingBox())!;
+    await shot('12-the-recording-bar', { x: Math.max(0, Math.min(1916 - 900, r.x - 200)), y: Math.max(0, r.y - 140), width: 900, height: 340 });
+    await when.selectOption('instant');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ recordEventId: null, tool: 'select', selection: null }));
   });
 
   await h.step('A note in place of a glitch: a length set, and a later change on its land', async () => {

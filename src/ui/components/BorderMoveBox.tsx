@@ -7,7 +7,7 @@ import { compare, diffMs, addMs, toStore, type Instant } from '../../core-time/i
 import { spanWords } from '../../domain/border-arrival.ts';
 import { moveInfo, movesNow, gainers, closeMoveBox, openMoveBox, playMove, setArrival } from '../border-move-ui.ts';
 import { ArrivalRows, MoveNotes } from './ArrivalChoice.tsx';
-import { describeEffect } from './ChangePanel.tsx';
+import { describeEffect, changeOwners, aboutKm2 } from './ChangePanel.tsx';
 import { fmt } from '../inputs.tsx';
 
 /** The box at the pointer for the change whose border was clicked: when it arrives, the keeping, play, and the way to the rest. */
@@ -115,7 +115,7 @@ export function MovingStrip() {
           const lit = s.borderMove.hover === m.id || s.borderMove.box?.ids.includes(m.id);
           return (
             <div className="moving-row" key={m.id} style={{ display: 'contents' }} data-testid="moving-row">
-              <button className={`link moving-name${lit ? ' on' : ''}`} title={describeEffect(s, info.f)} onClick={(e) => openMoveBox([m.id], e.clientX, e.clientY - 150)} onPointerEnter={() => store.set({ borderMove: { ...store.borderMove, hover: m.id } })} onPointerLeave={() => { if (store.borderMove.hover === m.id && !store.borderMove.box) store.set({ borderMove: { ...store.borderMove, hover: null } }); }} data-testid="moving-name">{gainers(s, info.f)}</button>
+              <button className={`link moving-name${lit ? ' on' : ''}`} title={describeEffect(s, info.f)} onClick={(e) => openMoveBox([m.id], e.clientX, e.clientY - 150)} onPointerEnter={() => store.set({ borderMove: { ...store.borderMove, hover: m.id } })} onPointerLeave={() => { if (store.borderMove.hover === m.id && !store.borderMove.box) store.set({ borderMove: { ...store.borderMove, hover: null } }); }} data-testid="moving-name">{gainers(s, info.f)}{(() => { try { const km2 = changeOwners(s, info.f).reduce((n, o) => n + o.km2, 0); return km2 > 0 ? ` · ${aboutKm2(km2)}` : ''; } catch { return ''; } })()}</button>
               <div className="moving-track">
                 <div className={`moving-bar${lit ? ' on' : ''}`} style={{ left: pc(m.t), right: `calc(100% - ${pc(end)})` }} data-testid="moving-bar" />
                 <div className="moving-now" style={{ left: pc(s.time) }} />

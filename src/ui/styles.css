@@ -1228,7 +1228,7 @@ input.count { width: 56px; padding: 2px 4px; }
 .border-move-box .move-row { display: flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 3px; cursor: pointer; min-height: 26px; }
 .border-move-box .move-row:hover { background: var(--sel-over); }
 .border-move-box .move-row.on { background: var(--sel); }
-.border-move-box .move-row.tick { cursor: default; }
+.border-move-box .move-row.tick { cursor: default; color: var(--text); }
 .border-move-box .move-row.tick input { margin: 0 4px 0 0; }
 .border-move-box .move-what { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .border-move-box .move-row input.count { width: 52px; padding: 1px 4px; }
@@ -1238,13 +1238,13 @@ input.count { width: 56px; padding: 2px 4px; }
 .move-notes { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
 .move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
 .move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 3px 8px; white-space: normal; }
-.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(860px, calc(100% - 420px)); min-width: 420px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 6px 10px 8px; font-size: 12px; }
+.moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 6px 10px 8px; font-size: 12px; }
 .moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.moving-rows { display: grid; grid-template-columns: 150px 1fr 270px; column-gap: 10px; row-gap: 3px; align-items: center; }
+.moving-rows { display: grid; grid-template-columns: 210px 1fr 300px; column-gap: 10px; row-gap: 3px; align-items: center; }
 .moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
 .moving-tick { position: absolute; top: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .moving-tick.end { transform: translateX(-100%); }
-.moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.moving-name { text-align: left; background: none; border: none; padding: 0; min-height: 0; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .moving-name.on { color: var(--accent-text); }
 .moving-track { position: relative; height: 14px; }
 .moving-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }

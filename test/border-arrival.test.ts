@@ -137,3 +137,12 @@ test('several changes set together are one step', () => {
   assert.deepEqual(h.spec(a), h.spec(b));
   assert.ok(same(h.engine.arrivalOf(a)!.end, D(6)) && same(h.engine.arrivalOf(b)!.end, D(6)));
 });
+
+test('the recording bar: Automatic records nothing; "later by" and "never" record as the box does', async () => {
+  const { recordTransition } = await import('../src/ui/record-length.ts');
+  const base = { style: 'border' as const, n: 2, unit: 'month' as const };
+  assert.equal(recordTransition({ ...base, when: 'instant' }, null), null);
+  assert.deepEqual(recordTransition({ ...base, when: 'later' }, null), { style: 'border', easing: 'smooth', later: { n: 2, unit: 'month' }, inTurn: true });
+  assert.deepEqual(recordTransition({ ...base, when: 'never' }, null), { style: 'instant', never: true });
+  assert.deepEqual(recordTransition({ ...base, when: 'for' }, null), { style: 'border', easing: 'smooth', for: { n: 2, unit: 'month' } });
+});
