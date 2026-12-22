@@ -6,8 +6,7 @@ what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.
 ### D4015. Satellite colours on a planet: its snow and deserts beside the Earth's (22 December 2026)
 
 **Why.** Beside the Earth's pictures a planet still showed (the main session's look): snow on smooth high deserts as
-white ovals with a blurred halo; dry land one sand colour from coast to coast; little between desert and forest; snow
-nearly unshaded.
+white ovals with a halo; dry land one sand colour; little between desert and forest; snow nearly unshaded.
 
 **What** (`mapcolour-climate.ts`, `-close.ts`, `-planet.ts`, `mapcolour.ts`, `src/ui/mapcolour-source.ts`; a simulated
 planet's only: the Earth's rule and the quick planets' give the same 9.6 million numbers as before). The marks came
@@ -32,10 +31,9 @@ Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
 | Planet 11, before and now | 57 to 62; 47 to 58 | 4 to 5; 3 to 7 | 25 to 27; 15 to 25 | 607; 780 km |
 | Planet 23, before and now | 59 to 62; 48 to 58 | 4 to 5; 4 to 7 | 26 to 27; 18 to 24 | 607; 823 km |
 
-**Seen** in the app at the user's size (`pictures/planets-2/`: full size, then before and now, `sheet-beside-the-earth`):
-the white ovals and halos are gone; the caps that stay end raggedly along the ground and thin at the rim; wet ranges
-keep their snow; the poles are white where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick
-as before.
+**Seen** in the app at the user's size (`pictures/planets-2/`: full size, before and now, `sheet-beside-the-earth`): no
+white ovals, no halos; the caps that stay end raggedly along the ground; wet ranges keep their snow; the poles are white
+where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick as before.
 
 **Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. The wind as strong in a
 wet land: its crests lost their snow (seen in the app; a test holds it). "Redder in the hot core": the Earth's hot dry
