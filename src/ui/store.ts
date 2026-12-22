@@ -28,7 +28,7 @@ import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terr
 import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
-import { loadEarthCover, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -1164,6 +1164,9 @@ export class AppStore {
   private terrainLoading = false;
   /** Earth's land cover (D100), loaded the first time a map shows the satellite look. */
   earthCover: TerrainCover | null = null;
+  /** (Map Studio, D4003) The Earth's land in the software's own colours, once loaded. */
+  earthMapColour: TerrainCover | null = null;
+  private mapColourLoading = false;
   private coverLoading = false;
   // ---- star maps: the workspace's own state (never saved in the project)
   starMode: StarMode = 'stars';
@@ -1578,8 +1581,16 @@ export class AppStore {
    * The land cover of a map with the satellite look (D100), if it is ready: Earth's (loaded on first
    * use), or a planet's worked out from its heights `ground` (sculpted or not), a moment after them.
    */
-  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true): TerrainCover | null {
+  coverOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine = true, own = false): TerrainCover | null {
     const source = terrainSourceOf(space);
+    // (Map Studio, D4003) The satellite colours: the software's own picture of the Earth's land, never the photographs.
+    if (source === 'earth' && own) {
+      if (!this.earthMapColour && !this.mapColourLoading) {
+        this.mapColourLoading = true;
+        loadEarthMapColour().then((c) => { this.mapColourLoading = false; this.set({ earthMapColour: c }); }, (e: Error) => { this.mapColourLoading = false; this.toast(e.message, 'error'); });
+      }
+      return this.earthMapColour;
+    }
     if (source === 'earth') {
       if (!this.earthCover && !this.coverLoading) {
         this.coverLoading = true;
