@@ -7,7 +7,7 @@ import { MAIN_BRANCH, isBaseEvent, type EffectRow, type EventRow } from '../worl
 import { branchCuts, seenAt, eventSeen } from './branches.ts';
 import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { inTurn, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
+import { inTurn, keepsLength, nextFollowing, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -32,6 +32,11 @@ export interface TransitionSpec {
    * sets off, at the latest when its event ends. Absent: as before the planner (until its event ends).
    */
   inTurn?: boolean;
+  /**
+   * (D9004) With a length set by hand, new work: whether a later change may not cut it short. Absent: as the project
+   * says (on, unless switched off: domain/border-moves.ts `keepsLength`).
+   */
+  keep?: boolean;
 }
 export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
@@ -501,6 +506,7 @@ export class Engine {
     this.timeIndex = [];
     this.broken.clear();
     this.staged.clear();
+    this.cutEnds.clear();
     this.conflictList = null;
     const events = new Map(w.all('event').map((e) => [e.id, e]));
     const effects = w.all('effect').sort((a, b) => a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1));
@@ -559,14 +565,19 @@ export class Engine {
     const end = transitionEnd(spec, t, ev);
     // (D9002, border moves) A length set by hand is kept as it is. A stage with none, timed in turn: its arrival is
     // worked out from the changes around it once all are in (planStages). (In an event without an end: at once, as before.)
-    const byHand = !!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day)));
-    const staged = !!spec && spec.style !== 'instant' && !byHand && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
+    const set = !!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day)));
+    // (D9004) New work with the switch "a length I set is never cut short" off: sped up to be done when the change that
+    // follows on from it sets off (planStages), as a stage is; its own end is the latest it arrives.
+    const cut = set && inTurn(spec!.inTurn) && !!end && compare(end, t) > 0 && spec!.style !== 'instant' && !keepsLength(spec!.keep, this.keepsLengths(ef.space_id));
+    const byHand = set && !cut;
+    const staged = !!spec && spec.style !== 'instant' && !set && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
     const lasts = !!end && compare(end, t) > 0;
     const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
       ? { style: spec.style, origin: spec.origin ? lonLatToVec(spec.origin[0], spec.origin[1]) : null, maxDist: 0, easing: spec.easing ?? 'smooth', ...startingPoints(spec), ...(byHand ? { byHand: true } : {}), ...(inTurn(spec.inTurn) ? { inTurn: true } : {}) }
       : null;
-    if (compiled && staged) this.staged.add(ef.id);
+    if (compiled && (staged || cut)) this.staged.add(ef.id);
+    if (compiled && cut) this.cutEnds.set(ef.id, end!);
     const res = resolutionOf(ef);
     const list: Assignment[] = [];
     // (A layer's timelines exist while some parcel of it has a change: made with its first, dropped with its last.)
@@ -619,6 +630,7 @@ export class Engine {
   private removeAssign(id: string): void {
     this.broken.delete(id);
     this.staged.delete(id);
+    this.cutEnds.delete(id);
     const list = this.effectAssignments.get(id);
     if (!list) return;
     const layerId = this.effectLayer.get(id)!;
@@ -1150,6 +1162,23 @@ export class Engine {
 
   /** The changes recorded as moving with no length of their own that are timed in turn (see addAssign). */
   private staged = new Set<string>();
+  /** (D9004) Of those, the ones with a length set by hand that a later change may cut short, with that length's end. */
+  private cutEnds = new Map<string, Instant>();
+  /** (D9004) Each map's word on lengths set by hand, read once for a state of history. */
+  private keeps = new Map<string, boolean | undefined>();
+  private keepsFor = -1;
+  private keepsLengths(spaceId: string | null): boolean | undefined {
+    if (!spaceId) return undefined;
+    if (this.keepsFor !== this.world.historyRevision) { this.keeps.clear(); this.keepsFor = this.world.historyRevision; }
+    if (!this.keeps.has(spaceId)) {
+      let v: boolean | undefined;
+      const row = this.world.get('map_space', spaceId);
+      // (Looked for before it is read whole: a map's settings can be long.)
+      if (row && row.settings.includes('"borderMoves"')) { try { v = (JSON.parse(row.settings) as { borderMoves?: { keepLengths?: boolean } } | null)?.borderMoves?.keepLengths; } catch { v = undefined; } }
+      this.keeps.set(spaceId, v);
+    }
+    return this.keeps.get(spaceId);
+  }
   /** For each gainer of each change asked about: when the change that follows on from it sets off. Kept for one state of history. */
   private followers = new Map<string, Instant | null>();
   private followersFor = -1;
@@ -1231,7 +1260,9 @@ export class Engine {
       if (arr) {
         const roots = (this.effectAssignments.get(a.effectId) ?? [a]).filter((x) => (x.value ?? '') === (a.value ?? ''));
         for (const leaf of leafDescendants(arr, roots.map((x) => x.face))) {
-          const now = this.latest(spaceId, layerId, leaf, a.t);
+          let now = this.latest(spaceId, layerId, leaf, a.t);
+          // (D9004) Recorded again for the same owner at the same moment by a later change: the land of the first of them.
+          for (let guard = 0; now && now.effectId !== a.effectId && guard < 8 && (now.value ?? '') === (a.value ?? '') && compare(now.t, a.t) === 0; guard++) now = this.latest(spaceId, layerId, leaf, a.t, now);
           if (!now || now.effectId !== a.effectId) continue;
           if ((this.latest(spaceId, layerId, leaf, a.t, now)?.value ?? '') !== (a.value ?? '')) faces.push(leaf);
         }
@@ -1240,6 +1271,37 @@ export class Engine {
       this.lands.set(key, faces);
     }
     return faces;
+  }
+
+  /** (D9004) The changes of each layer whose length was set by hand and is kept: their first parcels' records, in time order. Kept for one state of history. */
+  private hands = new Map<string, Assignment[]>();
+  private handsFor = -1;
+
+  /**
+   * (D9004, border moves that overlap) The changes of a layer that move for a length set by hand, kept exactly: the
+   * only ones a later change can find still under way on their land. One record for each gainer of each, in time order.
+   */
+  handMoves(layerId: string): readonly Assignment[] {
+    this.ensure();
+    if (this.handsFor !== this.compiledRevision) { this.hands.clear(); this.handsFor = this.compiledRevision; }
+    let list = this.hands.get(layerId);
+    if (!list) {
+      list = [];
+      for (const [id, as] of this.effectAssignments) {
+        if (!as.length || !as[0].transition?.byHand || this.effectLayer.get(id) !== layerId) continue;
+        const seen = new Set<string>();
+        for (const a of as) { const k = a.value ?? ''; if (!seen.has(k)) { seen.add(k); list.push(a); } }
+      }
+      list.sort(orderCmp);
+      this.hands.set(layerId, list);
+    }
+    return list;
+  }
+
+  /** (D9004) The changes of a parcel (its own, and those of the parcels it was cut from) later than a moment, earliest first. */
+  laterOn(spaceId: string, layerId: string, face: number, after: Instant): Assignment[] {
+    this.ensure();
+    return [...this.moveRecord(spaceId, layerId).laterOn(face, after)];
   }
 
   /**
@@ -1254,7 +1316,7 @@ export class Engine {
       const list = this.effectAssignments.get(id), ef = w.get('effect', id), layerId = this.effectLayer.get(id);
       const ev = ef ? w.get('event', ef.event_id) : undefined;
       if (!list || !list.length || !ef || !ev || !ef.space_id || !layerId) continue;
-      const t = list[0].t, until = eventEnd(ev);
+      const t = list[0].t, until = this.cutEnds.get(id) ?? eventEnd(ev);
       const arrivals = new Map<string, Instant>();
       for (const a of list) {
         const k = a.value ?? '';

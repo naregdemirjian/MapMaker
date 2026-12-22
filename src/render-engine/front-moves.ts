@@ -27,7 +27,7 @@ import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 export interface MoveClock {
   /** Names the clock: two pictures with the same key show every change under way at the same moments. */
   key: string;
-  /** How far a change had come when an instant shows (0 as it sets off, 1 and above: over, or it does not move in this picture). */
+  /** How far a change had come when an instant shows (0 as it sets off, 1 and above: over, or it does not move in this picture; past its end it goes on counting, D9004). */
   progressAt(a: Assignment, t: Instant): number;
   /** How a change moves in this picture; null: at once. */
   specOf(a: Assignment): CompiledTransition | null;
@@ -184,7 +184,7 @@ function unease(kind: string | undefined, y: number): number {
 }
 
 /** The instant at which a change has come so far, by its clock's own answer or by trying (null: never in this picture). */
-function whenAt(clock: MoveClock, a: Assignment, raw: number): Instant | null {
+export function whenAt(clock: MoveClock, a: Assignment, raw: number): Instant | null {
   const own = clock.whenAt?.(a, raw);
   if (own !== undefined) return own;
   if (!(raw > 0)) return a.t;
@@ -203,6 +203,8 @@ export interface MoveEnv {
   clock: MoveClock;
   /** The field another move is drawn with; null: it has no front (a fade), or none can be made. */
   fieldOf(m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null;
+  /** (D9004) How many times its own time a move is known to take, waiting for another's front (front-layers.ts); absent: its own time. */
+  heldOf?(moveId: string): number | undefined;
 }
 
 /**
@@ -210,13 +212,22 @@ export interface MoveEnv {
  * for the front beside it; it could not wait (that front comes too late for its own time) and sets off by itself; it
  * starts from the coast, having no border with its owner's land.
  */
-export type MoveNote = 'waits' | 'held' | 'coast';
+export type MoveNote = 'waits' | 'held' | 'coast' | 'waits long';
 
 /** A move waits at the border of land its owner is still taking only when the front there arrives within this share of its own time. */
 const LATEST_WAIT = 0.75;
 
+/**
+ * (D9004) A move whose neighbour front comes later than that waits all the same, and takes longer than its own time:
+ * `first` is when the front beside it first arrives, in its own time (1: its own end). It then travels for a quarter
+ * of its own time, and more the later the front comes, up to all of it. The answer: how many times its own time it takes.
+ */
+export function stretchFor(first: number): number {
+  return first + Math.min(1, 0.25 + Math.max(0, first - LATEST_WAIT));
+}
+
 /** Another move under way when this one sets off, on a parcel beside it or of its own. */
-interface Lean { a: Assignment; spec: CompiledTransition; move: Move; raw0: number; level0: number; field: () => FrontField | null }
+interface Lean { a: Assignment; spec: CompiledTransition; move: Move; raw0: number; level0: number; /** Times its own time it takes (D9004). */ k: number; field: () => FrontField | null }
 
 /** Whether a change moves with a front that a field can tell the place of. */
 const fronted = (s: CompiledTransition): boolean => s.style === 'border' || s.style === 'advance' || s.style === 'dissolve';
@@ -251,7 +262,7 @@ export function partyOf(env: MoveEnv, move: Move, a: Assignment, spec: CompiledT
  * The land of some moves that go as one front, and the ways its front can start, the first that gives a field
  * being the one (`front-field.ts` gives none when a way has no place to start from). `spec`: how they move as drawn.
  */
-export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition, depth: number): { rings: Rings; ways: () => Generator<{ source: FrontSource; note?: MoveNote }> } | null {
+export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition, depth: number): { rings: Rings; ways: () => Generator<{ source: FrontSource; note?: MoveNote; stretch?: number }> } | null {
   const { moves, clock } = env, { arr, engine, spaceId, layerId } = moves;
   const faces = party.length === 1 ? party[0].faces : party.flatMap((m) => m.faces).sort((x, y) => x - y);
   if (!faces.length) return null;
@@ -274,16 +285,19 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
   const leanOf = (an: Assignment, face: number): Lean | null => {
     const sp = clock.specOf(an);
     if (!sp) return null;
-    const p = clock.progressAt(an, t0);
-    if (!(p < 1)) return null;
-    if (valueKey(latest(face, an)?.value ?? null) === valueKey(an.value)) return null;
+    const own = clock.progressAt(an, t0);
+    // (A move that waits long for another's front is under way past its own time: D9004.)
+    if (!(own < 1) && !env.heldOf) return null;
     const m = moves.moveAt(an, face, sp.style === 'border' && inTurn(sp.inTurn));
     if (!m) return null;
+    const k = env.heldOf?.(m.id) ?? 1, p = k === 1 ? own : own / k;
+    if (!(p < 1)) return null;
+    if (valueKey(latest(face, an)?.value ?? null) === valueKey(an.value)) return null;
     let l = leans.get(m.id);
     if (l === undefined) {
       const raw0 = Math.max(0, p);
       let field: FrontField | null | undefined;
-      l = { a: an, spec: sp, move: m, raw0, level0: easeOf(sp.easing, raw0), field: () => (field === undefined ? (field = fronted(sp) && depth < 6 ? env.fieldOf(m, an, sp, depth + 1) : null) : field) };
+      l = { a: an, spec: sp, move: m, raw0, level0: easeOf(sp.easing, raw0), k, field: () => (field === undefined ? (field = fronted(sp) && depth < 6 ? env.fieldOf(m, an, sp, depth + 1) : null) : field) };
       leans.set(m.id, l);
     }
     return l;
@@ -332,7 +346,14 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const acrossOf = (other: number) => {
         let x = across.get(other);
         if (x !== undefined) return x;
-        const an = latest(other);
+        let an = latest(other);
+        // (D9004) Land its owner is already taking is not taken again: a later record of it for the same owner counts
+        // for nothing there, and the move under it is the one that is under way.
+        for (let guard = 0; env.heldOf && an && guard < 8; guard++) {
+          const prior = latest(other, an);
+          if (!prior || valueKey(prior.value) !== valueKey(an.value) || !leanOf(prior, other)) break;
+          an = prior;
+        }
         x = null;
         if (an && an.value === owner) {
           const l = leanOf(an, other);
@@ -340,7 +361,10 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           x = !l ? { kind: 'held' } : orderCmp(an, a) < 0 ? { kind: 'taking', lean: l } : null;
         } else if (an) {
           const l = leanOf(an, other);
-          if (l && latest(other, an)?.value === owner) x = { kind: 'losing', lean: l };
+          // (D9004: a change of the same moment that `an` overrules there never held the land.)
+          let was = l ? latest(other, an) : null;
+          for (let guard = 0; env.heldOf && was && guard < 8 && compare(was.t, an.t) === 0 && valueKey(was.value) !== valueKey(an.value); guard++) was = latest(other, was);
+          if (l && was?.value === owner) x = { kind: 'losing', lean: l };
         }
         across.set(other, x);
         return x;
@@ -370,32 +394,51 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held } };
       // 2. The border with land the owner is still taking: each place when the front there arrives.
       if (leaning.length) {
-        const mine = (l: Lean) => {
-          // The move's level (0 to 1) at which the other's front is at each of its own levels, in twelfths.
-          const table: number[] = [];
+        // The move's own time (0 to 1; past 1: after its own end) at which the other's front is at each of its levels, in twelfths.
+        const rawsOf = (l: Lean): number[] => {
+          const raws: number[] = [];
           for (let k = 0; k <= 12; k++) {
             const lv = k / 12;
-            if (lv <= l.level0) { table.push(0); continue; }
-            const when = whenAt(clock, l.a, unease(l.spec.easing, lv));
-            const raw = when ? clock.progressAt(a, when) : Infinity;
-            table.push(raw >= 1 ? 2 : easeOf(spec.easing, Math.max(0, raw)));
+            if (lv <= l.level0) { raws.push(0); continue; }
+            const when = whenAt(clock, l.a, unease(l.spec.easing, lv) * l.k);
+            raws.push(when ? Math.max(0, clock.progressAt(a, when)) : Infinity);
           }
-          return (lv: number): number => { const x = Math.max(0, Math.min(1, lv)) * 12, i = Math.min(11, Math.floor(x)); return table[i] + (table[i + 1] - table[i]) * (x - i); };
+          return raws;
         };
-        const tables = new Map<Lean, (lv: number) => number>();
-        const lonlat: number[] = [], times: number[] = [];
-        let first = Infinity;
-        for (const { p, q, lean } of leaning) {
-          let fn = tables.get(lean);
-          if (!fn) tables.set(lean, (fn = mine(lean)));
-          const f = lean.field();
-          const tp = fn(f ? Math.min(1, levelAt(f, p[0], p[1])) : 1), tq = fn(f ? Math.min(1, levelAt(f, q[0], q[1])) : 1);
-          lonlat.push(p[0], p[1], q[0], q[1]); times.push(tp, tq);
-          first = Math.min(first, tp, tq);
+        const at = (table: number[], lv: number): number => { const x = Math.max(0, Math.min(1, lv)) * 12, i = Math.min(11, Math.floor(x)); return table[i] + (table[i + 1] - table[i]) * (x - i); };
+        const raws = new Map<Lean, number[]>();
+        for (const { lean } of leaning) if (!raws.has(lean)) raws.set(lean, rawsOf(lean));
+        /** The seeds when the move takes `k` times its own time: each place of the border at the move's level when the front there arrives. */
+        const seeds = (k: number) => {
+          const tables = new Map<Lean, number[]>();
+          for (const [l, rs] of raws) tables.set(l, rs.map((raw) => (raw / k >= 1 ? 2 : easeOf(spec.easing, raw / k))));
+          const lonlat: number[] = [], times: number[] = [];
+          let first = Infinity;
+          for (const { p, q, lean } of leaning) {
+            const table = tables.get(lean)!, f = lean.field();
+            const tp = at(table, f ? Math.min(1, levelAt(f, p[0], p[1])) : 1), tq = at(table, f ? Math.min(1, levelAt(f, q[0], q[1])) : 1);
+            lonlat.push(p[0], p[1], q[0], q[1]); times.push(tp, tq);
+            first = Math.min(first, tp, tq);
+          }
+          return { lonlat, times, first };
+        };
+        const own = seeds(1);
+        // In its own time, when the front it waits for leaves it a quarter of that to go.
+        if (own.first <= LATEST_WAIT) yield { source: { kind: 'seeds', lonlat: own.lonlat, times: own.times }, note: 'waits' };
+        else if (env.heldOf && leaning.every(({ lean }) => lean.a.transition?.byHand || lean.k > 1)) {
+          // (D9004) Else, behind a length that is kept (or a move that itself waits so), it waits all the same and takes
+          // longer. (Behind a move of its own day it still sets off by itself, below: front-layers.ts finds the moves
+          // that wait long from the kept lengths alone.)
+          let first = Infinity;
+          for (const { p, q, lean } of leaning) {
+            const rs = raws.get(lean)!, f = lean.field();
+            for (const e of [p, q]) { const v = at(rs, f ? Math.min(1, levelAt(f, e[0], e[1])) : 1); if (Number.isFinite(v) && v < first) first = v; }
+          }
+          if (Number.isFinite(first) && first < 1e4) {
+            const k = Math.max(1, stretchFor(first)), long = seeds(k);
+            if (long.first < 1) yield { source: { kind: 'seeds', lonlat: long.lonlat, times: long.times }, note: 'waits long', stretch: k };
+          }
         }
-        // (Only when the front it waits for leaves it time to go: with less than a quarter of its own time left, or
-        // none, it sets off by itself from the side nearest its owner's land, below. Step 3 makes it wait instead.)
-        if (first <= LATEST_WAIT) yield { source: { kind: 'seeds', lonlat, times }, note: 'waits' };
       }
       // 3. No border with its owner's land: from the stretch of its coast nearest to that land.
       const land = moves.heldBy(owner, t0, clock.key, (an, f) => !!leanOf(an, f));
