@@ -197,7 +197,7 @@ def build(K, qual='quick', log=print):
     return G
 
 KINDS = dict(
-    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=5.0, hii_cap=2.5, clear=0.3, old_slope=2.2, mid_slope=2.2, pull_fall=0.6, mid_dust=0.0, mid_dust_r=2.3, patch=0.9, vary=0.6, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=2.0, bar_axis=0.24, bar_reach=1.0, bar_light=3.0, bulge=0.4, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
+    mw=dict(mw=True, seed=7, dlaw=(1.0, 0.5, 9.0), dust=2.2, hii=3.5, hii_cap=5.0, clear=0.3, old_slope=2.2, mid_slope=2.2, pull_fall=0.6, mid_dust=0.0, mid_dust_r=3.0, patch=0.9, vary=0.6, old_arm=1.8, mid=1.0, mid_base=0.02, mid_pow=2.2, mid_lum=1.4, bar_axis=0.24, bar_reach=1.2, bar_light=2.0, bulge=0.4, sf_base=0.1, young=2.0, hist=dict(bar_q=0.25, feedback=0.3, grav=0.4, arm_v=28.0, stir=0.3, sf_from=0.1, zh=0.07, fertile=1.0)),
 )
 def _k(**over):
     """Another kind: the Milky Way's settings with what differs (each a studio design's dials, not a new method)."""

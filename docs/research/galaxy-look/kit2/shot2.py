@@ -14,7 +14,7 @@ def develop(lin, pts, seed, ex=1.9, sat=0.55, **dk):
     I = im.max(2, keepdims=True); w = np.clip((I - 0.45) / 0.5, 0, 1) ** 1.5 * sat
     return (np.clip(im * (1 - w) + I * w, 0, 1) * 255 + 0.5).astype(np.uint8)
 def shot(G, incl=0, az=30, h=32, W=1916, H=1118, target=(0, 0, 0), rk={}, dk={}, roll=0.0):
-    rk = {'star_gain': 3.0, 'hii_gain': 1.3, 'old_gain': 0.8, **rk}
+    rk = {'star_gain': 2.3, 'hii_gain': 1.3, 'old_gain': 1.25, **rk}
     cam = glx.camera(incl=incl, az=az, width_kpc=h * W / H, W=W, H=H, target=target, roll=roll)
     # stars too faint to stand alone at this scale are a soft glow; only the bright are points (as a telescope sees them)
     st = G['stars']; soft = st['lum'] < dk.pop('sharp_over', 30.0)      # each point stands for many stars: only the truly bright are single stars

@@ -165,3 +165,17 @@ far side. From above not harmed (the lanes stay dark). Still: a flat grey sheet 
 **R14. The other kinds are the same method with other dials** (`make2.KINDS`). First two-armed galaxy
 (`trials/R2-04-two-armed-first.jpg`): reads as a real grand design at first glance; lanes a little too clean a
 ribbon, the space between arms an even fog.
+
+**R15. Lens-shaped and ragged kinds (two tries each).** First: blue-white fog and rays. Cause: a kind with few
+young stars got few clusters but the same number of star points, so each cluster was a streak of thousands.
+Mend: fainter stars, not fewer clusters (`star_lum`). Lens-shaped now reads as NGC 7049's kind. Ragged: better,
+still a tidy swirl, not a loose swarm; left there (budget of two).
+
+**R16. Close view: the finer dust must cover the whole frame** (it covered a part: bare straight-edged bands,
+`r2-2-close.jpg` before the mend). Sharp star points only for the truly bright (`sharp_over` 8 → 30): less sand.
+
+**R17. The blind tests (`BLIND.md`, round 2 of the study).** 7 of 7 of ours named, no photograph miscalled.
+The critic: plainly better than today's, not beside the reference. One mend round after it
+(`trials/R2-05-after-the-judges.jpg`): bar light with a softer, longer fall (no flat plate), more old light and
+less young (warmer inner disc), pink less even. A gain, kept; the judges' deeper marks stay (arms as rings, dust
+as beads, pink on every bead). The proof sheets are drawn after this mend; the judges saw the pictures before it.

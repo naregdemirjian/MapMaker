@@ -336,7 +336,7 @@ def march(W, H, cam, zw, old2d, dust, hii, field, P, kappa0, oldcol, bulgecol, h
                 if Lbar > 0:
                     xb = cb * x + sb * y; yb = -sb * x + cb * y
                     s2 = (abs(xb) / bl) ** 2.4 + (abs(yb) / (bl * bax)) ** 2 + (az / bz) ** 2
-                    if s2 < 60: eb += Lbar * 1.35 * math.exp(-1.25 * s2 ** 0.8)      # round 2: the bar's light climbs to the middle (no flat top)
+                    if s2 < 60: eb += Lbar * 1.9 * math.exp(-2.1 * s2 ** 0.45)      # round 2: the bar's light climbs to the middle (no flat top)
                 wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
                 j0 = e * (oldcol[0] * (1 - wo) + 0.78 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.86 * wo) + eb * bulgecol[1]
                 j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
