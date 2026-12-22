@@ -10,6 +10,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026, **the overhaul of border transitions is planned (D9000), nothing is built**: the plan with its
   pictures is `docs/research/borders/PLAN.md`. **Waits for the user**: the go, and whether what was made before takes
   the new timing by itself. **Next**: step 0 (the yardstick) and step 1 (the planner's timing), one sub-session.
+- 22 December 2026, **the user's go: "Start building"**. Steps 0 and 1 are being built in a sub-session ("Border
+  shifts and transitions · steps 0 and 1"). **Still waits for the user**: whether films and changes made before take
+  the new timing by themselves. Until they say: what is made from now on takes it, what was made before stays as it
+  was, with a switch to turn it on (the safe side of "kept things never change by themselves").
 
 ## What the user asked for
 
@@ -35,6 +39,7 @@ In the user's words, added to as they give the tasks.
   - "there may be over 100 scenarios where border transitions start to malfunction and glitch and cut over each other
     all over the place. But what we get as a default should be the one where it all seems to work automatically."
   - "So yeah plan this out, truly analyse and design and think about this as this is extremely important."
+- 22 December 2026, on the plan (D9000): "Start building".
 
 ## What is yours
 
