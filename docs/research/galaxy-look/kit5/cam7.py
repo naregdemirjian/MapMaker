@@ -37,7 +37,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, b
                     zl = z - bil(zw, x, y, ext)
                     sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
                     e = Ld * bil(old2d, x, y, ext) * (0.78 * sz * sz / (2 * hzo) + 0.22 * s2z * s2z / 1.8)
-                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2) + Ln * (1.0 + (m / rn) ** 2) ** -1.5
+                eb = Lb * (1.0 + (m / rb) ** 2) ** -1.6 * math.exp(-(m / (9 * rb)) ** 2); en = Ln * (1.0 + (m / rn) ** 2) ** -1.5
                 if Lbar > 0:
                     xb = cb * x + sb * y; yb = -sb * x + cb * y; s2 = (abs(xb) / bl) ** 2.4 + (abs(yb) / (bl * bax)) ** 2
                     if s2 < 60:
@@ -45,7 +45,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, b
                         eb += Lbar * 1.9 * math.exp(-2.1 * s2 ** 0.45) * cz * cz * 0.2 / hb
                 wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
                 j0 = e * (oldcol[0] * (1 - wo) + 0.74 * wo) + eb * bulgecol[0]; j1 = e * (oldcol[1] * (1 - wo) + 0.87 * wo) + eb * bulgecol[1]; j2 = e * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * bulgecol[2]
-                gold = math.exp(-R2 / 9.0); j1 *= 1 + 0.03 * gold; j2 *= 1 - 0.14 * gold
+                gold = math.exp(-R2 / 9.0); j1 *= 1 + 0.03 * gold; j2 *= 1 - 0.14 * gold; j0 += en; j1 += 0.95 * en; j2 += 0.87 * en          # the heart is whiter than the bulge round it
                 rho = 0.0; g = 0.0
                 if abs(zl) < 0.42 and R2 < ext * ext:
                     rho = dustat(dust, x - dbox[0], y - dbox[1], zl, dbox[2]); g = dustat(hii, x - hbox[0], y - hbox[1], zl, hbox[2])
@@ -68,6 +68,7 @@ def march7(W, H, cam, zw, old2d, dust, hii, haze, stream, hcw, hcb, P, oldcol, b
 HIIA = np.array([1.0, 0.38, 0.56], np.float32); HIIB = np.array([1.0, 0.54, 0.56], np.float32)          # M51's, M83's and the reference's pink, measured, is this pale
 SOFT_LEAST = 0.012                                      # close in, the light of the many faint stars runs together over 12 pc
 GAINS = dict(old=0.45, stars=2.4, hii=1.6)
+KAP7 = np.array([0.60, 1.0, 1.38], np.float32)           # Hubble's red is a deep red (F814W) that dust dims less: dust reads brown, not black
 CAM7 = dict(toe=0.45, hl=0.75, psf=0.6)                            # a faint sky, as photographs have; the brightest light goes to white
 BULGE = np.array([1.0, 0.85, 0.56], np.float32)
 A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118, sharp=2.0, clip=300.0, over=8.0, soft=0.1)
@@ -78,10 +79,10 @@ def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0), sharp=1.3,
     K = G['K']; P = np.array([d['hz_old'], 2.2 * d['bulge'] * K['heart_wide'], d['bulge_r'], d['bulge_q'], 1.3 * 1.6, 1.6 * d['bar'] * K['bar_k'], d['bar_len'], d['bar_axis'], math.cos(math.radians(d['bar_angle'])), math.sin(math.radians(d['bar_angle'])), 5.5 * d['bulge'] * K['heart'], K['heart_r'], 0.45], np.float32)
     db = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); hb = np.array(G.get('hbox', (0, 0, 20.0)), np.float32)
     hc = G.get('haze_col', (np.ones(3, np.float32),) * 2)
-    old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), G.get('stream', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, BULGE, HIIA, HIIB, glx.KAPPA, db, hb)
+    old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), G.get('stream', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, BULGE, HIIA, HIIB, KAP7, db, hb)
     s = G['stars']; lum = np.minimum(s['lum'], clip); soft = lum < over * min(1.0, h / 36) ** sharp; o = []          # the nearer the view, the fainter the stars it parts from the glow
     for sel in (soft, ~soft):
-        a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], lum[sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, glx.KAPPA, a, db); o.append(a)
+        a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], lum[sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, KAP7, a, db); o.append(a)
     sp = max(0.5, max(softk * h / 36, SOFT_LEAST) / scale)                # the soft mottle follows the view's nearness
     z = np.zeros_like(old); return dict(old=old, old_p=z, hii=pink, hii_p=z, stars=hz + ndi.gaussian_filter(o[0], (sp, sp, 0)), stars_p=o[1])
 

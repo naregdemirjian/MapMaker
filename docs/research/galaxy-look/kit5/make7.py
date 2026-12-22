@@ -8,23 +8,23 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=0.9, fl_ratio=1.7, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.3, fl_marg=0.7,
-    fl_life=8.0, fl_life_pow=0.6, fl_strain=0.95,
+    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.3, fl_marg=0.7,
+    fl_life=10.0, fl_life_pow=1.0, fl_strain=2.5,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.008, fl_warm=0.5, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.25, fl_clump_L=0.13,
+    fl_soft=0.008, fl_warm=0.45, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell only
-    kappa=0.19,
+    kappa=0.21,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.011, pk_ref=60.0, pk_gain=0.165, pk_steep=1.2, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.5, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
-    lane_in=0.15, lane_share=0.35, lane2=0.6, floor=0.85,
+    pk_reach=0.011, pk_ref=60.0, pk_gain=0.15, pk_steep=1.0, pk_least=1.0, pk_age=8.0, pk_hollow=0.8, pk_cap=10.0, hz_points=0.12, complexes=0.65, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, stream=0.7, bay=0.42, bar2=3.0,
+    lane_in=0.15, lane_share=0.35, lane2=0.9, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
     lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.35, 1.45, 1.15, 1.04, 1.28, 1.5, 1.8, 2.4, 4.8, 9.0), rim_round=0.9,
-    grain=50000, grain_far=0.003, grain_old=0.13, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=40.0, heart_wide=30.0, heart_r=0.12, mid_bay=0.6, mid_bay_w=0.35, mid_bar=1.8, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=2.0, mid_glow_r=0.6, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.75, act_arm=0.45, act_wand=0.35)
+    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=160.0, heart_wide=25.0, heart_r=0.12, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.9, mid_a=0.7, mid_b=0.10, mid_p=1.2, mid_glow=0.8, mid_glow_r=0.6, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, bar_gas=7.0, bar_sweep=0.6, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -87,9 +87,9 @@ def bar_lanes(K, F, DX, DY):
     """The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow."""
     bar = F['bar']; c, s = math.cos(bar['angle']), math.sin(bar['angle']); N = DX.shape[0]; DX = DX.reshape(-1); DY = DY.reshape(-1); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32); rng = np.random.default_rng(K['seed'] + 313)
     for sg in (1, -1):
-        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * (0.16 * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
+        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
         q = np.stack([c * x - s * y, s * x + c * y], 1); tg = np.gradient(q, axis=0); tg /= np.hypot(tg[:, 0], tg[:, 1])[:, None]; n = np.stack([-tg[:, 1], tg[:, 0]], 1)
-        w = sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
+        w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
         dist, idx = Tree(q).query(P, distance_upper_bound=1.6); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; t = ((P[I] - q[idx]) * n[idx]).sum(1); e = np.exp(-0.5 * (dist[I] / 0.32) ** 2) * w[idx]
         g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * 0.88 * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
         DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)
@@ -222,7 +222,7 @@ def grain7(G, K, h=36.0, box=None):
     many again, few bright and many faint, as Hubble's M83 does at every scale. Laid only within the box (kpc) looked at.
     Most drift from the young clusters, some belong to the old disc."""
     rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; L0 = 1.2 * min(1.0, h / 36.0) ** 2; n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
-    w = C['mass'].astype(np.float64) ** 0.8 * np.exp(-C['age'] / 40.0); W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
+    w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']); W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
     if box is not None:
         cx, cy, b = box[0], box[1], box[2] + 0.3; I = np.nonzero((np.abs(C['x'] - cx) < b) & (np.abs(C['y'] - cy) < b))[0]; g = (np.arange(m) + 0.5) * cell - EXT; J = np.nonzero(((np.abs(g - cy) < b)[:, None] & (np.abs(g - cx) < b)[None]).ravel())[0]
     n1 = int(n * (1 - K['grain_old']) * w[I].sum() / W); n2 = int(n * K['grain_old'] * q[J].sum() / Q); i = I[rng.choice(I.size, n1, p=w[I] / w[I].sum())]; a = C['age'][i]

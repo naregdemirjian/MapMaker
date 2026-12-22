@@ -183,3 +183,19 @@ known (one judge gave one of them a wrong name).
   ends and almost no nucleus"); **the pink, 12 of 16** ("near-identical red knots strung like beads", "hard-edged flakes
   of one tint"; two others praise it); **the dust, all five who saw it beside the reference and nobody else** ("short
   crumbs", "scattered flecks instead of lanes"); the inner disc ("a flat, evenly mottled brown plate"); "evenly speckled".
+
+**Third run** (galaxy g11: a glowing heart, unequal glowing pink, light by rings set; the plain set and the pairs; the framed
+set was left out, its question being answered). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 90, 92 | **92 %** |
+| Ours | 96, 95, 95 | 95 % |
+| Today's app | 99, 99, 99 | 99 % |
+
+**Pairs: ours beside today's app: ours 5 of 5, "plain" each time. Ours beside the reference: the reference 5 of 5, "plain".**
+
+- Named in ours (counted by hand from the thirteen reports, only where the words are about ours): **the dust between the arms,
+  10 of 13** ("short, disconnected black scratches that never join into proper lanes", "dark cracks like a noise pattern,
+  ignoring the arms"); **the star grain too even, 8 of 13** ("the same fine star powder everywhere"); pink alike, 6; **the
+  bar, 4** (it was 13 of 16). The heart was mended; a change to the dust made in the same step had made the dust worse.

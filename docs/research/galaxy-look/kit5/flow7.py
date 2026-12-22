@@ -1,11 +1,18 @@
-# Round 6: the dust made by FLOW. Gas is laid smooth (the arms' swell only); every parcel is carried a short way by
-# random flows of every size and by the arms' own flow to their lanes; where flows meet the gas piles up in lines.
-# The sizes are carried ONE AFTER ANOTHER, the largest first (lead_flow.py added them up in one step): each flow alone
-# hardly ever makes lines cross, so there are no veils. Gas has pressure: a large flow gathers it into a wide strand, not
-# a hair, so after each flow the parcels are scattered by a share of its size; the smaller flows then net the strand into
-# threads. It can be asked at any place and any fineness: a closer view lays finer parcels and adds smaller flows AFTER
-# the others, which stay the same. Parcels keep their height; the flows change
-# slowly with height, so walls stand up through the layer and lean.
+# Round 6: the dust made by FLOW. Gas is laid smooth (the arms' swell only); every parcel (some hundred million) is carried
+# a short way by random flows of every size and by the arms' own flow to their lanes; where flows meet, gas piles up in lines.
+#  - The sizes are carried ONE AFTER ANOTHER, the largest first (lead_flow.py added them up in one step): each flow alone
+#    hardly ever makes lines cross, so there are no veils. Gas has pressure: a large flow gathers it into a strand with a
+#    width, not a hair (fl_width), and the smaller flows net the strand into threads. (fl_small_first=1 turns the order
+#    round: crisp nets close in, but combed hairs from far off: LOG.md section 11.)
+#  - A flow lives as long as it is large (fl_life, fl_life_pow): the disc's turning draws the large ones out into long trailing
+#    strands, as in M51 and M83, and has no time to comb the small ones one way. Not within the bar, where no such turning is.
+#  - Two kinds of gas (dust): the cold, which every flow gathers; and a half that is diffuse, which only the larger flows
+#    move, further and with more width (WARM): broad smoky strands with the threads in them.
+#  - The arms' flow is applied once more after the small ones (lane2): long lanes with the net running through them.
+#  - It can be asked at any place and any fineness: a closer view lays finer parcels and adds smaller flows AFTER the
+#    others, which stay the same. Parcels keep their height; the flows change slowly with height, so walls stand up
+#    through the layer and lean.
+#  - column(): where the gas lay when the stars of an age were born: the same large flows, the short-lived ones drawn afresh.
 import math, numpy as np, numba as nb
 from scipy import ndimage as ndi
 import make5
@@ -141,7 +148,7 @@ def flows(K, cell, seed, age=0.0, group=0, least=0.0):
     dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size))
     for o in range(n):
         life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
-        stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']); tabs[o] = np.cumsum(stab[o] / r * dr)
+        stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 0.8) / 2.4); tabs[o] = np.cumsum(stab[o] / r * dr)
     zsc = K['fl_z'] / np.maximum(Ls, 0.12)
     lane_o = int((Ls[order] < K['lane_at']).sum()) if K['fl_small_first'] else int((Ls[order] >= K['lane_at']).sum())
     # each size keeps its own number, so that a finer view changes nothing of the sizes it shares
