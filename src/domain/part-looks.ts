@@ -360,6 +360,30 @@ export function wornIn(w: World, at: Wearer, part: string): { look: NamedLook<Pa
   return { look, changed: Object.keys(ownOver(k, a, b)).filter((n) => { const g = k.apart!(n); return says[n] !== undefined || (!!g && Object.keys(says).some((x) => says[x] !== undefined && k.apart!(x) === g)); }) };
 }
 
+/** (D7009) A thing as a small picture draws it: what is its own, in the colour it has on the map (`color`: with its group's looks). */
+export function pictured(w: World, at: Wearer, color?: string): PartLook {
+  const shape = at.on === 'feature', parts: Record<string, Settings> = {};
+  for (const p of partsFor(w, at)) { const s = p === 'name' ? null : shape ? partSeen(w, at, p) : partOf(w, at, p); if (s) parts[p] = s; }
+  if (!shape && lookedKind(w, at) !== 'city') parts.colour = { color: color ?? rowOf(w, at)?.color };
+  else if (!shape && !parts.colour) parts.colour = { color: cityStyle(w).color };
+  return { parts };
+}
+const wearings = new WeakMap<object, { of: string; is: { looks: string[]; byHand: boolean } }>();
+/** (D7009) The looks a thing wears, each once, and whether anything else of its looks is set on it by hand (its colour aside: every country has one). */
+export function wearing(w: World, at: Wearer): { looks: string[]; byHand: boolean } {
+  const row = rowOf(w, at), of = `${w.serial}|${w.tableRevision('meta')}`, had = row && wearings.get(row);
+  if (!row || had?.of === of) return had?.is ?? { looks: [], byHand: false };
+  const looks: string[] = [];
+  let byHand = false;
+  if ((row.style ?? '{}') !== '{}') for (const p of partsFor(w, at)) {
+    const worn = wornIn(w, at, p);
+    if (worn) { if (!looks.includes(worn.look.id)) looks.push(worn.look.id); if (worn.changed.length) byHand = true; } else if (p !== 'colour' && partOf(w, at, p)) byHand = true;
+  }
+  const is = { looks, byHand };
+  wearings.set(row, { of, is });
+  return is;
+}
+
 /** Nothing of its own again on things, in some parts (their looks there taken off with it). */
 export function bareParts(w: World, at: Wearer[], parts: string[], name: string): CommandResult {
   return run(w, `${at.length === 1 ? nameOfThing(w, at[0]) : `${at.length} ${kindWords(lookedKind(w, at[0]) ?? '', at.length)}`}: ${name}`, (tx) => { for (const a of at) for (const p of parts) writePart(tx, a, p, null, null); });

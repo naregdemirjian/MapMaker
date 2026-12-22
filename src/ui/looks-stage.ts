@@ -26,7 +26,7 @@ import { kindsOf, manyWords, tableOf } from './look-carry.ts';
 import { deleteThingsAsked } from './components/ContextMenu.tsx';
 import { heldWithin } from '../domain/groups.ts';
 import { groupThings, groupingItems } from './group-things.ts';
-import type { GroupThing } from '../domain/group-commands.ts';
+import { thingName, type GroupThing } from '../domain/group-commands.ts';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
@@ -458,7 +458,7 @@ export function groupHere(list: Under[]): MenuItem[] {
     const o = u.opens.selection;
     if (o?.kind !== 'entity' && o?.kind !== 'feature' && o?.kind !== 'disaster') continue;
     const t: GroupThing = { on: o.kind, id: o.id }, items = groupingItems(groupThings(t)), n = groupThings(t).length;
-    return n > 1 ? items : items.map((x) => (x !== 'divider' && 'heading' in x ? { heading: `Group: ${u.words}` } : x));
+    return n > 1 ? items : items.map((x) => (x !== 'divider' && 'heading' in x ? { heading: `Group: ${thingName(store.world!, t)}` } : x));
   }
   return [];
 }
