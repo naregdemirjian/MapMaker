@@ -264,6 +264,11 @@ export interface ShotTransitions {
    * made before): as `inTurn` there decides.
    */
   inTurn?: boolean;
+  /**
+   * (D9006, with `inTurn`) Steps that come too quick for the eye: 'flow', shown in one steady flow, at most a second and
+   * a half behind the dates and caught up by the last frame; 'dates', each exactly on its date. Absent: flow.
+   */
+  fast?: 'flow' | 'dates';
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
   front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string; /** (D7004) The country's border along a whole line; absent: drawn. */ border?: boolean };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */

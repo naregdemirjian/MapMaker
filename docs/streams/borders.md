@@ -71,6 +71,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   step 5". **Added to the list for step 7**: the line of words above a lit border can cover a country's name; border
   clicks in the terrain view and on the globe; a test that holds the three views to one picture.
 
+- 22 December 2026, **step 5 is built** (D9006): a run of steps keeps one pace (no stop at each step); fast films
+  both ways behind a setting in the film's Transitions ("Changes too quick to see": one steady flow at most 1.5 s
+  behind the dates, the default, or each exactly on its date); History's Play moves plain changes on maps made from
+  now on, and they finish by themselves when Play stops; "Play this move" plays any change. Stands still in a run:
+  2.1 s to 0; fast film, moves never seen: 3 of 4 to 0. The kept measure: `e2e/border-pace.e2e.ts`. Moving
+  pictures: `docs/research/borders/step5-*.gif`. **Waits for the user** (stops nothing): which way fast films go by
+  default, seen in `step5-b`. **Next**: step 6 (the switches: Play for an older map, the project's keeping).
+  **Left open**: in the flow labels and wars keep the film's date while borders run behind; globe and terrain view
+  not looked at while playing; the play-rate chooser with Play's clock not tested.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -111,7 +121,8 @@ In the user's words, added to as they give the tasks.
 New files of the area are yours too: name them so that it shows.
 Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/render-engine/front-moves.ts`,
 `front-layers.ts`; `src/ui/border-move-ui.ts`; `src/ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`;
-`test/border-moves`, `border-layers`, `border-arrival`; `e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`.
+`src/ui/border-play.ts`; `test/border-moves`, `border-layers`, `border-arrival`, `border-pace`;
+`e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`, `border-pace.e2e.ts` (with `border-pace.score.json`).
 
 ## Neighbours
 
@@ -196,6 +207,17 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (after a build, half a minute; its pictures are step 4's: copy them from `e2e/output/border-moves-ui/`).
 - **"Later by" (`later`) and "never" are read by the engine only**: a film timed "through their events" follows the
   engine's end for `later` as for any length by hand. A new kind of arrival goes into `border-arrival.ts` first.
+- **Pace is in `src/domain/border-moves.ts`** (D9006): `nextStep` (a run), `pacedEase`, `lastStepSeconds`, the
+  fast film's `flowLag`/`lagAt`. The renderer's `pacedStates` evens stages in History; `shotStates` a film's and
+  Play's. The flag `pacing` (off) draws as step 4 did. A film's or Play's options may carry `earlier(seconds)`: the
+  flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
+- **The pace measure** (D9006): `node --disable-warning=ExperimentalWarning e2e/border-pace.e2e.ts` after a build,
+  2 minutes; it fails when a mark gets worse than `border-pace.score.json` (`--keep` keeps anew); `--pictures`
+  makes the moving pictures and stills (needs ffmpeg) in `e2e/output/border-pace/`. The yardstick's `--no-pace`
+  measures with pacing off.
+- **History's Play** (D9006) is `src/ui/border-play.ts`: a clock of its own at the play rate, given to the renderer
+  as a film's options; only on a map whose settings hold `borderMoves.play` (written when a map is made;
+  `mapPlaysMoves`). Step 6's switch for an older map sets that field.
 - **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.
