@@ -9,8 +9,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: set up. The branch starts from the joined copy at D7001 (Looks' step 1).
 - 22 December 2026: **the overhaul is planned and designed** (D13000): `docs/research/disasters/OVERHAUL_PLAN.md`, with
   photographs of today and designs in `docs/research/disasters/overhaul/`. Nothing built yet. **Next: its step 1** (the
-  nuclear strike's looks: Symbol, Realistic, Rings; the row of pictures that picks them), once the user has said yes
-  to the three questions at the end of the plan's §9 (the usual look; the split with the Looks page; coast towns).
+  nuclear strike's looks: Symbol, Realistic, Rings; the row of pictures that picks them), once the user has answered
+  the two questions still open at the end of the plan's §9 (the split with the Looks page; coast towns).
+- 22 December 2026, the user: **"Symbol as usual look"**: a new disaster of every kind gets the Symbol look.
 
 ## What the user asked for
 
