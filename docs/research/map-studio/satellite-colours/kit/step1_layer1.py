@@ -3,6 +3,7 @@
 #   <scratch>/l1/bare.npy       the bare ground's own tone: Blue Marble's mean over the months without snow (21,600 x 10,800)
 #   <scratch>/l1/world.npz      the whole Earth at 3.9 km (10,240 x 5,120)
 #   <scratch>/l1/<view>.npz     a view's box at 1 km (and its land cover at 500 m for the close views)
+# (kind, kind5, kind7: the land cover's kinds themselves, 1 to 17, for round two's step1b_paint.py.)
 # In each: plants (the vegetation index of the three greenest months: each place in its green season), forest, crop,
 # town, ice, water (shares of the land cover's kinds), and for the world the look-up "the Earth without people".
 #   python3 -I step1_layer1.py <scratch folder> step1-views.json [bare|world|<view> ...]
@@ -94,7 +95,7 @@ for w in what:
         np.save(W + '/l1/bare.npy', out); del tot, out
     elif w == 'world':
         nd, geo = plants(4)
-        c, g5 = cover(5, None, True); c.pop('kind')
+        c, g5 = cover(5, None, True); kind5 = c.pop('kind')
         ne = np.asarray(Image.open(R + 'ne2/NE2_LR_LC.tif').convert('RGB').resize((10240, 5120), Image.BILINEAR))
         # the Earth without people: what Natural Earth II's colour of a place (a hand-made map of the land's natural
         # cover) means in plants and forest, learnt where the land cover shows no farmland and no towns
@@ -105,12 +106,12 @@ for w in what:
         lutp[cnt < 20] = np.nan; lutf[cnt < 20] = np.nan
         natp = lutp[q].astype(np.float32); natf = lutf[q].astype(np.float32)
         print('  without people: places with no look-up', round(float(np.isnan(natp[c['crop'] > 0.5]).mean()), 3))
-        np.savez(W + '/l1/world.npz', plants=nd, natplants=natp, natforest=natf, geo=np.array(geo), **c)
+        np.savez(W + '/l1/world.npz', plants=nd, natplants=natp, natforest=natf, geo=np.array(geo), kind5=kind5, geo5=np.array(g5), **c)
     else:
         name, lon, lat, zoom = [v for v in VIEWS if v[0] == w][0]
         k = 0.96 * 1916 / 360 * 2 ** zoom; box = (lon - 958 / k - 1, lat - 559 / k - 1, lon + 958 / k + 1, lat + 559 / k + 1)
         nd, geo = plants(6, box); c, g6 = cover(6, box); kind = c.pop('kind'); extra = {}
         if zoom >= 7:
             c7, g7 = cover(7, box); extra = dict(kind7=c7['kind'], geo7=np.array(g7))
-        np.savez(W + f'/l1/{w}.npz', plants=nd, geo=np.array(geo), **c, **extra)
+        np.savez(W + f'/l1/{w}.npz', plants=nd, geo=np.array(geo), kind=kind, **c, **extra)
     print('done', w)
