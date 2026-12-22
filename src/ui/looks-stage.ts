@@ -10,6 +10,7 @@ import { eventsBox } from './event-places.ts';
 import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { countryLookOf } from '../render-engine/country-look.ts';
+import { pressUnder, type Under } from './look-press.ts';
 import { givenEffect, withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
 import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
 import type { World } from '../world-model/world.ts';
@@ -332,6 +333,11 @@ export function looksMenu(who: string, ids: string[]): MenuItem[] {
     ...lookMenuItems(who, ids),
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
   ];
+}
+
+/** (D7001) What is here, for a right click on the Looks page: each thing under the pointer, to open it. */
+export function hereMenu(list: Under[]): MenuItem[] {
+  return list.map((u, i) => ({ label: u.words, testId: `menu-here-${i}`, run: () => pressUnder([u]) }));
 }
 
 /** (looks-90) The next or the previous country designed, by name (from the one chosen). */
