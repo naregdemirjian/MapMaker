@@ -300,6 +300,12 @@ test('how long a film stands, told by hand and given back', () => {
   const none = standBy(standBy(film, 'before', 0), 'after', 0);
   assert.equal(none.standing, undefined);
   assert.equal(none.frames - 1, dates(film));
+  // Told so while nothing changes in it: it stays so when a change is recorded later (one left to the software then stands).
+  const still = strips([]), quiet = movingFilm(still.w, still.engine, plain(still.spaceId, 0, 730)), off = standBy(standBy(quiet, 'before', 0), 'after', 0);
+  assert.deepEqual([quiet.standing, off.standing, off.frames], [{ before: 0, after: 0, auto: 'both' }, undefined, quiet.frames]);
+  still.change(0, 0); still.change(730, 1);
+  assert.equal(filmNow(still.w, still.engine, off), off);
+  assert.ok(filmNow(still.w, still.engine, quiet).standing!.before >= 1);
 });
 
 test('a recorded change too short to be seen in a film is given the film\'s time; a long one keeps its own', () => {

@@ -4,6 +4,7 @@ import { useStore } from '../store.ts';
 import { inFlow, inTurn } from '../../domain/border-moves.ts';
 import { hasBorderMoves } from '../../domain/border-switches.ts';
 import { filmBack, filmOver, standBy } from '../../presentation/film-moves.ts';
+import { standingFrames } from '../../presentation/film-standing.ts';
 import { shotTransitions, type ShotSettings, type ShotTransitions } from '../../presentation/sequence.ts';
 import type { PlayWay } from '../../domain/border-settings.ts';
 import { NumberField } from '../inputs.tsx';
@@ -42,19 +43,21 @@ export function FilmTurns({ shot, onChange }: { shot: ShotSettings; onChange: Ch
 }
 
 const tenths = (n: number): number => Math.round(n * 10) / 10;
-/** Timing: how long the film stands at its start and at its end. */
+/** Timing: how long the film stands at its start and at its end; "as needed" off: it stays as it stands now, none included. */
 export function FilmStanding({ shot, onChange }: { shot: ShotSettings; onChange: Change }) {
   const s = useStore();
   if (!hasBorderMoves(s.world?.get('map_space', shot.spaceId))) return null;
-  const st = shot.standing, end = (which: 'before' | 'after', name: string, title: string) => {
-    const auto = st?.auto === 'both' || st?.auto === which, now = tenths(st?.[which] ?? 0);
-    return <label title={title}>{name}<span className="with-reset"><NumberField min={0} max={600} step={0.5} value={now} onCommit={(n) => { if (n !== now) onChange(standBy(shot, which, n)); }} testId={`shot-stands-${which}`} />
-      {auto ? <span className="muted stands-by" data-testid={`shot-stands-${which}-auto`}>as needed</span>
-        : <button className="link stands-by" onClick={(e) => { e.preventDefault(); onChange(standBy(shot, which, null)); }} title="Worked out again from the changes it shows, within the film's length" data-testid={`shot-stands-${which}-again`}>As needed</button>}
-    </span></label>;
+  // (What is worked out can be more than a short film has room for: said is how long it really stands.)
+  const st = shot.standing, real = st ? standingFrames(st, shot.fps, shot.frames) : null;
+  const end = (which: 'before' | 'after', name: string, title: string) => {
+    const auto = st?.auto === 'both' || st?.auto === which, now = auto ? (real?.[which] ?? 0) / shot.fps : st?.[which] ?? 0;
+    return <div className="film-stands">
+      <label title={title}>{name}<NumberField min={0} max={600} step={0.5} value={tenths(now)} onCommit={(n) => onChange(standBy(shot, which, n))} testId={`shot-stands-${which}`} /></label>
+      <label className="check" title="On: worked out from the changes it shows, within the film's length. Off: it stays as it is now, whatever changes."><input type="checkbox" checked={auto} onChange={(e) => onChange(standBy(shot, which, e.target.checked ? null : now))} data-testid={`shot-stands-${which}-auto`} /> as needed</label>
+    </div>;
   };
   return <>
-    {end('before', 'Stands at its start (seconds)', 'How long it stays on its first date before the dates run, so that the first change is seen setting off.')}
-    {end('after', 'Stands at its end (seconds)', 'How long it stays on its last date: until the last border has arrived, and a second more.')}
+    {end('before', 'Stands at its start (seconds)', 'How long it stays on its first date before the dates run, so that the first change is seen setting off. A number of your own makes the film so much longer or shorter; its dates keep their pace.')}
+    {end('after', 'Stands at its end (seconds)', 'How long it stays on its last date: until the last border has arrived, and a second more. A number of your own makes the film so much longer or shorter; its dates keep their pace.')}
   </>;
 }

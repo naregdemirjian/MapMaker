@@ -54,7 +54,8 @@ the last its whole time and rests a second on the finished map**; it is so much 
 three and a half seconds). A film in which nothing changes is as long as before.
 - `ShotSettings.standing` {`before`, `after`, `auto`}: seconds of film outside the dates, so From, To and Pacing mean
   what they did. With `auto` it is worked out whenever the film is shown or exported (`filmNow`), so a change recorded
-  later gets its time as well, within the film's length. By hand: Timing, "Stands at its start / at its end".
+  later gets its time as well, within the film's length. By hand: Timing, "Stands at its start / at its end", each with
+  a tick "as needed": off, it stays as it stands now, or at a number of the user's own, none included.
 - `defaultShot` stays plain: it also draws posters, small pictures and the globe's map, which show a date as it is.
 - What set off before a film begins is done in it. An event's film lasts until its last arrival. A shot made after
   another begins just after that one's last date, so nothing is shown twice.
@@ -74,7 +75,9 @@ day before; only what draws the map asks `timeAt`.
 
 **Files of other areas touched**: `domain/flat.ts` and `region-maps.ts` (area 8's: a field each), `Timeline.tsx` (two
 lines: the choice in the menu beside Play); for a film's dates a word or two each in `find.ts`, `event-table.ts`,
-`saved-views.ts`, `Story.tsx`, `plan/plan.ts` and `plan/small.ts`.
+`saved-views.ts`, `Story.tsx`, `plan/plan.ts` and `plan/small.ts`. The shared browser tests: `vertical-slice` passes
+whole again (25 steps; it had stopped at a click on a chosen event's land since step 4, whose box takes that click); in
+`workflows` every step that makes a film passes, the one that looks at single frames with a film told not to stand.
 
 **Measured** (kept: `e2e/border-films.e2e.ts`; all twelve films: `step6-films-before-and-after.md`). Seconds, before
 → now:

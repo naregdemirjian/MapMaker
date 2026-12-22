@@ -868,11 +868,18 @@ async function switches(theMap: boolean, theFilms: boolean): Promise<void> {
     assert.ok(Math.abs(setsOff(now) - setsOff(was) - (3 - stood)) < 0.1, `its first border sets off ${setsOff(now)} s in, ${setsOff(was)} s before`);
     assert.ok(Math.abs(now.frames.length - was.frames.length - (3 - stood) * was.fps) <= 1, 'the film is so much longer');
     await shot('s6-the-films-timing');
-    await page.getByTestId('shot-stands-before-again').click();
-    await page.getByTestId('shot-stands-before-auto').waitFor();
+    const needed = page.getByTestId('shot-stands-before-auto');
+    assert.equal(await needed.isChecked(), false, 'a number by hand: "as needed" is off');
+    await needed.check();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('sequence', s.shotId).settings).standing.auto === 'both'; });
     const again = await film(ALL);
     assert.ok(setsOff(again) >= 1 && again.frames.length === now.frames.length, 'worked out again, within the length it has now');
-    await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+    // Off: it stays as it stands now, to the frame.
+    await needed.uncheck();
+    await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('sequence', s.shotId).settings).standing.auto === 'after'; });
+    const held = await film(ALL);
+    assert.deepEqual([held.frames.length, setsOff(held)], [again.frames.length, setsOff(again)], 'kept as it stood');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
     await page.waitForFunction((x) => { const s = (window as any).__mapmaker.store; return s.world.get('sequence', s.shotId).settings === x; }, was.settings);
   });
 

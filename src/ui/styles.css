@@ -1326,7 +1326,9 @@ input.count { width: 56px; padding: 2px 4px; }
 .prop-group.flash { animation: looks-flash 0.9s ease-out; }
 .old-moves { margin-top: 12px; padding: 8px; background: var(--note-bg); border-left: 2px solid var(--accent2); }
 .old-moves > p { margin: 0 0 8px; }
-.stands-by { flex: none; font-size: 12px; }
+.film-stands { display: flex; align-items: flex-end; gap: 10px; margin: 8px 0; }
+.film-stands > label { flex: 1; min-width: 0; margin: 0; }
+.film-stands > label.check { flex: none; margin-bottom: 4px; white-space: nowrap; }
 .moving-rows { display: grid; grid-template-columns: minmax(120px, 210px) minmax(160px, 1fr) minmax(0, 300px); column-gap: 12px; row-gap: 4px; align-items: center; }
 .moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
 .moving-axis { container-type: inline-size; }

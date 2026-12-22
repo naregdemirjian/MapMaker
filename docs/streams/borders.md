@@ -282,5 +282,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `docs/research/borders/photos-step6.e2e.ts` (its head says how; the moving ones need the frames of an older build).
 - **Checks side by side**: the yardstick takes `--part=k/7`, four parts at once on four cores (every way in ten
   minutes); the interface test `--part=hand|map|films`. The pace measure and anything timed: alone on the computer.
+- **The shared browser tests that make films** (22 December): `vertical-slice.e2e.ts` passes whole (25 steps, 3
+  minutes). `workflows.e2e.ts` is behind the names and buttons of today: of its first 40 steps some twenty fail on the joined
+  copy with this area's work or without it ("+ Character", a list's filter; one that fails trips later ones). A step of
+  it alone: `MAPMAKER_E2E_FROM=<its name begins so>`, with `MAPMAKER_E2E_ALSO=<a|b>` for the few before it that it needs.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.
