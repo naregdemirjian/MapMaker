@@ -15,8 +15,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `docs/research/map-studio/satellite-colours/pictures/step1/` (sheet 1 first): today's terrain view beside three
   looks (A Quiet, B Full, C Warm) from afar, at middle distance and close in; other kinds of land close in; the Earth
   as it is today beside without people. Nothing changed in the app. Recommended: A, today's Earth.
-  **Waits for the user**: which look; today or without people. **Next**: step 2 (from afar, in the app), only after
-  the user's choice and go.
+  The user: "it could be a little bit better"; "Make better samples".
+- 22 December 2026: **step 1, round two done (D4002): the improved look.** Eight full-size pictures and three sheets
+  in `docs/research/map-studio/satellite-colours/pictures/step1b/` (`full-1-world.jpg` first): a colour for each kind
+  of land, far less smoothing, varied deserts, cautious snow. Two versions: D Clear (recommended), E Rich.
+  **Waits for the user**: whether it is good enough to build, and D or E. **Next**: step 2 (from afar, in the app),
+  only after the user's word.
 
 ## What the user asked for
 
@@ -90,6 +94,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Step 1's tools** (D4001): `kit/step1_*` make layer 1 roughly from public data and paint a view in a palette
   outside the app; the palettes are `PALETTES` in `kit/step1_paint.py`. Two heavy Python jobs at once run out of
   memory here (15 GB): one at a time. NASA GIBS serves one Blue Marble picture only; the months are at
-  `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone.
+  `assets.science.nasa.gov`. The snow line cannot be read from the land cover's ice alone. Round two's rule (the one to build from) is `kit/step1b_paint.py`.
+  The whole world at once needs every second cell only, or memory runs out.
+- **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
+  mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
   on this page only, until the control room puts it there.
