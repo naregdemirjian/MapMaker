@@ -22,8 +22,8 @@ import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-l
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
 import { manyChosen } from './look-edit.ts';
-import { kindsOf, manyWords } from './look-carry.ts';
-import { deleteEntitiesAsked, deleteFeaturesAsked } from './components/ContextMenu.tsx';
+import { kindsOf, manyWords, tableOf } from './look-carry.ts';
+import { deleteThingsAsked } from './components/ContextMenu.tsx';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
@@ -113,7 +113,7 @@ function placeOf(sel: Sel): Array<[number, number]> | { box: ReturnType<typeof e
     return strikePoints(th);
   }
   // (D7005) Several chosen: all of them that are there.
-  const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: sel.kind, id } as Sel, s.time) ?? []) : pointsAt(sel, s.time);
+  const here = manyChosen() && 'id' in sel ? manyChosen()!.ids.flatMap((id) => pointsAt({ kind: tableOf(w, id), id }, s.time) ?? []) : pointsAt(sel, s.time);
   if (here?.length) return here;
   for (const t of candidateDates(sel, s.time)) {
     const pts = pointsAt(sel, t);
@@ -296,14 +296,14 @@ function wholeOnto(row: { style: string }, table: 'entity' | 'feature', c: NonNu
 export function pasteMany(): boolean {
   const c = copied, w = store.lookWorld ?? store.world, m = w && manyChosen(w);
   if (!c || !w || !m) { store.toast('Copy a look first (Ctrl+Alt+C).', 'refusal'); return false; }
-  const lands = m.ids.filter((id) => m.table === 'entity' && political(w.get('entity', id)?.type_id)), whole: string[] = [], some: Bearer[] = [];
+  const lands = m.ids.filter((id) => political(w.get('entity', id)?.type_id)), whole: string[] = [], some: Bearer[] = [];
   if (lands.length === m.ids.length) return pasteLook(lands);
-  for (const id of m.ids) { const b = bearerOf(w, { kind: m.table, id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
+  for (const id of m.ids) { const b = bearerOf(w, { kind: tableOf(w, id), id }), how = b && pastes(b.wearer); if (how === 'all') whole.push(id); else if (how) some.push(b!); }
   const onLand = lands.length && (c.wearer === 'country' || c.effects.length) ? lands : [], n = whole.length + some.length + onLand.length;
   if (!n) { store.toast(`Nothing in the look of ${c.from} works on what is chosen.`, 'refusal'); return false; }
   const label = `${n === m.ids.length ? manyWords(kindsOf(w, m)) : `${n} things`}: Paste the look of ${c.from}`;
   const r = store.executeLooks((wd) => {
-    const done = cmd.run(wd, label, (tx) => { for (const id of whole) tx.patch(m.table, id, wholeOnto(wd.get(m.table, id)!, m.table, c)); for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
+    const done = cmd.run(wd, label, (tx) => { for (const id of whole) { const t = tableOf(wd, id); tx.patch(t, id, wholeOnto(wd.get(t, id)!, t, c)); } for (const id of onLand) tx.patch('entity', id, landOnto(wd, id, c, LOOK_PARTS.map(([p]) => p))); return true; });
     return { ...done, diffs: [...done.diffs, ...some.flatMap((b) => setWorn(wd, b, label, () => wornable(c.effects, b.wearer)).diffs)] };
   });
   if (r !== undefined) store.toast(`The look of ${c.from} is pasted onto ${n === m.ids.length ? `the ${n} chosen` : `${n} of the ${m.ids.length} chosen: it does not work on the others`}.`, 'done');
@@ -443,7 +443,7 @@ export function chosenLookMenu(): MenuItem[] {
     { label: `Copy look of ${w.get(m.table, m.ids[0])?.name}`, shortcut: 'Ctrl+Alt+C', testId: 'menu-copy-look', run: () => { if (lookThing()) copyThing(); else copyLook(m.ids[0]); } },
     { label: from ? `Paste look of ${from} onto the ${n}` : 'Paste look', shortcut: 'Ctrl+Alt+V', testId: 'menu-paste-look', disabled: !from, run: () => pasteMany() },
     { label: store.stageAlone ? 'On the map again' : 'Alone', shortcut: 'A', testId: 'menu-alone', run: () => store.set({ stageAlone: !store.stageAlone }) },
-    { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => (m.table === 'entity' ? deleteEntitiesAsked(m.ids, false) : deleteFeaturesAsked(m.ids)) },
+    { label: `Delete ${n}`, danger: true, testId: 'menu-delete', run: () => deleteThingsAsked(m.ids) },
   ];
 }
 

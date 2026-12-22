@@ -274,6 +274,16 @@ export function deleteFeaturesAsked(ids: string[]): void {
   deletedNote(live.length === 1 ? `“${name}”` : `${live.length}`);
 }
 
+/** (D7009) Things of either table taken out together: one undo step, all or none of them. */
+export function deleteThingsAsked(ids: string[]): void {
+  const w = store.world!, ents = ids.filter((id) => w.get('entity', id)), shapes = ids.filter((id) => w.get('feature', id));
+  if (!shapes.length) { deleteEntitiesAsked(ents); return; }
+  if (!ents.length) { deleteFeaturesAsked(shapes); return; }
+  if (!store.did((wd) => cmd.deleteThings(wd, ents, shapes))) return;
+  store.set({ selection: null, multi: null });
+  deletedNote(`${ents.length + shapes.length}`);
+}
+
 /** (D538, history-103) Actions for an area, line or point of the Areas list (and the map). */
 export function featureMenu(w: World, ids: string[]): MenuItem[] {
   const id = ids[0], f = w.get('feature', id);

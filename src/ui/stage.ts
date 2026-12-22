@@ -48,8 +48,10 @@ export function aloneWorld(world: World, keep: ReadonlySet<string>): World {
  * members, a layer's countries (and areas, lines or points), an area, a line or a point itself, the countries and
  * places an event changes. Nothing chosen: null.
  */
-export function keptBy(world: World, sel: { kind: string; id?: string | number } | null, engine?: { assignmentsOf(id: string): Array<{ value: string | null }> } | null, multi?: { kind: string; ids: string[] } | null): Set<string> | null {
+export function keptBy(world: World, sel: { kind: string; id?: string | number } | null, engine?: { assignmentsOf(id: string): Array<{ value: string | null }> } | null, multi?: { kind: string; ids: string[] } | null, also?: { kind: string; ids: string[] } | null): Set<string> | null {
   if (!sel || typeof sel.id !== 'string') return null;
+  // (D7009) And those of the other table with them.
+  if (also) return new Set([...(keptBy(world, sel, engine, multi) ?? []), ...also.ids]);
   const id = sel.id;
   // (D7005) Several chosen together: each of them.
   if (multi && multi.kind === sel.kind && multi.ids.length > 1) {

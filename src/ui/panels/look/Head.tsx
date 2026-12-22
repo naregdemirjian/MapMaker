@@ -13,7 +13,8 @@ import { openMenu } from '../../components/ContextMenu.tsx';
 import { FillSwatch } from '../../components/CountryFill.tsx';
 import { copyLook, pasteLook, lookCopied, lookThing, copyThing, pasteThing, pastes, LOOK_PARTS } from '../../looks-stage.ts';
 import { manyChosen } from '../../look-edit.ts';
-import { kindsOf, manyWords, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
+import { kindsOf, manyWords, tableOf, thingKind, type Many, type ManyTable } from '../../look-carry.ts';
+import { choiceOf } from '../../choose-things.ts';
 import { kindSets, sameIds, setsOf } from '../../look-sets.ts';
 import { citiesInCountries } from '../CastRows.tsx';
 import { ChangeLookSelect, ChangesGoTo } from './OwnLooks.tsx';
@@ -59,7 +60,7 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
   const to: Array<{ v: string; name: string; go: () => void }> = [];
   const table: ManyTable = sub.kind === 'area' || sub.kind === 'line' || sub.kind === 'point' || (sub.kind === 'mixed' && !!w.get('feature', id)) ? 'feature' : 'entity';
   const kind = sub.kind === 'group' || !sub.ids.length ? null : thingKind(w, table, id);
-  const choose = (ids: string[]) => s.set({ selection: { kind: table, id: ids.includes(id) ? id : ids[0] }, multi: ids.length > 1 ? { kind: table, ids } : null, designAll: null });
+  const choose = (ids: string[]) => s.set(choiceOf(ids.map((x) => ({ on: tableOf(w, x), id: x })), ids.includes(id) ? id : ids[0]));
   let now = 'this';
   if (sub.kind === 'group') {
     const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === alike[0]).map((e) => e.id);
@@ -160,7 +161,7 @@ export function subjectOf(w: World, kind: LookKind, ids: string[]): Subject | nu
   const dot = (color: string, round = false) => <span className={`swatch ${round ? 'round' : ''}`} style={{ background: color }} />;
   const e = w.get('entity', id);
   if (ids.length > 1 && kind !== 'event') {
-    const table: ManyTable = e ? 'entity' : 'feature', names = ids.slice(0, 20).map((x) => w.get(table, x)?.name || 'Unnamed').join(', ');
+    const table: ManyTable = e ? 'entity' : 'feature', names = ids.slice(0, 20).map((x) => w.get(tableOf(w, x), x)?.name || 'Unnamed').join(', ');
     return { kind, ids, ...(kind === 'several' ? { table: 'entity' as const } : {}), name: manyWords(kindsOf(w, { table, ids })), names: ids.length > 20 ? `${names} and ${ids.length - 20} more` : names, word: '', swatch: kind === 'several' ? <span className="look-chips">{ids.slice(0, 5).map((x) => <span key={x} className="swatch" style={{ background: w.get('entity', x)?.color }} />)}</span> : undefined };
   }
   if (e && (kind === 'country' || kind === 'city' || kind === 'character' || kind === 'thing')) return { kind, ids, ...(kind === 'country' ? { table: 'entity' as const } : {}), name: s.engine?.nameAt(id, s.time) ?? e.name, word: kind === 'country' ? (e.type_id === 'faction' ? 'faction' : 'country') : kind === 'city' ? 'city' : kind === 'character' ? 'person' : '', swatch: <FillSwatch entity={e} /> };

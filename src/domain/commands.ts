@@ -4887,6 +4887,12 @@ export function deleteFeatures(world: World, ids: string[]): CommandResult {
   });
 }
 
+/** (D7009) Countries, cities and people with areas, lines and points, deleted together: one undo step. */
+export function deleteThings(world: World, entities: string[], features: string[]): CommandResult {
+  const a = deleteEntities(world, entities), b = deleteFeatures(world, features);
+  return { ...a, label: `Delete ${entities.length + features.length} items`, diffs: [...a.diffs, ...b.diffs] };
+}
+
 /** A shape made without an event holds from the beginning instead of from its date. */
 export function shapeFromBeginning(world: World, effectId: string): CommandResult {
   const ef = world.get('effect', effectId);
