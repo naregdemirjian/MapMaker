@@ -3061,6 +3061,9 @@ html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); c
 .plan-event.lit { opacity: 1; }
 .plan-event.lit > i { background: var(--sel-over); }
 .plan-event.lit > span { border-color: var(--line-strong); }
+/* (D670) "Show the plan while working": the same, faint, over the map and the timeline worked on. (On the timeline one note's events are as good as another's: none is in hand.) */
+.plan-guide, html:not(.planning) .plan-times { opacity: 0.6; }
+html:not(.planning) .plan-event.other { opacity: 1; }
 .plan-times .plan-write { height: 20px; min-width: 80px; max-width: 360px; padding: 0 4px; font-size: 12px; line-height: 16px; white-space: pre; }
 .plan-carried { position: absolute; left: 0; top: 0; line-height: 1.1; text-align: center; white-space: pre; paint-order: stroke fill; opacity: 0.85; }
 .menu-colours { display: grid; grid-template-columns: repeat(12, 16px); gap: 2px; padding: 4px 12px; }

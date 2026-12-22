@@ -2871,7 +2871,8 @@ export class AppStore {
       } catch { /* no land to outline here */ }
       const again = !this.gesture && r.diffs.length ? () => {
         this.undo();
-        this.queue = this.queue.then(() => { if (this.execute((w) => setLocked(w, ids, false))) this.execute(fn); });
+        // (D670) What unlocking gives back is nothing, as a refusal does: said here, or the change was never made again.
+        this.queue = this.queue.then(() => { if (this.execute((w) => ({ ...setLocked(w, ids, false), result: true }))) this.execute(fn); });
       } : null;
       this.toast(`The land of ${who} was left as it was: ${kept.length === 1 ? 'it is' : 'they are'} locked.`, 'info', again ? { label: 'Unlock and apply', run: again } : undefined);
     }

@@ -11,6 +11,8 @@ import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
 import { store, useStore, type MenuItem } from '../store.ts';
+import { guide, guiding } from './guide.ts';
+import { goesIn, mapIntoProject } from './into.ts';
 import { useHand } from './map-hand.ts';
 import { findInNotes, goesOn, nextFrom, nextNote, notesFull, openPlan, pickNote, planBack, planNow, takeNoteAway, usePlan, usePlanPart, writeNote } from './plan.ts';
 import { noSmallMap, SMALL_H, SMALL_W, smallMap } from './small.ts';
@@ -64,6 +66,7 @@ function noteMenu(e: React.MouseEvent, n: PlanNote): void {
   pickNote(n.id);
   const own: MenuItem[] = isBlank(n) ? [] : [
     ...(goesOn(n.id) ? [{ label: 'New note from its map', shortcut: 'Ctrl+Shift+Enter', run: () => nextFrom(n.id), testId: 'note-from' }] : []),
+    ...(goesIn(n.id) ? [{ label: 'Put its map into the project', run: () => mapIntoProject(n.id), testId: 'note-into' }] : []),
     { label: 'Remove this note', run: () => takeNoteAway(n.id), testId: 'note-remove' },
   ];
   const items = [...(el ? wordsMenu(el) : []), ...(el && own.length ? ['divider' as const] : []), ...own];
@@ -173,6 +176,9 @@ export function PlanNotes() {
   const more = (e: React.MouseEvent) => openMenu(e, [
     { label: 'New note', shortcut: 'Ctrl+Enter', run: nextNote, testId: 'notes-new' },
     { label: 'New note from its map', shortcut: 'Ctrl+Shift+Enter', disabled: !goesOn(), run: () => nextFrom(), testId: 'notes-from' },
+    'divider',
+    { label: 'Put its map into the project', disabled: !goesIn(), run: () => mapIntoProject(), testId: 'notes-into' },
+    { label: 'Show the plan while working', checked: guiding(), run: () => guide(), testId: 'notes-guide' },
   ]);
   return (
     <div className="plan-notes" data-testid="plan-notes">
