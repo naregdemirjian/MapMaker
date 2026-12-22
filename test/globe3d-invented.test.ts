@@ -3,14 +3,19 @@
 // planet's longitude 0, its air.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
+import { airless, bareMap, isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
 import { inventedWorld, inventedAir, subSolarOn } from '../src/globe3d/worlds.ts';
 import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
 import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
-import { newDefinition, canonicalDefinition, type PlanetDefinition } from '../src/planet/model/definition.ts';
+import { newDefinition, canonicalDefinition, definitionFromPreset, type PlanetDefinition } from '../src/planet/model/definition.ts';
 import { derive } from '../src/planet/model/physics.ts';
 import { SEA_FROM_SPACE } from '../src/terrain/look.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
+import { PLANET_PRESETS } from '../src/terrain/planet.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { World } from '../src/world-model/world.ts';
+import { invertDiffs } from '../src/world-model/schema.ts';
+import { gregorian } from '../src/core-time/index.ts';
 
 const simSpace = (def: PlanetDefinition, name = 'Aster') => ({
   kind: 'sphere' as const, name, radius_m: def.body.radiusKm * 1000,
@@ -25,6 +30,34 @@ test('which maps are of an invented planet: a simulated one or a generated one, 
   assert.equal(isInventedMap(earthSpace), false);
   assert.equal(isInventedMap({ ...planetSpace, kind: 'plane' as const }), false);
   assert.equal(isInventedMap(null), false);
+});
+
+test('(D1013) a map still as it was made: nothing drawn at any date, in any storyline or in the notes, coloured as it came', () => {
+  const world = new World();
+  cmd.seedProject(world, 'Planets');
+  const id = cmd.createSimPlanet(world, 'New', newDefinition('earthlike', 4)).result, bare = (n?: Parameters<typeof bareMap>[2]) => bareMap(world, id, n);
+  assert.ok(bare(), 'as made');
+  assert.ok(bareMap(world, cmd.createSimPlanet(world, 'Old', definitionFromPreset('earthlike', 4)).result), 'one of the first calculation, by its heights');
+  for (const k of Object.keys(PLANET_PRESETS) as Array<keyof typeof PLANET_PRESETS>) assert.ok(bareMap(world, cmd.createPlanet(world, k, 5000, { ...PLANET_PRESETS[k].params, seed: 9, preset: k }).result), `a quick planet, ${k}`);
+  // Another map's lands are not this one's; its own sea and its hidden terrain leave it bare; an old chart does not.
+  cmd.setWorldSeaLevel(world, id, [{ day: 0, ms: 0, m: -50 }]);
+  assert.ok(bare(), 'another level of the sea');
+  for (const look of [{ palette: 'atlas' as const }, { strength: 2 }, { relief: false }, { lightFrom: 90 }]) { const r = cmd.setWorldTerrain(world, id, look); assert.ok(!bare(), JSON.stringify(look)); world.applyDiffs(invertDiffs(r.diffs)); assert.ok(bare(), 'undone'); }
+  cmd.setWorldTerrain(world, id, null);
+  assert.ok(bare(), 'its terrain hidden');
+  // The plan's notes: something drawn on this map counts, words alone or another map's do not.
+  const map = { space: id, branch: 'main', layer: '', day: 0, ms: 0, lands: [], words: [], arrows: [] }, arrow = { id: 'a1', from: [0, 0], bend: [1, 1], to: [2, 0], raw: [] } as never;
+  assert.ok(bare([{}, { map }]), 'notes without a drawing');
+  assert.ok(!bare([{ map: { ...map, arrows: [arrow] } }]), 'an arrow in a note');
+  assert.ok(bare([{ map: { ...map, space: 'other', arrows: [arrow] } }]), "another map's");
+  // One person, only in another storyline, a hundred years on.
+  const Y = (year: number) => gregorian.fromCivil({ year, month: 1, day: 1 });
+  world.branch = cmd.createBranch(world, { name: 'What if', from: Y(2900) }).result;
+  const who = cmd.createEntity(world, { type_id: 'character', name: 'Ilse' }).result, eventId = cmd.createEvent(world, { name: 'Lands', start: Y(3000) }).result;
+  assert.ok(bare(), 'someone who is nowhere on the map');
+  cmd.placeCharacter(world, { spaceId: id, entity: who, lon: 10, lat: 10, mode: { kind: 'new', eventId } });
+  world.branch = 'main';
+  assert.ok(!bare(), 'on the map, in another storyline');
 });
 
 test("an invented planet's size, day, year, tilt and air: a simulated one's from its settings, a generated one's the Earth's", () => {
@@ -62,6 +95,16 @@ test("the map's colours as the globe's photograph has them: the land darker and 
   assert.ok(near(globeLand(49, 64, 53), [49, 55, 25], 6), `a forest: ${globeLand(49, 64, 53)}`);
   assert.ok(near(globeLand(176, 142, 104), [126, 107, 74], 16), `a desert: ${globeLand(176, 142, 104)}`);
   assert.deepEqual(globeLand(235, 238, 240), [235, 238, 240], 'snow and ice as they are');
+  // (D1015) Rock without air: as bright, in its own grey; snow as it is; under Mars's air and more as the Earth's soils.
+  const light = (c: number[]) => 0.2126 * (c[0] / 255) ** 2.2 + 0.7152 * (c[1] / 255) ** 2.2 + 0.0722 * (c[2] / 255) ** 2.2;
+  for (const [r, g, b] of [[84, 83, 82], [30, 30, 30], [150, 148, 146]]) {
+    const soil = globeLand(r, g, b), rock = globeLand(r, g, b, 1);
+    assert.ok(Math.max(...rock) - Math.min(...rock) <= 4, `grey rock stays grey: ${rock}`);
+    assert.ok(Math.max(...soil) - Math.min(...soil) > 10 && Math.abs(light(rock) / light(soil) - 1) < 0.06, `and as bright: ${soil}, ${rock}`);
+  }
+  assert.ok(near(globeLand(235, 238, 240, 1), [235, 238, 240], 1), 'ice without air as it is');
+  assert.deepEqual([airless(0), airless(0.003), airless(0.006), airless(1)], [1, 0.5, 0, 0]);
+  assert.equal(specOf({ ...planetSpace, settings: JSON.stringify({ planet: { preset: 'moon', seed: 4 } }) }).pressureBar, 0, 'a quick barren moon has no air');
   // (Brighter stays brighter.)
   for (let v = 1; v < 256; v += 3) assert.ok(globeLand(v, v, v)[1] >= globeLand(v - 1, v - 1, v - 1)[1]);
   // (The deep sea as the Blue Marble's, 3, 5, 20; the shallows lighter.)

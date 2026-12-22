@@ -10,12 +10,14 @@ import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { bareMap, drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
+import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
+import { bareMap } from './globe-paint.ts';
+import { planNow } from './plan/plan.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
@@ -161,15 +163,21 @@ export function globeForMap(): void {
   const changed = scope !== state.scope;
   if (changed || reach !== state.reach) set({ scope, far, reach });
   view?.setReach(reach);
-  if (sp && scope !== 'solar') {
-    const own = scope === 'invented', mapLook = openingLook({ chosen: chosen[sp.id], last: lastLook, own, bare: own && bareMap(store.world!, sp.id) });
-    if (mapLook !== state.settings.mapLook) { set({ settings: { ...state.settings, mapLook } }); view?.set({ mapLook }); }
-    if (view) letOthersGo(view, own);
-  }
+  if (sp && scope !== 'solar') { lookAsOpened(); if (view) letOthersGo(view, scope === 'invented'); }
   const world = scope === 'earth' ? 'earth' : scope === 'invented' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
   if (world !== state.settings.world) setGlobe({ world });
   else if (view && state.ready) void refreshInvented().then(() => refreshMap());
+}
+
+/** (D1013) The map open shown as a map opens (openingLook), unless it is already. Whether that changed it. */
+function lookAsOpened(): boolean {
+  const id = store.spaceId, own = state.scope === 'invented', plan = planNow();
+  const mapLook = openingLook({ chosen: chosen[id], last: lastLook, own, bare: own && bareMap(store.world!, id, plan.key === store.projectId ? plan.book.notes : []) });
+  if (mapLook === state.settings.mapLook) return false;
+  set({ settings: { ...state.settings, mapLook } });
+  view?.set({ mapLook });
+  return true;
 }
 
 /**
@@ -501,8 +509,12 @@ async function refreshInvented(): Promise<boolean> {
   return true;
 }
 
-/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's). */
-export function globePlanned(p: MapPlanned | null): void { if (setMapPlanned(p) && view && state.ready) void refreshMap(); }
+/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's); (D1013) seen as such, where the planet was bare before. */
+export function globePlanned(p: MapPlanned | null): void {
+  if (!setMapPlanned(p) || !view || !state.ready) return;
+  if (state.scope === 'invented') lookAsOpened();
+  void refreshMap();
+}
 
 /** The date the map is shown at: History's, in the map's own calendar. */
 function mapDate(): string {

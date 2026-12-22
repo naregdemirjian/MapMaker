@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1015. A world without air is grey rock on the globe, not olive (22 December 2026)
+
+**Why.** Left open in D1009, and D1013 made it matter: an airless planet now opens in "Photo", where it was olive; under
+the lamp before it was grey. The globe's land colours are fitted to the Earth's soils and plants, which such rock is not.
+
+**What** (`landInPlace`, `airless`, `globe-paint.ts`; tested). Ground without air is as bright as the fit has it, in its
+own hue: wholly without air, by degrees up to Mars's (as `bareRockColour` has the rock's colour). A quick barren moon has no
+air on the globe (it had the Earth's: a blue rim about "no sea, grey plains, craters"). Hot worlds as they were (D1009).
+Kept planets show it too: colours are not kept (D341).
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1015-airless.jpg`. Half a second for the largest
+picture, between frames, these worlds only.
+
 ### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
 
 **Why.** Map Studio (D4010) saw the Earth on a planet's globe for a while; the control room asked for it to be looked at.
@@ -35,18 +48,24 @@ room proposed "Photo" for planets that glow; done for every own planet, hot or n
 planet has its star, its night, its air and its glow.
 
 **What** (`openingLook`, `globe-state.ts`; tested).
-- An own planet's globe opens in "Photo" while nothing is drawn on its map (no change of its history, nothing on its
-  layers); with a country or a name on it in "Your map", as before. The Earth's: as before.
+- An own planet's globe opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
+  storyline, not in Plan's notes, and its colours as they came (or as from space). With anything on it, or made an old
+  chart, say, in "Your map", as before. A changed ground or level of the sea leaves it bare: the photograph shows them. The
+  Earth's: as before. (The control room's conditions; the first rule, joined at 1db07919, missed colours and notes.)
 - "Shown as" is kept by map, on this computer, the last 300 (one choice for all maps before). A map without a choice of
   its own opens as last chosen on any, but for the rule above. Kept the moment it is chosen: before, a page closed within
   a third of a second lost it.
 - "Reset the look" leaves "Shown as" alone: it is chosen over the globe, not in that panel.
 
 **Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
-there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011).
+there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
+notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
+view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen.
 
-**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn. Pictures:
-`docs/research/globe/overhaul/mends/D1013-look.jpg`.
+**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
+an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
+planet, each opened where it is midnight on the flat map: by day, whole. Pictures: `D1013-look.jpg`, `D1013-night.jpg` in
+`docs/research/globe/overhaul/mends/`.
 
 ### D1012. The map on the globe follows the date and every change (22 December 2026)
 

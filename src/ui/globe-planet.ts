@@ -12,7 +12,7 @@ import type { TerrainCover } from '../terrain/cover.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
 import type { HeatSpec } from '../globe3d/heat.ts';
-import { isInventedMap, forGlobe, specOf } from './globe-paint.ts';
+import { airless, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
 import { heatFrom, mayGlow } from './globe-heat.ts';
 import { planetPipeline, simParams } from './planet-engine.ts';
 
@@ -81,17 +81,17 @@ async function coverPixels(c: TerrainCover): Promise<Uint8ClampedArray<ArrayBuff
 }
 
 async function makePictures(space: MapSpaceRow, grid: ElevationGrid, cover: TerrainCover, seaM: number, key: string): Promise<InventedPictures> {
-  const pixels = await coverPixels(cover), c = { width: cover.width, height: cover.height, pixels, ice: cover.ice };
+  const pixels = await coverPixels(cover), c = { width: cover.width, height: cover.height, pixels, ice: cover.ice }, spec = specOf(space), bare = airless(spec.pressureBar);
   // (A few rows at a time, the app drawing between: a quarter of a million pixels, some 10 ms, each.)
   const rows = Math.max(1, Math.floor(262144 / cover.width));
-  let made = forGlobe(grid, c, seaM, undefined, 0, rows);
+  let made = forGlobe(grid, c, seaM, undefined, 0, rows, bare);
   for (let y = rows; y < cover.height; y += rows) {
     await new Promise((r) => setTimeout(r, 0));
-    made = forGlobe(grid, c, seaM, made, y, y + rows);
+    made = forGlobe(grid, c, seaM, made, y, y + rows, bare);
   }
   const { water, km } = made;
   return {
-    key, spec: specOf(space),
+    key, spec,
     colour: new ImageData(pixels, cover.width, cover.height), water: new ImageData(water, cover.width, cover.height),
     heights: { width: grid.width, height: grid.height, km },
   };
