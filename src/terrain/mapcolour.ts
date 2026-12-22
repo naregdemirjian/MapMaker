@@ -141,7 +141,24 @@ export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp
  * Antarctica's dry valleys and on a cold world with hardly any air), thin above it, all from WHOLE_SNOW up.
  */
 export const LEAST_SNOW = 5, WHOLE_SNOW = 15;
-export const snowCover = (fallMm: number): number => ss(fallMm, LEAST_SNOW, WHOLE_SNOW);
+export const snowCover = (fallMm: number, wet = 0): number => Math.max(wet, ss(fallMm, LEAST_SNOW, WHOLE_SNOW));
+/**
+ * (D4017) How far a simulated planet's air carries water all over it (0 to 1), from its year's rain and snow (mm, a
+ * picture in longitude and latitude), by the mean over the whole planet: 0 and 7 mm on worlds without a sea or with all
+ * of it frozen shut, 45 and more on every world with open sea. On those the thinning above does not hold: what falls
+ * on ground that never thaws has lain there for ages, however little one year brings. (The Earth's own land under the
+ * planets' climate has less than WHOLE_SNOW on 62 % of the ground that never thaws, and the real one is white there.)
+ */
+export function wetAir(rain: ArrayLike<number>, width: number, height: number): number {
+  let sum = 0, area = 0;
+  for (let j = 0; j < height; j++) {
+    const c = Math.cos((((j + 0.5) / height) - 0.5) * Math.PI);
+    let row = 0;
+    for (let i = 0, k = j * width; i < width; i++, k++) row += Math.max(0, rain[k]);
+    sum += c * row; area += c * width;
+  }
+  return ss(sum / area, 10, 40);
+}
 /** How far an invented planet's land is cold enough for lasting snow, by its year's mean warmth (°C). */
 export const coldForSnow = (warmth: number): number => 1 - ss(warmth, -19, -14);
 

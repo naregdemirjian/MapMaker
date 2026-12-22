@@ -85,6 +85,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   than the Himalaya. The satellite colours are done: nothing more is planned for them.
 - 22 December 2026: **a world of bare rock keeps its own rock's colours in the satellite colours too (D4016)**: lava,
   airless, scorched and hothouse worlds were Earth-like deserts. `pictures/planets-2/sheet-bare-rock.jpg`.
+- 22 December 2026: **a pole that never thaws is white on a world with open sea (D4017); a look just chosen no longer
+  passes through the heights' tints, and a dead or frozen world does not open in green (D4018).** The control room's
+  look at the poles. `pictures/planets-2/sheet-pole.jpg`, `sheet-opening.jpg`. For the Planets area: the app's own look
+  has the same brown pole, by the planet's own law (D261).
 
 ## What the user asked for
 

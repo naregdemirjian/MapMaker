@@ -31,6 +31,8 @@ export interface ClimateCells {
   data: Float32Array;
   /** How fast it gets colder with height (K a metre), the metres in a degree on the planet, whether anything grows on it. */
   lapse: number; metresPerDegree: number; plants: boolean;
+  /** (D4017) How far its air carries water all over it, 0 to 1 (mapcolour.ts, wetAir). */
+  wet: number;
   /** Where its sea lies frozen (0 to 255, a picture of the whole planet), for the colours' alpha (D279); none: no sea freezes. */
   frozen: { width: number; height: number; data: Uint8Array } | null;
 }
@@ -282,7 +284,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness = 
             }
             // (And smooth high ground catches no snow of its own as ranges do: in a dry land its line is that much higher.)
             const at = sl + (1 - rangeRow[x]) * smoothLift(rain, atSea) + 160 * sun - Math.min(drift, Math.max(-drift, (1 + 5 * dry) * hollow));
-            snow = ss(h, at - edge, at + edge) * snowCover(rain) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
+            snow = ss(h, at - edge, at + edge) * snowCover(rain, cl.wet) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
           }
           landColour(open, 0, woods, 0, woodsA, plants, up, thin * wet, Math.max(ss(h, (tl + sl) / 2, sl - 50) * wet, steep), snow, out, o, 255);
           // The Earth's snow has its shapes from the richer relief's soft shadow in the hollows (D359), which a planet's
