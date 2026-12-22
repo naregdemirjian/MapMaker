@@ -4,6 +4,8 @@
 // they are written here too, plainly, so that they can be tested without one.
 // Design: docs/research/star-maps/looks/BUILD.md part 4, trial/deep2.py.
 
+import { hash2, pcg } from './space-math.ts';
+
 export type Vec3 = [number, number, number];
 
 /**
@@ -100,36 +102,111 @@ export function starBlend(tiltDeg: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Dust nearer the camera than so many times its distance to what it circles thins out, and is gone at the first: the camera flies through the layer as through mist, with no edge where it cuts it. */
+export const NEAR_FADE: [number, number] = [0.06, 0.22];
+
+/** The sixteen ways the slope of a cell of noise can point (the shaders' `G`). */
+const WAYS: Array<[number, number]> = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
+const ease5 = (f: number): number => f * f * f * (f * (f * 6 - 15) + 10);
+/**
+ * How high the middle of the layer stands at a place (light-years, for waves of full strength): the shaders'
+ * FS_WAVE, number for number. `size`: how wide a wave is (light-years).
+ */
+export function waveAt(x: number, y: number, size: number, seed: number): number {
+  const lot = pcg(seed * 8 + 131), px = x / size + 2.2, py = y / size - 6.1, ix = Math.floor(px), iy = Math.floor(py);
+  let s = 0, a = 0.5;
+  for (let i = 0; i < 3; i++) {
+    const m = 1 << i, qx = (px - ix) * m + 17.1 * i, qy = (py - iy) * m - 9.7 * i, fx = Math.floor(qx), fy = Math.floor(qy), cx = ix * m + fx, cy = iy * m + fy, dx = qx - fx, dy = qy - fy;
+    const at = (u: number, v: number): number => { const w = WAYS[hash2((cx + u) >>> 0, (cy + v) >>> 0, (lot + i * 101) >>> 0) & 15]; return w[0] * (dx - u) + w[1] * (dy - v); };
+    const ux = ease5(dx), uy = ease5(dy), low = at(0, 0) * (1 - ux) + at(1, 0) * ux, high = at(0, 1) * (1 - ux) + at(1, 1) * ux;
+    s += a * (low * (1 - uy) + high * uy);
+    a /= 2;
+  }
+  return 12 * s;
+}
+
+/** What a picture shows of the layer: the place in its middle, how many times nearer than the place circled it looks, and how far round that place the picture shows the layer (light-years). */
+export interface Seen { x: number; y: number; near: number; reach: number }
+
+/**
+ * Where the picture meets the layer. The camera circles a place on or off the map's plane, and the layer waves up to
+ * some light-years over and under that plane: seen aslant, or flown at, what is in the middle of the picture can lie
+ * far from the place circled. So lines of sight all over the picture are followed to the layer (`height`: how high it
+ * stands at a place; `top`: further from the plane it never is; `cover`: beyond so far from the map's middle there is
+ * no dust), and what they meet is weighed, the middle of the picture most: the outcome slides as the camera does.
+ */
+export function seenOf(c: DeepCam, w: number, h: number, height: (x: number, y: number) => number, top: number, cover: number): Seen {
+  const met: Array<{ x: number; y: number; g: number; k: number; first: boolean }> = [];
+  for (let j = 0; j <= 10; j++) for (let i = 0; i <= 12; i++) {
+    const { o, v, cam } = rayOf(c, (w * i) / 12, (h * j) / 10), len = Number.isFinite(cam) ? -cam : 1e9;
+    let s0 = Number.isFinite(cam) ? cam * 0.95 : -1e6, s1 = 1e6;
+    if (Math.abs(v[2]) > 1e-5) { const ta = (top - o[2]) / v[2], tb = (-top - o[2]) / v[2]; s0 = Math.max(s0, Math.min(ta, tb)); s1 = Math.min(s1, Math.max(ta, tb)); } else if (Math.abs(o[2]) > top) continue;
+    const a = v[0] * v[0] + v[1] * v[1], b = o[0] * v[0] + o[1] * v[1], q = b * b - a * (o[0] * o[0] + o[1] * o[1] - cover * cover);
+    if (a > 1e-9) { if (q <= 0) continue; s0 = Math.max(s0, (-b - Math.sqrt(q)) / a); s1 = Math.min(s1, (-b + Math.sqrt(q)) / a); } else if (q < 0) continue;
+    if (!(s1 > s0)) continue;
+    const n = Math.max(3, Math.min(48, Math.ceil(((s1 - s0) * Math.max(Math.sqrt(a), 0.1)) / 3))), over = (s: number): number => o[2] + v[2] * s - height(o[0] + v[0] * s, o[1] + v[1] * s);
+    const dx = i / 6 - 1, dy = j / 5 - 1, g = Math.exp(-(dx * dx + dy * dy) / 0.32);
+    let sa = s0, fa = over(s0), first = true;
+    for (let m = 1; m <= n; m++) {
+      const sb = s0 + ((s1 - s0) * m) / n, fb = over(sb);
+      if (fa * fb <= 0 && fa !== fb) {
+        const s = sa + ((sb - sa) * fa) / (fa - fb), away = 1 + s / len;
+        if (away > NEAR_FADE[0] * 1.5) { met.push({ x: o[0] + v[0] * s, y: o[1] + v[1] * s, g, k: 1 / away, first }); first = false; }
+      }
+      sa = sb; fa = fb;
+    }
+  }
+  if (!met.length) return { x: c.target[0], y: c.target[1], near: 1, reach: 0 };
+  let sw = 0, sx = 0, sy = 0, sg = 0, sl = 0, reach = 0;
+  for (const p of met) if (p.first) { const u = p.g * p.k * p.k; sw += u; sx += u * p.x; sy += u * p.y; sg += p.g; sl += p.g * Math.log(p.k); }
+  const x = sx / sw, y = sy / sw;
+  for (const p of met) reach = Math.max(reach, Math.hypot(p.x - x, p.y - y));
+  return { x, y, near: Math.exp(sl / sg), reach };
+}
+
 /** A square of ground kept as pictures: its left and bottom (light-years), its side, and its points to a light-year. */
-export interface GroundLevel { x: number; y: number; size: number; ppl: number; n: number; whole: boolean }
+export interface GroundLevel { x: number; y: number; size: number; ppl: number; n: number; /** All the ground that has dust: it stays where it is, whatever the view. */ whole: boolean }
 
 /**
  * The squares of ground a view needs, the finest first: one round the place looked at, as fine as the picture is
- * there (`ppl`: the picture's points to a light-year at that place); the whole ground out to `cover` light-years
- * from the map's middle; and one between where those two are far apart. Each has `n` points a side at most.
+ * there (`ppl`: the picture's points to a light-year at that place); where the picture shows more than that one
+ * holds, another as large as is seen (`reach`), or the whole ground out to `cover` light-years from the map's middle;
+ * and one between where those two are far apart. Each has `n` points a side at most.
  */
-export function levelsWanted(o: { tx: number; ty: number; ppl: number; n: number; cover: number }): GroundLevel[] {
+export function levelsWanted(o: { x: number; y: number; ppl: number; n: number; cover: number; reach: number }): GroundLevel[] {
   const n = Math.max(16, Math.round(o.n)), wholePpl = n / (2 * o.cover);
-  const whole: GroundLevel = { x: -o.cover, y: -o.cover, size: 2 * o.cover, ppl: wholePpl, n, whole: true };
-  if (!(o.ppl > wholePpl * 1.15)) return [whole];
+  const whole = (m: number): GroundLevel => ({ x: -o.cover, y: -o.cover, size: 2 * o.cover, ppl: m / (2 * o.cover), n: m, whole: true });
+  // (Seen from far off the whole ground needs fewer points: twice as fine as the picture is in its middle, for what lies nearer.)
+  if (!(o.ppl > wholePpl * 1.15)) return [whole(Math.min(n, Math.max(64, Math.ceil((o.ppl * 2 * o.cover * 2) / 64) * 64)))];
   const round = (ppl: number): GroundLevel => {
     // (Set to a coarse net, so that a small slide of the view keeps it.)
     const size = n / ppl, net = size / 16;
-    return { x: Math.round((o.tx - size / 2) / net) * net, y: Math.round((o.ty - size / 2) / net) * net, size, ppl, n, whole: false };
+    return { x: Math.round((o.x - size / 2) / net) * net, y: Math.round((o.y - size / 2) / net) * net, size, ppl, n, whole: false };
   };
-  const out = [round(o.ppl)];
-  if (o.ppl > wholePpl * 3.4) out.push(round(Math.max(Math.sqrt(o.ppl * wholePpl), o.ppl / 4)));
-  out.push(whole);
+  // (`half`: what is seen and a little more. The net takes up to a sixteenth of a square's half.)
+  const fine = round(o.ppl), half = o.reach * 1.08 + 1 / o.ppl, all = (h: number): GroundLevel => round(n / (2 * h * 1.0667));
+  if (half <= (fine.size / 2) * 0.93) return [fine];
+  if (half <= (fine.size / 2) * 1.2) return [all(half)];
+  // (What is seen changes a little with every turn: the outer square comes in steps of a fifth.)
+  const step = Math.pow(1.2, Math.ceil(Math.log(half) / Math.log(1.2) - 1e-6)), outer = step * 1.0667 >= o.cover * 0.8 ? whole(n) : all(step), out = [fine];
+  if (o.ppl > outer.ppl * 3.4) out.push(round(Math.max(Math.sqrt(o.ppl * outer.ppl), o.ppl / 4)));
+  out.push(outer);
   return out;
 }
 
+/** Whether a square of ground holds all that is seen round a place (`reach` light-years), or all there is. */
+export const levelHolds = (l: GroundLevel, x: number, y: number, reach: number): boolean => l.whole || (l.x <= x - reach && l.y <= y - reach && l.x + l.size >= x + reach && l.y + l.size >= y + reach);
+
 /** Whether a square of ground in hand will do for the one wanted: at rest nearly the same, while the view moves anything that holds the place and is not much too coarse or fine. */
 export function levelDoes(kept: GroundLevel, want: GroundLevel, moving: boolean): boolean {
-  if (kept.whole !== want.whole) return false;
-  if (want.whole) return kept.size >= want.size * 0.999 && (moving ? kept.size <= want.size * (END_MOST + 0.1) : kept.size <= want.size * 1.001 && kept.n === want.n);
+  if (want.whole !== kept.whole) return false;
+  if (want.whole) return kept.size >= want.size * 0.999 && (moving ? kept.size <= want.size * (END_MOST + 0.1) && kept.n >= want.n * 0.45 : kept.size <= want.size * 1.001 && kept.n === want.n);
   const off = Math.max(Math.abs(kept.x + kept.size / 2 - (want.x + want.size / 2)), Math.abs(kept.y + kept.size / 2 - (want.y + want.size / 2))) / kept.size, r = kept.ppl / want.ppl;
   return moving ? off < 0.3 && r > 0.45 && r < 2.4 : off < 0.07 && r > 0.8 && r < 1.25 && kept.n === want.n;
 }
+
+/** Whether a square of ground in hand can stand in for the outer one wanted for a frame or two, until its turn comes to be made: it holds all that is seen, and is not hopelessly coarse. */
+export const levelServes = (kept: GroundLevel, want: GroundLevel, x: number, y: number, reach: number): boolean => levelHolds(kept, x, y, reach) && kept.ppl > want.ppl * 0.2 && kept.ppl < want.ppl * 5;
 
 /** The far sky's lens: so many points of the design to a radian (it does not grow with the zoom). */
 export const SKY_LENS = 1300;

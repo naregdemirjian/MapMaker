@@ -1,19 +1,19 @@
 // (D6013) "Deep space" in 3D: the flat map's own picture of the dust, standing in space as a thin wavy layer.
 // star-space.ts makes the dust and its light for a square of ground exactly as it does for the flat map; here those
-// are put together into what the flat map shows at each place (the ground's pictures), kept for a few squares of
-// ground (fine round the place looked at, coarser further out, the whole ground last), and every line of sight of
-// the picture is followed through the layer over them. Lens, film, the stars' images and the four layers handed to
+// are put together into what the flat map shows at each place (the ground's pictures), kept for one to three squares
+// of ground (fine round the place in the middle of the picture, coarser further out, no more than is seen), and every
+// line of sight of the picture is followed through the layer over them. Lens, film, the stars' images and the four layers handed to
 // the 2D canvas are the flat map's own (star-space.ts), so an export's layers stack in 3D as they do flat.
 //
 // What is kept, and what remakes it:
-//   the ground's pictures   remade when the place looked at leaves them, when the zoom changes much (at rest: by a
-//                           quarter), or when the dust, its light, the stars or a region change;
+//   the ground's pictures   remade when what is seen leaves them, when the picture comes much nearer or goes much
+//                           further (at rest: by a quarter), or when the dust, its light, a star or a region change;
 //   the layer's waves       one small picture of the whole ground, remade when the ground kept grows or shrinks.
 // Turning and tilting the camera cost only the following of the lines, the stars and the lens.
 // Design and trial: docs/research/star-maps/looks/BUILD.md part 4, trial/deep2.py. The sums: star-look/space-3d-math.ts.
 import type { Look } from '../star-look/look.ts';
 import { latticeAt, pcg, generationWeight, hexLinear } from '../star-look/space-math.ts';
-import { levelsWanted, levelDoes, endScale, starBlend, END_MOST, SKY_LENS, type DeepCam, type GroundLevel } from '../star-look/space-3d-math.ts';
+import { levelsWanted, levelDoes, levelHolds, levelServes, seenOf, waveAt, endScale, starBlend, END_MOST, NEAR_FADE, SKY_LENS, type DeepCam, type GroundLevel } from '../star-look/space-3d-math.ts';
 import type { StarSpace, SpaceFrame, SpaceStar, SpaceRegion, Card } from './star-space.ts';
 import { DUST_KEYS, LIGHT_KEYS, kappaOf, spaceMeter } from './star-space.ts';
 import * as SH from './star-space-shaders.ts';
@@ -25,11 +25,13 @@ export type SpaceDeep = DeepCam & { radius: number };
 /** The settings the ground's pictures are put together from, beyond those of the dust and its light. */
 const GROUND_KEYS = ['dust.opacity', 'dust.redden', 'light.blue', 'dust.thin', 'dust.thick', 'dust.glowColour', 'dust.glow', 'mix.dustTint', 'light.tint', 'light.depth', 'light.albedo', 'light.most', 'light.redden', 'rift.dark', 'light.relief', 'dust.relief', 'nebula.glow', 'nebula.lit', 'dust.side', 'dust.sideMore', 'mix.dust', 'mix.light', 'mix.nebulae'];
 
-const SLOTS = ['fine', 'mid', 'whole'] as const;
+const SLOTS = ['fine', 'mid', 'outer'] as const;
 interface KeptLevel { level: GroundLevel; key: string; /** The design's points to a light-year the generations of clouds were weighed for. */ perLy: number; gens: Array<{ size: number; made: number }> }
 
 /** The cloud size the layer's waves, relief and steps are in proportion to (the plan's map has clouds of 24 light-years). */
 const sizeOf = (look: Look): number => Math.max(1, look.num('dust.size')) / 24;
+/** Further from the map's plane than this the layer never is (light-years). */
+const topOf = (look: Look): number => 7.5 * Math.abs(look.num('deep3d.wave')) * sizeOf(look) + 1.5 * Math.abs(look.num('deep3d.relief')) * sizeOf(look) + 6 * Math.max(0.02, look.num('deep3d.thick')) + 0.05;
 export const tiltOf3 = (cam: DeepCam): number => (Math.acos(Math.max(-1, Math.min(1, cam.toward[2]))) * 180) / Math.PI;
 
 /** The map as it would lie on the picture seen from straight above by this camera (light-years to points, as `SpaceFrame.map`). */
@@ -43,36 +45,53 @@ export class Ground3D {
   /** The levels of the frame in hand, the finest first. */
   private now: Array<{ slot: typeof SLOTS[number]; k: KeptLevel }> = [];
   private wave: { key: string; cover: number } | null = null;
+  /** The design's points to a light-year at the place in the middle of the picture: what the generations of clouds go by, as on the flat map. */
+  private perLy = 1;
 
   forget(): void { this.kept = {}; this.now = []; this.wave = null; }
 
-  /** The ground's pictures and the layer's waves for this view, made where those in hand will not do. */
-  prepare(host: StarSpace, card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, starKey: number, regionKey: number): void {
-    const gl = card.gl, cam = frame.deep!, k = W / frame.w, scale = cam.scale * k, perLy = cam.scale / frame.unit;
-    const tilt = tiltOf3(cam), grow = endScale(tilt), end = Math.max(1, look.num('deep3d.endTo')) * cam.radius * 1.02;
+  /**
+   * The ground's pictures and the layer's waves for this view, made where those in hand will not do. `bits`: a view at
+   * rest makes one square to a frame, the finest first, and is drawn with the coarser ones the moving view left until
+   * their turn comes; whether any is left so is given back.
+   */
+  prepare(host: StarSpace, card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, bits: boolean, starKey: number, regionKey: number): boolean {
+    const gl = card.gl, cam = frame.deep!, k = W / frame.w;
+    const tilt = tiltOf3(cam), grow = endScale(tilt), end = Math.max(1, look.num('deep3d.endTo')) * cam.radius * 1.02, S = sizeOf(look), L = 50 * S, seed = Math.round(look.num('dust.seed'));
     const sideOn = look.num('dust.sideMore') > 0;
     const key = `${[...DUST_KEYS, ...LIGHT_KEYS, ...GROUND_KEYS].map((q) => look.get(q)).join('|')}|${starKey}|${regionKey}|${look.region('', 'nebula').colour}|${sideOn ? `${flatOf(cam).map((v) => v.toFixed(2))}|${frame.middle}|${frame.half}` : ''}`;
     const need = end * grow, n = Math.max(64, Math.min(card.most, 2304, Math.round(1.0625 * Math.max(W, 1.75 * H))));
+    // Where the picture meets the dust, and how near that is (the relief's usual height is a third of its most).
+    const waveAmt = look.num('deep3d.wave') * S, usual = look.num('deep3d.relief') * S * 0.5;
+    const seen = seenOf(cam, frame.w, frame.h, (x, y) => waveAt(x, y, L, seed) * waveAmt + usual, topOf(look), need);
+    const perLy = this.perLy = (cam.scale * seen.near) / frame.unit;
     // The whole ground: what is kept does while it reaches far enough (at rest: no further than needed, or it is coarser than it need be).
-    const whole = this.kept.whole, wholeDoes = !!whole && whole.key === key && whole.level.size / 2 >= need * 0.999 && (moving || (whole.level.size / 2 <= need * 1.001 && whole.level.n === n));
-    const cover = wholeDoes ? whole!.level.size / 2 : moving && grow > 1 ? end * END_MOST : need;
-    const wanted = levelsWanted({ tx: cam.target[0], ty: cam.target[1], ppl: 0.85 * scale, n, cover });
+    const outer = this.kept.outer, holds = !!outer && outer.level.whole && outer.key === key && outer.level.size / 2 >= need * 0.999 && (moving || outer.level.size / 2 <= need * 1.001);
+    const cover = holds ? outer!.level.size / 2 : moving && grow > 1 ? end * END_MOST : need;
+    // (While the view moves, more ground than is seen: the next frames will want it.)
+    const wanted = levelsWanted({ x: seen.x, y: seen.y, ppl: 0.85 * cam.scale * seen.near * k, n, cover, reach: seen.reach * (moving ? 1.35 : 1) });
     // (The generations of clouds are weighed for a zoom: a picture made for quite another zoom will not do.)
-    const zoomDoes = (kl: KeptLevel): boolean => { const r = perLy / kl.perLy; return moving ? r > 0.42 && r < 2.2 : r > 0.62 && r < 1.6; };
+    const zoomDoes = (kl: KeptLevel, moves: boolean): boolean => { const r = perLy / kl.perLy; return moves ? r > 0.42 && r < 2.2 : r > 0.62 && r < 1.6; };
+    const last = wanted.length - 1, slotOf = (i: number): typeof SLOTS[number] => (i === last && (last > 0 || wanted[i].whole) ? 'outer' : i === 0 ? 'fine' : 'mid');
     this.now = [];
-    let made = false;
+    let made = 0, left = false;
     wanted.forEach((want, i) => {
-      const slot = want.whole ? 'whole' : i === 0 ? 'fine' : 'mid';
+      const slot = slotOf(i);
       let kl = this.kept[slot];
-      if (!(kl && kl.key === key && zoomDoes(kl) && (want.whole ? wholeDoes : levelDoes(kl.level, want, moving)))) {
+      if (!(kl && kl.key === key && zoomDoes(kl, moving) && levelDoes(kl.level, want, moving) && (i < last || levelHolds(kl.level, seen.x, seen.y, seen.reach)))) {
+        // (One square to a frame: the one between is left out until its turn comes, and the outer one in hand holds its place.)
+        const wait = bits && !moving && made > 0;
+        if (wait && i < last) { left = true; return; }
+        if (wait && kl && kl.key === key && zoomDoes(kl, true) && levelServes(kl.level, want, seen.x, seen.y, seen.reach)) { left = true; this.now.push({ slot, k: kl }); return; }
         kl = this.kept[slot] = this.make(host, card, frame, look, stars, regions, want, slot, key, perLy);
-        made = true;
+        made++;
       }
       this.now.push({ slot, k: kl });
     });
+    spaceMeter.squares = this.now.length; spaceMeter.squaresMade = made;
     if (made) { host.dust = null; spaceMeter.dustMade = true; spaceMeter.lightMade = true; }
-    // The layer's waves over all the ground kept.
-    const S = sizeOf(look), L = 50 * S, seed = Math.round(look.num('dust.seed')), wkey = `${cover}|${L}|${regionKey}|${DUST_KEYS.map((q) => look.get(q)).join('|')}`;
+    // The layer's waves over all the ground there may be dust on.
+    const wkey = `${cover}|${L}|${regionKey}|${look.num('light.hollow') > 0 ? starKey : ''}|${DUST_KEYS.map((q) => look.get(q)).join('|')}`;
     if (this.wave?.key !== wkey) {
       const N = 1024, ppl = N / (2 * cover);
       // (No smaller generations: made as if seen from very far. Smoothed over 1.6 light-years on the plan's map: a slope no steeper than the waves'.)
@@ -93,6 +112,7 @@ export class Ground3D {
       this.wave = { key: wkey, cover };
     }
     spaceMeter.generations = 1 + Math.max(0, ...this.now.map(({ k: kl }) => kl.gens.filter((g) => generationWeight(g.size * perLy, Math.max(1, look.num('dust.againFrom')), look.num('dust.againTo')) > 0).length));
+    return left;
   }
 
   /** One square of ground: its dust and light made as the flat map's are, and put together into what the flat map shows there. */
@@ -129,7 +149,7 @@ export class Ground3D {
 
   /** The layer and the ground's pictures handed to a program that follows lines through them (its pictures from unit `first` on). */
   layer(card: Card, u: (name: string) => WebGLUniformLocation | null, frame: SpaceFrame, look: Look, first: number, unit: number): void {
-    const gl = card.gl, cam = frame.deep!, perLy = cam.scale / frame.unit, S = sizeOf(look);
+    const gl = card.gl, cam = frame.deep!, perLy = this.perLy, S = sizeOf(look);
     const wave = card.targets.get('g3wave')!, cover = this.wave?.cover ?? 1;
     card.bind(first, wave.tex[0]); gl.uniform1i(u('uWave'), first);
     gl.uniform4f(u('uWaveRect'), -cover, -cover, 2 * cover, 2 * cover);
@@ -159,7 +179,7 @@ export class Ground3D {
     gl.uniform1f(u('uThinTo'), 2.5 * unit);
     gl.uniform1f(u('uEndFrom'), from); gl.uniform1f(u('uEndTo'), to);
     gl.uniform1f(u('uGraze'), 0.16); gl.uniform1f(u('uFold'), Math.max(0, Math.min(1, look.num('deep3d.fold'))));
-    gl.uniform1f(u('uZr'), 7.5 * Math.abs(waveAmt) + 1.5 * Math.abs(look.num('deep3d.relief')) * S + 6 * thick + 0.05); gl.uniform1f(u('uCover'), cover * 0.998);
+    gl.uniform1f(u('uZr'), topOf(look)); gl.uniform2f(u('uNearFade'), ...NEAR_FADE); gl.uniform1f(u('uCover'), cover * 0.998);
     gl.uniform3f(u('uKappa'), ...kappaOf(look));
   }
 

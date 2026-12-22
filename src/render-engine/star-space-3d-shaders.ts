@@ -87,7 +87,8 @@ uniform sampler2D uWave; uniform vec4 uWaveRect;
 uniform sampler2D uGA0, uGA1, uGA2, uGB0, uGB1, uGB2, uGG0, uGG1, uGG2;
 uniform vec4 uLRect[3]; uniform float uLPpl[3]; uniform int uLevels;
 uniform vec4 uLGenMade[3], uLGenNow[3]; uniform float uLGenOn[3];
-uniform float uWaveAmt, uThick, uBump, uMeanDust, uEndFrom, uEndTo, uGraze, uFold, uZr, uCover, uPart, uStrideMost, uThinTo;
+uniform float uWaveAmt, uThick, uBump, uEndFrom, uEndTo, uGraze, uFold, uZr, uCover, uPart, uStrideMost, uThinTo;
+uniform vec2 uNearFade;
 uniform vec3 uKappa;
 // How much of a bell curve lies below u widths from its middle.
 float Phi(float u){
@@ -103,6 +104,8 @@ vec2 layerAt(vec2 P, float px){
 }
 // The dust ends beyond the map.
 float fadeAt(vec2 P){ float t = clamp((length(P) - uEndFrom) / max(uEndTo - uEndFrom, 1e-3), 0.0, 1.0); return 1.0 - t * t * (3.0 - 2.0 * t); }
+// Close to the camera the dust thins out, as mist flown through (away: how far off, as a share of the way to the place circled).
+float mistAt(float away){ float t = clamp((away - uNearFade.x) / (uNearFade.y - uNearFade.x), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // How far the next step goes: long away from the layer, short in it (uPart: widths of the layer to a step), so that a
 // line that only grazes a fold meets it as smoothly as one that passes through. Later steps grow a little.
 float strideAt(float u, float sig, float vz, float vh, int i){
@@ -137,7 +140,7 @@ void groundAt(vec2 P, float foot, out vec4 A, out vec4 B){
     if (i >= uLevels) break;
     vec2 uv = (P - uLRect[i].xy) / uLRect[i].zw;
     float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-    if (edge <= 0.0) continue;
+    if (edge <= 0.0 && i < uLevels - 1) continue;
     float w = i == uLevels - 1 ? 1.0 : clamp(edge / 0.06, 0.0, 1.0);
     float lod = max(0.0, log2(max(foot * uLPpl[i], 1e-3)));
     vec4 a, b; levelAt(i, uv, lod, a, b);
@@ -154,7 +157,7 @@ float dustAt(vec2 P, float foot){
     if (i >= uLevels) break;
     vec2 uv = (P - uLRect[i].xy) / uLRect[i].zw;
     float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-    if (edge <= 0.0) continue;
+    if (edge <= 0.0 && i < uLevels - 1) continue;
     float w = i == uLevels - 1 ? 1.0 : clamp(edge / 0.06, 0.0, 1.0);
     float lod = max(0.0, log2(max(foot * uLPpl[i], 1e-3)));
     float d = (i == 0 ? textureLod(uGA0, uv, lod).a : i == 1 ? textureLod(uGA1, uv, lod).a : textureLod(uGA2, uv, lod).a) * shiftAt(i, uv, lod);
@@ -250,7 +253,7 @@ void main(){
       if (share > 0.0008) {
         float sig = 0.5 * (la.y + lb.y), sj = meetAt(sa, ua, sb, ub);
         vec2 P = O.xy + v.xy * sj;
-        float fade = fadeAt(P);
+        float fade = fadeAt(P) * mistAt(1.0 + sj * uNear / lenDc);
         if (fade > 0.0) {
           float path = mix(plain, min((sb - sa) / (sig * max(abs(ub - ua), 1e-4)), 1.0 / uGraze), uFold);
           float foot = max(px * wide, 0.5 * sig * min(abs(clamp(ub, -2.0, 2.0) - clamp(ua, -2.0, 2.0)), 2.0) * lean);
@@ -290,7 +293,7 @@ void main(){
     vec3 S = vec3(aUv, aOwn.w);
     float flat_ = dustAt(S.xy, 0.3) * fadeAt(S.xy) * aStar.w * 0.8, deep = 0.0;
     if (uStar3 > 0.0) {
-      vec3 dir = uNear > 0.0 ? uCam - S : uToward; float far = uNear > 0.0 ? length(dir) * 0.95 : 1e5; dir = normalize(dir);
+      vec3 dir = uNear > 0.0 ? uCam - S : uToward; float off = length(dir), far = uNear > 0.0 ? off - 0.05 / uNear : 1e5; dir /= off;
       vec2 se = reachOf(S, dir, 0.0, far);
       if (se.y > se.x) {
         float sa = se.x, vh = length(dir.xy), plain = 1.0 / max(abs(dir.z), uGraze);
@@ -300,9 +303,9 @@ void main(){
           float sb = min(sa + strideAt(ua, la.y, dir.z, vh, i), se.y); vec3 pb = S + dir * sb; vec2 lb = layerAt(pb.xy, uPx); float ub = (pb.z - lb.x) / lb.y;
           float share = abs(Phi(ub) - Phi(ua));
           if (share > 0.0008) {
-            vec2 P = S.xy + dir.xy * meetAt(sa, ua, sb, ub);
+            float sj = meetAt(sa, ua, sb, ub); vec2 P = S.xy + dir.xy * sj;
             float path = mix(plain, min((sb - sa) / (0.5 * (la.y + lb.y) * max(abs(ub - ua), 1e-4)), 1.0 / uGraze), uFold);
-            deep += dustAt(P, 0.3) * fadeAt(P) * share * path;
+            deep += dustAt(P, 0.3) * fadeAt(P) * mistAt(uNear > 0.0 ? dot(uCam - (S + dir * sj), uToward) * uNear : 1.0) * share * path;
           }
           sa = sb; ua = ub; la = lb;
         }

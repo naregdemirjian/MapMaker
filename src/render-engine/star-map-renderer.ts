@@ -153,6 +153,8 @@ export class StarMapRenderer {
   private deepSpace: StarSpace | null = null;
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
+  /** (D6013) Deep space in 3D was drawn at rest with some of its ground still coarse (see `deepSpace.bits`): another frame finishes it. */
+  lastUnfinished = false;
   /** (D6009) Of the last picture with its key: the frame's room and the panels inside it; null when the look has no frame. */
   lastPanels: { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null = null;
   private probe: { renderer: StarMapRenderer; ctx: CanvasRenderingContext2D } | null = null;
@@ -245,7 +247,7 @@ export class StarMapRenderer {
     // (D6005) Deep space: space and the stars' light are worked out by the graphics card for this frame, where the
     // caller asks for it and it can be done; everywhere else the classic drawings stand in for them.
     let deepLayers: SpaceLayers | null = null;
-    this.lastDeepSpace = false;
+    this.lastDeepSpace = false; this.lastUnfinished = false;
     if (stored && look && starCfg && scene && (look.kind('space') === 'deep' || look.kind('stars') === 'lights')) {
       if (opts.deepSpace && !this.onSheet && !opts.matte) {
         const dustOn = look.kind('space') === 'deep';
@@ -257,8 +259,8 @@ export class StarMapRenderer {
           const outline = regionOutline(r, scene.byId);
           if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
         }
-        deepLayers = (this.deepSpace ??= new StarSpace()).begin(view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn });
-        this.lastApproximate = !!deepLayers?.approximate;
+        deepLayers = (this.deepSpace ??= new StarSpace()).begin(view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn, bits: !!opts.deepSpace.bits });
+        this.lastApproximate = !!deepLayers?.approximate; this.lastUnfinished = !!deepLayers?.unfinished;
       }
       if (!deepLayers) look = resolveLook(stored, { theme: opts.lookTheme, library, over: { ...opts.lookOver, ...deepStandIn(look.values) } });
       else this.lastDeepSpace = true;

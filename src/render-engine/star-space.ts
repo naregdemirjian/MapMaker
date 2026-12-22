@@ -49,13 +49,17 @@ export interface SpaceFrame {
   deep?: SpaceDeep;
 }
 
-export interface SpaceLayers { sky: OffscreenCanvas; dust: OffscreenCanvas; /** Present once the stars have been handed over. */ glow: OffscreenCanvas | null; cores: OffscreenCanvas | null; /** How the layers are laid on the canvas (a picture kept from another view is slid and scaled). */ lay: [number, number, number, number, number, number]; w: number; h: number; /** A finer picture would follow once the view rests. */ approximate: boolean }
+export interface SpaceLayers { sky: OffscreenCanvas; dust: OffscreenCanvas; /** Present once the stars have been handed over. */ glow: OffscreenCanvas | null; cores: OffscreenCanvas | null; /** How the layers are laid on the canvas (a picture kept from another view is slid and scaled). */ lay: [number, number, number, number, number, number]; w: number; h: number; /** A finer picture would follow once the view rests. */ approximate: boolean; /** (D6013) Some of the ground of a 3D view at rest is still coarse: the next frame makes more of it. */ unfinished?: boolean }
 
 /** What the last frame cost, for the test hooks and for "automatic". */
 export interface SpaceMeter { /** (D6012) The frame was drawn coarsely because a setting was being tried by hand. */ tried: boolean; ms: number; quality: string; step: string; moving: boolean; carried: boolean; w: number; h: number; dustMade: boolean; lightMade: boolean; frames: number; card: boolean; /** How many generations of clouds the dust map last made holds (the map's own is the first). */ generations: number;  /** The usual star light on the dust of the map last lit (see `usualLight`). */
   usualLight: number;
+  /** (D6013) In 3D: how many squares of ground the picture is drawn from, and how many of them this frame had to make. */
+  squares: number; squaresMade: number;
+  /** The graphics memory its pictures of light take up (millions of bytes). */
+  memory: number;
 }
-export const spaceMeter: SpaceMeter = { tried: false, ms: 0, quality: '', step: '', moving: false, carried: false, w: 0, h: 0, dustMade: false, lightMade: false, frames: 0, card: false, generations: 1, usualLight: 0 };
+export const spaceMeter: SpaceMeter = { tried: false, ms: 0, quality: '', step: '', moving: false, carried: false, w: 0, h: 0, dustMade: false, lightMade: false, frames: 0, card: false, generations: 1, usualLight: 0, squares: 0, squaresMade: 0, memory: 0 };
 
 let allowed = true;
 /**
@@ -228,7 +232,7 @@ export class StarSpace {
    * caller then draws plain space). `stars`: every star that shines, wherever it is; `dustOn` false: no space, only
    * the stars' light is wanted (a look with plain space and stars as lights).
    */
-  begin(frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], opts: { moving?: boolean; dustOn?: boolean } = {}): SpaceLayers | null {
+  begin(frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], opts: { moving?: boolean; dustOn?: boolean; /** (D6013) At rest in 3D: one square of ground to a frame (see `SpaceLayers.unfinished`). */ bits?: boolean } = {}): SpaceLayers | null {
     this.now = null;
     const setting = look.str('space.quality') || 'auto', dustOn = opts.dustOn !== false;
     if (setting === 'off') return null;
@@ -238,7 +242,7 @@ export class StarSpace {
     const tried = adjusting && !opts.moving, moving = !!opts.moving || tried, step: string = setting === 'auto' ? (tried && this.auto === 'carry' ? 'coarse' : this.auto) : setting;
     const starKey = digest(stars.flatMap((s) => (s.own ? [s.x, s.y, s.height, s.absMag, seedOf(s.cls), seedOf(s.own.colour), s.own.dustLight] : [s.x, s.y, s.height, s.absMag, seedOf(s.cls)])));
     const regionKey = digest(regions.flatMap((r) => { const c = look.cloud(r.id); return [seedOf(r.id + r.kind + r.colour), c.strength, c.ragged, c.glow, c.hides, c.seed, ...r.ring.flat()]; }));
-    spaceMeter.moving = moving; spaceMeter.step = step; spaceMeter.quality = setting; spaceMeter.carried = false; spaceMeter.dustMade = false; spaceMeter.lightMade = false;
+    spaceMeter.moving = moving; spaceMeter.step = step; spaceMeter.quality = setting; spaceMeter.carried = false; spaceMeter.dustMade = false; spaceMeter.lightMade = false; spaceMeter.squares = 0; spaceMeter.squaresMade = 0;
     // The lowest step of "automatic": while the view moves the last picture is slid along, and nothing is worked out.
     if (moving && step === 'carry' && this.kept && this.kept.layers.glow && !frame.deep) {
       const k = this.kept, a = frame.map, b = k.map, det = b[0] * b[3] - b[1] * b[2];
@@ -266,13 +270,14 @@ export class StarSpace {
       return this.kept.layers;
     }
     const t0 = performance.now();
+    let unfinished = false;
     try {
       const gl = card.gl;
       if (card.canvas.width !== W || card.canvas.height !== H) { card.canvas.width = W; card.canvas.height = H; }
       gl.disable(gl.BLEND);
       // (D6013) In 3D the dust is the flat map's own, kept over the ground, and every line of sight is followed through it.
       if (frame.deep) {
-        if (dustOn) this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, starKey, regionKey);
+        if (dustOn) unfinished = this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, !!opts.bits, starKey, regionKey);
         this.ground.compose(card, frame, look, W, H, dustOn, moving, step === 'carry' ? 'coarse' : step);
       } else {
         if (dustOn) this.maps(card, frame, look, stars, regions, W, H, moving, starKey, regionKey);
@@ -291,7 +296,7 @@ export class StarSpace {
             from = t.tex[0];
           }
         } }
-      const layers: SpaceLayers = { sky: this.canvas(0, W, H), dust: this.canvas(1, W, H), glow: null, cores: null, lay: [frame.w / W, 0, 0, frame.h / H, 0, 0], w: W, h: H, approximate: this.lastApproximate };
+      const layers: SpaceLayers = { sky: this.canvas(0, W, H), dust: this.canvas(1, W, H), glow: null, cores: null, lay: [frame.w / W, 0, 0, frame.h / H, 0, 0], w: W, h: H, approximate: this.lastApproximate, unfinished };
       if (dustOn) { this.lens(card, frame, look, W, H, 0, false, dustOn); this.take(card, layers.sky, W, H); this.lens(card, frame, look, W, H, 1, false, dustOn); this.take(card, layers.dust, W, H); }
       if (gl.isContextLost()) { this.forget(); return null; }
       this.kept = null;
@@ -378,8 +383,9 @@ export class StarSpace {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const ms = performance.now() - n.t0;
-    Object.assign(spaceMeter, { ms, w: n.W, h: n.H, frames: spaceMeter.frames + 1 });
-    this.kept = { key: n.key, layers: n.layers, map: n.frame.map, scale: [n.frame.w / n.W, n.frame.h / n.H] };
+    Object.assign(spaceMeter, { ms, w: n.W, h: n.H, frames: spaceMeter.frames + 1, memory: Math.round([...card.targets.values()].reduce((s, t) => s + t.w * t.h * 8 * t.tex.length, 0) / 1e6) });
+    // (A picture not finished is never taken for the finished one.)
+    this.kept = { key: n.layers.unfinished ? '' : n.key, layers: n.layers, map: n.frame.map, scale: [n.frame.w / n.W, n.frame.h / n.H] };
     // (A frame drawn while a setting is tried remakes what the setting touches: it says nothing of how fast the view can move.)
     if (n.setting === 'auto' && !n.tried) {
       const next = autoStep(this.auto, n.moving ? { moving: ms } : spaceMeter.dustMade ? {} : { rest: ms });
