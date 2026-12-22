@@ -45,6 +45,9 @@ This page is the user's standing leave for an area's session to push to its own 
    `git fetch --depth=100000 origin claude/new-features && git merge -m "[skip ci] <area>: the joined copy taken in" FETCH_HEAD`
 3. Do the step, by `CLAUDE.md`'s routine. Every commit's title carries `[skip ci]`: a push without it starts
    Windows and Mac builds of an hour or two on any `claude/` branch.
+   **Push to your own branch every half hour or so, finished or not** (not into the joined copy): when the allowance
+   runs out everything stops at once, and only what is pushed is sure to be there afterwards. Before each such push
+   call `ReadNotifications`: a message from another session otherwise waits until your turn ends, which can be hours.
 4. **Join when the step is finished and its fast checks pass** (type check, `npm test`, build, a look in the test
    browser): take in the joined copy again (2); if anything came in, run the type check, `npm test` and the build
    again (10 minutes); `git push -u origin <your branch>`; then `git push origin HEAD:claude/new-features`. Refused,
