@@ -61,6 +61,46 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D661. The sketchbook: paper in every room for words, doodles and borders, which never touches the project; planned, with a page to try, nothing built (22 December 2026)
+
+**Why.** The user on D660: "planning starts to become more like a whole second thing … there should also be a system for
+me to just write stuff down, and not only write stuff down but borders as well … almost like doodling but with words and
+even borders and maps … that doesn't create any friction or barrier between me and my thoughts … anywhere at anytime."
+
+**What was wrong with D660.** It copied how work is managed onto thoughts: kinds, five states, some ten fields, filters, a
+count of "new" ideas, columns to sort into. A study of 533 scraps of information (27 people, 2008) names each as a
+reason why people do not use such tools, and finds that the sorting "later" hardly ever happens.
+
+**Looked at**: 47 programs, games, papers and studies (10 read in the original, 37 through search summaries; the links in
+the plan). None does it all: some draw on maps, some colour countries, some take words anywhere, none all three.
+
+**Designed** (`docs/IDEAS_PLAN.md` part 2; pictures `docs/research/ideas/second-*.jpg`; **to try:
+`docs/research/ideas/second/try-it.html`**): a paper peeps out at the bottom right of every room; J slides it in with the
+cursor ready, Esc puts it away. Type: words where one points. Drag: the pencil. Right button: rubs out. Nothing is asked
+(no title, kind, date, folder, state, saving) and nothing counts or reminds. Shift+J turns the map in view into a pencil
+drawing at its place. All lines are walls: a coloured pencil's click fills a land up to them, typing names it; a border
+rubbed out joins two lands, a line drawn divides one. "+" sets the same map again beside it or on the next page ("and
+then?"), ‹ › flip through like a flip-book. An empty sea, where a closed line is land. One book for everything, beside the
+projects and in none of them; pages know the room and date they were made in and lead back there. Into the project only on
+a right click: an event, a note on a thing, a land along the drawn borders, tracing. Light or night paper; Klee One.
+
+**D660's Plan waits**: the sketchbook first, some weeks of use, then see whether the Plan is missed; if so, smaller.
+Notes on things come with the sketchbook.
+
+**Found by using the try-out page** (more in the plan, section 4): rubbing out a border must leave its neighbours whole
+(else the colour runs over half of Europe); lines a little past a coast or just short of it must meet it; a line from
+edge to edge on a map is a border, never an arrow; handles only after the pointer rests.
+
+**Checked**: 41 checks with a driven mouse and keyboard, all as promised; big map drawn in 0.4 s, a click colours in 0.2 s,
+without a graphics card. **Not checked**: how it feels to the user; hundreds of pages; other kinds of map as drawings.
+
+**Corrected**: D660 said events have no notes; they have ("Notes and pictures").
+
+**Tried and not kept**: a colour taken off by the same click; a smaller copy for "+" on a big map.
+
+**Order and decisions**: five stages (a guess: 8 to 12 steps). Four decisions: the sketchbook first and the Plan waits;
+one book for everything; light paper to begin with; the right button as a rubber.
+
 ### D660. Ideas and the plan: a place for loose thoughts, noted from any room and set out on a Plan page; planned, nothing built (22 December 2026)
 
 **Why.** The user: "now if I get ideas and stuff while working j don't have anywhere quick to put them other than just

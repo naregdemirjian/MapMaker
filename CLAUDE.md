@@ -10,11 +10,11 @@ change it when the user changes a wish.
 - **The interface review** (D485, D486, D493, `docs/research/ui-review/`): all 2,017 points built (to D622). Check a
   screen there first.
 - **Planned, not built; await the user's go**: the tidy-up (D654, `docs/UI_TIDY_PLAN.md`), the workflow (D656,
-  `docs/WORKFLOW_PLAN.md`, 5 open), the timeline overhaul (D657 to D659, `docs/TIMELINE_PLAN.md`, 5 open), ideas and
-  the plan (D660, `docs/IDEAS_PLAN.md`, 5 open).
+  `docs/WORKFLOW_PLAN.md`, 5 open), the timeline overhaul (D657 to D659, `docs/TIMELINE_PLAN.md`, 5 open), the
+  sketchbook for ideas (D661, `docs/IDEAS_PLAN.md`, 4 open).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D661.**
+  trying a thing again. **The next number is D662.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 

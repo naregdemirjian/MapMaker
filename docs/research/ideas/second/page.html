@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The sketchbook: a page to try</title>
+<!-- The second draft's try-out page (D661). Not the software: a photo of it, with a working sketchbook on top. Built by build.py. -->
+<style>
+/*FONTS*/
+:root { --paper:#ece4d3; --ink:#3b372f; --faint:rgba(59,55,47,.46); --hair:rgba(59,55,47,.16); --lift:rgba(255,252,244,.72); --ear:#e2d8c1; }
+.dark { --paper:#2b2822; --ink:#e9e2d2; --faint:rgba(233,226,210,.42); --hair:rgba(233,226,210,.15); --lift:rgba(58,54,46,.8); --ear:#3b372f; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; overflow:hidden; background:#1d1d1d; font:13px/1.4 Inter,system-ui,sans-serif; color:#e6e6e6; user-select:none; -webkit-user-select:none; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+#work { position:fixed; inset:0; background-size:cover; background-position:0 0; background-repeat:no-repeat; }
+.tab { position:absolute; cursor:pointer; }
+/* The corner: a sheet of paper peeping out at the bottom right of every room. */
+#corner { position:fixed; right:16px; bottom:0; width:66px; height:58px; z-index:5; }
+#corner .leaf { position:absolute; left:6px; top:20px; width:54px; height:72px; background:var(--paper); border-radius:3px; transform:rotate(-5deg); box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 3px 12px rgba(0,0,0,.55); transition:transform .16s cubic-bezier(.2,.8,.3,1); }
+#corner .leaf svg { position:absolute; left:8px; top:7px; }
+#corner:hover .leaf { transform:rotate(-2deg) translateY(-15px); }
+#cornermap { position:fixed; right:92px; bottom:7px; z-index:4; height:34px; padding:0 13px 0 10px; border-radius:17px; background:var(--paper); color:var(--ink); font:600 14px Klee,sans-serif; box-shadow:0 3px 12px rgba(0,0,0,.45); opacity:0; transform:translateX(24px); pointer-events:none; transition:.16s; display:flex; align-items:center; gap:7px; }
+#dock:hover #cornermap, #cornermap:focus-visible { opacity:1; transform:none; pointer-events:auto; }
+#dock::before { content:''; position:fixed; right:0; bottom:0; width:16px; height:58px; z-index:3; }
+#dock .bridge { position:fixed; right:60px; bottom:0; width:200px; height:50px; z-index:3; display:none; }
+#dock:hover .bridge { display:block; }
+.open #dock { opacity:0; pointer-events:none; }
+.open #dock * { pointer-events:none; }
+/* The sheet. */
+#sheet { position:fixed; top:9px; bottom:9px; right:9px; z-index:10; background-color:var(--paper); border-radius:5px; box-shadow:0 0 0 1px rgba(0,0,0,.28),0 14px 50px rgba(0,0,0,.6); color:var(--ink); transform-origin:100% 100%; visibility:hidden; opacity:0; transform:translate(42%,46%) rotate(5deg) scale(.7); transition:transform .19s cubic-bezier(.2,.85,.25,1),opacity .12s,visibility 0s .19s; overflow:clip; }
+.open #sheet { visibility:visible; opacity:1; transform:none; transition:transform .19s cubic-bezier(.2,.85,.25,1),opacity .08s; }
+.inplace #sheet { transform:none; transition:opacity .24s; }
+.still #sheet { transition:none !important; }
+#view { position:absolute; inset:0; overflow:clip; }
+#view canvas { position:absolute; inset:0; width:100%; height:100%; }
+#live { z-index:3; touch-action:none; }
+#words { position:absolute; inset:0; z-index:2; overflow:clip; }
+.w { position:absolute; white-space:pre-wrap; width:max-content; font-family:Klee,'Segoe Print',cursive; font-weight:600; line-height:1.36; outline:0; min-width:2px; min-height:1.36em; user-select:text; -webkit-user-select:text; caret-color:var(--ink); overflow-wrap:break-word; }
+.w.mid { text-align:center; transform:translate(-50%,-50%); }
+.w.gone { opacity:.25; }
+.w:empty::before { content:attr(data-hint); color:var(--faint); pointer-events:none; white-space:pre; }
+#edge { position:absolute; left:0; top:0; bottom:0; width:13px; z-index:6; cursor:ew-resize; }
+#edge::after { content:''; position:absolute; left:4px; top:50%; height:54px; margin-top:-27px; width:3px; border-radius:2px; background:var(--hair); transition:.15s; }
+#edge:hover::after { background:var(--faint); height:78px; margin-top:-39px; }
+#stamp { position:absolute; right:20px; top:12px; z-index:4; font:11px Inter,sans-serif; color:var(--faint); pointer-events:none; }
+/* The folded corner that puts the sheet away: where the paper lay, so opening and closing are the same click. */
+#ear { position:absolute; right:0; bottom:0; width:62px; height:62px; z-index:7; }
+#ear::before { content:''; position:absolute; right:0; bottom:0; width:34px; height:34px; background:linear-gradient(135deg,var(--ear) 49%,rgba(0,0,0,.34) 50%,#232323 54%); border-top-left-radius:5px; box-shadow:-2px -2px 5px rgba(0,0,0,.13); transition:.14s; }
+#ear:hover::before { width:50px; height:50px; }
+/* The pencil tray: pencils lie at the foot of the page and sink while you draw or write. */
+#tray { position:absolute; left:50%; bottom:0; z-index:5; transform:translateX(-50%); display:flex; align-items:flex-end; gap:20px; padding:0 18px; transition:transform .2s,opacity .2s; }
+#tray.low { transform:translate(-50%,24px); opacity:.42; }
+#pens { display:flex; align-items:flex-end; height:74px; overflow:hidden; padding:0 2px; }
+#pens button { width:27px; height:74px; position:relative; }
+#pens svg { position:absolute; left:3px; top:34px; width:21px; height:86px; transition:top .13s; filter:drop-shadow(0 1px 2px rgba(0,0,0,.28)); }
+#pens button:hover svg { top:26px; }
+#pens button.on svg { top:7px; }
+.tk { height:34px; margin-bottom:9px; display:flex; align-items:center; gap:7px; font:600 15px Klee,sans-serif; color:var(--ink); opacity:.78; border-radius:7px; padding:0 9px; }
+.tk:hover, .tk.on { opacity:1; background:var(--lift); }
+.tk svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; }
+#pages { display:flex; margin-bottom:9px; }
+#pages .tk { margin:0; padding:0 7px; }
+#pages #num { min-width:26px; justify-content:center; font-size:14px; }
+.tk[disabled] { opacity:.25; pointer-events:none; }
+.slim #tray { gap:4px; padding:0 4px; } .slim #mapb { font-size:0; gap:0; padding:0 5px; } .slim #pens button { width:24px; } .slim #pages .tk { padding:0 3px; } .slim #mapmenu { flex-wrap:wrap; width:348px; } .slim #edge { display:none; }
+/* Small things that come when they are wanted. */
+#mapmenu { position:absolute; bottom:80px; left:50%; transform:translateX(-50%); z-index:8; display:none; gap:10px; padding:11px; background:var(--lift); backdrop-filter:blur(9px); border-radius:11px; box-shadow:0 5px 26px rgba(0,0,0,.24); }
+#mapmenu.on { display:flex; }
+#mapmenu button { text-align:center; font:600 14px Klee,sans-serif; color:var(--ink); padding:4px; border-radius:7px; }
+#mapmenu button:hover { background:var(--hair); }
+#mapmenu canvas { display:block; width:146px; height:92px; border-radius:4px; margin-bottom:3px; }
+.grip { position:absolute; z-index:4; width:18px; height:18px; display:none; align-items:center; justify-content:center; color:var(--ink); opacity:.4; border-radius:6px; }
+.grip:hover { opacity:1; background:var(--lift); }
+.grip svg { width:14px; height:14px; fill:currentColor; }
+#gmove { cursor:grab; } #gsize { cursor:nwse-resize; }
+#gnext, #gplay { width:28px; height:28px; opacity:.62; background:var(--lift); border-radius:50%; font:600 20px/1 Klee,sans-serif; }
+#gplay svg { width:12px; height:12px; }
+#menu { position:fixed; z-index:30; display:none; min-width:216px; padding:5px; background:#2a2a2a; color:#e6e6e6; border:1px solid #454545; border-radius:8px; box-shadow:0 10px 34px rgba(0,0,0,.55); }
+#menu button { display:flex; width:100%; justify-content:space-between; gap:18px; padding:6px 10px; border-radius:5px; text-align:left; }
+#menu button:hover { background:#3a3a3a; }
+#menu hr { border:0; border-top:1px solid #444; margin:5px 8px; }
+#menu small { color:#8e8e8e; padding:3px 10px 5px; display:block; }
+#say { position:absolute; left:50%; bottom:84px; transform:translateX(-50%); z-index:6; width:max-content; max-width:86%; padding:5px 15px 6px; border-radius:16px; background:var(--lift); color:var(--ink); font:600 15px/1.4 Klee,sans-serif; opacity:0; pointer-events:none; transition:opacity .3s; text-align:center; }
+#say.on { opacity:1; }
+#book { position:absolute; inset:0; z-index:9; display:none; background-color:var(--paper); overflow:auto; padding:40px 44px 60px; }
+#book.on { display:block; }
+#book .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:32px 28px; }
+#book button { text-align:left; color:var(--ink); }
+#book canvas { width:100%; aspect-ratio:1.36; display:block; border-radius:3px; background:var(--lift); box-shadow:0 1px 7px rgba(0,0,0,.24); transition:.14s; }
+#book button:hover canvas { transform:translateY(-4px) rotate(-.5deg); box-shadow:0 7px 18px rgba(0,0,0,.3); }
+#book span { display:block; margin-top:8px; font-size:11px; color:var(--faint); }
+.stuck { position:absolute; max-width:210px; padding:7px 11px 8px; background:#f1d36d; color:#2c2718; font:600 15px/1.3 Klee,sans-serif; border-radius:2px; box-shadow:0 4px 12px rgba(0,0,0,.42); transform:translate(-14px,-10px) rotate(-1.2deg); z-index:3; white-space:pre-wrap; }
+.stuck i { display:block; font:normal 11px Inter,sans-serif; opacity:.66; margin-top:3px; }
+#ghost { position:fixed; z-index:50; pointer-events:none; display:none; }
+/* The try-out's own words (not part of the design). */
+#try { position:fixed; left:50%; top:112px; transform:translateX(-50%); z-index:6; width:min(560px,92vw); background:#1f1f1f; border:1px solid #4a4a4a; border-radius:12px; padding:18px 22px 16px; box-shadow:0 14px 50px rgba(0,0,0,.6); }
+.open #try, #try.off { display:none; }
+#try h1 { font-size:16px; margin:0 0 8px; }
+#try p { margin:0 0 8px; color:#c9c9c9; }
+#try table { border-spacing:0 3px; margin:2px 0 8px; } #try td { padding:1px 14px 1px 0; color:#c9c9c9; } #try td:first-child { color:#fff; font-weight:600; white-space:nowrap; }
+#try a { color:#7db4f0; cursor:pointer; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="work"></div>
+<div id="try"><h1>The sketchbook: a page to try</h1>
+<p>Behind this is only a photo of your software. The paper at the bottom right is real: click it, or press <b>J</b>.</p>
+<table><tr><td>Type</td><td>words, wherever you point</td></tr><tr><td>Drag</td><td>the pencil</td></tr><tr><td>Drag with the right button</td><td>rubs out</td></tr><tr><td>Colour pencil, click a land</td><td>coloured, up to its borders; then type its name</td></tr><tr><td>Esc</td><td>back to your work</td></tr></table>
+<p>Four pages are drawn already: turn back with ‹ to see them. Paper: <a class="night">light or night</a>. <a id="again">Start again</a></p></div>
+<div id="dock"><span class="bridge"></span>
+<button id="cornermap" title="Shift+J"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg>Draw on this map</button>
+<button id="corner" title="Sketchbook (J)" aria-label="Sketchbook"><span class="leaf"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" stroke-linecap="round" stroke-width="1.7"><path d="M2 5c5-3 8 2 13 0s8-2 12 0" stroke="#3b372f" stroke-opacity=".75"/><path d="M2 13c4-2 7 1 11 0" stroke="#3b372f" stroke-opacity=".55"/><path d="M19 12c5-3 12-1 13 4s-6 8-11 6-6-7-2-10z" stroke="#b8442f"/></svg></span></button></div>
+<section id="sheet" aria-label="Sketchbook">
+  <div id="view"><canvas id="base"></canvas><div id="words"></div><canvas id="live"></canvas></div>
+  <div id="stamp"></div>
+  <button class="grip" id="gmove" title="Move"><svg viewBox="0 0 14 14"><circle cx="4" cy="3" r="1.3"/><circle cx="10" cy="3" r="1.3"/><circle cx="4" cy="7" r="1.3"/><circle cx="10" cy="7" r="1.3"/><circle cx="4" cy="11" r="1.3"/><circle cx="10" cy="11" r="1.3"/></svg></button>
+  <button class="grip" id="gsize" title="Size"><svg viewBox="0 0 14 14"><path d="M12 3v9H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <button class="grip" id="gnext" title="What happens next? The same map again, to change a little">+</button>
+  <button class="grip" id="gplay" title="Flip through them"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z"/></svg></button>
+  <div id="mapmenu"></div>
+  <div id="tray"><div id="pens"></div>
+    <button class="tk" id="mapb" title="Put a map on the page"><svg viewBox="0 0 20 20"><path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2zM7 3v12M13 5v12"/></svg>Map</button>
+    <div id="pages"><button class="tk" id="prev" title="Page before (Page Up)"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button><button class="tk" id="num" title="All pages">1</button><button class="tk" id="next" title="Next page (Page Down)"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button><button class="tk" id="play" title="Flip through these pages"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z"/></svg></button></div>
+  </div>
+  <div id="edge" title="Drag: how wide. Double-click: the whole window, and back"></div>
+  <button id="ear" title="Put it away (Esc)" aria-label="Put the sketchbook away"></button>
+  <div id="say"></div>
+  <div id="book"></div>
+</section>
+<div id="menu"></div><div id="ghost"></div>
+<script>window.DATA=/*DATA*/;</script>
+<script>
+/*CODE*/
+</script>
+</body>
+</html>

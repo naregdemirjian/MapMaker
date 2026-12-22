@@ -1,4 +1,10 @@
-# Ideas and the plan (D660): a design, nothing built
+# Ideas: the sketchbook and the plan (D660, D661): designs, nothing built
+
+**Read part 2 first (at the end, D661): the sketchbook, for loose thoughts, words, doodles and borders. It is the one
+to build first.** Part 1 (D660) is the first draft, an organised Plan; the user found that it turns planning into a
+second job. What stays of it is in part 2, section 8.
+
+# Part 1: the first draft, an organised Plan (D660)
 
 The user's request (22 December 2026): "Also I need you to plan out and design a method for planning in the software.
 Maybe a new page or just page in the timeline studio. Because now if I get ideas and stuff while working j don't have
@@ -13,7 +19,7 @@ Pictures: `docs/research/ideas/` (made by its `make.py`; the 2× copies are not 
 | To keep a thought today you must… | What that costs |
 |---|---|
 | Make an event | It needs a name and a date at once; it shows on the timeline, counts as "to draw", and goes into presentations. A half thought becomes a fixed fact. |
-| Write in a country's, city's or person's notes | Only those things have notes; nothing for a time, a place on the map, a chapter, or the story as a whole. |
+| Write in the notes of a country, a city, a person or an event | Only things that exist already have notes; nothing for a time, a place on the map, a chapter, or the story as a whole. |
 | Keep it outside the app | Lost from the work: not where the map, the time and the story are. |
 
 There is no place for a loose thought: one that has no date yet, or only "after the war", or only "here, somewhere".
@@ -260,8 +266,264 @@ Story and List when those are built.
 
 ## 13. Checked and guessed
 
-Checked in the code: events always have a date, which can already be rough (circa, decade, century); only things
-(countries, cities, people), drawn map features and relations between things have a notes field; Ctrl+I is used only on the projects page, the
+Checked in the code: events always have a date, which can already be rough (circa, decade, century); things
+(countries, cities, people), events, drawn map features and relations between things have a notes field (events were
+missing here until D661); Ctrl+I is used only on the projects page, the
 plain I key only while giving land and in the flat tool. Projects can have their own calendars. Guessed: the number
 of steps; that reading times from words ("about 1259", "after the ceasefire") works well enough in practice (it is
 always shown, never applied silently); how many ideas a big project gathers.
+
+# Part 2: the second draft, a sketchbook (D661)
+
+The user (22 December 2026): "Make another draft, truly analyse everything, because planning starts to become more like
+a whole second thing when you start organising the plans and it's almost like the plans are it's own sort of mission or
+thing to accomplish. Sure it is good that we can have an organised plan … but there should also be a system for me to
+just write stuff down, and not only write stuff down but borders as well, and I can save those ideas that I have without
+affecting the actual project. A system, a tool, even a page, where whenever I have ideas, and I don't even want to think
+about the rest of my project, I can just do stuff, almost like doodling but with words and even borders and maps … find
+other sources and see how other people do it, and if no one does it try to find several dozen different things, merge
+them all into one really good and simple system that doesn't create any friction or barrier between me and my thoughts.
+A tool and place in the software that isn't it's own thing, but it can be accessed anywhere at anytime."
+
+**To try it**: `docs/research/ideas/second/try-it.html`, one page, opened in any browser: a photo of the software with a
+working sketchbook on it. Pictures: `docs/research/ideas/second-1-page.jpg` to `second-7-only-when-wanted.jpg`.
+
+## 1. The design in short
+
+**A sketchbook lies at the bottom-right corner of every room. Press J, and paper slides over the work with the cursor
+already in it. Esc puts it away.** Four things to know:
+
+| | |
+|---|---|
+| **Type** | words, wherever you point |
+| **Drag** | the pencil |
+| **Drag with the right button** | rubs out |
+| **Esc** | back to the work |
+
+On a map a line is a border: rub one out and two countries are one, draw one and a country is two. A coloured pencil's
+click colours a land up to its borders; typing then names it. Nothing is ever asked: no title, no kind, no date, no
+folder, no saving. Nothing on the paper touches the project.
+
+## 2. Why the first draft became a job
+
+It copied how work is managed (tickets, columns, states) onto thoughts. A study of 533 scraps of information kept by 27
+people says what happens then: "Starting in Outlook forces me to make a type assignment, assign a category, set a
+deadline, and more; that takes too much work!"; "I would like to have time to organize what I've captured, but this
+never happens."
+
+| Barrier between a thought and the page | The first draft | The sketchbook |
+|---|---|---|
+| Getting there | Ctrl+I, a box | J, or a click on the paper in the corner; the cursor waits |
+| Demands before the first mark | kind, time, place, chapter, about, tags, star (all optional, all shown) | none, and none shown |
+| Choosing a tool | a sketch was a mode of its own | typing writes, dragging draws, the right button rubs: nothing to choose |
+| Fear of a mess, or of spoiling the project | rows and columns ask for tidy sentences | pencil on paper; it cannot touch the project |
+| Filing, and guilt about what is not filed | five states, "new" counted, columns to sort into | pages in the order they were made; no counts, no badges |
+| Getting back to work | Enter, close | Esc |
+| Finding it again | filters | the pages as pictures; the software's own Find reads their words |
+
+## 3. How it works
+
+**Opening.** J (Ctrl+J also while typing in a box), or the paper peeping out at the bottom right of every room, of the
+start window (before any project is open) and, by key, of a running presentation, which waits. It slides over the right
+part of the window; its left edge sets how wide; the work beside it stays usable and is not resized. It stays until put
+away: Esc, J's own Ctrl+J, or its folded corner, which is where the paper lay. Within half an hour it opens as it was
+left, the cursor under the last words; later on an empty page, last time's one page back.
+
+**This map (Shift+J, or the small paper beside the corner).** The map in view turns into a pencil drawing at the same
+place and size: coasts, the borders of the date shown, mountains shaded in pencil, rivers, faint names. Ready for
+borders at once (picture 2).
+
+**Writing.** Anywhere: where the cursor is, or where the pointer is. Words move, grow and take a colour like anything else.
+
+**Drawing.** Graphite, six colours, a rubber, lying at the foot of the page; they sink while the hand is at work. No
+widths, no settings. Resting at the end of a line gives it an arrowhead. What is drawn touching is one drawing: it moves
+in one piece, with the words and colours inside it.
+
+**Borders and colours** (picture 3). All lines are walls: coasts, borders, the user's own. A coloured pencil's click fills
+what is closed in, on a map or on the bare page (a flag, a ship, a bubble round some words). Rub out a border and the
+colour flows into both; draw one and it stops there. The old country's name goes when the user writes a name in the land.
+
+**What happens next** (picture 4). "+" beside a map puts the same map again beside it, or, for the map that fills the
+window, on the next page, to change a little. ‹ › turn between them; a play button runs them like a flip-book.
+
+**Other maps.** The Map button: this map, its coasts only, the whole Earth, an empty sea (where a closed line becomes
+land). Every kind of map the software has can be put on a page, a planet's or a city's too.
+
+**Pages.** There is always an empty one at the end; no button for a new one. Each bears, faintly, when and where it was
+made ("19 December, 22:10 · History · 4 March 2031"); a click there takes the software back to that room and date. The
+page number shows all pages as pictures. Pictures and text can be pasted. A page can be saved as a picture.
+
+**One book for everything**, kept beside the projects, in none of them: sharing a project never shares the doodles, and
+an idea need not know yet which project it belongs to.
+
+**Look** (picture 6). A sheet of paper in the software's dark frame; a neat pencil hand (Klee One, a free typeface, the
+best read of 11 tried); lines with a pencil's grain; lands in slanting strokes of coloured pencil. Light paper, or night
+paper. Rough on purpose: in a study, 54 architects preferred sketchy drawings for early drafts.
+
+## 4. Small rules, found by using it
+
+Most were faults in the try-out page first.
+
+- Rubbing out a border leaves its neighbours whole where they meet. (At first the colour ran out over half of Europe.)
+- A line drawn a little past a coast ends on it; one that stops just short reaches it.
+- Resting at the end of a border does not make it an arrow: on a map a line from edge to edge is a border.
+- The handles to move things come only when the pointer rests on a thing, and the right button rubs even on a handle.
+- The same colour clicked again takes nothing away; the right button does ("Take the colour off").
+- "+" on a map that fills the window does not shrink it: it goes on to the next page.
+- Hints are written in pencil on the paper, one line, each shown twice at most.
+- A letter typed is never lost, wherever the pointer is.
+
+## 5. Forty moments
+
+| The moment | What the hand does |
+|---|---|
+| **While working** | |
+| A line for the narrator, in the middle of drawing a border | J, type, Esc |
+| "Too slow here", on the timeline | J, type, Esc; the page says Timeline, 2033 |
+| Two thoughts at once | type, click further down, type |
+| One word that means nothing yet | the same; nothing complains |
+| An idea while the story plays | J: it waits; Esc: it goes on |
+| An idea before any project is open, or for another film | the paper is on the start window too |
+| The thought grows | pull the paper's edge |
+| The telephone rings half-way | leave it: it is kept |
+| **Borders** | |
+| What if these two join? | Shift+J, rub out the border |
+| What if it breaks in two? | draw a line |
+| Who holds what? | a colour, click, click, click |
+| A new country on this coast | a line from coast to coast, a click, its name |
+| The army's way | a line, rest: an arrow |
+| And then? | + |
+| Three ways the war could end | the map three times on a page |
+| No, not that | Ctrl+Z, or rub |
+| The borders of 1259 | go to 1259, Shift+J: the map shown is the map drawn on |
+| On a planet of my own; a city's walls; spheres among the stars | the same: the map in view |
+| **A world that is not there yet** | |
+| A continent from nothing | Map, An empty sea; a closed line is land |
+| Its countries | lines, colours, names |
+| An island chain in the margin | draw it there |
+| It is good: now for real | "Trace this map" (section 8) |
+| **Thinking** | |
+| This leads to that | an arrow between the words |
+| These belong together | a loop round them; colour it |
+| Roughly in this order | a line with ticks, years under it |
+| Their flag | draw it, colour its fields |
+| A picture from the web | paste it, draw on it |
+| The big thought | pull its corner: bigger |
+| This over there | rest the pointer, drag the dots; several: a loop with Shift |
+| Just scribbling | an ugly page costs nothing |
+| **Coming back** | |
+| The next morning | an empty page; last night's is one back |
+| Where was that about the ice? | the pages as pictures, or Find |
+| What was I looking at then? | click the page's date |
+| Building from a sketch | leave it open at the side |
+| Three hundred pages later | pictures by month; Find |
+| **Making it real (never needed)** | |
+| This belongs on Greece | drag the words off the paper onto Greece: a note there |
+| This is an event | right click, Make it an event |
+| This land, exactly | right click, Make this land in History |
+| Show it to a friend | save the page as a picture |
+| Give the project to a friend | the book stays home |
+
+## 6. Where it comes from: 47 things looked at
+
+Read in the original: 10 (marked •, the first named in its row). The others only through search summaries, so their
+details are less certain. **None found does all of it**: Felt draws on maps but fills nothing up to a drawn border;
+MapChart colours only whole countries; Paint has the line and the bucket, but no words to move, and lies outside the
+software; OneNote and Scapple have no maps.
+
+| Looked at | Taken | Left |
+|---|---|---|
+| • [Information Scraps](https://people.csail.mit.edu/msbernst/papers/TOIS-final-with-refs.pdf), a study (2008) | nothing asked first; one stream in order; words and drawings together | sorting later: it "never happens" |
+| • [Muse](https://www.inkandswitch.com/muse/), Ink & Switch | "No chrome"; ink everywhere; no modes ("users forgot what mode they were in") | no typing at first ("a huge missing capability") |
+| • [Capstone](https://www.inkandswitch.com/capstone/), Ink & Switch | "collect raw material, then think about it" | the tool palette ("clumsy and error-prone") |
+| • [Formality on demand](https://www.inkandswitch.com/ink/notes/formality-on-demand/); [Shipman and Marshall](https://researchr.org/publication/ShipmanM99) (1999) | structure only when wanted | "premature formality" |
+| • [Daily notes](https://maggieappleton.com/daily-notes), Maggie Appleton | "an open text input as fast as possible"; pages not named | |
+| • [mymind](https://mymind.com/the-folder-is-dead-a-letter-from-our-founders) | no folders | sorting by machine |
+| • [Stevenson](https://en.wikisource.org/wiki/Essays_in_the_Art_of_Writing/My_First_Book:_'Treasure_Island') on Treasure Island | the map drawn first, the story out of it ("the map was the most of the plot") | |
+| • [Storyboarder](https://wonderunit.com/storyboarder/) | few tools, on purpose | |
+| • [RimWorld's plans](https://www.rimworldwiki.com/wiki/Plan); [Factorio's ghosts](https://wiki.factorio.com/Ghost); [Prison Architect](https://www.gamepressure.com/prisonarchitect/planning/z251ff) | drawing that does nothing, over the real map | |
+| • [Felt](https://help.felt.com/annotations/annotations) | pencil, words and arrows on a map | some 14 tools |
+| [Quick Note](https://support.apple.com/guide/notes/apdf028f7034), Apple | a corner of the screen; the way back to the place | |
+| [SideNotes](https://apptorium.com/sidenotes) | slides in from the side | |
+| [Tot](https://apps.apple.com/gb/app/tot/id1491071483?mt=12) | no tags, no folders | only seven pages |
+| [Drafts](https://docs.getdrafts.com/docs/editor/new-drafts-and-pinning) | after a while away, an empty page | the inbox |
+| [Heynote](https://github.com/heyman/heynote) | one place, always there | |
+| [Scrivener's Scratch Pad](https://www.literatureandlatte.com/blog/5-ways-to-record-notes-in-your-scrivener-project) | belongs to no project, open without one | a plain list |
+| [Scapple](https://www.literatureandlatte.com/scapple/overview); [OneNote](https://support.microsoft.com/en-us/OneNote/take-and-format-notes) | click anywhere and type | |
+| [Obsidian Canvas](https://obsidian.md/canvas); [Milanote](https://milanote.com/product/note-taking); [Freeform](https://thesweetsetup.com/infinite-canvas-app-roundup-comparing-miro-freeform-obsidian-canvas/) | words, pictures, arrows side by side | cards and boxes; a canvas without end to get lost on |
+| [Kinopio](https://about.kinopio.club/about) | click and write; friendly | |
+| [Excalidraw](https://github.com/excalidraw/excalidraw/); [Paper](https://www.engadget.com/2015/09/21/the-making-of-fiftythrees-beloved-paper-app-for-the-iphone/) by FiftyThree | a hand-drawn look; no widths, no settings | |
+| [Flipnote Studio](https://en.wikipedia.org/wiki/Flipnote_Studio) | the flip-book | |
+| [Procreate's QuickShape](https://help.procreate.com/procreate/handbook/guides/quickshape) | rest at a line's end | shapes made neat |
+| [Clip Studio](https://tips.clip-studio.com/en-us/articles/591) | filling in spite of small gaps | |
+| [PureRef](https://www.pureref.com/handbook/features/) | nothing on it but one's own things; paste | |
+| [Ableton's Session View](https://ableton.com/en/classroom/support/first-steps-ableton-live/lesson-session-view) | ideas beside the piece, not in it | |
+| [InDesign's pasteboard](https://creativepro.com/pasteboard-primer); [Blender's Annotate](https://docs.blender.org/manual/en/2.93/interface/annotate_tool.html) | scraps where the work is; one pencil in every editor | |
+| [Architects' yellow trace](https://archinect.com/forum/thread/97348/yellow-trace-paper-whats-the-dealio); [Morpholio Trace](https://apps.apple.com/app/id547274918) | thin paper laid over the real drawing; it "always looks like a work in progress" | layers to manage |
+| MapChart; [blank maps for alternate history](https://www.alternatehistory.com/forum/threads/a-blank-map-thread.25312/), in Paint | click a country, it is coloured; the line and the bucket | whole countries only |
+| [Phantom Hourglass](https://www.nintendolife.com/news/2021/04/feature_zelda_phantom_hourglass_is_secretly_one_of_the_best_zeldas); [Etrian Odyssey](https://retronauts.com/article/611/etrian-odyssey-v-a-diy-tribute-to-the-art-of-game-mapping) | writing on the map itself is a pleasure | drawing everything by hand |
+| [Civilization's map tacks](https://forums.civfanatics.com/threads/map-tacks.621873) | | a real map "perpetually covered in pins" |
+| [Buxton](https://cspages.ucalgary.ca/~saul/wiki/uploads/SketchingLectures/sketching-whatisasketch.pdf) on sketches; [54 architects](https://www.chi1996.chistatic.hosting.acm.org/proceedings/papers/Schumann/chi96fi.html) (1996) | quick, cheap, plentiful, thrown away; rough looks for early drafts | |
+| Two studies: [doodling](https://bps.org.uk/research-digest/what-does-doodle-do-it-boosts-your-memory-and-concentration) (29 % more recalled, only 40 people); [unfinished goals](https://pubmed.ncbi.nlm.nih.gov/21688924/) | writing it down frees the head | |
+| [Tesler](https://en.wikipedia.org/wiki/Larry_Tesler) on modes; the [collector's fallacy](https://zettelkasten.de/posts/collectors-fallacy/) | no modes; it shows one's own marks, not a collection | |
+
+## 7. New in it, not asked for
+
+1. The map in view turns into a pencil drawing at its place, mountains and all.
+2. Borders as pencil lines: rub one out, two lands are one.
+3. A land's old name makes way for the one written in it.
+4. "+" and the flip-book: history sketched as "and then?".
+5. An empty sea where a closed line is land.
+6. Colour in anything closed: flags, ships, bubbles.
+7. What touches moves together.
+8. Pages know the room and the date, and lead back there.
+9. The paper is there before a project is open, and while a presentation runs.
+10. Words dragged off the paper stick to the map as a note.
+11. The sketch as tracing paper under the real tools.
+
+## 8. Only when wanted: the way into the project, and what stays of the first draft
+
+On a right click, never offered by itself (picture 7): **Make it an event** (the event window opens with the words in
+it, at the page's date), **Stick it on something** (or drag the words onto it: a note there), **Make this land in
+History** (the land drawn, along its own borders, waiting for a name and a date), **Trace this map** (the drawing lies
+faintly under History or Map Studio while the real borders are drawn). The page keeps its sketch.
+
+The first draft's **organised Plan waits**: use the sketchbook for some weeks, then see whether it is missed. If it is, it
+comes back smaller: the story's chapters with their events and, in pencil, events not decided yet, filled by dragging from
+the pages. Without kinds, states, filters and counts. Notes stuck on things come with the sketchbook already.
+
+## 9. Left out on purpose
+
+Titles, folders, tags, kinds, states, reminders, badges, search filters; pencil widths and settings; layers; an endless
+canvas; neat shapes; anything the software writes, sorts or suggests by itself; the pages in exports or in a shared
+project; a mode for drawing and one for writing.
+
+## 10. For building (a guess: 8 to 12 steps)
+
+1. The paper in every room: corner, J, Esc, width, pages, words; kept beside the projects, saved as one types.
+2. Pencils, rubber, colours in closed shapes; moving and sizing; undo of its own.
+3. Maps on the page: This map in place, coasts, the Earth, an empty sea; borders rubbed out and drawn; names.
+4. "+" and the flip-book; all pages; Find; pasted pictures; saving a page as a picture.
+5. The way into the project: note, event, land, tracing.
+
+To be checked when it is built: the software's status line and the timeline's right end must make room for the corner;
+maps without borders (a globe, a galaxy) as a faded picture to draw on; two windows open at once must not overwrite each
+other's pages; the right button moves the map elsewhere in the software and rubs here.
+
+## 11. Decisions for the user (recommendation first)
+
+1. **Build the sketchbook first**, and let the organised Plan wait? (Yes.)
+2. **One book for everything**, or one for each project? (One: a page remembers the project it was made in.)
+3. **Light paper or night paper** to begin with? (Light; the other is one click away. Try both.)
+4. **Does the right button feel right** as a rubber? (Try it; else the rubber in the tray only.)
+
+## 12. Checked and guessed
+
+Checked by using the try-out page with a mouse and a keyboard driven in the test browser (41 checks, all as promised):
+words typed straight after J arrive whole; drawing, arrows, rubbing out, filling, naming, undo, moving in one piece,
+loops, pasting, pages, the flip-book, a note on the right country; the drawn map lies exactly on the real one. Without a
+graphics card the big map is drawn in 0.4 s, a click colours a land in 0.2 s, rubbing takes 0.04 s a step. In the
+try-out page the software behind the paper is a photo, and "Make it an event", "Make this land" and "Trace this map" only
+say what they would do. Not checked: how it feels to the user; a book of hundreds of pages; planets', cities' and star
+maps as drawings. Guessed: the number of steps; that half an hour is the right pause; that a small paper in the corner is
+noticed and does not disturb.
