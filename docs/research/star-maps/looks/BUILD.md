@@ -44,13 +44,16 @@ One sub-session a step, one after another. The state of each is kept in the tabl
 
 ## Rules that bind every step
 
-- **A kept map never changes.** `storedLook` (`src/star-look/look.ts`) leaves the theme out when it is `DEFAULT_THEME`,
-  and `createStarMap` writes no look at all (a map's look is `settings.look` of its space). So "no theme" must go on
-  meaning `deep-field` for ever: keep `DEFAULT_THEME` as it is for reading, add a second constant for new maps, and have
-  `createStarMap` write that theme into the new map. The second constant stays `deep-field` until L5 has made every
-  way of drawing a map work in Deep space; L5 switches it.
-- **Today's ten themes draw exactly as now.** Every new chooser below gets today's drawing as its value in `BASE`, and a
-  test compares a picture of a classic theme before and after the groundwork.
+- **A kept map never changes.** `storedLook` (`src/star-look/look.ts`) leaves the theme out when it is `DEFAULT_THEME`
+  (a map's look is `settings.look` of its space). So "no theme" must go on meaning `deep-field` for ever: `DEFAULT_THEME`
+  is for reading and never changes. Built in L1 (D6004): `NEW_MAP_THEME` (`themes.ts`) is the theme of new maps, and
+  `createStarMap` writes `newMapLook()` into the new map (nothing while the two are the same). It stays `deep-field`
+  until L5 has made every way of drawing a map work in Deep space; **L5 switches it by changing that one constant**.
+- **Today's ten themes draw exactly as now.** Every chooser has today's drawing as its value in `BASE`. Their values
+  are pinned (`test/star-look-classic.json`, checked by `test/star-look-drawings.test.ts`): a step may add settings to
+  a classic theme and may never change a pinned one. A step that touches a shared drawing routine proves it in
+  pictures: `trial/before-after.e2e.ts.txt` before and after, `trial/compare.py` (L1: largest difference 0). The
+  pictures are compared between two builds, not against stored ones: typefaces differ between computers.
 - **The passes still stack to the full picture** (`STAR_PASSES`, `export-driver.ts`, the check in `e2e/star-map.e2e.ts`).
   Light does not stack by itself; see "Layers" below.
 - **Both views** (flat, 3D), shots, exports, posters at any size, small pictures: a step is not done until each is
@@ -70,6 +73,25 @@ stored form need no change. New settings of the choice kind pick the drawing; th
 | `territory.kind` | `glow` (today) · `light` · `wash` · `flat` · `hatch` | `star-borders.ts` |
 | `routes.kind` | `lines` (today) · `diagram` | `star-routes.ts` |
 | `frame.kind` | `none` (today) · `atlas` · `chart` · `display` | new: frame, title, key, compass rose, header |
+
+**Built (L1, D6004).** The five settings are in `fields.ts` with one option each; `DRAWINGS` there names the classic
+drawing of each part. A renderer asks `look.kind('space')` (and so on); each place is a `switch` with the classic
+drawing as its `default`:
+
+| Part | Where the switch is | The classic drawing |
+|---|---|---|
+| space | `StarMapRenderer.drawSpace` (`star-map-renderer.ts`; flat and 3D both go through it) | `StarBackdrop.draw` |
+| stars | `drawStars` (`stars.ts`; the stalks go through it too: a new drawing must draw or pass on the part `stalks`) | `drawStarDots` |
+| territory | `StarBorderPainter.drawFills` and `drawLines` (`star-borders.ts`; `drawFillsMoving` and `drawLinesMoving` call these) | `fillsGlow`, `linesGlow` |
+| routes | `drawRoutes` (`star-routes.ts`) | `drawRouteLines` |
+| frame | `drawFrame` (`star-routes.ts`), called just before `drawFurniture` in the `legend` pass, with the same facts | nothing |
+
+To add a drawing: one more option of the setting, one more `case`, its own settings with `when: ['<part>.kind', [...]]`,
+and the part's name in the list `choosers` of `e2e/star-map.e2e.ts` (the chooser then shows). Mind in the renderer:
+the fills' buffer is laid with `Math.max(0.3, territory.fill)` (`star-map-renderer.ts`, pass `fills`), which is the
+glow drawing's own; `territory.kind` is a setting of the whole map, not of one power. A theme's family is
+`Theme.family` (the last argument of `theme()` in `themes.ts`); `galleryGroups` (`look.ts`) orders the gallery, whose
+headings (`h3.theme-family`) have no styling of their own yet: L2, the first template, gives them one.
 
 A chooser is a setting like any other (type `pick`), so the user can mix: an Atlas with stars as lights. A value is
 offered only once its drawing exists, and a chooser with a single value is not shown. Each drawing's own settings are
@@ -229,8 +251,9 @@ nebula's name was written by the trial (and is missing in 3D), today's table und
 
 ## 8. Tests, step by step
 
-- Groundwork: each classic theme resolves to today's drawings; a map with no stored look is `deep-field`; a new map
-  stores the new theme; one classic picture unchanged.
+- Groundwork (done, `test/star-look-drawings.test.ts`): each classic theme resolves to today's drawings and to its
+  pinned values; a map with no stored look is `deep-field`; a new map stores the new theme; the gallery's order;
+  all ten classic pictures and three in 3D unchanged (compared once, between the two builds).
 - Deep space: the pure parts in `test/` (the light's fall-off, the star's brightness curve, `as_layer` exact in 8 bits);
   in `e2e/star-map.e2e.ts`: a new map opens in it, the passes stack, a lost card is survived, a classic map is as before.
 - Every step: pictures at 1,916 × 1,118, today beside the new, into this folder.
@@ -246,3 +269,7 @@ drawn into (`EXT_color_buffer_float`, half floats too) and read smoothly; pictur
 2,048; 32 pictures to a program (keep to 16, D437). **It is slow**: one full screen at 1,916 × 1,118 with a hundred
 lookups a point takes 1.7 seconds. So wait for the resting frame before photographing, give the tests time, and never
 read speed off it: the frame-time readout is for the user's computer.
+
+**Two runs agree only with fixed ids**: a region's clouds are arranged by its id, and ids are drawn by chance. The
+scratch test `trial/before-after.e2e.ts.txt` replaces `crypto.getRandomValues` in the page before it makes the map;
+then two runs of one build give the same pictures point for point, on the flat map and in 3D.

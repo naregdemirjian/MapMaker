@@ -106,3 +106,43 @@ wavy layer does not. A nebula as a filled outline: looks pasted on; it must thin
 
 **Not known.** Speed on a real graphics card (the test browser has none); the cost of the dust in 3D; maps of
 thousands of stars. The four template sketches are drawn by script, not by the app.
+
+## D6004 (22 December 2026): the looks' overhaul, step L1: a look chooses its drawings; the ten classic looks pinned
+
+**Why.** The overhaul (D6003) adds looks that are different drawings. Until now a look was one drawing with other
+values. This step makes the room and changes nothing that is seen.
+
+**What.**
+- **Five choosers**, ordinary settings of a look (`fields.ts`, `DRAWINGS`): `space.kind` plain, `stars.kind` dots,
+  `territory.kind` glow, `routes.kind` lines, `frame.kind` none. Each has today's drawing as its only value; `BASE`
+  holds them, so all ten shipped themes do. `Look.kind(part)` answers, and a look that names none (a theme from
+  before) gets today's drawing.
+- **Asked where each drawing starts**, as a `switch` whose only case is today's drawing, moved whole into a routine
+  of its own: space in `StarMapRenderer.drawSpace` (flat and 3D), stars in `drawStars` (now `drawStarDots`),
+  territory in `StarBorderPainter.drawFills` and `drawLines` (`fillsGlow`, `linesGlow`; the moving ones go through
+  them), routes in `drawRoutes` (`drawRouteLines`), the frame in a new `drawFrame`, called just before the
+  furniture in the `legend` pass (it draws nothing yet).
+- **A chooser with a single value is not shown** (`fieldOffered`): not in the Style panel, not in a shot's list.
+- **A theme has a family**: the ten are `classic`; a theme of the user's own has none. `galleryGroups` lists
+  templates first, then "Classic looks", then "Your themes"; with no template it is one list without headings.
+- **New maps**: `NEW_MAP_THEME` beside `DEFAULT_THEME` (still `deep-field`). `createStarMap` writes
+  `newMapLook()` into the new map: nothing while the two are the same, else the theme's name. `DEFAULT_THEME` is
+  marked never to change. `createStarMap` also takes a `theme` (used by the test).
+**Chosen where the notes were silent.** The territory's chooser is for the whole map, not for one power (two
+drawings of territory side by side would not meet at a border); the frame belongs to the `legend` pass; the pin
+is a file of values, not a stored picture (typefaces differ between computers, values do not).
+**Measured.**
+- **The pin**: `test/star-look-classic.json`, taken from the code before any change: every value of the ten
+  themes (170 each), their kinds of star and of route, their palette. `test/star-look-drawings.test.ts` fails if
+  a pinned value changes or goes; a new setting may be added.
+- **Pictures, before and after**, in the test browser at 1,916 × 1,118: one map (three powers, two routes, a
+  nebula, a rift) in each of the ten looks on the flat map, and Deep Field, Old Chart and Command Display in 3D;
+  each both drawn through the renderer and photographed from the screen (26 pictures). **Largest difference: 0**
+  (no point differs). Two takes of the old code also differ by 0, once ids are fixed: a region's clouds are
+  arranged by its id, and with chance ids two takes differed in 45,000 points. The sheet:
+  `docs/research/star-maps/looks/L1-classic-before-after.jpg`; the tools: `trial/before-after.e2e.ts.txt`,
+  `trial/compare.py`.
+- Type check clean; `npm test` 1,803 of 1,803; build; `e2e/star-map.e2e.ts` 20 of 20 steps (with two new checks:
+  no chooser shown, no heading in the gallery).
+**Changed in an older test.** `test/star-look.test.ts` asked every list setting for two choices; a chooser may now
+hold one. Shared file touched: `src/domain/commands.ts` (three lines in `createStarMap`).

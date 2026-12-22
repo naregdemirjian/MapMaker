@@ -17,7 +17,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 
   | Step | What | State |
   |---|---|---|
-  | L1 | Groundwork: a look chooses its drawings; the classic looks pinned | to do |
+  | L1 | Groundwork: a look chooses its drawings; the classic looks pinned | done (D6004): nothing seen changes; pictures before and after differ by 0 |
   | L2 | Deep space on the flat map | to do |
   | L3 | Deep space adjustable in depth; moods | to do |
   | L4 | Deep space in 3D | to do |
@@ -90,3 +90,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   folder). A map in the default look stores no theme: never change what `DEFAULT_THEME` means for reading.
   `setLook` throws on a setting it does not know or a value it cannot take, and the store does not pass that on to
   the caller: a test that sets a look must read the look back.
+- **A look's drawings (D6004)**: `Look.kind('space' | 'stars' | 'territory' | 'routes' | 'frame')` is asked where each
+  drawing starts (`drawSpace`, `drawStars`, `drawFills` and `drawLines`, `drawRoutes`, `drawFrame`). A new drawing: one
+  more option of the part's `.kind` setting in `fields.ts`, one more `case`. The classic drawing stays the `default`.
+- **The ten classic looks are pinned** (`test/star-look-classic.json`): add settings to them freely, never change a
+  pinned value. To prove a step leaves them as they were: `looks/trial/before-after.e2e.ts.txt` (it fixes the ids:
+  a region's clouds are arranged by its id, so two runs with chance ids never agree).
