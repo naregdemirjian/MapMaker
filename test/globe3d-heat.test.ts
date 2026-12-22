@@ -127,7 +127,7 @@ test('the scene\'s program reckons the glow with the same numbers (D1008)', () =
   // The more of the rock is melt (its picture's paint: all of it at the Planet Studio's mark for molten rock), the
   // less it has of rough rock's matt reflection; before the map is laid over it, which stays lit.
   assert.equal(PAINT_FROM + PAINT_SPAN, MOLTEN_FROM);
-  const takes = 'albedo = mix(albedo, u_heatRock * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));';
+  const takes = 'albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));';
   assert.ok(src.includes(takes) && src.indexOf(takes) < src.indexOf('vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));'));
   // The eye's meter is told less of glowing ground's light, by the glow's share of a dot's: the eye opens to the
   // glow as to a day (the frame's `seen`: light.ts glowSeen), not as to the dark (DARK_BELOW).
@@ -136,9 +136,12 @@ test('the scene\'s program reckons the glow with the same numbers (D1008)', () =
   for (const s of [src, air]) assert.ok(s.includes('vec3 lit = (sR + sM) * under * (2.0 + 3.0 * above) / (4.0 + 3.0 * depthAll);'));
   // Molten ground is level: it takes the light, and glows, without the land's slopes.
   assert.ok(src.includes('muN = mix(muN, muS, smoothstep(0.9, 1.0, heat.g));') && src.indexOf('muN = mix(muN, muS') < src.indexOf('vec3 diffuse = albedo / PI'));
-  // Ground painted with glow reflects as dark rock, before the map is laid over it.
-  assert.ok(src.indexOf('albedo = mix(albedo, u_heatRock * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));') > 0);
-  assert.ok(src.indexOf('u_heatRock * heat.b') < src.indexOf('The map laid over the ground'));
+  // A world without air is bare grey rock all over: its picture is taken to that rock's hue, as bright as it was, and
+  // only there (u_heatRock's alpha); then ground painted with glow reflects as dark rock. Before the map is laid over it.
+  const grey = 'albedo = mix(albedo, u_heatRock.rgb * (dot(albedo, heatLum) / max(dot(u_heatRock.rgb, heatLum), 1e-6)), u_heatRock.a);';
+  assert.ok(src.includes(grey) && src.indexOf(grey) < src.indexOf('albedo = mix(albedo, u_heatRock.rgb * heat.b,'));
+  assert.ok(src.indexOf('albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));') > 0);
+  assert.ok(src.indexOf('u_heatRock.rgb * heat.b') < src.indexOf('The map laid over the ground'));
 });
 
 // ---------------------------------------------------------------- the ground's own day
@@ -220,7 +223,7 @@ const spec = (over: Partial<HeatSpec> = {}): HeatSpec => {
   return {
     W, H, months, lambda: Array.from({ length: 12 }, (_, m) => orbitAt((m + 0.5) / 12, 0, 0).lambda), thin: 0, locked: false, tilt: 0.4, starK: 5772,
     overheadW: 1e5, daySeconds: 86400, inertia: 60, hold: 1, paint: Float32Array.from({ length: W * H }, (_, i) => i / 8), shade: new Float32Array(W * H).fill(0.9),
-    rock: [0.02, 0.01, 0.004], mostK: 2100, ...over,
+    rock: [0.02, 0.01, 0.004], bare: 0, mostK: 2100, ...over,
   };
 };
 
@@ -260,7 +263,7 @@ test('the picture by place is the Planet Studio\'s months, blended by where the 
 test('the glow goes through the camera as the star\'s light does; the setting makes it stronger, or none (D1008)', () => {
   const own = (S: number, teffK: number) => inventedWorld({ name: 'Hot', R: 6000, tiltDeg: 0, dayHours: 30, yearDays: 20, au: 0.1, locked: false, pressureBar: 0, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: S * 0.01, teffK, S, seed: 3 } });
   const cam = lookAt([0, -30000, 0], [0, 0, 0], [0, 0, 1], 40), date = new Date('2026-06-21T12:00:00Z'), picture = {} as WebGLTexture;
-  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: true, rock: [0.02, 0.01, 0.004] as [number, number, number], mostK: 2200, strength: 1 };
+  const heat = { noonK: 2200, thin: 1, starK: 5772, turns: true, rock: [0.02, 0.01, 0.004] as [number, number, number], bare: 1, mostK: 2200, strength: 1 };
   const frame = (S: number, teffK: number, camera: 'eye' | 'true' | 'visible' | null, strength = 1, stops = 0) => makeFrame({
     W: 640, H: 360, cam, date, world: own(S, teffK), textures: { u_heat: picture, u_heatDay: picture }, heat: { ...heat, strength },
     ...(camera ? { light: { camera, S, stops, glare: 1, trueSky: false, stars: 1, lights: 1 } } : {}),
@@ -268,7 +271,7 @@ test('the glow goes through the camera as the star\'s light does; the setting ma
   // True brightness: the camera's gain, as on the star's light; a star as the Sun: no colour of its own.
   const t = frame(1111, 5772, 'true', 1, -8).heat!;
   for (const v of t.gain) assert.ok(Math.abs(v - 2 ** -8) < 1e-12);
-  assert.deepEqual([t.noonK, t.thin, t.starK, t.turns, t.rock], [2200, 1, 5772, true, heat.rock]);
+  assert.deepEqual([t.noonK, t.thin, t.starK, t.turns, t.rock, t.bare], [2200, 1, 5772, true, heat.rock, 1]);
   // As the eye: the eye's gain for the world's day; stronger by the setting.
   const e = frame(1111, 5772, 'eye').heat!, e8 = frame(1111, 5772, 'eye', 8).heat!;
   assert.ok(Math.abs(e.gain[1] - eyeGain(1111)) < 1e-12 && Math.abs(e8.gain[1] / e.gain[1] - 8) < 1e-9);
@@ -370,7 +373,10 @@ test('a tidally locked lava world: molten where the Planet Studio says molten, i
   // The same ground is painted as glowing rock in its picture, and reflects as dark rock on the globe instead.
   const painted = share(h.W, h.H, (i) => h.paint[i] > 0.99);
   assert.ok(Math.abs(painted - molten) < 0.03, `painted ${painted}`);
-  assert.ok(lum(h.rock) > 0.004 && lum(h.rock) < 0.03 && h.rock[0] > h.rock[1] && h.rock[1] > h.rock[2], `rock ${h.rock}`);
+  // (Dark, and of the airless rock's own grey, as all its ground: through the globe's land colours, the Earth's soils,
+  // it came out olive.)
+  assert.equal(h.bare, 1);
+  assert.ok(lum(h.rock) > 0.004 && lum(h.rock) < 0.03 && h.rock[0] >= h.rock[1] && h.rock[1] >= h.rock[2] && h.rock[0] < 1.1 * h.rock[2], `rock ${h.rock}`);
   for (let i = 0; i < h.shade.length; i++) assert.ok(h.shade[i] > 0.5 && h.shade[i] < 1.2);
   // Its far side: no light, nothing stored: cold and dark.
   assert.equal(groundK(0, h.thin, noon, 0, 0, h.starK), 0);
@@ -415,6 +421,11 @@ test('a lava world that turns: its days and nights as the Planet Studio tells th
   const day = dayCurve(turning.overheadW, 0, 0, turning.daySeconds, turning.inertia, turning.hold)!;
   // ("At the equator its days reach 1,921 degrees and its nights fall to 233.")
   assert.ok(Math.abs(day.max - 273.15 - 1921) < 10 && Math.abs(day.min - 273.15 - 233) < 10, `${day.max - 273.15}, ${day.min - 273.15}`);
+  // Its poles, where its star goes round half under the horizon, are baked by its light on the globe (the Studio's
+  // picture, its star a point, has cold rock there, or the edge of its glowing paint): dark rock as by a day's edge.
+  const pole = (j: number) => { let least = Infinity; for (let k = 0; k < HEAT_W; k++) least = Math.min(least, turning.paint[j * HEAT_W + k]); return least; };
+  assert.ok(pole(0) >= 0.1 && pole(HEAT_H - 1) >= 0.1, `the poles' rows: ${pole(0)}, ${pole(HEAT_H - 1)}`);
+  assert.ok(pole(HEAT_H / 2) > 0.99, 'molten at the equator, by the Studio\'s own word');
   // So its night side is dark but for the hour after sunset: by midnight the ground is under 550 degrees.
   const stored = storedHeat(turning, 0), equator = (DAY_ROWS - 1) / 2 * DAY_STEPS;
   assert.ok(stored[equator + DAY_STEPS * 0.75] > GLOW_FROM[0] && stored[equator] < GLOW_FROM[0]);

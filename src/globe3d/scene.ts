@@ -158,7 +158,7 @@ export interface FrameOptions {
    * under its star, what its glowing ground reflects, its hottest ground (K); and the look's strength for the glow
    * (1: true, 0: none). Ground glows in its own star's light only: not under a lamp, nor far out.
    */
-  heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; mostK: number; strength: number } | null;
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; bare: number; mostK: number; strength: number } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -372,7 +372,7 @@ export function makeFrame(o: FrameOptions): Frame {
     const k = (light ? gain : 1 / (Math.PI * Math.max(glowLight(o.heat.mostK), 1e-30))) * o.heat.strength;
     const seen = star && light?.camera === 'eye' ? adaptedColour(tint) : tint;
     heat = {
-      noonK: o.heat.noonK, thin: o.heat.thin, starK: o.heat.starK, turns: o.heat.turns && !!t.u_heatDay, rock: o.heat.rock,
+      noonK: o.heat.noonK, thin: o.heat.thin, starK: o.heat.starK, turns: o.heat.turns && !!t.u_heatDay, rock: o.heat.rock, bare: o.heat.bare,
       gain: [(k * seen[0]) / Math.max(tint[0], 1e-6), (k * seen[1]) / Math.max(tint[1], 1e-6), (k * seen[2]) / Math.max(tint[2], 1e-6)],
       // (The eye before glowing ground: light.ts glowSeen.)
       seen: glowSeen(S),

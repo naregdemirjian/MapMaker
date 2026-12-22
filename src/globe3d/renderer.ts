@@ -115,7 +115,7 @@ export interface Frame {
    * (K), whether it turns under its star (its stored heat counts); the camera's gain on the glow, with the look's
    * strength; what ground painted with glow reflects; what the eye takes the glow toward (light.ts glowSeen).
    */
-  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; seen: number };
+  heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; bare: number; seen: number };
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -665,8 +665,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const heat = f.heat;
     if (heat) {
       gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
-      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform3fv(u('u_heatRock'), heat.rock); gl.uniform1f(u('u_heatSeen'), heat.seen);
-    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform3f(u('u_heatRock'), 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); }
+      gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen);
+    } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); }
   }
 
   /** The size the scene is drawn at for a frame and a quality. */

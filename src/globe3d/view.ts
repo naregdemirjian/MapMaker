@@ -338,7 +338,7 @@ export class GlobeView {
         on.day = day;
       }
     }
-    return { noonK: noonK(h), thin: h.thin, starK: h.starK, turns, rock: h.rock, mostK: h.mostK, strength: this.settings.heatGlow };
+    return { noonK: noonK(h), thin: h.thin, starK: h.starK, turns, rock: h.rock, bare: h.bare, mostK: h.mostK, strength: this.settings.heatGlow };
   }
 
   /** (D1007) The kind of world shown: which of the scene's programs draws it (as `sceneOf` says of its frames). */

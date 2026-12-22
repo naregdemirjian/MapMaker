@@ -11,7 +11,7 @@ import { cycleAt, dayCycles, dayShare, groundInertia } from '../planet/climate/d
 import { orbitAt, sunlightOf } from '../planet/climate/insolation.ts';
 import { meshAt } from '../planet/mesh/icosphere.ts';
 import { rasterize } from '../planet/mesh/transfer.ts';
-import { BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
+import { AIRLESS_ROCK, BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
 import { CRUST } from '../planet/tectonics/plates.ts';
 import { GLOW_FROM, noonK, takenAt, type HeatSpec } from '../globe3d/heat.ts';
 import { globeLand } from './globe-paint.ts';
@@ -30,7 +30,8 @@ export const PAINT_FROM = 650, PAINT_SPAN = 450;
  * bakes (a lava world's star is 18 degrees wide: the ground under its setting half is at 700 degrees). Lit by the
  * star's rim it showed as a pale band beside the glowing rock. Such ground reflects as baked rock too, by the
  * temperature the globe gives it: darker from this (degrees C) on, as the Studio's own rock is (biomes.ts ROCK: about
- * half way by 250 degrees, nine tenths by 450), wholly by PAINT_FROM.
+ * half way by 250 degrees, nine tenths by 450), wholly by PAINT_FROM. The same about the poles of one that turns,
+ * where its star goes round half under the horizon.
  */
 export const BAKED_FROM = 100;
 const SUN_KM = 695700, AU_KM = 149597870.7;
@@ -101,25 +102,33 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
     // (The Studio shades the colour's bytes; in light that is about its square.)
     shade[c] = (tone + (1 - tone) * g) ** 2;
   }
-  // The rock itself: the Studio's rock at the start of its glow, as dark as its bare rock under this air, made the
-  // globe's as the rest of the planet's land is (globe-paint.ts).
-  const at = rockColour(PAINT_FROM), bare = sea ? bareRockColour(p) : BIOME.barren.colour;
-  const bytes = globeLand(...(at.map((v, k) => Math.round((v * bare[k]) / BIOME.barren.colour[k])) as [number, number, number]));
+  // The rock itself: the Studio's rock at the start of its glow, under this air, as the globe paints land
+  // (globe-paint.ts). Without air it is as dark, and grey as that rock is: the globe's land colours are fitted to the
+  // Earth's soils, and made it olive, sand beside the glowing ground. (So is all the ground of such a planet: `bare`.)
+  const at = rockColour(PAINT_FROM), under = sea ? bareRockColour(p) : BIOME.barren.colour;
+  const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const painted = globeLand(...(at.map((v, k) => Math.round((v * under[k]) / BIOME.barren.colour[k])) as [number, number, number])).map(linear);
+  const airless = (BIOME.barren.colour[0] - under[0]) / (BIOME.barren.colour[0] - AIRLESS_ROCK[0]), grey = AIRLESS_ROCK.map(linear);
+  const rock = painted.map((v, k) => v + ((grey[k] * lum(painted)) / lum(grey) - v) * airless) as [number, number, number];
   const paintBy = rasterize(mesh, paint, HEAT_W, HEAT_H), shadeBy = rasterize(mesh, shade, HEAT_W, HEAT_H);
-  if (locked) {
-    // (One face to its star: the ground's temperature on the globe never changes by place. Its star over longitude
-    // 0 on the equator, as the globe draws it: worlds.ts.)
+  if (locked || turning) {
+    // The hottest the globe itself makes the ground: by place where the planet keeps one face to its star (over
+    // longitude 0 on the equator, as the globe draws it: worlds.ts); by latitude, at noon of its midsummer, where it
+    // turns: there only about a pole where its star never rises whole. Everywhere else the Studio's figures are the
+    // globe's own.
     const rho = Math.asin(Math.min(1, (x.stars[0].radiusSun * SUN_KM) / (d.orbit.semiMajorAu * AU_KM)));
+    const lean = Math.asin(Math.abs(Math.sin((def.body.tiltDeg * Math.PI) / 180)));
     const tones = new Float32Array(n);
     for (let c = 0; c < n; c++) tones[c] = !crust ? 1 : crust[c] === CRUST.oceanic ? 0.76 : crust[c] === CRUST.arc ? 0.9 : 1.08;
     const toneBy = rasterize(mesh, tones, HEAT_W, HEAT_H);
-    for (let j = 0, i = 0; j < HEAT_H; j++) {
-      const lat = Math.PI / 2 - ((j + 0.5) / HEAT_H) * Math.PI;
-      for (let k = 0; k < HEAT_W; k++, i++) {
+    for (let j = 0; j < HEAT_H; j++) {
+      const lat = Math.PI / 2 - ((j + 0.5) / HEAT_H) * Math.PI, highest = Math.min(Math.PI / 2, Math.PI / 2 - Math.abs(lat) + lean);
+      if (!locked && highest >= rho) continue;
+      for (let k = 0, i = j * HEAT_W; k < HEAT_W; k++, i++) {
         const lon = ((k + 0.5) / HEAT_W) * 2 * Math.PI - Math.PI;
         let evened = 0;
         if (thin < 1) for (let m = 0; m < 12; m++) evened = Math.max(evened, months[m][i]);
-        const own = noon * takenAt(Math.asin(Math.cos(lat) * Math.cos(lon)), rho) ** 0.25;
+        const own = noon * takenAt(locked ? Math.asin(Math.cos(lat) * Math.cos(lon)) : highest, rho) ** 0.25;
         const hot = Math.min(starK, (1 - thin) * evened + thin * own) - 273.15;
         // (Up to a tenth of the paint: the scene's program takes the dark rock in over that much.)
         const g = Math.max(Math.max(0, Math.min(1, (hot - PAINT_FROM) / PAINT_SPAN)), 0.1 * Math.sqrt(Math.max(0, Math.min(1, (hot - BAKED_FROM) / (PAINT_FROM - BAKED_FROM)))));
@@ -130,6 +139,6 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
   return {
     W: HEAT_W, H: HEAT_H, months, lambda, thin, locked, tilt: (def.body.tiltDeg * Math.PI) / 180, starK,
     overheadW, daySeconds, inertia, hold, paint: paintBy, shade: shadeBy,
-    rock: [linear(bytes[0]), linear(bytes[1]), linear(bytes[2])], mostK,
+    rock, bare: airless, mostK,
   };
 }

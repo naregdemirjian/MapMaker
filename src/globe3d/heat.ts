@@ -221,6 +221,11 @@ export interface HeatSpec extends GroundDay {
    * shade by place (1: as `rock`; the crust's own shade, which the Studio's colours lose as the rock melts).
    */
   paint: Float32Array; shade: Float32Array; rock: Vec3;
+  /**
+   * How far all its ground is bare rock without air (1; 0 from the air of Mars on): its picture is then taken to
+   * that rock's own grey, as bright as it is painted.
+   */
+  bare: number;
   /** The hottest the ground gets anywhere, at any hour (K): under GLOW_FROM nothing of all this is drawn. */
   mostK: number;
 }

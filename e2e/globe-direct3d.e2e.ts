@@ -199,7 +199,7 @@ try {
       g.setHeat({
         W, H, months, lambda: months.map((_: Float32Array, m: number) => ((m + 0.5) / 12) * 2 * Math.PI), thin: 0.5, locked: false, tilt: 0.17, starK: 5772,
         overheadW: 30 * 1361 * 0.88, daySeconds: 24 * 3600, inertia: 60, hold: 1,
-        paint: new Float32Array(n).fill(1), shade: new Float32Array(n).fill(1), rock: [0.02, 0.01, 0.004], mostK: 1900,
+        paint: new Float32Array(n).fill(1), shade: new Float32Array(n).fill(1), rock: [0.02, 0.01, 0.004], bare: 1, mostK: 1900,
       });
       g.set({ heatGlow: 1 });
       // (Over the middle of its night: opposite the place its star stands over.)

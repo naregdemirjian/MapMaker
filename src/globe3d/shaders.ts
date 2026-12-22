@@ -258,9 +258,10 @@ uniform sampler2D u_ringTex;
 // u_heatDay, by the star's hour (across, from midnight) and latitude (down, from the north pole): the heat the ground
 // stored by day (K). u_heatK: the ground in balance under its star overhead (K), the share its own day has, its
 // star's face (K: no ground is hotter), 1 where the planet turns. u_heatGain: the camera's gain on the glow (with
-// the look's strength). u_heatRock: what ground painted with glow reflects.
+// the look's strength). u_heatRock: what ground painted with glow reflects; how far all the planet's ground is bare
+// rock without air (alpha).
 uniform sampler2D u_heat, u_heatDay;
-uniform vec4 u_heatK; uniform vec3 u_heatGain, u_heatRock; uniform float u_heatSeen;
+uniform vec4 u_heatK, u_heatRock; uniform vec3 u_heatGain; uniform float u_heatSeen;
 // The ground's glow in this pixel, as the camera takes it (for the eye's meter).
 vec3 g_glow = vec3(0.0);
 #endif
@@ -571,8 +572,12 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // rock's matt reflection: a liquid, and its fresh glassy crust, takes in the light that falls on it. (Its mirror
   // glint of its star, some twentieth of the light in one bright patch, is not drawn.) Before the map is laid over
   // it: a map drawn on the globe stays lit.
+  // (Without air all of its ground is bare grey rock. The globe's land colours are fitted to the Earth's soils and
+  // painted it olive: it takes that rock's own hue here, as bright as it was.)
   vec4 heat = textureLod(u_heat, uv, 0.0);
-  albedo = mix(albedo, u_heatRock * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));
+  const vec3 heatLum = vec3(0.2126, 0.7152, 0.0722);
+  albedo = mix(albedo, u_heatRock.rgb * (dot(albedo, heatLum) / max(dot(u_heatRock.rgb, heatLum), 1e-6)), u_heatRock.a);
+  albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));
 #endif
 #ifdef OVERLAY
   vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));
