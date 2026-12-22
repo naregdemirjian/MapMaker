@@ -13,7 +13,8 @@ size, an area's, a line's and a point's only whether it shows, a person's nothin
 - **Any name pressed** opens *Name*, its dot, marker or shape its own part. One page for every kind (`NamePart`, `look/CountryParts.tsx`): shown or
   not, its text, the eight ready-made letters, *Yours*, font, size, colour, capitals, italic, spacing, *More*, effects.
 - **For many**: several chosen, also of different kinds (they share *Name*); a layer's areas, lines or points; **all cities** (*Dot, Effects, Name*) and
-  **all people** (new: *Marker, Name*) in the Library. The whole map's row of parts stands in two rows of four.
+  **all people** (new: *Marker, Name*) in the Library. A row of more than six parts (the whole map's, now eight)
+  stands in two lines of four, each word whole at 380 px and at 290.
 - **Looks with names** take names in for every kind; neither the text nor the place is part of a look.
 - **Sizes say what is seen**: 200 % is the same for all cities and for one, for the name and the dot. A size set before this stays as it was seen
   until it is moved (`nameSize`, `dotSize` are still read; new ones are `label.sizeScale`, `dotScale`).
