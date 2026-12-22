@@ -97,7 +97,7 @@ export const EFFECTS: { [K in EffectKind]: { name: string; fields: EffectField[]
     defaults: { kind: 'shadow', on: true, color: '#000000', opacity: 0.55, angle: 120, distance: 6, blur: 10, spread: 0, light: 'own' },
   },
   stroke: {
-    name: 'Stroke', fields: [C('color', 'Colour'), P('opacity', 'Strength (%)'), N('width', 'Width', 0, 60, 0.5), { key: 'position', label: 'Where', type: 'choice', choices: [['inside', 'Inside the edge'], ['center', 'On the edge'], ['outside', 'Outside the edge']] }],
+    name: 'Outline', fields: [C('color', 'Colour'), P('opacity', 'Strength (%)'), N('width', 'Width', 0, 60, 0.5), { key: 'position', label: 'Where', type: 'choice', choices: [['inside', 'Inside the edge'], ['center', 'On the edge'], ['outside', 'Outside the edge']] }],
     defaults: { kind: 'stroke', on: true, color: '#ffffff', opacity: 1, width: 2, position: 'inside' },
   },
   'inner-shadow': {
@@ -113,7 +113,7 @@ export const EFFECTS: { [K in EffectKind]: { name: string; fields: EffectField[]
     defaults: { kind: 'inner-glow', on: true, color: '#ffffff', opacity: 0.6, blur: 14 },
   },
   bevel: {
-    name: 'Bevel', fields: [
+    name: 'Raised edge', fields: [
       { key: 'style', label: 'Style', type: 'choice', choices: [['raised', 'Raised'], ['sunken', 'Sunken']] }, light, angle, N('depth', 'Depth', 0, 60, 0.5), N('size', 'Softness', 0, 60, 0.5),
       C('highlight', 'Light'), P('highlightOpacity', 'Light (%)'), C('shade', 'Shade'), P('shadeOpacity', 'Shade (%)'),
     ],
@@ -151,6 +151,20 @@ export const EFFECTS: { [K in EffectKind]: { name: string; fields: EffectField[]
 };
 export const EFFECT_KINDS = Object.keys(EFFECTS) as EffectKind[];
 export const EFFECT_DEFAULTS = Object.fromEntries(EFFECT_KINDS.map((k) => [k, EFFECTS[k].defaults])) as { [K in EffectKind]: Extract<Effect, { kind: K }> };
+/**
+ * (D7001) The effects in the order they are offered, in three plain families, and what each kind of thing can wear:
+ * the one table the Looks panel, the Effects panel and a drop read. Only what is truly drawn on the thing is here.
+ */
+export const EFFECT_FAMILIES: Array<{ name: string; kinds: EffectKind[] }> = [
+  { name: 'Shadow and glow', kinds: ['shadow', 'inner-shadow', 'outer-glow', 'inner-glow'] },
+  { name: 'Edge', kinds: ['stroke', 'bevel', 'extrude'] },
+  { name: 'Surface', kinds: ['gradient', 'pattern', 'texture', 'shine'] },
+];
+export type EffectWearer = 'country' | 'group' | 'layer' | 'drawing' | 'other';
+export function effectsFor(wearer: EffectWearer): typeof EFFECT_FAMILIES {
+  if (wearer === 'country' || wearer === 'group' || wearer === 'layer') return EFFECT_FAMILIES;
+  return wearer === 'drawing' ? [{ name: 'Shadow and glow', kinds: ['shadow', 'outer-glow'] }] : [];
+}
 export const EFFECT_NAMES = Object.fromEntries(EFFECT_KINDS.map((k) => [k, EFFECTS[k].name])) as Record<EffectKind, string>;
 
 const colour = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);

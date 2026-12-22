@@ -11,6 +11,7 @@ made again by `node docs/research/looks/design/make.mjs <a photograph of the app
 | `design-2-border-change.jpg` | a border change alone on a dark background, played again and again |
 | `design-3-detonation.jpg` | a nuclear detonation on the same stage: its symbol, animated |
 | `design-4-many-at-once.jpg` | six countries that wear one look, changed together |
+| `design-5-effects.jpg` | the effects of a country, a city and a line: only what works on it, shown on itself |
 
 The pictures show the arrangement and the tone, not the last word on each setting.
 
@@ -23,6 +24,12 @@ main settings, the rare ones behind *More*. Nothing scrolls at 1,916 × 1,118 wh
 
 **Press the thing itself.** On the map, the part under the pointer lights up with a small tag ("Border with Jin dynasty");
 a press opens that part. No list needed.
+
+**Effects that make sense.** Today the Effects menu lists 49 effects whatever is chosen. A country can take 34 (12 of them
+restyle every border of the layer), a layer 23, an event 10; **a city, a person, an area, a line, a point: none**, and the
+whole list still stands there. From now on an effect is shown only where it works, in the part of the thing it belongs to,
+in three plain families (*Shadow and glow · Edge · Surface*), drawn on the thing's own shape and colour. And the ones that
+matter most, a shadow, a glow and an outline, work on everything that can be chosen.
 
 **The stage**: *On the map* or *Alone* (a plain background: near-black, black, grey, white, pale map). A border change
 or a detonation alone is an example that plays again and again, with pause, loop, a slider through it and its speed.
@@ -37,8 +44,12 @@ they want to remember their project; one search; everything else a click away by
 
 - **Plain and neutral**, in the software's own style (D662, D663; `test/ui-style.test.ts`). Simple words. No ideas of the
   software's own: ready-made looks are only the effects the software has already.
-- **No feature is lost.** The Effects and Parts panels leave the page's first layout but open from the Window menu as
-  before; drag and drop, drawings, "This shot only", keys, copy and paste, saved looks, `A` `F` `]` `[` all stay.
+- **What does not work on the thing chosen is not shown.** Nothing dimmed, no "this takes no effects". With several
+  things chosen: what works on all of them.
+- **One place for a thing.** An effect is added in the part it belongs to and nowhere else.
+- **No feature is lost.** Drag and drop, drawings, "This shot only", keys, copy and paste, saved looks, `A` `F` `]` `[`
+  all stay. The Effects and Parts panels leave the first layouts (Effects also Presentation's); opened from the Window
+  menu, Effects shows the same short list for what is chosen.
 - **Kept maps do not change by themselves**: a project without the new settings is drawn to the pixel as before.
 - **A press on the map opens the part pressed. A choice in a list, `]` and `[` keep the part open**: border after
   border, name after name, without finding the part again. (The land pressed: Fill, or Effects or Drawings where one of
@@ -54,9 +65,9 @@ they want to remember their project; one search; everything else a click away by
 | A country, a faction | Fill · Border · Effects · Name · Drawings |
 | Several countries, a group | the same (a group: its own look for its members, as today) |
 | A layer | Fill · Borders · Coasts · Effects · Drawings (a layer of conditions: Strength; of areas and lines: its own) |
-| A city | Dot · Name · Symbol |
-| A character | Marker · Name · Route |
-| An area, line or point | Line · Fill · Name (what it has) |
+| A city | Dot · Name · Symbol · Effects (from step 1b) |
+| A character | Marker · Name · Route · Effects (from step 1b) |
+| An area, line or point | Line · Fill · Name (what it has) · Effects (from step 1b) |
 | An event | Change (its border changes) |
 | A border-change look | Movement · Front line · Edge · Land behind |
 | A strike, a detonation look | Animation · Symbol · Rings |
@@ -67,6 +78,21 @@ they want to remember their project; one search; everything else a click away by
 second and third are new: a country's or a group's own border. Strongest first: the pair, the country's own, its group's,
 the layer's. Two neighbours with borders of their own: the one set last.
 
+**Which effects** (one table in the code, read by the panel, by a drop and by "many at once"):
+
+| Family | A country, group, layer, area | A city, person, point, line | A name (inside its Name part) |
+|---|---|---|---|
+| Shadow and glow | Drop shadow · Inner shadow · Outer glow · Inner glow | Drop shadow · Outer glow | Drop shadow · Outer glow |
+| Edge | Outline (today "Stroke") · Raised edge ("Bevel") · 3D slab | Outline | its outline, as today |
+| Surface | Gradient · Pattern · Texture · Light sweep | – | – |
+
+The part has two halves (`design-5-effects.jpg`): **On it** (what it wears, in order: a small picture, the name, the eye,
+✕, drag to order; the one pressed opens its settings right there, one at a time) and **Add an effect** (the cards; pointing
+shows it on the thing on the map, a press adds it and opens its settings). Where the 49 go: 11 of countries here; 12 of
+borders into *Border* (for the border chosen there, no longer the whole layer's unasked); 11 of names into *Name*; 10 of
+changes into *Change*; 5 for a shot's events box stay in the shot's own settings, where they are too; saved ones in the
+*Look* row.
+
 ## 4. The steps
 
 One sub-session after another ("Looks · step N"), each joined and seen before the next. No question to the user on the
@@ -74,7 +100,8 @@ way: where a choice comes up, take the plainer one and write it down.
 
 | Step | What is built | Seen by the user |
 |---|---|---|
-| **1** | One part at a time; press the thing itself; a country's own border and coast | press a border, a name, a city: its settings, nothing else, no scroll |
+| **1** | One part at a time; press the thing itself; the effects in order, only those that work; a country's own border and coast | press a border, a name, a city: its settings, nothing else, no scroll |
+| **1b** | Effects that work on whatever is chosen: all of them on areas; shadow, glow, outline on cities, people, points, lines, names | press a city or a road: its effects, and each one works |
 | **2** | The stage alone, with the loop; border-change looks of one's own; the Library's first, plain form (the whole map's looks, the looks by kind) as the way to them | the first wish: a straight line on a dark background, played again and again, every setting beside it |
 | **3** | The nuclear detonation: Animation, Symbol, Rings; looks of one's own; strikes on the map wear them | the second wish |
 | **4** | Many at once; looks of one's own for everything, that stay linked; give a look by pressing things | change 6 or 300 countries in one go |
@@ -92,6 +119,8 @@ part, which border, how a change is carried over to many), not for how it looks.
 1. For every kind of thing in section 3, each part fits its panel with *More* closed. Over 40 places on the example's
    borders the pair named is the pair the map holds. Moving the pointer costs under 4 ms a move. Maps without the new
    settings: the same pixels as before.
+   Step 1b: every kind of thing has effects, and each one shown is seen on the map when given. 300 cities with a glow
+   cost a frame under 3 ms more. Maps without them: the same pixels.
 2. The example plays without a stutter to the eye at the user's size, and the slider follows the hand. The ten built-in
    looks draw a shot's frames as before.
 3. A film's frame is the same whenever it is made. A strike without a look is drawn as before.
@@ -115,6 +144,11 @@ Line numbers as of `e14fafbd`; they move.
   carry a change to many). In the store beside the Looks page's lines: `lookPart`, `lookBorder`.
 - Ready-made rows take their pictures and what they give from `effects-catalogue.ts` and `src/ui/effects.ts` (`give`);
   pointing at one shows it through `store.fxPreview` as the Effects panel does.
+- **Effects** (the user: "so disorganised", "most effects don't work with what I've got selected so what's the point"):
+  section 3's table as `effectsFor(kind)` beside `EFFECTS` in `country-look.ts`; the part (On it, Add an effect) as one
+  component that `Looks.tsx` and `Effects.tsx` both show. The *Add an effect* list box in `LookEditor.tsx` goes. In step 1
+  a city, a person, an area, a line, a point have no Effects part yet (nothing would work); 1b brings it. Why the old panel
+  showed all: `receiverOf` gives nothing for them, and nothing meant "show every folder, undimmed".
 - Shots: `ScopeSwitch` ("This shot only") in the head; `Keyed`, `KeyThing`, `KeyPart` round the values as now.
 - The first layout: `src/ui/shell/studios.ts` `looksDock()`: tools 44 | lists | map | Looks alone, 380 wide. Put today's
   first layout into `BEFORE_D501.looks`, so a layout never touched is brought up. The panel's `minW` is 200: it must still
@@ -144,6 +178,19 @@ Line numbers as of `e14fafbd`; they move.
   line). Lines with a style of their own must be taken out of the plain ones (`borderPaths` 1329, `bordersOf` 1301), one
   path for each different style. A pair kept from before keeps its old drawing until it is changed (a mark on the pair).
   `bordersMove` must know them (marching dashes). Where nobody has an own style: the code path of today.
+
+**Step 1b: effects on everything**
+- Kept as countries' are (`Effect[]`): `entity.style.look` for cities and people, `effects` in a feature's style (its `look`
+  is taken: line, arrow, missile), `effects` in a name's settings. No new file format.
+- Areas: the routines that draw a country's effects take any shape already (`map-renderer.ts` `castShadow` 888,
+  `insideEffect` 945, `strokeCountry` 1037, `drawSlab`; used ~2774 to 2895): give them the area's path (`drawFeatures`
+  3516, `drawFeatureShape`).
+- The others: a new `src/render-engine/thing-effects.ts`: the thing drawn once into a small canvas (its box and the
+  effect's reach), shadow and glow from its silhouette, the outline by widening it; the picture kept by look, colour, size
+  and symbol, so hundreds of alike cities cost one. Called where a dot, a symbol (`drawSymbol`), a marker
+  (`drawCharacterIcon`), a line and a name are drawn. Pulses, changes through history and shots' keys as for countries
+  (`lookAt`).
+- The globe, films, posters: the same code path; look at each once.
 
 **Step 2: the stage**
 - The model is `TransitionPreview` (`TransitionLook.tsx`, area 9's; do not reshape it): a private `World`, its own
@@ -220,7 +267,8 @@ theirs. The tidy-up's stage 4 (general interface) comes to every panel: this pag
 | Step | State | Notes |
 |---|---|---|
 | Plan | done, 22 December (D7000) | the page looked at in the app, the code read, the pictures drawn |
-| 1 | – | |
+| 1 | done, 22 December (D7001) | `step-1/`; `effectsFor` is beside `EFFECTS`, ready for 1b; the rows "Change" and "Look" stand in `panels/look/Head.tsx`, every change goes through `look-edit.ts` |
+| 1b | – | |
 | 2 | – | |
 | 3 | – | |
 | 4 | – | |

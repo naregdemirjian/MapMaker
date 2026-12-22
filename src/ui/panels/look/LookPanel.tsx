@@ -1,0 +1,115 @@
+// The Looks panel, one part at a time (D7001): the head (what is designed, what a change goes to, its look, its parts)
+// and under it the part that is open, and nothing else. Which part is open is kept from one thing to the next.
+import { useStore, store } from '../../store.ts';
+import { groupMembers } from '../../../domain/group-looks.ts';
+import { flatOf } from '../../../domain/flat.ts';
+import { ownSystemOn } from '../../../domain/own-system.ts';
+import { isSpaceMap, spaceSettingsOf, terrainSourceOf } from '../../../world-model/world-settings.ts';
+import { KeyThing } from '../../components/Keyed.tsx';
+import { FeatureLookSection } from '../../components/Features.tsx';
+import { CharacterIconSection } from '../../components/CharacterIcons.tsx';
+import { FlatThingLooks } from '../../components/FlatBuild.tsx';
+import { FlatThingKindLooks } from '../../components/FlatKinds.tsx';
+import { LookChooser } from '../../components/FlatLooks.tsx';
+import { RiverLooks } from '../../components/RiverPanel.tsx';
+import { AllCitiesSection, AllLabelsSection } from '../../components/LabelStyles.tsx';
+import { SkyLookDialog } from '../../components/SkyLook.tsx';
+import { More } from '../../components/LookFields.tsx';
+import { CitiesShownSection } from '../../components/Cities.tsx';
+import { ShowDialog } from '../../components/ShowDialog.tsx';
+import { drawingNow } from '../DrawingLooks.tsx';
+import { lookKindOf, partOpen, partTabs, type LookKind } from '../../looks-parts.ts';
+import { BorderPart, EffectsPart, FillPart, NamePart } from './CountryParts.tsx';
+import { BodyPart, CityPart, DrawingsPart, EntityColour, EventPart, FeatureLayerPart, FieldLayerPart, LayerPart, RoutePart } from './ThingParts.tsx';
+import { LookHead, subjectOf, type Subject } from './Head.tsx';
+import type { ReactNode } from 'react';
+
+const ROOT: Partial<Record<LookKind, string>> = {
+  country: 'looks-entity', city: 'looks-entity', character: 'looks-entity', thing: 'looks-entity', several: 'looks-multi', group: 'looks-group', area: 'looks-feature', line: 'looks-feature', point: 'looks-feature', event: 'looks-event',
+  layer: 'looks-layer', 'layer-field': 'looks-layer', 'layer-area': 'looks-layer', 'layer-line': 'looks-layer', 'layer-point': 'looks-layer',
+};
+const pick = (id: string) => store.set({ lookPart: id });
+const Body = ({ kind, part, children, testId }: { kind: string; part: string; children: ReactNode; testId?: string }) => <div className="lk-body" key={`${kind}:${part}`} data-testid={testId ?? ROOT[kind as LookKind] ?? 'looks-body'} data-part={part}>{children}</div>;
+
+/** The part open of a thing chosen. */
+function partBody(kind: LookKind, ids: string[], part: string): ReactNode {
+  const id = ids[0];
+  switch (kind) {
+    case 'country': case 'several': case 'group': {
+      const t = { table: kind === 'group' ? 'entity_group' as const : 'entity' as const, ids };
+      return part === 'border' ? <BorderPart t={t} /> : part === 'effects' ? <EffectsPart t={t} /> : part === 'name' ? <Named t={t} /> : part === 'drawings' ? <DrawingsPart owner={id} /> : <FillPart t={t} />;
+    }
+    case 'city': return <CityPart id={id} part={part} />;
+    case 'character': return part === 'route' ? <RoutePart id={id} /> : <><EntityColour id={id} /><CharacterIconSection id={id} /></>;
+    case 'thing': return <EntityColour id={id} />;
+    case 'layer': return part === 'drawings' ? <DrawingsPart owner={id} /> : <LayerPart id={id} part={part} />;
+    case 'layer-field': return <FieldLayerPart id={id} />;
+    case 'layer-area': case 'layer-line': case 'layer-point': return part === 'drawings' ? <DrawingsPart owner={id} /> : <FeatureLayerPart id={id} part={part} />;
+    case 'area': case 'line': case 'point': return <FeatureLookSection id={id} part={part} />;
+    case 'event': return <EventPart id={id} />;
+    default: return null;
+  }
+}
+/** (A name's fields are keyed in a shot for one thing alone.) */
+const Named = ({ t }: { t: Parameters<typeof NamePart>[0]['t'] }) => (t.ids.length > 1 ? <NamePart t={t} /> : <KeyThing table={t.table} id={t.ids[0]}><NamePart t={t} /></KeyThing>);
+
+const WHOLE_OF: Record<string, 'labels' | 'cities' | 'borders' | 'map' | 'terrain'> = { name: 'labels', cities: 'cities', border: 'borders', shown: 'map', terrain: 'terrain' };
+const PART_OF = Object.fromEntries(Object.entries(WHOLE_OF).map(([k, v]) => [v, k]));
+
+/** Nothing chosen on the Looks page: the looks of the whole map, by parts as a thing's. */
+function WholeMap() {
+  const s = useStore();
+  const w = s.lookWorld!, space = w.get('map_space', s.spaceId);
+  if (!space) return null;
+  if (isSpaceMap(space)) {
+    const cat = spaceSettingsOf(space)?.catalogue, kind: LookKind = cat === 'galaxy' ? 'galaxy' : cat === 'solar' ? 'solar' : 'space';
+    const tabs = partTabs(kind).filter((t) => t.id !== 'planets' || !spaceSettingsOf(space)?.own), part = partOpen(kind, tabs.some((t) => t.id === s.lookPart) ? s.lookPart : 'ready');
+    return <><LookHead sub={{ kind, name: 'The whole map', word: space.name, ids: [space.id] }} tabs={tabs} open={part} pick={pick} />
+      <Body kind={kind} part={part} testId="looks-space">{kind === 'galaxy' ? <SkyLookDialog inPanel /> : <SkyLookDialog inPanel part={part} />}</Body></>;
+  }
+  const cities = w.all('entity').some((e) => e.type_id === 'settlement'), partition = w.get('layer', s.layerId)?.kind === 'partition';
+  const tabs = partTabs('map').filter((t) => (t.id !== 'cities' || cities) && (t.id !== 'border' || partition) && (t.id !== 'terrain' || !!terrainSourceOf(space)));
+  const want = s.designAll ? PART_OF[s.designAll] : partOpen('map', s.lookPart), part = tabs.some((t) => t.id === want) ? want : tabs[0].id;
+  const sub: Subject = { kind: 'map', name: 'The whole map', word: space.name, ids: [space.id] };
+  return <>
+    <LookHead sub={sub} tabs={tabs} open={part} pick={(id) => s.set({ lookPart: id, designAll: WHOLE_OF[id] })} />
+    <Body kind="map" part={part} testId={part === 'name' ? 'looks-all-labels' : part === 'cities' ? 'looks-all-cities-panel' : 'looks-map-itself'}>
+      {!s.designAll && <p className="muted small-text" data-testid="looks-hint">Press something on the map or in the lists to change only that.</p>}
+      {part === 'name' ? <AllLabelsSection /> : part === 'cities' ? <><AllCitiesSection quiet />{space.kind === 'sphere' && <More id="which-cities" words="which cities are shown"><CitiesShownSection spaceId={space.id} /></More>}</> : part === 'border' ? <LayerPart id={s.layerId} part="border" />
+        : part === 'terrain' ? <ShowDialog inPanel part="terrain" /> : <>
+          {flatOf(space) && <div className="looks-flat-look" data-testid="looks-flat-look"><LookChooser spaceId={space.id} /> <button className="small" onClick={() => s.set({ dialog: 'flat-look' })} data-testid="looks-flat-colours">Colours…</button></div>}
+          <ShowDialog inPanel part="shown" /></>}
+    </Body>
+  </>;
+}
+
+/** The panel's head and open part for what is chosen (null: nothing that has looks); it is told the state, being called, not mounted. */
+export function lookPanel(s: ReturnType<typeof useStore>): ReactNode {
+  const w = s.lookWorld, sel = s.selection;
+  if (!w) return null;
+  if (!sel) return s.pageNow() === 'looks' ? <WholeMap /> : null;
+  if (sel.kind === 'star' && ownSystemOn(w.get('map_space', s.spaceId))) {
+    const body = ownSystemOn(w.get('map_space', s.spaceId))!.bodies.find((b) => b.id === sel.id);
+    return body ? <><LookHead sub={{ kind: 'body', name: body.name, word: body.kind, ids: [String(sel.id)] }} open="look" pick={pick} /><Body kind="body" part="look" testId="looks-own-body"><BodyPart id={sel.id} /></Body></> : null;
+  }
+  if (sel.kind === 'flat') {
+    const part = partOpen('flat', s.lookPart);
+    return <><LookHead sub={{ kind: 'flat', name: 'On this map', word: '', ids: [sel.id] }} open={part} pick={pick} /><Body kind="flat" part={part} testId="looks-flat">{part === 'kind' ? <FlatThingKindLooks id={sel.id} /> : <FlatThingLooks id={sel.id} />}</Body></>;
+  }
+  if (sel.kind === 'river') return <Body kind="river" part="look" testId="looks-river"><RiverLooks id={sel.id} spaceId={sel.spaceId} /></Body>;
+  const political = (id: string) => { const t = w.get('entity', id)?.type_id; return t === 'polity' || t === 'faction'; };
+  const chosen = sel.kind === 'entity' && s.multi?.kind === 'entity' ? s.multi.ids.filter(political) : [];
+  const kind = lookKindOf(w, sel, chosen.length);
+  if (!kind) return null;
+  const id = (sel as { id: string }).id, ids = kind === 'several' ? [id, ...chosen.filter((x) => x !== id)].filter(political) : [id];
+  const sub = subjectOf(w, kind, ids);
+  if (!sub) return null;
+  // (A group of cities or of people has a colour only.)
+  const colourOnly = kind === 'group' && !sub.table && groupMembers(w, id).length > 0;
+  const tabs = colourOnly ? partTabs('thing') : partTabs(kind);
+  const part = drawingNow(s) ? 'drawings' : colourOnly ? 'fill' : partOpen(kind, s.lookPart);
+  return <>
+    <LookHead sub={sub} tabs={tabs} open={part} pick={pick} />
+    <Body kind={`${kind}:${id}`} part={part} testId={ROOT[kind]}>{partBody(kind, ids, part)}</Body>
+  </>;
+}

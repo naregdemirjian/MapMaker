@@ -6,7 +6,12 @@ Branch `claude/map-studio` · decisions in `docs/streams/map-studio-decisions.md
 
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
-- 22 December 2026: set up, nothing started. The branch starts from the joined copy at D660.
+- 22 December 2026: set up. The branch starts from the joined copy at D660.
+- 22 December 2026: **satellite colours for the terrain view: planned, nothing built (D4000).** The plan, its
+  pictures and the tools that made them: `docs/research/map-studio/satellite-colours/` (`PLAN.md` first).
+  **Next**: step 1, the look on paper (sample sheets for the user to pick from), in a sub-session.
+  **Waits for the user**: the go for step 1; then, from its sheets, the look and whether the Earth is shown as it
+  is today or without people; later the name, whether new maps start with it, and the installer's size.
 
 ## What the user asked for
 
@@ -15,9 +20,18 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, the list of areas: "The map making studio for fictional maps."
 - 22 December 2026, asked what that covers: "yep the map studio, and also just map making in terms of actual terrain
   and stuff in general."
+- 22 December 2026, the first task (whole in `docs/research/map-studio/satellite-colours/PLAN.md`): "the priority
+  for the map maker is the terrain view. Satellite view shouldn't be worked on since it is very hard to get right so
+  we will push it aside." And: "The terrain view lacks colour, this is not only for the map maker but also for the
+  earth map. Keep the terrain view as it is, but under how the terrain looks, there should be options for colour.
+  And the most important one being satellite colour. [...] It doesn't need to look like a satellite map, but just
+  enough to be a believable map. Extremely high quality, but without the imperfections of the satellite map. [...]
+  you don't need to do the details like grain and individual stuff. It needs to give the illusion [...] But first
+  plan it out, don't start yet and then report back".
 
 So the area is the Map Studio and the making of a map's ground itself: heights, sculpting, rivers, seas, the planet
-maker, whatever map it is for.
+maker, whatever map it is for. **The terrain view comes first; the satellite view is not worked on** (the user, 22
+December).
 
 ## What is yours
 
@@ -28,13 +42,17 @@ maker, whatever map it is for.
 `CLAUDE.md`'s planet rules); `test/planet*` (but `planet-photos`: the solar system's), `sculpt`, `river*`, `rivers`,
 `sea-level`, `smart-brush`, `follow-land`, `stroke*`.
 
-New files of the area are yours too: name them so that it shows.
+New files of the area are yours too: name them so that it shows. So far: `docs/research/map-studio/`. Planned
+(D4000): `src/terrain/mapcolour*.ts`, `scripts/build-mapcolour-earth.ts`, `test/mapcolour*`,
+`data/terrain/earth-mapcolour-*`.
 
 ## Neighbours
 
 - **The Earth**: making terrain is yours; the Earth's own ground (its heights, photographs and detail as shipped)
   and how terrain is drawn (`terrain-gl.ts`, `look.ts`) are the Earth area's. The two meet there: take in the joined
   copy before touching the drawing, and keep the change small.
+  The satellite colours (D4000) were given to this area and start on the Earth map: the rule and its data are this
+  area's new files; in the Earth's files and the shared ones only the few lines the plan lists.
 - **Flat maps and city maps** are another area, though made in the same studio; a region map's ground
   (`flat-ground.ts`) is theirs.
 - The gallery of new maps (`MapGallery.tsx`) and the studio's page (`shell/`) are shared.
@@ -51,4 +69,18 @@ The tests above (the planet tests are the slow ones). Looks in the app: `kit/loo
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **The test browser in a cloud session** (22 December): `ELECTRON_SKIP_BINARY_DOWNLOAD=1
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund`, then `node scripts/build.mjs`. A test that needs the
+  Earth's finer heights or photographs: `MAPMAKER_TILES_ONLINE=1 NODE_USE_ENV_PROXY=1` before `node`. The app opens
+  with the projects popup: click `project-new` before filling `project-name`. The map has settled when
+  `store.renderer.lastTerrain` stands still (six looks 0.7 s apart).
+- **Photographing the Earth's terrain view at the user's map size**, and laying reference maps beside it:
+  `docs/research/map-studio/satellite-colours/kit/` (its `README.md`). At zoom z the flat map shows
+  0.96 × 1,916 / 360 × 2^z pixels to a degree, both ways.
+- **The colour choices today**: the list "Colours" (`PALETTES` in `look.ts`) has eight. "Satellite" draws the
+  Earth's photographs unless "Photographs from space" is unticked; then it draws a coarse picture of ten kinds of
+  land (D100). The satellite colours of D4000 are a ninth entry, not a change to any of these.
+- **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is
+  on this page only, until the control room puts it there.

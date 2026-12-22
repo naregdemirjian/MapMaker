@@ -8,7 +8,8 @@ import { Api } from '../api.ts';
 import { ICONS, ICON_GROUPS, iconById, drawIcon, type IconDef } from '../../render-engine/icons.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { Keyed } from './Keyed.tsx';
-import { Slider } from './LabelStyles.tsx';
+import { Row, Percent } from './LookFields.tsx';
+import { editLook } from '../look-edit.ts';
 
 /** An icon of the set drawn as it shows on the map (plain, or on a disc of the colour). */
 export function IconPicture({ icon, color, look = 'plain', size = 32 }: { icon: IconDef; color: string; look?: 'plain' | 'badge'; size?: number }) {
@@ -40,7 +41,7 @@ export function CharacterIconSection({ id, city }: { id: string; city?: boolean 
   if (!e) return null;
   const icon = cmd.entityStyle(e).icon ?? null;
   const def = iconById(icon?.set);
-  const save = (next: cmd.CharacterIcon | null) => s.executeLooks((wd) => cmd.setEntityStyle(wd, id, { icon: next }));
+  const save = (next: cmd.CharacterIcon | null) => editLook((wd) => cmd.setEntityStyle(wd, id, { icon: next }));
   const keep = { look: icon?.look, size: icon?.size, turn: icon?.turn };
   const choose = (setId: string) => { save({ ...keep, set: setId }); setChoosing(false); };
   const upload = async (file: File | undefined) => {
@@ -64,7 +65,6 @@ export function CharacterIconSection({ id, city }: { id: string; city?: boolean 
   const markerSize = cmd.entityStyle(e).markerSize ?? 1;
   return (
     <div className="character-icon" data-testid="character-icon">
-      <h4>{city ? 'Symbol' : 'Icon'}</h4>
       <div className="fill-now">
         {def ? <IconPicture icon={def} color={e.color} look={icon?.look ?? 'plain'} size={30} />
           : icon?.asset ? <img className="icon-own" src={assetUrl(icon.asset)} alt="" />
@@ -96,24 +96,24 @@ export function CharacterIconSection({ id, city }: { id: string; city?: boolean 
         </div>
       )}
       {/* (looks-124) The round marker has a size too. */}
-      {!icon && !city && <label>Size<Slider value={markerSize} min={0.3} max={4} step={0.05} def={1} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => s.executeLooks((wd) => cmd.setEntityStyle(wd, id, { markerSize: v }))} testId="marker-size" /></label>}
+      {!icon && !city && <Row label="Size (%)"><Percent value={markerSize} min={0.3} max={4} def={1} onCommit={(v) => editLook((wd) => cmd.setEntityStyle(wd, id, { markerSize: v }))} testId="marker-size" /></Row>}
       {icon && <>
-        <label>Look<select value={icon.look ?? 'plain'} onChange={(ev) => save({ ...icon, look: ev.target.value as 'plain' | 'badge' })} data-testid="icon-look">
+        <Row label="Look"><select value={icon.look ?? 'plain'} onChange={(ev) => save({ ...icon, look: ev.target.value as 'plain' | 'badge' })} data-testid="icon-look">
           <option value="plain">The icon itself, in its colour</option>
           <option value="badge">On a disc of its colour</option>
-        </select></label>
-        <label className="range-row">Size: <b>{sizeDrag ?? Math.round((icon.size ?? 1) * 100)}%</b>
+        </select></Row>
+        <Row label="Size (%)">
           <Keyed path={['style', 'icon', 'size']} value={icon.size ?? 1} label="Marker size" testId="icon-size">
           <input type="range" min={50} max={300} step={10} value={sizeDrag ?? Math.round((icon.size ?? 1) * 100)} onChange={(ev) => size(Number(ev.target.value))}
             onPointerUp={commitSize} onKeyUp={commitSize} onBlur={commitSize} data-testid="icon-size" />
-          </Keyed>
-        </label>
-        {!city && <label>Faces where it travels<select value={icon.turn ?? 'auto'} onChange={(ev) => save({ ...icon, turn: ev.target.value as NonNullable<cmd.CharacterIcon['turn']> })} data-testid="icon-turn">
+          </Keyed><span className="muted">{sizeDrag ?? Math.round((icon.size ?? 1) * 100)}</span>
+        </Row>
+        {!city && <Row label="Faces" title="Whether it faces where it travels"><select value={icon.turn ?? 'auto'} onChange={(ev) => save({ ...icon, turn: ev.target.value as NonNullable<cmd.CharacterIcon['turn']> })} data-testid="icon-turn">
           <option value="auto">{def ? (def.turn === 'rotate' ? 'Auto: turns' : def.turn === 'mirror' ? 'Auto: flips east–west' : 'No (a sign stays upright)') : 'No'}</option>
           <option value="rotate">Turns to face the way it goes</option>
           <option value="mirror">Faces east or west, the way it goes</option>
-          <option value="none">Never</option>
-        </select></label>}
+          <option value="none">Never turned</option>
+        </select></Row>}
       </>}
     </div>
   );

@@ -146,6 +146,15 @@ export class World {
     this.revision++;
   }
 
+  /** (D7001) A copy whose tables can be changed for a look at what a change would do; the parcel maps are this world's own (never change those there). */
+  lookCopy(): World {
+    const c = Object.create(this) as { tables: World['tables']; tableRevisions: World['tableRevisions']; revision: number };
+    c.tables = new Map([...this.tables].map(([t, rows]) => [t, new Map(rows)]));
+    c.tableRevisions = new Map(this.tableRevisions);
+    c.revision = this.revision;
+    return c as unknown as World;
+  }
+
   /** Internal: apply one diff without bumping the revision (transactions batch them). */
   applyOne(d: RowDiff): void {
     const def = TABLES[d.table];

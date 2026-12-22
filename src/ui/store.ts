@@ -85,6 +85,7 @@ import type { UndoScope, UndoNow } from './undo.ts';
 import { calendarNow } from './calendar-now.ts';
 import { eventsBox, cameraOn, boxInView } from './event-places.ts';
 import { uiFontReady } from './ui-font.ts';
+import type { WhichBorder } from './looks-parts.ts';
 /** How freehand outlines are cleaned up, at first and when put back (D207). */
 export const DEFAULT_STROKE: StrokeSettings = { smoothness: 1, irregularity: 0, precision: 1.2, seed: 1 };
 /** A gesture with nothing changed for this long has what it changed saved (D483: see AppStore.beginGesture). */
@@ -570,9 +571,12 @@ export class AppStore {
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
-  fxPreview: { item: EffectItem; ids: string[] } | null = null;
+  fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
-  designAll: 'labels' | 'cities' | 'map' | null = null;
+  designAll: 'labels' | 'cities' | 'map' | 'borders' | 'terrain' | null = null;
+  /** (D7001) The part of the thing designed that is open in the Looks panel, kept from one thing to the next; and which of its borders. */
+  lookPart = 'fill';
+  lookBorder: WhichBorder = 'all';
   /** (D533, looks-91) The part of the thing designed lit on the map while the pointer rests on it in Parts. */
   partLit: string | null = null;
   /** (D533, looks-81) The design tool used last (a new drawing begins with it). */
@@ -1412,6 +1416,9 @@ export class AppStore {
       if (patch.dialog === null && this.dialog !== this.dialogBack) patch = { ...patch, dialog: this.dialogBack, dialogBack: null };
       else if (patch.dialog !== this.dialog) patch = { ...patch, dialogBack: null };
     }
+    // (D7001) A drawing chosen opens the Looks panel's Drawings; another part chosen lets the drawing go.
+    if (patch.drawingId && !('lookPart' in patch)) patch = { ...patch, lookPart: 'drawings' };
+    else if (patch.lookPart && patch.lookPart !== 'drawings' && this.drawingId && !('drawingId' in patch)) patch = { ...patch, drawingId: null };
     // Selecting one thing (on the map, from a panel) ends a choice of several, unless it is part of it.
     if ('selection' in patch && !('multi' in patch)) patch = { ...patch, multi: null };
     // (Something else chosen: a drawing of the country chosen before is no longer what is designed, D251.)

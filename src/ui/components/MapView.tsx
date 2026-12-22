@@ -84,8 +84,10 @@ import { smartInputFor } from '../smart-input.ts';
 import { reachAt } from './Reach.tsx';
 import { SmartAdjustPanel } from './SmartBrush.tsx';
 import { aloneWorld, keptBy } from '../stage.ts';
-import { previewWorld, litWorld, looksMenu } from '../looks-stage.ts';
+import { previewWorld, litWorld, looksMenu, hereMenu } from '../looks-stage.ts';
 import { focusPart, type Part } from '../panels/LookParts.tsx';
+import { thingsUnder, pressUnder } from '../look-press.ts';
+import { LookHover, pressesNow } from './LookHover.tsx';
 import { boxShape, brushPath, screenPath, traceSegs, drawingAt, withoutRepeats, textBox, hitsShape, type LL as DrawLL, type Pt as DrawPt, type DrawAnchor, type TextShape } from '../../domain/drawings.ts';
 import { drawingNow } from '../panels/DrawingLooks.tsx';
 import { CompareBar } from './CompareBar.tsx';
@@ -967,7 +969,8 @@ export function MapView() {
     } else
     // Selected owner: outline its territory at the current date (every one of several chosen, D189; every member of a
     // group chosen, D237).
-    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId) {
+    // (D7001: none over the very border, or the edge effects, being designed.)
+    if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
       const sel = s.selection;
       const ids = new Set(sel.kind === 'group' ? w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)
@@ -1768,7 +1771,8 @@ export function MapView() {
         if (Math.hypot(hd[0] - ux, hd[1] - uy) <= 8) { grab(mine, 'turn'); return; }
       }
       const on = (l: LabelInfo) => onTurnedLabel(ux, uy, l.x, l.y, l.w!, l.h!, l.angle ?? 0, 2);
-      const lab = mine && on(mine) ? mine : labs.find(on);
+      // (D7001: Alt and a press takes what lies below, so nothing is picked up then.)
+      const lab = e.altKey ? undefined : mine && on(mine) ? mine : labs.find(on);
       if (lab) {
         if (lab.entityId !== chosenId) store.set({ selection: { kind: 'entity', id: lab.entityId }, multi: null, drawingId: null });
         focusPart({ id: 'label', name: 'Label', group: 'entity:label' } as Part);
@@ -1778,7 +1782,7 @@ export function MapView() {
     }
     // Select tool: a character's marker is picked up (dragged to move it, clicked to select it). (Not with Ctrl held:
     // Ctrl+click chooses the country there, D189, a city in it or not.)
-    if (!presentation && e.button === 0 && s.tool === 'select' && !(e.ctrlKey || e.metaKey)) {
+    if (!presentation && e.button === 0 && s.tool === 'select' && !(e.ctrlKey || e.metaKey) && !(e.altKey && s.pageNow() === 'looks')) {
       const hit = [...s.renderer.lastCharacters, ...s.renderer.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(11, 'r' in c ? (c.r as number) * view.unit : 0); });
       if (hit) { drag.current = { kind: 'character', entity: hit.entity, from: p, moved: 0 }; setCursor(p); return; }
     }
@@ -1854,6 +1858,14 @@ export function MapView() {
   function countryMenu(e: React.MouseEvent<HTMLCanvasElement>): void {
     if (plan || historyMenu(e)) return;
     const p = local(e), who = countryAt(p[0], p[1]);
+    // (D7001) On the Looks page, what lies there too, to open it.
+    const here = pressesNow() && !presentation && !side && !lookOnly && !flatTakes() ? thingsUnder(view, p as Pt, riverAt(p[0], p[1])) : [];
+    if (here.length && !(who && here.length === 1)) {
+      const ids = who && store.chosen('entity').includes(who) ? store.chosen('entity') : who ? [who] : [];
+      if (who && !store.chosen('entity').includes(who)) store.set({ multi: null, selection: { kind: 'entity', id: who } });
+      openMenu(e, [...hereMenu(here), ...(who ? ['divider' as const, ...looksMenu(who, ids)] : [])], 'What is here');
+      return;
+    }
     // (planets-28) On a simulated planet, elsewhere than on a country: its Planet Studio (what is chosen is let go, as before).
     if (!who) {
       const here = store.world?.get('map_space', store.spaceId);
@@ -2211,6 +2223,8 @@ export function MapView() {
       return;
     }
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0) {
+      // (D7001) On the Looks page: the thing pressed itself, a border too, opened in the panel.
+      if (pressesNow() && !flatTakes()) { pressUnder(thingsUnder(view, [d.startX, d.startY], riverAt(d.startX, d.startY)), e.altKey); return; }
       // An area, line or point under the pointer is chosen (the topmost drawn).
       const [ux, uy] = rotatePoint(d.startX, d.startY, view.cx, view.cy, -view.rotation);
       const hitFeature = s.tool === 'select' ? store.renderer.featureAt(ux, uy) : null;
@@ -2650,6 +2664,7 @@ export function MapView() {
       />
       {/* (D666) What stands on the map for changing it is out of sight in Plan, as it was left. */}
       <div className="on-map plan-away">
+      {!presentation && !lookOnly && !side && <LookHover view={view} canvas={canvasRef} busy={() => plan || drag.current.kind !== 'none' || flatTakes()} />}
       {typing && <TypeOnMap at={typing} onDone={(words) => { const t = typing; setTyping(null); if (words.trim()) store.drawShape({ kind: 'text', at: t.at, text: words, ...store.textStyle, angle: 0 }); }} />}
       {callout && <div className="pick-note" data-testid="callout-pick-note">Click the place the callout points to · Esc: not now</div>}
       {presentation && <PreviewExtras frame={frame} />}

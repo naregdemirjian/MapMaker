@@ -4,7 +4,7 @@ import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, ty
 import { galaxyOption, onTrack, summaryClamped } from '../space/galaxy-options.ts';
 import { designOf, designKnown, designWith, liveDesign, type GalaxyDesign } from '../space/galaxy-design.ts';
 import { keepRealms, SYSTEM_ID_BASE, type GalaxySettings, type HeldStar } from '../space/galaxy.ts';
-import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder } from '../render-engine/border-look.ts';
+import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder, type OwnBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
 import { calendarProblems, type CalendarDef } from '../core-time/index.ts';
 import { World, Tx, newId } from '../world-model/world.ts';
@@ -1974,6 +1974,8 @@ export interface EntityStyle {
   side?: string; route?: RouteStyle;
   /** Its look beyond its colour (D181): elevation, opacity, a stack of effects. */
   look?: CountryLook;
+  /** (D7001) Its own border with its neighbours, and its own coast, instead of its layer's. */
+  border?: OwnBorder; coast?: OwnBorder;
   /** A city's importance as rated (D219: which show zoomed out, and how large), instead of from its people. */
   importance?: number;
   /** A city shown at every scale (D229), however far out the map is seen, where cities are otherwise left out. */

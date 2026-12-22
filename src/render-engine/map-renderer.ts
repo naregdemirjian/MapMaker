@@ -6,7 +6,8 @@
 // panning and zooming cost no geometry work, only drawing; an edit prepares only the parcels it
 // changed; and what stays the same through a stretch of time (who holds what, which borders show)
 // is worked out once for the stretch (LayerSnap), not once per frame.
-import { layerBordersOf, bordersMove, plainBorder, dashPattern, coastBorderOf, overSeaOf, type BorderStyle, type LayerBorders } from './border-look.ts';
+import { layerBordersOf, bordersMove, plainBorder, dashPattern, coastBorderOf, overSeaOf, pairKey, type BorderStyle, type LayerBorders } from './border-look.ts';
+import { ownBordersOf, ownBordersMove, drawnBorder, type OwnBorders } from './own-borders.ts';
 import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, INSIDE, type CountryLook, type Effect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
 import { patternTile, textureTile } from './textures.ts';
 import { geoPath, geoCircle, geoCentroid, geoArea, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo';
@@ -572,6 +573,7 @@ interface TransitionGroup {
 
 interface BorderPaths {
   plain: Array<Path2D | BlockPath>;
+  /** Of those, the borders both before and after a change under way. */ loose: Path2D | null;
   /** Each owner's border against nobody (often a coast), apart (D83). */ open: Array<Path2D | BlockPath>; openBy: Map<string, Path2D | BlockPath>;
   /** Around each animated change: the borders after it (shown where its front has come) and before it (where it has not yet). */
   inside: Map<string, Path2D>; outside: Map<string, Path2D>;
@@ -1405,7 +1407,7 @@ export class MapRenderer {
       }
     }
     if (anyLoose) plain.push(loose);
-    bp = { plain, open, openBy, inside, outside, meet: [...meet.values()] };
+    bp = { plain, loose: anyLoose ? loose : null, open, openBy, inside, outside, meet: [...meet.values()] };
     if (sp.borders.size >= 8) sp.borders.delete(sp.borders.keys().next().value!);
     sp.borders.set(snap.key, bp);
     return bp;
@@ -2483,6 +2485,7 @@ export class MapRenderer {
       const st = resolveLabelStyle(general, own);
       return { style: st, text: labelText(name, st, own), ...labelPlaceOf(own) };
     };
+    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => world.get('entity_group', id);
     const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
     // Countries' looks of their own (D181): elevation, opacity, effects.
     const ownLooks = new Map<string, CountryLook | null>();
@@ -2587,7 +2590,7 @@ export class MapRenderer {
       if (tg.groups.size) animated = true;
       for (const owner of snap.byOwner.keys()) if (fillOf(owner)) anyMedia = true;
       // (Borders whose dashes march, D183: the picture changes as time on screen passes, as a video's does.)
-      if (bordersMove(layerBordersOf(ls.borders))) anyMedia = true;
+      if (bordersMove(layerBordersOf(ls.borders)) || ownBordersMove(snap.byOwner.keys(), entityNow, groupNow)) anyMedia = true;
       // (Looks that change as history goes or as time on screen passes, D185: drawn afresh at each moment.)
       const ll = layerLookOf(ls.look);
       for (const owner of snap.byOwner.keys()) {
@@ -3022,7 +3025,9 @@ export class MapRenderer {
           const width = (ls.borderWidth ?? style.borderWidth) * u;
           const fronts = (on: CanvasRenderingContext2D) => { if (wars.length) this.drawFronts(on, sheet, sp, arr, snap, states, wars, ls.fronts === 'plain', ls.frontColor ?? FRONT_COLOR, Math.max(2.5, 4 * u)); };
           const bl = layerBordersOf(ls.borders);
-          if (!clip) { this.drawBorders(c, sheet, sp, arr, snap, states, tg, style, width, 'all', boxOf, bl); fronts(c); continue; }
+          // (D7001) Borders of a country's or a group's own; null where there are none.
+          const own = ownBordersOf(snap.byOwner.keys(), entityNow, groupNow, bl);
+          if (!clip) { this.drawBorders(c, sheet, sp, arr, snap, states, tg, style, width, 'all', boxOf, bl, null, own); fronts(c); continue; }
           // Ending at the coast: drawn in the scratch buffer, masked by the land, then laid on. Where land
           // along the coast takes the look of the territory beside it (D83), an owner's border against
           // nobody is left out in that band (the coastline is the edge there); borders between owners stay.
@@ -3034,11 +3039,11 @@ export class MapRenderer {
           if (overSea.size) for (const [owner, p] of bp.openBy) if (overSea.has(owner)) seaOpen.add(p);
           const lc = this.scratch(c);
           const mixed = !terrainLand && this.basemapPainter.pathsFor(view, sheet, opts.basemap!).coast === 'mixed';
-          if (mode === 'drawn') this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'shared', boxOf, bl);
+          if (mode === 'drawn') this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'shared', boxOf, bl, null, own);
           else if (mixed) {
-            this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'shared', boxOf, bl);
+            this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'shared', boxOf, bl, null, own);
             const oc = this.scratch(c);
-            this.drawBorders(oc, sheet, sp, arr, snap, states, tg, style, width, 'open', null, bl, seaOpen);
+            this.drawBorders(oc, sheet, sp, arr, snap, states, tg, style, width, 'open', null, bl, seaOpen, own);
             const band = this.coastBand(c, view, sheet, opts.basemap!, frameKey, 2 * coastRim(view));
             oc.save();
             oc.setTransform(1, 0, 0, 1, 0, 0);
@@ -3049,7 +3054,7 @@ export class MapRenderer {
             lc.setTransform(1, 0, 0, 1, 0, 0);
             lc.drawImage(oc.canvas as CanvasImageSource, 0, 0);
             lc.restore();
-          } else this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'all', boxOf, bl, seaOpen);
+          } else this.drawBorders(lc, sheet, sp, arr, snap, states, tg, style, width, 'all', boxOf, bl, seaOpen, own);
           fronts(lc);
           this.trimToLand(lc, view, sheet, opts.basemap ?? null, frameKey, false, terrainLand ? terrain : null, seaLevel, cm);
           c.save();
@@ -3059,17 +3064,21 @@ export class MapRenderer {
           // Borders out over the sea (D221): every edge against nobody where the layer's borders are drawn as drawn, and
           // those of countries whose land carries on over the sea; whole.
           const whole = mode === 'drawn' ? bp.open : [...seaOpen];
-          if (whole.length) this.strokeOpen(c, whole, bl, width, style);
+          if (whole.length) this.strokeOpen(c, whole, bl, width, style, own, bp);
           // The border along the coast (D221): the coastline where the layer's land meets the sea.
-          if (mode === 'coast') {
-            if (mixed) this.coastLine(c, view, sheet, sp, arr, snap, bp, opts.basemap!, bl, width, style, overSea);
+          // (D7001) First the layer's, then each look of a coast of their own, along the coasts of those that have it.
+          const everyone = own?.coasts.length ? [...snap.byOwner.keys()] : [];
+          const coasts = [{ look: bl, skip: own?.coasts.length ? new Set([...overSea, ...own.coasts.flatMap((g) => [...g.owners])]) : overSea },
+            ...(own?.coasts ?? []).map((g) => ({ look: { between: null, coast: g.style, pairs: [] } as LayerBorders, skip: new Set(everyone.filter((o) => !g.owners.has(o) || overSea.has(o))) }))];
+          if (mode === 'coast') for (const { look: cl, skip } of coasts) {
+            if (mixed) this.coastLine(c, view, sheet, sp, arr, snap, bp, opts.basemap!, cl, width, style, skip);
             else if (terrainLand && terrain) {
               // On the Earth at today's sea level with sculpted ground (D227): the coastline stroked as ever, less where
               // sculpting made the terrain decide the coast; there, the band from the heights.
               if (terrain.override && opts.basemap && seaLevel === 0 && !closeCoast && this.basemapPainter.pathsFor(view, sheet, opts.basemap).coast === 'mixed') {
-                this.coastLine(c, view, sheet, sp, arr, snap, bp, opts.basemap, bl, width, style, overSea, (k) => this.layTerrain(k, view, sheet, terrain, 'override', cm));
+                this.coastLine(c, view, sheet, sp, arr, snap, bp, opts.basemap, cl, width, style, skip, (k) => this.layTerrain(k, view, sheet, terrain, 'override', cm));
               }
-              this.terrainCoastLine(c, view, sheet, sp, arr, snap, terrain, opts.basemap ?? null, seaLevel, cm, bl, width, style, overSea);
+              this.terrainCoastLine(c, view, sheet, sp, arr, snap, terrain, opts.basemap ?? null, seaLevel, cm, cl, width, style, skip);
             }
           }
         }
@@ -5262,11 +5271,12 @@ export class MapRenderer {
   }
 
   /** Edges against nobody stroked whole on a target (D221), in the layer's style for them. */
-  private strokeOpen(c: CanvasRenderingContext2D, paths: ReadonlyArray<Path2D | BlockPath>, look: LayerBorders | null, width: number, style: MapStyle): void {
-    const coast = look && !plainBorder(look.coast) ? look.coast : null;
+  private strokeOpen(c: CanvasRenderingContext2D, paths: ReadonlyArray<Path2D | BlockPath>, look: LayerBorders | null, width: number, style: MapStyle, own: OwnBorders | null = null, bp: BorderPaths | null = null): void {
+    const all = look && !plainBorder(look.coast) ? look.coast : null;
+    const ownerOf = own && bp ? new Map([...bp.openBy].map(([o, p]) => [p, o])) : null;
     c.save();
     c.strokeStyle = style.border; c.lineWidth = width; c.lineJoin = 'round'; c.lineCap = 'round';
-    for (const p of paths) if (coast) this.strokeBorder(c, p, coast, width, style.border, this.frameUnit); else this.strokeOnSheet(c, p, width);
+    for (const p of paths) { const who = ownerOf?.get(p), coast = who ? drawnBorder(own!.open(who)) : all; if (coast) this.strokeBorder(c, p, coast, width, style.border, this.frameUnit); else this.strokeOnSheet(c, p, width); }
     c.restore();
   }
 
@@ -5403,6 +5413,8 @@ export class MapRenderer {
     which: 'all' | 'shared' | 'open' = 'all', boxOf: ((g: TransitionGroup, pad: number) => Box2) | null = null, look: LayerBorders | null = null,
     /** Edges against nobody left out (drawn apart, D221). */
     skipOpen: ReadonlySet<Path2D | BlockPath> | null = null,
+    /** Borders of a country's or a group's own, and special ones drawn in place of the others (D7001). */
+    own: OwnBorders | null = null,
   ): void {
     const bp = this.borderPaths(sp, sheet, arr, snap, states);
     const stroke = (p: Path2D | BlockPath | null | undefined) => { if (p) this.strokeOnSheet(ctx, p, width); };
@@ -5415,11 +5427,17 @@ export class MapRenderer {
     // (Owner by owner: each owner's lines are skipped where none of them shows. In the layer's border styles, D183,
     // where it has them: one for the borders between countries, one for their edges against nobody.)
     const between = look && !plainBorder(look.between) ? look.between : null, coast = look && !plainBorder(look.coast) ? look.coast : null;
-    if (which !== 'open') for (const p of bp.plain) if (between) this.strokeBorder(ctx, p, between, width, style.border, u); else stroke(p);
-    if (which !== 'shared') for (const p of bp.open) { if (skipOpen?.has(p)) continue; if (coast) this.strokeBorder(ctx, p, coast, width, style.border, u); else stroke(p); }
+    if (own && which !== 'open') {
+      for (const [bs, p] of this.ownPaths(sp, sheet, arr, snap, states, bp, own)) if (bs) this.strokeBorder(ctx, p, bs, width, style.border, u); else stroke(p);
+      if (bp.loose) { if (between) this.strokeBorder(ctx, bp.loose, between, width, style.border, u); else stroke(bp.loose); }
+    } else if (which !== 'open') for (const p of bp.plain) if (between) this.strokeBorder(ctx, p, between, width, style.border, u); else stroke(p);
+    if (own && which !== 'shared') {
+      for (const [o, p] of bp.openBy) { if (skipOpen?.has(p)) continue; const bs = drawnBorder(own.open(o)); if (bs) this.strokeBorder(ctx, p, bs, width, style.border, u); else stroke(p); }
+    } else if (which !== 'shared') for (const p of bp.open) { if (skipOpen?.has(p)) continue; if (coast) this.strokeBorder(ctx, p, coast, width, style.border, u); else stroke(p); }
     if (which === 'open') { ctx.restore(); return; }
     // Special borders between two named countries (D183), over the others.
     for (const pr of look?.pairs ?? []) {
+      if (pr.own) continue;
       const p = this.pairPath(sp, sheet, arr, snap, states, pr.a, pr.b);
       if (p) this.strokeBorder(ctx, p, pr.style, width, style.border, u);
     }
@@ -5454,6 +5472,35 @@ export class MapRenderer {
     }
     ctx.restore();
   }
+
+  /**
+   * (D7001) The borders between countries away from any change, sorted by the look each is drawn in where countries have
+   * looks of their own (null: the layer's plain line): one path a look, plain ones first. Kept with the borders' paths.
+   */
+  private ownPaths(sp: SheetParcels, sheet: Sheet, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, bp: BorderPaths, own: OwnBorders): Array<[BorderStyle | null, BlockPath]> {
+    const kept = this.ownKept.get(bp);
+    if (kept?.key === own.key) return kept.list;
+    const geom = parcelGeometry(arr), t = arr.topology();
+    const byLook = new Map<string, [BorderStyle | null, BlockPath]>(), ofPair = new Map<string, BlockPath>();
+    for (const [owner, e] of this.bordersOf(arr, snap, states)) for (const q of e.take) {
+      if (e.open.has(q)) continue;
+      const other = states.get(arr.halfEdgeFace(geom.cycle(e.b[q], t).heads[e.b[q + 1]] ^ 1))?.value;
+      if (!other) continue;
+      const pk = pairKey(owner, other);
+      let path = ofPair.get(pk);
+      if (!path) {
+        const bs = drawnBorder(own.between(owner, other)), lk = bs ? JSON.stringify({ ...bs, set: 0 }) : '';
+        let g = byLook.get(lk);
+        if (!g) byLook.set(lk, (g = [bs, sheet.blocks()]));
+        ofPair.set(pk, (path = g[1]));
+      }
+      for (const l of this.chainLines(sp, sheet, geom, e.b[q], e.b[q + 1])) path.addLine(l);
+    }
+    const list = [...byLook.values()].sort((a, b) => Number(!!a[0]) - Number(!!b[0]));
+    this.ownKept.set(bp, { key: own.key, list });
+    return list;
+  }
+  private ownKept = new WeakMap<BorderPaths, { key: string; list: Array<[BorderStyle | null, BlockPath]> }>();
 
   /**
    * The borders between two named countries on a sheet (D183): the chains of either one's boundary whose other side

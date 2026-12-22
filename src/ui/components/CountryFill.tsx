@@ -1,14 +1,14 @@
 // How a country's territory is filled: its colour, a picture (a flag or your own), or a video.
-import { Help } from './Help.tsx';
 import { RangeReset } from '../shell/Reset.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { Api } from '../api.ts';
 import { IconPicture } from './CharacterIcons.tsx';
 import { iconById } from '../../render-engine/icons.ts';
 import * as cmd from '../../domain/commands.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
-import { groupStyle, lookedEntity } from '../../domain/group-looks.ts';
+import { editLook, type LookChange } from '../look-edit.ts';
+import { Row, Check, Num, ReadyRow } from './LookFields.tsx';
 import { useEscapeCloses } from '../shell/DialogFrame.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -61,90 +61,67 @@ function FlagPicker({ onPick, onClose, current }: { onPick: (code: string) => vo
   );
 }
 
-/** A country's fill (D81, D82), in its Looks. */
-export function CountryFillSection({ id }: { id: string }) {
-  const s = useStore();
-  const w = s.lookWorld!;
-  const e = w.get('entity', id);
-  if (!e) return null;
-  const fill = cmd.entityStyle(e).fill;
-  return <FillEditor fill={fill} swatch={lookedEntity(w, e)} save={(next) => s.executeLooks((wd) => cmd.setEntityStyle(wd, id, { fill: next }))} setShown={(on) => s.executeLooks((wd) => cmd.setFillsShown(wd, [id], on))} />;
-}
+/** The pictures of the four ways to fill, small. */
+const land = (inside: React.ReactNode) => <svg viewBox="0 0 84 40"><defs><clipPath id="lk-land"><path d="M12 13L34 6L72 10L66 31L38 35L15 29Z" /></clipPath></defs><g clipPath="url(#lk-land)">{inside}</g></svg>;
+const KINDS = (color: string): Array<{ id: 'color' | 'flag' | 'image' | 'video'; name: string; picture: React.ReactNode }> => [
+  { id: 'color', name: 'Colour', picture: land(<rect width="84" height="40" fill={color} />) },
+  { id: 'flag', name: 'A flag', picture: land(<><rect width="84" height="16" fill="#c0392b" /><rect y="14" width="84" height="12" fill="#f4f1ea" /><rect y="25" width="84" height="15" fill="#2f5da8" /></>) },
+  { id: 'image', name: 'A picture', picture: land(<><rect width="84" height="40" fill="#7fa9cf" /><circle cx="58" cy="15" r="4" fill="#f4e3a1" /><path d="M0 40L26 16L40 30L52 21L84 40Z" fill="#4c6b4a" /></>) },
+  { id: 'video', name: 'A video', picture: land(<><rect width="84" height="40" fill="#3a4048" /><path d="M36 13L50 20.5L36 28Z" fill="#e0e0e0" /></>) },
+];
 
-/** A group's fill (D237): a picture or video filling each of its members without a fill of its own. */
-export function GroupFillSection({ groupId }: { groupId: string }) {
-  const s = useStore();
-  const g = s.lookWorld!.get('entity_group', groupId);
-  if (!g) return null;
-  const fill = groupStyle(g).fill;
-  return <FillEditor group fill={fill} swatch={{ color: g.color, style: JSON.stringify({ fill }) }} save={(next) => s.executeLooks((wd) => cmd.setGroupStyle(wd, groupId, { fill: next }))}
-    setShown={(on) => { if (fill) s.executeLooks((wd) => cmd.setGroupStyle(wd, groupId, { fill: on ? { ...fill, off: undefined } : { ...fill, off: true } })); }} />;
-}
-
-/** The editor of a fill: the colour, a flag, a picture or a video, and how it covers the land (a country's, or a group's for its members). */
-function FillEditor({ fill, swatch, save, setShown, group }: { fill: cmd.CountryFill | undefined; swatch: { color: string; style?: string }; save: (next: cmd.CountryFill | null) => void; setShown: (on: boolean) => void; group?: boolean }) {
+/**
+ * The editor of a fill: the colour, a flag, a picture or a video, and how it covers the land. `many`: of a group's
+ * members, or of several countries; `change`: the change that keeps a fill (null: the colour).
+ */
+export function FillEditor({ fill, color, change, many }: { fill: cmd.CountryFill | undefined; color: string; change: (next: cmd.CountryFill | null) => LookChange; many?: boolean }) {
   const s = useStore();
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  // (D536, looks-64) A flag, a picture or a video behind one button while the fill is the colour.
-  const [choosing, setChoosing] = useState(false);
-  const kind = fill?.kind ?? 'color';
+  const image = useRef<HTMLInputElement>(null), video = useRef<HTMLInputElement>(null);
+  const save = (next: cmd.CountryFill | null) => editLook(change(next));
+  const kind = !fill || fill.kind === 'color' ? 'color' : fill.kind === 'image' ? (fill.asset?.startsWith('data/flags/') ? 'flag' : 'image') : 'video';
   const upload = async (file: File | undefined, k: 'image' | 'video') => {
     if (!file) return;
     setBusy(true);
     try {
       const a = await Api.uploadAsset(s.projectId!, file);
-      save({ ...(fill ?? {}), kind: k, asset: a.file, fit: fill?.fit ?? 'fill', ...(k === 'video' ? { play: fill?.play ?? 'loop', speed: fill?.speed ?? 1, start: fill?.start ?? 0 } : {}) });
+      save({ ...(fill ?? {}), kind: k, asset: a.file, fit: fill?.fit ?? 'fill', off: undefined, ...(k === 'video' ? { play: fill?.play ?? 'loop', speed: fill?.speed ?? 1, start: fill?.start ?? 0 } : {}) });
     } catch (err) { s.toast((err as Error).message, 'error'); }
     setBusy(false);
   };
+  const run = { flag: () => setPicking(true), image: () => image.current?.click(), video: () => video.current?.click() };
+  const what = kind === 'video' ? 'video' : 'picture';
   return (
-    <div className="country-fill" data-testid="country-fill">
-      <h4>Fill</h4>
-      <div className="fill-now">
-        <FillSwatch entity={swatch} /> {group ? 'Its members filled with' : 'Filled with'} {kind === 'color' ? (group ? 'their colours' : 'its colour') : kind === 'image' ? (fill?.asset?.startsWith('data/flags/') ? 'a flag' : 'a picture') : 'a video'}
-        {kind !== 'color' && <button className="small" onClick={() => save(null)} data-testid="fill-color">{group ? 'Their colours' : 'Use the colour'}</button>}
-      </div>
-      {kind !== 'color' && fill?.asset && (
-        <label className="check" title="Switch the picture off for now: the colour shows, and the picture is kept">
-          <input type="checkbox" checked={!fill.off} onChange={(ev) => setShown(ev.target.checked)} data-testid="fill-shown" /> Show the {kind === 'video' ? 'video' : 'picture'} (off: {group ? 'their colours' : 'its colour'}, the {kind === 'video' ? 'video' : 'picture'} is kept)
-        </label>
-      )}
-      {kind === 'color' && !choosing ? <div className="buttons"><button className="small" onClick={() => setChoosing(true)} data-testid="fill-picture-open">Fill with a picture…</button></div> : <div className="buttons">
-        <button className="small" onClick={() => setPicking(true)} data-testid="choose-flag">Choose a flag…</button>
-        <label className="file-button small">Picture of your own…<input type="file" accept="image/*" onChange={(ev) => upload(ev.target.files?.[0], 'image')} data-testid="fill-upload-picture" /></label>
-        <label className="file-button small">Video…<input type="file" accept="video/*" onChange={(ev) => upload(ev.target.files?.[0], 'video')} data-testid="fill-upload-video" /></label>
-      </div>}
+    <div className="lk-fields" data-testid="country-fill">
+      <ReadyRow testId="fill" items={KINDS(color).map((k) => ({ id: k.id, name: k.name, picture: k.picture, on: k.id === kind, testId: k.id === 'flag' ? 'choose-flag' : undefined, ...(k.id === 'color' ? { edit: change(null) } : { run: run[k.id] }) }))} />
+      <input ref={image} type="file" accept="image/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'image'); ev.target.value = ''; }} data-testid="fill-upload-picture" />
+      <input ref={video} type="file" accept="video/*" hidden onChange={(ev) => { void upload(ev.target.files?.[0], 'video'); ev.target.value = ''; }} data-testid="fill-upload-video" />
       {busy && <p className="muted">Adding the file to the project…</p>}
+      {fill?.asset && <Check label={kind === 'flag' ? 'The flag' : `The ${what}`} words="Shown" on={!fill.off} onChange={(on) => save({ ...fill, off: on ? undefined : true })} testId="fill-shown" title={`Off: ${many ? 'their colours show' : 'its colour shows'}, and the ${what} is kept`} />}
       {fill && (fill.kind === 'image' || fill.kind === 'video') && <>
-        <label>How it covers the territory<select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} data-testid="fill-fit">
-          <option value="fill">Cover it, stretched a little rather than cropped</option><option value="cover">Cover it (cropped)</option><option value="contain">Fit inside the territory</option><option value="stretch">Stretch over the territory</option><option value="tile">Repeat as a pattern</option>
-        </select></label>
-        {fill.fit !== 'tile' && <>
-          <label>Land in several pieces<select value={fill.pieces ?? 'auto'} onChange={(ev) => save({ ...fill, pieces: ev.target.value as cmd.CountryFill['pieces'] })} data-testid="fill-pieces">
+        <Row label="Covers"><select value={fill.fit === 'cover' && fill.asset?.startsWith('data/flags/') ? 'fill' : fill.fit ?? 'fill'} onChange={(ev) => save({ ...fill, fit: ev.target.value as cmd.CountryFill['fit'] })} title="How it covers the territory" data-testid="fill-fit">
+          <option value="fill">All of it, stretched a little rather than cropped</option><option value="cover">All of it (cropped)</option><option value="contain">Fitted inside the territory</option><option value="stretch">Stretched over the territory</option><option value="tile">Repeated as a pattern</option>
+        </select></Row>
+        {fill.fit === 'tile' ? <Row label="Pattern size"><Num min={4} max={2000} step={1} top={400} value={fill.tileSize ?? 120} def={120} onCommit={(n) => save({ ...fill, tileSize: n })} testId="fill-tile" /></Row> : <>
+          <Row label="Pieces" title="Land in several pieces"><select value={fill.pieces ?? 'auto'} onChange={(ev) => save({ ...fill, pieces: ev.target.value as cmd.CountryFill['pieces'] })} data-testid="fill-pieces">
             <option value="auto">Automatic: pieces far from the rest get their own copy</option>
             <option value="whole">One picture over all of it</option>
             <option value="each">A copy for every separate piece</option>
             <option value="near">One picture, and a copy for pieces farther than…</option>
-          </select></label>
-          {fill.pieces === 'near' && <label className="range-row">Pieces farther apart than <b>{(fill.gapKm ?? 500).toLocaleString()} km</b> get their own copy
-            <input type="range" min={0} max={100} step={1} value={kmToSlider(fill.gapKm ?? 500)} onChange={(ev) => save({ ...fill, gapKm: sliderToKm(Number(ev.target.value)) })} data-testid="fill-gap" /><RangeReset def={kmToSlider(500)} value={kmToSlider(fill.gapKm ?? 500)} />
-          </label>}
+          </select></Row>
+          {fill.pieces === 'near' && <Row label="Farther than" title="Pieces farther apart than this get their own copy"><input type="range" min={0} max={100} step={1} value={kmToSlider(fill.gapKm ?? 500)} onChange={(ev) => save({ ...fill, gapKm: sliderToKm(Number(ev.target.value)) })} data-testid="fill-gap" /><RangeReset def={kmToSlider(500)} value={kmToSlider(fill.gapKm ?? 500)} /><span className="muted">{(fill.gapKm ?? 500).toLocaleString()} km</span></Row>}
         </>}
-        {fill.fit === 'tile' && <label>Pattern size (px)<input type="number" min={4} max={2000} value={fill.tileSize ?? 120} onChange={(ev) => Number(ev.target.value) > 0 && save({ ...fill, tileSize: Number(ev.target.value) })} /></label>}
         {fill.kind === 'video' && <>
-          <label>Playback<select value={fill.play ?? 'loop'} onChange={(ev) => save({ ...fill, play: ev.target.value as 'loop' | 'once' })} data-testid="fill-play">
-            <option value="loop">Loop</option><option value="once">Play once, then hold the last frame</option>
-          </select></label>
-          <div className="two">
-            <label>Speed<input type="number" min={0.05} max={20} step={0.05} value={fill.speed ?? 1} onChange={(ev) => Number(ev.target.value) > 0 && save({ ...fill, speed: Number(ev.target.value) })} /></label>
-            <label>Start at (s)<input type="number" min={0} step={0.1} value={fill.start ?? 0} onChange={(ev) => Number(ev.target.value) >= 0 && save({ ...fill, start: Number(ev.target.value) })} /></label>
-          </div>
-          <Help text="Plays in Presentation and exports from each shot's start; while drawing, its first frame shows." />
+          <Row label="Plays" title="In Presentation and exports from each shot's start; while drawing, its first frame shows."><select value={fill.play ?? 'loop'} onChange={(ev) => save({ ...fill, play: ev.target.value as 'loop' | 'once' })} data-testid="fill-play">
+            <option value="loop">Again and again</option><option value="once">Once, then hold the last frame</option>
+          </select></Row>
+          <Row label="Speed"><Num min={0.05} max={20} step={0.05} top={4} value={fill.speed ?? 1} def={1} onCommit={(n) => save({ ...fill, speed: n })} testId="fill-speed" /></Row>
+          <Row label="Starts at (s)"><Num min={0} max={3600} step={0.1} top={60} value={fill.start ?? 0} def={0} onCommit={(n) => save({ ...fill, start: n })} testId="fill-start" /></Row>
         </>}
-        <p className="muted">Where a picture cannot be shown yet, the country's colour is used.{group && <Help text="A member with a fill of its own keeps it." />}</p>
+        <p className="muted small-text">Where it cannot be shown yet, the colour is used.</p>
       </>}
-      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill' }); }} />}
+      {picking && <FlagPicker current={fill?.asset} onClose={() => setPicking(false)} onPick={(code) => { save({ ...(fill?.kind === 'image' ? fill : {}), kind: 'image', asset: `data/flags/${code}.svg`, fit: fill?.kind === 'image' ? fill.fit ?? 'fill' : 'fill', off: undefined }); }} />}
     </div>
   );
 }
